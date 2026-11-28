@@ -15,8 +15,17 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - uses: docker/setup-buildx-action@v3
+
+      # Layers come from the cache CI writes on development: an unchanged lockfile skips both
+      # installs. Read only here, so a PR does not fill the repo's cache quota.
       - name: Build API Docker image
-        run: docker build -t kit-api:${{ github.sha }} .
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          load: true
+          tags: kit-api:${{ github.sha }}
+          cache-from: type=gha,scope=api-image
 
       - name: Assert seed/ is not in the image
         run: |
