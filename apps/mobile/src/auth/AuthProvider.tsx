@@ -24,6 +24,7 @@ import {
   loginSocial,
   verifySignInCode,
 } from "@/api/identity";
+import { sessionFromLaunchArguments } from "@/auth/e2e-session";
 import { requestNativeIdToken } from "@/auth/native-id-token";
 import { clearSession, loadSession, saveSession } from "@/auth/session";
 import { PaywallSheet } from "@/components/paywall-sheet";
@@ -106,7 +107,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     let active = true;
 
     async function bootstrap() {
-      const stored = await loadSession();
+      // A Device flow can ask for a session at launch (e2e-session.ts); null in every other build.
+      const stored = (await loadSession()) ?? (await sessionFromLaunchArguments());
       if (!stored) {
         if (active) {
           setIsLoading(false);
