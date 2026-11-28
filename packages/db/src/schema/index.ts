@@ -499,6 +499,20 @@ export const user = pgTable(
   ],
 );
 
+/** One row per Collector once they change a switch; no row means the defaults in api-contract. */
+export const notificationPreference = pgTable("notification_preference", {
+  userId: uuid("user_id")
+    .primaryKey()
+    .references(() => user.id, { onDelete: "cascade" }),
+  emailBidsAndMessages: boolean("email_bids_and_messages").notNull(),
+  emailWishMatches: boolean("email_wish_matches").notNull(),
+  emailNews: boolean("email_news").notNull(),
+  pushBids: boolean("push_bids").notNull(),
+  pushMessages: boolean("push_messages").notNull(),
+  pushWishMatches: boolean("push_wish_matches").notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
 export const identityProvider = pgTable(
   "identity_provider",
   {
@@ -933,6 +947,24 @@ export const wishlistEntry = pgTable(
   ],
 );
 
+export const wishlistMatch = pgTable(
+  "wishlist_match",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    wishlistEntryId: uuid("wishlist_entry_id")
+      .notNull()
+      .references(() => wishlistEntry.id, { onDelete: "cascade" }),
+    userJerseyId: uuid("user_jersey_id")
+      .notNull()
+      .references(() => userJersey.id, { onDelete: "cascade" }),
+    foundAt: timestamp("found_at", { withTimezone: true }).notNull().defaultNow(),
+    seen: boolean("seen").notNull().default(false),
+  },
+  (table) => [
+    uniqueIndex("wishlist_match_pair_unique").on(table.wishlistEntryId, table.userJerseyId),
+  ],
+);
+
 export const entitlement = pgTable(
   "entitlement",
   {
@@ -1134,6 +1166,17 @@ export const wishlistEntryRelations = relations(wishlistEntry, ({ one }) => ({
     references: [nationalTeam.id],
   }),
   season: one(season, { fields: [wishlistEntry.seasonId], references: [season.id] }),
+}));
+
+export const wishlistMatchRelations = relations(wishlistMatch, ({ one }) => ({
+  wishlistEntry: one(wishlistEntry, {
+    fields: [wishlistMatch.wishlistEntryId],
+    references: [wishlistEntry.id],
+  }),
+  userJersey: one(userJersey, {
+    fields: [wishlistMatch.userJerseyId],
+    references: [userJersey.id],
+  }),
 }));
 
 export const userJerseyRelations = relations(userJersey, ({ one, many }) => ({

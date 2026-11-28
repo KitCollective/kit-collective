@@ -23,7 +23,7 @@ Regression flows (`E2E_FLOWS=regression`): run them at a milestone, before a pro
 | `add-jersey-low-confidence` | Test Collector, Vision `low-confidence` | `01-block-asks` (Brug forslaget / Vælg selv), `02-suggestion-accepted`, `03-ready-to-save`, `04-saved` |
 | `add-jersey-vision-off` | Test Collector | `01-sheet-vision-off`, `02-empty-identity-block` (Vision er slået fra, Vælg), `03-data-drill` (stops there: see below) |
 | `add-jersey-vision-failure` | Test Collector, Vision `failure` | `01-empty-identity-block` (Vision fandt ikke trøjen, no reading state left), `02-data-drill`, `03-picked-by-hand` (AaB, 2023/24, Hjemme), `04-ready-to-save`, `05-saved` (Save works by hand) |
-| `collection` | Test Collector | `01-collection`, `02-shortcut-filter`, `03-own-detail` |
+| `collection` | Test Collector | `01-samling` (facts block, bid badges on FC København and Brøndby IF, the lock on AGF), `02-view-sort-sheet`, `03-med-bud`, `04-view-cleared`, `05-sorted-by-club`, `06-own-detail-bid-row`, `07-type-sheet`, `08-type-changed`, `09-club-change-sheet`, `10-club-kept` (Behold), `11-thread-from-bid-row` (FC København `...0101`, its Bud, AGF `...0104` private; `slices/KIT-519.yaml` copies these steps as `kc__kit-519__NN`) |
 | `search-bid` | Test Collector | `01-search-home`, `02-typeahead-hits`, `03-not-open-for-bid-no-dock`, `04-foreign-detail-open-for-bid`, `05-send-bid-empty`, `06-send-bid-amount`, `07-bid-sent-toast-and-own-bid-row`, `08-thread-from-own-bid-row` (e2e_peer's two OB jerseys: `...0106` is public but not åben for bud, `...0105` is åben for bud with a player and a Badge; `slices/KIT-294.yaml` copies these steps as `kc__kit-294__NN`) |
 | `inbox` | Test Collector | `01-venter-paa-dit-svar`, `02-thread-incoming-bid-card`, `03-accepted-system-line`, `04-indbakke-after-accept`, `05-more-sheet`, `06-empty-thread-jersey-reference`, `07-message-without-bud` (`slices/KIT-300.yaml` copies these steps as `kc__kit-300__NN`) |
 | `wishlist-paywall` | second test Collector | `01-wishlist`, `02-paywall` |
@@ -95,9 +95,9 @@ After the verdict, a slice run on a PR runs the head's slice flow once more on t
 
 | File | What |
 | --- | --- |
-| `manifest.json` | `{ version: 1, headSha, baseSha, runUrl, flow, after: {status}, before: {status, note?, failure?}, steps: [{ id, label, after, before }], videos: {after?, before?}, dropped }`; paths relative to the folder, `null` for a side without that step |
+| `manifest.json` | `{ version: 1, headSha, baseSha, runUrl, flow, after: {status, failure?}, before: {status, note?, failure?}, steps: [{ id, label, after, before }], videos: {after?, before?}, dropped }`; paths relative to the folder, `null` for a side without that step |
 | `after/<step>.png`, `before/<step>.png` | the `kc__<flow>__<step>.png` screenshots of each pass |
-| `failure.png` in the `before` folder | where the base run stopped |
+| `failure.png` in the `after` or `before` folder | where that run stopped: on the head a bug in the PR, on the base the start of the new screens |
 | `after.mp4`, `before.mp4` | the recordings, cut to 720 wide H.264 without sound |
 
 A file over 10 MB (Paperclip's attachment cap) or an empty one is left out and named in `dropped`. The software factory's `visual-review` gate step reads the artifact for the PR head and puts the files on the Paperclip task, where the loop card shows them side by side for the visual approval.

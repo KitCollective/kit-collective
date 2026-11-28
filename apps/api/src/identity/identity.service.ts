@@ -51,6 +51,9 @@ import {
   identitySocialLoginSchema,
   identityVerifyRequestSchema,
   identityVerifyResponseSchema,
+  type NotificationPrefs,
+  notificationPrefsSchema,
+  notificationPrefsUpdateSchema,
 } from "@kit/api-contract";
 import {
   account,
@@ -64,6 +67,7 @@ import {
   country,
   identityProvider,
   jerseyDraft,
+  notificationPreference,
   session,
   user,
   userJersey,
@@ -94,6 +98,7 @@ import { requireBetterAuthSecret, requireBetterAuthUrl } from "../config/better-
 import { identityCodeExpiryMinutes, identityCodeMaxAttempts } from "../config/identity-code-env.js";
 import { DB, type DbToken } from "../db/db.module.js";
 import { ModerationService } from "../moderation/moderation.service.js";
+import { loadNotificationPrefs, saveNotificationPrefs } from "../notify/notification-prefs.js";
 import { NotifyService } from "../notify/notify.service.js";
 import { AUTH, type AuthInstance } from "./auth.js";
 import { AuthThrottleService, tooManyLoginAttempts } from "./auth-throttle.service.js";
@@ -658,6 +663,12 @@ export class IdentityService {
       throw new ConflictException("Email already registered");
     }
 
+    const [previous] = await this.db
+      .select({ email: user.email })
+      .from(user)
+      .where(eq(user.id, userId))
+      .limit(1);
+
     const [updated] = await this.db
       .update(user)
       .set({ email: newEmail, emailVerified: true })
@@ -672,6 +683,14 @@ export class IdentityService {
       });
     if (!updated) {
       throw new UnauthorizedException();
+    }
+
+    if (previous) {
+      await this.notifyService.trySend({
+        kind: "email-changed",
+        to: previous.email,
+        data: { newEmail },
+      });
     }
 
     const linkedAccounts = await this.loadLinkedAccounts(userId);
@@ -937,6 +956,18 @@ export class IdentityService {
     return identityPrefsSchema.parse(updated);
   }
 
+  async getNotificationPrefs(userId: string): Promise<NotificationPrefs> {
+    return notificationPrefsSchema.parse(await loadNotificationPrefs(this.db, userId));
+  }
+
+  async updateNotificationPrefs(userId: string, rawBody: unknown): Promise<NotificationPrefs> {
+    const parsed = notificationPrefsUpdateSchema.safeParse(rawBody);
+    if (!parsed.success) {
+      throw new BadRequestException("Invalid notification preferences");
+    }
+    return notificationPrefsSchema.parse(await saveNotificationPrefs(this.db, userId, parsed.data));
+  }
+
   async getCookieConsent(userId: string): Promise<CookieConsent> {
     const [found] = await this.db
       .select(USER_COOKIE_SELECT)
@@ -1011,6 +1042,7 @@ export class IdentityService {
       phone: found.phone,
       birthday,
       userJerseyIds: jerseys.map((row) => row.id),
+      notificationPrefs: await loadNotificationPrefs(this.db, userId),
     });
   }
 
@@ -1058,6 +1090,16 @@ export class IdentityService {
   }
 
   async deleteAccount(userId: string): Promise<void> {
+    const [account] = await this.db
+      .select({ email: user.email })
+      .from(user)
+      .where(eq(user.id, userId))
+      .limit(1);
+    // Composed before the data is removed; it carries the address and nothing else.
+    const deliverConfirmation = account
+      ? this.notifyService.prepare({ kind: "account-deleted", to: account.email, data: {} })
+      : undefined;
+
     const ownedJerseys = await this.db
       .select({ id: userJersey.id })
       .from(userJersey)
@@ -1106,8 +1148,11 @@ export class IdentityService {
 
       await tx.delete(collectionShortcut).where(eq(collectionShortcut.userId, userId));
       await tx.delete(identityProvider).where(eq(identityProvider.userId, userId));
+      await tx.delete(notificationPreference).where(eq(notificationPreference.userId, userId));
       await tx.delete(user).where(eq(user.id, userId));
     });
+
+    await deliverConfirmation?.();
   }
 
   async getHandleAvailability(
@@ -1255,11 +1300,8 @@ export class IdentityService {
   }
 
   async getPeerProfile(viewerId: string, peerUserId: string): Promise<IdentityPeerProfile> {
-    if (peerUserId === viewerId) {
-      throw new NotFoundException("Peer not found");
-    }
-
-    if (await this.moderationService.isBlocked(viewerId, peerUserId)) {
+    // A Collector reads their own peer view (Se som andre); blocks are between two Collectors.
+    if (peerUserId !== viewerId && (await this.moderationService.isBlocked(viewerId, peerUserId))) {
       throw new NotFoundException("Peer not found");
     }
 
