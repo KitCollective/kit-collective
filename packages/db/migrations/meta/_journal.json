@@ -295,6 +295,13 @@
       "when": 1789200000000,
       "tag": "0041_wishlist_match",
       "breakpoints": true
+    },
+    {
+      "idx": 42,
+      "version": "7",
+      "when": 1789300000000,
+      "tag": "0042_catalog_mark_collector_visibility",
+      "breakpoints": true
     }
   ]
 }
