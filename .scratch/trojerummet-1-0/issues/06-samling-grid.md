@@ -10,6 +10,7 @@ Move the Samling header, grid, loading, empty and error states to the new primit
 ## Acceptance criteria
 - [ ] The header shows "Samling" with the number of jerseys raised beside it and the capture action.
 - [ ] The grid is two columns of `JerseyTile` with crest, club, season and player.
+- [ ] A private jersey shows the lock; a jersey with unanswered bids shows the pill instead.
 - [ ] Loading shows skeletons in the shape of tiles; empty shows the rail and one way to start; an error can be retried.
 - [ ] The screen has no style sheet of its own.
 - [ ] The tab bar stays `NativeTabs`; only its tint changes. No floating pill.

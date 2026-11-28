@@ -151,7 +151,7 @@ Every component: variants and states listed here; hit target ≥ 44; an accessib
 #### Trøjerummet domain components
 | Component | Contents and rules |
 | --- | --- |
-| `JerseyTile` | photo; crest, club, season; one second line (player). Optional `StatusPill`. Size and condition are not on tiles |
+| `JerseyTile` | photo; crest, club, season; one second line (player). One badge top-left on the photo: `StatusPill`, else a small lock disc when the jersey is private (decided 2026-11-28). Size and condition are not on tiles |
 | `JerseyRail` ("Stativ") | heading, rail line, slices; one slice expanded; group by team, decade or league |
 | `CrestFilterBar` | "Alle" + crests; underline slides; the crest is the filter |
 | `JerseyHeader` | crest, club, type and player, season |

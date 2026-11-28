@@ -5,7 +5,7 @@ import { crestInitial, crestStyle } from "@/ui/crest-style";
 import { emptyStateStyle } from "@/ui/empty-state-style";
 import { iconButtonStyle } from "@/ui/icon-button-style";
 import { jerseyPhotoStyle } from "@/ui/jersey-photo-style";
-import { jerseyTileLabel, jerseyTileStyle } from "@/ui/jersey-tile-style";
+import { jerseyTileBadge, jerseyTileLabel, jerseyTileStyle } from "@/ui/jersey-tile-style";
 import { pressStyle } from "@/ui/pressable-style";
 import { screenHeaderStyle } from "@/ui/screen-header-style";
 import { skeletonStyle } from "@/ui/skeleton-style";
@@ -157,6 +157,33 @@ describe("jersey tile", () => {
       jerseyTileLabel({ club: "Arsenal", season: "11/12", detail: "Henry 12", pill: "2 bud" }),
     ).toBe("Arsenal, 11/12, Henry 12, 2 bud");
     expect(jerseyTileLabel({ club: "Italien", season: "2006" })).toBe("Italien, 2006");
+  });
+
+  it("says that a private jersey is private", () => {
+    expect(jerseyTileLabel({ club: "Italien", season: "2006", isPrivate: true })).toBe(
+      "Italien, 2006, Privat",
+    );
+  });
+
+  it("shows one badge only: what waits for the Collector wins over the lock", () => {
+    expect(jerseyTileBadge({ isPrivate: true })).toEqual({ kind: "lock" });
+    expect(jerseyTileBadge({ isPrivate: true, pill: "2 bud" })).toEqual({
+      kind: "pill",
+      label: "2 bud",
+    });
+    expect(jerseyTileBadge({ isPrivate: false })).toBeNull();
+  });
+
+  it("keeps the lock a small disc where the pill sits", () => {
+    for (const [, theme] of both) {
+      expect(jerseyTileStyle(theme).lock).toMatchObject({
+        position: "absolute",
+        top: 8,
+        left: 8,
+        padding: 4,
+        backgroundColor: theme.color.fillPrimary,
+      });
+    }
   });
 
   it("shares its column and keeps the pill on the photo", () => {

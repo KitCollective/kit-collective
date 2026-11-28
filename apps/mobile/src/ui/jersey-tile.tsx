@@ -1,8 +1,9 @@
 import { type ImageSourcePropType, View } from "react-native";
 import { useKitTheme } from "@/kit-theme";
 import { Crest } from "./crest";
+import { Icon } from "./icon";
 import { JerseyPhoto } from "./jersey-photo";
-import { jerseyTileLabel, jerseyTileStyle } from "./jersey-tile-style";
+import { jerseyTileBadge, jerseyTileLabel, jerseyTileStyle } from "./jersey-tile-style";
 import { Pressable } from "./pressable";
 import { StatusPill } from "./status-pill";
 import { Text } from "./text";
@@ -16,6 +17,8 @@ export type JerseyTileProps = {
   detail?: string;
   /** Only something that waits for the Collector. */
   pill?: string;
+  /** A private jersey shows a lock, so the Collector knows others cannot see it. */
+  isPrivate?: boolean;
   onPress: () => void;
   testID?: string;
 };
@@ -27,24 +30,31 @@ export function JerseyTile({
   season,
   detail,
   pill,
+  isPrivate,
   onPress,
   testID,
 }: JerseyTileProps) {
   const theme = useKitTheme();
   const style = jerseyTileStyle(theme);
+  const badge = jerseyTileBadge({ isPrivate, pill });
 
   return (
     <Pressable
       grow
       testID={testID}
       onPress={onPress}
-      accessibilityLabel={jerseyTileLabel({ club, season, detail, pill })}
+      accessibilityLabel={jerseyTileLabel({ club, season, detail, isPrivate, pill })}
     >
       <View style={style.container}>
         <JerseyPhoto source={photo}>
-          {pill ? (
+          {badge?.kind === "pill" ? (
             <View style={style.pill}>
-              <StatusPill label={pill} testID="jersey-tile-pill" />
+              <StatusPill label={badge.label} testID="jersey-tile-pill" />
+            </View>
+          ) : null}
+          {badge?.kind === "lock" ? (
+            <View style={style.lock} testID="jersey-tile-lock">
+              <Icon name="lock-closed" size="sm" color="contentInverse" />
             </View>
           ) : null}
         </JerseyPhoto>
