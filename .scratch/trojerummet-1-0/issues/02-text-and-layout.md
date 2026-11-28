@@ -1,6 +1,6 @@
 # 02 · Fonts, Text and layout primitives
 
-Status: ready
+Status: in-progress
 Blocked by: 01
 write-scope: apps/mobile/src/ui/**, apps/mobile/src/theme/brand-fonts*, apps/mobile/app/_layout.tsx
 
@@ -13,3 +13,7 @@ Load Saira Extra Condensed 600 and 800, Archivo 800 and IBM Plex Sans 600. Build
 - [ ] Each recipe has tests in light and dark.
 - [ ] A failed font load falls back to a readable system face.
 - [ ] Text grows with Dynamic Type without clipping.
+
+## State 2026-11-28
+
+Built; tests, typecheck, lint, format and design checks pass. The new faces load through `brand-fonts-kit.ts`. **Not verified**: the faces on screen, the system fallback and Dynamic Type; these need a device or simulator (disk was full).

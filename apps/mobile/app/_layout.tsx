@@ -24,6 +24,7 @@ import { MailLinkGate } from "@/links/mail-link-gate";
 import { StickySizeBinding } from "@/prefs/sticky-size-binding";
 import { AppearanceProvider } from "@/theme/appearance";
 import { BrandFontsProvider } from "@/theme/brand-fonts";
+import { useKitFonts } from "@/theme/brand-fonts-kit";
 
 export { LoadingScreen };
 
@@ -47,11 +48,16 @@ export default function RootLayout() {
     SairaExtraCondensed_700Bold,
   });
 
+  const [kitFontsLoaded, kitFontsError] = useKitFonts();
+
   const brandFontsReady = fontsLoaded || fontError != null;
   const numeralFontReady = numeralLoaded || numeralError != null;
-  const fontsReady = brandFontsReady && numeralFontReady;
+  const kitFontsReady = kitFontsLoaded || kitFontsError != null;
+  const fontsReady = brandFontsReady && numeralFontReady && kitFontsReady;
   const brandFontsEnabled = fontsLoaded && fontError == null;
   const numeralEnabled = numeralLoaded && numeralError == null;
+  // The theme names the 400 and 700 faces too, which come with the brand set.
+  const kitEnabled = kitFontsLoaded && kitFontsError == null && brandFontsEnabled;
 
   useEffect(() => {
     if (fontsReady) {
@@ -65,7 +71,11 @@ export default function RootLayout() {
 
   return (
     <GestureHandlerRootView style={styles.root}>
-      <BrandFontsProvider enabled={brandFontsEnabled} numeralEnabled={numeralEnabled}>
+      <BrandFontsProvider
+        enabled={brandFontsEnabled}
+        numeralEnabled={numeralEnabled}
+        kitEnabled={kitEnabled}
+      >
         <AppearanceProvider>
           <KitThemeProvider>
             <AuthProvider>
