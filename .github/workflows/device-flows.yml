@@ -347,9 +347,38 @@ jobs:
           tail -40 "$RUNNER_TEMP/local-api.log" >&2
           exit 1
 
+      # A full Xcode build (no cached binary) reuses object files from earlier builds. The
+      # nightly run on development writes the cache every branch can read.
+      - name: Install ccache
+        if: steps.native-restore.outputs.cache-hit != 'true'
+        run: brew install ccache
+
+      - name: Restore compiler cache
+        if: steps.native-restore.outputs.cache-hit != 'true'
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/.cache/kit-e2e/ccache
+          key: kit-e2e-ccache-${{ runner.os }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            kit-e2e-ccache-${{ runner.os }}-
+
       - name: Build the Simulator app
         id: build
-        run: apps/mobile/.maestro/build-local.sh
+        env:
+          # Expo's Podfile turns ccache on from this; without ccache installed it only warns.
+          USE_CCACHE: ${{ steps.native-restore.outputs.cache-hit != 'true' && '1' || '0' }}
+          CCACHE_DIR: /Users/runner/.cache/kit-e2e/ccache
+          CCACHE_MAXSIZE: 1.5G
+        run: |
+          apps/mobile/.maestro/build-local.sh
+          if command -v ccache >/dev/null; then ccache --show-stats; fi
+
+      - name: Save compiler cache
+        if: always() && steps.build.outcome == 'success' && steps.native-restore.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ~/.cache/kit-e2e/ccache
+          key: kit-e2e-ccache-${{ runner.os }}-${{ github.run_id }}-${{ github.run_attempt }}
 
       - name: Save native binary
         if: always() && steps.build.outcome == 'success' && steps.native-restore.outputs.cache-hit != 'true'
