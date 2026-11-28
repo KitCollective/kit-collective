@@ -99,7 +99,7 @@ describe("Notify, bid mails (05, 06, 07)", () => {
 
   it("new bid: button Se buddet links to the conversation at that bid", () => {
     const mail = newBid();
-    const url = `https://app.test/samtale/${CONVERSATION_ID}/bud/${MESSAGE_ID}`;
+    const url = `https://app.test/c/${CONVERSATION_ID}/m/${MESSAGE_ID}`;
     expect(mail.text).toContain(`Se buddet: ${url}`);
     expect(mail.html).toContain(`href="${url}"`);
   });
@@ -108,7 +108,7 @@ describe("Notify, bid mails (05, 06, 07)", () => {
     const mail = accepted();
     expect(mail.subject).toBe("Dit bud er accepteret");
     expectShown(mail, ["Dit bud er accepteret", "FC København", "Bud", "1250 kr", "Ejer", "ejer7"]);
-    const url = `https://app.test/samtale/${CONVERSATION_ID}`;
+    const url = `https://app.test/c/${CONVERSATION_ID}`;
     expect(mail.text).toContain(`Åbn samtalen: ${url}`);
     expect(mail.html).toContain(`href="${url}"`);
   });
@@ -117,7 +117,7 @@ describe("Notify, bid mails (05, 06, 07)", () => {
     const mail = declined();
     expect(mail.subject).toBe("Dit bud er afvist");
     expectShown(mail, ["Dit bud er afvist", "Bud", "1250 kr", "Ejer", "ejer7"]);
-    const url = `https://app.test/troeje/${JERSEY_ID}/bud`;
+    const url = `https://app.test/j/${JERSEY_ID}/bud`;
     expect(mail.text).toContain(`Send nyt bud: ${url}`);
     expect(mail.html).toContain(`href="${url}"`);
   });
@@ -203,6 +203,6 @@ describe("Notify, bid mails (05, 06, 07)", () => {
 
   it("defaults the link base to the product domain", () => {
     delete process.env.APP_LINK_BASE_URL;
-    expect(accepted().text).toContain(`https://kitcollective.app/samtale/${CONVERSATION_ID}`);
+    expect(accepted().text).toContain(`https://kitcollective.app/c/${CONVERSATION_ID}`);
   });
 });

@@ -259,7 +259,7 @@ describe("Bid mails (05, 06, 07) are sent by the bid actions /v1", () => {
     expect(mail?.text).toContain("F.C. København");
     expect(mail?.text).toContain("350 kr");
     expect(mail?.text).toContain(
-      `Se buddet: https://app.test/samtale/${bid.conversationId}/bud/${bid.messageId}`,
+      `Se buddet: https://app.test/c/${bid.conversationId}/m/${bid.messageId}`,
     );
     expect(mail?.html).toContain("https://api.test/v1/collection/showcase/photos/");
     expect(`${mail?.subject}${mail?.preheader}`).not.toContain("350");
@@ -299,7 +299,7 @@ describe("Bid mails (05, 06, 07) are sent by the bid actions /v1", () => {
     expect(accepted.map((mail) => mail.subject)).toEqual(["Dit bud er accepteret"]);
     expect(accepted[0]?.text).toContain("400 kr");
     expect(accepted[0]?.text).toContain(
-      `Åbn samtalen: https://app.test/samtale/${secondBid.conversationId}`,
+      `Åbn samtalen: https://app.test/c/${secondBid.conversationId}`,
     );
 
     const gone = mailsTo(first.email);
@@ -319,7 +319,7 @@ describe("Bid mails (05, 06, 07) are sent by the bid actions /v1", () => {
     const [mail, ...rest] = mailsTo(first.email);
     expect(rest).toHaveLength(0);
     expect(mail?.subject).toBe("Dit bud er afvist");
-    expect(mail?.text).toContain(`Send nyt bud: https://app.test/troeje/${jersey.id}/bud`);
+    expect(mail?.text).toContain(`Send nyt bud: https://app.test/j/${jersey.id}/bud`);
     expect(mail?.text).not.toContain("anden samler");
     expect(mailsTo(second.email)).toHaveLength(0);
   });
