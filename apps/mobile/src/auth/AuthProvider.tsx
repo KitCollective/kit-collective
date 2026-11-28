@@ -56,6 +56,8 @@ type AuthContextValue = {
   refreshUser: () => Promise<void>;
   /** `true` only when the Collector already has Plus. Otherwise it opens the paywall Sheet and never starts a trial. */
   requestPremiumAccess: () => Promise<boolean>;
+  /** Opens the KitCollective+ sheet directly (a mail link), without the entitlement check. */
+  openPaywall: () => Promise<void>;
   closePaywall: () => void;
   plus: {
     accessState: PlusAccessState;
@@ -348,6 +350,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       signOut,
       refreshUser,
       requestPremiumAccess,
+      openPaywall,
       closePaywall,
       plus: {
         accessState,
@@ -366,12 +369,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       signOut,
       refreshUser,
       requestPremiumAccess,
+      openPaywall,
       closePaywall,
       accessState,
       billingOffer,
       paywallOffer.monthPrice,
       loadTerms,
-      openPaywall,
     ],
   );
 
