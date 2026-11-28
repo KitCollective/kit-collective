@@ -112,7 +112,7 @@ async function releaseItems(
   }
   await db.query(
     `UPDATE ingest_job_item SET status = 'pending', locked_by = NULL, locked_at = NULL,
-            attempts = CASE WHEN $3 THEN GREATEST(attempts - 1, 0) ELSE attempts END,
+            attempts = CASE WHEN $3::boolean THEN GREATEST(attempts - 1, 0) ELSE attempts END,
             next_attempt_at = now() + make_interval(secs => $2), updated_at = now()
      WHERE id = ANY($1::uuid[])`,
     [itemIds, delaySeconds, undoAttempt],
@@ -206,12 +206,16 @@ export async function processFetchBatch(deps: FetchWorkerDeps): Promise<FetchBat
     const status = doc.statusCode ?? (doc.error ? 0 : 200);
     const challenge = isChallenge(doc);
 
-    const html = doc.rawHtml;
-    if (status === 200 && html && !challenge) {
-      const sha = sha256Hex(html);
+    const html = doc.rawHtml?.trim() ? doc.rawHtml : null;
+    const content = html ?? (doc.markdown?.trim() ? doc.markdown : null);
+    if (status === 200 && content && !challenge) {
+      // Hash af HTML (eller markdown, hvis Firecrawl kun returnerede den).
+      const sha = sha256Hex(content);
       const keys = rawObjectKeys("fka", sha);
       // R2 først: indholdsadresseret og uforanderligt, så en genkørsel aldrig overskriver noget.
-      await deps.rawStore.put(keys.html, html, "text/html; charset=utf-8");
+      if (html) {
+        await deps.rawStore.put(keys.html, html, "text/html; charset=utf-8");
+      }
       if (doc.markdown) {
         await deps.rawStore.put(keys.markdown, doc.markdown, "text/markdown; charset=utf-8");
       }
@@ -226,9 +230,9 @@ export async function processFetchBatch(deps: FetchWorkerDeps): Promise<FetchBat
             item.sourceUrlId,
             item.url,
             sha,
-            keys.html,
+            html ? keys.html : null,
             doc.markdown ? keys.markdown : null,
-            Buffer.byteLength(html, "utf8"),
+            Buffer.byteLength(content, "utf8"),
             doc.scrapeId ?? result.batchId,
           ],
         );
@@ -304,8 +308,8 @@ export async function processFetchBatch(deps: FetchWorkerDeps): Promise<FetchBat
         ],
       );
       await tx.query(
-        `UPDATE ingest_job_item SET status = $2, last_error_code = $3, credits_used = credits_used + $4,
-                next_attempt_at = CASE WHEN $2 = 'pending' THEN now() + make_interval(secs => $5) ELSE NULL END,
+        `UPDATE ingest_job_item SET status = $2::ingest_item_status, last_error_code = $3, credits_used = credits_used + $4,
+                next_attempt_at = CASE WHEN $2::ingest_item_status = 'pending' THEN now() + make_interval(secs => $5::int) ELSE NULL END,
                 locked_by = NULL, locked_at = NULL, updated_at = now()
          WHERE id = $1`,
         [item.id, itemStatus, code, creditsUsed, retryDelay],
@@ -344,7 +348,7 @@ export async function processFetchBatch(deps: FetchWorkerDeps): Promise<FetchBat
     await inTransaction(deps.db, async (tx) => {
       await tx.query(
         `UPDATE ingest_job_item SET status = $2, last_error_code = 'missing_in_batch',
-                next_attempt_at = CASE WHEN $2 = 'pending' THEN now() + interval '60 seconds' ELSE NULL END,
+                next_attempt_at = CASE WHEN $2::ingest_item_status = 'pending' THEN now() + interval '60 seconds' ELSE NULL END,
                 locked_by = NULL, locked_at = NULL, updated_at = now()
          WHERE id = $1`,
         [item.id, giveUp ? "failed" : "pending"],
