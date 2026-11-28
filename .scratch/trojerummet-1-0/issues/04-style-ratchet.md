@@ -1,6 +1,6 @@
 # 04 · CI refuses raw styling
 
-Status: ready
+Status: done
 Blocked by: 01
 write-scope: scripts/check-mobile-design-tokens.mjs, scripts/tests/**, scripts/mobile-style-baseline.json, docs/agents/error-ratcheting.md
 
@@ -14,3 +14,7 @@ Extend the existing mobile token check so numeric style values and font families
 - [ ] Adding a file or a new offence to the baseline fails.
 - [ ] Style recipes read only from the theme.
 - [ ] The check has tests and still runs in CI.
+
+## State 2026-11-28
+
+Built and tested. The baseline holds 45 files and 144 values (the 28 first estimated did not count width, height or min and max). Zero is allowed. The base-branch comparison applies once the baseline file exists on the base branch; until then only the exact count is enforced.
