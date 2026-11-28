@@ -386,13 +386,19 @@ export async function applyTestData(input: {
     });
 
     const entitlements = [
-      { userId: TEST_COLLECTOR_ID, source: "comp" as const, expires: TEST_COMP_EXPIRES },
-      // No live Entitlement and a spent trial: this Collector meets the paywall Sheet.
-      { userId: TEST_PEER_ID, source: null, expires: null },
-      { userId: TEST_SECOND_PEER_ID, source: null, expires: null },
+      {
+        userId: TEST_COLLECTOR_ID,
+        source: "comp" as const,
+        expires: TEST_COMP_EXPIRES,
+        trialUsed: true,
+      },
+      // Never had Plus: the app shows this Collector what Plus does (wishlist-paywall). A spent
+      // trial would read as lapsed, which shows the list instead.
+      { userId: TEST_PEER_ID, source: null, expires: null, trialUsed: false },
+      { userId: TEST_SECOND_PEER_ID, source: null, expires: null, trialUsed: true },
     ];
     for (const row of entitlements) {
-      const state = { source: row.source, expires: row.expires, trialUsed: true };
+      const state = { source: row.source, expires: row.expires, trialUsed: row.trialUsed };
       await tx
         .insert(entitlement)
         .values({ userId: row.userId, ...state })
