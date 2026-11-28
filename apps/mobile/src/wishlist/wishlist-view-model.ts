@@ -23,7 +23,21 @@ export type WishlistRow = {
   accessibilityLabel: string;
 };
 
-export type WishlistViewModel = { page: "empty" | "list"; rows: WishlistRow[] };
+export type WishlistLapsedCard = { title: string; body: string; buttonLabel: string };
+
+export type WishlistViewModel = {
+  page: "empty" | "list";
+  rows: WishlistRow[];
+  /** Set once Plus has expired. It sits first on the list, and each row offers only Slet. */
+  lapsedCard: WishlistLapsedCard | null;
+  canAdd: boolean;
+};
+
+const LAPSED_CARD: WishlistLapsedCard = {
+  title: "Plus er udløbet",
+  body: "Du får ikke besked om nye trøjer.",
+  buttonLabel: "Fortsæt",
+};
 
 const OPEN_SEASON_LABEL = "Alle sæsoner";
 const OPEN_SIZE_LABEL = "Alle størrelser";
@@ -65,9 +79,27 @@ function buildRow(entry: WishlistEntry): WishlistRow {
   };
 }
 
-export function buildWishlistViewModel(entries: WishlistEntry[]): WishlistViewModel {
+/** Drops the Matches, which a cached list from before Plus expired still carries. */
+function buildLapsedRow(entry: WishlistEntry): WishlistRow {
+  const row = buildRow(entry);
+  return {
+    ...row,
+    badge: { kind: "none" },
+    emptyLabel: null,
+    thumbs: [],
+    accessibilityLabel: `${row.title}, ${row.facetLine}`,
+  };
+}
+
+export function buildWishlistViewModel(
+  entries: WishlistEntry[],
+  access: "list" | "lapsed" = "list",
+): WishlistViewModel {
+  const lapsed = access === "lapsed";
   return {
     page: entries.length === 0 ? "empty" : "list",
-    rows: entries.map(buildRow),
+    rows: entries.map(lapsed ? buildLapsedRow : buildRow),
+    lapsedCard: lapsed ? LAPSED_CARD : null,
+    canAdd: !lapsed,
   };
 }

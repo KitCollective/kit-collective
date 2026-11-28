@@ -21,6 +21,7 @@ import {
   WishlistPremiumRequiredError,
 } from "@/api/wishlist";
 import { useAuth } from "@/auth/AuthProvider";
+import { ConfirmSheet } from "@/components/account-ui";
 import { SelectField } from "@/components/catalog-ui";
 import { Chip } from "@/components/chip";
 import { ClubPickerOverlay } from "@/components/club-picker-overlay";
@@ -68,6 +69,9 @@ export function WishlistScreen() {
   const cachedWishlist = usePlaceOverview("wishlist");
   const isLive = useIsPlaceHomeLive("wishlist");
   const [mode, setMode] = useState<WishlistSheetMode>("list");
+  // A form left open when Plus expired could only fail on Gem, so it falls back to the list.
+  const shownMode: WishlistSheetMode = page === "lapsed" ? "list" : mode;
+  const [deletingEntryId, setDeletingEntryId] = useState<string | null>(null);
   const [entries, setEntries] = useState<WishlistEntry[]>(cachedWishlist?.entries ?? []);
   const [loading, setLoading] = useState(cachedWishlist == null);
   const [saving, setSaving] = useState(false);
@@ -77,7 +81,10 @@ export function WishlistScreen() {
   const [seasonPickerOpen, setSeasonPickerOpen] = useState(false);
   const [seasonOptions, setSeasonOptions] = useState<Array<{ id: string; label: string }>>([]);
   const [loadingSeasons, setLoadingSeasons] = useState(false);
-  const viewModel = useMemo(() => buildWishlistViewModel(entries), [entries]);
+  const viewModel = useMemo(
+    () => buildWishlistViewModel(entries, page === "lapsed" ? "lapsed" : "list"),
+    [entries, page],
+  );
 
   useEffect(() => {
     if (!cachedWishlist) {
@@ -232,12 +239,21 @@ export function WishlistScreen() {
     await loadEntries();
   };
 
+  const confirmDelete = () => {
+    if (!deletingEntryId) {
+      return;
+    }
+
+    setDeletingEntryId(null);
+    void handleDelete(deletingEntryId);
+  };
+
   const handleThumbPress = (route: string) => {
     // SAFETY: the view-model builds `/search/${jerseyId}`, a typed Expo Router Href.
     router.push(route as Href);
   };
 
-  const sheetTitle = resolveWishlistSheetTitle(mode);
+  const sheetTitle = resolveWishlistSheetTitle(shownMode);
   const canSave = canSaveWishlistEntry(criteria, saving);
 
   if (page === "sell") {
@@ -249,38 +265,62 @@ export function WishlistScreen() {
     );
   }
 
+  const { lapsedCard, canAdd } = viewModel;
+  const lapsedNotice = lapsedCard ? (
+    <View
+      testID="wishlist-lapsed-card"
+      style={[styles.lapsedCard, { backgroundColor: theme.fillSecondary }]}
+    >
+      <Text style={[typography.label, { color: theme.contentPrimary }]}>{lapsedCard.title}</Text>
+      <Text style={[typography.body, { color: theme.contentSecondary }]}>{lapsedCard.body}</Text>
+      <Button
+        label={lapsedCard.buttonLabel}
+        testID="wishlist-lapsed-continue"
+        variant="primary"
+        width="fill"
+        onPress={() => void plus.openPaywall()}
+      />
+    </View>
+  ) : null;
+
   return (
     <View style={[styles.screen, { backgroundColor: theme.canvas }]}>
       <ScreenHeader
         title={sheetTitle}
         trailing={
-          mode === "form" ? (
+          shownMode === "form" ? (
             <IconButton name="Tilbage" icon="chevron-back" onPress={() => setMode("list")} />
           ) : undefined
         }
       />
       <View style={[styles.content, { paddingBottom: insets.bottom + space.insetMd }]}>
-        {mode === "list" ? (
+        {shownMode === "list" ? (
           <View style={styles.listBody}>
             {loading ? (
               <ActivityIndicator color={theme.fillPrimary} />
             ) : viewModel.page === "empty" ? (
-              <EmptyState
-                title={resolveWishlistEmptyTitle()}
-                body={resolveWishlistEmptyBody()}
-                action={
-                  <Button
-                    label={resolveWishlistEmptyActionLabel()}
-                    testID="wishlist-add"
-                    variant="primary"
-                    width="fill"
-                    onPress={() => void openCreateForm()}
-                  />
-                }
-              />
+              <>
+                {lapsedNotice}
+                <EmptyState
+                  title={resolveWishlistEmptyTitle()}
+                  body={canAdd ? resolveWishlistEmptyBody() : undefined}
+                  action={
+                    canAdd ? (
+                      <Button
+                        label={resolveWishlistEmptyActionLabel()}
+                        testID="wishlist-add"
+                        variant="primary"
+                        width="fill"
+                        onPress={() => void openCreateForm()}
+                      />
+                    ) : undefined
+                  }
+                />
+              </>
             ) : (
               <>
                 <ScrollView>
+                  {lapsedNotice}
                   {viewModel.rows.map((row, index) => {
                     const entry = entries[index];
                     return (
@@ -330,7 +370,14 @@ export function WishlistScreen() {
                               {row.badge.label}
                             </Text>
                           ) : null}
-                          {entry ? (
+                          {entry && lapsedCard ? (
+                            <Button
+                              label="Slet"
+                              testID="wishlist-lapsed-delete"
+                              variant="tertiary"
+                              onPress={() => setDeletingEntryId(entry.id)}
+                            />
+                          ) : entry ? (
                             <>
                               <IconButton
                                 name="Rediger"
@@ -349,7 +396,7 @@ export function WishlistScreen() {
                           <Text style={[typography.caption, { color: theme.contentMuted }]}>
                             {row.emptyLabel}
                           </Text>
-                        ) : (
+                        ) : row.thumbs.length > 0 ? (
                           <ScrollView
                             horizontal
                             showsHorizontalScrollIndicator={false}
@@ -395,18 +442,20 @@ export function WishlistScreen() {
                               </Pressable>
                             ))}
                           </ScrollView>
-                        )}
+                        ) : null}
                       </View>
                     );
                   })}
                 </ScrollView>
-                <Button
-                  label="Tilføj"
-                  testID="wishlist-add"
-                  variant="primary"
-                  width="fill"
-                  onPress={() => void openCreateForm()}
-                />
+                {canAdd ? (
+                  <Button
+                    label="Tilføj"
+                    testID="wishlist-add"
+                    variant="primary"
+                    width="fill"
+                    onPress={() => void openCreateForm()}
+                  />
+                ) : null}
               </>
             )}
           </View>
@@ -490,6 +539,16 @@ export function WishlistScreen() {
         )}
       </View>
 
+      <ConfirmSheet
+        visible={deletingEntryId !== null}
+        title="Slet ønske?"
+        consequence="Ønsket forsvinder fra din liste."
+        confirmLabel="Slet"
+        confirmTestID="wishlist-delete-confirm"
+        onConfirm={confirmDelete}
+        onDismiss={() => setDeletingEntryId(null)}
+      />
+
       {clubPickerOpen && accessToken ? (
         <ClubPickerOverlay
           visible={clubPickerOpen}
@@ -540,6 +599,11 @@ const styles = StyleSheet.create({
   chipRow: {
     flexDirection: "row",
     flexWrap: "wrap",
+    gap: space.gapSm,
+  },
+  lapsedCard: {
+    borderRadius: radius.md,
+    padding: space.insetMd,
     gap: space.gapSm,
   },
   wishRow: {
