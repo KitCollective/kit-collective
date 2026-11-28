@@ -69,7 +69,8 @@ Rules:
 | `contentDisabled` *(new)* | `#A9AAA6` | `#5C5E63` | disabled only, never readable text |
 | `contentInverse` | `#FFFFFF` | `#121315` | on `fillPrimary` |
 | `fillPrimary` | `#1B1C1F` | `#F2F2EF` | the one primary action, on switch, focus mark |
-| `attention` *(new)* | `#EBD96A` | `#EBD96A` | "waiting for you" only; text on it is `#1B1C1F` |
+| `attention` *(new)* | `#EBD96A` | `#EBD96A` | "waiting for you" only |
+| `onAttention` *(new)* | `#1B1C1F` | `#1B1C1F` | text on `attention`, in both modes |
 | `danger` | `#A8362A` | `#E0705F` | destructive, errors |
 | `success` | `#2E6B46` | `#6FBF8C` | confirmed, verified |
 | `scrim` | `rgba(27,28,31,.45)` | `rgba(0,0,0,.6)` | behind sheets |

@@ -1,6 +1,6 @@
 # 01 · The Trøjerummet theme object
 
-Status: ready
+Status: in-progress
 Blocked by: none
 write-scope: apps/mobile/src/kit-theme/**, apps/mobile/app/_layout.tsx, apps/mobile/package.json, pnpm-lock.yaml, apps/mobile/app.config.*, scripts/check-mobile-design-tokens.mjs
 
@@ -16,3 +16,7 @@ One typed, serialisable `Theme` (colour, type, space, size, radius, elevation, m
 - [ ] Existing screens look exactly as before.
 - [ ] The token check allows the new theme module and nothing else new.
 - [ ] A development build with the haptics dependency runs on a device or simulator.
+
+## State 2026-11-28
+
+Built. Tests, typecheck, lint, format and token check pass. **Not done**: the development build on a device or simulator. It stopped with "No space left on device"; run `npx expo run:ios` once the disk has room (CocoaPods needs `LANG=en_US.UTF-8`).

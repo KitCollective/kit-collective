@@ -19,6 +19,7 @@ import { AuthProvider } from "@/auth/AuthProvider";
 import { CaptureChooserProvider } from "@/capture/capture-chooser";
 import { toastConfig } from "@/components/toast-config";
 import { LoadingScreen } from "@/first-session/splash-loading";
+import { KitThemeProvider } from "@/kit-theme";
 import { MailLinkGate } from "@/links/mail-link-gate";
 import { StickySizeBinding } from "@/prefs/sticky-size-binding";
 import { AppearanceProvider } from "@/theme/appearance";
@@ -66,27 +67,29 @@ export default function RootLayout() {
     <GestureHandlerRootView style={styles.root}>
       <BrandFontsProvider enabled={brandFontsEnabled} numeralEnabled={numeralEnabled}>
         <AppearanceProvider>
-          <AuthProvider>
-            <StickySizeBinding />
-            <MailLinkGate />
-            <CaptureChooserProvider>
-              <Stack screenOptions={{ headerShown: false }}>
-                <Stack.Screen name="index" />
-                <Stack.Screen name="(first-session)" />
-                <Stack.Screen name="(tabs)" />
-                <Stack.Screen name="(capture)" options={{ presentation: "fullScreenModal" }} />
-              </Stack>
-            </CaptureChooserProvider>
-            {/*
-              Standard-library toast host (react-native-toast-message). Rendered at the
-              app root — after the navigators, NOT inside a React Native Modal — so it
-              layers above tabs and first-session. The (capture) fullScreenModal is a
-              separate native surface, so it mounts its own host (see
-              app/(capture)/_layout.tsx); the library's ref-priority stack routes shows
-              to the topmost mounted host. docs/design-system.md → Toast.
-            */}
-            <Toast config={toastConfig} position="bottom" bottomOffset={insets.bottom + 72} />
-          </AuthProvider>
+          <KitThemeProvider>
+            <AuthProvider>
+              <StickySizeBinding />
+              <MailLinkGate />
+              <CaptureChooserProvider>
+                <Stack screenOptions={{ headerShown: false }}>
+                  <Stack.Screen name="index" />
+                  <Stack.Screen name="(first-session)" />
+                  <Stack.Screen name="(tabs)" />
+                  <Stack.Screen name="(capture)" options={{ presentation: "fullScreenModal" }} />
+                </Stack>
+              </CaptureChooserProvider>
+              {/*
+                Standard-library toast host (react-native-toast-message). Rendered at the
+                app root — after the navigators, NOT inside a React Native Modal — so it
+                layers above tabs and first-session. The (capture) fullScreenModal is a
+                separate native surface, so it mounts its own host (see
+                app/(capture)/_layout.tsx); the library's ref-priority stack routes shows
+                to the topmost mounted host. docs/design-system.md → Toast.
+              */}
+              <Toast config={toastConfig} position="bottom" bottomOffset={insets.bottom + 72} />
+            </AuthProvider>
+          </KitThemeProvider>
         </AppearanceProvider>
       </BrandFontsProvider>
     </GestureHandlerRootView>

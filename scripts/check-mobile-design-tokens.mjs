@@ -20,6 +20,8 @@ import { join, relative } from "node:path";
 
 const mobileRoot = "apps/mobile";
 const tokenFile = "apps/mobile/src/theme/tokens.ts";
+/** Trøjerummet raw values. The one other file allowed to name colours (Revision 2026-11-28). */
+const kitPrimitivesFile = "apps/mobile/src/kit-theme/primitives.ts";
 const tabBarLayoutFile = "apps/mobile/src/theme/tab-bar-layout.ts";
 
 /** Icon-only button with hitSlop but no min 44×44 target (KIT-42 round 7). */
@@ -312,7 +314,7 @@ function walk(dir) {
     }
 
     if (!/\.(tsx|ts)$/.test(entry.name)) continue;
-    if (fullPath === tokenFile) continue;
+    if (fullPath === tokenFile || fullPath === kitPrimitivesFile) continue;
 
     const source = readFileSync(fullPath, "utf8");
     const rel = relative(process.cwd(), fullPath);
