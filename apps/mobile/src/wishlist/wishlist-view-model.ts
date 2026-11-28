@@ -28,9 +28,19 @@ export type WishlistLapsedCard = { title: string; body: string; buttonLabel: str
 export type WishlistViewModel = {
   page: "empty" | "list";
   rows: WishlistRow[];
-  /** Set once Plus has expired. It sits first on the list, and each row offers only Slet. */
+  /** Set once Plus has expired. It sits first on the list. */
   lapsedCard: WishlistLapsedCard | null;
   canAdd: boolean;
+  /** What a row ends with: More, or only Slet once Plus has expired. */
+  rowAction: "more" | "delete";
+};
+
+export const WISH_MORE = { name: "Mere", editLabel: "Rediger", deleteLabel: "Slet" };
+
+export const WISH_DELETE_CONFIRM = {
+  title: "Slet ønske?",
+  consequence: "Ønsket forsvinder fra din liste.",
+  confirmLabel: "Slet",
 };
 
 const LAPSED_CARD: WishlistLapsedCard = {
@@ -101,5 +111,6 @@ export function buildWishlistViewModel(
     rows: entries.map(lapsed ? buildLapsedRow : buildRow),
     lapsedCard: lapsed ? LAPSED_CARD : null,
     canAdd: !lapsed,
+    rowAction: lapsed ? "delete" : "more",
   };
 }

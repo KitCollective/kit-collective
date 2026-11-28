@@ -1,6 +1,10 @@
 import type { WishlistEntry } from "@kit/api-contract";
 import { describe, expect, it } from "vitest";
-import { buildWishlistViewModel } from "../src/wishlist/wishlist-view-model";
+import {
+  buildWishlistViewModel,
+  WISH_DELETE_CONFIRM,
+  WISH_MORE,
+} from "../src/wishlist/wishlist-view-model";
 
 const UUID = "550e8400-e29b-41d4-a716-446655440000";
 const UUID_B = "550e8400-e29b-41d4-a716-446655440001";
@@ -42,6 +46,7 @@ describe("buildWishlistViewModel", () => {
       rows: [],
       lapsedCard: null,
       canAdd: true,
+      rowAction: "more",
     });
   });
 
@@ -167,6 +172,19 @@ describe("buildWishlistViewModel", () => {
     expect(rows[2]?.accessibilityLabel).toBe("F.C. København · 2023/24, Hjemme · M, 2 nye matches");
   });
 
+  it("gives each row More, which holds Rediger and Slet", () => {
+    expect(buildWishlistViewModel([clubWish]).rowAction).toBe("more");
+    expect(WISH_MORE).toEqual({ name: "Mere", editLabel: "Rediger", deleteLabel: "Slet" });
+  });
+
+  it("asks before a wish is deleted", () => {
+    expect(WISH_DELETE_CONFIRM).toEqual({
+      title: "Slet ønske?",
+      consequence: "Ønsket forsvinder fra din liste.",
+      confirmLabel: "Slet",
+    });
+  });
+
   it("is the list page with a row per wish, in the API's order", () => {
     const model = buildWishlistViewModel([clubWish, { ...clubWish, id: UUID_C }]);
     expect(model.page).toBe("list");
@@ -198,6 +216,10 @@ describe("buildWishlistViewModel for a lapsed Collector", () => {
     expect(model.page).toBe("empty");
     expect(model.lapsedCard).toEqual(card);
     expect(model.canAdd).toBe(false);
+  });
+
+  it("offers Slet on the row instead of More", () => {
+    expect(buildWishlistViewModel([matched], "lapsed").rowAction).toBe("delete");
   });
 
   it("keeps each wish without its Matches, so only Slet is left on the row", () => {
