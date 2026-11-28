@@ -14,8 +14,9 @@ import {
   readPreparedDevicePhotoUri,
   resizeActionForMaxLongEdge,
   scheduleDevicePhotoPrepare,
-  timedAdapter,
+  trackedAdapter,
   VISION_IDENTITY_MAX_EDGE,
+  waitingPrepareCalls,
   warmDevicePrepareForDraft,
 } from "../src/capture/photoPrepare";
 
@@ -327,25 +328,16 @@ describe("warmDevicePrepareForDraft", () => {
   });
 });
 
-describe("timedAdapter", () => {
-  it("names the call that never returns", async () => {
-    const lines: string[] = [];
-    const adapter = timedAdapter(
-      {
-        getImageInfo: async () => ({ width: 10, height: 10 }),
-        manipulateAsync: () => new Promise<never>(() => undefined),
-      },
-      (line) => lines.push(line),
-      () => 0,
-    );
+describe("trackedAdapter", () => {
+  it("names the call that has not returned", async () => {
+    const adapter = trackedAdapter({
+      getImageInfo: async () => ({ width: 10, height: 10 }),
+      manipulateAsync: () => new Promise<never>(() => undefined),
+    });
 
     void prepareDevicePhoto("file://a.jpg", "front", "visionIdentity", adapter);
     await new Promise((resolve) => setTimeout(resolve, 0));
 
-    expect(lines).toEqual([
-      "[identity] prepare getImageInfo started",
-      "[identity] prepare getImageInfo done in 0 ms",
-      "[identity] prepare manipulate started",
-    ]);
+    expect(waitingPrepareCalls()).toEqual(["manipulate"]);
   });
 });

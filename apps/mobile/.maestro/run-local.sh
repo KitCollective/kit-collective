@@ -60,8 +60,8 @@ done
 
 # A photo read that never reached Vision shows the same screen as a Vision that found nothing, so
 # a flow expecting the latter would pass. The app logs it; the log decides.
-lost="$(find out -name device-simulator.log -newer "$started" -exec grep -hE '\[identity\].*(lost at build|prepare )' {} + || true)"
-if grep -q 'lost at build' <<<"$lost"; then
+lost="$(find out -name device-simulator.log -newer "$started" -exec grep -hE '\[identity\].*lost at build' {} + || true)"
+if [[ -n "$lost" ]]; then
   echo "The app never sent a Vision request: its photo preparation did not finish." >&2
   printf '%s\n' "$lost" | sed -E 's/.*(\[identity\])/\1/' | tail -20 >&2
   [[ "$code" -ne 0 ]] || code=1

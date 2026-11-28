@@ -39,6 +39,7 @@ import {
   resetIdentityState,
 } from "@/capture/identityDraftState";
 import { buildIdentitySuggestRequest } from "@/capture/identitySuggestRequest";
+import { waitingPrepareCalls } from "@/capture/photoPrepare";
 
 type IdentityFieldSnapshot = {
   fieldPreselect: VisionFieldPreselect;
@@ -159,8 +160,10 @@ export async function runIdentityRead({
     }
   } catch (error) {
     const pendingJob = stage === "poll" && jobId ? ` (job ${jobId} still pending)` : "";
+    const waiting = stage === "build" ? waitingPrepareCalls() : [];
+    const openCalls = waiting.length > 0 ? ` (waiting on ${waiting.join(", ")})` : "";
     log.error(
-      `${prefix} lost at ${stage} after ${Date.now() - stageStartedAt} ms: ${identityErrorCode(error)}${pendingJob}`,
+      `${prefix} lost at ${stage} after ${Date.now() - stageStartedAt} ms: ${identityErrorCode(error)}${pendingJob}${openCalls}`,
     );
     settleIdle();
   }

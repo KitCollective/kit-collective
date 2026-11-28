@@ -24,7 +24,7 @@ E2E_FLOWS=regression E2E_FLOW_LIST="$(node scripts/device-flows-plan.mjs --base 
 
 A source file selects the flows of the screens that import it. The hosted run does not repeat a green run while nothing the app or its flows are built from has changed, and takes the before pass only when UI source changed. A later phase (review, fix, merge) reuses the green result for the same inputs instead of running the screens again.
 
-A run also fails when the app log says an identity read was lost before the request was sent (`lost at build`): that screen looks the same as a Vision that found nothing. The `[identity] prepare ...` lines before it name the native call that did not return.
+A run also fails when the app log says an identity read was lost before the request was sent (`lost at build`): that screen looks the same as a Vision that found nothing. The line ends with `(waiting on getImageInfo)` or `(waiting on manipulate)` when a native photo call did not return.
 
 They cover:
 
