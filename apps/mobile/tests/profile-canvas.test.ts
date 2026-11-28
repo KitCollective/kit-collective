@@ -48,6 +48,15 @@ describe("Profil home (KIT-520)", () => {
   });
 });
 
+describe("Indstillinger keeps Cookies reachable (KIT-520)", () => {
+  // Home lost its Cookie row, so this is the one way to withdraw consent in the app.
+  it("opens Cookie-indstillinger from a Cookies row", () => {
+    const settings = readFileSync(join(profileDir, "indstillinger.tsx"), "utf8");
+    expect(settings).toContain('title="Cookies"');
+    expect(settings).toContain('router.push("/(tabs)/profile/cookie-indstillinger")');
+  });
+});
+
 describe("Se som andre on the Peer Profil screen (KIT-520 AC 5)", () => {
   const peer = readFileSync(peerScreenPath, "utf8");
 

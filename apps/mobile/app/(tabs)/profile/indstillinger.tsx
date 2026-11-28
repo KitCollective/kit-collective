@@ -208,6 +208,12 @@ export default function SettingsScreen() {
               onPress={() => router.push("/(tabs)/profile/privatlivsindstillinger")}
             />
             <ProfileRowDivider />
+            <ListNavigateRow
+              title="Cookies"
+              icon="shield-checkmark-outline"
+              onPress={() => router.push("/(tabs)/profile/cookie-indstillinger")}
+            />
+            <ProfileRowDivider />
             <ListDangerRow
               title="Log ud"
               icon="log-out-outline"
