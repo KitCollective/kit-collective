@@ -6,6 +6,7 @@ import {
   type PhotoPreparePurpose,
   readPreparedDevicePhotoBase64,
   readPreparedDevicePhotoUri,
+  trackedAdapter,
 } from "./photoPrepare";
 
 export async function readPhotoBase64(uri: string): Promise<string> {
@@ -27,7 +28,11 @@ export async function readPreparedPhotoBase64(
   role: PhotoRole,
   purpose: PhotoPreparePurpose,
 ): Promise<string> {
-  return readPreparedDevicePhotoBase64(uri, role, purpose, expoPhotoManipulatorAdapter);
+  const adapter =
+    purpose === "visionIdentity"
+      ? trackedAdapter(expoPhotoManipulatorAdapter)
+      : expoPhotoManipulatorAdapter;
+  return readPreparedDevicePhotoBase64(uri, role, purpose, adapter);
 }
 
 export async function readPreparedPhotoUri(

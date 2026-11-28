@@ -23,10 +23,13 @@ name: Device flows
 # and the approver's logins; a local `device-run.sh` still produces them.
 #
 # Triggers:
-#   - nightly: the eight regression flows against `development` (no status)
+#   - nightly: the regression flows against `development` (no status), skipped when nothing the
+#     app is built from changed since the last green nightly. A red nightly opens or comments on
+#     the issue "Nightly Device flows are red"; the next green one closes it.
 #   - label `run-device-flows` on a PR: that issue's slice flow (issue key from the
 #     branch name, e.g. claude/kit-279-59e33d). `node scripts/request-device-flows.mjs`
-#     sets the label; a new head needs the label set again.
+#     sets the label; a new head needs the label set again. A PR without a slice flow runs the
+#     regression flows its diff touches (scripts/device-flows-plan.mjs).
 #   - manual: pick regression or slice (and an issue key; no status)
 #   - manual, flows: artifact: one flow taken from a named run artifact of the
 #     Holdout repo's producer (KIT-352, KIT-366, ADR-0060; its source is
@@ -46,6 +49,10 @@ on:
         type: choice
         options: [regression, slice, artifact]
         default: regression
+      list:
+        description: For a regression run, only these flows, space separated; empty runs all
+        required: false
+        type: string
       issue:
         description: Issue key for a slice run, for example KIT-279
         required: false
@@ -77,9 +84,99 @@ permissions:
   statuses: write
 
 jobs:
+  # Whether a macOS runner is needed at all, and for which flows. Cheap, on Linux.
+  plan:
+    if: github.event_name != 'pull_request' || github.event.label.name == 'run-device-flows'
+    runs-on: ubuntu-latest
+    outputs:
+      run: ${{ steps.plan.outputs.run }}
+      flows: ${{ steps.plan.outputs.flows }}
+      list: ${{ steps.plan.outputs.list }}
+      ui: ${{ steps.plan.outputs.ui }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+
+      - name: Plan the run
+        id: plan
+        env:
+          EVENT: ${{ github.event_name }}
+          INPUT_FLOWS: ${{ inputs.flows }}
+          INPUT_LIST: ${{ inputs.list }}
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          out() { echo "$1=$2" >> "$GITHUB_OUTPUT"; }
+          out run true
+          out list ""
+          out ui false
+          case "$EVENT" in
+            schedule)
+              out flows regression
+              last="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/device-flows.yml/runs?event=schedule&status=success&per_page=1" \
+                --jq '.workflow_runs[0].head_sha // empty')"
+              if [[ -n "$last" ]] && git cat-file -e "$last^{commit}" 2>/dev/null; then
+                node scripts/device-flows-plan.mjs --base "$last" --github-output "$RUNNER_TEMP/plan"
+                if grep -qx 'changed=false' "$RUNNER_TEMP/plan"; then
+                  echo "Nothing the app is built from changed since the last green nightly ($last)." >> "$GITHUB_STEP_SUMMARY"
+                  out run false
+                fi
+              fi
+              ;;
+            pull_request)
+              base="$(git merge-base HEAD "origin/$BASE_REF")"
+              key="$(printf '%s' "$HEAD_REF" | grep -oiE 'kit-[0-9]+' | head -1 | tr '[:lower:]' '[:upper:]' || true)"
+              if [[ -n "$key" && -f "apps/mobile/.maestro/slices/$key.yaml" ]]; then
+                out flows slice
+              else
+                out flows regression
+              fi
+              node scripts/device-flows-plan.mjs --base "$base" --github-output "$RUNNER_TEMP/plan"
+              out ui "$(sed -n 's/^ui=//p' "$RUNNER_TEMP/plan")"
+
+              # The same screens are not run again: a green run of an earlier head of this PR
+              # stands while nothing the app or its flows are built from has changed since.
+              head="$(git rev-parse HEAD)"
+              for sha in $(git rev-list --max-count=16 "$base..HEAD" | tail -n +2); do
+                state="$(gh api "repos/$GITHUB_REPOSITORY/commits/$sha/statuses" \
+                  --jq 'map(select(.context == "Device flows"))[0].state // empty')"
+                [[ "$state" == success ]] || continue
+                node scripts/device-flows-plan.mjs --base "$sha" --github-output "$RUNNER_TEMP/since"
+                if grep -qx 'changed=false' "$RUNNER_TEMP/since" &&
+                  git diff --quiet "$sha" HEAD -- apps/mobile/.maestro; then
+                  gh api "repos/$GITHUB_REPOSITORY/statuses/$head" -f context="Device flows" -f state=success \
+                    -f description="Unchanged since ${sha:0:7}, which passed" >/dev/null
+                  echo "Nothing the app is built from changed since ${sha:0:7}: its green run stands." >> "$GITHUB_STEP_SUMMARY"
+                  out run false
+                  exit 0
+                fi
+                break
+              done
+
+              if [[ -z "$key" || ! -f "apps/mobile/.maestro/slices/$key.yaml" ]]; then
+                list="$(sed -n 's/^flows=//p' "$RUNNER_TEMP/plan")"
+                if [[ -z "$list" ]]; then
+                  echo "No Device flow is needed for this diff." >> "$GITHUB_STEP_SUMMARY"
+                  out run false
+                fi
+                out list "$list"
+              fi
+              ;;
+            *)
+              out flows "$INPUT_FLOWS"
+              [[ "$INPUT_LIST" =~ ^[a-z0-9\ -]*$ ]] || { echo "list must be flow names." >&2; exit 2; }
+              out list "$INPUT_LIST"
+              ;;
+          esac
+
   ios:
     name: iOS Simulator
-    if: github.event_name != 'pull_request' || github.event.label.name == 'run-device-flows'
+    needs: plan
+    if: needs.plan.outputs.run == 'true'
     runs-on: macos-latest
     # A run that has to build the native binary took 41 minutes once and 58 the next time (the
     # second one was cancelled at 60, in the flow step). A cache hit needs a fraction of this.
@@ -90,12 +187,13 @@ jobs:
       # is disposable and lives on this runner only.
       E2E_LOCK_HELD: "1"
       E2E_LOCAL_DATABASE_URL: postgresql://kit:kit@localhost:5432/kit_e2e_test
-      E2E_FLOWS: ${{ (github.event_name == 'schedule' || inputs.flows == 'regression') && 'regression' || inputs.flows == 'artifact' && 'artifact' || 'slice' }}
+      E2E_FLOWS: ${{ needs.plan.outputs.flows }}
+      E2E_FLOW_LIST: ${{ needs.plan.outputs.list }}
       E2E_ISSUE: ${{ inputs.issue }}
       LANG: en_US.UTF-8
       LC_ALL: en_US.UTF-8
       GH_TOKEN: ${{ github.token }}
-      # Only a PR's slice run speaks for a head; the nightly and manual runs (artifact runs
+      # Only a PR run speaks for a head; the nightly and manual runs (artifact runs
       # included) set no status.
       STATUS_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || '' }}
       RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
@@ -316,8 +414,8 @@ jobs:
           FLOWS: ${{ steps.flows.outcome }}
         run: |
           case "$FLOWS" in
-            success) state=success; description="The slice flow passed on the hosted iOS Simulator" ;;
-            failure) state=failure; description="The slice flow failed; screenshots are in the run artifact" ;;
+            success) state=success; description="The $E2E_FLOWS flows passed on the hosted iOS Simulator" ;;
+            failure) state=failure; description="A $E2E_FLOWS flow failed; screenshots are in the run artifact" ;;
             *) state=error; description="The run stopped before the flow finished" ;;
           esac
           gh api "repos/$GITHUB_REPOSITORY/statuses/$STATUS_SHA" -f context="Device flows" \
@@ -330,7 +428,8 @@ jobs:
       # A base with other native code would need a full Xcode build: it is skipped, with a note.
       - name: Visual review, base pass
         id: base
-        if: always() && env.E2E_FLOWS == 'slice' && env.STATUS_SHA != '' && steps.build.outcome == 'success'
+        # Only a change to what is drawn has a different "before" to show.
+        if: always() && env.E2E_FLOWS == 'slice' && env.STATUS_SHA != '' && steps.build.outcome == 'success' && needs.plan.outputs.ui == 'true'
         continue-on-error: true
         timeout-minutes: 30
         env:
@@ -390,6 +489,7 @@ jobs:
         run: |
           command -v ffmpeg >/dev/null || brew install ffmpeg || echo "No ffmpeg: recordings are kept uncut when they fit."
           key="$(cd apps/mobile/.maestro && source ./source-stamp.sh && source ./slice-flow.sh && slice_issue_key)"
+          [[ -n "$BASE_STATUS" ]] || BASE_NOTE="No UI source changed: no before was taken."
           note=()
           [[ -n "$BASE_NOTE" ]] && note=(--before-note "$BASE_NOTE")
           node scripts/e2e/visual-review.mjs \
@@ -409,3 +509,35 @@ jobs:
           path: ${{ runner.temp }}/visual-review
           retention-days: 14
           if-no-files-found: error
+
+  # A red nightly nobody sees is not a check: it becomes one open issue until a nightly is green.
+  report:
+    needs: [plan, ios]
+    if: always() && github.event_name == 'schedule' && needs.ios.result != 'skipped'
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    steps:
+      - name: Open, update or close the nightly issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RESULT: ${{ needs.ios.result }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          title="Nightly Device flows are red"
+          number="$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "in:title \"$title\"" \
+            --json number,title --jq "map(select(.title == \"$title\"))[0].number // empty")"
+          if [[ "$RESULT" == success ]]; then
+            if [[ -n "$number" ]]; then
+              gh issue close "$number" --repo "$GITHUB_REPOSITORY" --comment "Green again on $SHA: $RUN_URL"
+            fi
+          elif [[ "$RESULT" == failure ]]; then
+            body="Failed on $SHA: $RUN_URL"
+            if [[ -n "$number" ]]; then
+              gh issue comment "$number" --repo "$GITHUB_REPOSITORY" --body "$body"
+            else
+              gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --body "$body"
+            fi
+          fi

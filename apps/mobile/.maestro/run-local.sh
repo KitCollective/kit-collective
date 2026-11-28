@@ -3,7 +3,7 @@
 #   1. .maestro/local-api.sh              (terminal 1: local API on a disposable database)
 #   2. .maestro/build-local.sh            (Release build on the flows' own simulator)
 #   3. .maestro/run-local.sh [flow.yaml]  (terminal 2; no argument = this issue's slice flow,
-#      E2E_FLOWS=regression = the nine regression flows)
+#      E2E_FLOWS=regression = the nine regression flows, or only those named in E2E_FLOW_LIST)
 # Screenshots and recordings land in .maestro/out/.
 set -euo pipefail
 
@@ -37,17 +37,33 @@ export MAESTRO_PEER_EMAIL="$E2E_PEER_EMAIL"
 xcrun simctl spawn "$E2E_SIMULATOR_UDID" defaults write com.apple.Accessibility ReduceMotionEnabled -bool YES
 xcrun simctl status_bar "$E2E_SIMULATOR_UDID" override --time "9:41" --batteryState charged --batteryLevel 100
 
-# A named file, else the regression flows when asked for, else this issue's slice flow.
-target="${1:-}"
-if [[ -z "$target" ]]; then
-  if [[ "${E2E_FLOWS:-slice}" == regression ]]; then
-    target="$PWD"
-  else
-    target="$(slice_flow_path)"
-  fi
-fi
-if [[ "$target" != /* ]]; then
-  target="$PWD/$target"
+# A named file, else the regression flows when asked for (all, or those E2E_FLOW_LIST names),
+# else this issue's slice flow.
+targets=()
+if [[ -n "${1:-}" ]]; then
+  targets=("$1")
+elif [[ "${E2E_FLOWS:-slice}" != regression ]]; then
+  targets=("$(slice_flow_path)")
+elif [[ -n "${E2E_FLOW_LIST:-}" ]]; then
+  for name in $E2E_FLOW_LIST; do targets+=("regression/$name.yaml"); done
+else
+  targets=("$PWD")
 fi
 mkdir -p out
-maestro --udid "$E2E_SIMULATOR_UDID" test --test-output-dir "$PWD/out" "$target"
+started="out/.started"
+: > "$started"
+code=0
+for target in "${targets[@]}"; do
+  [[ "$target" == /* ]] || target="$PWD/$target"
+  maestro --udid "$E2E_SIMULATOR_UDID" test --test-output-dir "$PWD/out" "$target" || code=$?
+done
+
+# A photo read that never reached Vision shows the same screen as a Vision that found nothing, so
+# a flow expecting the latter would pass. The app logs it; the log decides.
+lost="$(find out -name device-simulator.log -newer "$started" -exec grep -hE '\[identity\].*lost at build' {} + || true)"
+if [[ -n "$lost" ]]; then
+  echo "The app never sent a Vision request: its photo preparation did not finish." >&2
+  printf '%s\n' "$lost" | sed -E 's/.*(\[identity\])/\1/' | tail -20 >&2
+  [[ "$code" -ne 0 ]] || code=1
+fi
+exit "$code"

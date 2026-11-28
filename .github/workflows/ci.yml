@@ -28,38 +28,41 @@ env:
   BETTER_AUTH_URL: http://127.0.0.1:3000
 
 jobs:
-  # Decides whether the API database suite can be skipped. Only a PR that touches
-  # nothing but the mobile app, the admin app, docs or agent tooling may skip it.
-  # Lane pushes and the merge queue always run everything.
-  changes:
+  # What this change needs, from the `checks` table in factory.config.json (the same table
+  # `scripts/verify.mjs` reads locally). A PR runs what its diff touches; the merge queue and the
+  # staging and production lanes run everything. A push to development is the commit the merge
+  # queue already tested, so it only warms the caches.
+  select:
+    if: github.event_name != 'push' || github.ref_name != 'development'
     runs-on: ubuntu-latest
     outputs:
-      api: ${{ steps.diff.outputs.api }}
+      typecheck: ${{ steps.select.outputs.typecheck }}
+      factory: ${{ steps.select.outputs.factory }}
+      optio: ${{ steps.select.outputs.optio }}
+      packages: ${{ steps.select.outputs.packages }}
+      api: ${{ steps.select.outputs.api }}
+      image: ${{ steps.select.outputs.image }}
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
 
-      - name: Detect API-relevant changes
-        id: diff
+      - name: Select checks
+        id: select
         env:
           EVENT: ${{ github.event_name }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
-          if [ "$EVENT" != "pull_request" ]; then
-            echo "api=true" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          relevant=$(git diff --name-only "$BASE_SHA" HEAD \
-            | grep -Ev '^(apps/mobile/|apps/admin/|docs/|\.cursor/|\.scratch/)|\.md$' || true)
-          if [ -n "$relevant" ]; then
-            echo "api=true" >> "$GITHUB_OUTPUT"
+          if [ "$EVENT" = "pull_request" ]; then
+            node scripts/select-checks.mjs --base "$BASE_SHA" --github-output "$GITHUB_OUTPUT"
           else
-            echo "api=false" >> "$GITHUB_OUTPUT"
+            node scripts/select-checks.mjs --all --github-output "$GITHUB_OUTPUT"
           fi
 
-  # Build, typecheck, lint and every ratchet. No database.
+  # Lint and every ratchet on every change; build, typecheck and the factory script tests when
+  # selected. No database.
   static:
+    needs: select
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -70,299 +73,44 @@ jobs:
         with:
           turbo-cache-key: static
 
-      - name: Build
-        run: pnpm build
-
-      - name: Typecheck
-        run: pnpm typecheck
-
       - name: Format and lint
         run: pnpm format:check
 
       - name: Lint anti-slop patterns
         run: pnpm lint:anti-slop
 
-      - name: Check import boundaries
-        run: pnpm check:imports
-
-      - name: Check FK seed test isolation
-        run: pnpm check:seed-fkapi-tests
-
-      - name: Test FK seed test isolation ratchet logic
-        run: node --test scripts/tests/check-seed-fkapi-test-isolation.test.mjs
-
-      - name: Check seed development proof scripts
-        run: pnpm check:seed-development-proof-scripts
-
-      - name: Check seed scope isolation test
-        run: pnpm check:seed-scope-isolation-test
-
-      - name: Check Seed MCP stdio catalog owner
-        run: node scripts/check-seed-mcp-stdio-catalog-owner.mjs
-
-      - name: Test Seed MCP stdio catalog owner ratchet
-        run: node --test scripts/tests/check-seed-mcp-stdio-catalog-owner.test.mjs
-
-      - name: Check seed apify test database isolation
-        run: pnpm check:seed-apify-test-database-isolation
-
-      - name: Check seed fkapi test database isolation
-        run: pnpm check:seed-fkapi-test-database-isolation
-
-      - name: Check kit db test database isolation
-        run: pnpm check:kit-db-test-database-isolation
-
-      - name: Assert seed packages are in workspace and turbo test graph
+      - name: Build and typecheck
+        if: needs.select.outputs.typecheck == 'true'
         run: |
-          node -e '
-          const { execFileSync } = require("node:child_process");
-          const required = [
-            "@kit/seed-mcp",
-            "@kit/seed-apify",
-            "@kit/seed-fkapi",
-            "@kit/seed-shared",
-          ];
-          const names = new Set(
-            JSON.parse(
-              execFileSync("pnpm", ["list", "-r", "--depth", "-1", "--json"], {
-                encoding: "utf8",
-              }),
-            ).map((pkg) => pkg.name),
-          );
-          const dry = JSON.parse(
-            execFileSync(
-              "pnpm",
-              ["exec", "turbo", "run", "test", "--dry-run=json"],
-              { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] },
-            ),
-          );
-          const taskIds = new Set(dry.tasks.map((task) => task.taskId));
-          const missing = required.filter((name) => !names.has(name));
-          const untested = required.filter(
-            (name) => !taskIds.has(name + "#test"),
-          );
-          if (missing.length > 0 || untested.length > 0) {
-            if (missing.length > 0) {
-              console.error(
-                "Workspace missing seed packages:",
-                missing.join(", "),
-              );
-            }
-            if (untested.length > 0) {
-              console.error(
-                "turbo test graph missing:",
-                untested.map((name) => name + "#test").join(", "),
-              );
-            }
-            process.exit(1);
-          }
-          console.log(
-            "Seed workspace + turbo test graph OK:",
-            required.join(", "),
-          );
-          '
+          pnpm build
+          pnpm typecheck
 
-      - name: Check workflow secret logging
-        run: node scripts/check-workflow-secrets.mjs
-
-      - name: Check workflow API boot env
-        run: pnpm check:workflow-api-boot-env
-
-      - name: Check mobile tab bar anatomy
-        run: pnpm check:mobile-tab-bar
-
-      - name: Test mobile tab bar icon ratchet logic
-        run: node --test scripts/tests/check-mobile-tab-bar.test.mjs
-
-      - name: Check mobile profile settings hub
-        run: node scripts/check-mobile-profile-settings-hub.mjs
-
-      - name: Test mobile profile settings hub ratchet logic
-        run: node --test scripts/tests/check-mobile-profile-settings-hub.test.mjs
-
-      - name: Check mobile peer stub typography ratchet
-        run: node scripts/check-mobile-peer-stub-typography.mjs
-
-      - name: Test mobile peer stub typography ratchet logic
-        run: node --test scripts/tests/check-mobile-peer-stub-typography.test.mjs
-
-      - name: Check mobile design tokens
-        run: pnpm check:mobile-design-tokens
-
-      - name: Test mobile design token ratchet logic
-        run: node --test scripts/tests/check-mobile-design-tokens.test.mjs
-
-      - name: Check mobile collection UI evidence
-        run: pnpm check:mobile-collection-ui-evidence
-
-      - name: Test mobile collection UI evidence ratchet logic
-        run: node --test scripts/tests/check-mobile-collection-ui-evidence.test.mjs
-
-      - name: Check mobile wishlist UI evidence
-        run: pnpm --filter @kit/mobile test -- wishlist-ui-evidence
-
-      - name: Check mobile drag-reorder ratchet
-        run: pnpm check:mobile-drag-reorder
-
-      - name: Test mobile drag-reorder ratchet logic
-        run: node --test scripts/tests/check-mobile-drag-reorder.test.mjs
-
-      - name: Check mobile add form-wiring ratchet
-        run: pnpm check:mobile-add-form-wiring
-
-      - name: Test mobile add form-wiring ratchet logic
-        run: node --test scripts/tests/check-mobile-add-form-wiring.test.mjs
-
-      - name: Check mobile add confirm-redirect ratchet
-        run: pnpm check:mobile-add-confirm-redirect
-
-      - name: Test mobile add confirm-redirect ratchet logic
-        run: node --test scripts/tests/check-mobile-add-confirm-redirect.test.mjs
-
-      - name: Check mobile add upload-files ratchet
-        run: pnpm check:mobile-add-upload-files
-
-      - name: Test mobile add upload-files ratchet logic
-        run: node --test scripts/tests/check-mobile-add-upload-files.test.mjs
-
-      - name: Check mobile add camera-resume ratchet
-        run: pnpm check:mobile-add-camera-resume
-
-      - name: Check mobile capture dead-export ratchet
-        run: pnpm check:mobile-capture-dead-exports
-
-      - name: Check mobile paywall IAP ratchet
-        run: node scripts/check-mobile-paywall-iap.mjs
-
-      - name: Test mobile paywall IAP ratchet logic
-        run: node --test scripts/tests/check-mobile-paywall-iap.test.mjs
-
-      - name: Test factory-script land-policy
-        run: pnpm test:factory-scripts
-
-      - name: Test Optio plugin
-        run: pnpm test:optio
-
-      - name: Test setup-coolify-mcp script
-        run: node --test scripts/tests/setup-coolify-mcp.test.mjs
-
-      - name: Test device-flow evidence scripts
-        run: >-
-          node --test
-          scripts/tests/e2e-artifacts.test.mjs
-          scripts/tests/e2e-before.test.mjs
-          scripts/tests/e2e-compare.test.mjs
-          scripts/tests/e2e-linear.test.mjs
-          scripts/tests/e2e-r2.test.mjs
-          scripts/tests/e2e-report.test.mjs
-          scripts/tests/e2e-review.test.mjs
-          scripts/tests/e2e-slices.test.mjs
-          scripts/tests/e2e-visual-review.test.mjs
-          scripts/tests/device-lock.test.mjs
-          scripts/tests/source-stamp.test.mjs
-
-      - name: Check factory tests are wired on the test job
-        run: pnpm check:factory-ci-tests
-
-      - name: Test factory CI wiring ratchet logic
-        run: node --test scripts/tests/check-factory-ci-tests.test.mjs
-
-      - name: Check signal-up create contract
-        run: node scripts/tests/check-signal-up-create-contract.mjs
-
-      - name: Test signal-up create-contract ratchet logic
-        run: node --test scripts/tests/check-signal-up-create-contract.test.mjs
-
-      - name: Check vision log save-action
-        run: pnpm check:vision-log-save-action
-
-      - name: Check code identifiers are English
-        run: node scripts/check-code-english.mjs
+      - name: Ratchets and their tests
         env:
-          BASE_REF: origin/development
-
-      - name: Check docs name what the diff left
-        run: node scripts/check-doc-references.mjs
-        env:
-          BASE_REF: origin/development
-
-      - name: Test review-loop scripts (matrix, fix diff, check wait, English, doc references, Scenarios)
-        run: >-
-          node --test
-          scripts/tests/check-code-english.test.mjs
-          scripts/tests/check-doc-references.test.mjs
-          scripts/tests/review-matrix.test.mjs
-          scripts/tests/fix-diff.test.mjs
-          scripts/tests/pr-checks.test.mjs
-          scripts/tests/linear-args.test.mjs
-          scripts/tests/linear-issues.test.mjs
-          scripts/tests/start-decision.test.mjs
-          scripts/tests/run-log.test.mjs
-          scripts/tests/gates.test.mjs
-          scripts/tests/merge-lock-sync.test.mjs
-          scripts/tests/verify.test.mjs
-          scripts/tests/audit-receipt.test.mjs
-          scripts/tests/audit-receipt-cli.test.mjs
-          scripts/tests/audit-result.test.mjs
-          scripts/tests/git-files.test.mjs
-          scripts/tests/ref-injection.test.mjs
-          scripts/tests/afk-developer-workflow.test.mjs
-          scripts/tests/auto-land.test.mjs
-          scripts/tests/land-approved.test.mjs
-          scripts/tests/scenarios.test.mjs
-          scripts/tests/holdout-guard.test.mjs
-          scripts/tests/auto-land-allow.test.mjs
-          scripts/tests/reap-environments.test.mjs
-          scripts/tests/milestone-scenarios-workflow.test.mjs
-          scripts/tests/live-checks.test.mjs
-
-      - name: Check PR write scope
-        run: node scripts/check-pr-write-scope.mjs
-        env:
+          FACTORY: ${{ needs.select.outputs.factory }}
           BASE_REF: origin/development
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PR_TITLE: ${{ github.event_name == 'pull_request' && github.event.pull_request.title || '' }}
           PR_BODY: ${{ github.event_name == 'pull_request' && github.event.pull_request.body || '' }}
           PR_HEAD_REF: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.ref || '' }}
+        run: |
+          if [ "$FACTORY" = "true" ]; then
+            node scripts/run-ratchets.mjs --factory
+          else
+            node scripts/run-ratchets.mjs
+          fi
 
-      - name: Test PR write-scope ratchet logic
-        run: node --test scripts/tests/check-pr-write-scope.test.mjs
+      - name: Check signal-up create contract
+        run: node scripts/tests/check-signal-up-create-contract.mjs
 
-      - name: Test PI CI-sleep hook
-        run: node --test .cursor/hooks/tests/block-pi-ci-sleep.test.mjs
+      - name: Test Optio plugin
+        if: needs.select.outputs.optio == 'true'
+        run: pnpm test:optio
 
-      - name: Check Drizzle migration prefixes
-        run: node scripts/check-migration-prefixes.mjs
-        env:
-          BASE_REF: origin/development
-
-      - name: Test Drizzle migration prefix ratchet
-        run: node --test scripts/tests/check-migration-prefixes.test.mjs
-
-      - name: Test migration-prefix collision hook
-        run: node --test .cursor/hooks/tests/block-migration-prefix-collision.test.mjs
-
-      - name: Test Danish code-identifier hook
-        run: node --test .cursor/hooks/tests/block-danish-code-identifiers.test.mjs
-
-      - name: Test shared-db reset test hook
-        run: node --test .cursor/hooks/tests/block-reset-database-test-on-shared-db.test.mjs
-
-      - name: Test push-behind-development hook
-        run: node --test .cursor/hooks/tests/block-push-behind-development.test.mjs
-
-      - name: Check admin stamdata navigation
-        run: node scripts/check-admin-stamdata-navigation.mjs
-
-      - name: Check admin design tokens
-        run: node scripts/check-admin-design-tokens.mjs
-
-      - name: Lint GitHub Actions workflows
-        run: bash scripts/lint-workflows.sh
-
-
-  # Every package test except the API. A PR only runs the packages Turbo marks affected.
+  # The selected package tests except the API.
   apps:
+    needs: select
+    if: needs.select.outputs.packages != ''
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -380,8 +128,6 @@ jobs:
           --health-retries 10
     steps:
       - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
 
       - uses: ./.github/actions/setup
         with:
@@ -389,30 +135,24 @@ jobs:
 
       # `turbo test` only builds a package's dependencies, not the package itself; a
       # package that imports its own entry (api-contract) would race its own build.
-      - name: Build
-        run: pnpm build
-
-      - name: Test (affected packages on a PR, all otherwise)
+      - name: Build and test the selected packages
         env:
-          EVENT: ${{ github.event_name }}
-          TURBO_SCM_BASE: ${{ github.event.pull_request.base.sha }}
+          PACKAGES: ${{ needs.select.outputs.packages }}
         run: |
-          if [ "$EVENT" = "pull_request" ]; then
-            pnpm exec turbo run test --filter='!@kit/api' --affected --concurrency=1
-          else
-            pnpm exec turbo run test --filter='!@kit/api' --concurrency=1
-          fi
+          # Word splitting is intended: PACKAGES is a list of --filter flags.
+          pnpm exec turbo run build $PACKAGES
+          pnpm exec turbo run test $PACKAGES --concurrency=1
 
-  # The API suite is database-bound and runs files serially, so it is split over
-  # three runners, each with its own Postgres.
+  # The API suite is database-bound. Files run in parallel with one database per worker
+  # (apps/api/tests/global-setup.ts), on two runners, each with its own Postgres.
   api:
-    needs: changes
-    if: needs.changes.outputs.api == 'true'
+    needs: select
+    if: needs.select.outputs.api == 'true'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3]
+        shard: [1, 2]
     services:
       postgres:
         image: postgres:16
@@ -441,14 +181,19 @@ jobs:
       - name: Build API and its dependencies
         run: pnpm exec turbo run build --filter='@kit/api...'
 
-      - name: Test API (shard ${{ matrix.shard }}/3)
-        run: pnpm --filter @kit/api exec vitest run --shard=${{ matrix.shard }}/3
+      - name: Test API (shard ${{ matrix.shard }}/2)
+        run: pnpm --filter @kit/api exec vitest run --shard=${{ matrix.shard }}/2
 
-  # The one required check on the lane rulesets. A skipped `api` shard (no API
-  # change) passes; a failed or cancelled job does not.
+  image:
+    needs: select
+    if: needs.select.outputs.image == 'true'
+    uses: ./.github/workflows/verify-api-image.yml
+
+  # The one required check on the lane rulesets. A job the selection skipped passes; a failed or
+  # cancelled job does not.
   test:
-    if: always()
-    needs: [changes, static, apps, api]
+    if: always() && (github.event_name != 'push' || github.ref_name != 'development')
+    needs: [select, static, apps, api, image]
     runs-on: ubuntu-latest
     steps:
       - name: Require every job to pass
@@ -459,3 +204,17 @@ jobs:
           case " $RESULTS " in
             *" failure "*|*" cancelled "*) exit 1 ;;
           esac
+
+  # Caches saved on development are the only ones every branch can restore.
+  warm-cache:
+    if: github.event_name == 'push' && github.ref_name == 'development'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: ./.github/actions/setup
+        with:
+          turbo-cache-key: static
+
+      - name: Build
+        run: pnpm build

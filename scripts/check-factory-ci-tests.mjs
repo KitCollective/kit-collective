@@ -1,10 +1,9 @@
 #!/usr/bin/env node
 /**
- * CI ratchet (KIT-75): the required GitHub `test` gate must cover land-policy and
- * migration-prefix factory-script tests. `test` aggregates the `static`, `apps` and
- * `api` jobs (they run in parallel); coverage is asserted across all of them. Fails if those invocations are omitted,
- * or if existing mobile check-scripts leave that job.
- * Pi harness tests moved to github.com/KitCollective/kit-pi-harness (2026-09-01).
+ * CI ratchet (KIT-75): the one required GitHub check, `test`, must wait for every job that runs
+ * checks, and the `static` job must run the ratchet runner (which finds every ratchet and script
+ * test by name), the signal-up create contract and the Optio plugin checks, none of them allowed
+ * to fail quietly. Pi harness tests moved to github.com/KitCollective/kit-pi-harness (2026-09-01).
  */
 import { readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
@@ -14,50 +13,14 @@ export const CI_WORKFLOW_PATH = ".github/workflows/ci.yml";
 export const PACKAGE_JSON_PATH = "package.json";
 
 /** Jobs the required `test` gate aggregates; each must exist and be in its `needs`. */
-export const GATED_JOBS = ["static", "apps", "api"];
+export const GATED_JOBS = ["select", "static", "apps", "api", "image"];
 
-export const FACTORY_NODE_TEST_NEEDLES = [
-  "land-policy",
-  "migration-prefix",
-  "check-code-english",
-  "check-doc-references",
-  "review-matrix",
-  "fix-diff",
-  "pr-checks",
-  "start-decision",
-  "run-log",
-  "gates",
-  "merge-lock-sync",
-  "verify.test",
-  "audit-receipt",
-  "audit-result",
-  "git-files",
-  "ref-injection",
-  "source-stamp",
-  "scenarios.test",
-  "holdout-guard",
-  "milestone-scenarios-workflow",
-];
-
-/**
- * Workspace plugin checks (KIT-357) that must run in a gated job's run body, after
- * `pnpm <script>` expansion. Not `node --test`, so separate from the node-test needles.
- */
-export const PLUGIN_TEST_NEEDLES = [
+/** What a `run` body of the `static` job must invoke, after `pnpm <script>` expansion. */
+export const STATIC_RUN_NEEDLES = [
+  "node scripts/run-ratchets.mjs --factory",
+  "scripts/tests/check-signal-up-create-contract.mjs",
   "--filter @kit/bb-plugin-optio typecheck",
   "--filter @kit/bb-plugin-optio test",
-];
-
-export const MOBILE_CHECK_NEEDLES = [
-  "check:mobile-tab-bar",
-  "scripts/check-mobile-profile-settings-hub.mjs",
-  "check:mobile-design-tokens",
-  "check:mobile-collection-ui-evidence",
-  "wishlist-ui-evidence",
-  "check:mobile-drag-reorder",
-  "check:mobile-add-form-wiring",
-  "check:mobile-add-confirm-redirect",
-  "check:mobile-add-upload-files",
 ];
 
 /**
@@ -189,15 +152,6 @@ function splitSteps(text) {
 }
 
 /**
- * @param {string} expandedRun
- * @param {string} fileNeedle
- * @returns {boolean}
- */
-function stepRunsNodeTestOn(expandedRun, fileNeedle) {
-  return expandedRun.includes("node --test") && expandedRun.includes(fileNeedle);
-}
-
-/**
  * @param {string} workflowSource
  * @returns {boolean}
  */
@@ -224,63 +178,39 @@ export function missingFactoryCiCoverage({ workflowSource, packageSource }) {
     missing.push("jobs.test");
     return missing;
   }
-  const gateNeeds = gate.match(/^\s+needs:\s*\[([^\]]*)\]/m)?.[1] ?? "";
-  const bodies = [];
+  const gateNeeds = (gate.match(/^\s+needs:\s*\[([^\]]*)\]/m)?.[1] ?? "")
+    .split(",")
+    .map((name) => name.trim());
   for (const job of GATED_JOBS) {
-    const body = extractNamedJob(workflowSource, job);
-    if (!body) {
+    if (!extractNamedJob(workflowSource, job)) {
       missing.push(`jobs.${job}`);
-      continue;
-    }
-    bodies.push(body);
-    if (!gateNeeds.split(",").some((name) => name.trim() === job)) {
+    } else if (!gateNeeds.includes(job)) {
       missing.push(`jobs.test needs ${job}`);
     }
   }
-  const testJob = bodies.join("\n");
 
   if (!pullsRequestIntoDevelopment(workflowSource)) {
     missing.push("pull_request into development");
   }
+  if (!/^ {2}merge_group:/m.test(workflowSource)) {
+    missing.push("merge_group trigger");
+  }
+  if (!extractNamedJob(workflowSource, "select").includes("select-checks.mjs --all")) {
+    missing.push("select runs everything outside a pull request");
+  }
 
   const scripts = readScripts(packageSource);
-  const steps = splitSteps(testJob);
-
-  for (const needle of FACTORY_NODE_TEST_NEEDLES) {
+  const steps = splitSteps(extractNamedJob(workflowSource, "static"));
+  for (const needle of STATIC_RUN_NEEDLES) {
     const matching = steps.filter((step) =>
-      stepRunsNodeTestOn(expandPnpmScripts(stepRunSource(step), scripts), needle),
+      expandPnpmScripts(stepRunSource(step), scripts).includes(needle),
     );
     if (matching.length === 0) {
-      missing.push(`${needle} via node --test`);
-      continue;
-    }
-    if (matching.some((step) => /continue-on-error:\s*true/.test(step))) {
+      missing.push(`static runs ${needle}`);
+    } else if (matching.every((step) => /continue-on-error:\s*true/.test(step))) {
       missing.push(`continue-on-error: true on ${needle}`);
     }
   }
-
-  for (const needle of PLUGIN_TEST_NEEDLES) {
-    // Whole command only: `... test:watch` must not satisfy `... test`.
-    const escaped = needle.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    const pattern = new RegExp(`${escaped}(?![\\w:-])`);
-    const matching = steps.filter((step) =>
-      pattern.test(expandPnpmScripts(stepRunSource(step), scripts)),
-    );
-    if (matching.length === 0) {
-      missing.push(`plugin check ${needle}`);
-      continue;
-    }
-    if (matching.some((step) => /continue-on-error:\s*true/.test(step))) {
-      missing.push(`continue-on-error: true on ${needle}`);
-    }
-  }
-
-  for (const needle of MOBILE_CHECK_NEEDLES) {
-    if (!testJob.includes(needle)) {
-      missing.push(`mobile check-script ${needle}`);
-    }
-  }
-
   return missing;
 }
 
