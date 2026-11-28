@@ -6,8 +6,10 @@ import {
   flowsFor,
   ROUTE_FLOWS,
   regressionFlows,
+  shardFlows,
   touchesApp,
   touchesUi,
+  WEEKLY_ONLY,
 } from "../device-flows-plan.mjs";
 import { importers, PRELOAD_ONLY } from "../lib/mobile-screens.mjs";
 
@@ -72,4 +74,24 @@ test("documents, unit tests and other apps need no flow", () => {
 test("only a change to what is drawn is worth a before/after pass", () => {
   assert.equal(touchesUi(["apps/api/src/main.ts", "pnpm-lock.yaml"]), false);
   assert.equal(touchesUi(["apps/mobile/src/theme/tokens.ts"]), true);
+});
+
+test("shardFlows runs every flow exactly once, on at most three machines", () => {
+  const nine = all;
+  for (const flows of [nine, nine.slice(0, 1), nine.slice(0, 3), ["brand-new-flow"]]) {
+    const shards = shardFlows(flows);
+
+    assert.ok(shards.length >= 1 && shards.length <= 3);
+    assert.ok(shards.every((shard) => shard.length > 0));
+    assert.deepEqual(shards.flat().sort(), [...flows].sort());
+  }
+  assert.equal(shardFlows(nine).length, 3);
+  assert.equal(shardFlows(["wishlist-paywall", "first-session"]).length, 1);
+});
+
+test("the weekly variants exist and add-jersey itself stays in the nightly", () => {
+  const nine = all;
+
+  assert.ok(WEEKLY_ONLY.every((flow) => nine.includes(flow)));
+  assert.ok(!WEEKLY_ONLY.includes("add-jersey"));
 });

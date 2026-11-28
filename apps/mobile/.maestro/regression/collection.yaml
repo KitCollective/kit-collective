@@ -15,7 +15,7 @@ appId: app.kitcollective.mobile
 name: collection
 ---
 - runFlow:
-    file: ../subflows/sign-in.yaml
+    file: ../subflows/sign-in-ui.yaml
     env:
       EMAIL: ${MAESTRO_COLLECTOR_EMAIL}
 - startRecording: kc__collection
