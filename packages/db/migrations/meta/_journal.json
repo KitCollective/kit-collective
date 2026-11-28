@@ -295,6 +295,27 @@
       "when": 1789200000000,
       "tag": "0041_wishlist_match",
       "breakpoints": true
+    },
+    {
+      "idx": 42,
+      "version": "7",
+      "when": 1789280000000,
+      "tag": "0042_organization_model",
+      "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "7",
+      "when": 1789360000000,
+      "tag": "0043_kit_identity",
+      "breakpoints": true
+    },
+    {
+      "idx": 44,
+      "version": "7",
+      "when": 1789440000000,
+      "tag": "0044_ingest_registry",
+      "breakpoints": true
     }
   ]
 }

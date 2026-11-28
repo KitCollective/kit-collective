@@ -39,6 +39,8 @@ import {
   foreignKey,
   index,
   integer,
+  jsonb,
+  numeric,
   pgEnum,
   pgTable,
   primaryKey,
@@ -230,6 +232,8 @@ export const season = pgTable("season", {
   startsOn: date("starts_on").notNull(),
   endsOn: date("ends_on").notNull(),
   calendarKind: calendarKindEnum("calendar_kind").notNull(),
+  /** Den kanoniske sæson med samme label (0042); sættes af en trigger ved insert. */
+  canonicalSeasonId: uuid("canonical_season_id").references((): AnyPgColumn => canonicalSeason.id),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
@@ -331,6 +335,16 @@ export const kit = pgTable("kit", {
   description: text("description"),
   validFrom: date("valid_from"),
   validTo: date("valid_to"),
+  /** Organisationssæsonen, der ejer kittet (0043). Null indtil datamigreringen har kørt. */
+  organizationSeasonId: uuid("organization_season_id").references(
+    (): AnyPgColumn => organizationSeason.id,
+  ),
+  /** Målmandssæt-nummer (gk-1, gk-2 ...). 0 = ikke nummereret. Kun gk må have andet end 0. */
+  gkSlot: smallint("gk_slot").notNull().default(0),
+  /** Normaliseret variant ('' = standardudgaven, fx 'v2', 'european', 'cup'). */
+  variantSlug: text("variant_slug").notNull().default(""),
+  /** Udgavenummer af samme type (home-2 = 2). */
+  ordinal: smallint("ordinal").notNull().default(1),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
@@ -1270,3 +1284,683 @@ export const jerseyDraftRelations = relations(jerseyDraft, ({ one }) => ({
     references: [userJersey.id],
   }),
 }));
+
+// ---------------------------------------------------------------------------------------------
+// Organisationsmodel (migration 0042) — ADR-0071. En Organization har samme UUID som den
+// eksisterende club- eller national_team-række; navne bor fortsat i catalog_label.
+// ---------------------------------------------------------------------------------------------
+
+export const ORGANIZATION_KINDS = ["club", "national_team"] as const;
+export const COMPETITION_KINDS = [
+  "league",
+  "cup",
+  "continental_club",
+  "national_team_tournament",
+  "friendly",
+] as const;
+
+export const organizationKindEnum = pgEnum("organization_kind", ORGANIZATION_KINDS);
+export const competitionKindEnum = pgEnum("competition_kind", COMPETITION_KINDS);
+
+export const organization = pgTable(
+  "organization",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    kind: organizationKindEnum("kind").notNull(),
+    countryId: uuid("country_id")
+      .notNull()
+      .references(() => country.id),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [index("organization_kind_idx").on(table.kind)],
+);
+
+export const clubProfile = pgTable(
+  "club_profile",
+  {
+    organizationId: uuid("organization_id")
+      .primaryKey()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    clubId: uuid("club_id")
+      .notNull()
+      .references(() => club.id),
+    fkaTeamSlug: text("fka_team_slug"),
+    fkaTeamId: text("fka_team_id"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("club_profile_club_unique").on(table.clubId),
+    check("club_profile_same_uuid", sql`${table.organizationId} = ${table.clubId}`),
+  ],
+);
+
+export const nationalTeamProfile = pgTable(
+  "national_team_profile",
+  {
+    organizationId: uuid("organization_id")
+      .primaryKey()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    nationalTeamId: uuid("national_team_id")
+      .notNull()
+      .references(() => nationalTeam.id),
+    fkaTeamSlug: text("fka_team_slug"),
+    fkaTeamId: text("fka_team_id"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("national_team_profile_nt_unique").on(table.nationalTeamId),
+    check(
+      "national_team_profile_same_uuid",
+      sql`${table.organizationId} = ${table.nationalTeamId}`,
+    ),
+  ],
+);
+
+/** Én sæson pr. label ("2010/11", "2010"), uafhængig af liga. */
+export const canonicalSeason = pgTable(
+  "canonical_season",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    label: text("label").notNull(),
+    startsOn: date("starts_on").notNull(),
+    endsOn: date("ends_on").notNull(),
+    calendarKind: calendarKindEnum("calendar_kind").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [uniqueIndex("canonical_season_label_unique").on(table.label)],
+);
+
+export const competition = pgTable(
+  "competition",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    kind: competitionKindEnum("kind").notNull(),
+    slug: text("slug").notNull(),
+    name: text("name").notNull(),
+    countryId: uuid("country_id").references(() => country.id),
+    legacyLeagueId: uuid("legacy_league_id").references(() => league.id),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("competition_slug_unique").on(table.slug),
+    uniqueIndex("competition_legacy_league_unique")
+      .on(table.legacyLeagueId)
+      .where(sql`${table.legacyLeagueId} IS NOT NULL`),
+  ],
+);
+
+export const competitionSeason = pgTable(
+  "competition_season",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    competitionId: uuid("competition_id")
+      .notNull()
+      .references(() => competition.id),
+    seasonId: uuid("season_id")
+      .notNull()
+      .references(() => canonicalSeason.id),
+    legacySeasonId: uuid("legacy_season_id").references(() => season.id),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("competition_season_unique").on(table.competitionId, table.seasonId),
+    uniqueIndex("competition_season_legacy_unique")
+      .on(table.legacySeasonId)
+      .where(sql`${table.legacySeasonId} IS NOT NULL`),
+  ],
+);
+
+/** Organisationen i en sæson. Ejer kits via kit.organization_season_id. */
+export const organizationSeason = pgTable(
+  "organization_season",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organization.id),
+    seasonId: uuid("season_id")
+      .notNull()
+      .references(() => canonicalSeason.id),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("organization_season_unique").on(table.organizationId, table.seasonId),
+    index("organization_season_season_idx").on(table.seasonId),
+  ],
+);
+
+/** Deltagelse: en organisation i en konkurrencesæson. */
+export const team = pgTable(
+  "team",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organization.id),
+    competitionSeasonId: uuid("competition_season_id")
+      .notNull()
+      .references(() => competitionSeason.id),
+    legacyTeamSeasonId: uuid("legacy_team_season_id").references(() => teamSeason.id),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("team_participation_unique").on(table.organizationId, table.competitionSeasonId),
+    uniqueIndex("team_legacy_team_season_unique")
+      .on(table.legacyTeamSeasonId)
+      .where(sql`${table.legacyTeamSeasonId} IS NOT NULL`),
+  ],
+);
+
+export const EXTERNAL_REF_ENTITY_KINDS = [
+  "organization",
+  "competition",
+  "canonical_season",
+  "manufacturer",
+  "sponsor",
+  "kit",
+] as const;
+
+/** Eksterne ID'er for den nye model (fx FKA-hold t1578, FKA-konkurrence l254, FKA-producent b12). */
+export const externalRef = pgTable(
+  "external_ref",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    source: text("source").notNull(),
+    entityKind: text("entity_kind", { enum: EXTERNAL_REF_ENTITY_KINDS }).notNull(),
+    externalId: text("external_id").notNull(),
+    internalId: uuid("internal_id").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("external_ref_source_kind_value_unique").on(
+      table.source,
+      table.entityKind,
+      table.externalId,
+    ),
+    index("external_ref_internal_idx").on(table.entityKind, table.internalId),
+  ],
+);
+
+// ---------------------------------------------------------------------------------------------
+// Kit-identitet og proveniens (migration 0043).
+// ---------------------------------------------------------------------------------------------
+
+export const kitImage = pgTable(
+  "kit_image",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    kitId: uuid("kit_id")
+      .notNull()
+      .references(() => kit.id, { onDelete: "cascade" }),
+    role: text("role", { enum: ["primary", "extra"] })
+      .notNull()
+      .default("primary"),
+    sortOrder: smallint("sort_order").notNull().default(0),
+    sourceImageUrl: text("source_image_url").notNull(),
+    objectKey: text("object_key"),
+    sha256: text("sha256"),
+    contentType: text("content_type"),
+    byteSize: integer("byte_size"),
+    rights: kitPhotoRightsEnum("rights").notNull().default("unresolved"),
+    visibility: kitPhotoVisibilityEnum("visibility").notNull().default("admin_only"),
+    sourceUrlId: uuid("source_url_id").references((): AnyPgColumn => sourceUrl.id),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("kit_image_kit_source_url_unique").on(table.kitId, table.sourceImageUrl),
+    uniqueIndex("kit_image_one_primary").on(table.kitId).where(sql`role = 'primary'`),
+  ],
+);
+
+export const kitCompetition = pgTable(
+  "kit_competition",
+  {
+    kitId: uuid("kit_id")
+      .notNull()
+      .references(() => kit.id, { onDelete: "cascade" }),
+    competitionId: uuid("competition_id")
+      .notNull()
+      .references(() => competition.id),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    primaryKey({ name: "kit_competition_pk", columns: [table.kitId, table.competitionId] }),
+  ],
+);
+
+export const sponsor = pgTable(
+  "sponsor",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    slug: text("slug").notNull(),
+    name: text("name").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [uniqueIndex("sponsor_slug_unique").on(table.slug)],
+);
+
+export const kitSponsor = pgTable(
+  "kit_sponsor",
+  {
+    kitId: uuid("kit_id")
+      .notNull()
+      .references(() => kit.id, { onDelete: "cascade" }),
+    sponsorId: uuid("sponsor_id")
+      .notNull()
+      .references(() => sponsor.id),
+    placement: text("placement", { enum: ["front", "back", "sleeve", "shorts", "other"] })
+      .notNull()
+      .default("front"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    primaryKey({
+      name: "kit_sponsor_pk",
+      columns: [table.kitId, table.sponsorId, table.placement],
+    }),
+  ],
+);
+
+export const KIT_SOURCES = ["fka", "fkapi", "transfermarkt", "manual", "internet_archive"] as const;
+
+/** Proveniens pr. kilde. Upsert-nøglen er (source, external_id). */
+export const kitSource = pgTable(
+  "kit_source",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    kitId: uuid("kit_id")
+      .notNull()
+      .references(() => kit.id, { onDelete: "cascade" }),
+    source: text("source", { enum: KIT_SOURCES }).notNull(),
+    externalId: text("external_id"),
+    legacyRef: text("legacy_ref"),
+    sourceUrlId: uuid("source_url_id").references((): AnyPgColumn => sourceUrl.id),
+    rawPageId: uuid("raw_page_id").references((): AnyPgColumn => rawPage.id),
+    parserVersion: text("parser_version"),
+    firstSeenAt: timestamp("first_seen_at", { withTimezone: true }).notNull().defaultNow(),
+    lastSeenAt: timestamp("last_seen_at", { withTimezone: true }).notNull().defaultNow(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("kit_source_source_external_unique")
+      .on(table.source, table.externalId)
+      .where(sql`external_id IS NOT NULL`),
+    uniqueIndex("kit_source_kit_legacy_unique")
+      .on(table.kitId, table.source, table.legacyRef)
+      .where(sql`external_id IS NULL`),
+    index("kit_source_kit_idx").on(table.kitId),
+  ],
+);
+
+// ---------------------------------------------------------------------------------------------
+// URL-registry og ingest-drift (migration 0044).
+// ---------------------------------------------------------------------------------------------
+
+export const INGEST_SOURCES = ["fka", "transfermarkt"] as const;
+export const SOURCE_ITEM_KINDS = ["kit", "gk_kit", "training", "merchandise", "other"] as const;
+export const SOURCE_URL_STATUSES = ["new", "fetched", "failed", "ignored", "blocked"] as const;
+export const SOURCE_MATCH_STATUSES = [
+  "unmatched",
+  "org_matched",
+  "season_matched",
+  "kit_linked",
+  "rejected",
+] as const;
+export const SOURCE_MATCH_METHODS = [
+  "csv_import",
+  "slug_rule",
+  "parsed_page",
+  "legacy_kit",
+  "manual",
+] as const;
+export const SOURCE_FETCH_METHODS = [
+  "firecrawl_batch",
+  "firecrawl_single",
+  "manual_save",
+  "internet_archive",
+] as const;
+export const INGEST_JOB_SCOPES = ["url", "urls", "clubs", "season_range"] as const;
+export const INGEST_JOB_MODES = ["fetch", "reparse", "revalidate"] as const;
+export const INGEST_JOB_STATUSES = [
+  "queued",
+  "running",
+  "paused",
+  "paused_blocked",
+  "completed",
+  "failed",
+  "cancelled",
+] as const;
+export const INGEST_ITEM_STATUSES = [
+  "pending",
+  "fetching",
+  "fetched",
+  "parsing",
+  "validated",
+  "quarantined",
+  "failed",
+  "skipped",
+  "cancelled",
+] as const;
+
+export const ingestSourceEnum = pgEnum("ingest_source", INGEST_SOURCES);
+export const sourceItemKindEnum = pgEnum("source_item_kind", SOURCE_ITEM_KINDS);
+export const sourceUrlStatusEnum = pgEnum("source_url_status", SOURCE_URL_STATUSES);
+export const sourceMatchStatusEnum = pgEnum("source_match_status", SOURCE_MATCH_STATUSES);
+export const sourceMatchMethodEnum = pgEnum("source_match_method", SOURCE_MATCH_METHODS);
+export const sourceFetchMethodEnum = pgEnum("source_fetch_method", SOURCE_FETCH_METHODS);
+export const ingestJobScopeEnum = pgEnum("ingest_job_scope", INGEST_JOB_SCOPES);
+export const ingestJobModeEnum = pgEnum("ingest_job_mode", INGEST_JOB_MODES);
+export const ingestJobStatusEnum = pgEnum("ingest_job_status", INGEST_JOB_STATUSES);
+export const ingestItemStatusEnum = pgEnum("ingest_item_status", INGEST_ITEM_STATUSES);
+
+export const sitemapImport = pgTable(
+  "sitemap_import",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    source: ingestSourceEnum("source").notNull().default("fka"),
+    filename: text("filename").notNull(),
+    fileSha256: text("file_sha256").notNull(),
+    importedAt: timestamp("imported_at", { withTimezone: true }).notNull().defaultNow(),
+    rowCount: integer("row_count").notNull().default(0),
+    newCount: integer("new_count").notNull().default(0),
+    seenAgainCount: integer("seen_again_count").notNull().default(0),
+  },
+  (table) => [uniqueIndex("sitemap_import_file_unique").on(table.source, table.fileSha256)],
+);
+
+export const sourceUrl = pgTable(
+  "source_url",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    source: ingestSourceEnum("source").notNull(),
+    externalId: text("external_id").notNull(),
+    url: text("url").notNull(),
+    slug: text("slug").notNull(),
+    slugStem: text("slug_stem").notNull(),
+    slugTeam: text("slug_team"),
+    slugSeasonRaw: text("slug_season_raw"),
+    slugRemainder: text("slug_remainder"),
+    itemKind: sourceItemKindEnum("item_kind").notNull(),
+    kitTypeHint: kitTypeEnum("kit_type_hint"),
+    variantHint: text("variant_hint"),
+    status: sourceUrlStatusEnum("status").notNull().default("new"),
+    ignoreReason: text("ignore_reason"),
+    firstSeenAt: timestamp("first_seen_at", { withTimezone: true }).notNull().defaultNow(),
+    lastSeenInSitemapAt: timestamp("last_seen_in_sitemap_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    lastCheckedAt: timestamp("last_checked_at", { withTimezone: true }),
+    lastFetchedOkAt: timestamp("last_fetched_ok_at", { withTimezone: true }),
+    lastHttpStatus: integer("last_http_status"),
+    lastFetchMethod: sourceFetchMethodEnum("last_fetch_method"),
+    fetchAttempts: integer("fetch_attempts").notNull().default(0),
+    creditsUsedTotal: integer("credits_used_total").notNull().default(0),
+    firstImportId: uuid("first_import_id").references(() => sitemapImport.id),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("source_url_source_external_unique").on(table.source, table.externalId),
+    uniqueIndex("source_url_source_url_unique").on(table.source, table.url),
+    index("source_url_slug_stem_idx").on(table.source, table.slugStem),
+    index("source_url_slug_team_idx").on(table.source, table.slugTeam),
+    index("source_url_status_idx").on(table.status, table.itemKind),
+    check(
+      "source_url_ignored_has_reason",
+      sql`${table.status} <> 'ignored' OR ${table.ignoreReason} IS NOT NULL`,
+    ),
+  ],
+);
+
+export const sourceUrlMatch = pgTable(
+  "source_url_match",
+  {
+    sourceUrlId: uuid("source_url_id")
+      .primaryKey()
+      .references(() => sourceUrl.id, { onDelete: "cascade" }),
+    organizationId: uuid("organization_id").references(() => organization.id),
+    organizationSeasonId: uuid("organization_season_id").references(() => organizationSeason.id),
+    kitId: uuid("kit_id").references(() => kit.id),
+    matchStatus: sourceMatchStatusEnum("match_status").notNull().default("unmatched"),
+    matchMethod: sourceMatchMethodEnum("match_method").notNull(),
+    expectedSeasonLabel: text("expected_season_label"),
+    expectedType: kitTypeEnum("expected_type"),
+    expectedVariant: text("expected_variant"),
+    expectedGkSlot: smallint("expected_gk_slot"),
+    expectedVariantSlug: text("expected_variant_slug"),
+    expectedOrdinal: smallint("expected_ordinal"),
+    confidence: numeric("confidence", { precision: 4, scale: 3 }),
+    matchedAt: timestamp("matched_at", { withTimezone: true }).notNull().defaultNow(),
+    matchedBy: text("matched_by"),
+  },
+  (table) => [
+    index("source_url_match_org_idx").on(table.organizationId),
+    index("source_url_match_org_season_idx").on(table.organizationSeasonId),
+    index("source_url_match_kit_idx").on(table.kitId),
+  ],
+);
+
+export const sourceUrlMatchHistory = pgTable(
+  "source_url_match_history",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    sourceUrlId: uuid("source_url_id")
+      .notNull()
+      .references(() => sourceUrl.id, { onDelete: "cascade" }),
+    previous: jsonb("previous"),
+    next: jsonb("next").notNull(),
+    changedAt: timestamp("changed_at", { withTimezone: true }).notNull().defaultNow(),
+    changedBy: text("changed_by"),
+  },
+  (table) => [index("source_url_match_history_url_idx").on(table.sourceUrlId, table.changedAt)],
+);
+
+/** Uforanderligt råindhold. Rækken og R2-objekterne overskrives aldrig. */
+export const rawPage = pgTable(
+  "raw_page",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    sourceUrlId: uuid("source_url_id")
+      .notNull()
+      .references(() => sourceUrl.id),
+    url: text("url").notNull(),
+    httpStatus: integer("http_status").notNull(),
+    sha256: text("sha256").notNull(),
+    htmlObjectKey: text("html_object_key"),
+    markdownObjectKey: text("markdown_object_key"),
+    byteSize: integer("byte_size"),
+    fetchMethod: sourceFetchMethodEnum("fetch_method").notNull(),
+    providerRef: text("provider_ref"),
+    fetchedAt: timestamp("fetched_at", { withTimezone: true }).notNull().defaultNow(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [uniqueIndex("raw_page_url_sha_unique").on(table.sourceUrlId, table.sha256)],
+);
+
+export const ingestJob = pgTable(
+  "ingest_job",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    scopeKind: ingestJobScopeEnum("scope_kind").notNull(),
+    scope: jsonb("scope").notNull(),
+    mode: ingestJobModeEnum("mode").notNull(),
+    status: ingestJobStatusEnum("status").notNull().default("queued"),
+    statusReason: text("status_reason"),
+    requestedBy: text("requested_by"),
+    idempotencyKey: text("idempotency_key"),
+    callbackUrl: text("callback_url"),
+    maxCredits: integer("max_credits"),
+    creditsEstimated: integer("credits_estimated").notNull().default(0),
+    creditsUsed: integer("credits_used").notNull().default(0),
+    itemTotal: integer("item_total").notNull().default(0),
+    blockedCount: integer("blocked_count").notNull().default(0),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    startedAt: timestamp("started_at", { withTimezone: true }),
+    pausedAt: timestamp("paused_at", { withTimezone: true }),
+    finishedAt: timestamp("finished_at", { withTimezone: true }),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("ingest_job_idempotency_unique")
+      .on(table.idempotencyKey)
+      .where(sql`idempotency_key IS NOT NULL`),
+    index("ingest_job_status_idx").on(table.status, table.createdAt),
+  ],
+);
+
+export const ingestJobItem = pgTable(
+  "ingest_job_item",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    jobId: uuid("job_id")
+      .notNull()
+      .references(() => ingestJob.id, { onDelete: "cascade" }),
+    sourceUrlId: uuid("source_url_id")
+      .notNull()
+      .references(() => sourceUrl.id),
+    status: ingestItemStatusEnum("status").notNull().default("pending"),
+    attempts: integer("attempts").notNull().default(0),
+    creditsUsed: integer("credits_used").notNull().default(0),
+    lastErrorCode: text("last_error_code"),
+    rawPageId: uuid("raw_page_id").references(() => rawPage.id),
+    lockedBy: text("locked_by"),
+    lockedAt: timestamp("locked_at", { withTimezone: true }),
+    nextAttemptAt: timestamp("next_attempt_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("ingest_job_item_job_url_unique").on(table.jobId, table.sourceUrlId),
+    index("ingest_job_item_claim_idx").on(table.status, table.jobId, table.nextAttemptAt),
+    index("ingest_job_item_url_idx").on(table.sourceUrlId),
+  ],
+);
+
+/** Kildeloggen: ét hentningsforsøg pr. række. */
+export const sourceUrlFetch = pgTable(
+  "source_url_fetch",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    sourceUrlId: uuid("source_url_id")
+      .notNull()
+      .references(() => sourceUrl.id),
+    jobItemId: uuid("job_item_id").references(() => ingestJobItem.id, { onDelete: "set null" }),
+    method: sourceFetchMethodEnum("method").notNull(),
+    fetchedAt: timestamp("fetched_at", { withTimezone: true }).notNull().defaultNow(),
+    httpStatus: integer("http_status"),
+    creditsUsed: integer("credits_used").notNull().default(0),
+    errorCode: text("error_code"),
+    errorMessage: text("error_message"),
+    providerRef: text("provider_ref"),
+    rawPageId: uuid("raw_page_id").references(() => rawPage.id),
+  },
+  (table) => [index("source_url_fetch_url_idx").on(table.sourceUrlId, table.fetchedAt)],
+);
+
+export const parseResult = pgTable(
+  "parse_result",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    rawPageId: uuid("raw_page_id")
+      .notNull()
+      .references(() => rawPage.id),
+    sourceUrlId: uuid("source_url_id")
+      .notNull()
+      .references(() => sourceUrl.id),
+    parserName: text("parser_name").notNull(),
+    parserVersion: integer("parser_version").notNull(),
+    candidate: jsonb("candidate"),
+    ok: boolean("ok").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("parse_result_page_parser_unique").on(
+      table.rawPageId,
+      table.parserName,
+      table.parserVersion,
+    ),
+  ],
+);
+
+export const INGEST_ISSUE_STAGES = [
+  "import",
+  "legacy_migration",
+  "fetch",
+  "parse",
+  "validate",
+  "promote",
+] as const;
+
+/** Fejllisten. Åbne fejl er unikke på fingerprint, så genkørsler ikke dublerer dem. */
+export const ingestIssue = pgTable(
+  "ingest_issue",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    code: text("code").notNull(),
+    severity: text("severity", { enum: ["error", "warning"] })
+      .notNull()
+      .default("error"),
+    stage: text("stage", { enum: INGEST_ISSUE_STAGES }).notNull(),
+    fingerprint: text("fingerprint").notNull(),
+    sourceUrlId: uuid("source_url_id").references(() => sourceUrl.id),
+    jobItemId: uuid("job_item_id").references(() => ingestJobItem.id, { onDelete: "set null" }),
+    rawPageId: uuid("raw_page_id").references(() => rawPage.id),
+    parseResultId: uuid("parse_result_id").references(() => parseResult.id),
+    entityKind: text("entity_kind"),
+    entityId: uuid("entity_id"),
+    field: text("field"),
+    message: text("message").notNull(),
+    details: jsonb("details"),
+    occurrences: integer("occurrences").notNull().default(1),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    lastSeenAt: timestamp("last_seen_at", { withTimezone: true }).notNull().defaultNow(),
+    resolvedAt: timestamp("resolved_at", { withTimezone: true }),
+    resolvedBy: text("resolved_by"),
+    resolution: text("resolution"),
+  },
+  (table) => [
+    uniqueIndex("ingest_issue_open_fingerprint_unique")
+      .on(table.fingerprint)
+      .where(sql`resolved_at IS NULL`),
+    index("ingest_issue_code_idx").on(table.code, table.severity).where(sql`resolved_at IS NULL`),
+    index("ingest_issue_url_idx").on(table.sourceUrlId),
+  ],
+);
+
+export const ingestIdempotencyKey = pgTable(
+  "ingest_idempotency_key",
+  {
+    key: text("key").notNull(),
+    route: text("route").notNull(),
+    requestSha256: text("request_sha256").notNull(),
+    statusCode: integer("status_code").notNull(),
+    response: jsonb("response").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [primaryKey({ name: "ingest_idempotency_key_pk", columns: [table.key, table.route] })],
+);
+
+export const INGEST_WEBHOOK_EVENTS = ["job.completed", "job.failed", "job.blocked"] as const;
+
+export const ingestWebhookDelivery = pgTable(
+  "ingest_webhook_delivery",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    jobId: uuid("job_id")
+      .notNull()
+      .references(() => ingestJob.id, { onDelete: "cascade" }),
+    event: text("event", { enum: INGEST_WEBHOOK_EVENTS }).notNull(),
+    url: text("url").notNull(),
+    payload: jsonb("payload").notNull(),
+    attempts: integer("attempts").notNull().default(0),
+    lastStatusCode: integer("last_status_code"),
+    lastError: text("last_error"),
+    deliveredAt: timestamp("delivered_at", { withTimezone: true }),
+    nextAttemptAt: timestamp("next_attempt_at", { withTimezone: true }).notNull().defaultNow(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("ingest_webhook_job_event_unique").on(table.jobId, table.event),
+    index("ingest_webhook_pending_idx").on(table.nextAttemptAt).where(sql`delivered_at IS NULL`),
+  ],
+);
