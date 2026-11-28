@@ -157,7 +157,7 @@ export class MatchService {
     await this.db.delete(wishlistMatch).where(eq(wishlistMatch.wishlistEntryId, wishlistEntryId));
   }
 
-  /** Per wish: the newest `cap` Matches with thumb and owner Handle, the total and the unseen count. */
+  /** Per wish: up to `cap` Matches (unseen first, listed newest first) with thumb and owner Handle, the total and the unseen count. */
   async loadMatchesForEntries(
     entryIds: string[],
     cap: number,
@@ -183,7 +183,7 @@ export class MatchService {
       .where(inArray(wishlistMatch.wishlistEntryId, entryIds))
       .orderBy(desc(wishlistMatch.foundAt), asc(wishlistMatch.id));
 
-    const returned = new Map<string, typeof rows>();
+    const rowsByEntry = new Map<string, typeof rows>();
     for (const row of rows) {
       const entry = byEntry.get(row.wishlistEntryId) ?? {
         matches: [],
@@ -196,11 +196,22 @@ export class MatchService {
       }
       byEntry.set(row.wishlistEntryId, entry);
 
-      const kept = returned.get(row.wishlistEntryId) ?? [];
-      if (kept.length < cap) {
-        kept.push(row);
-        returned.set(row.wishlistEntryId, kept);
-      }
+      const ofEntry = rowsByEntry.get(row.wishlistEntryId) ?? [];
+      ofEntry.push(row);
+      rowsByEntry.set(row.wishlistEntryId, ofEntry);
+    }
+
+    // Only returned Matches are marked seen, so unseen ones take the places under the cap first.
+    // Otherwise an unseen Match older than the newest `cap` is never returned and the badge never
+    // clears. The chosen ones stay newest first.
+    const returned = new Map<string, typeof rows>();
+    for (const [entryId, ofEntry] of rowsByEntry) {
+      const unseenFirst = [...ofEntry].sort((a, b) => Number(a.seen) - Number(b.seen));
+      const chosen = new Set(unseenFirst.slice(0, cap).map((row) => row.id));
+      returned.set(
+        entryId,
+        ofEntry.filter((row) => chosen.has(row.id)),
+      );
     }
 
     const thumbs = await this.loadThumbUrls(

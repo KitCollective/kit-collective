@@ -475,6 +475,28 @@ describe("Wishlist Match /v1", () => {
     expect((await listWishes(app, watcher.accessToken)).entries[0]?.matchCount).toBe(0);
   });
 
+  it("returns unseen Matches ahead of seen ones, so a wish above the cap still goes quiet", async () => {
+    const fixture = await insertFixture();
+    const watcher = await registerSession(app, "match-drain-watcher@example.com");
+    const peer = await registerSession(app, "match-drain-peer@example.com");
+    await startTrial(app, watcher.accessToken);
+    await createWish(app, watcher.accessToken, { clubId: fixture.clubId });
+
+    for (let n = 0; n < WISHLIST_MATCH_CAP + 2; n += 1) {
+      await saveOpenJersey(app, peer.accessToken, fixture);
+    }
+
+    await listWishes(app, watcher.accessToken);
+    expect(await unseenCount(app, watcher.accessToken)).toBe(2);
+
+    const second = await listWishes(app, watcher.accessToken);
+    expect(second.entries[0]?.matches.filter((match) => !match.seen)).toHaveLength(2);
+    expect(second.entries[0]?.matches).toHaveLength(WISHLIST_MATCH_CAP);
+    const found = second.entries[0]?.matches.map((match) => Date.parse(match.foundAt)) ?? [];
+    expect(found).toEqual([...found].sort((a, b) => b - a));
+    expect(await unseenCount(app, watcher.accessToken)).toBe(0);
+  });
+
   it("marks the returned Matches seen after the list responds, so the badge goes from n to 0", async () => {
     const fixture = await insertFixture();
     const watcher = await registerSession(app, "match-seen-watcher@example.com");
