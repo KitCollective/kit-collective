@@ -114,6 +114,7 @@
   "checks": {
     "globalPaths": [
       "pnpm-lock.yaml",
+      "patches/**",
       "package.json",
       "pnpm-workspace.yaml",
       "turbo.json",

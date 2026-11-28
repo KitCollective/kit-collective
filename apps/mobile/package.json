@@ -63,5 +63,14 @@
     "react-native-svg-transformer": "^1.5.3",
     "typescript": "~5.9.2",
     "vitest": "^3.0.5"
+  },
+  "expo": {
+    "autolinking": {
+      "ios": {
+        "buildFromSource": [
+          "expo-image-manipulator"
+        ]
+      }
+    }
   }
 }

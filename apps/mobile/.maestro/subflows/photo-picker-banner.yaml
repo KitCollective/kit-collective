@@ -6,10 +6,26 @@
 # testID. English and Danish text: the hosted simulator's locale is fixed, a local one may not be.
 appId: app.kitcollective.mobile
 ---
+# A slow hosted simulator can swallow the tap on "Fotos" while the source sheet is still coming in,
+# leaving the sheet up. "Filer" is only on that sheet, so a repeat tap cannot land in the picker.
+- repeat:
+    while:
+      visible: Filer
+    times: 2
+    commands:
+      - runFlow: settle.yaml
+      - runFlow:
+          when:
+            visible: Filer
+          commands:
+            - tapOn:
+                text: Fotos
+                optional: true
+# The same simulator can show the picker's own "Loading..." for well over 15 seconds.
 - extendedWaitUntil:
     visible:
       id: photos_layout
-    timeout: 15000
+    timeout: 60000
 # A cold simulator shows the picker before its cells (and the banner) have loaded, so pause before
 # looking for the banner.
 - runFlow: settle.yaml
