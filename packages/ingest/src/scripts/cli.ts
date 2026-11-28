@@ -1,0 +1,31 @@
+import { Pool } from "pg";
+import { withTlsDefault } from "../db.js";
+
+/** Fælles hjælpere for scripts: argumenter og databaseforbindelse (URL logges aldrig). */
+export function argValues(argv: string[], name: string): string[] {
+  const values: string[] = [];
+  for (let i = 0; i < argv.length; i += 1) {
+    if (argv[i] === name) {
+      for (let j = i + 1; j < argv.length && !argv[j]?.startsWith("--"); j += 1) {
+        values.push(argv[j] as string);
+      }
+    }
+  }
+  return values;
+}
+
+export function hasFlag(argv: string[], name: string): boolean {
+  return argv.includes(name);
+}
+
+export function createScriptPool(): Pool {
+  const url = process.env.DATABASE_URL;
+  if (!url) {
+    throw new Error("DATABASE_URL is required");
+  }
+  return new Pool({ connectionString: withTlsDefault(url), max: 2, statement_timeout: 0 });
+}
+
+export function printJson(label: string, data: unknown): void {
+  process.stdout.write(`${label}\n${JSON.stringify(data, null, 2)}\n`);
+}

@@ -1,0 +1,279 @@
+import type { Queryable } from "./db.js";
+import { canonicalSeasonLabel } from "./kit-identity.js";
+
+/** Navn på en organisation fra catalog_label (en, ellers mul, ellers da). */
+const ORG_NAME_SQL = `(
+  SELECT cl.text FROM catalog_label cl
+  WHERE cl.entity_id = o.id AND cl.kind = 'label'
+    AND cl.entity_type::text = o.kind::text
+  ORDER BY CASE cl.locale WHEN 'en' THEN 0 WHEN 'mul' THEN 1 WHEN 'da' THEN 2 ELSE 3 END
+  LIMIT 1)`;
+
+export type ClubOverviewFilter = {
+  countryIso?: string;
+  competitionId?: string;
+  seasonFrom?: string;
+  seasonTo?: string;
+  /** missing = har URL'er, der ikke er valideret; failed = har fejlede/blokerede; complete = alt linket. */
+  status?: "missing" | "failed" | "complete";
+  kind?: "club" | "national_team";
+  limit?: number;
+  offset?: number;
+};
+
+export type ClubCoverageRow = {
+  organizationId: string;
+  kind: string;
+  name: string | null;
+  countryIso: string | null;
+  kitsInMasterData: number;
+  urlsExpected: number;
+  urlsFetched: number;
+  urlsValidated: number;
+  urlsFailed: number;
+  urlsPending: number;
+  lastScrapedAt: string | null;
+  seasonsMissing: string[];
+};
+
+function seasonParam(value: string | undefined): string | null {
+  return value ? (canonicalSeasonLabel(value) ?? null) : null;
+}
+
+/**
+ * Overblik pr. organisation: kits i masterdata, forventede URL'er (matchede kit-URL'er),
+ * hentede, validerede (linket til kit), fejlede, senest hentet og sæsoner uden validerede kits.
+ */
+export async function clubsOverview(
+  db: Queryable,
+  filter: ClubOverviewFilter,
+): Promise<ClubCoverageRow[]> {
+  const result = await db.query<{
+    organization_id: string;
+    kind: string;
+    name: string | null;
+    country_iso: string | null;
+    kits: number;
+    expected: number;
+    fetched: number;
+    validated: number;
+    failed: number;
+    pending: number;
+    last_scraped_at: Date | null;
+    seasons_missing: string[] | null;
+  }>(
+    `WITH bounds AS (
+       SELECT (SELECT starts_on FROM canonical_season WHERE label = $3) AS f,
+              (SELECT starts_on FROM canonical_season WHERE label = $4) AS t
+     ),
+     urls AS (
+       SELECT m.organization_id, cs.label, su.status, m.match_status, su.last_fetched_ok_at
+       FROM source_url_match m
+       JOIN source_url su ON su.id = m.source_url_id
+       JOIN organization_season os ON os.id = m.organization_season_id
+       JOIN canonical_season cs ON cs.id = os.season_id, bounds b
+       WHERE su.item_kind IN ('kit', 'gk_kit')
+         AND (b.f IS NULL OR cs.starts_on >= b.f) AND (b.t IS NULL OR cs.starts_on <= b.t)
+     ),
+     per_org AS (
+       SELECT organization_id,
+              count(*)::int AS expected,
+              count(*) FILTER (WHERE status = 'fetched')::int AS fetched,
+              count(*) FILTER (WHERE match_status = 'kit_linked')::int AS validated,
+              count(*) FILTER (WHERE status IN ('failed', 'blocked'))::int AS failed,
+              count(*) FILTER (WHERE status = 'new')::int AS pending,
+              max(last_fetched_ok_at) AS last_scraped_at,
+              array_agg(DISTINCT label ORDER BY label) FILTER (WHERE match_status <> 'kit_linked') AS seasons_missing
+       FROM urls GROUP BY organization_id
+     ),
+     kits AS (
+       SELECT os.organization_id, count(*)::int AS kits
+       FROM kit k JOIN organization_season os ON os.id = k.organization_season_id
+       JOIN canonical_season cs ON cs.id = os.season_id, bounds b
+       WHERE (b.f IS NULL OR cs.starts_on >= b.f) AND (b.t IS NULL OR cs.starts_on <= b.t)
+       GROUP BY os.organization_id
+     )
+     SELECT o.id AS organization_id, o.kind::text AS kind, ${ORG_NAME_SQL} AS name, c.iso3166 AS country_iso,
+            COALESCE(k.kits, 0) AS kits, COALESCE(p.expected, 0) AS expected, COALESCE(p.fetched, 0) AS fetched,
+            COALESCE(p.validated, 0) AS validated, COALESCE(p.failed, 0) AS failed,
+            COALESCE(p.pending, 0) AS pending, p.last_scraped_at, p.seasons_missing
+     FROM organization o
+     JOIN country c ON c.id = o.country_id
+     LEFT JOIN per_org p ON p.organization_id = o.id
+     LEFT JOIN kits k ON k.organization_id = o.id
+     WHERE ($1::text IS NULL OR c.iso3166 = upper($1))
+       AND ($2::uuid IS NULL OR EXISTS (
+             SELECT 1 FROM team t JOIN competition_season cs2 ON cs2.id = t.competition_season_id
+             WHERE t.organization_id = o.id AND cs2.competition_id = $2))
+       AND ($5::text IS NULL OR o.kind::text = $5)
+       AND ($6::text IS NULL
+            OR ($6 = 'missing' AND COALESCE(p.expected, 0) > COALESCE(p.validated, 0))
+            OR ($6 = 'failed' AND COALESCE(p.failed, 0) > 0)
+            OR ($6 = 'complete' AND COALESCE(p.expected, 0) > 0 AND p.expected = p.validated))
+     ORDER BY name NULLS LAST, o.id
+     LIMIT $7 OFFSET $8`,
+    [
+      filter.countryIso ?? null,
+      filter.competitionId ?? null,
+      seasonParam(filter.seasonFrom),
+      seasonParam(filter.seasonTo),
+      filter.kind ?? null,
+      filter.status ?? null,
+      Math.min(Math.max(filter.limit ?? 100, 1), 1000),
+      Math.max(filter.offset ?? 0, 0),
+    ],
+  );
+  return result.rows.map((row) => ({
+    organizationId: row.organization_id,
+    kind: row.kind,
+    name: row.name,
+    countryIso: row.country_iso,
+    kitsInMasterData: row.kits,
+    urlsExpected: row.expected,
+    urlsFetched: row.fetched,
+    urlsValidated: row.validated,
+    urlsFailed: row.failed,
+    urlsPending: row.pending,
+    lastScrapedAt: row.last_scraped_at?.toISOString() ?? null,
+    seasonsMissing: row.seasons_missing ?? [],
+  }));
+}
+
+/** Samme tal for én organisation, opdelt pr. sæson. Null hvis organisationen ikke findes. */
+export async function clubDetail(
+  db: Queryable,
+  organizationId: string,
+): Promise<{ organization: Record<string, unknown>; seasons: Record<string, unknown>[] } | null> {
+  const org = await db.query(
+    `SELECT o.id AS "organizationId", o.kind, ${ORG_NAME_SQL} AS name, c.iso3166 AS "countryIso",
+            COALESCE(cp.fka_team_slug, np.fka_team_slug) AS "fkaTeamSlug"
+     FROM organization o JOIN country c ON c.id = o.country_id
+     LEFT JOIN club_profile cp ON cp.organization_id = o.id
+     LEFT JOIN national_team_profile np ON np.organization_id = o.id
+     WHERE o.id = $1`,
+    [organizationId],
+  );
+  if (!org.rows[0]) {
+    return null;
+  }
+  const seasons = await db.query(
+    `SELECT cs.label AS season,
+            (SELECT count(*)::int FROM kit k WHERE k.organization_season_id = os.id) AS "kitsInMasterData",
+            count(su.id)::int AS "urlsExpected",
+            count(su.id) FILTER (WHERE su.status = 'fetched')::int AS "urlsFetched",
+            count(su.id) FILTER (WHERE m.match_status = 'kit_linked')::int AS "urlsValidated",
+            count(su.id) FILTER (WHERE su.status IN ('failed', 'blocked'))::int AS "urlsFailed",
+            max(su.last_fetched_ok_at) AS "lastScrapedAt",
+            COALESCE((SELECT jsonb_agg(DISTINCT c.name) FROM team t
+              JOIN competition_season x ON x.id = t.competition_season_id
+              JOIN competition c ON c.id = x.competition_id
+              WHERE t.organization_id = os.organization_id AND x.season_id = os.season_id), '[]'::jsonb) AS competitions
+     FROM organization_season os
+     JOIN canonical_season cs ON cs.id = os.season_id
+     LEFT JOIN source_url_match m ON m.organization_season_id = os.id
+     LEFT JOIN source_url su ON su.id = m.source_url_id AND su.item_kind IN ('kit', 'gk_kit')
+     WHERE os.organization_id = $1
+     GROUP BY os.id, cs.label, cs.starts_on
+     ORDER BY cs.starts_on`,
+    [organizationId],
+  );
+  return { organization: org.rows[0], seasons: seasons.rows };
+}
+
+export async function listIssues(
+  db: Queryable,
+  filter: {
+    code?: string;
+    severity?: string;
+    stage?: string;
+    open?: boolean;
+    limit?: number;
+    offset?: number;
+  },
+): Promise<Record<string, unknown>[]> {
+  const result = await db.query(
+    `SELECT i.id, i.code, i.severity, i.stage, i.field, i.message, i.details, i.occurrences,
+            i.source_url_id AS "sourceUrlId", su.url, i.job_item_id AS "jobItemId",
+            i.entity_kind AS "entityKind", i.entity_id AS "entityId",
+            i.created_at AS "createdAt", i.last_seen_at AS "lastSeenAt",
+            i.resolved_at AS "resolvedAt", i.resolved_by AS "resolvedBy", i.resolution
+     FROM ingest_issue i LEFT JOIN source_url su ON su.id = i.source_url_id
+     WHERE ($1::text IS NULL OR i.code = $1)
+       AND ($2::text IS NULL OR i.severity = $2)
+       AND ($3::text IS NULL OR i.stage = $3)
+       AND ($4::boolean IS NULL OR ($4 AND i.resolved_at IS NULL) OR (NOT $4 AND i.resolved_at IS NOT NULL))
+     ORDER BY i.last_seen_at DESC LIMIT $5 OFFSET $6`,
+    [
+      filter.code ?? null,
+      filter.severity ?? null,
+      filter.stage ?? null,
+      filter.open ?? true,
+      Math.min(Math.max(filter.limit ?? 100, 1), 1000),
+      Math.max(filter.offset ?? 0, 0),
+    ],
+  );
+  return result.rows;
+}
+
+export async function issueSummary(db: Queryable): Promise<Record<string, unknown>[]> {
+  const result = await db.query(
+    `SELECT stage, code, severity, count(*)::int AS open
+     FROM ingest_issue WHERE resolved_at IS NULL GROUP BY 1, 2, 3 ORDER BY open DESC`,
+  );
+  return result.rows;
+}
+
+/**
+ * Markerer en fejl som løst. Med mapping (fx manuel klub-mapping) skrives en external_ref, så
+ * næste genkørsel kan mappe automatisk.
+ */
+export async function resolveIssue(
+  db: Queryable,
+  issueId: string,
+  input: {
+    resolvedBy: string;
+    resolution: string;
+    mapping?: { source: string; entityKind: string; externalId: string; internalId: string };
+  },
+): Promise<boolean> {
+  if (input.mapping) {
+    await db.query(
+      `INSERT INTO external_ref (source, entity_kind, external_id, internal_id) VALUES ($1,$2,$3,$4)
+       ON CONFLICT (source, entity_kind, external_id) DO UPDATE SET internal_id = EXCLUDED.internal_id`,
+      [
+        input.mapping.source,
+        input.mapping.entityKind,
+        input.mapping.externalId,
+        input.mapping.internalId,
+      ],
+    );
+  }
+  const result = await db.query(
+    `UPDATE ingest_issue SET resolved_at = now(), resolved_by = $2, resolution = $3
+     WHERE id = $1 AND resolved_at IS NULL`,
+    [issueId, input.resolvedBy, input.resolution],
+  );
+  return (result.rowCount ?? 0) > 0;
+}
+
+export async function creditBudget(
+  db: Queryable,
+  monthlyBudget: number | null,
+): Promise<Record<string, unknown>> {
+  const result = await db.query<{ month: number; total: number; jobs_active: number }>(
+    `SELECT
+       COALESCE((SELECT sum(credits_used) FROM source_url_fetch
+                 WHERE fetched_at >= date_trunc('month', now())), 0)::int AS month,
+       COALESCE((SELECT sum(credits_used) FROM source_url_fetch), 0)::int AS total,
+       (SELECT count(*) FROM ingest_job WHERE status IN ('queued', 'running'))::int AS jobs_active`,
+  );
+  const row = result.rows[0] ?? { month: 0, total: 0, jobs_active: 0 };
+  return {
+    creditsUsedThisMonth: row.month,
+    creditsUsedTotal: row.total,
+    monthlyBudget,
+    creditsRemainingThisMonth:
+      monthlyBudget === null ? null : Math.max(monthlyBudget - row.month, 0),
+    activeJobs: row.jobs_active,
+  };
+}
