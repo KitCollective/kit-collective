@@ -297,3 +297,22 @@ describe("ingest.image worker (local test database, mocked HTTP and R2)", () => 
     ).toBe(0);
   });
 });
+
+describe("local disk stores (dev/pilot fallback)", () => {
+  it("keep the R2 key layout, never overwrite and refuse path escapes", async () => {
+    const { mkdtemp, readFile } = await import("node:fs/promises");
+    const { tmpdir } = await import("node:os");
+    const { join } = await import("node:path");
+    const { FsImageStore, FsRawStore } = await import("../src/file-store.js");
+    const dir = await mkdtemp(join(tmpdir(), "ingest-store-"));
+    const images = new FsImageStore(dir);
+    const key = kitImageObjectKey("343176", "abc", "png");
+    expect(await images.put(key, png(1, 1), "image/png")).toBe(true);
+    expect(await images.put(key, png(2, 2), "image/png")).toBe(false);
+    expect((await readFile(join(dir, key))).length).toBe(33);
+    const raw = new FsRawStore(dir);
+    await raw.put("raw/fka/x.html", "<html/>");
+    expect(await raw.get("raw/fka/x.html")).toBe("<html/>");
+    await expect(raw.put("../escape.html", "x")).rejects.toThrow();
+  });
+});

@@ -1,5 +1,6 @@
 export * from "./db.js";
 export * from "./fetch-worker.js";
+export * from "./file-store.js";
 export * from "./firecrawl-client.js";
 export * from "./fka-kit-parser.js";
 export * from "./fka-url.js";

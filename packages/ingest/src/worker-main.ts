@@ -2,13 +2,14 @@ import { hostname } from "node:os";
 import { Pool } from "pg";
 import { withTlsDefault } from "./db.js";
 import { type FetchBatchOutcome, processFetchBatch } from "./fetch-worker.js";
+import { FsImageStore, FsRawStore } from "./file-store.js";
 import { FirecrawlClient } from "./firecrawl-client.js";
 import { ImageFetcher } from "./image-fetcher.js";
-import { R2ImageStore } from "./image-store.js";
+import { type ImageStore, R2ImageStore } from "./image-store.js";
 import { processImageBatch } from "./image-worker.js";
 import { finalizeJobs, processParseBatch } from "./parse-worker.js";
 import { releaseStaleLocks } from "./queue.js";
-import { R2RawStore } from "./raw-store.js";
+import { R2RawStore, type RawStore } from "./raw-store.js";
 import { deliverPendingWebhooks } from "./webhooks.js";
 
 /**
@@ -42,7 +43,9 @@ async function main(): Promise<void> {
   const pagesPerSecond = Number(process.env.INGEST_PAGES_PER_SECOND ?? "1") || 1;
   const webhookUrl = process.env.INGEST_WEBHOOK_URL ?? null;
   const webhookSecret = process.env.INGEST_WEBHOOK_SECRET ?? "";
-  const rawStore = R2RawStore.fromEnv();
+  // INGEST_STORE_DIR: lokal disk i stedet for R2 (kun udvikling/pilot; samme nøgler som i R2).
+  const storeDir = process.env.INGEST_STORE_DIR || null;
+  const rawStore: RawStore = storeDir ? new FsRawStore(storeDir) : R2RawStore.fromEnv();
   const scraper = fetchEnabled
     ? new FirecrawlClient({
         apiKey: required("FIRECRAWL_API_KEY"),
@@ -52,7 +55,11 @@ async function main(): Promise<void> {
 
   // Billeder hentes direkte fra FKA's CDN (ikke via Firecrawl) med en identificerende User-Agent.
   const imagesEnabled = process.env.INGEST_IMAGES_ENABLED !== "false";
-  const imageStore = imagesEnabled ? R2ImageStore.fromEnv() : null;
+  const imageStore: ImageStore | null = !imagesEnabled
+    ? null
+    : storeDir
+      ? new FsImageStore(storeDir)
+      : R2ImageStore.fromEnv();
   const imageFetcher = new ImageFetcher({
     userAgent:
       process.env.INGEST_IMAGE_USER_AGENT ||
