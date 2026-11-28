@@ -1,0 +1,18 @@
+# 03 · The primitives Samling needs
+
+Status: ready
+Blocked by: 02
+write-scope: apps/mobile/src/ui/**
+
+## What to build
+`Pressable`, `Button`, `IconButton`, `ScreenHeader` (tab variant with count and action), `Crest`, `JerseyPhoto`, `StatusPill`, `Skeleton`, `EmptyState`, `JerseyTile`. Variants and states only as listed in the revision.
+
+## Acceptance criteria
+- [ ] Each component has a pure recipe `(theme, variant, state)` with tests in both modes.
+- [ ] Press feedback uses the theme's press scale; reduce motion removes it.
+- [ ] Hit targets are at least 44 by 44.
+- [ ] `Crest` shows a text fallback without a mark, and a light plate in dark when asked.
+- [ ] `JerseyTile` shows photo, crest, club, season and one second line, and an optional attention pill. No price, size or condition.
+- [ ] `EmptyState` is left aligned with a real object, never a centred illustration.
+- [ ] Accessible names include value and state.
+- [ ] No component accepts raw colours, numbers or a style prop.
