@@ -4,6 +4,7 @@ import ghostArsenal from "../assets/landing/ghost-arsenal.png";
 import ghostJuventus from "../assets/landing/ghost-juventus.png";
 import heroShirt from "../assets/landing/hero-italy-2006.png";
 import Nav from "./Nav.astro";
+import WaitlistForm from "./WaitlistForm.astro";
 
 const ghosts = [ghostArsenal, heroShirt, ghostJuventus];
 ---
@@ -55,11 +56,10 @@ const ghosts = [ghostArsenal, heroShirt, ghostJuventus];
   <div class="hero__intro">
     <p class="body" data-reveal style="--i: 3">
       Fotografér hele bunken på én gang. KitCollective læser hver trøje og hænger den op i dit eget
-      rum.
+      rum. Skriv dig op, så får du besked den dag, appen er klar.
     </p>
-    <div class="hero__actions" data-reveal style="--i: 4">
-      <a class="button button--chalk" href="#hent">Hent til iPhone</a>
-      <a class="button button--ghost" href="#hent">Android</a>
+    <div data-reveal style="--i: 4">
+      <WaitlistForm source="hero" />
     </div>
   </div>
 
@@ -240,15 +240,10 @@ const ghosts = [ghostArsenal, heroShirt, ghostJuventus];
     position: absolute;
     left: var(--page-inset);
     bottom: 72px;
-    width: 390px;
+    width: 440px;
     display: flex;
     flex-direction: column;
     gap: 24px;
-  }
-
-  .hero__actions {
-    display: flex;
-    gap: 10px;
   }
 
   .hero__aside {
