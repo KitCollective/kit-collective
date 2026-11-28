@@ -45,13 +45,22 @@ export const ISSUE_CODES = {
   unmapped_competition: "Competition could not be mapped",
   unmapped_manufacturer: "Manufacturer could not be mapped",
   expected_variant_mismatch: "Variant differs from the CSV expectation",
+  // Billeder
+  image_fetch_failed: "Kit image could not be downloaded to our own storage (retryable)",
   // Promotion
   promote_failed: "Transaction failed while writing master data",
 } as const;
 
 export type IssueCode = keyof typeof ISSUE_CODES;
 export type IssueSeverity = "error" | "warning";
-export type IssueStage = "import" | "legacy_migration" | "fetch" | "parse" | "validate" | "promote";
+export type IssueStage =
+  | "import"
+  | "legacy_migration"
+  | "fetch"
+  | "parse"
+  | "validate"
+  | "promote"
+  | "image";
 
 export type IssueInput = {
   code: IssueCode;

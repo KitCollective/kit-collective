@@ -98,7 +98,8 @@ const COLOR_HEX: Record<string, string> = {
   teal: "008080",
 };
 
-const CDN_IMAGE = /https:\/\/cdn\.footballkitarchive\.com\/[^\s"'()<>]+?\.(?:jpg|jpeg|png|webp)/gi;
+const CDN_IMAGE =
+  /https:\/\/(?:cdn\.footballkitarchive\.com|www\.footballkitarchive\.com\/cdn)\/[^\s"'()<>]+?\.(?:jpg|jpeg|png|webp)/gi;
 
 function decodeEntities(text: string): string {
   return text
@@ -310,16 +311,16 @@ function isChallengePage(html: string | null, markdown: string | null): boolean 
 function htmlImages(html: string): { primary: string | null; all: string[] } {
   const top =
     html.match(
-      /class=["'][^"']*top-image[^"']*["'][^>]*data-src=["'](https:\/\/cdn\.footballkitarchive\.com\/[^"']+)["']/i,
+      /class=["'][^"']*top-image[^"']*["'][^>]*data-src=["'](https:\/\/(?:cdn\.footballkitarchive\.com|www\.footballkitarchive\.com\/cdn)\/[^"']+)["']/i,
     )?.[1] ??
     html.match(
-      /data-src=["'](https:\/\/cdn\.footballkitarchive\.com\/[^"']+)["'][^>]*class=["'][^"']*top-image/i,
+      /data-src=["'](https:\/\/(?:cdn\.footballkitarchive\.com|www\.footballkitarchive\.com\/cdn)\/[^"']+)["'][^>]*class=["'][^"']*top-image/i,
     )?.[1] ??
     html.match(
-      /content=["'](https:\/\/cdn\.footballkitarchive\.com\/[^"']+)["'][^>]*property=["']og:image["']/i,
+      /content=["'](https:\/\/(?:cdn\.footballkitarchive\.com|www\.footballkitarchive\.com\/cdn)\/[^"']+)["'][^>]*property=["']og:image["']/i,
     )?.[1] ??
     html.match(
-      /property=["']og:image["'][^>]*content=["'](https:\/\/cdn\.footballkitarchive\.com\/[^"']+)["']/i,
+      /property=["']og:image["'][^>]*content=["'](https:\/\/(?:cdn\.footballkitarchive\.com|www\.footballkitarchive\.com\/cdn)\/[^"']+)["']/i,
     )?.[1] ??
     null;
   const start = html.search(/class=["']extra-images-container["']/i);
@@ -336,8 +337,11 @@ function htmlImages(html: string): { primary: string | null; all: string[] } {
 
 function markdownImages(markdown: string): string[] {
   const urls: string[] = [];
-  for (const match of markdown.matchAll(
-    /!\[[^\]]*\]\((https:\/\/cdn\.footballkitarchive\.com\/[^)\s]+)/g,
+  // Kun selve kitsiden: alt fra en "Related/Similar/More kits"-overskrift er andre kits.
+  const related = markdown.search(/^#{1,6}\s*(?:related|similar|more|other|you may also)\b/im);
+  const main = related >= 0 ? markdown.slice(0, related) : markdown;
+  for (const match of main.matchAll(
+    /!\[[^\]]*\]\((https:\/\/(?:cdn\.footballkitarchive\.com|www\.footballkitarchive\.com\/cdn)\/[^)\s]+)/g,
   )) {
     if (match[1]) {
       urls.push(match[1]);

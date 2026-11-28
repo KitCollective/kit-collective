@@ -261,7 +261,8 @@ export async function promoteKit(db: Queryable, input: PromoteInput): Promise<Pr
     created = true;
   }
 
-  // Billeder: kun URL og proveniens; selve filen hentes i et separat, rettighedsgodkendt trin.
+  // Billeder: URL-rækker uden fil; ingest.image-trinnet henter dem til R2 og udfylder object_key.
+  // Rettigheder står på 'unresolved' / 'admin_only' til de er afklaret.
   if (candidate.imageUrl) {
     await db.query(
       `INSERT INTO kit_image (kit_id, role, sort_order, source_image_url, source_url_id)

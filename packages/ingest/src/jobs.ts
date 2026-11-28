@@ -1,5 +1,6 @@
 import { type ConnectionSource, inTransaction, type Queryable, requireRow } from "./db.js";
 import { parseFkaUrl } from "./fka-url.js";
+import { retryFailedImages } from "./image-worker.js";
 import { canonicalSeasonLabel } from "./kit-identity.js";
 import { upsertSourceUrl } from "./registry.js";
 
@@ -333,6 +334,8 @@ export async function controlIngestJob(
               blocked_count = 0, updated_at = now() WHERE id = $1`,
       [jobId],
     );
+    // Billeder, der ikke kunne hentes, får nye forsøg.
+    await retryFailedImages(tx, jobId);
     return { status: "queued", requeued: requeued.rowCount ?? 0 };
   });
 }

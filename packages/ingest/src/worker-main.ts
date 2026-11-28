@@ -3,6 +3,9 @@ import { Pool } from "pg";
 import { withTlsDefault } from "./db.js";
 import { type FetchBatchOutcome, processFetchBatch } from "./fetch-worker.js";
 import { FirecrawlClient } from "./firecrawl-client.js";
+import { ImageFetcher } from "./image-fetcher.js";
+import { R2ImageStore } from "./image-store.js";
+import { processImageBatch } from "./image-worker.js";
 import { finalizeJobs, processParseBatch } from "./parse-worker.js";
 import { releaseStaleLocks } from "./queue.js";
 import { R2RawStore } from "./raw-store.js";
@@ -13,7 +16,8 @@ import { deliverPendingWebhooks } from "./webhooks.js";
  * udgående webhooks. Konfiguration (se docs/runbooks/ingest-worker.md):
  *   DATABASE_URL, FIRECRAWL_API_KEY (hemmelig), INGEST_WEBHOOK_SECRET (hemmelig),
  *   R2_ENDPOINT, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, INGEST_RAW_BUCKET/R2_BUCKET,
- *   INGEST_WEBHOOK_URL, INGEST_PAGES_PER_SECOND (standard 1), INGEST_FETCH_ENABLED (standard true).
+ *   INGEST_WEBHOOK_URL, INGEST_PAGES_PER_SECOND (standard 1), INGEST_FETCH_ENABLED (standard true),
+ *   INGEST_IMAGES_ENABLED, INGEST_IMAGE_BUCKET/R2_BUCKET, INGEST_IMAGE_CONTACT, INGEST_IMAGE_DELAY_MS.
  */
 
 function log(event: string, data: Record<string, unknown> = {}): void {
@@ -45,6 +49,19 @@ async function main(): Promise<void> {
         minRequestIntervalMs: Number(process.env.INGEST_FIRECRAWL_MIN_INTERVAL_MS ?? "1000"),
       })
     : null;
+
+  // Billeder hentes direkte fra FKA's CDN (ikke via Firecrawl) med en identificerende User-Agent.
+  const imagesEnabled = process.env.INGEST_IMAGES_ENABLED !== "false";
+  const imageStore = imagesEnabled ? R2ImageStore.fromEnv() : null;
+  const imageFetcher = new ImageFetcher({
+    userAgent:
+      process.env.INGEST_IMAGE_USER_AGENT ||
+      `KitCollectiveBot/1.0 (+mailto:${process.env.INGEST_IMAGE_CONTACT || "contact-missing"})`,
+  });
+  const imageDelayMs = Number(process.env.INGEST_IMAGE_DELAY_MS ?? "1000");
+  // Kun til afgrænsede kørsler (pilot): afslut, når der ikke har været arbejde i et stykke tid.
+  const exitWhenIdleMs = Number(process.env.INGEST_EXIT_WHEN_IDLE_SECONDS ?? "0") * 1000;
+  let idleSince = Date.now();
 
   let stopping = false;
   const stop = () => {
@@ -87,6 +104,16 @@ async function main(): Promise<void> {
       }
       const parsed = await processParseBatch({ db: pool, rawStore, workerId, webhookUrl, log });
       didWork = didWork || parsed.claimed > 0;
+      if (imageStore) {
+        const images = await processImageBatch({
+          db: pool,
+          fetcher: imageFetcher,
+          store: imageStore,
+          delayMs: imageDelayMs,
+          log,
+        });
+        didWork = didWork || images.claimed > 0;
+      }
       const finished = await finalizeJobs(pool, webhookUrl);
       for (const job of finished) {
         log("job.finished", job);
@@ -98,7 +125,13 @@ async function main(): Promise<void> {
       log("worker.error", { message: error instanceof Error ? error.message : String(error) });
       await sleep(10_000);
     }
-    if (!didWork) {
+    if (didWork) {
+      idleSince = Date.now();
+    } else {
+      if (exitWhenIdleMs > 0 && Date.now() - idleSince > exitWhenIdleMs) {
+        log("worker.idle_exit");
+        break;
+      }
       await sleep(2000);
     }
   }
