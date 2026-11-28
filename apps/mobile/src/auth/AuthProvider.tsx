@@ -375,7 +375,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       billingOffer,
       paywallOffer.monthPrice,
       loadTerms,
-      openPaywall,
     ],
   );
 
