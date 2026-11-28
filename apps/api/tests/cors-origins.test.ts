@@ -31,6 +31,13 @@ describe("corsAllowedOrigins", () => {
     expect(allowed).toContain("http://localhost:8081");
     expect(allowed).toContain("http://localhost:5173");
   });
+
+  it("allows the local Astro site, which posts the waitlist form, when unset", () => {
+    delete process.env.CORS_ALLOWED_ORIGINS;
+    process.env.NODE_ENV = "development";
+
+    expect(corsAllowedOrigins()).toContain("http://localhost:4321");
+  });
 });
 
 describe("isCorsOriginAllowed", () => {

@@ -513,6 +513,17 @@ export const notificationPreference = pgTable("notification_preference", {
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
+/**
+ * Waitlist signup: an e-mail left on the public landing page before the app is out. Not a
+ * Collector and not linked to one. The e-mail is stored lower case and is the key, so a second
+ * signup with the same address changes nothing.
+ */
+export const waitlistSignup = pgTable("waitlist_signup", {
+  email: text("email").primaryKey(),
+  source: text("source").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
 export const identityProvider = pgTable(
   "identity_provider",
   {

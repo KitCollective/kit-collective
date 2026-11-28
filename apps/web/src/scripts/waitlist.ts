@@ -9,12 +9,13 @@ const messages = {
   sending: "Skriver dig op …",
   done: "Du er på listen. Vi skriver, når appen er klar.",
   closed: "Ventelisten åbner om lidt. Prøv igen senere.",
+  busy: "Der kom mange tilmeldinger på én gang. Prøv igen om et kvarter.",
   failed: "Det gik ikke. Prøv igen om lidt.",
 };
 
-type Outcome = "done" | "closed" | "failed";
+type Outcome = "done" | "closed" | "invalid" | "busy" | "failed";
 
-/** What the waitlist endpoint receives. */
+/** What `POST /v1/waitlist` receives (`waitlistSignupRequestSchema` in @kit/api-contract). */
 type WaitlistSignup = { email: string; source: string };
 
 async function submit(endpoint: string, dev: boolean, body: WaitlistSignup): Promise<Outcome> {
@@ -25,7 +26,10 @@ async function submit(endpoint: string, dev: boolean, body: WaitlistSignup): Pro
       headers: { "content-type": "application/json" },
       body: JSON.stringify(body),
     });
-    return response.ok ? "done" : "failed";
+    if (response.ok) return "done";
+    if (response.status === 400) return "invalid";
+    if (response.status === 429) return "busy";
+    return "failed";
   } catch {
     return "failed";
   }

@@ -493,6 +493,10 @@ _Avoid_: dash.better-auth.com; Catalog peek as auth ops; a second operator login
 A User in Expo. The same row can later hold Staff access. Not a separate account type.
 _Avoid_: a dedicated admin user table; a Better Auth user beside `User`; locking `role=admin` out of Expo
 
+**Waitlist signup**:
+An e-mail left on the public landing page (Astro) before the app is out, with where on the page it came from. Stored lower case in **`waitlist_signup`**, one row per e-mail. Not a Collector, not linked to a User, and not consent to news mail: it is used only to tell the person the app is out. `POST /v1/waitlist` is public and capped per IP; a known e-mail gets the same answer as a new one.
+_Avoid_: creating a User or Identity from a signup; reusing the list for marketing mail; telling the caller whether an e-mail was already on the list
+
 **Profil**:
 Own collector place in Expo tab slot 5 — identity card, favorites drill, and settings under one person tab. Own Auth events and “log out everywhere” live under settings. Not Peer Profil.
 _Avoid_: copying Vinted marketplace account chrome; KC monogram as the collector Avatar; treating Detaljer stub as the product peer profile; Auth events on the identity card
