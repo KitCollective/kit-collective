@@ -303,6 +303,25 @@ describe("raw store", () => {
 });
 
 describe("FkaKitParser", () => {
+  it("only takes the kit's own images from a real Firecrawl capture (not related-kit grids)", () => {
+    const outcome = parseFkaKitPage({
+      url: "https://www.footballkitarchive.com/odense-boldklub-2025-26-away-kit-414053/",
+      markdown: fixture("fka-odense-boldklub-2025-26-away-kit-414053.md"),
+    });
+    expect(outcome.ok).toBe(true);
+    if (!outcome.ok) return;
+    const images = [outcome.candidate.imageUrl, ...outcome.candidate.extraImageUrls];
+    expect(images[0]).toBe(
+      "https://www.footballkitarchive.com/cdn/2025/09/24/o6VMNsluxNw7BQ4/odense-boldklub-2025-26-away-kit.jpg",
+    );
+    // Fuld størrelse (ikke -small), og kun denne sides egne billeder.
+    expect(images.length).toBeLessThanOrEqual(6);
+    for (const url of images) {
+      expect(url).not.toMatch(/-small[./]/);
+      expect(url).toContain("odense-boldklub-2025-26-away-kit.jpg");
+    }
+  });
+
   it("parses the (reconstructed) Inverness 2010-11 away markdown", () => {
     const outcome = parseFkaKitPage({
       url: INVERNESS_URL,

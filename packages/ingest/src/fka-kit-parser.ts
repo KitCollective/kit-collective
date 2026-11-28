@@ -308,6 +308,9 @@ function isChallengePage(html: string | null, markdown: string | null): boolean 
   );
 }
 
+/** FKA's miniaturer hedder enten …-small/navn.jpg eller …-small.jpg. */
+const SMALL_THUMBNAIL = /-small[./]/i;
+
 function htmlImages(html: string): { primary: string | null; all: string[] } {
   const top =
     html.match(
@@ -340,11 +343,18 @@ function markdownImages(markdown: string): string[] {
   // Kun selve kitsiden: alt fra en "Related/Similar/More kits"-overskrift er andre kits.
   const related = markdown.search(/^#{1,6}\s*(?:related|similar|more|other|you may also)\b/im);
   const main = related >= 0 ? markdown.slice(0, related) : markdown;
-  for (const match of main.matchAll(
-    /!\[[^\]]*\]\((https:\/\/(?:cdn\.footballkitarchive\.com|www\.footballkitarchive\.com\/cdn)\/[^)\s]+)/g,
-  )) {
-    if (match[1]) {
-      urls.push(match[1]);
+  // Kitsidens egne billeder: hovedbilledet (fuld størrelse) og ekstra-billeder som
+  // [![](…-small/…)](fuld-størrelse). Miniaturer i "andre kits"-gitre linker til kit-sider og
+  // er ikke med, fordi deres link ikke peger på CDN'et.
+  const own =
+    /!\[[^\]]*\]\((https:\/\/(?:cdn\.footballkitarchive\.com|www\.footballkitarchive\.com\/cdn)\/[^)\s]+)\)(?:\]\((https:\/\/(?:cdn\.footballkitarchive\.com|www\.footballkitarchive\.com\/cdn)\/[^)\s]+)\))?/g;
+  for (const match of main.matchAll(own)) {
+    const image = match[1];
+    const linkedFull = match[2];
+    if (linkedFull) {
+      urls.push(linkedFull);
+    } else if (image && !SMALL_THUMBNAIL.test(image)) {
+      urls.push(image);
     }
   }
   return urls;
@@ -354,7 +364,7 @@ function uniqueFullSize(urls: (string | null)[]): string[] {
   const seen = new Set<string>();
   const out: string[] = [];
   for (const url of urls) {
-    if (!url || /-small\./i.test(url) || /\/logos?\//i.test(url) || seen.has(url)) {
+    if (!url || SMALL_THUMBNAIL.test(url) || /\/logos?\//i.test(url) || seen.has(url)) {
       continue;
     }
     seen.add(url);
