@@ -91,7 +91,7 @@ jobs:
     outputs:
       run: ${{ steps.plan.outputs.run }}
       flows: ${{ steps.plan.outputs.flows }}
-      list: ${{ steps.plan.outputs.list }}
+      shards: ${{ steps.plan.outputs.shards }}
       ui: ${{ steps.plan.outputs.ui }}
     steps:
       - uses: actions/checkout@v4
@@ -112,12 +112,18 @@ jobs:
           set -euo pipefail
           out() { echo "$1=$2" >> "$GITHUB_OUTPUT"; }
           out run true
-          out list ""
           out ui false
+          flows=""
+          list=""
           case "$EVENT" in
             schedule)
-              out flows regression
-              last="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/device-flows.yml/runs?event=schedule&status=success&per_page=1" \
+              flows=regression
+              # Weekday nights leave out the weekly variants; Sunday runs everything, changed or not.
+              if [[ "$(date -u +%u)" != 7 ]]; then
+                list="$(node scripts/device-flows-plan.mjs --nightly)"
+              fi
+              last=""
+              [[ -z "$list" ]] || last="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/device-flows.yml/runs?event=schedule&status=success&per_page=1" \
                 --jq '.workflow_runs[0].head_sha // empty')"
               if [[ -n "$last" ]] && git cat-file -e "$last^{commit}" 2>/dev/null; then
                 node scripts/device-flows-plan.mjs --base "$last" --github-output "$RUNNER_TEMP/plan"
@@ -131,9 +137,9 @@ jobs:
               base="$(git merge-base HEAD "origin/$BASE_REF")"
               key="$(printf '%s' "$HEAD_REF" | grep -oiE 'kit-[0-9]+' | head -1 | tr '[:lower:]' '[:upper:]' || true)"
               if [[ -n "$key" && -f "apps/mobile/.maestro/slices/$key.yaml" ]]; then
-                out flows slice
+                flows=slice
               else
-                out flows regression
+                flows=regression
               fi
               node scripts/device-flows-plan.mjs --base "$base" --github-output "$RUNNER_TEMP/plan"
               out ui "$(sed -n 's/^ui=//p' "$RUNNER_TEMP/plan")"
@@ -163,21 +169,33 @@ jobs:
                   echo "No Device flow is needed for this diff." >> "$GITHUB_STEP_SUMMARY"
                   out run false
                 fi
-                out list "$list"
               fi
               ;;
             *)
-              out flows "$INPUT_FLOWS"
+              flows="$INPUT_FLOWS"
               [[ "$INPUT_LIST" =~ ^[a-z0-9\ -]*$ ]] || { echo "list must be flow names." >&2; exit 2; }
-              out list "$INPUT_LIST"
+              list="$INPUT_LIST"
               ;;
           esac
+          out flows "$flows"
+          # One machine per list. A slice or artifact run is one flow on one machine.
+          if [[ "$flows" == regression ]]; then
+            out shards "$(node scripts/device-flows-plan.mjs --shards "$list")"
+          else
+            out shards '[""]'
+          fi
 
   ios:
-    name: iOS Simulator
+    name: iOS Simulator ${{ strategy.job-total > 1 && format('{0}', strategy.job-index) || '' }}
     needs: plan
     if: needs.plan.outputs.run == 'true'
     runs-on: macos-latest
+    # The regression flows are split over up to three machines. After a native change each of them
+    # builds the app itself: macOS minutes are free on a public repo, and the wait is the same.
+    strategy:
+      fail-fast: false
+      matrix:
+        list: ${{ fromJSON(needs.plan.outputs.shards) }}
     # A run that has to build the native binary took 41 minutes once and 58 the next time (the
     # second one was cancelled at 60, in the flow step). A cache hit needs a fraction of this.
     # A slice run on a PR adds the visual review's base pass (at most 30 minutes) after the verdict.
@@ -188,7 +206,7 @@ jobs:
       E2E_LOCK_HELD: "1"
       E2E_LOCAL_DATABASE_URL: postgresql://kit:kit@localhost:5432/kit_e2e_test
       E2E_FLOWS: ${{ needs.plan.outputs.flows }}
-      E2E_FLOW_LIST: ${{ needs.plan.outputs.list }}
+      E2E_FLOW_LIST: ${{ matrix.list }}
       E2E_ISSUE: ${{ inputs.issue }}
       LANG: en_US.UTF-8
       LC_ALL: en_US.UTF-8
@@ -428,7 +446,7 @@ jobs:
         with:
           # Named after the commit the flows ran on. On a PR run github.sha is the merge
           # commit GitHub made, which no reviewer can know; the head is what the status names.
-          name: device-flows-${{ github.event.pull_request.head.sha || github.sha }}
+          name: device-flows-${{ github.event.pull_request.head.sha || github.sha }}${{ strategy.job-total > 1 && format('-{0}', strategy.job-index) || '' }}
           path: |
             apps/mobile/.maestro/out
             ${{ runner.temp }}/local-api.log
@@ -438,7 +456,8 @@ jobs:
       # The last word on the head: a run that stopped before the flows must not leave the head
       # pending. The visual review below comes after it and never changes or delays it.
       - name: Device flows status, verdict
-        if: always() && env.STATUS_SHA != ''
+        # With several machines the verdict job below speaks for all of them.
+        if: always() && env.STATUS_SHA != '' && strategy.job-total == 1
         env:
           FLOWS: ${{ steps.flows.outcome }}
         run: |
@@ -538,6 +557,29 @@ jobs:
           path: ${{ runner.temp }}/visual-review
           retention-days: 14
           if-no-files-found: error
+
+  # One status for a run that was split: green only when every machine was.
+  verdict:
+    needs: [plan, ios]
+    if: >-
+      always() && github.event_name == 'pull_request' && needs.ios.result != 'skipped' &&
+      needs.plan.outputs.shards != '' && fromJSON(needs.plan.outputs.shards)[1] != null
+    runs-on: ubuntu-latest
+    steps:
+      - name: Post the combined status
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RESULT: ${{ needs.ios.result }}
+          STATUS_SHA: ${{ github.event.pull_request.head.sha }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          case "$RESULT" in
+            success) state=success; description="The regression flows passed on every machine" ;;
+            failure) state=failure; description="A regression flow failed; screenshots are in the run artifacts" ;;
+            *) state=error; description="A machine stopped before its flows finished" ;;
+          esac
+          gh api "repos/$GITHUB_REPOSITORY/statuses/$STATUS_SHA" -f context="Device flows" \
+            -f state="$state" -f description="$description" -f target_url="$RUN_URL" >/dev/null
 
   # A red nightly nobody sees is not a check: it becomes one open issue until a nightly is green.
   report:
