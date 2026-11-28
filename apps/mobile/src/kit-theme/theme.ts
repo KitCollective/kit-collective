@@ -115,6 +115,8 @@ const size = {
   tileAspect: 4 / 5,
   crest: { xs: 16, sm: 20, md: 28, lg: 40, xl: 52 },
   avatar: { sm: 32, md: 48, lg: 64 },
+  /** Thickness of the clothes rail. */
+  rail: 3,
 };
 
 const radius = { xs: 4, sm: 8, md: 12, lg: 14, xl: 24, pill: 999 };
@@ -166,6 +168,8 @@ function motionFor(reduceMotion: boolean) {
     duration: { press: 120, quick: 180, base: 220, slow: 600 },
     spring,
     pressScale: reduceMotion ? 1 : 0.97,
+    /** Skeleton loading pulse. Reduced motion holds it still. */
+    pulse: { opacity: reduceMotion ? 1 : 0.5, duration: 900 },
     distance: reduceMotion
       ? { rise: 0, drop: 0, swingDegrees: 0, stagger: 0, grow: 1 }
       : { rise: 8, drop: 24, swingDegrees: 3, stagger: 45, grow: 1.15 },

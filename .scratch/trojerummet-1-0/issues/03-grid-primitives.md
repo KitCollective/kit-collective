@@ -1,6 +1,6 @@
 # 03 · The primitives Samling needs
 
-Status: ready
+Status: in-progress
 Blocked by: 02
 write-scope: apps/mobile/src/ui/**
 
@@ -16,3 +16,11 @@ write-scope: apps/mobile/src/ui/**
 - [ ] `EmptyState` is left aligned with a real object, never a centred illustration.
 - [ ] Accessible names include value and state.
 - [ ] No component accepts raw colours, numbers or a style prop.
+
+## State 2026-11-28
+
+Built; recipes tested in both themes; typecheck, lint, format and design checks pass. **Not verified**: how any component looks or moves; needs a device or simulator.
+
+Added to the theme and the design system: `size.rail` (3) and `motion.pulse` (skeleton).
+
+Open before 06: today's tile marks a private jersey with a lock disc. The revision only has the attention pill, so the new `JerseyTile` has no private marker. Decide whether it keeps one.
