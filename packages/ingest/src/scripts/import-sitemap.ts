@@ -147,6 +147,7 @@ export async function importSitemaps(
     FROM tmp_sitemap_url t
     LEFT JOIN source_url su ON su.source = 'fka' AND su.external_id = t.external_id
     ORDER BY external_id, file_idx`);
+  await client.query("ANALYZE tmp_sitemap_first");
   // Tællerne skrives kun første gang en fil importeres; en genkørsel bevarer de oprindelige tal.
   await client.query(
     `UPDATE sitemap_import si SET new_count = c.new_count, seen_again_count = c.seen_again_count
@@ -233,14 +234,18 @@ async function importMatchedCsv(
   await copyRows(client, "COPY tmp_fka_matched FROM STDIN WITH (FORMAT csv)", rows);
 
   // Klassificér hver række én gang; kun rækker uden fejl skrives ind.
+  // Én gruppering i stedet for en korreleret underforespørgsel pr. række (kvadratisk på 29k rækker).
+  await client.query(`CREATE TEMP TABLE tmp_fka_clubs ON COMMIT DROP AS
+    SELECT fka_kit_id, count(DISTINCT club_id) AS club_count FROM tmp_fka_matched GROUP BY fka_kit_id`);
+  await client.query("ANALYZE tmp_fka_matched");
+  await client.query("ANALYZE tmp_fka_clubs");
   await client.query(`CREATE TEMP TABLE tmp_fka_checked ON COMMIT DROP AS
     SELECT t.*, su.id AS source_url_id, su.kit_type_hint::text AS slug_type,
-           o.id AS organization_id, cs.id AS season_id,
-           (SELECT count(DISTINCT t2.club_id) FROM tmp_fka_matched t2 WHERE t2.fka_kit_id = t.fka_kit_id) AS club_count,
+           o.id AS organization_id, cs.id AS season_id, k.club_count,
            CASE
              WHEN t.url_external_id IS NULL OR t.url_external_id <> ltrim(t.fka_kit_id, '0') THEN 'csv_url_mismatch'
              WHEN su.id IS NULL THEN 'csv_url_not_in_sitemap'
-             WHEN (SELECT count(DISTINCT t2.club_id) FROM tmp_fka_matched t2 WHERE t2.fka_kit_id = t.fka_kit_id) > 1
+             WHEN k.club_count > 1
                THEN 'csv_conflicting_match'
              WHEN o.id IS NULL THEN 'unmapped_organization'
              WHEN cs.id IS NULL THEN 'unknown_season'
@@ -248,6 +253,7 @@ async function importMatchedCsv(
              ELSE NULL
            END AS error_code
     FROM tmp_fka_matched t
+    JOIN tmp_fka_clubs k ON k.fka_kit_id = t.fka_kit_id
     LEFT JOIN source_url su ON su.source = 'fka' AND su.external_id = t.url_external_id
     LEFT JOIN organization o ON t.club_id ~* '^[0-9a-f-]{36}$' AND o.id = t.club_id::uuid
     LEFT JOIN canonical_season cs ON cs.label = t.season`);

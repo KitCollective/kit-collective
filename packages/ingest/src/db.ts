@@ -54,7 +54,10 @@ export function withTlsDefault(connectionString: string): string {
     if (host === "localhost" || host === "127.0.0.1" || url.searchParams.has("sslmode")) {
       return connectionString;
     }
+    // Samme regel som seed:bulk for CX33-lanes: krypteret forbindelse med libpq-semantik
+    // (node-pg behandler ellers "require" som verify-full og afviser værtens certifikat).
     url.searchParams.set("sslmode", "require");
+    url.searchParams.set("uselibpqcompat", "true");
     return url.toString();
   } catch {
     return connectionString;
