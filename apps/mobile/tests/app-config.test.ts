@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
@@ -115,6 +116,25 @@ describe("app.config.js mail links", () => {
     const { ios } = appConfig({ config: withNative() });
     expect(ios?.associatedDomains).toEqual(["applinks:kitcollective.app"]);
     expect(ios?.bundleIdentifier).toBe("app.kitcollective.mobile");
+  });
+
+  // `expo run:ios` demands a signing certificate for the associated-domains entitlement, which
+  // the hosted simulator runner does not have.
+  it("leaves the entitlement out of the Device flow simulator build only", () => {
+    process.env.KIT_E2E_SIMULATOR_BUILD = "1";
+    try {
+      const { ios, android } = appConfig({ config: withNative() });
+      expect(ios?.associatedDomains).toBeUndefined();
+      expect(ios?.bundleIdentifier).toBe("app.kitcollective.mobile");
+      expect(android?.intentFilters).toHaveLength(1);
+    } finally {
+      delete process.env.KIT_E2E_SIMULATOR_BUILD;
+    }
+    const buildScript = readFileSync(
+      new URL("../.maestro/build-local.sh", import.meta.url),
+      "utf8",
+    );
+    expect(buildScript).toContain("KIT_E2E_SIMULATOR_BUILD=1 npx expo run:ios");
   });
 
   it("registers verified app links for the three path groups and keeps the package", () => {

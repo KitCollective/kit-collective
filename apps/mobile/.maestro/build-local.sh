@@ -49,7 +49,9 @@ else
   package_json="$(mktemp)"
   cp package.json "$package_json"
   trap 'cp "$package_json" package.json && rm -f "$package_json"' EXIT
-  CI=1 npx expo run:ios --configuration Release --no-bundler --device "$E2E_SIMULATOR_UDID"
+  # Without the associated-domains entitlement: it makes `expo run:ios` demand a signing
+  # certificate, which a simulator-only runner does not have. No flow opens an https link.
+  CI=1 KIT_E2E_SIMULATOR_BUILD=1 npx expo run:ios --configuration Release --no-bundler --device "$E2E_SIMULATOR_UDID"
   store_native_app "$stamp"
 fi
 source_stamp "${app_sources[@]}" > "$stamp_dir/app-$E2E_SIMULATOR_UDID"

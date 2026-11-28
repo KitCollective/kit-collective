@@ -10,12 +10,16 @@ module.exports = ({ config }) => {
   const appID = process.env.EXPO_PUBLIC_FACEBOOK_APP_ID?.trim() || PLACEHOLDER_FACEBOOK_APP_ID;
   const clientToken =
     process.env.EXPO_PUBLIC_FACEBOOK_CLIENT_TOKEN?.trim() || PLACEHOLDER_FACEBOOK_CLIENT_TOKEN;
+  // Set by .maestro/build-local.sh only; every other build keeps universal links.
+  const simulatorBuild = process.env.KIT_E2E_SIMULATOR_BUILD === "1";
   return {
     ...config,
-    ios: {
-      ...config.ios,
-      associatedDomains: [...(config.ios?.associatedDomains ?? []), `applinks:${LINK_HOST}`],
-    },
+    ios: simulatorBuild
+      ? config.ios
+      : {
+          ...config.ios,
+          associatedDomains: [...(config.ios?.associatedDomains ?? []), `applinks:${LINK_HOST}`],
+        },
     android: {
       ...config.android,
       intentFilters: [
