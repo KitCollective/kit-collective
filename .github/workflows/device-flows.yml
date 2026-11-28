@@ -49,6 +49,10 @@ on:
         type: choice
         options: [regression, slice, artifact]
         default: regression
+      list:
+        description: For a regression run, only these flows, space separated; empty runs all
+        required: false
+        type: string
       issue:
         description: Issue key for a slice run, for example KIT-279
         required: false
@@ -100,6 +104,7 @@ jobs:
         env:
           EVENT: ${{ github.event_name }}
           INPUT_FLOWS: ${{ inputs.flows }}
+          INPUT_LIST: ${{ inputs.list }}
           HEAD_REF: ${{ github.event.pull_request.head.ref }}
           BASE_REF: ${{ github.event.pull_request.base.ref }}
           GH_TOKEN: ${{ github.token }}
@@ -163,6 +168,8 @@ jobs:
               ;;
             *)
               out flows "$INPUT_FLOWS"
+              [[ "$INPUT_LIST" =~ ^[a-z0-9\ -]*$ ]] || { echo "list must be flow names." >&2; exit 2; }
+              out list "$INPUT_LIST"
               ;;
           esac
 
