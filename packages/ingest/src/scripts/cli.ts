@@ -6,8 +6,12 @@ export function argValues(argv: string[], name: string): string[] {
   const values: string[] = [];
   for (let i = 0; i < argv.length; i += 1) {
     if (argv[i] === name) {
-      for (let j = i + 1; j < argv.length && !argv[j]?.startsWith("--"); j += 1) {
-        values.push(argv[j] as string);
+      for (let j = i + 1; j < argv.length; j += 1) {
+        const value = argv[j];
+        if (value === undefined || value.startsWith("--")) {
+          break;
+        }
+        values.push(value);
       }
     }
   }

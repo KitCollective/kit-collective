@@ -49,7 +49,8 @@ export class IngestController {
     @Body() body: unknown,
     @Headers("idempotency-key") key: string | undefined,
   ) {
-    const dryRun = (body as { dryRun?: unknown } | undefined)?.dryRun === true;
+    const dryRun =
+      typeof body === "object" && body !== null && "dryRun" in body && body.dryRun === true;
     const result = await this.ingest.idempotent(
       key,
       "POST /ingest/jobs",

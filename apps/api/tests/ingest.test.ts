@@ -1,7 +1,7 @@
 import "reflect-metadata";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { resetDatabase } from "@kit/db";
+import { createDb, resetDatabase } from "@kit/db";
 import {
   canonicalRequestString,
   parseFkaUrl,
@@ -10,7 +10,6 @@ import {
 } from "@kit/ingest";
 import { FastifyAdapter, type NestFastifyApplication } from "@nestjs/platform-fastify";
 import { Test } from "@nestjs/testing";
-import { Pool } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { AppModule } from "../dist/app.module.js";
 
@@ -25,6 +24,14 @@ const URL_A =
   "https://www.footballkitarchive.com/inverness-caledonian-thistle-2010-11-away-kit-343176/";
 const URL_B =
   "https://www.footballkitarchive.com/inverness-caledonian-thistle-2010-11-home-kit-78241/";
+
+/** Testhjælper: værdien skal findes. */
+function must<T>(value: T | null | undefined, what = "value"): T {
+  if (value === null || value === undefined) {
+    throw new Error(`Expected ${what}`);
+  }
+  return value;
+}
 
 type Method = "GET" | "POST";
 
@@ -50,14 +57,14 @@ function signed(method: Method, url: string, body?: unknown, extra: Record<strin
 
 describe("/v1/ingest", () => {
   let app: NestFastifyApplication;
-  let pool: Pool;
+  let pool: ReturnType<typeof createDb>["pool"];
 
   beforeAll(async () => {
     process.env.DATABASE_URL = DATABASE_URL;
     process.env.INGEST_HMAC_SECRET = SECRET;
     process.env.INGEST_MONTHLY_CREDIT_BUDGET = "3000";
     await resetDatabase(DATABASE_URL, migrationsFolder);
-    pool = new Pool({ connectionString: DATABASE_URL });
+    pool = createDb(DATABASE_URL).pool;
     for (const url of [URL_A, URL_B]) {
       const facts = parseFkaUrl(url);
       if (!facts) throw new Error("fixture url");
@@ -142,7 +149,7 @@ describe("/v1/ingest", () => {
       signed("POST", "/v1/ingest/jobs", body, { "idempotency-key": "job-1" }),
     );
     expect(first.statusCode).toBe(201);
-    const job = JSON.parse(first.body) as { id: string; itemTotal: number };
+    const job: { id: string; itemTotal: number } = JSON.parse(first.body);
     expect(job.itemTotal).toBe(1);
 
     const replay = await app.inject(
@@ -207,9 +214,9 @@ describe("/v1/ingest", () => {
       `INSERT INTO ingest_issue (code, severity, stage, message, fingerprint)
        VALUES ('unmapped_team', 'error', 'validate', 'Team not mapped', 'fp-1') RETURNING id`,
     );
-    const issueId = created.rows[0]?.id as string;
+    const issueId = must(created.rows[0]?.id, "issue id");
     const list = await app.inject(signed("GET", "/v1/ingest/issues?code=unmapped_team"));
-    const parsed = JSON.parse(list.body) as { items: { id: string }[]; summary: unknown[] };
+    const parsed: { items: { id: string }[]; summary: unknown[] } = JSON.parse(list.body);
     expect(parsed.items.map((i) => i.id)).toContain(issueId);
     const resolved = await app.inject(
       signed(

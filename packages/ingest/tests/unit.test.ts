@@ -268,9 +268,10 @@ describe("Firecrawl client (mocked HTTP)", () => {
     const client = new FirecrawlClient({ apiKey: "fc-secret-key", fetch, minRequestIntervalMs: 0 });
     const error = await client.batchScrape([INVERNESS_URL]).catch((e: unknown) => e);
     expect(error).toBeInstanceOf(FirecrawlApiError);
-    expect((error as FirecrawlApiError).httpStatus).toBe(429);
-    expect((error as FirecrawlApiError).retryAfterSeconds).toBeGreaterThan(0);
-    expect(String((error as Error).message)).not.toContain("fc-secret-key");
+    if (!(error instanceof FirecrawlApiError)) return;
+    expect(error.httpStatus).toBe(429);
+    expect(error.retryAfterSeconds).toBeGreaterThan(0);
+    expect(error.message).not.toContain("fc-secret-key");
   });
 
   it("throttles consecutive requests", async () => {

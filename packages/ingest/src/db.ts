@@ -15,6 +15,15 @@ export interface ConnectionSource extends Queryable {
   connect(): Promise<TransactionClient & { release: () => void }>;
 }
 
+/** Første række fra en RETURNING/SELECT, der altid skal give en; kaster ellers. */
+export function requireRow<T>(rows: T[], what: string): T {
+  const row = rows[0];
+  if (row === undefined) {
+    throw new Error(`Expected a ${what} row`);
+  }
+  return row;
+}
+
 /** Kører fn i én transaktion. Ruller tilbage og kaster videre ved fejl. */
 export async function inTransaction<T>(
   source: ConnectionSource,

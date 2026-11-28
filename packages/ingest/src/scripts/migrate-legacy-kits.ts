@@ -1,5 +1,6 @@
 import type { KitType } from "@kit/domain";
 import type { PoolClient } from "pg";
+import { requireRow } from "../db.js";
 import { recordIssue } from "../issues.js";
 import { identityKey, kitIdentityFrom, slugify } from "../kit-identity.js";
 import { upsertSourceUrlMatch } from "../source-url-match.js";
@@ -86,7 +87,7 @@ async function assignIdentities(client: PoolClient): Promise<Record<string, numb
        RETURNING id`,
       [kit.organization_id, kit.canonical_season_id],
     );
-    const organizationSeasonId = orgSeason.rows[0]?.id as string;
+    const organizationSeasonId = requireRow(orgSeason.rows, "organization_season").id;
     const identity = kitIdentityFrom(kit.type, kit.variant);
     const taken = await client.query<{ id: string }>(
       `SELECT id FROM kit WHERE organization_season_id = $1 AND type = $2 AND gk_slot = $3

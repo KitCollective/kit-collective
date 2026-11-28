@@ -23,7 +23,7 @@ export const KIT_TYPE_VALUES: readonly KitType[] = [
 const SMALLINT_MAX = 32767;
 
 export function isKitType(value: unknown): value is KitType {
-  return typeof value === "string" && (KIT_TYPE_VALUES as readonly string[]).includes(value);
+  return typeof value === "string" && KIT_TYPE_VALUES.some((type) => type === value);
 }
 
 /** Gør en fri tekst til en slug med kun a-z, 0-9 og enkelte bindestreger. */

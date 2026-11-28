@@ -28,6 +28,14 @@ const markdown = readFileSync(
   "utf8",
 );
 
+/** Testhjælper: værdien skal findes. */
+function must<T>(value: T | null | undefined, what = "value"): T {
+  if (value === null || value === undefined) {
+    throw new Error(`Expected ${what}`);
+  }
+  return value;
+}
+
 const FKA = "https://www.footballkitarchive.com";
 const INVERNESS = `${FKA}/inverness-caledonian-thistle-2010-11-away-kit-343176/`;
 const HOME = `${FKA}/inverness-caledonian-thistle-2010-11-home-kit-78241/`;
@@ -85,7 +93,7 @@ describe("ingest pipeline (local test database, mocked Firecrawl)", () => {
       "INSERT INTO club (country_id) VALUES ($1) RETURNING id",
       [country.rows[0]?.id],
     );
-    orgId = club.rows[0]?.id as string;
+    orgId = must(club.rows[0]?.id, "club id");
     await pool.query(
       `INSERT INTO catalog_label (entity_type, entity_id, locale, kind, text)
        VALUES ('club', $1, 'en', 'label', 'Inverness Caledonian Thistle')`,
@@ -106,7 +114,7 @@ describe("ingest pipeline (local test database, mocked Firecrawl)", () => {
         await upsertSourceUrlMatch(pool, {
           sourceUrlId: id,
           organizationId: orgId,
-          organizationSeasonId: orgSeason.rows[0]?.id as string,
+          organizationSeasonId: must(orgSeason.rows[0]?.id, "organization season"),
           kitId: null,
           matchStatus: "season_matched",
           matchMethod: "csv_import",
@@ -189,7 +197,7 @@ describe("ingest pipeline (local test database, mocked Firecrawl)", () => {
     expect(codes).toContain("unmapped_competition");
     expect(codes).toContain("not_a_kit_page");
 
-    const view = await getIngestJob(pool, job.id as string);
+    const view = await getIngestJob(pool, must(job.id));
     // Firecrawl tæller hver returneret side (også 404/429); den manglende URL koster intet.
     expect(view?.creditsUsed).toBe(4);
   });
@@ -221,7 +229,7 @@ describe("ingest pipeline (local test database, mocked Firecrawl)", () => {
     }
     expect(outcome.blocked403).toBe(4);
     expect(outcome.jobPausedReason).toBeTruthy();
-    const view = await getIngestJob(pool, job.id as string);
+    const view = await getIngestJob(pool, must(job.id));
     expect(view?.status).toBe("paused_blocked");
 
     const sent: { headers: Record<string, string>; body: string }[] = [];
@@ -237,7 +245,7 @@ describe("ingest pipeline (local test database, mocked Firecrawl)", () => {
     expect(delivered.delivered).toBeGreaterThanOrEqual(1);
     const blocked = sent.find((s) => s.headers["X-KC-Event"] === "job.blocked");
     expect(blocked).toBeDefined();
-    const ts = blocked?.headers["x-kc-timestamp"] as string;
+    const ts = must(blocked?.headers["x-kc-timestamp"], "timestamp header");
     expect(
       verifySignature({
         secret: "whsec",
@@ -248,13 +256,13 @@ describe("ingest pipeline (local test database, mocked Firecrawl)", () => {
       }).ok,
     ).toBe(true);
 
-    expect(await controlIngestJob(pool, job.id as string, "resume")).toMatchObject({
+    expect(await controlIngestJob(pool, must(job.id), "resume")).toMatchObject({
       status: "queued",
     });
-    expect(await controlIngestJob(pool, job.id as string, "pause")).toMatchObject({
+    expect(await controlIngestJob(pool, must(job.id), "pause")).toMatchObject({
       status: "paused",
     });
-    expect(await controlIngestJob(pool, job.id as string, "cancel")).toMatchObject({
+    expect(await controlIngestJob(pool, must(job.id), "cancel")).toMatchObject({
       status: "cancelled",
     });
   });

@@ -6,7 +6,7 @@ import {
   type FkaKitCandidate,
   parseFkaKitPage,
 } from "./fka-kit-parser.js";
-import { type IssueCode, recordIssue, resolveOpenIssuesForUrl } from "./issues.js";
+import { recordIssue, resolveOpenIssuesForUrl } from "./issues.js";
 import { promoteKit } from "./kit-promoter.js";
 import { type KitResolver, type ValidationContext, validateKitCandidate } from "./kit-validator.js";
 import { PgKitResolver } from "./pg-kit-resolver.js";
@@ -139,7 +139,7 @@ export async function processParseItem(
         await recordIssue(tx, {
           ...issueBase,
           parseResultId,
-          code: outcome.code === "bad_url" ? "not_a_kit_page" : (outcome.code as IssueCode),
+          code: outcome.code === "bad_url" ? "not_a_kit_page" : outcome.code,
           severity: "error",
           stage: "parse",
           message: outcome.message,

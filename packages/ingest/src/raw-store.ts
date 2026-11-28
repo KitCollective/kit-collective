@@ -62,17 +62,18 @@ export class R2RawStore implements RawStore {
   }
 
   static fromEnv(): R2RawStore {
-    const bucket = process.env.INGEST_RAW_BUCKET ?? process.env.R2_BUCKET;
+    // Tom streng (fx fra compose) tæller som ikke sat.
+    const bucket = process.env.INGEST_RAW_BUCKET || process.env.R2_BUCKET || "";
     const missing = ["R2_ENDPOINT", "R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY"].filter(
       (name) => !process.env[name],
     );
     if (!bucket) {
       missing.push("INGEST_RAW_BUCKET or R2_BUCKET");
     }
-    if (missing.length > 0) {
+    if (missing.length > 0 || !bucket) {
       throw new Error(`Raw store not configured; missing ${missing.join(", ")}.`);
     }
-    return new R2RawStore(bucket as string);
+    return new R2RawStore(bucket);
   }
 
   async exists(key: string): Promise<boolean> {

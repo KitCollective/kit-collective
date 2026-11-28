@@ -34,9 +34,17 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export type IdempotentResult = { statusCode: number; body: unknown; replayed: boolean };
 
 function asRecord(value: unknown): Record<string, unknown> {
+  // SAFETY: typeof "object", ikke null og ikke et array er tjekket; felterne valideres enkeltvis.
   return value && typeof value === "object" && !Array.isArray(value)
     ? (value as Record<string, unknown>)
     : {};
+}
+
+const COVERAGE_STATUSES = ["missing", "failed", "complete"] as const;
+const ORGANIZATION_KINDS = ["club", "national_team"] as const;
+
+function oneOf<T extends string>(values: readonly T[], value: unknown): T | undefined {
+  return values.find((candidate) => candidate === value);
 }
 
 function optionalNumber(value: unknown, field: string): number | null {
@@ -112,12 +120,12 @@ export class IngestService {
   }
 
   clubs(query: Record<string, string | undefined>) {
-    const status = query.status;
-    const kind = query.kind;
-    if (status && !["missing", "failed", "complete"].includes(status)) {
+    const status = oneOf(COVERAGE_STATUSES, query.status);
+    const kind = oneOf(ORGANIZATION_KINDS, query.kind);
+    if (query.status && !status) {
       throw new BadRequestException("status must be missing, failed or complete");
     }
-    if (kind && !["club", "national_team"].includes(kind)) {
+    if (query.kind && !kind) {
       throw new BadRequestException("kind must be club or national_team");
     }
     if (query.competition) {
@@ -128,8 +136,8 @@ export class IngestService {
       competitionId: query.competition,
       seasonFrom: query.seasonFrom,
       seasonTo: query.seasonTo,
-      status: status as ClubOverviewFilter["status"],
-      kind: kind as ClubOverviewFilter["kind"],
+      status,
+      kind,
       limit: query.limit ? Math.min(Number(query.limit) || 100, 500) : 100,
       offset: query.offset ? Math.max(Number(query.offset) || 0, 0) : 0,
     };
@@ -147,8 +155,8 @@ export class IngestService {
 
   async createJob(input: unknown, requestedBy: string, idempotencyKey: string) {
     const body = asRecord(input);
-    const mode = (body.mode ?? "fetch") as JobMode;
-    if (!JOB_MODES.includes(mode)) {
+    const mode = oneOf(JOB_MODES, body.mode ?? "fetch");
+    if (!mode) {
       throw new BadRequestException("mode must be fetch, reparse or revalidate");
     }
     try {

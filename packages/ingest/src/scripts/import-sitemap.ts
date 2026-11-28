@@ -5,6 +5,7 @@ import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import type { PoolClient } from "pg";
 import { from as copyFrom } from "pg-copy-streams";
+import { requireRow } from "../db.js";
 import { parseFkaUrl } from "../fka-url.js";
 import { isKitType, kitIdentityFrom } from "../kit-identity.js";
 import { argValues, createScriptPool, hasFlag, printJson } from "./cli.js";
@@ -135,8 +136,9 @@ export async function importSitemaps(
        RETURNING id, (xmax = 0) AS inserted`,
       [basename(file.path), file.sha256, file.lines.length],
     );
-    importIds[fileIdx] = imported.rows[0]?.id as string;
-    freshImports[fileIdx] = imported.rows[0]?.inserted === true;
+    const importRow = requireRow(imported.rows, "sitemap_import");
+    importIds[fileIdx] = importRow.id;
+    freshImports[fileIdx] = importRow.inserted === true;
   }
 
   // Hvilke ID'er er nye, og hvilken fil så dem først? (DISTINCT ON fjerner dubletter på tværs af filer.)

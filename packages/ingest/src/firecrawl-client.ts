@@ -76,8 +76,12 @@ function normalizeUrl(url: string): string {
 }
 
 function asRecord(value: unknown): Record<string, unknown> {
+  // SAFETY: typeof "object" og ikke null er tjekket; felterne læses derefter enkeltvis med type-tjek.
   return value && typeof value === "object" ? (value as Record<string, unknown>) : {};
 }
+
+/** Global fetch tilpasset FetchLike uden type-cast. */
+export const defaultFetch: FetchLike = (input, init) => fetch(input, init);
 
 function asString(value: unknown): string | null {
   return typeof value === "string" ? value : null;
@@ -118,7 +122,7 @@ export class FirecrawlClient {
       throw new Error("FIRECRAWL_API_KEY is required for the fetch worker.");
     }
     this.baseUrl = (options.baseUrl ?? FIRECRAWL_DEFAULT_BASE_URL).replace(/\/+$/, "");
-    this.fetchImpl = options.fetch ?? (globalThis.fetch as unknown as FetchLike);
+    this.fetchImpl = options.fetch ?? defaultFetch;
     this.sleep = options.sleep ?? ((ms) => new Promise((resolve) => setTimeout(resolve, ms)));
     this.now = options.now ?? (() => Date.now());
   }

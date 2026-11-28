@@ -1,4 +1,4 @@
-import { type ConnectionSource, inTransaction, type Queryable } from "./db.js";
+import { type ConnectionSource, inTransaction, type Queryable, requireRow } from "./db.js";
 import { parseFkaUrl } from "./fka-url.js";
 import { canonicalSeasonLabel } from "./kit-identity.js";
 import { upsertSourceUrl } from "./registry.js";
@@ -64,6 +64,7 @@ function seasonBounds(from?: string, to?: string): { from: string | null; to: st
 
 /** Validerer og normaliserer et scope fra API'et. */
 export function parseJobScope(input: unknown): JobScope {
+  // SAFETY: typeof "object" er tjekket; hvert felt valideres enkeltvis nedenfor.
   const raw = (input && typeof input === "object" ? input : {}) as Record<string, unknown>;
   const kind = raw.kind;
   const orgIds = Array.isArray(raw.orgIds)
@@ -110,10 +111,13 @@ export function parseJobScope(input: unknown): JobScope {
         throw new JobRequestError("scope.from and scope.to are required", "invalid_scope");
       }
       const bounds = seasonBounds(raw.from, raw.to);
+      if (!bounds.from || !bounds.to) {
+        throw new JobRequestError("scope.from and scope.to are required", "invalid_scope");
+      }
       return {
         kind,
-        from: bounds.from as string,
-        to: bounds.to as string,
+        from: bounds.from,
+        to: bounds.to,
         ...(orgIds && orgIds.length > 0 ? { orgIds } : {}),
       };
     }
@@ -229,7 +233,7 @@ export async function createIngestJob(
         eligible.length,
       ],
     );
-    const jobId = job.rows[0]?.id as string;
+    const jobId = requireRow(job.rows, "ingest_job").id;
     await tx.query(
       `INSERT INTO ingest_job_item (job_id, source_url_id, status, raw_page_id)
        SELECT $1, e.id, $2::ingest_item_status, e.raw_page_id

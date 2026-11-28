@@ -1,5 +1,5 @@
 import type { Queryable } from "./db.js";
-import type { FetchLike } from "./firecrawl-client.js";
+import { defaultFetch, type FetchLike } from "./firecrawl-client.js";
 import { SIGNATURE_HEADER, signatureHeaderValue, TIMESTAMP_HEADER } from "./hmac.js";
 
 export type WebhookEvent = "job.completed" | "job.failed" | "job.blocked";
@@ -58,7 +58,7 @@ export async function deliverPendingWebhooks(
   db: Queryable,
   options: { secret: string; fetch?: FetchLike; nowSeconds?: () => number; limit?: number },
 ): Promise<{ delivered: number; failed: number }> {
-  const fetchImpl = options.fetch ?? (globalThis.fetch as unknown as FetchLike);
+  const fetchImpl = options.fetch ?? defaultFetch;
   const pending = await db.query<{
     id: string;
     event: string;

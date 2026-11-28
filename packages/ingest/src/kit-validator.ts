@@ -281,16 +281,21 @@ export async function validateKitCandidate(
     existingKitId = byFka ?? byIdentity?.kitId ?? null;
   }
 
-  if (findings.some((finding) => finding.severity === "error")) {
+  if (
+    findings.some((finding) => finding.severity === "error") ||
+    !organizationId ||
+    !seasonId ||
+    !identity
+  ) {
     return { ok: false, findings };
   }
   return {
     ok: true,
     findings,
     resolved: {
-      organizationId: organizationId as string,
-      seasonId: seasonId as string,
-      identity: identity as KitIdentity,
+      organizationId,
+      seasonId,
+      identity,
       competitionIds,
       manufacturerId,
       existingKitId,
