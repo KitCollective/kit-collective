@@ -20,10 +20,9 @@ env:
   # CI-only test values — not product defaults. JWT_SECRET is leftover test setup only.
   DATABASE_URL: postgresql://kit:kit@localhost:5432/kit_test
   API_TEST_DATABASE_URL: postgresql://kit:kit@localhost:5432/kit_api_test
-  # One database per package that resets one, so the package tests can run side by side.
-  SEED_APIFY_TEST_DATABASE_URL: postgresql://kit:kit@localhost:5432/kit_seed_apify_test
-  SEED_FKAPI_TEST_DATABASE_URL: postgresql://kit:kit@localhost:5432/kit_seed_fkapi_test
-  KIT_DB_TEST_DATABASE_URL: postgresql://kit:kit@localhost:5432/kit_db_test
+  SEED_APIFY_TEST_DATABASE_URL: postgresql://kit:kit@localhost:5432/kit_test
+  SEED_FKAPI_TEST_DATABASE_URL: postgresql://kit:kit@localhost:5432/kit_test
+  KIT_DB_TEST_DATABASE_URL: postgresql://kit:kit@localhost:5432/kit_test
   JWT_SECRET: ci-test-jwt-secret-not-for-production
   BETTER_AUTH_SECRET: ci-test-better-auth-secret-not-for-production
   BETTER_AUTH_URL: http://127.0.0.1:3000
@@ -134,12 +133,6 @@ jobs:
         with:
           turbo-cache-key: apps
 
-      - name: Create the package test databases
-        run: |
-          for name in kit_db_test kit_seed_apify_test kit_seed_fkapi_test; do
-            PGPASSWORD=kit psql -h localhost -U kit -d kit_test -c "CREATE DATABASE $name;"
-          done
-
       # `turbo test` only builds a package's dependencies, not the package itself; a
       # package that imports its own entry (api-contract) would race its own build.
       - name: Build and test the selected packages
@@ -148,22 +141,7 @@ jobs:
         run: |
           # Word splitting is intended: PACKAGES is a list of --filter flags.
           pnpm exec turbo run build $PACKAGES
-          # domain and seed-fkapi rebuild their own dist inside `test`, which other packages
-          # import: they finish first, then the rest run side by side.
-          rebuilds=()
-          rest=()
-          for filter in $PACKAGES; do
-            case "$filter" in
-              --filter=@kit/domain | --filter=@kit/seed-fkapi) rebuilds+=("$filter") ;;
-              *) rest+=("$filter") ;;
-            esac
-          done
-          if [ "${#rebuilds[@]}" -gt 0 ]; then
-            pnpm exec turbo run test "${rebuilds[@]}" --concurrency=1
-          fi
-          if [ "${#rest[@]}" -gt 0 ]; then
-            pnpm exec turbo run test "${rest[@]}" --concurrency=4
-          fi
+          pnpm exec turbo run test $PACKAGES --concurrency=1
 
   # The API suite is database-bound. Files run in parallel with one database per worker
   # (apps/api/tests/global-setup.ts), on two runners, each with its own Postgres.
