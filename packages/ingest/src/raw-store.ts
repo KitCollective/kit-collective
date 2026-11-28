@@ -4,6 +4,7 @@ import {
   PutObjectCommand,
   S3Client,
 } from "@aws-sdk/client-s3";
+import { assertIngestBucket, r2EndpointFromEnv } from "./r2-env.js";
 
 /** Lager til rå HTML og markdown. Nøgler er indholdsadresserede, så intet overskrives. */
 export interface RawStore {
@@ -52,7 +53,7 @@ export class R2RawStore implements RawStore {
       client ??
       new S3Client({
         region: "auto",
-        endpoint: process.env.R2_ENDPOINT,
+        endpoint: r2EndpointFromEnv() ?? undefined,
         credentials: {
           accessKeyId: process.env.R2_ACCESS_KEY_ID ?? "",
           secretAccessKey: process.env.R2_SECRET_ACCESS_KEY ?? "",
@@ -64,16 +65,19 @@ export class R2RawStore implements RawStore {
   static fromEnv(): R2RawStore {
     // Tom streng (fx fra compose) tæller som ikke sat.
     const bucket = process.env.INGEST_RAW_BUCKET || process.env.R2_BUCKET || "";
-    const missing = ["R2_ENDPOINT", "R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY"].filter(
+    const missing = ["R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY"].filter(
       (name) => !process.env[name],
     );
+    if (!r2EndpointFromEnv()) {
+      missing.push("R2_ENDPOINT or R2_ACCOUNT_ID");
+    }
     if (!bucket) {
       missing.push("INGEST_RAW_BUCKET or R2_BUCKET");
     }
     if (missing.length > 0 || !bucket) {
       throw new Error(`Raw store not configured; missing ${missing.join(", ")}.`);
     }
-    return new R2RawStore(bucket);
+    return new R2RawStore(assertIngestBucket(bucket, "INGEST_RAW_BUCKET or R2_BUCKET"));
   }
 
   async exists(key: string): Promise<boolean> {

@@ -485,3 +485,50 @@ describe("KitValidator", () => {
     expect(duplicate.findings.map((f) => f.code)).toContain("duplicate_key");
   });
 });
+
+describe("r2 env file and lane buckets", () => {
+  it("parses a dotenv file and applies only R2 keys, overriding when asked", async () => {
+    const { mkdtempSync, writeFileSync, rmSync } = await import("node:fs");
+    const { tmpdir } = await import("node:os");
+    const { join } = await import("node:path");
+    const { applyR2EnvFile, parseEnvFile } = await import("../src/r2-env.js");
+    const parsed = parseEnvFile(
+      '# comment\nexport R2_BUCKET=kc-development\nR2_ACCESS_KEY_ID="abc"\nOTHER_SECRET=nope\n',
+    );
+    expect(parsed.get("R2_BUCKET")).toBe("kc-development");
+    expect(parsed.get("R2_ACCESS_KEY_ID")).toBe("abc");
+    expect(parsed.has("OTHER_SECRET")).toBe(true);
+    const dir = mkdtempSync(join(tmpdir(), "r2-env-"));
+    const file = join(dir, ".env.r2");
+    writeFileSync(
+      file,
+      "R2_BUCKET=kc-development\nR2_ACCESS_KEY_ID=from-file\nR2_SECRET_ACCESS_KEY=file-secret\nOTHER=ignore\n",
+    );
+    const env: NodeJS.ProcessEnv = { R2_ACCESS_KEY_ID: "from-process" };
+    const applied = applyR2EnvFile(file, env, { override: true });
+    expect(applied).toEqual(
+      expect.arrayContaining(["R2_BUCKET", "R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY"]),
+    );
+    expect(applied).not.toContain("OTHER");
+    expect(env.R2_ACCESS_KEY_ID).toBe("from-file");
+    expect(env.R2_BUCKET).toBe("kc-development");
+    expect(env.OTHER).toBeUndefined();
+    const keep: NodeJS.ProcessEnv = { R2_ACCESS_KEY_ID: "from-process" };
+    applyR2EnvFile(file, keep, { override: false });
+    expect(keep.R2_ACCESS_KEY_ID).toBe("from-process");
+    expect(keep.R2_BUCKET).toBe("kc-development");
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it("allows development and staging buckets and refuses production by default", async () => {
+    const { assertIngestBucket } = await import("../src/r2-env.js");
+    expect(assertIngestBucket("kc-development")).toBe("kc-development");
+    expect(assertIngestBucket("kc-staging")).toBe("kc-staging");
+    expect(() => assertIngestBucket("kc-production")).toThrow(/production bucket/);
+    expect(
+      assertIngestBucket("kc-production", "bucket", { INGEST_ALLOW_PRODUCTION_BUCKET: "true" }),
+    ).toBe("kc-production");
+    expect(() => assertIngestBucket("fja-cv-eu")).toThrow(/kc-development or kc-staging/);
+    expect(() => assertIngestBucket("")).toThrow(/is not set/);
+  });
+});

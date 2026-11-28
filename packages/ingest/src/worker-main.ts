@@ -9,6 +9,7 @@ import { type ImageStore, R2ImageStore } from "./image-store.js";
 import { processImageBatch } from "./image-worker.js";
 import { finalizeJobs, processParseBatch } from "./parse-worker.js";
 import { releaseStaleLocks } from "./queue.js";
+import { applyR2EnvFile, r2StoreConfigured } from "./r2-env.js";
 import { R2RawStore, type RawStore } from "./raw-store.js";
 import { deliverPendingWebhooks } from "./webhooks.js";
 
@@ -18,7 +19,9 @@ import { deliverPendingWebhooks } from "./webhooks.js";
  *   DATABASE_URL, FIRECRAWL_API_KEY (hemmelig), INGEST_WEBHOOK_SECRET (hemmelig),
  *   R2_ENDPOINT, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, INGEST_RAW_BUCKET/R2_BUCKET,
  *   INGEST_WEBHOOK_URL, INGEST_PAGES_PER_SECOND (standard 1), INGEST_FETCH_ENABLED (standard true),
- *   INGEST_IMAGES_ENABLED, INGEST_IMAGE_BUCKET/R2_BUCKET, INGEST_IMAGE_CONTACT, INGEST_IMAGE_DELAY_MS.
+ *   INGEST_IMAGES_ENABLED, INGEST_IMAGE_BUCKET/R2_BUCKET, INGEST_IMAGE_CONTACT, INGEST_IMAGE_DELAY_MS,
+ *   R2_ENV_FILE (valgfri sti til laneens R2-nøgler; overskriver process-env), INGEST_STORE_DIR
+ *   (kun fallback når R2 ikke er konfigureret).
  */
 
 function log(event: string, data: Record<string, unknown> = {}): void {
@@ -37,14 +40,24 @@ function required(name: string): string {
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 async function main(): Promise<void> {
+  // R2_ENV_FILE: læs laneens R2-nøgler fra en eksisterende env-fil (ingen kopiering af hemmeligheder).
+  const r2EnvFile = process.env.R2_ENV_FILE;
+  if (r2EnvFile) {
+    const applied = applyR2EnvFile(r2EnvFile, process.env, { override: true });
+    log("r2.env_file", { keys: applied });
+  }
   const pool = new Pool({ connectionString: withTlsDefault(required("DATABASE_URL")), max: 4 });
   const workerId = `${hostname()}:${process.pid}`;
   const fetchEnabled = process.env.INGEST_FETCH_ENABLED !== "false";
   const pagesPerSecond = Number(process.env.INGEST_PAGES_PER_SECOND ?? "1") || 1;
   const webhookUrl = process.env.INGEST_WEBHOOK_URL ?? null;
   const webhookSecret = process.env.INGEST_WEBHOOK_SECRET ?? "";
-  // INGEST_STORE_DIR: lokal disk i stedet for R2 (kun udvikling/pilot; samme nøgler som i R2).
-  const storeDir = process.env.INGEST_STORE_DIR || null;
+  // R2 vinder, når det er konfigureret. INGEST_STORE_DIR er kun lokal fallback (samme nøgler som i R2).
+  const r2Ready = r2StoreConfigured();
+  const storeDir = r2Ready ? null : process.env.INGEST_STORE_DIR || null;
+  if (r2Ready && process.env.INGEST_STORE_DIR) {
+    log("store.prefer_r2", { ignored: "INGEST_STORE_DIR" });
+  }
   const rawStore: RawStore = storeDir ? new FsRawStore(storeDir) : R2RawStore.fromEnv();
   const scraper = fetchEnabled
     ? new FirecrawlClient({

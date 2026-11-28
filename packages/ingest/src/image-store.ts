@@ -1,4 +1,7 @@
 import { HeadObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
+import { assertIngestBucket, r2EndpointFromEnv } from "./r2-env.js";
+
+export { r2EndpointFromEnv } from "./r2-env.js";
 
 /** Lager til kitbilleder (binære). Nøglen indeholder sha256, så intet overskrives. */
 export interface ImageStore {
@@ -26,14 +29,6 @@ export class MemoryImageStore implements ImageStore {
   async exists(key: string): Promise<boolean> {
     return this.objects.has(key);
   }
-}
-
-/** R2_ENDPOINT, eller afledt af R2_ACCOUNT_ID (samme konvention som resten af repoet). */
-export function r2EndpointFromEnv(env: NodeJS.ProcessEnv = process.env): string | null {
-  if (env.R2_ENDPOINT) {
-    return env.R2_ENDPOINT;
-  }
-  return env.R2_ACCOUNT_ID ? `https://${env.R2_ACCOUNT_ID}.r2.cloudflarestorage.com` : null;
 }
 
 /**
@@ -72,7 +67,7 @@ export class R2ImageStore implements ImageStore {
     if (missing.length > 0) {
       throw new Error(`Image store not configured; missing ${missing.join(", ")}.`);
     }
-    return new R2ImageStore(bucket);
+    return new R2ImageStore(assertIngestBucket(bucket, "INGEST_IMAGE_BUCKET or R2_BUCKET"));
   }
 
   async exists(key: string): Promise<boolean> {

@@ -39,6 +39,13 @@ Both scripts read `DATABASE_URL`, run in one transaction and are idempotent (a r
   Credits are stored per URL (`source_url_fetch`), per item and per job.
 - Raw HTML/markdown go to R2 under content-addressed keys and are never overwritten; a reparse
   job re-runs the parser over stored pages without new Firecrawl credits.
+- Object storage: `R2_ENDPOINT` (or `R2_ACCOUNT_ID`), `R2_ACCESS_KEY_ID`,
+  `R2_SECRET_ACCESS_KEY`, and `INGEST_RAW_BUCKET` / `INGEST_IMAGE_BUCKET` (falling back to
+  `R2_BUCKET`). Lane buckets are `kc-development` and `kc-staging`. The worker refuses
+  `kc-production` unless `INGEST_ALLOW_PRODUCTION_BUCKET=true`. To load those variables from an
+  existing env file instead of copying secrets, set `R2_ENV_FILE` to its path (overrides any
+  `R2_*` already in the process environment). `INGEST_STORE_DIR` is a local-disk fallback with
+  the same key layout, used only when R2 is not configured.
 
 ## Control API
 
