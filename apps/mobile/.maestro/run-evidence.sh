@@ -80,10 +80,18 @@ else
   E2E_GITHUB_TOKEN="$(gh auth token)"
   export E2E_PR_TITLE E2E_GITHUB_TOKEN
 fi
-node --env-file="$env_file" "$root/scripts/e2e/review-run.mjs"
+# A run of picked flows is no "before" for later PRs: they would compare against missing screens.
+if [[ -n "${E2E_FLOW_LIST:-}" && "$E2E_RUN_ORIGIN" == integration ]]; then
+  echo "Only some flows ran: not recorded as a baseline."
+else
+  node --env-file="$env_file" "$root/scripts/e2e/review-run.mjs"
+fi
 
 if [[ "$flows_status" == success ]]; then
-  status success "All flows passed"
+  passed="All flows passed"
+  [[ -z "${E2E_FLOW_LIST:-}" ]] || passed="Selected flows passed: $E2E_FLOW_LIST"
+  # GitHub refuses a status description over 140 characters.
+  status success "${passed:0:140}"
   verdict_written=yes
 else
   status failure "A flow failed"

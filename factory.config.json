@@ -120,7 +120,34 @@
       "tsconfig.base.json",
       "biome.json",
       ".nvmrc",
-      ".node-version"
+      ".node-version",
+      ".npmrc",
+      "factory.config.json",
+      ".github/workflows/ci.yml",
+      ".github/actions/**",
+      "scripts/select-checks.mjs",
+      "scripts/lib/verify.mjs",
+      "scripts/lib/git-files.mjs",
+      "scripts/lib/pr-write-scope.mjs"
+    ],
+    "ignoredPaths": [
+      ".scratch/**",
+      "reports/**",
+      "research_notes/**",
+      "onboard-register/**",
+      "paperclip/**",
+      "staff/**",
+      "tools/**",
+      ".gitignore",
+      ".worktreeinclude",
+      ".githooks/**",
+      "bb.env",
+      ".bb-env-setup.sh",
+      "skills-lock.json",
+      "linear.setup.json",
+      "linear.setup.example.json",
+      "factory.config.example.json",
+      "oxlint.config.ts"
     ],
     "defaults": {
       "timeoutSeconds": 900
@@ -132,8 +159,7 @@
           "apps/**",
           "packages/**",
           "plugins/**",
-          "tsconfig.base.json",
-          "pnpm-lock.yaml"
+          "seed/**"
         ],
         "command": "pnpm typecheck",
         "timeoutSeconds": 900
@@ -143,9 +169,13 @@
         "paths": [
           "scripts/**",
           ".cursor/**",
-          "factory.config.json"
+          ".claude/**",
+          ".bb/**",
+          ".github/**",
+          "apps/mobile/.maestro/**",
+          "docs/adr/**"
         ],
-        "command": "node --test scripts/tests/*.test.mjs",
+        "command": "node --test scripts/tests/*.test.mjs .cursor/hooks/tests/*.test.mjs",
         "timeoutSeconds": 600
       },
       {
@@ -154,6 +184,7 @@
           "apps/**",
           "packages/**",
           "plugins/**",
+          "seed/**",
           "scripts/**",
           "docs/**",
           "*.md",
@@ -172,6 +203,7 @@
       },
       {
         "id": "domain",
+        "package": "@kit/domain",
         "paths": [
           "packages/domain/**"
         ],
@@ -180,6 +212,7 @@
       },
       {
         "id": "api-contract",
+        "package": "@kit/api-contract",
         "paths": [
           "packages/api-contract/**",
           "packages/domain/**"
@@ -189,6 +222,7 @@
       },
       {
         "id": "admin",
+        "package": "@kit/admin",
         "paths": [
           "apps/admin/**",
           "packages/api-contract/**",
@@ -199,16 +233,19 @@
       },
       {
         "id": "mobile",
+        "package": "@kit/mobile",
         "paths": [
           "apps/mobile/**",
           "packages/api-contract/**",
-          "packages/domain/**"
+          "packages/domain/**",
+          "apps/api/src/wishlist/**"
         ],
         "command": "pnpm --filter ./apps/mobile test",
         "timeoutSeconds": 900
       },
       {
         "id": "db",
+        "package": "@kit/db",
         "paths": [
           "packages/db/**",
           "packages/domain/**"
@@ -220,7 +257,64 @@
         ]
       },
       {
+        "id": "seed-shared",
+        "package": "@kit/seed-shared",
+        "paths": [
+          "seed/shared/**"
+        ],
+        "command": "pnpm --filter ./seed/shared test",
+        "timeoutSeconds": 600
+      },
+      {
+        "id": "seed-fkapi",
+        "package": "@kit/seed-fkapi",
+        "paths": [
+          "seed/fkapi/**",
+          "seed/shared/**",
+          "seed/coolify/**",
+          ".github/workflows/wire-coolify-fk-listing.yml"
+        ],
+        "command": "pnpm --filter ./seed/fkapi test",
+        "timeoutSeconds": 600
+      },
+      {
+        "id": "seed-apify",
+        "package": "@kit/seed-apify",
+        "paths": [
+          "seed/apify/**",
+          "seed/fkapi/**",
+          "seed/shared/**",
+          "packages/db/**",
+          "packages/domain/**"
+        ],
+        "command": "pnpm --filter ./seed/apify test",
+        "timeoutSeconds": 900,
+        "needs": [
+          "postgres"
+        ]
+      },
+      {
+        "id": "seed-mcp",
+        "package": "@kit/seed-mcp",
+        "paths": [
+          "seed/mcp/**",
+          "seed/shared/**",
+          "packages/db/**",
+          "packages/domain/**",
+          "seed/coolify/**",
+          ".github/workflows/wire-coolify-seed-mcp.yml",
+          ".env.example",
+          ".cursor/mcp.json.example"
+        ],
+        "command": "pnpm --filter ./seed/mcp test",
+        "timeoutSeconds": 900,
+        "needs": [
+          "postgres"
+        ]
+      },
+      {
         "id": "api",
+        "package": "@kit/api",
         "paths": [
           "apps/api/**",
           "packages/**"
@@ -229,6 +323,22 @@
         "timeoutSeconds": 1800,
         "needs": [
           "postgres"
+        ]
+      },
+      {
+        "id": "api-image",
+        "paths": [
+          "Dockerfile",
+          ".dockerignore",
+          "apps/api/**",
+          "packages/**",
+          ".github/workflows/deploy-api.yml"
+        ],
+        "command": "docker build -t kit-api:verify .",
+        "timeoutSeconds": 900,
+        "ciOnly": true,
+        "needs": [
+          "docker"
         ]
       }
     ]

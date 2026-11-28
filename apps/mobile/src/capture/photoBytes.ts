@@ -6,6 +6,7 @@ import {
   type PhotoPreparePurpose,
   readPreparedDevicePhotoBase64,
   readPreparedDevicePhotoUri,
+  timedAdapter,
 } from "./photoPrepare";
 
 export async function readPhotoBase64(uri: string): Promise<string> {
@@ -27,7 +28,12 @@ export async function readPreparedPhotoBase64(
   role: PhotoRole,
   purpose: PhotoPreparePurpose,
 ): Promise<string> {
-  return readPreparedDevicePhotoBase64(uri, role, purpose, expoPhotoManipulatorAdapter);
+  // Release builds keep error and warning JS logs in the simulator log (see use-confirm-vision).
+  const adapter =
+    purpose === "visionIdentity"
+      ? timedAdapter(expoPhotoManipulatorAdapter, (line) => console.warn(line))
+      : expoPhotoManipulatorAdapter;
+  return readPreparedDevicePhotoBase64(uri, role, purpose, adapter);
 }
 
 export async function readPreparedPhotoUri(

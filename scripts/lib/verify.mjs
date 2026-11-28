@@ -29,6 +29,12 @@ export function validateChecks(checks) {
   ) {
     problems.push("checks.globalPaths must be an array of globs");
   }
+  if (
+    checks.ignoredPaths !== undefined &&
+    !(Array.isArray(checks.ignoredPaths) && checks.ignoredPaths.every((g) => typeof g === "string"))
+  ) {
+    problems.push("checks.ignoredPaths must be an array of globs");
+  }
   const seen = new Set();
   for (const suite of checks.suites) {
     const where = `suite ${suite?.id ?? "?"}`;
@@ -66,18 +72,28 @@ export function validateChecks(checks) {
 
 /**
  * Suites a change set touches; `null` changed means "all". A changed global path (lockfile,
- * compiler config) is an input of every suite, so it selects all of them.
+ * compiler config) is an input of every suite, so it selects all of them. With `ignoredPaths`
+ * given, selection fails closed: a changed file that no suite, global or ignored glob names also
+ * selects every suite, so a new directory is never silently untested.
  */
-export function suitesFor(changed, suites, globalPaths = []) {
+export function suitesFor(changed, suites, globalPaths = [], ignoredPaths) {
   if (changed === null) {
     return suites;
   }
-  if (changed.some((file) => globalPaths.some((glob) => matchesGlob(file, glob)))) {
+  const matches = (file, globs) => globs.some((glob) => matchesGlob(file, glob));
+  if (changed.some((file) => matches(file, globalPaths))) {
     return suites;
   }
-  return suites.filter((suite) =>
-    changed.some((file) => suite.paths.some((glob) => matchesGlob(file, glob))),
-  );
+  if (ignoredPaths && uncoveredPaths(changed, suites, globalPaths, ignoredPaths).length > 0) {
+    return suites;
+  }
+  return suites.filter((suite) => changed.some((file) => matches(file, suite.paths)));
+}
+
+/** The files no suite, global or ignored glob names. */
+export function uncoveredPaths(files, suites, globalPaths = [], ignoredPaths = []) {
+  const globs = [...globalPaths, ...ignoredPaths, ...suites.flatMap((suite) => suite.paths)];
+  return files.filter((file) => !globs.some((glob) => matchesGlob(file, glob)));
 }
 
 /**

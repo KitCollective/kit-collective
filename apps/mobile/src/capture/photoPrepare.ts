@@ -46,6 +46,29 @@ export type PhotoManipulatorAdapter = {
   ) => Promise<{ uri: string; width: number; height: number; base64?: string }>;
 };
 
+/**
+ * The adapter with one line before and one after each native call, so a read that never returns
+ * names the call it is stuck in.
+ */
+export function timedAdapter(
+  adapter: PhotoManipulatorAdapter,
+  log: (line: string) => void,
+  now: () => number = Date.now,
+): PhotoManipulatorAdapter {
+  const timed = async <T>(step: string, call: () => Promise<T>): Promise<T> => {
+    const startedAt = now();
+    log(`[identity] prepare ${step} started`);
+    const result = await call();
+    log(`[identity] prepare ${step} done in ${now() - startedAt} ms`);
+    return result;
+  };
+  return {
+    getImageInfo: (uri) => timed("getImageInfo", () => adapter.getImageInfo(uri)),
+    manipulateAsync: (uri, actions, options) =>
+      timed("manipulate", () => adapter.manipulateAsync(uri, actions, options)),
+  };
+}
+
 export type PreparedPhoto = {
   uri: string;
   width: number;

@@ -14,7 +14,19 @@ Copy `slices/TEMPLATE.yaml.example` to `slices/KIT-<n>.yaml` (`name: kit-<n>`). 
 
 A slice with no screen to show (API only, a reducer) has no slice flow and no `Device flows` status; say so in the PR. The checker reads the flow against the Acceptance criteria: a criterion a screen could show with no step behind it, or a step that screenshots a screen the slice did not change, is a Spec finding.
 
-Regression flows (`E2E_FLOWS=regression`): run them at a milestone, before a promotion to `staging`, or when a slice changes something several screens share (a token, a shared component). They cover:
+Regression flows (`E2E_FLOWS=regression`): run them at a milestone, before a promotion to `staging`, or when a slice changes something several screens share (a token, a shared component). The hosted nightly runs them all when something the app is built from changed since the last green nightly; a red one opens or comments on the issue "Nightly Device flows are red". A labeled PR with no slice flow runs only the flows its diff touches (`scripts/device-flows-plan.mjs`; anything it does not name runs all of them). `E2E_FLOW_LIST="inbox search-bid"` picks flows by name locally.
+
+**Run only what the change reaches, once.** Before a local run, ask which flows the diff needs and run those, not the set:
+
+```bash
+E2E_FLOWS=regression E2E_FLOW_LIST="$(node scripts/device-flows-plan.mjs --base origin/development)" apps/mobile/.maestro/device-run.sh
+```
+
+A source file selects the flows of the screens that import it. The hosted run does not repeat a green run while nothing the app or its flows are built from has changed, and takes the before pass only when UI source changed. A later phase (review, fix, merge) reuses the green result for the same inputs instead of running the screens again.
+
+A run also fails when the app log says an identity read was lost before the request was sent (`lost at build`): that screen looks the same as a Vision that found nothing. The `[identity] prepare ...` lines before it name the native call that did not return.
+
+They cover:
 
 | Flow | Signs in as | Steps (one screenshot each) |
 | --- | --- | --- |
