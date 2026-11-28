@@ -1,0 +1,31 @@
+# ingest-worker (Coolify application). Build context: monorepo root.
+# Én langtlevende proces: fetch-kø (Firecrawl, proxy basic), parse-kø, job-afslutning og webhooks.
+
+FROM node:22-bookworm-slim AS base
+WORKDIR /app
+RUN corepack enable
+
+FROM base AS build
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml turbo.json tsconfig.base.json ./
+COPY packages/domain/package.json packages/domain/
+COPY packages/db/package.json packages/db/
+COPY packages/ingest/package.json packages/ingest/
+RUN pnpm install --frozen-lockfile --filter @kit/ingest...
+COPY packages/domain packages/domain
+COPY packages/db packages/db
+COPY packages/ingest packages/ingest
+RUN pnpm --filter @kit/domain build && pnpm --filter @kit/db build && pnpm --filter @kit/ingest build
+
+FROM base AS runtime
+ENV NODE_ENV=production
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+COPY packages/domain/package.json packages/domain/
+COPY packages/db/package.json packages/db/
+COPY packages/ingest/package.json packages/ingest/
+RUN pnpm install --frozen-lockfile --prod --filter @kit/ingest...
+COPY --from=build /app/packages/domain/dist packages/domain/dist
+COPY --from=build /app/packages/db/dist packages/db/dist
+COPY --from=build /app/packages/ingest/dist packages/ingest/dist
+WORKDIR /app/packages/ingest
+USER node
+CMD ["node", "dist/worker-main.js"]

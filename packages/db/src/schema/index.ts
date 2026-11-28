@@ -1286,7 +1286,7 @@ export const jerseyDraftRelations = relations(jerseyDraft, ({ one }) => ({
 }));
 
 // ---------------------------------------------------------------------------------------------
-// Organisationsmodel (migration 0042) — ADR-0071. En Organization har samme UUID som den
+// Organisationsmodel (migration 0042) — ADR-0068. En Organization har samme UUID som den
 // eksisterende club- eller national_team-række; navne bor fortsat i catalog_label.
 // ---------------------------------------------------------------------------------------------
 

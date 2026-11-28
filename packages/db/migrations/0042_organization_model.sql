@@ -1,5 +1,5 @@
 -- 0042_organization_model
--- Ny organisationsmodel (ADR-0071): en Organization er enten en klub eller et landshold og beholder
+-- Ny organisationsmodel (ADR-0068): en Organization er enten en klub eller et landshold og beholder
 -- præcis samme UUID som den eksisterende club- eller national_team-række, så alle eksisterende
 -- referencer (kit.club_id, user_jersey.club_id, catalog_label.entity_id ...) fortsat peger rigtigt.
 -- Migrationen er additiv: ingen eksisterende kolonner eller rækker ændres eller slettes.

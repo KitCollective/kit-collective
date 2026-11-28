@@ -1,5 +1,5 @@
 -- 0044_ingest_registry
--- URL-registry og ingest-drift (ADR-0071):
+-- URL-registry og ingest-drift (ADR-0068):
 --   sitemap_import            én række pr. importeret sitemap-fil
 --   source_url                én række pr. unik kildeside; UNIQUE (source, external_id) og (source, url)
 --   source_url_match          hvad URL'en er mappet til (organisation, organisationssæson, kit); én aktuel række
