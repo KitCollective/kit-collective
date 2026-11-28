@@ -1,0 +1,33 @@
+---
+import Bidding from "../components/Bidding.astro";
+import Catalog from "../components/Catalog.astro";
+import Closing from "../components/Closing.astro";
+import Hero from "../components/Hero.astro";
+import HowItWorks from "../components/HowItWorks.astro";
+import Pricing from "../components/Pricing.astro";
+import SeasonBand from "../components/SeasonBand.astro";
+import Wall from "../components/Wall.astro";
+import Wishes from "../components/Wishes.astro";
+import Base from "../layouts/Base.astro";
+---
+
+<Base
+  title="KitCollective: Alle dine trøjer. Ét rum."
+  description="Fotografér hele bunken af fodboldtrøjer på én gang. KitCollective læser hver trøje og hænger den op i din samling. Gratis på iPhone og Android."
+>
+  <main>
+    <Hero />
+    <SeasonBand />
+    <HowItWorks />
+    <Wall />
+    <Catalog />
+    <Wishes />
+    <Bidding />
+    <Pricing />
+    <Closing />
+  </main>
+</Base>
+
+<script>
+  import "../scripts/landing-motion";
+</script>

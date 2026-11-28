@@ -1,0 +1,109 @@
+---
+const links = [
+  { href: "#saadan", label: "Sådan virker det" },
+  { href: "#vaeg", label: "Samlingen" },
+  { href: "#oensker", label: "Ønsker" },
+  { href: "#pris", label: "Pris" },
+];
+---
+
+<header class="nav">
+  <a class="nav__brand" href="/" aria-label="KitCollective, forside">
+    <span class="nav__mark" aria-hidden="true">KC</span>
+    <span class="nav__name">KitCollective</span>
+  </a>
+  <nav class="nav__links" aria-label="Sektioner">
+    {links.map((link) => <a href={link.href}>{link.label}</a>)}
+  </nav>
+  <a class="button button--straw nav__cta" href="#hent">Hent appen</a>
+</header>
+
+<style>
+  .nav {
+    position: absolute;
+    inset: 0 0 auto;
+    z-index: 10;
+    height: 96px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-inline: var(--page-inset);
+  }
+
+  .nav__brand {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .nav__mark {
+    width: 36px;
+    height: 36px;
+    border-radius: 9px;
+    background: var(--color-chalk);
+    color: var(--color-night);
+    display: grid;
+    place-items: center;
+    font-family: var(--font-name);
+    font-weight: 800;
+    font-size: 15px;
+    letter-spacing: -0.02em;
+  }
+
+  .nav__name {
+    font-family: var(--font-name);
+    font-weight: 700;
+    font-size: 19px;
+    letter-spacing: -0.02em;
+  }
+
+  .nav__links {
+    display: flex;
+    gap: 32px;
+    margin-left: auto;
+    margin-right: 40px;
+    font-size: 15px;
+    color: var(--color-chalk-dim);
+  }
+
+  .nav__links a {
+    transition: color 160ms var(--ease-out);
+  }
+
+  .nav__links a:hover {
+    color: var(--color-chalk);
+  }
+
+  .nav__cta {
+    height: 44px;
+    padding-inline: 20px;
+    font-size: 15px;
+  }
+
+  @media (max-width: 900px) {
+    .nav {
+      height: 72px;
+    }
+
+    .nav__links {
+      display: none;
+    }
+
+    .nav__mark {
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      font-size: 14px;
+    }
+
+    .nav__name {
+      font-size: 17px;
+    }
+
+    .nav__cta {
+      height: 38px;
+      padding-inline: 16px;
+      font-size: 14px;
+    }
+  }
+</style>

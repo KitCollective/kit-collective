@@ -1,0 +1,150 @@
+---
+const plans = [
+  {
+    name: "Gratis",
+    price: "0 kr.",
+    note: "Uden betalingskort",
+    features: [
+      "Hele din samling",
+      "Søg i andres samlinger",
+      "Send og modtag bud",
+      "Beskeder med andre samlere",
+    ],
+  },
+  {
+    name: "KitCollective+",
+    price: "29 kr.",
+    note: "Om måneden. Prøv gratis først.",
+    features: ["Alt fra Gratis", "Ønskeliste", "Besked, når en ønsket trøje dukker op"],
+    footnote: "Stopper du Plus, beholder du alt. Ønskerne bliver liggende.",
+    plus: true,
+  },
+];
+---
+
+<section class="pricing page" id="pris">
+  <div class="pricing__head">
+    <h2 class="poster section-title" data-reveal>Gratis<br />at samle</h2>
+    <p class="body" data-reveal style="--i: 1">
+      Din samling er gratis. Plus er til dig, der jagter den næste.
+    </p>
+  </div>
+
+  <div class="pricing__plans">
+    {
+      plans.map((plan, i) => (
+        <div class:list={["plan", { "plan--plus": plan.plus }]} data-reveal style={`--i:${i + 1}`}>
+          <p class="plan__name">{plan.name}</p>
+          <p class="poster plan__price">{plan.price}</p>
+          <p class="small plan__note">{plan.note}</p>
+          <ul class="rules">
+            {plan.features.map((feature) => (
+              <li>{feature}</li>
+            ))}
+          </ul>
+          {plan.footnote && <p class="small plan__footnote">{plan.footnote}</p>}
+        </div>
+      ))
+    }
+  </div>
+</section>
+
+<style>
+  .pricing {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 64px;
+    padding-block: 140px 150px;
+    border-top: 1px solid var(--color-line-soft);
+  }
+
+  .pricing__head {
+    width: 420px;
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+  }
+
+  .pricing__plans {
+    width: 760px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .plan {
+    display: flex;
+    flex-direction: column;
+    padding-right: 40px;
+  }
+
+  .plan--plus {
+    padding: 0 0 0 40px;
+    border-left: 1px solid var(--color-line);
+  }
+
+  .plan__name {
+    font-family: var(--font-name);
+    font-weight: 700;
+    font-size: 18px;
+  }
+
+  .plan--plus .plan__name {
+    color: var(--color-straw);
+  }
+
+  .plan__price {
+    margin-top: 10px;
+    font-size: 88px;
+    line-height: 0.95;
+    text-transform: none;
+  }
+
+  .plan__note {
+    margin: 6px 0 28px;
+  }
+
+  .plan ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    font-size: 17px;
+    line-height: 24px;
+  }
+
+  .plan__footnote {
+    margin-top: 24px;
+  }
+
+  @media (max-width: 1100px) {
+    .pricing {
+      flex-direction: column;
+      padding-block: 72px 80px;
+      gap: 40px;
+    }
+
+    .pricing__head,
+    .pricing__plans {
+      width: 100%;
+    }
+
+    .pricing__plans {
+      grid-template-columns: 1fr;
+      gap: 40px;
+    }
+
+    .plan,
+    .plan--plus {
+      padding: 0;
+      border: 0;
+    }
+
+    .plan__price {
+      font-size: 64px;
+    }
+
+    .plan ul {
+      font-size: 16px;
+    }
+  }
+</style>
