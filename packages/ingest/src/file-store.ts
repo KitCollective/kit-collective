@@ -54,7 +54,7 @@ export class FsRawStore implements RawStore {
 export class FsImageStore implements ImageStore {
   constructor(private readonly root: string) {}
 
-  async put(key: string, body: Uint8Array): Promise<boolean> {
+  async put(key: string, body: Uint8Array, _contentType?: string): Promise<boolean> {
     const path = safePath(this.root, key);
     if (await exists(path)) {
       return false;
