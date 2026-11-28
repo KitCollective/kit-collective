@@ -1,0 +1,17 @@
+import { Module } from "@nestjs/common";
+import { DB, type DbToken } from "../db/db.module.js";
+import { IngestController } from "./ingest.controller.js";
+import { IngestService } from "./ingest.service.js";
+import { IngestHmacGuard } from "./ingest-hmac.guard.js";
+import { INGEST_POOL, ingestPoolFrom } from "./ingest-pool.js";
+
+/** /v1/ingest — styring af FKA-ingest (jobs, overblik, fejlliste, budget). Workeren kører separat. */
+@Module({
+  controllers: [IngestController],
+  providers: [
+    IngestService,
+    IngestHmacGuard,
+    { provide: INGEST_POOL, inject: [DB], useFactory: (db: DbToken) => ingestPoolFrom(db) },
+  ],
+})
+export class IngestModule {}

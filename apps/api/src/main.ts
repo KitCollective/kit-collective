@@ -11,6 +11,8 @@ async function bootstrap() {
   const app = await NestFactory.create<NestFastifyApplication>(
     AppModule,
     new FastifyAdapter({ bodyLimit: VISION_JSON_BODY_LIMIT_BYTES }),
+    // /v1/ingest verificerer HMAC over den præcise krop.
+    { rawBody: true },
   );
   app.enableCors({
     origin: (origin, callback) => {

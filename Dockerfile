@@ -12,6 +12,7 @@ COPY apps/api/package.json apps/api/
 COPY packages/api-contract/package.json packages/api-contract/
 COPY packages/db/package.json packages/db/
 COPY packages/domain/package.json packages/domain/
+COPY packages/ingest/package.json packages/ingest/
 
 RUN pnpm install --frozen-lockfile
 
@@ -19,6 +20,7 @@ COPY apps/api apps/api
 COPY packages/api-contract packages/api-contract
 COPY packages/db packages/db
 COPY packages/domain packages/domain
+COPY packages/ingest packages/ingest
 
 RUN pnpm build --filter=@kit/api...
 
@@ -39,6 +41,7 @@ COPY apps/api/package.json apps/api/
 COPY packages/api-contract/package.json packages/api-contract/
 COPY packages/db/package.json packages/db/
 COPY packages/domain/package.json packages/domain/
+COPY packages/ingest/package.json packages/ingest/
 
 RUN pnpm install --frozen-lockfile --prod
 
@@ -47,6 +50,7 @@ COPY --from=build /app/apps/api/assets apps/api/assets
 COPY --from=build /app/packages/api-contract/dist packages/api-contract/dist
 COPY --from=build /app/packages/db/dist packages/db/dist
 COPY --from=build /app/packages/domain/dist packages/domain/dist
+COPY --from=build /app/packages/ingest/dist packages/ingest/dist
 COPY --from=build /app/packages/db/migrations packages/db/migrations
 
 COPY apps/api/docker-entrypoint.sh apps/api/docker-entrypoint.sh
