@@ -7,6 +7,8 @@ WORKDIR /app
 RUN corepack enable
 
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml turbo.json tsconfig.base.json ./
+# pnpm.patchedDependencies: install needs the patch files.
+COPY patches patches
 
 COPY apps/api/package.json apps/api/
 COPY packages/api-contract/package.json packages/api-contract/
@@ -34,6 +36,8 @@ RUN apk add --no-cache wget
 RUN corepack enable
 
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+# pnpm.patchedDependencies: install needs the patch files.
+COPY patches patches
 
 COPY apps/api/package.json apps/api/
 COPY packages/api-contract/package.json packages/api-contract/

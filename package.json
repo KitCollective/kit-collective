@@ -52,6 +52,9 @@
     "overrides": {
       "@types/react": "19.2.18",
       "@types/react-dom": "^19.2.0"
+    },
+    "patchedDependencies": {
+      "expo-image-manipulator@57.0.16": "patches/expo-image-manipulator@57.0.16.patch"
     }
   }
 }
