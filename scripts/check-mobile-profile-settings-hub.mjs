@@ -8,7 +8,7 @@
 import { existsSync, readFileSync } from "node:fs";
 
 const profileDir = "apps/mobile/app/(tabs)/profile";
-const indstillingerPath = `${profileDir}/indstillinger.tsx`;
+const settingsPath = `${profileDir}/indstillinger.tsx`;
 
 const REQUIRED_SECTIONS = ["account", "aboutYou", "app", "privacy"];
 
@@ -44,30 +44,30 @@ const FACTORY_JARGON = [
 export function checkMobileProfileSettingsHub(overrides = {}) {
   const violations = [];
 
-  const indstillinger = overrides.indstillingerSource ?? readFileSync(indstillingerPath, "utf8");
+  const settings = overrides.settingsSource ?? readFileSync(settingsPath, "utf8");
 
-  const sectionCount = (indstillinger.match(/<SectionHeading\b/g) ?? []).length;
+  const sectionCount = (settings.match(/<SectionHeading\b/g) ?? []).length;
   if (sectionCount !== REQUIRED_SECTIONS.length) {
     violations.push(
-      `${indstillingerPath}: Indstillinger must have exactly ${REQUIRED_SECTIONS.length} sections (found ${sectionCount})`,
+      `${settingsPath}: Indstillinger must have exactly ${REQUIRED_SECTIONS.length} sections (found ${sectionCount})`,
     );
   }
 
   for (const section of REQUIRED_SECTIONS) {
-    if (!indstillinger.includes(`<SectionHeading title={SETTINGS_COPY.${section}} />`)) {
-      violations.push(`${indstillingerPath}: missing section "${section}"`);
+    if (!settings.includes(`<SectionHeading title={SETTINGS_COPY.${section}} />`)) {
+      violations.push(`${settingsPath}: missing section "${section}"`);
     }
   }
 
   for (const pattern of REMOVED_ROWS) {
-    if (pattern.test(indstillinger)) {
-      violations.push(`${indstillingerPath}: a removed row is back (${pattern})`);
+    if (pattern.test(settings)) {
+      violations.push(`${settingsPath}: a removed row is back (${pattern})`);
     }
   }
 
   for (const page of REMOVED_PAGES) {
-    if (existsSync(`${profileDir}/${page}.tsx`) || indstillinger.includes(`/profile/${page}`)) {
-      violations.push(`${indstillingerPath}: removed page "${page}" is back`);
+    if (existsSync(`${profileDir}/${page}.tsx`) || settings.includes(`/profile/${page}`)) {
+      violations.push(`${settingsPath}: removed page "${page}" is back`);
     }
   }
 
