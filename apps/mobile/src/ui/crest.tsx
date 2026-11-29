@@ -7,13 +7,15 @@ import { Text } from "./text";
 export type CrestProps = {
   /** Mark served by the API. Missing or failing marks show the first letter. */
   uri?: string | null;
+  /** Sent with the mark request; the API serves marks only to a signed-in Collector. */
+  headers?: Record<string, string>;
   name: string;
   size?: CrestSize;
   /** Put a light plate behind the mark in dark mode. */
   plate?: boolean;
 };
 
-export function Crest({ uri, name, size = "sm", plate = false }: CrestProps) {
+export function Crest({ uri, headers, name, size = "sm", plate = false }: CrestProps) {
   const theme = useKitTheme();
   const [failed, setFailed] = useState<string | null>(null);
   const hasMark = Boolean(uri) && failed !== uri;
@@ -23,7 +25,7 @@ export function Crest({ uri, name, size = "sm", plate = false }: CrestProps) {
     <View accessible accessibilityRole="image" accessibilityLabel={name} style={style.box}>
       {hasMark && uri ? (
         <Image
-          source={{ uri }}
+          source={{ uri, headers }}
           resizeMode="contain"
           style={styles.mark}
           onError={() => setFailed(uri)}

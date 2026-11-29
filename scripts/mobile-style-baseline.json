@@ -14,7 +14,6 @@
   "apps/mobile/src/components/catalog-ui.tsx": 6,
   "apps/mobile/src/components/chat-bubble.tsx": 2,
   "apps/mobile/src/components/chip.tsx": 1,
-  "apps/mobile/src/components/collection-header.tsx": 1,
   "apps/mobile/src/components/confirm-badge-section.tsx": 2,
   "apps/mobile/src/components/confirm-drill-header.tsx": 2,
   "apps/mobile/src/components/confirm-identity-block.tsx": 2,

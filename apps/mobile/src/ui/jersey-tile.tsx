@@ -12,6 +12,7 @@ export type JerseyTileProps = {
   photo?: ImageSourcePropType;
   club: string;
   crestUri?: string | null;
+  crestHeaders?: Record<string, string>;
   season: string;
   /** One second line, usually the player. */
   detail?: string;
@@ -27,6 +28,7 @@ export function JerseyTile({
   photo,
   club,
   crestUri,
+  crestHeaders,
   season,
   detail,
   pill,
@@ -60,7 +62,7 @@ export function JerseyTile({
         </JerseyPhoto>
         <View style={style.caption}>
           <View style={style.leadRow}>
-            <Crest uri={crestUri} name={club} plate />
+            <Crest uri={crestUri} headers={crestHeaders} name={club} plate />
             <View style={style.club}>
               <Text variant="headingSm" numberOfLines={1}>
                 {club}

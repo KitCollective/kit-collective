@@ -34,9 +34,10 @@ appId: app.kitcollective.mobile
     arguments:
       kitE2eEmail: ${EMAIL}
       kitE2eCode: code-${output.code}
+# Samling's add button, or the empty rail's camera button for a Collector without jerseys.
 - extendedWaitUntil:
     visible:
-      id: collection-add
+      id: "collection-add|collection-empty-camera"
     timeout: 90000
 - waitForAnimationToEnd:
     timeout: 5000
