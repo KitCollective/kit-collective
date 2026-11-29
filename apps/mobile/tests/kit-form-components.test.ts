@@ -1,0 +1,190 @@
+import { describe, expect, it } from "vitest";
+import { buildTheme } from "@/kit-theme/theme";
+import { amountFieldStyle, amountLabel, sanitizeAmount } from "@/ui/amount-field-style";
+import { codeCells, codeFieldStyle, sanitizeCode } from "@/ui/code-field-style";
+import { listRowStyle } from "@/ui/list-row-style";
+import { segmentedControlStyle } from "@/ui/segmented-control-style";
+import { switchStyle } from "@/ui/switch-style";
+import { textFieldStyle } from "@/ui/text-field-style";
+import { textTabsStyle, underlineFor } from "@/ui/text-tabs-style";
+
+const light = buildTheme({ scheme: "light", reduceMotion: false });
+const dark = buildTheme({ scheme: "dark", reduceMotion: false });
+const reduced = buildTheme({ scheme: "light", reduceMotion: true });
+
+describe("switchStyle", () => {
+  it("fills the track with the primary fill only when on", () => {
+    expect(switchStyle(light, { on: true, disabled: false }).track.backgroundColor).toBe(
+      light.color.fillPrimary,
+    );
+    expect(switchStyle(light, { on: false, disabled: false }).track.backgroundColor).toBe(
+      light.color.fillTertiary,
+    );
+  });
+
+  it("moves the thumb to the far end when on, and keeps it inside the track", () => {
+    const on = switchStyle(light, { on: true, disabled: false });
+    const off = switchStyle(light, { on: false, disabled: false });
+    expect(off.thumbOffset).toBe(0);
+    expect(on.thumbOffset).toBe(on.track.width - on.thumb.width - on.track.padding * 2);
+  });
+
+  it("is a full hit target and dims when disabled", () => {
+    const style = switchStyle(light, { on: true, disabled: true });
+    expect(style.hit.minHeight).toBe(light.size.hitTarget);
+    expect(style.track.opacity).toBeLessThan(1);
+  });
+
+  it("does not slide when motion is reduced", () => {
+    expect(switchStyle(reduced, { on: true, disabled: false }).duration).toBe(0);
+  });
+});
+
+describe("segmentedControlStyle", () => {
+  it("raises the selected cell and never paints it black", () => {
+    const { selected } = segmentedControlStyle(light, { kind: "text" });
+    expect(selected.backgroundColor).toBe(light.color.surface);
+    expect(selected.shadowOpacity).toBe(light.elevation.selected.shadowOpacity);
+    expect(segmentedControlStyle(dark, { kind: "text" }).selected.backgroundColor).toBe(
+      dark.color.fillTertiary,
+    );
+  });
+
+  it("sets numbers in the print face and words in the label face", () => {
+    expect(segmentedControlStyle(light, { kind: "number" }).labelVariant).toBe("seasonSm");
+    expect(segmentedControlStyle(light, { kind: "text" }).labelVariant).toBe("headingSm");
+  });
+
+  it("keeps every cell a hit target tall", () => {
+    expect(segmentedControlStyle(light, { kind: "text" }).cell.minHeight).toBe(
+      light.size.hitTarget,
+    );
+  });
+});
+
+describe("text tabs", () => {
+  it("makes a short word a full hit target too", () => {
+    expect(textTabsStyle(light).tab).toMatchObject({
+      minHeight: light.size.hitTarget,
+      minWidth: light.size.hitTarget,
+    });
+  });
+
+  it("draws a 3 pt underline in the primary colour", () => {
+    expect(textTabsStyle(light).underline).toMatchObject({
+      height: 3,
+      backgroundColor: light.color.contentPrimary,
+    });
+  });
+
+  it("places the underline under the active tab once it is measured", () => {
+    const layouts = { team: { x: 16, width: 40 }, decade: { x: 80, width: 48 } };
+    expect(underlineFor(layouts, "decade")).toEqual({ x: 80, width: 48 });
+    expect(underlineFor(layouts, "league")).toBeNull();
+  });
+});
+
+describe("textFieldStyle", () => {
+  it("marks focus with the primary colour and an error with danger", () => {
+    const rest = textFieldStyle(light, { focused: false, error: false, multiline: false });
+    const focused = textFieldStyle(light, { focused: true, error: false, multiline: false });
+    const failed = textFieldStyle(light, { focused: true, error: true, multiline: false });
+    expect(rest.box.borderColor).toBe("transparent");
+    expect(focused.box.borderColor).toBe(light.color.contentPrimary);
+    expect(failed.box.borderColor).toBe(light.color.danger);
+    expect(rest.box.borderWidth).toBe(focused.box.borderWidth);
+  });
+
+  it("grows with its text and has no fixed height", () => {
+    const style = textFieldStyle(light, { focused: false, error: false, multiline: true });
+    expect(style.box).not.toHaveProperty("height");
+    expect(style.box.minHeight).toBeGreaterThan(light.size.button);
+  });
+});
+
+describe("amount field", () => {
+  it("keeps digits only and drops leading zeros", () => {
+    expect(sanitizeAmount("0650 kr")).toBe("650");
+    expect(sanitizeAmount("12.5")).toBe("125");
+    expect(sanitizeAmount("000")).toBe("0");
+    expect(sanitizeAmount("abc")).toBe("");
+  });
+
+  it("speaks the label, the amount and the unit", () => {
+    expect(amountLabel("Dit bud", "650", "kr")).toBe("Dit bud, 650 kr");
+    expect(amountLabel("Dit bud", "", "kr")).toBe("Dit bud");
+  });
+
+  it("keeps the unit close to a short amount", () => {
+    expect(amountFieldStyle(light).input.minWidth).toBe(light.size.button);
+  });
+
+  it("underlines the amount", () => {
+    expect(amountFieldStyle(light).line).toMatchObject({
+      borderBottomWidth: 3,
+      borderBottomColor: light.color.contentPrimary,
+    });
+  });
+});
+
+describe("code field", () => {
+  it("accepts digits up to the length", () => {
+    expect(sanitizeCode("48 2-9x", 6)).toBe("4829");
+    expect(sanitizeCode("123456789", 6)).toBe("123456");
+  });
+
+  it("marks the next empty cell active while focused", () => {
+    expect(codeCells("482", 6, true).map((cell) => cell.active)).toEqual([
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+    ]);
+    expect(codeCells("482", 6, false).some((cell) => cell.active)).toBe(false);
+    expect(codeCells("482", 6, true).map((cell) => cell.digit)).toEqual([
+      "4",
+      "8",
+      "2",
+      "",
+      "",
+      "",
+    ]);
+  });
+
+  it("shows no text of its own through the cells", () => {
+    expect(codeFieldStyle(light).input.color).toBe("transparent");
+  });
+
+  it("borders the active cell only", () => {
+    const style = codeFieldStyle(light);
+    expect(style.cell.borderColor).toBe("transparent");
+    expect(style.activeCell.borderColor).toBe(light.color.contentPrimary);
+  });
+});
+
+describe("listRowStyle", () => {
+  it("is a hairline row, never a card", () => {
+    const { row } = listRowStyle(light, { tone: "neutral", twoLines: false });
+    expect(row).toMatchObject({
+      minHeight: light.size.row,
+      borderBottomColor: light.color.borderSubtle,
+    });
+    expect(row).not.toHaveProperty("backgroundColor");
+    expect(row).not.toHaveProperty("borderRadius");
+  });
+
+  it("is taller with a helper line", () => {
+    expect(listRowStyle(light, { tone: "neutral", twoLines: true }).row.minHeight).toBe(
+      light.size.rowTall,
+    );
+  });
+
+  it("colours a destructive title with danger", () => {
+    expect(listRowStyle(light, { tone: "danger", twoLines: false }).titleColor).toBe("danger");
+    expect(listRowStyle(light, { tone: "neutral", twoLines: false }).titleColor).toBe(
+      "contentPrimary",
+    );
+  });
+});

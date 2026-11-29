@@ -115,8 +115,10 @@ const size = {
   tileAspect: 4 / 5,
   crest: { xs: 16, sm: 20, md: 28, lg: 40, xl: 52 },
   avatar: { sm: 32, md: 48, lg: 64 },
-  /** Thickness of the clothes rail. */
+  /** Thickness of the clothes rail, and of the underline under a tab or an amount. */
   rail: 3,
+  switch: { width: 52, height: 32, thumb: 28 },
+  grabber: { width: 36, height: 5 },
 };
 
 const radius = { xs: 4, sm: 8, md: 12, lg: 14, xl: 24, pill: 999 };

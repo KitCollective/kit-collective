@@ -4,6 +4,7 @@ import type { ToastConfig, ToastConfigParams } from "react-native-toast-message"
 import { useTypography } from "@/theme/brand-fonts";
 import { radius, space } from "@/theme/tokens";
 import { useTheme } from "@/theme/use-theme";
+import { Toast as KitToast } from "@/ui";
 
 /**
  * Custom props threaded through `Toast.show({ props })` for the danger toast.
@@ -69,6 +70,9 @@ function DangerToast({ text1, props, hide }: ToastConfigParams<DangerToastProps>
 /** Toast layouts for custom types. Mount on the root `<Toast config={toastConfig} />`. */
 export const toastConfig: ToastConfig = {
   error: (params) => <DangerToast {...params} />,
+  // Trøjerummet places show these two; `error` above stays for places not moved yet.
+  kitNeutral: ({ text1 }) => <KitToast message={text1 ?? ""} />,
+  kitError: ({ text1 }) => <KitToast variant="error" message={text1 ?? ""} />,
 };
 
 const styles = StyleSheet.create({
