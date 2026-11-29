@@ -26,6 +26,7 @@ import {
 } from "@/api/identity";
 import { sessionFromLaunchArguments } from "@/auth/e2e-session";
 import { requestNativeIdToken } from "@/auth/native-id-token";
+import { restoreSession } from "@/auth/restore-session";
 import { clearSession, loadSession, saveSession } from "@/auth/session";
 import { PaywallSheet } from "@/components/paywall-sheet";
 import { loadAnalysisIfConsented } from "@/consent/analysis-loader";
@@ -50,6 +51,9 @@ type AuthContextValue = {
   accessToken: string | null;
   entitlement: Entitlement | null;
   isLoading: boolean;
+  /** A session is stored, but the API could not confirm it at launch. */
+  restoreFailed: boolean;
+  retryRestore: () => void;
   signInSocial: (provider: IdentityLinkedProvider) => Promise<void>;
   /** Signs in (or registers) with the six-digit code mailed to the address. */
   signInWithCode: (email: string, code: string) => Promise<void>;
@@ -101,40 +105,44 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [billingOffer, setBillingOffer] = useState<Offer | null>(null);
   const offerRequest = useRef<Promise<Offer | null> | null>(null);
   const [isLoading, setIsLoading] = useState(true);
-  const appearance = useAppearanceOptional();
+  const [restoreFailed, setRestoreFailed] = useState(false);
+  const [restoreAttempt, setRestoreAttempt] = useState(0);
+  // The setter is stable; the context object is not, and must not restore the session again.
+  const setAppearance = useAppearanceOptional()?.setAppearance;
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: restoreAttempt is the retry trigger, not a value read.
   useEffect(() => {
     let active = true;
 
     async function bootstrap() {
-      // A Device flow can ask for a session at launch (e2e-session.ts); null in every other build.
-      const stored = (await loadSession()) ?? (await sessionFromLaunchArguments());
-      if (!stored) {
-        if (active) {
-          setIsLoading(false);
-        }
+      const restored = await restoreSession({
+        // A Device flow can ask for a session at launch (e2e-session.ts); null in every other build.
+        readSession: async () => (await loadSession()) ?? (await sessionFromLaunchArguments()),
+        fetchUser: fetchCurrentUser,
+        deleteSession: clearSession,
+      });
+      if (!active) {
+        return;
+      }
+      if (restored.status !== "signed-in") {
+        setRestoreFailed(restored.status === "unreachable");
+        setIsLoading(false);
         return;
       }
 
+      const { session: stored, user: profile } = restored;
+      setSession(stored);
+      setUser(profile);
       try {
-        const profile = await hydrateUser(stored);
-        if (active) {
-          setSession(stored);
-          setUser(profile);
-        }
         await hydrateConsent(stored.accessToken);
-        if (appearance) {
+        if (setAppearance) {
           const prefs = await fetchPrefs(stored.accessToken);
           if (active) {
-            appearance.setAppearance(prefs.appearance);
+            setAppearance(prefs.appearance);
           }
         }
       } catch {
-        await clearSession();
-        if (active) {
-          setSession(null);
-          setUser(null);
-        }
+        // The Collector is signed in; without prefs the app keeps the system appearance.
       } finally {
         if (active) {
           setIsLoading(false);
@@ -147,7 +155,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => {
       active = false;
     };
-  }, [appearance]);
+  }, [setAppearance, restoreAttempt]);
+
+  const retryRestore = useCallback(() => {
+    setRestoreFailed(false);
+    setIsLoading(true);
+    setRestoreAttempt((attempt) => attempt + 1);
+  }, []);
 
   const applySession = useCallback(
     async (next: IdentitySession) => {
@@ -156,12 +170,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setSession(next);
       setUser(profile);
       await hydrateConsent(next.accessToken);
-      if (appearance) {
+      if (setAppearance) {
         const prefs = await fetchPrefs(next.accessToken);
-        appearance.setAppearance(prefs.appearance);
+        setAppearance(prefs.appearance);
       }
     },
-    [appearance],
+    [setAppearance],
   );
 
   const signInSocial = useCallback(
@@ -347,6 +361,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       accessToken: session?.accessToken ?? null,
       entitlement: user?.entitlement ?? null,
       isLoading,
+      restoreFailed,
+      retryRestore,
       signInSocial,
       signInWithCode,
       signOut,
@@ -366,6 +382,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       user,
       session,
       isLoading,
+      restoreFailed,
+      retryRestore,
       signInSocial,
       signInWithCode,
       signOut,
