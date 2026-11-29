@@ -78,12 +78,18 @@ export function headerInitial(handle: string): string {
   return handle.charAt(0).toUpperCase();
 }
 
-function formatDateLabel(iso: string): string {
-  return new Date(iso).toLocaleDateString("da-DK", {
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-  });
+/** The centred line before a day's messages: I dag, I går, else the date. */
+export function dayLabel(iso: string, now: Date = new Date()): string {
+  const day = new Date(iso);
+  const yesterday = new Date(now);
+  yesterday.setDate(now.getDate() - 1);
+  if (day.toDateString() === now.toDateString()) {
+    return "I dag";
+  }
+  if (day.toDateString() === yesterday.toDateString()) {
+    return "I går";
+  }
+  return day.toLocaleDateString("da-DK", { day: "numeric", month: "long", year: "numeric" });
 }
 
 function jerseyTitle(jersey: MessageJersey): string {
@@ -215,7 +221,7 @@ export function threadItems(detail: CollectionConversationDetail): ThreadItem[] 
       items.push({
         type: "date",
         id: `date-${dateKey}`,
-        label: formatDateLabel(message.createdAt),
+        label: dayLabel(message.createdAt),
       });
       lastDateKey = dateKey;
     }

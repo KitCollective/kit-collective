@@ -138,17 +138,16 @@ describe("the thread with a Collector (KIT-298 AC 4, 5)", () => {
 
 describe("jersey reference in the composer (KIT-298 AC 6, 7)", () => {
   it("sits in the reply-to slot, above the field, with a dismiss Icon button", () => {
-    const composer = read("src/components/message-composer.tsx");
+    const composer = read("src/inbox/message-composer.tsx");
     const row = read("src/inbox/jersey-reference-row.tsx");
 
     expect(composer.indexOf("<JerseyReferenceRow")).toBeGreaterThan(-1);
-    expect(composer.indexOf("<JerseyReferenceRow")).toBeLessThan(composer.indexOf("replyRow"));
+    expect(composer.indexOf("<JerseyReferenceRow")).toBeLessThan(composer.indexOf("{replyTo ?"));
     expect(composer.indexOf("<JerseyReferenceRow")).toBeLessThan(
       composer.indexOf('accessibilityLabel="Besked"'),
     );
-    expect(row).toContain("REFERENCE_THUMB_WIDTH = 32");
-    expect(row).toContain("REFERENCE_THUMB_HEIGHT = 40");
-    expect(row).toContain("typography.caption");
+    expect(row).toContain("style.referenceThumb");
+    expect(row).toContain('variant="caption"');
     expect(row).toContain("<IconButton");
   });
 
@@ -157,7 +156,9 @@ describe("jersey reference in the composer (KIT-298 AC 6, 7)", () => {
     const empty = read("src/inbox/new-thread-view.tsx");
 
     expect(view).toContain("onDismissReference={() => setReference(null)}");
-    expect(view).toMatch(/await sendConversationMessage\([\s\S]*?setReference\(null\)/);
+    expect(view).toMatch(
+      /sendConversationMessage\([\s\S]*?if \(result\.sent\) \{[\s\S]*?setReference\(null\)/,
+    );
     expect(view).toContain("sendMessageBody(");
     expect(empty).toContain("onDismissReference={() => setReference(null)}");
     expect(empty).toContain("sendMessageBody(");

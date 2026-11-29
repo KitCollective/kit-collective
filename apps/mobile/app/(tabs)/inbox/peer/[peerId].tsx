@@ -1,19 +1,15 @@
 import type { CollectionConversationPeer } from "@kit/api-contract";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
-import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
 import { fetchPeerJersey } from "@/api/bidding";
 import { fetchConversations, fetchPeerConversation } from "@/api/conversations";
 import { useAuth } from "@/auth/AuthProvider";
 import { ConversationView } from "@/components/conversation-view";
-import { IconButton } from "@/components/ui";
+import { ConversationStatus } from "@/inbox/conversation-chrome";
 import { useInboxChrome } from "@/inbox/inbox-chrome";
 import { NewThreadView } from "@/inbox/new-thread-view";
 import { type JerseyReference, jerseyReference } from "@/inbox/thread-view-model";
 import { writePlaceOverview } from "@/navigation/place-overview-cache";
-import { useTypography } from "@/theme/brand-fonts";
-import { space } from "@/theme/tokens";
-import { useTheme } from "@/theme/use-theme";
 
 type Loaded = { peer: CollectionConversationPeer; reference: JerseyReference | null };
 
@@ -26,8 +22,6 @@ export default function PeerThreadScreen() {
   const { peerId, jerseyId } = useLocalSearchParams<{ peerId: string; jerseyId?: string }>();
   const router = useRouter();
   const { accessToken } = useAuth();
-  const theme = useTheme();
-  const typography = useTypography();
   const { refreshUnreadCount } = useInboxChrome();
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [failed, setFailed] = useState(false);
@@ -84,22 +78,12 @@ export default function PeerThreadScreen() {
     [accessToken, refreshUnreadCount, router],
   );
 
-  if (failed || !peerId) {
+  if (failed || !peerId || !loaded) {
     return (
-      <View style={[styles.centered, { backgroundColor: theme.canvas }]}>
-        <Text style={[typography.body, { color: theme.contentSecondary }]}>
-          Samtalen kunne ikke hentes.
-        </Text>
-        <IconButton name="Tilbage" icon="arrow-back" onPress={() => router.back()} />
-      </View>
-    );
-  }
-
-  if (!loaded) {
-    return (
-      <View style={[styles.centered, { backgroundColor: theme.canvas }]}>
-        <ActivityIndicator color={theme.fillPrimary} />
-      </View>
+      <ConversationStatus
+        message={failed || !peerId ? "Samtalen kunne ikke hentes." : null}
+        onBack={() => router.back()}
+      />
     );
   }
 
@@ -124,12 +108,3 @@ export default function PeerThreadScreen() {
     />
   );
 }
-
-const styles = StyleSheet.create({
-  centered: {
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
-    gap: space.gapMd,
-  },
-});

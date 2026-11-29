@@ -1,0 +1,83 @@
+import { ActivityIndicator, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { conversationViewStyle } from "@/inbox/conversation-view-style";
+import { useKitTheme } from "@/kit-theme";
+import { Avatar, IconButton, Text } from "@/ui";
+
+type ConversationHeaderProps = {
+  handle: string;
+  onBack: () => void;
+  /** Without it the header has no More (a thread that does not exist yet has nothing to report, block or delete). */
+  onMore?: () => void;
+};
+
+/** Back, the Collector's initial and Handle, and More. */
+export function ConversationHeader({ handle, onBack, onMore }: ConversationHeaderProps) {
+  const style = conversationViewStyle(useKitTheme());
+  const insets = useSafeAreaInsets();
+
+  return (
+    <View
+      testID="conversation-header"
+      style={[style.header, { paddingTop: insets.top + style.headerTop }]}
+    >
+      <IconButton icon="chevron-back" label="Tilbage" onPress={onBack} />
+      <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+        <Avatar name={handle} label={handle} size="sm" />
+      </View>
+      <View style={style.headerHandle}>
+        <Text variant="label" numberOfLines={1} accessibilityRole="header">
+          {handle}
+        </Text>
+      </View>
+      {onMore ? (
+        <IconButton
+          testID="conversation-more"
+          label="Mere"
+          icon="ellipsis-horizontal"
+          onPress={onMore}
+        />
+      ) : null}
+    </View>
+  );
+}
+
+/** A thread on its way, or one that could not be fetched. */
+export function ConversationStatus({
+  message,
+  onBack,
+}: {
+  /** Null while loading. */
+  message: string | null;
+  onBack: () => void;
+}) {
+  const style = conversationViewStyle(useKitTheme());
+
+  return (
+    <View style={style.centered}>
+      {message ? (
+        <>
+          <Text variant="body" color="contentSecondary" align="center">
+            {message}
+          </Text>
+          <IconButton icon="chevron-back" label="Tilbage" onPress={onBack} />
+        </>
+      ) : (
+        <ActivityIndicator color={style.spinnerColor} />
+      )}
+    </View>
+  );
+}
+
+/** What went wrong, said right above the composer. */
+export function ConversationError({ message }: { message: string }) {
+  const style = conversationViewStyle(useKitTheme());
+
+  return (
+    <View testID="conversation-error" style={style.error} accessibilityLiveRegion="polite">
+      <Text variant="caption" color="danger" align="center" accessibilityRole="alert">
+        {message}
+      </Text>
+    </View>
+  );
+}

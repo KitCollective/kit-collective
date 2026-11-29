@@ -12,6 +12,11 @@ export function isIdentityAuthThrottleError(error: unknown): boolean {
   return error instanceof IdentityAuthError && error.status === 429;
 }
 
+/** The API answered that the session is no longer valid. Nothing else signs a Collector out. */
+export function isRejectedSessionError(error: unknown): boolean {
+  return error instanceof IdentityAuthError && error.status === 401;
+}
+
 // Design-system gap (KIT-181): Danish Auth throttle Banner copy is not locked in docs/design-system.md.
 export const AUTH_THROTTLE_BANNER_MESSAGE = "For mange forsøg. Vent et øjeblik og prøv igen.";
 
