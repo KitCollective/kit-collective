@@ -57,7 +57,7 @@ export const ROUTE_FLOWS = [
   { routes: ["(tabs)/inbox/**"], flows: ["inbox", "search-bid"] },
   { routes: ["(tabs)/search/**"], flows: ["search-bid"] },
   { routes: ["(tabs)/wishlist/**"], flows: ["wishlist-paywall"] },
-  { routes: ["(tabs)/profile/**", "+not-found.tsx", "+native-intent.tsx"], flows: [] },
+  { routes: ["(tabs)/profile/**", "wish.tsx", "+not-found.tsx", "+native-intent.tsx"], flows: [] },
 ];
 
 /** API areas whose screens are known; any other API source selects every flow. */

@@ -1,8 +1,8 @@
 import { type CatalogPickerItem, catalogSideId, type WishlistEntry } from "@kit/api-contract";
 import type { JerseySize, KitType } from "@kit/domain";
-import { JERSEY_SIZE_LABELS_DA, KIT_TYPE_LABELS_DA } from "@kit/domain";
+import { JERSEY_SIZE_LABELS_DA, JERSEY_SIZES, KIT_TYPE_LABELS_DA, KIT_TYPES } from "@kit/domain";
 
-export type WishlistSheetMode = "list" | "form";
+export type WishlistSheetMode = "list" | "create" | "edit";
 
 export type WishlistCriteria = {
   club: CatalogPickerItem | null;
@@ -20,11 +20,87 @@ const EMPTY_CRITERIA: WishlistCriteria = {
   size: null,
 };
 
-export const WISHLIST_AND_HELPER_COPY =
-  "Valgte felter kombineres med OG — en trøje skal matche alle valgte felter.";
+const SHEET_TITLES: Record<WishlistSheetMode, string> = {
+  list: "Ønsker",
+  create: "Nyt ønske",
+  edit: "Rediger ønske",
+};
 
 export function resolveWishlistSheetTitle(mode: WishlistSheetMode): string {
-  return mode === "list" ? "Ønsker" : "Ny ønskerække";
+  return SHEET_TITLES[mode];
+}
+
+export const WISH_FORM_SAVE_LABEL = "Gem ønske";
+
+/** The wish form's own stack screen: no `entryId` makes a new wish, one edits that wish. */
+export function wishFormHref(entryId?: string) {
+  return { pathname: "/wish" as const, params: entryId ? { entryId } : {} };
+}
+
+export type WishFormPickerRow = {
+  label: string;
+  value: string;
+  /** True when nothing is chosen, so the value reads muted. */
+  unset: boolean;
+  disabled: boolean;
+};
+
+export function buildWishFormPickerRows(
+  criteria: WishlistCriteria,
+): Record<"side" | "season", WishFormPickerRow> {
+  const sideLabel = criteria.club?.label ?? criteria.nationalTeam?.label ?? null;
+  return {
+    side: {
+      label: "Klub eller landshold",
+      value: sideLabel ?? "Vælg",
+      unset: sideLabel === null,
+      disabled: false,
+    },
+    // Seasons are listed per club or national team, so there is nothing to pick without one.
+    season: {
+      label: "Sæson",
+      value: criteria.season?.label ?? "Alle sæsoner",
+      unset: criteria.season === null,
+      disabled: wishlistSideId(criteria) === null,
+    },
+  };
+}
+
+export type WishChipOption<T extends string> = {
+  /** `null` is **Alle**: the facet stays open. */
+  value: T | null;
+  label: string;
+  selected: boolean;
+};
+
+function buildChipOptions<T extends string>(
+  values: readonly T[],
+  labels: Record<T, string>,
+  selected: T | null,
+): WishChipOption<T>[] {
+  return [null, ...values].map((value) => ({
+    value,
+    label: value === null ? "Alle" : labels[value],
+    selected: value === selected,
+  }));
+}
+
+export function buildWishTypeOptions(selected: KitType | null): WishChipOption<KitType>[] {
+  return buildChipOptions(KIT_TYPES, KIT_TYPE_LABELS_DA, selected);
+}
+
+export function buildWishSizeOptions(selected: JerseySize | null): WishChipOption<JerseySize>[] {
+  return buildChipOptions(JERSEY_SIZES, JERSEY_SIZE_LABELS_DA, selected);
+}
+
+/** Puts a saved wish in the list at once, replacing its earlier version if it had one. */
+export function upsertWishlistEntry(
+  entries: WishlistEntry[],
+  saved: WishlistEntry,
+): WishlistEntry[] {
+  return entries.some((entry) => entry.id === saved.id)
+    ? entries.map((entry) => (entry.id === saved.id ? saved : entry))
+    : [...entries, saved];
 }
 
 export function emptyWishlistCriteria(): WishlistCriteria {
@@ -138,6 +214,3 @@ export function resolveWishlistEmptyActionLabel(): string {
 export function resolveWishlistEmptyBody(): string {
   return "Tilføj en ønskerække med klub, landshold, sæson eller type.";
 }
-
-export const WISHLIST_TYPE_OPTIONS = KIT_TYPE_LABELS_DA;
-export const WISHLIST_SIZE_OPTIONS = JERSEY_SIZE_LABELS_DA;

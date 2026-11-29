@@ -15,7 +15,7 @@ const logicFixture = `
 const testFixture = `
   import { resolveWishlistEmptyBody, resolveWishlistSheetTitle, canSaveWishlistEntry,
     hasWishlistCriterion, manageRowAccessibilityLabel } from "../src/components/wishlist-sheet-logic";
-  Ønske Ny ønskerække resolveWishlistEmptyBody
+  Ønske Nyt ønske Rediger ønske resolveWishlistEmptyBody
 `;
 
 describe("checkMobileWishlistUiEvidence", () => {
@@ -35,6 +35,13 @@ describe("checkMobileWishlistUiEvidence", () => {
     });
 
     expect(violations.some((v) => v.includes("resolveWishlistEmptyBody"))).toBe(true);
+  });
+
+  it("fails when the wish form picks without the picker overlays", () => {
+    const violations = checkMobileWishlistUiEvidence({ formSource: "wishlist-sheet-logic" });
+
+    expect(violations.some((v) => v.includes("SeasonPickerOverlay"))).toBe(true);
+    expect(violations.some((v) => v.includes("ClubPickerOverlay"))).toBe(true);
   });
 
   it("fails when writeToValues mints dummy identity fields", () => {

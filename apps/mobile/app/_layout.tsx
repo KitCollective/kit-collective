@@ -75,6 +75,8 @@ export default function RootLayout() {
                 <Stack.Screen name="(first-session)" />
                 <Stack.Screen name="(tabs)" />
                 <Stack.Screen name="(capture)" options={{ presentation: "fullScreenModal" }} />
+                {/* Outside (tabs), so the Tab bar is hidden on the wish form. */}
+                <Stack.Screen name="wish" />
               </Stack>
             </CaptureChooserProvider>
             {/*
