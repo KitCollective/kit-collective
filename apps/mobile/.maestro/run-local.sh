@@ -53,10 +53,12 @@ mkdir -p out
 started="out/.started"
 : > "$started"
 code=0
-for target in "${targets[@]}"; do
-  [[ "$target" == /* ]] || target="$PWD/$target"
-  maestro --udid "$E2E_SIMULATOR_UDID" test --test-output-dir "$PWD/out" "$target" || code=$?
+for i in "${!targets[@]}"; do
+  [[ "${targets[$i]}" == /* ]] || targets[i]="$PWD/${targets[$i]}"
 done
+# One Maestro process for every flow: starting one costs about 40 s of JVM and iOS driver setup on
+# the hosted runner. A failed flow does not stop the ones after it.
+maestro --udid "$E2E_SIMULATOR_UDID" test --test-output-dir "$PWD/out" "${targets[@]}" || code=$?
 
 # A photo read that never reached Vision shows the same screen as a Vision that found nothing, so
 # a flow expecting the latter would pass. The app logs it; the log decides.
