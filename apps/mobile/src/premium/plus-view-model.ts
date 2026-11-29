@@ -6,7 +6,7 @@ export type TrialTerms = Pick<Offer, "trialEnabled" | "trialDays">;
 
 export type PlusAccessState = "none-trial-available" | "none-trial-used" | "live" | "lapsed";
 
-export type WishlistPage = "sell" | "list";
+export type WishlistPage = "sell" | "list" | "lapsed";
 
 export type SellPage = {
   buttonLabel: string;
@@ -69,7 +69,10 @@ export function resolvePlusAccessState(
 
 /** A lapsed Collector keeps their wishes, so only the two `none-*` states get the sell page. */
 export function resolveWishlistPage(state: PlusAccessState): WishlistPage {
-  return state === "none-trial-available" || state === "none-trial-used" ? "sell" : "list";
+  if (state === "lapsed") {
+    return "lapsed";
+  }
+  return state === "live" ? "list" : "sell";
 }
 
 export function resolveSellPage(

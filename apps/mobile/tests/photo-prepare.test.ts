@@ -14,7 +14,9 @@ import {
   readPreparedDevicePhotoUri,
   resizeActionForMaxLongEdge,
   scheduleDevicePhotoPrepare,
+  trackedAdapter,
   VISION_IDENTITY_MAX_EDGE,
+  waitingPrepareCalls,
   warmDevicePrepareForDraft,
 } from "../src/capture/photoPrepare";
 
@@ -323,5 +325,19 @@ describe("warmDevicePrepareForDraft", () => {
     expect(resizedTo(VISION_IDENTITY_MAX_EDGE)).toHaveLength(1);
     // display and lightbox share the 1600 edge; both warms still run
     expect(resizedTo(DISPLAY_MAX_EDGE_UNIVERSAL)).toHaveLength(2);
+  });
+});
+
+describe("trackedAdapter", () => {
+  it("names the call that has not returned", async () => {
+    const adapter = trackedAdapter({
+      getImageInfo: async () => ({ width: 10, height: 10 }),
+      manipulateAsync: () => new Promise<never>(() => undefined),
+    });
+
+    void prepareDevicePhoto("file://a.jpg", "front", "visionIdentity", adapter);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(waitingPrepareCalls()).toEqual(["manipulate"]);
   });
 });

@@ -3,13 +3,13 @@ import { join } from "node:path";
 
 const repoRoot = join(__dirname, "../../../..");
 const wishlistSheetPath = join(repoRoot, "apps/mobile/src/components/wishlist-screen.tsx");
+const wishFormPath = join(repoRoot, "apps/mobile/src/wishlist/wish-form-screen.tsx");
 const wishlistLogicPath = join(repoRoot, "apps/mobile/src/components/wishlist-sheet-logic.ts");
 const wishlistTestPath = join(repoRoot, "apps/mobile/tests/wishlist-sheet.test.ts");
 const wishlistServicePath = join(repoRoot, "apps/api/src/wishlist/wishlist.service.ts");
 const domainWishlistPath = join(repoRoot, "packages/domain/src/wishlist.ts");
 
 const REQUIRED_LOGIC_EXPORTS = [
-  "resolveWishlistEmptyBody",
   "resolveWishlistEmptyTitle",
   "resolveWishlistSheetTitle",
   "canSaveWishlistEntry",
@@ -20,17 +20,18 @@ const REQUIRED_LOGIC_EXPORTS = [
 ];
 
 const REQUIRED_TEST_MARKERS = [
-  "resolveWishlistEmptyBody",
   "resolveWishlistSheetTitle",
   "canSaveWishlistEntry",
   "hasWishlistCriterion",
   "manageRowAccessibilityLabel",
   "Ønske",
-  "Ny ønskerække",
+  "Nyt ønske",
+  "Rediger ønske",
 ];
 
 export type WishlistUiEvidenceOverrides = {
   sheetSource?: string;
+  formSource?: string;
   logicExists?: boolean;
   testExists?: boolean;
   logicSource?: string;
@@ -47,6 +48,8 @@ export function checkMobileWishlistUiEvidence(overrides: WishlistUiEvidenceOverr
   }
 
   const sheetSource = overrides.sheetSource ?? readFileSync(wishlistSheetPath, "utf8");
+  const formSource =
+    overrides.formSource ?? (existsSync(wishFormPath) ? readFileSync(wishFormPath, "utf8") : "");
   const logicExists = overrides.logicExists ?? existsSync(wishlistLogicPath);
   const testExists = overrides.testExists ?? existsSync(wishlistTestPath);
 
@@ -62,27 +65,26 @@ export function checkMobileWishlistUiEvidence(overrides: WishlistUiEvidenceOverr
     violations.push(`${wishlistSheetPath}: must import shared logic from wishlist-sheet-logic`);
   }
 
-  if (sheetSource.includes('body=""') || sheetSource.includes("body={''}")) {
+  // The lock's empty state is a title and a button (docs/design-system.md → Ønsker).
+  if (/\bbody=/.test(sheetSource)) {
+    violations.push(`${wishlistSheetPath}: EmptyState on Ønsker takes no body line`);
+  }
+
+  if (!formSource.includes("wishlist-sheet-logic")) {
+    violations.push(`${wishFormPath}: must import shared logic from wishlist-sheet-logic`);
+  }
+
+  if (!formSource.includes("SeasonPickerOverlay")) {
     violations.push(
-      `${wishlistSheetPath}: EmptyState body must use resolveWishlistEmptyBody(), not an empty string`,
+      `${wishFormPath}: season pick must use SeasonPickerOverlay (facet overlay + ListRow), not a nested Sheet`,
     );
   }
 
-  if (!sheetSource.includes("resolveWishlistEmptyBody()")) {
-    violations.push(`${wishlistSheetPath}: EmptyState must call resolveWishlistEmptyBody()`);
-  }
-
-  if (!sheetSource.includes("SeasonPickerOverlay")) {
-    violations.push(
-      `${wishlistSheetPath}: season pick must use SeasonPickerOverlay (facet overlay + ListRow), not a nested Sheet`,
-    );
-  }
-
-  if (sheetSource.match(/<Sheet[\s\S]*season/i) && sheetSource.includes("seasonPickerOpen")) {
-    const nestedSeasonSheet = /<Sheet[^>]*visible=\{[^}]*seasonPickerOpen/.test(sheetSource);
+  if (formSource.match(/<Sheet[\s\S]*season/i) && formSource.includes("seasonPickerOpen")) {
+    const nestedSeasonSheet = /<Sheet[^>]*visible=\{[^}]*seasonPickerOpen/.test(formSource);
     if (nestedSeasonSheet) {
       violations.push(
-        `${wishlistSheetPath}: season pick must not be a nested Sheet — use SeasonPickerOverlay`,
+        `${wishFormPath}: season pick must not be a nested Sheet — use SeasonPickerOverlay`,
       );
     }
   }
@@ -97,8 +99,8 @@ export function checkMobileWishlistUiEvidence(overrides: WishlistUiEvidenceOverr
     violations.push(`${wishlistSheetPath}: row content must come from buildWishlistViewModel`);
   }
 
-  if (!sheetSource.includes("ClubPickerOverlay")) {
-    violations.push(`${wishlistSheetPath}: side pick must use ClubPickerOverlay`);
+  if (!formSource.includes("ClubPickerOverlay")) {
+    violations.push(`${wishFormPath}: side pick must use ClubPickerOverlay`);
   }
 
   if (logicExists) {
@@ -107,16 +109,6 @@ export function checkMobileWishlistUiEvidence(overrides: WishlistUiEvidenceOverr
       if (!logicSource.includes(`export function ${exportName}`)) {
         violations.push(`${wishlistLogicPath}: missing export ${exportName}`);
       }
-    }
-
-    const bodyMatch = logicSource.match(
-      /export function resolveWishlistEmptyBody\(\)[^{]*\{[^}]*return\s+"([^"]*)"/,
-    );
-    const bodyText = bodyMatch?.[1]?.trim() ?? "";
-    if (bodyText.length === 0) {
-      violations.push(
-        `${wishlistLogicPath}: resolveWishlistEmptyBody must return a one-sentence Danish body`,
-      );
     }
   }
 

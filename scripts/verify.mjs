@@ -68,10 +68,12 @@ const dirty = dirtyPaths(
     encoding: "utf8",
   }),
 );
+// `ciOnly` suites (the image build) are selected by CI and run only when named with --suite.
 let suites = config.checks.suites;
 const wanted = all("--suite");
 for (const id of wanted) if (!suites.some((s) => s.id === id)) fail(`no suite ${id}`);
-if (wanted.length > 0) suites = suites.filter((s) => wanted.includes(s.id));
+suites =
+  wanted.length > 0 ? suites.filter((s) => wanted.includes(s.id)) : suites.filter((s) => !s.ciOnly);
 const changedAt = args.indexOf("--changed");
 if (changedAt !== -1) {
   const next = args[changedAt + 1];
@@ -82,7 +84,16 @@ if (changedAt !== -1) {
   } catch (error) {
     fail(error.message);
   }
-  suites = suitesFor(files, suites, config.checks.globalPaths ?? []);
+  // Select over the whole table, so a file only a `ciOnly` suite names is not "uncovered".
+  const picked = new Set(
+    suitesFor(
+      files,
+      config.checks.suites,
+      config.checks.globalPaths,
+      config.checks.ignoredPaths,
+    ).map((s) => s.id),
+  );
+  suites = suites.filter((s) => picked.has(s.id));
   if (suites.length === 0) {
     const none = nothingToDo({ dirty: dirty.length > 0, head });
     process.stdout.write(

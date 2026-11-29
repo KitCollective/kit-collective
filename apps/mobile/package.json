@@ -63,6 +63,15 @@
     "babel-plugin-module-resolver": "^5.0.2",
     "react-native-svg-transformer": "^1.5.3",
     "typescript": "~5.9.2",
-    "vitest": "^3.0.5"
+    "vitest": "^5.1.2"
+  },
+  "expo": {
+    "autolinking": {
+      "ios": {
+        "buildFromSource": [
+          "expo-image-manipulator"
+        ]
+      }
+    }
   }
 }

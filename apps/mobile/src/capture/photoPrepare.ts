@@ -46,6 +46,34 @@ export type PhotoManipulatorAdapter = {
   ) => Promise<{ uri: string; width: number; height: number; base64?: string }>;
 };
 
+const waitingCalls: string[] = [];
+
+/** The native calls of tracked photo reads that have not returned. */
+export function waitingPrepareCalls(): string[] {
+  return [...waitingCalls];
+}
+
+/**
+ * The adapter, remembering which native call is open, so a read that never returns can name it.
+ * Release builds keep only error-level JS logs, so the name goes into the failure line rather
+ * than into a line per step.
+ */
+export function trackedAdapter(adapter: PhotoManipulatorAdapter): PhotoManipulatorAdapter {
+  const tracked = async <T>(step: string, call: () => Promise<T>): Promise<T> => {
+    waitingCalls.push(step);
+    try {
+      return await call();
+    } finally {
+      waitingCalls.splice(waitingCalls.indexOf(step), 1);
+    }
+  };
+  return {
+    getImageInfo: (uri) => tracked("getImageInfo", () => adapter.getImageInfo(uri)),
+    manipulateAsync: (uri, actions, options) =>
+      tracked("manipulate", () => adapter.manipulateAsync(uri, actions, options)),
+  };
+}
+
 export type PreparedPhoto = {
   uri: string;
   width: number;

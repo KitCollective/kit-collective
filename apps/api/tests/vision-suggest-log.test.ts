@@ -12,7 +12,16 @@ import { createDb, resetDatabase, visionLog } from "@kit/db";
 import { Logger } from "@nestjs/common";
 import { FastifyAdapter, type NestFastifyApplication } from "@nestjs/platform-fastify";
 import { Test } from "@nestjs/testing";
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  describe,
+  expect,
+  it,
+  type MockInstance,
+  vi,
+} from "vitest";
 import { AppModule } from "../dist/app.module.js";
 import { FailingVisionAdapter } from "../dist/vision/test-vision.adapters.js";
 import { VISION_ADAPTER } from "../dist/vision/vision.adapter.js";
@@ -54,11 +63,13 @@ function suggestIdentity(
   });
 }
 
+type LoggerSpy = MockInstance<Logger["log"]>;
+
 /** Lines the suggest route wrote, in order, with the level they went out at. */
 function suggestLines(
-  log: ReturnType<typeof vi.spyOn>,
-  warn: ReturnType<typeof vi.spyOn>,
-  error: ReturnType<typeof vi.spyOn>,
+  log: LoggerSpy,
+  warn: LoggerSpy,
+  error: LoggerSpy,
 ): Array<{ level: string; line: string }> {
   const lines: Array<{ level: string; line: string; order: number }> = [];
   for (const [level, spy] of [
@@ -78,9 +89,9 @@ function suggestLines(
 
 describe("Identity suggest logs each outcome (KIT-421)", () => {
   let app: NestFastifyApplication;
-  let log: ReturnType<typeof vi.spyOn>;
-  let warn: ReturnType<typeof vi.spyOn>;
-  let error: ReturnType<typeof vi.spyOn>;
+  let log: LoggerSpy;
+  let warn: LoggerSpy;
+  let error: LoggerSpy;
 
   beforeAll(async () => {
     process.env.DATABASE_URL = DATABASE_URL;

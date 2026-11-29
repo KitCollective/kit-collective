@@ -27,6 +27,8 @@ refuse_uncommitted "${app_sources[@]}"
 
 export LANG=en_US.UTF-8 LC_ALL=en_US.UTF-8
 export EXPO_PUBLIC_API_URL="${E2E_API_URL:-http://localhost:3000}"
+# Lets a flow start the app signed in (src/auth/e2e-sign-in.ts). No other build sets this.
+export EXPO_PUBLIC_E2E_SIGN_IN=1
 # Social login is not part of any flow; the Facebook plugin only needs a value at prebuild.
 export EXPO_PUBLIC_FACEBOOK_APP_ID="${EXPO_PUBLIC_FACEBOOK_APP_ID:-000000000000000}"
 export EXPO_PUBLIC_FACEBOOK_CLIENT_TOKEN="${EXPO_PUBLIC_FACEBOOK_CLIENT_TOKEN:-local-build}"

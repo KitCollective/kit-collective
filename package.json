@@ -6,7 +6,9 @@
   "scripts": {
     "build": "turbo run build",
     "test": "turbo run test --concurrency=1",
-    "test:factory-scripts": "node --test scripts/tests/land-policy.test.mjs",
+    "test:factory-scripts": "node --test scripts/tests/*.test.mjs",
+    "verify": "node scripts/verify.mjs --changed",
+    "check:ratchets": "node scripts/run-ratchets.mjs",
     "test:optio": "pnpm --filter @kit/bb-plugin-optio typecheck && pnpm --filter @kit/bb-plugin-optio test",
     "check:factory-ci-tests": "node scripts/check-factory-ci-tests.mjs",
     "seed:bulk": "node --env-file=.env seed/apify/scripts/seed-bulk.mjs",
@@ -43,13 +45,16 @@
     "@biomejs/biome": "2.5.10",
     "@oxlint/plugins": "1.79.0",
     "oxlint": "1.79.0",
-    "turbo": "^2.3.3",
+    "turbo": "^2.11.13",
     "typescript": "^5.7.3"
   },
   "pnpm": {
     "overrides": {
       "@types/react": "19.2.18",
       "@types/react-dom": "^19.2.0"
+    },
+    "patchedDependencies": {
+      "expo-image-manipulator@57.0.16": "patches/expo-image-manipulator@57.0.16.patch"
     }
   }
 }

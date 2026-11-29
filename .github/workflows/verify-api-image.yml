@@ -1,0 +1,71 @@
+name: Verify API image
+
+# Builds the API image and boots it against a disposable Postgres. Called by CI on a change the
+# image can see, and by Deploy API before it triggers Coolify.
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Build and smoke
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: docker/setup-buildx-action@v3
+
+      # Layers come from the cache CI writes on development: an unchanged lockfile skips both
+      # installs. Read only here, so a PR does not fill the repo's cache quota.
+      - name: Build API Docker image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          load: true
+          tags: kit-api:${{ github.sha }}
+          cache-from: type=gha,scope=api-image
+
+      - name: Assert seed/ is not in the image
+        run: |
+          if docker run --rm --entrypoint sh kit-api:${{ github.sha }} -c "test ! -e /app/seed && test ! -e /seed"; then
+            echo "seed/ absent from image"
+          else
+            echo "seed/ must not be present in the API image" >&2
+            exit 1
+          fi
+
+      - name: Smoke health + catalog stats in container
+        env:
+          DATABASE_URL: postgresql://kit:kit@postgres:5432/kit_deploy_test
+          # CI-only — Nest Identity requires BETTER_AUTH_* at boot.
+          BETTER_AUTH_SECRET: ci-test-better-auth-secret-not-for-production
+          BETTER_AUTH_URL: http://127.0.0.1:3000
+        run: |
+          docker network create kit-deploy-test
+          docker run -d --name postgres --network kit-deploy-test \
+            -e POSTGRES_USER=kit -e POSTGRES_PASSWORD=kit -e POSTGRES_DB=kit_deploy_test \
+            postgres:16
+          for i in $(seq 1 30); do
+            if docker exec postgres pg_isready -U kit -d kit_deploy_test; then
+              break
+            fi
+            sleep 1
+          done
+          docker run -d --name kit-deploy-api --network kit-deploy-test \
+            -e DATABASE_URL="${DATABASE_URL}" \
+            -e BETTER_AUTH_SECRET="${BETTER_AUTH_SECRET}" \
+            -e BETTER_AUTH_URL="${BETTER_AUTH_URL}" \
+            -p 13000:3000 kit-api:${{ github.sha }}
+          for i in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:13000/v1/health; then
+              break
+            fi
+            sleep 2
+          done
+          curl -fsS http://127.0.0.1:13000/v1/health | grep -q '"database":"ok"'
+          curl -fsS http://127.0.0.1:13000/v1/catalog/stats | grep -qE '"countries":[1-9]'
+          docker stop postgres kit-deploy-api
+          docker rm postgres kit-deploy-api
+          docker network rm kit-deploy-test

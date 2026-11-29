@@ -2,17 +2,21 @@ import type { WishlistEntry } from "@kit/api-contract";
 import { describe, expect, it } from "vitest";
 import {
   applyWishlistSideSelection,
+  buildWishFormPickerRows,
   buildWishlistWritePayload,
+  buildWishSizeOptions,
+  buildWishTypeOptions,
   canSaveWishlistEntry,
   emptyWishlistCriteria,
   hasWishlistCriterion,
   manageRowAccessibilityLabel,
   resolveWishlistEmptyActionLabel,
-  resolveWishlistEmptyBody,
   resolveWishlistEmptyTitle,
   resolveWishlistSheetTitle,
   seedCriteriaForEdit,
-  WISHLIST_AND_HELPER_COPY,
+  upsertWishlistEntry,
+  WISH_FORM_SAVE_LABEL,
+  wishFormHref,
 } from "../src/components/wishlist-sheet-logic";
 
 const UUID = "550e8400-e29b-41d4-a716-446655440000";
@@ -38,18 +42,77 @@ const baseEntry = {
 } satisfies WishlistEntry;
 
 describe("resolveWishlistSheetTitle", () => {
-  it("uses locked Ønske title for list mode", () => {
-    expect(resolveWishlistSheetTitle("list")).toBe("Ønske");
+  it("uses locked Ønsker title for list mode", () => {
+    expect(resolveWishlistSheetTitle("list")).toBe("Ønsker");
   });
 
-  it("uses locked Ny ønskerække title for form mode", () => {
-    expect(resolveWishlistSheetTitle("form")).toBe("Ny ønskerække");
+  it("titles the form Nyt ønske or Rediger ønske", () => {
+    expect(resolveWishlistSheetTitle("create")).toBe("Nyt ønske");
+    expect(resolveWishlistSheetTitle("edit")).toBe("Rediger ønske");
   });
 });
 
-describe("WISHLIST_AND_HELPER_COPY", () => {
-  it("states that criteria combine with AND", () => {
-    expect(WISHLIST_AND_HELPER_COPY).toMatch(/OG/i);
+describe("wish form", () => {
+  it("saves with Gem ønske", () => {
+    expect(WISH_FORM_SAVE_LABEL).toBe("Gem ønske");
+  });
+
+  it("opens a new wish without params and an existing one by its id", () => {
+    expect(wishFormHref()).toEqual({ pathname: "/wish", params: {} });
+    expect(wishFormHref(UUID)).toEqual({ pathname: "/wish", params: { entryId: UUID } });
+  });
+});
+
+describe("buildWishFormPickerRows", () => {
+  it("shows both rows from the start, with Sæson closed until a side is chosen", () => {
+    expect(buildWishFormPickerRows(emptyWishlistCriteria())).toEqual({
+      side: { label: "Klub eller landshold", value: "Vælg", unset: true, disabled: false },
+      season: { label: "Sæson", value: "Alle sæsoner", unset: true, disabled: true },
+    });
+  });
+
+  it("shows the chosen side and season as values", () => {
+    expect(buildWishFormPickerRows(seedCriteriaForEdit(baseEntry))).toMatchObject({
+      side: { value: "F.C. København", unset: false },
+      season: { value: "2023/24", unset: false, disabled: false },
+    });
+  });
+
+  it("opens Sæson for a national team", () => {
+    const rows = buildWishFormPickerRows({
+      ...emptyWishlistCriteria(),
+      nationalTeam: { id: UUID, label: "Danmark" },
+    });
+    expect(rows.side.value).toBe("Danmark");
+    expect(rows.season.disabled).toBe(false);
+  });
+});
+
+describe("wish chip options", () => {
+  it("puts Alle first and selects it while the facet is open", () => {
+    for (const options of [buildWishTypeOptions(null), buildWishSizeOptions(null)]) {
+      expect(options[0]).toEqual({ value: null, label: "Alle", selected: true });
+      expect(options.filter((option) => option.selected)).toHaveLength(1);
+    }
+  });
+
+  it("selects exactly the chosen value", () => {
+    expect(buildWishTypeOptions("home").filter((option) => option.selected)).toEqual([
+      { value: "home", label: "Hjemme", selected: true },
+    ]);
+    expect(buildWishSizeOptions("m").filter((option) => option.selected)).toEqual([
+      { value: "m", label: "M", selected: true },
+    ]);
+  });
+});
+
+describe("upsertWishlistEntry", () => {
+  it("adds a new wish last and replaces an edited one in place", () => {
+    const other = { ...baseEntry, id: UUID_B };
+    expect(upsertWishlistEntry([baseEntry], other)).toEqual([baseEntry, other]);
+
+    const edited = { ...baseEntry, typeLabel: "Ude" };
+    expect(upsertWishlistEntry([baseEntry, other], edited)).toEqual([edited, other]);
   });
 });
 
@@ -180,14 +243,6 @@ describe("manageRowAccessibilityLabel", () => {
 describe("resolveWishlistEmptyTitle", () => {
   it("uses Danish empty collection copy", () => {
     expect(resolveWishlistEmptyTitle()).toBe("Ingen ønsker endnu");
-  });
-});
-
-describe("resolveWishlistEmptyBody", () => {
-  it("uses one-sentence empty collection body copy", () => {
-    const body = resolveWishlistEmptyBody();
-    expect(body.length).toBeGreaterThan(0);
-    expect(body).toMatch(/Tilføj/i);
   });
 });
 
