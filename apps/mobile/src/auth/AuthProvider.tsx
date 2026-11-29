@@ -167,6 +167,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     async (next: IdentitySession) => {
       const profile = await hydrateUser(next);
       await saveSession(next);
+      // A fresh sign-in replaces a session the launch could not confirm.
+      setRestoreFailed(false);
       setSession(next);
       setUser(profile);
       await hydrateConsent(next.accessToken);
