@@ -63,6 +63,13 @@ describe("segmentedControlStyle", () => {
 });
 
 describe("text tabs", () => {
+  it("makes a short word a full hit target too", () => {
+    expect(textTabsStyle(light).tab).toMatchObject({
+      minHeight: light.size.hitTarget,
+      minWidth: light.size.hitTarget,
+    });
+  });
+
   it("draws a 3 pt underline in the primary colour", () => {
     expect(textTabsStyle(light).underline).toMatchObject({
       height: 3,
@@ -108,6 +115,10 @@ describe("amount field", () => {
     expect(amountLabel("Dit bud", "", "kr")).toBe("Dit bud");
   });
 
+  it("keeps the unit close to a short amount", () => {
+    expect(amountFieldStyle(light).input.minWidth).toBe(light.size.button);
+  });
+
   it("underlines the amount", () => {
     expect(amountFieldStyle(light).line).toMatchObject({
       borderBottomWidth: 3,
@@ -140,6 +151,10 @@ describe("code field", () => {
       "",
       "",
     ]);
+  });
+
+  it("shows no text of its own through the cells", () => {
+    expect(codeFieldStyle(light).input.color).toBe("transparent");
   });
 
   it("borders the active cell only", () => {

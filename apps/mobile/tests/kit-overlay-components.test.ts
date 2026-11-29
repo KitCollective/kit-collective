@@ -51,6 +51,15 @@ describe("toastStyle", () => {
   });
 });
 
+describe("toast action", () => {
+  it("is a full hit target", () => {
+    expect(toastStyle(light, { variant: "neutral" }).action).toMatchObject({
+      minHeight: light.size.hitTarget,
+      minWidth: light.size.hitTarget,
+    });
+  });
+});
+
 describe("avatar", () => {
   it("has the three sizes", () => {
     expect(

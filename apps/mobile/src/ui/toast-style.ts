@@ -16,6 +16,12 @@ export function toastStyle(theme: Theme, { variant }: { variant: ToastVariant })
       backgroundColor: variant === "error" ? theme.color.danger : theme.color.fillPrimary,
       ...theme.elevation.float,
     },
+    action: {
+      minHeight: theme.size.hitTarget,
+      minWidth: theme.size.hitTarget,
+      alignItems: "center" as const,
+      justifyContent: "center" as const,
+    },
     textColor: "contentInverse" as const,
   };
 }

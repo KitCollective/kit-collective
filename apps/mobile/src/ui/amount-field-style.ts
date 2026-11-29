@@ -15,7 +15,7 @@ export function amountFieldStyle(theme: Theme) {
       borderBottomColor: theme.color.contentPrimary,
     },
     input: {
-      minWidth: theme.size.button * 2,
+      minWidth: theme.size.button,
       textAlign: "center" as const,
       fontFamily: print.fontFamily,
       fontSize: print.fontSize,

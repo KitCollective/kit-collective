@@ -28,6 +28,8 @@ export function codeFieldStyle(theme: Theme) {
       right: 0,
       bottom: 0,
       opacity: 0.01,
+      // Low opacity alone still lets the digits show through.
+      color: "transparent",
     },
   };
 }

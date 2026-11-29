@@ -24,9 +24,11 @@ export function Toast({ message, variant = "neutral", action }: ToastProps) {
       </Text>
       {action ? (
         <Pressable onPress={action.onPress} accessibilityLabel={action.label}>
-          <Text variant="label" color={style.textColor}>
-            {action.label}
-          </Text>
+          <View style={style.action}>
+            <Text variant="label" color={style.textColor}>
+              {action.label}
+            </Text>
+          </View>
         </Pressable>
       ) : null}
     </View>
