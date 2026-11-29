@@ -436,6 +436,12 @@ export {
   authEventsSchema,
 } from "./identity/auth-events.js";
 export {
+  type IdentityBlockedCollector,
+  type IdentityBlockedCollectors,
+  identityBlockedCollectorSchema,
+  identityBlockedCollectorsSchema,
+} from "./identity/blocks.js";
+export {
   IDENTITY_CODE_LENGTH,
   type IdentityCodeAccepted,
   type IdentityCodeRequest,

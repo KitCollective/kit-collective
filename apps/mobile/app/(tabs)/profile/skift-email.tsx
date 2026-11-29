@@ -1,11 +1,7 @@
 import { useRouter } from "expo-router";
 import { useRef, useState } from "react";
-import { ScrollView, StyleSheet, View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Toast from "react-native-toast-message";
 import { useAuth } from "@/auth/AuthProvider";
-import { DrillHeader, ProfileFlatSection, TextField } from "@/components/profile-ui";
-import { Button } from "@/components/ui";
 import {
   CODE_REQUEST_FAILED,
   CODE_VERIFY_FAILED,
@@ -13,6 +9,7 @@ import {
 } from "@/first-session/code-entry";
 import { CodeScreen, type CodeScreenStatus } from "@/first-session/code-screen";
 import { useResendCountdown } from "@/first-session/use-resend-countdown";
+import { DockedBody } from "@/profile/bottom-dock";
 import {
   codeConfirmed,
   codeSent,
@@ -25,8 +22,11 @@ import {
   typeCode,
 } from "@/profile/email-change";
 import { confirmEmailChange, requestEmailChangeCode } from "@/profile/email-change-api";
-import { space } from "@/theme/tokens";
-import { useTheme } from "@/theme/use-theme";
+import { PROFILE_COPY } from "@/profile/profile-copy";
+import { ProfileScroll } from "@/profile/profile-scroll";
+import { EMAIL_CHANGE_COPY } from "@/profile/settings-copy";
+import { maskEmail } from "@/profile/settings-view-model";
+import { Button, DrillHeader, Inset, Screen, Stack, Text, TextField } from "@/ui";
 
 function codeScreenStatus(state: EmailChangeState): CodeScreenStatus {
   if (state.step === "verifying") {
@@ -39,8 +39,6 @@ function codeScreenStatus(state: EmailChangeState): CodeScreenStatus {
 }
 
 export default function EmailChangeScreen() {
-  const theme = useTheme();
-  const insets = useSafeAreaInsets();
   const router = useRouter();
   const { accessToken, user, refreshUser } = useAuth();
   const resendCountdown = useResendCountdown();
@@ -48,6 +46,9 @@ export default function EmailChangeScreen() {
   const [state, setState] = useState<EmailChangeState>(startEmailChange);
   const [address, setAddress] = useState("");
   const confirming = useRef(false);
+
+  const showFailure = (message: string) =>
+    Toast.show({ type: "kitError", position: "bottom", text1: message });
 
   async function sendCode(sending: EmailChangeState) {
     if (!accessToken) {
@@ -87,7 +88,7 @@ export default function EmailChangeScreen() {
       setState(next);
       resendCountdown.clear();
       if (next.problem === "failed") {
-        Toast.show({ type: "error", position: "bottom", text1: CODE_VERIFY_FAILED });
+        showFailure(CODE_VERIFY_FAILED);
       }
     } finally {
       confirming.current = false;
@@ -111,7 +112,7 @@ export default function EmailChangeScreen() {
       setState(codeSent(state));
       resendCountdown.start(RESEND_COUNTDOWN_SECONDS);
     } catch {
-      Toast.show({ type: "error", position: "bottom", text1: CODE_REQUEST_FAILED });
+      showFailure(CODE_REQUEST_FAILED);
     }
   }
 
@@ -142,46 +143,54 @@ export default function EmailChangeScreen() {
 
   const sending = state.step === "sending";
   return (
-    <View style={[styles.container, { backgroundColor: theme.canvas }]}>
-      <View style={{ paddingTop: insets.top }}>
-        <DrillHeader title="Skift e-mail" onBack={() => router.back()} />
-      </View>
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-        <ProfileFlatSection>
-          <View style={styles.fieldBlock}>
-            <TextField
-              label="Ny e-mail"
-              value={address}
-              onChangeText={setAddress}
-              helper={state.problem ? EMAIL_CHANGE_PROBLEM_MESSAGE[state.problem] : undefined}
-              helperTone={state.problem ? "danger" : "secondary"}
-            />
-          </View>
-        </ProfileFlatSection>
-        <Button
-          label="Send kode"
-          variant="primary"
-          width="fill"
-          loading={sending}
-          disabled={sending || address.trim() === ""}
-          onPress={handleSubmitAddress}
-        />
-      </ScrollView>
-    </View>
+    <Screen testID="profile-email-change">
+      <DrillHeader
+        title={EMAIL_CHANGE_COPY.screen}
+        backLabel={PROFILE_COPY.back}
+        onBack={() => router.back()}
+      />
+      <DockedBody
+        dock={
+          <Button
+            label={EMAIL_CHANGE_COPY.send}
+            loading={sending}
+            disabled={address.trim() === ""}
+            onPress={handleSubmitAddress}
+            testID="email-change-send"
+          />
+        }
+      >
+        <ProfileScroll>
+          <Inset x="lg" y="lg">
+            <Stack gap="lg">
+              <Stack gap="sm">
+                <Text variant="title" accessibilityRole="header">
+                  {EMAIL_CHANGE_COPY.title}
+                </Text>
+                {user ? (
+                  <Text variant="body" color="contentSecondary">
+                    {EMAIL_CHANGE_COPY.current(maskEmail(user.email))}
+                  </Text>
+                ) : null}
+              </Stack>
+              <TextField
+                label={EMAIL_CHANGE_COPY.field}
+                placeholder={EMAIL_CHANGE_COPY.field}
+                value={address}
+                onChangeText={setAddress}
+                keyboardType="email-address"
+                autoCapitalize="none"
+                autoCorrect={false}
+                autoComplete="email"
+                textContentType="emailAddress"
+                autoFocus
+                error={state.problem ? EMAIL_CHANGE_PROBLEM_MESSAGE[state.problem] : undefined}
+                testID="email-change-address"
+              />
+            </Stack>
+          </Inset>
+        </ProfileScroll>
+      </DockedBody>
+    </Screen>
   );
 }
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    paddingHorizontal: space.insetMd,
-  },
-  content: {
-    gap: space.gapLg,
-    paddingBottom: space.insetLg,
-  },
-  fieldBlock: {
-    paddingHorizontal: space.insetMd,
-    paddingVertical: space.insetSm,
-  },
-});

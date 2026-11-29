@@ -145,9 +145,10 @@ function ProfileHome() {
               ) : (
                 <ListRow
                   key={row.key}
-                  variant="status"
+                  variant="value"
                   title={row.label}
-                  status={row.value}
+                  value={row.value}
+                  onPress={() => router.push("/(tabs)/profile/plus")}
                   testID="profile-plus"
                 />
               ),

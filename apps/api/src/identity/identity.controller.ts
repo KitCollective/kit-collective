@@ -177,6 +177,19 @@ export class IdentityController {
     return this.identityService.revokeAllSessions(user.sub);
   }
 
+  @Get("identity/blocks")
+  @UseGuards(JwtAuthGuard)
+  listBlockedCollectors(@CurrentUser() user: JwtPayload) {
+    return this.identityService.listBlockedCollectors(user.sub);
+  }
+
+  @Delete("identity/blocks/:collectorId")
+  @HttpCode(204)
+  @UseGuards(JwtAuthGuard)
+  unblockCollector(@CurrentUser() user: JwtPayload, @Param("collectorId") collectorId: string) {
+    return this.identityService.unblockCollector(user.sub, collectorId);
+  }
+
   @Post("identity/logout")
   @HttpCode(204)
   @UseGuards(JwtAuthGuard)

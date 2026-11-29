@@ -52,7 +52,7 @@ describe("Indstillinger keeps Cookies reachable (KIT-520)", () => {
   // Home lost its Cookie row, so this is the one way to withdraw consent in the app.
   it("opens Cookie-indstillinger from a Cookies row", () => {
     const settings = readFileSync(join(profileDir, "indstillinger.tsx"), "utf8");
-    expect(settings).toContain('title="Cookies"');
+    expect(settings).toContain("title={SETTINGS_COPY.cookies}");
     expect(settings).toContain('router.push("/(tabs)/profile/cookie-indstillinger")');
   });
 });

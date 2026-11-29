@@ -9,11 +9,14 @@ export function ChoiceRow({
   selected,
   onPress,
   testID,
+  inset = true,
 }: {
   title: string;
   selected: boolean;
   onPress: () => void;
   testID?: string;
+  /** False inside a sheet, which has its own side padding. */
+  inset?: boolean;
 }) {
   const style = profileStyle(useKitTheme());
 
@@ -24,7 +27,7 @@ export function ChoiceRow({
       accessibilityLabel={title}
       accessibilityState={{ selected }}
       onPress={onPress}
-      style={style.choice}
+      style={[style.choice, !inset && style.flush]}
     >
       <View style={style.choiceLabel}>
         <Text variant={selected ? "label" : "body"}>{title}</Text>
