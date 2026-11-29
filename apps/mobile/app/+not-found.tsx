@@ -9,7 +9,7 @@ import { LoadingScreen } from "@/first-session/splash-loading";
  */
 export default function NotFound() {
   const pathname = usePathname();
-  const { user, isLoading } = useAuth();
+  const { user, isLoading, restoreFailed } = useAuth();
 
   if (isLoading) {
     return <LoadingScreen />;
@@ -19,7 +19,8 @@ export default function NotFound() {
     return <Redirect href="/(tabs)/collection" />;
   }
 
-  if (isLegacyAuthPath(pathname)) {
+  // An unconfirmed session goes to the index's retry screen, not to the sign-in sheet.
+  if (!restoreFailed && isLegacyAuthPath(pathname)) {
     return (
       <Redirect
         href={{ pathname: "/(first-session)", params: { door: LEGACY_DOOR_PARAM_VALUE } }}

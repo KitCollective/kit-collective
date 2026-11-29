@@ -100,7 +100,9 @@ export async function fetchCurrentUser(accessToken: string): Promise<IdentityMe>
   });
 
   if (!response.ok) {
-    throw new Error("Session udløbet");
+    throw identityAuthErrorFromResponse(response, {
+      fallbackMessage: "Session udløbet",
+    });
   }
 
   return identityMeSchema.parse(await response.json());
