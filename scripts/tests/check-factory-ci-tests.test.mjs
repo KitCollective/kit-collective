@@ -3,172 +3,89 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import {
   CI_WORKFLOW_PATH,
+  GATED_JOBS,
   missingFactoryCiCoverage,
   PACKAGE_JSON_PATH,
-  PLUGIN_TEST_NEEDLES,
+  STATIC_RUN_NEEDLES,
 } from "../check-factory-ci-tests.mjs";
+import { discover } from "../run-ratchets.mjs";
 
-function currentFiles() {
-  return {
-    workflowSource: readFileSync(CI_WORKFLOW_PATH, "utf8"),
-    packageSource: readFileSync(PACKAGE_JSON_PATH, "utf8"),
-  };
-}
-
-test("required GitHub test job runs land-policy and migration-prefix tests", () => {
-  assert.deepEqual(missingFactoryCiCoverage(currentFiles()), []);
+const files = () => ({
+  workflowSource: readFileSync(CI_WORKFLOW_PATH, "utf8"),
+  packageSource: readFileSync(PACKAGE_JSON_PATH, "utf8"),
 });
 
-test("coverage fails when the test job omits migration-prefix", () => {
-  const files = currentFiles();
-  const mutated = {
-    ...files,
-    workflowSource: files.workflowSource.replaceAll("migration-prefix", "omitted-prefix"),
-    packageSource: files.packageSource.replaceAll("migration-prefix", "omitted-prefix"),
-  };
-  const missing = missingFactoryCiCoverage(mutated);
-  assert.ok(missing.some((item) => item.includes("migration-prefix")));
-});
-
-test("coverage fails when the test job omits land-policy", () => {
-  const files = currentFiles();
-  const mutated = {
-    ...files,
-    workflowSource: files.workflowSource.replaceAll("land-policy", "omitted-land"),
-    packageSource: files.packageSource.replaceAll("land-policy", "omitted-land"),
-  };
-  const missing = missingFactoryCiCoverage(mutated);
-  assert.ok(missing.some((item) => item.includes("land-policy")));
-});
-
-test("coverage fails when land-policy is omitted from the script body while the step title still names it", () => {
-  const files = currentFiles();
-  const mutated = {
-    ...files,
-    packageSource: files.packageSource.replace(
-      "scripts/tests/land-policy.test.mjs",
-      "scripts/tests/omitted-land.test.mjs",
-    ),
-  };
-  assert.match(mutated.workflowSource, /land-policy/);
-  const missing = missingFactoryCiCoverage(mutated);
-  assert.ok(missing.some((item) => item.includes("land-policy")));
-});
-
-test("coverage fails when a mobile check-script leaves the test job", () => {
-  const files = currentFiles();
-  const mutated = {
-    ...files,
-    workflowSource: files.workflowSource.replaceAll(
-      "check:mobile-tab-bar",
-      "check:omitted-tab-bar",
-    ),
-  };
-  const missing = missingFactoryCiCoverage(mutated);
-  assert.ok(missing.some((item) => item.includes("check:mobile-tab-bar")));
-});
-
-test("coverage fails when factory tests are continue-on-error", () => {
-  const files = currentFiles();
-  const mutatedWorkflow = files.workflowSource.replace(
-    "run: pnpm test:factory-scripts",
-    "continue-on-error: true\n        run: pnpm test:factory-scripts",
-  );
-  const missing = missingFactoryCiCoverage({
-    workflowSource: mutatedWorkflow,
-    packageSource: files.packageSource,
+const mutate = (from, to) => {
+  const current = files();
+  assert.ok(current.workflowSource.includes(from), `${from} is in ${CI_WORKFLOW_PATH}`);
+  return missingFactoryCiCoverage({
+    ...current,
+    workflowSource: current.workflowSource.replace(from, to),
   });
-  assert.ok(missing.some((item) => item.includes("continue-on-error")));
+};
+
+test("the repo's CI covers the ratchets and the factory tests", () => {
+  assert.deepEqual(missingFactoryCiCoverage(files()), []);
 });
 
-test("coverage fails when the test job omits the Optio plugin typecheck and tests", () => {
-  const files = currentFiles();
-  assert.ok(files.workflowSource.includes("run: pnpm test:optio"));
-  const mutated = {
-    ...files,
-    workflowSource: files.workflowSource.replace("run: pnpm test:optio", "run: pnpm omitted:optio"),
-  };
-  const missing = missingFactoryCiCoverage(mutated);
-  for (const needle of PLUGIN_TEST_NEEDLES) {
-    assert.ok(missing.includes(`plugin check ${needle}`), `missing: ${missing.join(", ")}`);
+test("the runner finds the ratchets and their tests by name", () => {
+  const { checks, ratchetTests, factoryTests } = discover(process.cwd());
+  assert.ok(checks.includes("scripts/check-import-boundaries.mjs"));
+  assert.ok(checks.includes("scripts/check-factory-ci-tests.mjs"));
+  assert.ok(ratchetTests.includes("scripts/tests/check-mobile-tab-bar.test.mjs"));
+  assert.ok(ratchetTests.includes(".cursor/hooks/tests/block-pr-lane.test.mjs"));
+  assert.ok(factoryTests.includes("scripts/tests/land-policy.test.mjs"));
+  assert.ok(factoryTests.includes("scripts/tests/select-checks.test.mjs"));
+});
+
+test("coverage fails when the gate stops waiting for a job", () => {
+  for (const job of GATED_JOBS) {
+    const needs = `needs: [${GATED_JOBS.join(", ")}]`;
+    const without = `needs: [${GATED_JOBS.filter((name) => name !== job).join(", ")}]`;
+    assert.ok(mutate(needs, without).includes(`jobs.test needs ${job}`));
   }
 });
 
-test("coverage fails when the Optio script stops running the plugin tests", () => {
-  const files = currentFiles();
-  const mutated = {
-    ...files,
-    packageSource: files.packageSource.replace(" && pnpm --filter @kit/bb-plugin-optio test", ""),
-  };
-  assert.match(mutated.workflowSource, /run: pnpm test:optio/);
-  const missing = missingFactoryCiCoverage(mutated);
+test("coverage fails when the factory tests, the contract or Optio leave the static job", () => {
   assert.ok(
-    missing.includes("plugin check --filter @kit/bb-plugin-optio test"),
-    `missing: ${missing.join(", ")}`,
+    mutate("run-ratchets.mjs --factory", "run-ratchets.mjs").includes(
+      `static runs ${STATIC_RUN_NEEDLES[0]}`,
+    ),
+  );
+  assert.ok(
+    mutate("run: node scripts/tests/check-signal-up-create-contract.mjs", "run: true").includes(
+      `static runs ${STATIC_RUN_NEEDLES[1]}`,
+    ),
+  );
+  assert.ok(
+    mutate("run: pnpm test:optio", "run: pnpm omitted:optio").includes(
+      `static runs ${STATIC_RUN_NEEDLES[2]}`,
+    ),
   );
 });
 
-test("coverage fails when the Optio plugin tests are continue-on-error", () => {
-  const files = currentFiles();
-  const mutatedWorkflow = files.workflowSource.replace(
+test("coverage fails when a required step may fail quietly", () => {
+  const missing = mutate(
     "run: pnpm test:optio",
     "continue-on-error: true\n        run: pnpm test:optio",
   );
-  const missing = missingFactoryCiCoverage({
-    workflowSource: mutatedWorkflow,
-    packageSource: files.packageSource,
-  });
-  for (const needle of PLUGIN_TEST_NEEDLES) {
-    assert.ok(
-      missing.includes(`continue-on-error: true on ${needle}`),
-      `missing: ${missing.join(", ")}`,
-    );
-  }
+  assert.ok(missing.includes(`continue-on-error: true on ${STATIC_RUN_NEEDLES[2]}`));
 });
 
-test("coverage fails when pull_request does not include the integration lane", () => {
-  const files = currentFiles();
-  const mutated = {
-    ...files,
-    workflowSource: files.workflowSource.replace(
+test("coverage fails when a trigger is dropped", () => {
+  assert.ok(
+    mutate(
       "pull_request:\n    branches: [development, staging, production]",
       "pull_request:\n    branches: [staging, production]",
-    ),
-  };
-  const missing = missingFactoryCiCoverage(mutated);
-  assert.ok(missing.some((item) => item.includes("pull_request into development")));
+    ).includes("pull_request into development"),
+  );
+  assert.ok(mutate("  merge_group:\n", "").includes("merge_group trigger"));
 });
 
-test("coverage fails when the test gate stops waiting for a job", () => {
-  const files = currentFiles();
-  const mutated = {
-    ...files,
-    workflowSource: files.workflowSource.replace(
-      "needs: [changes, static, apps, api]",
-      "needs: [changes, static, api]",
+test("coverage fails when the merge queue would run only a selection", () => {
+  assert.ok(
+    mutate("select-checks.mjs --all", "select-checks.mjs --base HEAD").includes(
+      "select runs everything outside a pull request",
     ),
-  };
-  const missing = missingFactoryCiCoverage(mutated);
-  assert.ok(missing.some((item) => item.includes("jobs.test needs apps")));
+  );
 });
-
-for (const [file, needle] of [
-  ["scenarios", "scenarios.test"],
-  ["holdout-guard", "holdout-guard"],
-  ["milestone-scenarios-workflow", "milestone-scenarios-workflow"],
-]) {
-  test(`coverage fails when the test job omits ${file}.test.mjs`, () => {
-    const files = currentFiles();
-    const path = `scripts/tests/${file}.test.mjs`;
-    assert.ok(files.workflowSource.includes(path), `${path} is in ${CI_WORKFLOW_PATH}`);
-    const mutated = {
-      ...files,
-      workflowSource: files.workflowSource.replaceAll(path, "scripts/tests/omitted.test.mjs"),
-    };
-    const missing = missingFactoryCiCoverage(mutated);
-    assert.ok(
-      missing.some((item) => item === `${needle} via node --test`),
-      `missing: ${missing.join(", ")}`,
-    );
-  });
-}

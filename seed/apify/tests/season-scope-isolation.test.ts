@@ -125,7 +125,7 @@ describe("isPairInSeedScope", () => {
   });
 });
 
-describe.sequential("runSeed season-scope isolation", () => {
+describe("runSeed season-scope isolation", () => {
   it("does not mutate another season when re-running a scoped competition seed (skip path)", async () => {
     await prepareDatabase();
     const inner = createFixtureFetchAdapter(fixturePath);

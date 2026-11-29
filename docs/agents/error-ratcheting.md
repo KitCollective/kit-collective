@@ -250,9 +250,13 @@ Archived with the Pi harness to `KitCollective/kit-pi-harness` (commit `cb548428
 
 `scripts/check-implement-adw-production-gh.mjs` (CI via `node` in `.github/workflows/ci.yml`) fails when that coverage is deleted. `scripts/tests/check-implement-adw-production-gh.test.mjs` mutation-tests the ratchet. Prevents repeating KIT-54 checker fail #2 (job-seam fakes skipped production push/wait) and fail #3 (empty rollup / exit 8 fail-open; pnpm spawned on harness-only diffs), and KIT-150 (PR create without `--body` in non-interactive `gh`). Tighten only.
 
+### Change selection (factory.config.json `checks`)
+
+`scripts/select-checks.mjs` (CI) and `scripts/verify.mjs --changed` (local) read the same `checks` table. A changed global path, or a file that no suite and no `ignoredPaths` glob names, selects everything. `scripts/tests/select-checks.test.mjs` fails when a tracked file is named by nothing, or a package suite does not name a workspace package it depends on. A test that reads a file outside its package adds that path to its suite. The merge queue and the `staging` and `production` lanes run everything.
+
 ### Factory CI test-job ratchet (KIT-75)
 
-`scripts/check-factory-ci-tests.mjs` (CI via `pnpm check:factory-ci-tests` in `.github/workflows/ci.yml`) fails when the required GitHub `test` gate (which needs the parallel `static`, `apps` and `api` jobs; dropping one from `needs` also fails) omits harness node tests or webhook-router / land-policy factory-script tests, or when existing mobile check-scripts leave that job. Needles are asserted on expanded `run:` / script bodies only — a step title that names `land-policy` does not satisfy coverage if the script body dropped it. `scripts/tests/check-factory-ci-tests.test.mjs` mutation-tests the ratchet. Prevents repeating the KIT-75 checker fail (colocating the check-script under `.github/workflows/` and matching factory needles from the step name). Tighten only.
+`scripts/check-factory-ci-tests.mjs` (found and run by `scripts/run-ratchets.mjs` in `.github/workflows/ci.yml`) fails when the required GitHub `test` gate stops waiting for one of `select`, `static`, `apps`, `api` or `image`, when the `static` job stops running the ratchet runner with the factory tests, the signup create contract or the Optio plugin checks (or lets one fail quietly), or when the merge queue would run only a selection. The runner finds every `scripts/check-*.mjs` and every script and hook test by name, so none has to be listed. `scripts/tests/check-factory-ci-tests.test.mjs` mutation-tests the ratchet. Needles are asserted on expanded `run:` / script bodies only. Tighten only.
 
 ### Checker pass workpad ratchet (KIT-106)
 
@@ -389,7 +393,7 @@ Loosened (KIT-367): the classifier also calls a fix `light` when its only code c
 
 Tightened (KIT-373): the classifier pairs removed and added lines within one `git diff -U0` hunk only, and a code line whose text is on both the removed and the added side is a move, so the fix is `full`. A move combined with a test-title change is `full` too; a title-only rename and a docs-only change stay `light`. Why: moving `test("a", () => {` above `setup();` used to classify `light` by position pairing (found by the KIT-367 review, PR #359).
 
-`scripts/wait-for-checks.mjs` (tests in `scripts/tests/pr-checks.test.mjs`) is the sanctioned wait for required checks. `.cursor/hooks/block-pi-ci-sleep.sh` still denies the watch flag, sleeps and loops; its message names the script. `scripts/check-factory-ci-tests.mjs` requires the five test files on the CI `test` job.
+`scripts/wait-for-checks.mjs` (tests in `scripts/tests/pr-checks.test.mjs`) is the sanctioned wait for required checks. `.cursor/hooks/block-pi-ci-sleep.sh` still denies the watch flag, sleeps and loops; its message names the script. `scripts/run-ratchets.mjs --factory` runs its test files with every other script test.
 
 ### English code identifiers (Pi implement / helper / checker)
 
