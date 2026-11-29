@@ -2,7 +2,6 @@ import { Ionicons } from "@expo/vector-icons";
 import type { CollectionJersey } from "@kit/api-contract";
 import type { RefObject } from "react";
 import {
-  ActivityIndicator,
   Image,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
@@ -14,7 +13,6 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { resolvePhotoUrl } from "@/api/collection";
 import { jerseyPhotoCountLabel } from "@/jersey-detail/jersey-detail-view-model";
 import { useTypography } from "@/theme/brand-fonts";
 import { radius, space } from "@/theme/tokens";
@@ -24,9 +22,6 @@ type Photos = CollectionJersey["photos"];
 
 const PHOTO_ASPECT = 5 / 4;
 const CHROME_BUTTON = 44;
-export const THUMB_WIDTH = 48;
-export const THUMB_HEIGHT = 60;
-const CURRENT_OUTLINE = 2;
 const COUNT_PILL_PADDING_VERTICAL = 4;
 
 type RoundButtonProps = {
@@ -54,6 +49,8 @@ function RoundButton({ name, icon, onPress, testID }: RoundButtonProps) {
     </Pressable>
   );
 }
+
+/** The foreign jersey's photo pager. The own jersey page has its own (jersey-page.tsx). */
 
 /** Favorit on a foreign jersey: the round button between Back and More. */
 export type JerseyPhotoFavorite = {
@@ -166,93 +163,6 @@ export function JerseyPhotoPager({
   );
 }
 
-type JerseyThumbStripProps = {
-  photos: Photos;
-  accessToken: string | null;
-  index: number;
-  onSelect: (index: number) => void;
-  /** False at the photo cap: the strip then ends without the add-photo tile. */
-  canAddPhoto: boolean;
-  /** True while a picked photo uploads: the tile shows a spinner and takes no taps. */
-  addingPhoto: boolean;
-  onAddPhoto: () => void;
-};
-
-/** 48 x 60 thumbs, the current one outlined in fill.primary, ending in an add-photo tile. */
-export function JerseyThumbStrip({
-  photos,
-  accessToken,
-  index,
-  onSelect,
-  canAddPhoto,
-  addingPhoto,
-  onAddPhoto,
-}: JerseyThumbStripProps) {
-  const theme = useTheme();
-
-  return (
-    <ScrollView
-      horizontal
-      showsHorizontalScrollIndicator={false}
-      contentContainerStyle={styles.strip}
-    >
-      {photos.map((photo, photoIndex) => {
-        const current = photoIndex === index;
-        return (
-          <Pressable
-            key={photo.id}
-            accessibilityRole="button"
-            accessibilityLabel={`Foto ${photoIndex + 1} af ${photos.length}`}
-            accessibilityState={{ selected: current }}
-            onPress={() => onSelect(photoIndex)}
-            hitSlop={space.gapSm}
-            style={[
-              styles.thumb,
-              {
-                borderColor: current ? theme.fillPrimary : "transparent",
-                backgroundColor: theme.fillSecondary,
-              },
-            ]}
-          >
-            <Image
-              source={{
-                uri: resolvePhotoUrl(photo.photoUrl, "grid"),
-                headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : undefined,
-              }}
-              style={styles.thumbImage}
-              resizeMode="cover"
-              accessibilityElementsHidden
-            />
-          </Pressable>
-        );
-      })}
-      {canAddPhoto ? (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Tilføj foto"
-          accessibilityState={{ busy: addingPhoto, disabled: addingPhoto }}
-          disabled={addingPhoto}
-          onPress={onAddPhoto}
-          hitSlop={space.gapSm}
-          testID="jersey-detail-add-photo"
-          style={[styles.thumb, styles.addTile, { backgroundColor: theme.fillSecondary }]}
-        >
-          {addingPhoto ? (
-            <ActivityIndicator color={theme.contentPrimary} />
-          ) : (
-            <Ionicons
-              name="add"
-              size={24}
-              color={theme.contentPrimary}
-              accessibilityElementsHidden
-            />
-          )}
-        </Pressable>
-      ) : null}
-    </ScrollView>
-  );
-}
-
 const styles = StyleSheet.create({
   chrome: {
     position: "absolute",
@@ -286,26 +196,5 @@ const styles = StyleSheet.create({
     borderRadius: radius.pill,
     alignItems: "center",
     justifyContent: "center",
-  },
-  strip: {
-    gap: space.gapSm,
-    paddingHorizontal: space.insetMd,
-    paddingVertical: space.gapSm,
-  },
-  thumb: {
-    width: THUMB_WIDTH,
-    height: THUMB_HEIGHT,
-    borderRadius: radius.sm,
-    borderWidth: CURRENT_OUTLINE,
-    overflow: "hidden",
-  },
-  thumbImage: {
-    width: "100%",
-    height: "100%",
-  },
-  addTile: {
-    alignItems: "center",
-    justifyContent: "center",
-    borderWidth: 0,
   },
 });
