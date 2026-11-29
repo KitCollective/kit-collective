@@ -30,3 +30,13 @@ Decision 1 said the generated flows "are never committed to this repo". That hel
 - The hosted run downloads the artifact cross-repo with the Actions secret `SCENARIO_FLOWS_TOKEN` (Actions read on the Holdout only), keeps Maestro's console on the runner and uploads only the `kc__` screenshots and recordings.
 - Two Holdout-only tokens replace the one shared token: `SCENARIOS_GH_TOKEN` (Contents and Actions read and write), which only the scenarios CLI reads, for every Holdout call; and `SCENARIO_FLOWS_TOKEN` above. From stage 4 of `scripts/holdout-flows-wizard.sh` on, bb-harness's `GH_TOKEN` selects `kit-collective` only, so the AFK developer's `gh` gets 404 on the Holdout repo and its artifacts. `node scripts/scenarios.mjs access` proves that on a machine, at the moment it runs: exit 0 only when the `gh` login gets 404 on both and `SCENARIOS_GH_TOKEN` reads both; a 401 or 403 proves nothing and is not exit 0.
 - The stance is unchanged: provenance, not unforgeability. `SCENARIOS_GH_TOKEN` sits in the `.env` every bb thread on bb-harness can read; a command that builds the Holdout's name at runtime still gets past the guard; a branch workflow pushed with `GH_TOKEN` could use `SCENARIO_FLOWS_TOKEN`; the approver's own `gh` login on the Mac reads everything. The ordinary route is closed, and the run log shows the rest (`docs/agents/scenarios.md`).
+
+## Note, 2026-11-29: `Scenarios` is no longer required on `staging`
+
+This note supersedes decision 2 and the promotion wait it created. The other decisions stand.
+
+- Nicklas removed `Scenarios` from the required checks of ruleset `lane-staging` (21607989). It now requires `test`, as `lane-development` does.
+- Reason: no software factory is in use, and only the Milestone scenarios workflow sets `Scenarios`, so a promotion PR would have waited for a status nobody posts.
+- The same day `lane-production` (21607991) gained `test` as a required check; before that it required none.
+- The Holdout, the scenarios CLI and the workflow are unchanged. A `Scenarios` status they post is now information for the person who merges, not a gate.
+- Requiring it again is a ruleset edit by a person, recorded here with a new note.
