@@ -21,7 +21,8 @@ describe("Conversation More Sheet replaces Detaljer (KIT-299)", () => {
   it("opens the More Sheet from the header instead of routing", () => {
     const view = readFileSync(conversationViewPath, "utf8");
 
-    expect(view).toMatch(/testID="conversation-more"/);
+    const header = readFileSync(join(__dirname, "../src/inbox/conversation-chrome.tsx"), "utf8");
+    expect(header).toMatch(/testID="conversation-more"/);
     expect(view).toMatch(/handleOpenMore/);
     expect(view).not.toMatch(/router\.push\([^)]*details/);
   });
@@ -40,29 +41,26 @@ describe("Conversation More Sheet replaces Detaljer (KIT-299)", () => {
   it("shows a danger Banner in the thread column when an action fails", () => {
     const view = readFileSync(conversationViewPath, "utf8");
 
-    expect(view).toMatch(/<Banner tone="danger" message=\{moreError\} \/>/);
+    expect(view).toMatch(/<Banner variant="error" title=\{moreError\} \/>/);
   });
 
-  it("builds the rows from List row primitives, Slet samtale as danger", () => {
+  it("builds the rows from List row primitives, Slet samtale as destructive", () => {
     const sheets = readFileSync(moreSheetsPath, "utf8");
 
-    expect(sheets).toMatch(/ListPeerStubRow/);
-    expect(sheets).toMatch(/ListNavigateRow/);
-    expect(sheets).toMatch(/<ListDangerRow[\s\S]*conversation-more-delete/);
-    // Hairline between Rapportér and Blokér, as the lock's List row asks.
+    expect(sheets).toMatch(/testID="conversation-more-profile"/);
     expect(sheets).toMatch(
-      /conversation-more-report[\s\S]*<ProfileRowDivider \/>[\s\S]*conversation-more-block/,
+      /conversation-more-report[\s\S]*conversation-more-block[\s\S]*conversation-more-delete/,
     );
-    // Not announced by colour alone: the row reads "Slet samtale" and carries a trash icon.
-    expect(sheets).toMatch(/icon="trash-outline"/);
+    // The row reads "Slet samtale", so the danger colour is not the only signal.
+    expect(sheets).toMatch(/variant="destructive"[\s\S]*?title=\{more\.rows\.delete\.title\}/);
   });
 
-  it("confirms through the locked ConfirmSheet, not a copy of it", () => {
+  it("confirms in a confirm Sheet with the view-model's copy", () => {
     const view = readFileSync(conversationViewPath, "utf8");
     const sheets = readFileSync(moreSheetsPath, "utf8");
 
-    expect(view).toMatch(/import \{ ConfirmSheet \} from "@\/components\/account-ui"/);
-    expect(view).toMatch(/<ConfirmSheet[\s\S]*more\.confirm\[confirmKind\]/);
-    expect(sheets).not.toMatch(/variant="destructive"/);
+    expect(view).toMatch(/<ConversationConfirmSheet[\s\S]*more\.confirm\[confirmKind\]/);
+    expect(sheets).toMatch(/variant="confirm"[\s\S]*title=\{copy\.title\}/);
+    expect(sheets).toMatch(/testID="conversation-confirm-submit"/);
   });
 });

@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 const inboxIndexPath = join(__dirname, "../app/(tabs)/inbox/index.tsx");
 const tabLayoutPath = join(__dirname, "../app/(tabs)/_layout.tsx");
 const conversationViewPath = join(__dirname, "../src/components/conversation-view.tsx");
-const messageComposerPath = join(__dirname, "../src/components/message-composer.tsx");
+const messageComposerPath = join(__dirname, "../src/inbox/message-composer.tsx");
 
 describe("inbox conversation chrome (KIT-118)", () => {
   it("does not auto-select the first conversation on wide load", () => {
@@ -54,7 +54,7 @@ describe("inbox conversation chrome (KIT-118)", () => {
   it("applies composer focus border tokens from the design lock", () => {
     const composerSource = readFileSync(messageComposerPath, "utf8");
 
-    expect(composerSource).toMatch(/composerFieldBorder/);
+    expect(composerSource).toMatch(/messageComposerStyle\(theme, \{ focused/);
     expect(composerSource).toMatch(/onFocus=\{\(\) => setFocused\(true\)\}/);
     expect(composerSource).toMatch(/onBlur=\{\(\) => setFocused\(false\)\}/);
   });
