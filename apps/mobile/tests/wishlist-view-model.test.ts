@@ -37,7 +37,12 @@ function match(jerseyId: string, ownerHandle: string, seen: boolean) {
 
 describe("buildWishlistViewModel", () => {
   it("is the empty page when there are no wishes", () => {
-    expect(buildWishlistViewModel([])).toEqual({ page: "empty", rows: [] });
+    expect(buildWishlistViewModel([])).toEqual({
+      page: "empty",
+      rows: [],
+      lapsedCard: null,
+      canAdd: true,
+    });
   });
 
   it("shows club and season, then type and size", () => {
@@ -166,5 +171,45 @@ describe("buildWishlistViewModel", () => {
     const model = buildWishlistViewModel([clubWish, { ...clubWish, id: UUID_C }]);
     expect(model.page).toBe("list");
     expect(model.rows.map((row) => row.id)).toEqual([UUID, UUID_C]);
+  });
+});
+
+describe("buildWishlistViewModel for a lapsed Collector", () => {
+  const matched = {
+    ...clubWish,
+    matches: [match(UUID_B, "anna", false)],
+    matchCount: 1,
+    unseenCount: 1,
+  };
+  const card = {
+    title: "Plus er udløbet",
+    body: "Du får ikke besked om nye trøjer.",
+    buttonLabel: "Fortsæt",
+  };
+
+  it("puts the Plus er udløbet card on the list and takes adding away", () => {
+    const model = buildWishlistViewModel([matched], "lapsed");
+    expect(model.lapsedCard).toEqual(card);
+    expect(model.canAdd).toBe(false);
+  });
+
+  it("keeps the card and takes adding away when there are no wishes", () => {
+    const model = buildWishlistViewModel([], "lapsed");
+    expect(model.page).toBe("empty");
+    expect(model.lapsedCard).toEqual(card);
+    expect(model.canAdd).toBe(false);
+  });
+
+  it("keeps each wish without its Matches, so only Slet is left on the row", () => {
+    const [row] = buildWishlistViewModel([matched], "lapsed").rows;
+    expect(row).toEqual({
+      id: UUID,
+      title: "F.C. København · 2023/24",
+      facetLine: "Hjemme · M",
+      badge: { kind: "none" },
+      emptyLabel: null,
+      thumbs: [],
+      accessibilityLabel: "F.C. København · 2023/24, Hjemme · M",
+    });
   });
 });

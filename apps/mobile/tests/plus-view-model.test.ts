@@ -80,7 +80,7 @@ describe("resolveWishlistPage", () => {
     expect(resolveWishlistPage("none-trial-available")).toBe("sell");
     expect(resolveWishlistPage("none-trial-used")).toBe("sell");
     expect(resolveWishlistPage("live")).toBe("list");
-    expect(resolveWishlistPage("lapsed")).toBe("list");
+    expect(resolveWishlistPage("lapsed")).toBe("lapsed");
   });
 });
 
