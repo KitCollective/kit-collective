@@ -11,7 +11,7 @@ Move the Samling header, grid, loading, empty and error states to the new primit
 - [x] The header shows "Samling" with the number of jerseys raised beside it and the capture action.
 - [x] The grid is two columns of `JerseyTile` with crest, club, season and player.
 - [x] A private jersey shows the lock; a jersey with unanswered bids shows the pill instead.
-- [ ] Loading shows skeletons in the shape of tiles; empty shows the rail and one way to start; an error can be retried.
+- [x] Loading shows skeletons in the shape of tiles; empty shows the rail and one way to start; an error can be retried.
 - [x] The screen has no style sheet of its own.
 - [x] The tab bar stays `NativeTabs`; only its tint changes. No floating pill.
 - [x] Light and dark both read well, checked on a device or simulator.
@@ -19,10 +19,11 @@ Move the Samling header, grid, loading, empty and error states to the new primit
 
 ## State 2026-11-29
 
-Built, committed locally, not landed. `regression/collection.yaml` passed on the iOS 27 simulator against a local API.
+Built, in PR #523, not landed. All nine regression flows passed on the iOS 27 simulator against a local API (the four add-jersey flows need the simulator in English for the picker's `Done`).
 
 - **Followed the boards over this ticket**: the empty rail has two ways to start (camera, photos) and no add button in the header; seasons print short (`23/24`).
 - **Outside the write-scope**: `Crest` and `JerseyTile` send the access token with the mark; `EmptyState` rail had no width (fixed); the old empty diagram is deleted; `check-mobile-tab-bar.mjs` reads the new header prop.
-- **Not seen on screen**: loading skeletons, the error state, a real crest mark and a player line (the test data has neither). Only the collection flow was run.
+- **Seen with a test-only middleman in front of the local API**: loading skeletons, the error state and its retry, a crest mark fetched with the access token, player lines and a long club name (cut with an ellipsis). The mark image was a drawn stand-in, not a real mark.
+- **Not tried**: haptics, motion, Android, a physical device.
 - **Open**: sorted by club, the club name shows in the heading and again on each tile. Needs a design decision.
 - The old `components/jersey-tile.tsx` keeps its Samling-only `caption` and `badge` props, now unused; remove with the old tile.
