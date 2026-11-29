@@ -16,5 +16,13 @@ export function screenHeaderStyle(theme: Theme) {
       flexShrink: 1,
       gap: theme.space.xs,
     },
+    drill: {
+      flexDirection: "row" as const,
+      alignItems: "center" as const,
+      paddingHorizontal: theme.space.xs,
+      paddingBottom: theme.space.sm,
+      gap: theme.space.xs,
+    },
+    drillTitle: { flex: 1 },
   };
 }

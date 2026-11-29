@@ -97,7 +97,7 @@ IBM Plex Mono is retired on mobile. Saira may set words (titles, player names), 
 
 #### Trøjerummet space, size, radius, elevation
 - `space`: 2, 4, 8, 12, 16, 24, 32, 48.
-- `size`: hit target 44; button 52; row 56 (setting row with two lines 72); tile 4:5; crest 16/20/28/40/52; avatar 32/48/64; clothes rail 3.
+- `size`: hit target 44; button 52; row 56 (setting row with two lines 72); tile 4:5; crest 16/20/28/40/52; avatar 32/48/64; clothes rail 3 (also the underline of a tab or an amount); switch 52×32 with a 28 thumb; sheet grabber 36×5.
 - `radius`: `xs` 4, `sm` 8, `md` 12, `lg` 14 (buttons, tiles, fields), `xl` 24 (sheet top), `pill` 999.
 - `elevation`: `none`; `selected` (segment thumb); `overlay` (sheet); `float` (tab bar). No other shadows.
 

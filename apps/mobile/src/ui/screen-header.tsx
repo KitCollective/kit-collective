@@ -13,7 +13,7 @@ export type ScreenHeaderProps = {
   action?: Pick<IconButtonProps, "icon" | "label" | "onPress" | "testID">;
 };
 
-/** The header of a tab place. The drill variant arrives with the first drill screen. */
+/** The header of a tab place. */
 export function ScreenHeader({ title, count, accessibilityLabel, action }: ScreenHeaderProps) {
   const theme = useKitTheme();
   const style = screenHeaderStyle(theme);
@@ -34,6 +34,33 @@ export function ScreenHeader({ title, count, accessibilityLabel, action }: Scree
         )}
       </View>
       {action ? <IconButton variant="filled" {...action} /> : null}
+    </View>
+  );
+}
+
+export type DrillHeaderProps = {
+  title: string;
+  onBack: () => void;
+  /** Spoken name of the back button, from the locale. */
+  backLabel: string;
+  action?: Pick<IconButtonProps, "icon" | "label" | "onPress" | "testID">;
+  testID?: string;
+};
+
+/** The header of a screen drilled into: back, title, and at most one action. */
+export function DrillHeader({ title, onBack, backLabel, action, testID }: DrillHeaderProps) {
+  const theme = useKitTheme();
+  const style = screenHeaderStyle(theme);
+
+  return (
+    <View testID={testID} style={style.drill}>
+      <IconButton icon="chevron-back" label={backLabel} onPress={onBack} />
+      <View style={style.drillTitle}>
+        <Text variant="heading" accessibilityRole="header" numberOfLines={1}>
+          {title}
+        </Text>
+      </View>
+      {action ? <IconButton {...action} /> : null}
     </View>
   );
 }
