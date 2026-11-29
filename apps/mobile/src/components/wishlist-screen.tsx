@@ -35,7 +35,6 @@ import {
 } from "@/wishlist/wishlist-view-model";
 import {
   resolveWishlistEmptyActionLabel,
-  resolveWishlistEmptyBody,
   resolveWishlistEmptyTitle,
   resolveWishlistSheetTitle,
   wishFormHref,
@@ -220,7 +219,6 @@ export function WishlistScreen() {
               {lapsedNotice}
               <EmptyState
                 title={resolveWishlistEmptyTitle()}
-                body={canAdd ? resolveWishlistEmptyBody() : undefined}
                 action={
                   canAdd ? (
                     <Button

@@ -10,7 +10,6 @@ const wishlistServicePath = join(repoRoot, "apps/api/src/wishlist/wishlist.servi
 const domainWishlistPath = join(repoRoot, "packages/domain/src/wishlist.ts");
 
 const REQUIRED_LOGIC_EXPORTS = [
-  "resolveWishlistEmptyBody",
   "resolveWishlistEmptyTitle",
   "resolveWishlistSheetTitle",
   "canSaveWishlistEntry",
@@ -21,7 +20,6 @@ const REQUIRED_LOGIC_EXPORTS = [
 ];
 
 const REQUIRED_TEST_MARKERS = [
-  "resolveWishlistEmptyBody",
   "resolveWishlistSheetTitle",
   "canSaveWishlistEntry",
   "hasWishlistCriterion",
@@ -67,14 +65,9 @@ export function checkMobileWishlistUiEvidence(overrides: WishlistUiEvidenceOverr
     violations.push(`${wishlistSheetPath}: must import shared logic from wishlist-sheet-logic`);
   }
 
-  if (sheetSource.includes('body=""') || sheetSource.includes("body={''}")) {
-    violations.push(
-      `${wishlistSheetPath}: EmptyState body must use resolveWishlistEmptyBody(), not an empty string`,
-    );
-  }
-
-  if (!sheetSource.includes("resolveWishlistEmptyBody()")) {
-    violations.push(`${wishlistSheetPath}: EmptyState must call resolveWishlistEmptyBody()`);
+  // The lock's empty state is a title and a button (docs/design-system.md → Ønsker).
+  if (/\bbody=/.test(sheetSource)) {
+    violations.push(`${wishlistSheetPath}: EmptyState on Ønsker takes no body line`);
   }
 
   if (!formSource.includes("wishlist-sheet-logic")) {
@@ -116,16 +109,6 @@ export function checkMobileWishlistUiEvidence(overrides: WishlistUiEvidenceOverr
       if (!logicSource.includes(`export function ${exportName}`)) {
         violations.push(`${wishlistLogicPath}: missing export ${exportName}`);
       }
-    }
-
-    const bodyMatch = logicSource.match(
-      /export function resolveWishlistEmptyBody\(\)[^{]*\{[^}]*return\s+"([^"]*)"/,
-    );
-    const bodyText = bodyMatch?.[1]?.trim() ?? "";
-    if (bodyText.length === 0) {
-      violations.push(
-        `${wishlistLogicPath}: resolveWishlistEmptyBody must return a one-sentence Danish body`,
-      );
     }
   }
 

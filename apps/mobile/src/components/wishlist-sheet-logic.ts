@@ -210,7 +210,3 @@ export function resolveWishlistEmptyTitle(): string {
 export function resolveWishlistEmptyActionLabel(): string {
   return "Nyt ønske";
 }
-
-export function resolveWishlistEmptyBody(): string {
-  return "Tilføj en ønskerække med klub, landshold, sæson eller type.";
-}
