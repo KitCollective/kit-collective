@@ -80,9 +80,9 @@ describe("inbox conversation chrome (KIT-118)", () => {
     const inboxSource = readFileSync(inboxIndexPath, "utf8");
 
     expect(inboxSource).toMatch(/title="Ingen samtaler endnu"/);
-    expect(inboxSource).toMatch(/label="Find trøjer"[\s\S]*?variant="primary"/);
+    expect(inboxSource).toMatch(/action=\{\{\s+label: "Find trøjer"/);
     expect(inboxSource).toMatch(/router\.navigate\(PLACE_HREFS\.search\)/);
-    expect(inboxSource).toMatch(/label="Åbn for bud"[\s\S]*?variant="secondary"/);
+    expect(inboxSource).toMatch(/secondary=\{\{\s+label: "Åbn for bud"/);
     expect(inboxSource).toMatch(/router\.navigate\(PLACE_HREFS\.collection\)/);
   });
 
