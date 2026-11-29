@@ -20,3 +20,7 @@ One typed, serialisable `Theme` (colour, type, space, size, radius, elevation, m
 ## State 2026-11-28
 
 Built. Tests, typecheck, lint, format and token check pass. **Not done**: the development build on a device or simulator. It stopped with "No space left on device"; run `npx expo run:ios` once the disk has room (CocoaPods needs `LANG=en_US.UTF-8`).
+
+## State 2026-11-29
+
+Built and launched on the iOS 27 simulator after the scene life cycle fix. Light and Dark followed the system without a restart. **Not verified**: haptics (a simulator cannot play them), reduce motion on screen, the in-app appearance setting, and whether every existing screen looks as before (only the welcome screen was opened).

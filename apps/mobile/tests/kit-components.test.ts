@@ -4,7 +4,7 @@ import { buttonStyle } from "@/ui/button-style";
 import { crestInitial, crestStyle } from "@/ui/crest-style";
 import { emptyStateStyle } from "@/ui/empty-state-style";
 import { iconButtonStyle } from "@/ui/icon-button-style";
-import { jerseyPhotoStyle } from "@/ui/jersey-photo-style";
+import { jerseyPhotoImageStyle, jerseyPhotoStyle } from "@/ui/jersey-photo-style";
 import { jerseyTileBadge, jerseyTileLabel, jerseyTileStyle } from "@/ui/jersey-tile-style";
 import { pressStyle } from "@/ui/pressable-style";
 import { screenHeaderStyle } from "@/ui/screen-header-style";
@@ -77,6 +77,11 @@ describe("iconButtonStyle", () => {
 });
 
 describe("crestStyle", () => {
+  it("keeps the letter fallback at one size, as it is a mark in a fixed circle", () => {
+    const style = crestStyle(light, { size: "sm", plate: false, hasMark: false });
+    expect(style.letterScales).toBe(false);
+  });
+
   it("takes its size from the theme", () => {
     expect(crestStyle(light, { size: "lg", plate: false, hasMark: true }).box).toMatchObject({
       width: 40,
@@ -105,6 +110,10 @@ describe("crestStyle", () => {
 });
 
 describe("jerseyPhotoStyle", () => {
+  it("sizes the photo by its frame, not by the picture's own pixels", () => {
+    expect(jerseyPhotoImageStyle).toMatchObject({ width: "100%", height: "100%" });
+  });
+
   it("keeps the 4:5 shape and rounds by variant", () => {
     const radiusOf = (variant: "tile" | "hero" | "thumb" | "strip") =>
       jerseyPhotoStyle(light, { variant }).borderRadius;

@@ -23,6 +23,8 @@ export function crestStyle(
         ? { backgroundColor: theme.color.contentPrimary, borderRadius: theme.radius.sm }
         : {}),
     },
+    // The letter is a mark in a fixed circle; Dynamic Type would burst it. The name is spoken.
+    letterScales: false,
     textVariant: side >= theme.size.crest.lg ? ("headingSm" as const) : ("caption" as const),
   };
 }

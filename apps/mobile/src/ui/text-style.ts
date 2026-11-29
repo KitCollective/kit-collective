@@ -27,6 +27,8 @@ export type KitTextStyle = {
   fontWeight?: "400" | "600" | "700" | "800";
   fontSize: number;
   lineHeight: number;
+  marginTop?: number;
+  marginBottom?: number;
   color: string;
   textTransform?: "uppercase";
   textAlign?: "left" | "center" | "right";
@@ -39,6 +41,14 @@ function weightOf(fontFamily: string): "400" | "600" | "700" | "800" {
   if (fontFamily.includes("_600")) return "600";
   return "400";
 }
+
+/**
+ * Saira Extra Condensed is 1.574 em tall, and iOS cuts the top of any line shorter than its
+ * glyphs. A line this many ems high keeps accented capitals whole.
+ */
+const printLineEm = 1.39;
+/** Descender plus half a capital: from the bottom of a line to the middle of its capitals. */
+const printCapMiddleEm = 0.439 + 0.688 / 2;
 
 /** No height here on purpose: text must be free to grow with Dynamic Type. */
 export function textStyle(
@@ -54,6 +64,15 @@ export function textStyle(
 
   if (fontsEnabled) {
     style.fontFamily = role.fontFamily;
+    if (role.fontFamily.startsWith("SairaExtraCondensed")) {
+      // The extra room is taken back above and below, so layout keeps the theme's line height
+      // with the capitals in its middle.
+      const tall = Math.ceil(role.fontSize * printLineEm);
+      const below = Math.round(role.fontSize * printCapMiddleEm - role.lineHeight / 2);
+      style.lineHeight = tall;
+      style.marginTop = role.lineHeight + below - tall;
+      style.marginBottom = -below;
+    }
   } else {
     style.fontWeight = weightOf(role.fontFamily);
   }

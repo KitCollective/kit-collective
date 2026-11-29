@@ -33,9 +33,32 @@ describe("textStyle", () => {
       expect(textStyle(theme, { variant })).toMatchObject({
         fontFamily: role.fontFamily,
         fontSize: role.fontSize,
-        lineHeight: role.lineHeight,
         color: theme.color.contentPrimary,
       });
+    }
+  });
+
+  it("takes the same room in the layout as the theme's line height", () => {
+    for (const variant of variants) {
+      const { lineHeight, marginTop = 0, marginBottom = 0 } = textStyle(light, { variant });
+      expect(lineHeight + marginTop + marginBottom).toBe(light.type[variant].lineHeight);
+    }
+  });
+
+  it("gives the tall print face room above an accented capital", () => {
+    // Saira Extra Condensed 800: descender 0.439 em; the ring of Å reaches about 0.95 em.
+    for (const variant of ["screenTitle", "heroTitle", "numberXl", "season", "seasonSm"] as const) {
+      const { fontSize, lineHeight } = textStyle(light, { variant });
+      expect(lineHeight - 0.439 * fontSize).toBeGreaterThanOrEqual(0.95 * fontSize);
+    }
+  });
+
+  it("centres the print capitals in the theme's line, so they sit level with other text", () => {
+    for (const variant of ["screenTitle", "heroTitle", "numberXl", "season", "seasonSm"] as const) {
+      const { fontSize, lineHeight, marginTop = 0 } = textStyle(light, { variant });
+      // Baseline sits one descender above the bottom of the line; capitals are 0.688 em tall.
+      const capMiddle = marginTop + lineHeight - (0.439 + 0.688 / 2) * fontSize;
+      expect(Math.abs(capMiddle - light.type[variant].lineHeight / 2)).toBeLessThanOrEqual(0.5);
     }
   });
 

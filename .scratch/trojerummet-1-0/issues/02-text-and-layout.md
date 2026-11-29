@@ -17,3 +17,7 @@ Load Saira Extra Condensed 600 and 800, Archivo 800 and IBM Plex Sans 600. Build
 ## State 2026-11-28
 
 Built; tests, typecheck, lint, format and design checks pass. The new faces load through `brand-fonts-kit.ts`. **Not verified**: the faces on screen, the system fallback and Dynamic Type; these need a device or simulator (disk was full).
+
+## State 2026-11-29
+
+Seen on the iOS 27 simulator with a temporary preview screen: all faces load, Æ Ø Å are whole, and text grows at an accessibility size without clipping. Fixed on the way: Saira was cut at the top and sat high in its line. **Not verified**: the system fallback when a font fails.

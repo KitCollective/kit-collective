@@ -24,3 +24,7 @@ Built; recipes tested in both themes; typecheck, lint, format and design checks 
 Added to the theme and the design system: `size.rail` (3) and `motion.pulse` (skeleton).
 
 Open before 06: today's tile marks a private jersey with a lock disc. The revision only has the attention pill, so the new `JerseyTile` has no private marker. Decide whether it keeps one.
+
+## State 2026-11-29
+
+Seen on the iOS 27 simulator with a temporary preview screen: buttons, header, pill, crest fallback, skeleton, empty state and tiles. Fixed on the way: a bundled photo showed only its top corner, and the crest letter burst its circle at large text. **Not verified**: press feedback and motion, a real crest mark, Android. **Open**: at accessibility text sizes the tile's club name is cut to a few letters, because the season takes the row; this needs a layout decision.

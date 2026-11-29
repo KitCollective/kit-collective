@@ -29,7 +29,9 @@ export function Crest({ uri, name, size = "sm", plate = false }: CrestProps) {
           onError={() => setFailed(uri)}
         />
       ) : (
-        <Text variant={style.textVariant}>{crestInitial(name)}</Text>
+        <Text variant={style.textVariant} allowFontScaling={style.letterScales}>
+          {crestInitial(name)}
+        </Text>
       )}
     </View>
   );
