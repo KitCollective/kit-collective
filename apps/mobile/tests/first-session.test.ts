@@ -701,7 +701,7 @@ describe("First session jersey details and first Save", () => {
     expect(collectionScreen).toContain("captureChooser.open()");
     // The header capture button is ordinary chrome, never first-session/loading chrome.
     const header = readFileSync(join(__dirname, "../src/components/collection-header.tsx"), "utf8");
-    expect(header).toContain('name="Tilføj trøje"');
+    expect(header).toContain('label: "Tilføj trøje"');
     expect(header).not.toContain("first-session");
     expect(header).not.toContain("Læser trøjen");
   });

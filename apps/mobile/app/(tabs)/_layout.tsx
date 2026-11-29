@@ -7,6 +7,7 @@ import { fetchWishlistUnseenCount } from "@/api/wishlist";
 import { useAuth } from "@/auth/AuthProvider";
 import { useTabBarIconSrc } from "@/components/tab-bar-icon";
 import { InboxChromeProvider } from "@/inbox/inbox-chrome";
+import { buildTheme } from "@/kit-theme/theme";
 import "@/navigation/place-home-warmup";
 import { clearPlaceOverviews } from "@/navigation/place-overview-cache";
 import {
@@ -81,10 +82,17 @@ export default function TabsLayout() {
     Platform.OS === "ios"
       ? DynamicColorIOS({ light: light[token], dark: dark[token] })
       : resolved[token];
-  const canvas = nativeTabColor("canvas");
-  const tint = nativeTabColor("contentPrimary");
-  const tabContentStyle = { backgroundColor: canvas };
-  const label = nativeTabColor("contentSecondary");
+  const tabContentStyle = { backgroundColor: nativeTabColor("canvas") };
+  // The bar's tint and labels come from the Trøjerummet theme; the places behind it move one by one.
+  const lightKit = buildTheme({ scheme: "light", reduceMotion: false }).color;
+  const darkKit = buildTheme({ scheme: "dark", reduceMotion: false }).color;
+  const resolvedKit = appearance?.effectiveScheme === "dark" ? darkKit : lightKit;
+  const kitTabColor = (token: "contentPrimary" | "contentSecondary") =>
+    Platform.OS === "ios"
+      ? DynamicColorIOS({ light: lightKit[token], dark: darkKit[token] })
+      : resolvedKit[token];
+  const tint = kitTabColor("contentPrimary");
+  const label = kitTabColor("contentSecondary");
   const collectionIcon = useTabBarIconSrc("grid-outline", "grid");
   const inboxIcon = useTabBarIconSrc("mail-outline", "mail");
   const searchIcon = useTabBarIconSrc("search");

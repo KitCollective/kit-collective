@@ -1,10 +1,8 @@
 import type { CollectionJersey } from "@kit/api-contract";
-import { JERSEY_SIZE_LABELS_DA, KIT_TYPE_LABELS_DA } from "@kit/domain";
-import { type JerseyTileBadge, jerseyTileMetaLine } from "@/components/jersey-tile-meta";
 
 /**
  * Pure Samling view-model (docs/design-system.md → Patterns → Collection grid, Revision
- * 2026-10-10): jerseys + shortcut + view + sort in, facts, groups and tile captions out.
+ * 2026-10-10): jerseys + shortcut + view + sort in, facts, groups and tiles out.
  * No React Native import, so it is tested without rendering.
  */
 
@@ -39,13 +37,15 @@ export type CollectionFacts = {
 export type CollectionTile = {
   id: string;
   jersey: CollectionJersey;
-  /** Club (heading-sm) outside club sort; season (mono) in club sort. */
-  primaryLead: string;
-  /** Size, trailing on the first caption line. */
-  primaryTrailing: string;
-  /** season · type outside club sort; type · player in club sort. */
-  secondaryLine: string;
-  badge: JerseyTileBadge | null;
+  club: string;
+  /** Short print of the season: `11/12`, `2006`. */
+  season: string;
+  /** Player and number. */
+  detail?: string;
+  /** Set only while bids wait for an answer. */
+  pill?: string;
+  isPrivate: boolean;
+  markUrl?: string;
 };
 
 export type CollectionGroup = {
@@ -116,30 +116,37 @@ function buildFacts(allJerseys: CollectionJersey[]): CollectionFacts | null {
   return { jerseyCount: allJerseys.length, clubCount: clubs.size, oldestSeasonYear: oldest };
 }
 
-function badgeFor(jersey: CollectionJersey): JerseyTileBadge | null {
-  const count = unansweredBids(jersey);
-  if (count > 0) {
-    return { kind: "bids", count };
-  }
-  return jersey.private ? { kind: "lock" } : null;
-}
+const TWO_YEAR_SEASON = /^\d{2}(\d{2}\/\d{2})$/;
 
-function buildTile(jersey: CollectionJersey, sort: CollectionSort): CollectionTile {
-  const typeLabel = KIT_TYPE_LABELS_DA[jersey.type];
-  const sizeLabel = JERSEY_SIZE_LABELS_DA[jersey.size];
-  const byClub = sort === "club";
+function buildTile(jersey: CollectionJersey): CollectionTile {
+  const bids = unansweredBids(jersey);
   return {
     id: jersey.id,
     jersey,
-    primaryLead: byClub ? jersey.seasonLabel : clubName(jersey),
-    primaryTrailing: sizeLabel,
-    secondaryLine: byClub
-      ? jersey.playerLabel
-        ? `${typeLabel} · ${jersey.playerLabel}`
-        : typeLabel
-      : jerseyTileMetaLine(jersey.seasonLabel, typeLabel),
-    badge: badgeFor(jersey),
+    club: clubName(jersey),
+    season: jersey.seasonLabel.replace(TWO_YEAR_SEASON, "$1"),
+    detail: jersey.playerLabel
+      ? [jersey.playerLabel, jersey.playerNumber].filter(Boolean).join(" ")
+      : undefined,
+    pill: bids > 0 ? `${bids} bud` : undefined,
+    isPrivate: jersey.private,
+    markUrl: jersey.markUrl,
   };
+}
+
+/** What Samling shows. A failed fetch is never presented as an empty collection. */
+export function samlingState(input: {
+  loading: boolean;
+  loadFailed: boolean;
+  jerseyCount: number;
+}): "loading" | "error" | "empty" | "grid" {
+  if (input.loading) {
+    return "loading";
+  }
+  if (input.jerseyCount > 0) {
+    return "grid";
+  }
+  return input.loadFailed ? "error" : "empty";
 }
 
 /** Season sorts by start year; a label without one sorts last in both directions. */
@@ -201,7 +208,7 @@ export function buildCollectionView(input: {
       : sort === "seasonOldest"
         ? [...filtered].sort(bySeason(1))
         : filtered;
-  const tiles = ordered.map((jersey) => buildTile(jersey, sort));
+  const tiles = ordered.map(buildTile);
 
   const groups: CollectionGroup[] =
     sort === "club"
