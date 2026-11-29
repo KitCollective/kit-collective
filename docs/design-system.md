@@ -174,6 +174,8 @@ Every component: variants and states listed here; hit target ≥ 44; an accessib
 Screens follow page 20, row by row: start and add, collection, search and bid, inbox, wishlist and Plus, profile, system. Behaviour not named below stays as the current lock describes it.
 
 Changes from the current lock:
+- **Collection shortcuts** are removed; the crest filter bar is the only quick filter (2026-11-29).
+- **Welcome** follows page 20 (examples and "Brug mit eget foto") and replaces the first-session welcome (2026-11-29).
 - **Collection**: title with raised count; crest filter bar replaces shortcut chips and the facts block; Gitter/Stativ switch.
 - **Own jersey**: photo, `JerseyHeader`, bid row, `FactsRow`, `PhotoStrip`, switches. No player block, no label box.
 - **Bulk add**: select all → piles form while a condition question is offered → overview with "Samme for alle" → check only the uncertain → fix piles by tap-then-tap → hung up, with undo.

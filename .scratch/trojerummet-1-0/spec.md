@@ -190,6 +190,8 @@ Later, not scheduled: **Trøjerummet · Tillid** — full name, phone verificati
 
 ## Further Notes
 
+Decided by Nicklas, 2026-11-29 (closes open points 1–3 below): collection shortcuts are removed; the new welcome replaces the locked first-session welcome; push is built in milestone 4; Plus costs 349 kr. a year and 39 kr. a month. The trial length is unchanged.
+
 Decided by Nicklas, 2026-11-28: the condition mapping; logos are shown; no server-sent themes in 1.0; SMS provider and retention wait.
 
 Still open before tickets are written:
