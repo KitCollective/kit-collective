@@ -1,6 +1,6 @@
 # 31 · Settings as one list
 
-Status: built, not landed, blocked on one ratchet decision
+Status: built, not landed
 Milestone: 6 · Profil og privatliv
 Blocked by: 30
 write-scope: apps/mobile/app/(tabs)/profile/**, apps/api/src/identity/**, packages/api-contract/src/identity/**
@@ -32,9 +32,17 @@ One flat list with current values. Remove login history, cookie page, Facebook a
 
 ## State 2026-11-29
 
-Mobile tests, typecheck and the repo checks pass, with the one exception below.
+Mobile tests, the factory-script tests, typecheck and the repo checks pass.
 
-**Blocked, needs a person**: `scripts/tests/check-mobile-profile-settings-hub.test.mjs` fails (4 tests). The ratchet `scripts/check-mobile-profile-settings-hub.mjs` still requires the old hub (four old section labels, `kontoindstillinger.tsx` with a phone row, the two notification pages), all of which this ticket replaces. Agents never loosen a ratchet (`docs/agents/error-ratcheting.md`), so it is unchanged. A proposed replacement for both files is saved outside the repo as `ticket31-settings-ratchet-proposal.patch` in the session notes folder.
+**Ratchet replaced** (approved and applied by Nicklas): `scripts/check-mobile-profile-settings-hub.mjs` and its test now describe the one-list settings: exactly four sections, no password, login history or Facebook row, removed pages stay removed.
+
+It is weaker than the old check here:
+
+- The e-mail row no longer has to have a "Skift" action. `apps/mobile/tests/profile-email-change.test.ts` checks that the row opens the e-mail change.
+- The phone row requirement is gone, and nothing forbids a phone row from coming back.
+- The rule against internal wording in the helper under full name is gone with that field.
+- The four sections' Danish headings are no longer checked, only their copy keys.
+- The internal-wording check reads `notifications.tsx` and `privatlivsindstillinger.tsx` only. It does not read `src/profile/settings-copy.ts`, where the notification, language and appearance wording now lives, so that wording is unguarded. Having the check read that file would close the gap.
 
 Criteria left open:
 

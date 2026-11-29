@@ -1,27 +1,31 @@
 #!/usr/bin/env node
 /**
- * Ratchet (KIT-125): fail CI when own-Profil Indstillinger hub drifts from
- * docs/design-system.md §5 (four mono section labels, account Skift wiring,
- * Danish prefs drills — not factory jargon).
+ * Ratchet (KIT-125, moved to the one-list Indstillinger by Trøjerummet ticket 31): fail CI when
+ * own-Profil settings drifts from docs/design-system.md (Revision 2026-11-28): one flat list in
+ * four sections, no hub with leaves, no password, login history or Facebook row, removed pages
+ * stay removed, and prefs screens carry no factory jargon.
  */
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 
-const indstillingerPath = "apps/mobile/app/(tabs)/profile/indstillinger.tsx";
-const kontoPath = "apps/mobile/app/(tabs)/profile/kontoindstillinger.tsx";
+const profileDir = "apps/mobile/app/(tabs)/profile";
+const indstillingerPath = `${profileDir}/indstillinger.tsx`;
 
-const REQUIRED_SECTION_LABELS = [
-  "Profiloplysninger / Kontoindstillinger",
-  "Push-notifikationer / E-mail-notifikationer",
-  "Sprog / Mørk tilstand",
-  "Privatlivsindstillinger",
+const REQUIRED_SECTIONS = ["account", "aboutYou", "app", "privacy"];
+
+const REMOVED_PAGES = [
+  "kontoindstillinger",
+  "sprog",
+  "moerk-tilstand",
+  "push-notifikationer",
+  "email-notifikationer",
+  "skift-adgangskode",
 ];
 
+const REMOVED_ROWS = [/adgangskode|password/i, /Login-historik|fetchAuthEvents/, /facebook/i];
+
 const PREFS_SCREENS = [
-  "apps/mobile/app/(tabs)/profile/push-notifikationer.tsx",
-  "apps/mobile/app/(tabs)/profile/email-notifikationer.tsx",
-  "apps/mobile/app/(tabs)/profile/sprog.tsx",
-  "apps/mobile/app/(tabs)/profile/moerk-tilstand.tsx",
-  "apps/mobile/app/(tabs)/profile/privatlivsindstillinger.tsx",
+  `${profileDir}/notifications.tsx`,
+  `${profileDir}/privatlivsindstillinger.tsx`,
 ];
 
 const FACTORY_JARGON = [
@@ -41,38 +45,30 @@ export function checkMobileProfileSettingsHub(overrides = {}) {
   const violations = [];
 
   const indstillinger = overrides.indstillingerSource ?? readFileSync(indstillingerPath, "utf8");
-  const konto = overrides.kontoSource ?? readFileSync(kontoPath, "utf8");
 
-  const sectionLabelCount = (indstillinger.match(/<SettingsSectionLabel>/g) ?? []).length;
-  if (sectionLabelCount !== 4) {
+  const sectionCount = (indstillinger.match(/<SectionHeading\b/g) ?? []).length;
+  if (sectionCount !== REQUIRED_SECTIONS.length) {
     violations.push(
-      `${indstillingerPath}: Indstillinger hub must have four SettingsSectionLabel groups (found ${sectionLabelCount})`,
+      `${indstillingerPath}: Indstillinger must have exactly ${REQUIRED_SECTIONS.length} sections (found ${sectionCount})`,
     );
   }
 
-  for (const label of REQUIRED_SECTION_LABELS) {
-    if (!indstillinger.includes(`<SettingsSectionLabel>${label}</SettingsSectionLabel>`)) {
-      violations.push(`${indstillingerPath}: missing mono section label "${label}"`);
+  for (const section of REQUIRED_SECTIONS) {
+    if (!indstillinger.includes(`<SectionHeading title={SETTINGS_COPY.${section}} />`)) {
+      violations.push(`${indstillingerPath}: missing section "${section}"`);
     }
   }
 
-  // No password after First session 1.0: there is no change-password row. The e-mail row changes
-  // by a code (KIT-510), so it has its Skift action.
-  if (/skift-adgangskode|Skift adgangskode/.test(konto)) {
-    violations.push(`${kontoPath}: no change-password row on Konto`);
+  for (const pattern of REMOVED_ROWS) {
+    if (pattern.test(indstillinger)) {
+      violations.push(`${indstillingerPath}: a removed row is back (${pattern})`);
+    }
   }
 
-  // Stops at the next row so another row's Skift cannot satisfy it.
-  if (!/title="E-mail"(?:(?!<ListValueRow)[\s\S])*?actionLabel="Skift"/.test(konto)) {
-    violations.push(`${kontoPath}: e-mail row must use trailing Skift action`);
-  }
-
-  if (!/title="Telefon"[\s\S]*actionLabel="Skift"/.test(konto)) {
-    violations.push(`${kontoPath}: phone row must use trailing Skift action`);
-  }
-
-  if (/lock-speak|private account field|design lock/i.test(konto)) {
-    violations.push(`${kontoPath}: fullName helper must not use lock-speak or factory jargon`);
+  for (const page of REMOVED_PAGES) {
+    if (existsSync(`${profileDir}/${page}.tsx`) || indstillinger.includes(`/profile/${page}`)) {
+      violations.push(`${indstillingerPath}: removed page "${page}" is back`);
+    }
   }
 
   for (const screenPath of PREFS_SCREENS) {
