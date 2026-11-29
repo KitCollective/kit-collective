@@ -24,7 +24,11 @@ export function EmptyState({ title, body, action, secondary, testID }: EmptyStat
 
   return (
     <View testID={testID} style={style.container}>
-      <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      <View
+        accessibilityElementsHidden
+        importantForAccessibility="no-hide-descendants"
+        style={style.art}
+      >
         <View style={style.rail} />
         {/* Scales with the screen: the drawing is laid out on a 390 wide rail. */}
         <Svg width="100%" height={theme.space.xxxl + theme.space.lg} viewBox="0 0 390 64">

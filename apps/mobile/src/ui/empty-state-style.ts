@@ -7,6 +7,8 @@ export function emptyStateStyle(theme: Theme) {
       alignSelf: "stretch" as const,
       gap: theme.space.xl,
     },
+    // The wrapper of rail and hangers: without it they shrink to no width in the column.
+    art: { alignSelf: "stretch" as const },
     rail: {
       alignSelf: "stretch" as const,
       height: theme.size.rail,

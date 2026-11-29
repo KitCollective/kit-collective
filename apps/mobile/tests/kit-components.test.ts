@@ -151,6 +151,10 @@ describe("emptyStateStyle and screenHeaderStyle", () => {
     expect(style.rail).toMatchObject({ height: 3, backgroundColor: light.color.rail });
   });
 
+  it("lets the rail and hangers span the whole width inside the left-aligned column", () => {
+    expect(emptyStateStyle(light).art).toEqual({ alignSelf: "stretch" });
+  });
+
   it("spaces the header by token", () => {
     expect(screenHeaderStyle(light).container).toMatchObject({
       flexDirection: "row",
