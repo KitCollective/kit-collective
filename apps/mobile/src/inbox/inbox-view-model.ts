@@ -25,6 +25,8 @@ export type InboxRow = {
   messageId: string | null;
   handle: string;
   snippet: string;
+  /** The amount a `bid` row prints; null on a `person` row. */
+  amountLabel: string | null;
   /** The jersey line (club season · type) of a `bid` row; null on a `person` row. */
   jerseyLine: string | null;
   timeLabel: string;
@@ -102,6 +104,7 @@ function waitingRow(bid: CollectionWaitingBid, formatTime: (iso: string) => stri
     messageId: bid.messageId,
     handle: bid.bidderHandle,
     snippet,
+    amountLabel: `${bid.amountDkk} kr`,
     jerseyLine,
     timeLabel,
     // Venter på dit svar holds actions, not messages: unread belongs to the Conversation.
@@ -130,6 +133,7 @@ function personRow(
     messageId: null,
     handle: conversation.peerHandle,
     snippet,
+    amountLabel: null,
     jerseyLine: null,
     timeLabel,
     unread: conversation.unread,
@@ -165,4 +169,21 @@ export function buildInbox(
     },
     empty: response.waiting.length === 0 && response.conversations.length === 0,
   };
+}
+
+export type InboxListSection = InboxSection & {
+  key: "waiting" | "conversations";
+  data: InboxRow[];
+};
+
+/** The sections as the screen lists them: what waits for the Collector comes first. */
+export function inboxSections({ waiting, conversations }: InboxViewModel): InboxListSection[] {
+  const sections: InboxListSection[] = [];
+  if (waiting) {
+    sections.push({ ...waiting, key: "waiting", data: waiting.rows });
+  }
+  if (conversations.rows.length > 0) {
+    sections.push({ ...conversations, key: "conversations", data: conversations.rows });
+  }
+  return sections;
 }

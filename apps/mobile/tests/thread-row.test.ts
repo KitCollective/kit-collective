@@ -1,35 +1,61 @@
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { threadRowStyle } from "@/inbox/thread-row-style";
+import { formatThreadTime } from "@/inbox/thread-time";
+import { buildTheme } from "@/kit-theme/theme";
 
-const threadRowPath = join(__dirname, "../src/components/thread-row.tsx");
+const light = buildTheme({ scheme: "light", reduceMotion: false });
+const dark = buildTheme({ scheme: "dark", reduceMotion: false });
+const both = [
+  ["light", light],
+  ["dark", dark],
+] as const;
 
-describe("ThreadRow (Revision 2026-10-10, KIT-296)", () => {
-  it("has the person and bid variants, with a 48px circle and a 48 x 60 thumb", () => {
-    const source = readFileSync(threadRowPath, "utf8");
+describe("ThreadRow", () => {
+  it.each(both)("underlines a Bud's amount with the attention colour (%s)", (_name, theme) => {
+    const { amount } = threadRowStyle(theme, { unread: false, selected: false });
 
-    expect(source).toMatch(/variant: "person" \| "bid"/);
-    expect(source).toMatch(/LEADING_SIZE = 48/);
-    expect(source).toMatch(/THUMB_WIDTH = 48/);
-    expect(source).toMatch(/THUMB_HEIGHT = 60/);
-    expect(source).toMatch(/borderRadius: radius\.sm/);
+    expect(amount).toEqual({
+      borderBottomWidth: theme.size.rail,
+      borderBottomColor: theme.color.attention,
+    });
   });
 
-  it("signals unread with an 8px fill.primary dot and weight 500, never a row fill", () => {
-    const source = readFileSync(threadRowPath, "utf8");
+  it.each(both)("signals unread with an 8pt dot, never a row fill (%s)", (_name, theme) => {
+    const unread = threadRowStyle(theme, { unread: true, selected: false });
+    const read = threadRowStyle(theme, { unread: false, selected: false });
 
-    expect(source).toMatch(/UNREAD_DOT_SIZE = 8/);
-    expect(source).toMatch(/\{unread \? \(/);
-    expect(source).toMatch(/backgroundColor: theme\.fillPrimary/);
-    expect(source).toMatch(/fontWeight: unread \? "500" : "400"/);
-    expect(source).not.toMatch(/unread \? theme\.fillSecondary/);
-    expect(source).toMatch(/backgroundColor: theme\.canvas/);
+    expect(unread.dot).toMatchObject({
+      width: 8,
+      height: 8,
+      backgroundColor: theme.color.fillPrimary,
+    });
+    expect(unread.row).toEqual(read.row);
+    expect(unread.snippetColor).toBe("contentPrimary");
+    expect(read.snippetColor).toBe("contentSecondary");
   });
 
-  it("takes its accessible name from the view-model and keeps formatThreadTime", () => {
-    const source = readFileSync(threadRowPath, "utf8");
+  it("marks the selected row of the wide layout with a fill and a leading edge", () => {
+    const { row } = threadRowStyle(light, { unread: false, selected: true });
 
-    expect(source).toMatch(/accessibilityLabel=\{accessibilityLabel\}/);
-    expect(source).toMatch(/export function formatThreadTime/);
+    expect(row).toMatchObject({
+      backgroundColor: light.color.fillSecondary,
+      borderLeftColor: light.color.fillPrimary,
+    });
+  });
+
+  it("is a hairline row that may grow with the text", () => {
+    const { row, body } = threadRowStyle(light, { unread: false, selected: false });
+
+    expect(row.minHeight).toBeGreaterThanOrEqual(light.size.hitTarget);
+    expect(row).not.toHaveProperty("height");
+    expect(body.borderBottomColor).toBe(light.color.borderSubtle);
+  });
+
+  it("keeps the relative time of a row", () => {
+    const minutesAgo = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
+
+    expect(formatThreadTime(minutesAgo(0))).toBe("1 min");
+    expect(formatThreadTime(minutesAgo(130))).toBe("2 t");
+    expect(formatThreadTime(minutesAgo(60 * 49))).toBe("2 d");
   });
 });
