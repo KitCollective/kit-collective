@@ -2,11 +2,21 @@ import { Ionicons } from "@expo/vector-icons";
 import type { CatalogPickerItem, WishlistEntry } from "@kit/api-contract";
 import { useRouter } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import {
+  ActivityIndicator,
+  Image,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
 import { fetchClubSeasons } from "@/api/catalog";
+import { resolvePhotoUrl } from "@/api/collection";
 import {
   createWishlistEntry,
   fetchWishlistEntries,
+  previewWishlistMatches,
   updateWishlistEntry,
   WishlistPremiumRequiredError,
 } from "@/api/wishlist";
@@ -36,8 +46,14 @@ import {
 import { readPlaceOverview, writePlaceOverview } from "@/navigation/place-overview-cache";
 import { resolveWishlistPage } from "@/premium/plus-view-model";
 import { useTypography } from "@/theme/brand-fonts";
-import { space } from "@/theme/tokens";
+import { radius, space } from "@/theme/tokens";
 import { useTheme } from "@/theme/use-theme";
+import {
+  buildWishPreviewKey,
+  type LoadedWishPreview,
+  resolveWishMatchRow,
+  type WishMatchRow,
+} from "@/wishlist/wishlist-match-preview";
 
 function findCachedEntry(entryId: string | null): WishlistEntry | null {
   return readPlaceOverview("wishlist")?.entries.find((entry) => entry.id === entryId) ?? null;
@@ -103,6 +119,29 @@ export function WishFormScreen({ entryId }: { entryId: string | null }) {
       cancelled = true;
     };
   }, [seeding, accessToken, entryId, leave]);
+
+  const [loadedPreview, setLoadedPreview] = useState<LoadedWishPreview | null>(null);
+  const previewKey = buildWishPreviewKey(criteria);
+
+  // The row is extra information: if the request fails it stays away and Gem ønske still works.
+  useEffect(() => {
+    if (previewKey === null || !accessToken) {
+      return;
+    }
+    let cancelled = false;
+    void previewWishlistMatches(accessToken, JSON.parse(previewKey))
+      .then((preview) => {
+        if (!cancelled) {
+          setLoadedPreview({ key: previewKey, preview });
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [previewKey, accessToken]);
+
+  const matchRow = resolveWishMatchRow(criteria, loadedPreview);
 
   const sideId = wishlistSideId(criteria);
 
@@ -211,6 +250,7 @@ export function WishFormScreen({ entryId }: { entryId: string | null }) {
             options={buildWishSizeOptions(criteria.size)}
             onSelect={(size) => setCriteria((current) => ({ ...current, size }))}
           />
+          {matchRow ? <MatchRow row={matchRow} accessToken={accessToken} /> : null}
         </ScrollView>
       )}
 
@@ -334,6 +374,44 @@ function ChipField<T extends string>({
   );
 }
 
+/** How many jerseys the criteria match right now, with up to two of them. */
+function MatchRow({ row, accessToken }: { row: WishMatchRow; accessToken: string | null }) {
+  const theme = useTheme();
+  const typography = useTypography();
+
+  return (
+    <View
+      testID="wish-form-matches"
+      accessible
+      accessibilityLabel={row.label}
+      accessibilityLiveRegion="polite"
+      style={[styles.matchRow, { backgroundColor: theme.fillSecondary }]}
+    >
+      {row.thumbs.map((thumb) =>
+        thumb.thumbUrl ? (
+          <Image
+            key={thumb.jerseyId}
+            source={{
+              uri: resolvePhotoUrl(thumb.thumbUrl),
+              headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : undefined,
+            }}
+            style={[styles.matchThumb, { backgroundColor: theme.canvas }]}
+            resizeMode="cover"
+          />
+        ) : (
+          <View
+            key={thumb.jerseyId}
+            style={[styles.matchThumb, { backgroundColor: theme.canvas }]}
+          />
+        ),
+      )}
+      <Text style={[typography.label, styles.matchLabel, { color: theme.contentPrimary }]}>
+        {row.label}
+      </Text>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
@@ -357,6 +435,22 @@ const styles = StyleSheet.create({
   rowValue: {
     flex: 1,
     textAlign: "right",
+  },
+  matchRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: space.gapSm,
+    padding: space.insetSm,
+    borderRadius: radius.md,
+    minHeight: 66,
+  },
+  matchThumb: {
+    width: 40,
+    height: 50,
+    borderRadius: radius.sm,
+  },
+  matchLabel: {
+    flex: 1,
   },
   field: {
     gap: space.gapSm,

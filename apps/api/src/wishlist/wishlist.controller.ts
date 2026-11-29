@@ -48,6 +48,14 @@ export class WishlistController {
     return this.wishlistService.unseenMatchCount(user.sub);
   }
 
+  /** A POST so the criteria travel as the wish itself would. It reads only. */
+  @Post("wishlist/matches/preview")
+  @HttpCode(200)
+  @UseGuards(JwtAuthGuard, LiveEntitlementGuard)
+  previewMatches(@CurrentUser() user: JwtPayload, @Body() body: unknown) {
+    return this.wishlistService.previewMatches(user.sub, body);
+  }
+
   @Post("wishlist/entries")
   @UseGuards(JwtAuthGuard, LiveEntitlementGuard)
   createEntry(

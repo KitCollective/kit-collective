@@ -1,4 +1,4 @@
-import type { WishlistMatch } from "@kit/api-contract";
+import type { WishlistMatch, WishlistMatchPreview } from "@kit/api-contract";
 import type { Db } from "@kit/db";
 import {
   moderationBlock,
@@ -11,6 +11,7 @@ import {
 import {
   isWishlistMatchCandidate,
   matchesWishlistFacets,
+  type WishlistMatchCriteria,
   type WishlistMatchJersey,
 } from "@kit/domain";
 import { Inject, Injectable } from "@nestjs/common";
@@ -101,20 +102,7 @@ export class MatchService {
       return;
     }
 
-    const blockedPeers = await this.loadBlockedPeerIds(ownerUserId);
-    const candidates = (
-      await this.db
-        .select(jerseyColumns)
-        .from(userJersey)
-        .where(
-          and(
-            ne(userJersey.userId, ownerUserId),
-            eq(userJersey.biddingEnabled, true),
-            eq(userJersey.private, false),
-            isNull(userJersey.catalogKitId),
-          ),
-        )
-    ).filter((row) => !blockedPeers.has(row.userId));
+    const candidates = await this.loadPeerCandidates(ownerUserId);
 
     const wanted = new Map<string, { wishlistEntryId: string; userJerseyId: string }>();
     for (const wish of wishes) {
@@ -151,6 +139,27 @@ export class MatchService {
     if (missing.length > 0) {
       await this.db.insert(wishlistMatch).values(missing).onConflictDoNothing();
     }
+  }
+
+  /**
+   * What unsaved criteria would match right now: the total, and the newest `cap` jerseys with their
+   * thumbs. Read-only, so nothing is stored and nothing is marked seen.
+   */
+  async previewMatches(
+    ownerUserId: string,
+    criteria: WishlistMatchCriteria,
+    cap: number,
+  ): Promise<WishlistMatchPreview> {
+    const matching = (await this.loadPeerCandidates(ownerUserId)).filter((row) =>
+      matchesWishlistFacets(criteria, row),
+    );
+    const newest = matching.slice(0, cap);
+    const thumbs = await this.loadThumbUrls(newest.map((row) => row.id));
+
+    return {
+      matchCount: matching.length,
+      matches: newest.map((row) => ({ jerseyId: row.id, thumbUrl: thumbs.get(row.id) ?? null })),
+    };
   }
 
   async deleteMatchesOfEntry(wishlistEntryId: string): Promise<void> {
@@ -304,6 +313,28 @@ export class MatchService {
     if (missing.length > 0) {
       await this.db.insert(wishlistMatch).values(missing).onConflictDoNothing();
     }
+  }
+
+  /** Jerseys of other Collectors that a wish of `ownerUserId` may match, newest first. */
+  private async loadPeerCandidates(ownerUserId: string): Promise<JerseyRow[]> {
+    const blockedPeers = await this.loadBlockedPeerIds(ownerUserId);
+    const rows = await this.db
+      .select(jerseyColumns)
+      .from(userJersey)
+      .where(
+        and(
+          ne(userJersey.userId, ownerUserId),
+          eq(userJersey.biddingEnabled, true),
+          eq(userJersey.private, false),
+          isNull(userJersey.catalogKitId),
+        ),
+      )
+      .orderBy(desc(userJersey.createdAt), asc(userJersey.id));
+
+    return rows.filter(
+      (row) =>
+        !blockedPeers.has(row.userId) && isWishlistMatchCandidate(toMatchJersey(row), ownerUserId),
+    );
   }
 
   /** Collectors who blocked `userId`, or whom `userId` blocked. */
