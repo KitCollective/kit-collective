@@ -58,7 +58,7 @@ export const meta = {
 // reach it through gitignored files (`.factory/scenario-sentences/<run>.txt`) the CLI reads, checks and
 // deletes, so no sentence or title enters a command. The CLI, not this script, talks to Linear.
 // It never moves a Linear issue, never merges and never names a promotion lane in a command: the
-// promotion stays a person's (KIT-355 makes `Scenarios` a required check on staging).
+// promotion stays a person's (`Scenarios` is not a required check, see ADR-0060).
 
 /** A Linear project or milestone name: it sits in double quotes in a command, so no quote, `$`, backtick, backslash or `!`. */
 const NAME = /^[A-Za-z0-9À-ɏ][A-Za-z0-9À-ɏ .,:()+_/-]{0,79}$/;

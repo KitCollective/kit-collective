@@ -130,15 +130,15 @@ bb workflows run --file .bb/workflows/milestone-scenarios.js --args '{"project":
 
 ### Promotion path
 
-`Scenarios` is a required check on `staging`: ruleset `lane-staging` requires `test` and `Scenarios` and has no bypass actors, so no one (Nicklas included) can merge a promotion PR past a red or missing `Scenarios`. Undoing that is an edit of the ruleset by a person, never by an agent. The path for one milestone, in full in `docs/agents/automations.md` section 4:
+`Scenarios` is not a required check on `staging` since 2026-11-29 (ADR-0060, note): ruleset `lane-staging` requires `test` and has no bypass actors. The path for one milestone, in full in `docs/agents/automations.md` section 4:
 
 1. Every issue of the milestone is `Done` or `Canceled`.
 2. The `development → staging` promotion PR is open (a person opens or updates it today; the hourly opener is not wired).
-3. A person starts Milestone scenarios (above) with the project, the milestone and the PR.
+3. Optionally, a person starts Milestone scenarios (above) with the project, the milestone and the PR.
 4. The Scenario judge posts `Scenarios` on the PR head. Red: the failed Scenarios go back through the issue flow (KIT-354), then a new run on the new head. Any push to `development` moves the head and needs a new run.
-5. When `Scenarios` and `test` are green, a person merges. Never an agent, never auto-merge.
+5. When `test` is green, a person merges. Never an agent, never auto-merge.
 
-A milestone with no Holdout file gets no `Scenarios` (the run refuses), so it cannot promote. Satisfaction is reported, not the gate.
+A milestone with no Holdout file gets no `Scenarios` (the run refuses). Neither that nor a red `Scenarios` blocks the merge.
 
 ## What the workflow cannot do
 
