@@ -1,0 +1,11 @@
+-- Manuel FKA-mapping: l130 Intercontinental Cup er samme turnering som
+-- allerede mappede l82473 FIFA Intercontinental Cup (PSG 2025-kit bruger l130).
+-- Additiv og idempotent.
+--
+-- Down: DELETE FROM "external_ref" WHERE source='fka' AND entity_kind='competition' AND external_id='l130';
+
+INSERT INTO "external_ref" ("source", "entity_kind", "external_id", "internal_id")
+SELECT 'fka', 'competition', 'l130', c."id"
+FROM "competition" c
+WHERE c."slug" = 'continental-fifa-intercontinental-cup'
+ON CONFLICT ("source", "entity_kind", "external_id") DO UPDATE SET "internal_id" = EXCLUDED."internal_id";
