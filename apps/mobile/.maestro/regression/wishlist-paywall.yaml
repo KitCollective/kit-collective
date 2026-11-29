@@ -22,12 +22,17 @@ name: wishlist-paywall
     visible:
       id: paywall-sheet
     timeout: 15000
-# The Sheet opens before the store answers. Wait for the price row, or the
-# screenshot catches the price-less skeleton on some runs.
+# A Collector with an unused trial is offered it: this is what the app decides, so it is required.
+- extendedWaitUntil:
+    visible: Start gratis prøve
+    timeout: 15000
+# The Sheet opens before the store answers, and the simulator's store does not always answer. Wait
+# for the price row so the screenshot has it when it comes; the flow does not depend on the store.
 - extendedWaitUntil:
     visible:
       id: paywall-prices
-    timeout: 30000
+    timeout: 15000
+    optional: true
 - runFlow: ../subflows/settle.yaml
 - waitForAnimationToEnd:
     timeout: 5000

@@ -6,5 +6,5 @@ appId: app.kitcollective.mobile
 - extendedWaitUntil:
     visible:
       id: settle-pause-never-present
-    timeout: 2500
+    timeout: 1000
     optional: true
