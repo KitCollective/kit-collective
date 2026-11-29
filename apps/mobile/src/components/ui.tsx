@@ -176,17 +176,15 @@ export function ButtonDock({ children, variant = "border" }: ButtonDockProps) {
 type EmptyStateProps = {
   title: string;
   body?: string;
-  diagram?: ReactNode;
   action?: ReactNode;
 };
 
-export function EmptyState({ title, body, diagram, action }: EmptyStateProps) {
+export function EmptyState({ title, body, action }: EmptyStateProps) {
   const theme = useTheme();
   const typography = useTypography();
 
   return (
     <View style={styles.emptyState}>
-      {diagram}
       <Text style={[typography.section, { color: theme.contentPrimary, textAlign: "center" }]}>
         {title}
       </Text>

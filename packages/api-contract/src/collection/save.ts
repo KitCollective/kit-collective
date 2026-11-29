@@ -124,6 +124,8 @@ export const collectionJerseySchema = z
     photos: z.array(collectionJerseyPhotoSchema).min(1).max(MAX_USER_JERSEY_PHOTOS),
     biddingEnabled: z.boolean(),
     private: z.boolean(),
+    /** The Club or NationalTeam mark a Collector may see. Only on the owner's list. */
+    markUrl: z.string().min(1).optional(),
     unansweredBidCount: z.number().int().nonnegative().optional(),
     // Present on the owner's list whenever unansweredBidCount > 0 (KIT-287).
     /** Time of the latest unanswered Bud. */

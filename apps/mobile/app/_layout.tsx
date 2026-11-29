@@ -19,10 +19,12 @@ import { AuthProvider } from "@/auth/AuthProvider";
 import { CaptureChooserProvider } from "@/capture/capture-chooser";
 import { toastConfig } from "@/components/toast-config";
 import { LoadingScreen } from "@/first-session/splash-loading";
+import { KitThemeProvider } from "@/kit-theme";
 import { MailLinkGate } from "@/links/mail-link-gate";
 import { StickySizeBinding } from "@/prefs/sticky-size-binding";
 import { AppearanceProvider } from "@/theme/appearance";
 import { BrandFontsProvider } from "@/theme/brand-fonts";
+import { useKitFonts } from "@/theme/brand-fonts-kit";
 
 export { LoadingScreen };
 
@@ -46,11 +48,16 @@ export default function RootLayout() {
     SairaExtraCondensed_700Bold,
   });
 
+  const [kitFontsLoaded, kitFontsError] = useKitFonts();
+
   const brandFontsReady = fontsLoaded || fontError != null;
   const numeralFontReady = numeralLoaded || numeralError != null;
-  const fontsReady = brandFontsReady && numeralFontReady;
+  const kitFontsReady = kitFontsLoaded || kitFontsError != null;
+  const fontsReady = brandFontsReady && numeralFontReady && kitFontsReady;
   const brandFontsEnabled = fontsLoaded && fontError == null;
   const numeralEnabled = numeralLoaded && numeralError == null;
+  // The theme names the 400 and 700 faces too, which come with the brand set.
+  const kitEnabled = kitFontsLoaded && kitFontsError == null && brandFontsEnabled;
 
   useEffect(() => {
     if (fontsReady) {
@@ -64,31 +71,37 @@ export default function RootLayout() {
 
   return (
     <GestureHandlerRootView style={styles.root}>
-      <BrandFontsProvider enabled={brandFontsEnabled} numeralEnabled={numeralEnabled}>
+      <BrandFontsProvider
+        enabled={brandFontsEnabled}
+        numeralEnabled={numeralEnabled}
+        kitEnabled={kitEnabled}
+      >
         <AppearanceProvider>
-          <AuthProvider>
-            <StickySizeBinding />
-            <MailLinkGate />
-            <CaptureChooserProvider>
-              <Stack screenOptions={{ headerShown: false }}>
-                <Stack.Screen name="index" />
-                <Stack.Screen name="(first-session)" />
-                <Stack.Screen name="(tabs)" />
-                <Stack.Screen name="(capture)" options={{ presentation: "fullScreenModal" }} />
-                {/* Outside (tabs), so the Tab bar is hidden on the wish form. */}
-                <Stack.Screen name="wish" />
-              </Stack>
-            </CaptureChooserProvider>
-            {/*
-              Standard-library toast host (react-native-toast-message). Rendered at the
-              app root — after the navigators, NOT inside a React Native Modal — so it
-              layers above tabs and first-session. The (capture) fullScreenModal is a
-              separate native surface, so it mounts its own host (see
-              app/(capture)/_layout.tsx); the library's ref-priority stack routes shows
-              to the topmost mounted host. docs/design-system.md → Toast.
-            */}
-            <Toast config={toastConfig} position="bottom" bottomOffset={insets.bottom + 72} />
-          </AuthProvider>
+          <KitThemeProvider>
+            <AuthProvider>
+              <StickySizeBinding />
+              <MailLinkGate />
+              <CaptureChooserProvider>
+                <Stack screenOptions={{ headerShown: false }}>
+                  <Stack.Screen name="index" />
+                  <Stack.Screen name="(first-session)" />
+                  <Stack.Screen name="(tabs)" />
+                  <Stack.Screen name="(capture)" options={{ presentation: "fullScreenModal" }} />
+                  {/* Outside (tabs), so the Tab bar is hidden on the wish form. */}
+                  <Stack.Screen name="wish" />
+                </Stack>
+              </CaptureChooserProvider>
+              {/*
+                Standard-library toast host (react-native-toast-message). Rendered at the
+                app root — after the navigators, NOT inside a React Native Modal — so it
+                layers above tabs and first-session. The (capture) fullScreenModal is a
+                separate native surface, so it mounts its own host (see
+                app/(capture)/_layout.tsx); the library's ref-priority stack routes shows
+                to the topmost mounted host. docs/design-system.md → Toast.
+              */}
+              <Toast config={toastConfig} position="bottom" bottomOffset={insets.bottom + 72} />
+            </AuthProvider>
+          </KitThemeProvider>
         </AppearanceProvider>
       </BrandFontsProvider>
     </GestureHandlerRootView>

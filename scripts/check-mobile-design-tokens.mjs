@@ -15,11 +15,14 @@
  * Ratchet (KIT-42 round 8): fail on exported composed pixel-reserve helpers
  * reused across multiple tab screens (shape-based, not name/path list).
  */
+import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 
 const mobileRoot = "apps/mobile";
 const tokenFile = "apps/mobile/src/theme/tokens.ts";
+/** Trøjerummet raw values. The one other file allowed to name colours (Revision 2026-11-28). */
+const kitPrimitivesFile = "apps/mobile/src/kit-theme/primitives.ts";
 const tabBarLayoutFile = "apps/mobile/src/theme/tab-bar-layout.ts";
 
 /** Icon-only button with hitSlop but no min 44×44 target (KIT-42 round 7). */
@@ -180,6 +183,103 @@ export function checkComposedPixelReserveExports(options = {}) {
   return findComposedPixelReserveViolations(fileSources);
 }
 
+/**
+ * Raw styling ratchet (Trøjerummet, docs/design-system.md Revision 2026-11-28): a style
+ * value is a theme token, never a number or a font name written in a component. Files that
+ * did this before the revision are counted in the baseline, which may only shrink.
+ * Zero is not a design value and stays allowed.
+ */
+const styleBaselineFile = "scripts/mobile-style-baseline.json";
+const themeModulePrefixes = ["apps/mobile/src/theme/", "apps/mobile/src/kit-theme/"];
+const rawNumberStylePattern =
+  /\b(?:(?:padding|margin)(?:Top|Bottom|Left|Right|Horizontal|Vertical|Start|End)?|border(?:Top|Bottom)?(?:Left|Right|Start|End)?Radius|fontSize|lineHeight|(?:min|max)?(?:[Ww]idth|[Hh]eight)|gap|rowGap|columnGap)\s*:\s*-?(?!0(?![.\d]))\d/;
+const rawFontFamilyPattern = /\bfontFamily\s*:\s*["'`]/;
+
+export function findRawStyleLines(source) {
+  const lines = [];
+  const code = source.replace(/\/\*[\s\S]*?\*\//g, (comment) => comment.replace(/[^\n]/g, " "));
+  code.split("\n").forEach((line, index) => {
+    const text = line.replace(/\/\/.*$/, "");
+    if (rawNumberStylePattern.test(text) || rawFontFamilyPattern.test(text)) {
+      lines.push({ line: index + 1, text: text.trim() });
+    }
+  });
+  return lines;
+}
+
+function isStyledSource(relPath) {
+  if (!/^apps\/mobile\/(app|src)\//.test(relPath)) return false;
+  if (!/\.(ts|tsx)$/.test(relPath) || /\.(test|spec)\.(ts|tsx)$/.test(relPath)) return false;
+  return !themeModulePrefixes.some((prefix) => relPath.startsWith(prefix));
+}
+
+/**
+ * @param {Map<string, string>} fileSources
+ * @param {Record<string, number>} baseline offences allowed per file
+ * @param {Record<string, number> | null} previous the baseline on the base branch, if known
+ */
+export function findRawStyleViolations(fileSources, baseline, previous = null) {
+  const found = [];
+  const counted = new Set();
+
+  for (const [rel, source] of fileSources) {
+    if (!isStyledSource(rel)) continue;
+    const lines = findRawStyleLines(source);
+    const allowed = baseline[rel] ?? 0;
+    if (lines.length > 0) counted.add(rel);
+    if (lines.length > allowed) {
+      for (const { line, text } of lines) {
+        found.push(`${rel}:${line}: raw style value "${text}" — use a theme token`);
+      }
+    } else if (lines.length > 0 && lines.length < allowed) {
+      found.push(
+        `${rel}: baseline allows ${allowed}, the file has ${lines.length} — lower it in ${styleBaselineFile}`,
+      );
+    }
+  }
+
+  for (const rel of Object.keys(baseline)) {
+    if (!counted.has(rel)) {
+      found.push(`${rel}: has no raw style values left — remove it from ${styleBaselineFile}`);
+    }
+  }
+
+  if (previous) {
+    for (const [rel, allowed] of Object.entries(baseline)) {
+      if (allowed > (previous[rel] ?? 0)) {
+        found.push(`${styleBaselineFile}: ${rel} was raised — the baseline may only shrink`);
+      }
+    }
+  }
+
+  return found;
+}
+
+/** The baseline where this branch left the base branch; null before the file existed. */
+function baseBranchBaseline() {
+  const baseRef = process.env.BASE_REF ?? "origin/development";
+  const git = (args) => execFileSync("git", args, { encoding: "utf8", stdio: "pipe" }).trim();
+  let mergeBase;
+  try {
+    mergeBase = git(["merge-base", baseRef, "HEAD"]);
+  } catch {
+    if (process.env.BASE_REF !== undefined) {
+      throw new Error(`check-mobile-design-tokens: BASE_REF ${baseRef} cannot be resolved.`);
+    }
+    return null;
+  }
+  try {
+    return JSON.parse(git(["show", `${mergeBase}:${styleBaselineFile}`]));
+  } catch {
+    return null;
+  }
+}
+
+function checkRawStyleValues() {
+  const baseline = JSON.parse(readFileSync(styleBaselineFile, "utf8"));
+  return findRawStyleViolations(loadMobileFileSources(), baseline, baseBranchBaseline());
+}
+
 function checkIconButtonHitTargets(dir) {
   const localViolations = [];
 
@@ -312,7 +412,7 @@ function walk(dir) {
     }
 
     if (!/\.(tsx|ts)$/.test(entry.name)) continue;
-    if (fullPath === tokenFile) continue;
+    if (fullPath === tokenFile || fullPath === kitPrimitivesFile) continue;
 
     const source = readFileSync(fullPath, "utf8");
     const rel = relative(process.cwd(), fullPath);
@@ -370,6 +470,7 @@ violations.push(...checkSemanticColorKeys());
 violations.push(...checkTabBarLayoutReserve());
 violations.push(...checkComposedPixelReserveExports());
 violations.push(...checkIconButtonHitTargets(join(mobileRoot, "src/components")));
+violations.push(...checkRawStyleValues());
 
 if (violations.length > 0) {
   console.error("Mobile design-token ratchet failed:\n");

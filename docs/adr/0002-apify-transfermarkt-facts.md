@@ -8,4 +8,4 @@ Mitigations that stay locked: a separate seed repo (not Nest at request time); f
 
 Status: accepted. Live *transport* (Store actor vs kader HTML) is superseded by ADR-0015. Facts-only, ExternalId, and “not Nest” still hold. Supersedes the seed-sources “do not scrape Transfermarkt” recommendation for this pipeline only.
 
-`tmLogoUrl` as a **persisted product URL** stays dropped. Club crests, league badges, and honour trophies may be stored as **admin-only object-store bytes** (`catalog_mark`, `rights: unresolved`, `visibility: admin_only`) the same way player portraits are — never hot-linked, never on collector / OG surfaces until rights are cleared.
+`tmLogoUrl` as a **persisted product URL** stays dropped. Club crests, league badges, and honour trophies may be stored as **admin-only object-store bytes** (`catalog_mark`, `rights: unresolved`, `visibility: admin_only`) the same way player portraits are — never hot-linked, never on collector / OG surfaces until rights are cleared. (Superseded in part by ADR-0068: signed-in Collectors see club and national team marks.)

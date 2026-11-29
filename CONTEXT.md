@@ -342,8 +342,8 @@ Titles and trophies from Transfermarkt `/erfolge/…` for **Club** and **Nationa
 _Avoid_: scraping market-value charts as honours; inventing titles not on the page; treating “Teilnehmer” participation rows as wins without keeping the vendor wording; blocking a Club season squad map only because the club Honours page failed when identity facts already landed; persisting the Transfermarkt image URL on the honour row
 
 **Catalog mark**:
-Club crest, league badge, honour trophy, and national-team mark bytes from the Transfermarkt image CDN. Stamdata now: stored like Player photo (`rights: unresolved`, `visibility: admin_only`). Postgres: **`catalog_mark`**. Object keys are ours (`club/{tmId}/crest`, `league/{code}/badge`, `honour/erfolge/{id}`) — never `tmLogoUrl`. Admin Master Data and club Honours may render them; Expo, Astro, and OG do not until rights are cleared.
-_Avoid_: treating the crest as ADR-0002 “TM branding” drop of a hot-linked URL; inventing SVG crests; using `KitPhoto` as a club mark; serving unresolved marks on collector surfaces
+Club crest, league badge, honour trophy, and national-team mark bytes from the Transfermarkt image CDN. Stamdata now: stored like Player photo (`rights: unresolved`). Club and national-team marks are `visibility: public`: signed-in Collectors see them in the app (ADR-0068). League badges and honour trophies are `admin_only`. Postgres: **`catalog_mark`**. Object keys are ours (`club/{tmId}/crest`, `league/{code}/badge`, `honour/erfolge/{id}`) — never `tmLogoUrl`. Admin Master Data and club Honours may render them; Astro and OG do not until rights are cleared.
+_Avoid_: treating the crest as ADR-0002 “TM branding” drop of a hot-linked URL; inventing SVG crests; using `KitPhoto` as a club mark; serving an `admin_only` mark to a Collector
 
 **NationalTeam season**:
 Catalog row that a **NationalTeam** fielded a squad in a **Season** — sibling of `TeamSeason` (club path). Stamdata now for Denmark WC 2010 proof. Postgres: **`national_team_season`** + **`player_national_team_season`** — not a Club row.
