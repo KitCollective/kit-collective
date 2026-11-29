@@ -1,0 +1,75 @@
+import type { Theme } from "@/kit-theme/theme";
+
+/** Layout of the Profil's own pieces. Colours and text come from the shared components. */
+export function profileStyle(theme: Theme) {
+  return {
+    scroll: { paddingBottom: theme.space.xxl },
+    identity: {
+      flexDirection: "row" as const,
+      alignItems: "center" as const,
+      gap: theme.space.lg,
+      paddingHorizontal: theme.space.lg,
+    },
+    identityText: { flex: 1, gap: theme.space.xxs },
+    twoButtons: {
+      flexDirection: "row" as const,
+      gap: theme.space.sm,
+      paddingHorizontal: theme.space.lg,
+    },
+    half: { flex: 1 },
+    strip: { flexDirection: "row" as const, gap: theme.space.xxs },
+    stripPhoto: { flex: 1 },
+    avatarBlock: {
+      alignItems: "center" as const,
+      gap: theme.space.xs,
+      paddingVertical: theme.space.sm,
+    },
+    grid: { paddingHorizontal: theme.space.lg, gap: theme.space.lg },
+    gridRow: { gap: theme.space.md },
+    gridCell: { flex: 1 / 2 },
+    loadingRow: {
+      flexDirection: "row" as const,
+      paddingHorizontal: theme.space.lg,
+      gap: theme.space.md,
+    },
+    choice: {
+      flexDirection: "row" as const,
+      alignItems: "center" as const,
+      justifyContent: "space-between" as const,
+      gap: theme.space.md,
+      minHeight: theme.size.row,
+      marginHorizontal: theme.space.lg,
+      paddingVertical: theme.space.sm,
+      borderBottomWidth: 1,
+      borderBottomColor: theme.color.borderSubtle,
+    },
+    choiceLabel: { flexShrink: 1 },
+    fieldFooter: {
+      flexDirection: "row" as const,
+      alignItems: "center" as const,
+      justifyContent: "space-between" as const,
+    },
+  };
+}
+
+/** The date wheel: five rows high, the chosen one in the middle band. */
+export function wheelStyle(theme: Theme) {
+  const row = theme.size.hitTarget;
+  const visibleRows = 5;
+  return {
+    rowHeight: row,
+    frame: { flexDirection: "row" as const, height: row * visibleRows },
+    band: {
+      position: "absolute" as const,
+      left: 0,
+      right: 0,
+      top: row * ((visibleRows - 1) / 2),
+      height: row,
+      borderRadius: theme.radius.md,
+      backgroundColor: theme.color.fillSecondary,
+    },
+    column: { flex: 1 },
+    columnContent: { paddingVertical: row * ((visibleRows - 1) / 2) },
+    item: { height: row, alignItems: "center" as const, justifyContent: "center" as const },
+  };
+}

@@ -19,9 +19,9 @@ describe("Profil and its drills sit on the white canvas (KIT-520 AC 1)", () => {
     expect(source).not.toContain("ProfileSurfaceGroup");
   });
 
-  it("paints Profil home on canvas", () => {
+  it("puts Profil home on the shared Screen, which paints the canvas", () => {
     const home = readFileSync(join(profileDir, "index.tsx"), "utf8");
-    expect(home).toContain("backgroundColor: theme.canvas");
+    expect(home).toContain("<Screen ");
   });
 
   it("registers Se som andre in the Profil stack", () => {
@@ -34,17 +34,17 @@ describe("Profil and its drills sit on the white canvas (KIT-520 AC 1)", () => {
 describe("Profil home (KIT-520)", () => {
   const home = readFileSync(join(profileDir, "index.tsx"), "utf8");
 
-  it("opens Indstillinger from a header Icon button, not from a row", () => {
-    expect(home).toContain('name="Indstillinger"');
-    expect(home).not.toContain('title="Indstillinger"');
+  it("opens Indstillinger from the header action, not from a row", () => {
+    expect(home).toContain("label: PROFILE_COPY.settings");
+    expect(home).not.toContain("title={PROFILE_COPY.settings}");
     expect(home).not.toContain("Cookie-indstillinger");
     expect(home).not.toContain("cookie-indstillinger");
   });
 
   it("holds Rediger profil and Se som andre as secondary Buttons", () => {
     expect(home.match(/variant="secondary"/g)).toHaveLength(2);
-    expect(home).toContain('label="Rediger profil"');
-    expect(home).toContain('label="Se som andre"');
+    expect(home).toContain("label={PROFILE_COPY.editProfile}");
+    expect(home).toContain("label={PROFILE_COPY.seeAsOthers}");
   });
 });
 

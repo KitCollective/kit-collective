@@ -1,32 +1,30 @@
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { View } from "react-native";
 import { fetchCollectionJerseys } from "@/api/collection";
 import { fetchFavorites } from "@/api/favorites";
-import { resolveAvatarUrl } from "@/api/identity";
 import { useAuth } from "@/auth/AuthProvider";
-import { Avatar } from "@/components/avatar";
-import { ProfileFlatSection, ProfileHomeRow, ProfileRowDivider } from "@/components/profile-ui";
-import { ScreenHeader } from "@/components/screen-header";
 import { tabBarContentInset } from "@/components/tab-bar-metrics";
-import { Button, IconButton } from "@/components/ui";
+import { useKitTheme } from "@/kit-theme";
 import { registerPlaceHome, useIsPlaceHomeLive } from "@/navigation/place-homes";
 import { writePlaceOverview } from "@/navigation/place-overview-cache";
 import { PlacePagerScreen } from "@/navigation/place-pager-screen";
 import { usePlaceOverview } from "@/navigation/use-place-overview";
-import { identityCaption, profileHomeRows } from "@/profile/profile-view-model";
-import { useTypography } from "@/theme/brand-fonts";
-import { space } from "@/theme/tokens";
+import { FrontStrip } from "@/profile/front-strip";
+import { PROFILE_COPY } from "@/profile/profile-copy";
+import { ProfileIdentity } from "@/profile/profile-identity";
+import { ProfileScroll } from "@/profile/profile-scroll";
+import { profileStyle } from "@/profile/profile-style";
+import { frontStrip, identityCaption, profileHomeRows } from "@/profile/profile-view-model";
 import { useStableSafeAreaInsets } from "@/theme/use-stable-safe-area-insets";
-import { useTheme } from "@/theme/use-theme";
+import { Button, ListRow, Screen, ScreenHeader, Stack } from "@/ui";
 
 export default function ProfileHomeScreen() {
   return <PlacePagerScreen place="profile" />;
 }
 
 function ProfileHome() {
-  const theme = useTheme();
-  const typography = useTypography();
+  const style = profileStyle(useKitTheme());
   const insets = useStableSafeAreaInsets();
   const router = useRouter();
   const { user, accessToken, refreshUser } = useAuth();
@@ -35,6 +33,7 @@ function ProfileHome() {
   const [favoriteCount, setFavoriteCount] = useState(cachedProfile?.favoriteCount ?? 0);
   // The number Se som andre shows: only the jerseys other Collectors can see.
   const [visibleJerseyCount, setVisibleJerseyCount] = useState(0);
+  const [photoUrls, setPhotoUrls] = useState<string[]>([]);
 
   useEffect(() => {
     if (!cachedProfile) {
@@ -43,15 +42,11 @@ function ProfileHome() {
     setFavoriteCount(cachedProfile.favoriteCount);
   }, [cachedProfile]);
 
-  const tabBarPadding = tabBarContentInset(insets.bottom);
-
-  const avatarHeaders =
-    accessToken && user?.avatarUrl ? { Authorization: `Bearer ${accessToken}` } : undefined;
-
   const refreshCounts = useCallback(async () => {
     if (!accessToken) {
       setFavoriteCount(0);
       setVisibleJerseyCount(0);
+      setPhotoUrls([]);
       return;
     }
 
@@ -66,8 +61,10 @@ function ProfileHome() {
     try {
       const response = await fetchCollectionJerseys(accessToken);
       setVisibleJerseyCount(response.jerseys.filter((jersey) => !jersey.private).length);
+      setPhotoUrls(frontStrip(response.jerseys));
     } catch {
       setVisibleJerseyCount(0);
+      setPhotoUrls([]);
     }
   }, [accessToken]);
 
@@ -81,15 +78,6 @@ function ProfileHome() {
     }, [isLive, refreshCounts, refreshUser]),
   );
 
-  const caption = user
-    ? identityCaption({
-        city: user.city,
-        countryLabel: user.countryLabel,
-        showCity: user.showCity,
-        jerseyCount: visibleJerseyCount,
-      })
-    : null;
-
   const entitlement = user?.entitlement ?? null;
   const rows = useMemo(
     () => profileHomeRows({ favoriteCount, entitlement, now: new Date() }),
@@ -97,123 +85,78 @@ function ProfileHome() {
   );
 
   return (
-    <View
-      style={[styles.container, { backgroundColor: theme.canvas, paddingBottom: tabBarPadding }]}
-    >
+    <Screen testID="profile-home">
       <ScreenHeader
-        title="Profil"
-        trailing={
-          <View style={[styles.settingsButton, { backgroundColor: theme.fillSecondary }]}>
-            <IconButton
-              name="Indstillinger"
-              icon="settings-outline"
-              onPress={() => router.push("/(tabs)/profile/indstillinger")}
-            />
-          </View>
-        }
+        title={PROFILE_COPY.title}
+        action={{
+          icon: "settings-outline",
+          label: PROFILE_COPY.settings,
+          onPress: () => router.push("/(tabs)/profile/indstillinger"),
+          testID: "profile-settings",
+        }}
       />
-      <ScrollView contentContainerStyle={styles.content}>
-        {user ? (
-          <View style={styles.identityRow}>
-            <Avatar
+      <ProfileScroll bottomInset={tabBarContentInset(insets.bottom)}>
+        <Stack gap="lg">
+          {user ? (
+            <ProfileIdentity
               handle={user.handle}
-              uri={resolveAvatarUrl(user.avatarUrl ?? null)}
-              uriHeaders={avatarHeaders}
-              size="lg"
+              caption={identityCaption({
+                city: user.city,
+                countryLabel: user.countryLabel,
+                showCity: user.showCity,
+                jerseyCount: visibleJerseyCount,
+              })}
+              avatarUrl={user.avatarUrl}
+              accessToken={accessToken}
             />
-            <View style={styles.identityText}>
-              <Text style={[typography.label, styles.handle, { color: theme.contentPrimary }]}>
-                {user.handle}
-              </Text>
-              {caption ? (
-                <Text style={[typography.mono, { color: theme.contentSecondary }]}>{caption}</Text>
-              ) : null}
-            </View>
-          </View>
-        ) : null}
+          ) : null}
 
-        <View style={styles.buttonRow}>
-          <View style={styles.buttonCell}>
-            <Button
-              label="Rediger profil"
-              variant="secondary"
-              width="fill"
-              onPress={() => router.push("/(tabs)/profile/edit")}
-            />
-          </View>
-          <View style={styles.buttonCell}>
-            <Button
-              label="Se som andre"
-              variant="secondary"
-              width="fill"
-              disabled={!user}
-              onPress={() =>
-                user &&
-                router.push({
-                  pathname: "/(tabs)/profile/se-som-andre",
-                  params: { handle: user.handle },
-                })
-              }
-            />
-          </View>
-        </View>
-
-        <ProfileFlatSection>
-          {rows.map((row, index) => (
-            <View key={row.key}>
-              {index > 0 ? <ProfileRowDivider inset={false} /> : null}
-              <ProfileHomeRow
-                label={row.label}
-                value={row.value}
-                accessibilityLabel={row.accessibilityLabel}
-                monoValue={row.key === "favorites"}
-                onPress={
-                  row.key === "favorites"
-                    ? () => router.push("/(tabs)/profile/favoritter")
-                    : undefined
-                }
+          <View style={style.twoButtons}>
+            <View style={style.half}>
+              <Button
+                label={PROFILE_COPY.editProfile}
+                variant="secondary"
+                onPress={() => router.push("/(tabs)/profile/edit")}
               />
             </View>
-          ))}
-        </ProfileFlatSection>
-      </ScrollView>
-    </View>
+            <View style={style.half}>
+              <Button
+                label={PROFILE_COPY.seeAsOthers}
+                variant="secondary"
+                disabled={!user}
+                onPress={() => router.push("/(tabs)/profile/se-som-andre")}
+              />
+            </View>
+          </View>
+
+          <FrontStrip photoUrls={photoUrls} accessToken={accessToken} />
+
+          <View>
+            {rows.map((row) =>
+              row.key === "favorites" ? (
+                <ListRow
+                  key={row.key}
+                  variant="value"
+                  title={row.label}
+                  value={row.value}
+                  onPress={() => router.push("/(tabs)/profile/favoritter")}
+                  testID="profile-favorites"
+                />
+              ) : (
+                <ListRow
+                  key={row.key}
+                  variant="status"
+                  title={row.label}
+                  status={row.value}
+                  testID="profile-plus"
+                />
+              ),
+            )}
+          </View>
+        </Stack>
+      </ProfileScroll>
+    </Screen>
   );
 }
 
 registerPlaceHome("profile", ProfileHome);
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    paddingHorizontal: space.insetMd,
-  },
-  content: {
-    gap: space.gapLg,
-    paddingBottom: space.insetLg,
-  },
-  settingsButton: {
-    borderRadius: 22,
-  },
-  identityRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: space.gapMd,
-  },
-  identityText: {
-    flex: 1,
-    gap: 2,
-  },
-  handle: {
-    fontSize: 18,
-    lineHeight: 22,
-    fontWeight: "600",
-  },
-  buttonRow: {
-    flexDirection: "row",
-    gap: space.gapSm,
-  },
-  buttonCell: {
-    flex: 1,
-  },
-});
