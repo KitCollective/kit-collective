@@ -24,7 +24,7 @@ export const WISHLIST_AND_HELPER_COPY =
   "Valgte felter kombineres med OG — en trøje skal matche alle valgte felter.";
 
 export function resolveWishlistSheetTitle(mode: WishlistSheetMode): string {
-  return mode === "list" ? "Ønske" : "Ny ønskerække";
+  return mode === "list" ? "Ønsker" : "Ny ønskerække";
 }
 
 export function emptyWishlistCriteria(): WishlistCriteria {

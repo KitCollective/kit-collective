@@ -1,10 +1,11 @@
 import type { WishlistEntry } from "@kit/api-contract";
 import { JERSEY_SIZES, KIT_TYPES } from "@kit/domain";
 import { type Href, useRouter } from "expo-router";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Image,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -36,9 +37,14 @@ import { useTypography } from "@/theme/brand-fonts";
 import { radius, space } from "@/theme/tokens";
 import { useStableSafeAreaInsets } from "@/theme/use-stable-safe-area-insets";
 import { useTheme } from "@/theme/use-theme";
+import { WishMoreSheet } from "@/wishlist/wish-more-sheet";
 import { useWishlistBadge } from "@/wishlist/wishlist-badge";
 import { WishlistSellPage } from "@/wishlist/wishlist-sell-page";
-import { buildWishlistViewModel } from "@/wishlist/wishlist-view-model";
+import {
+  buildWishlistViewModel,
+  WISH_DELETE_CONFIRM,
+  WISH_MORE,
+} from "@/wishlist/wishlist-view-model";
 import {
   applyWishlistSideSelection,
   buildWishlistWritePayload,
@@ -72,6 +78,9 @@ export function WishlistScreen() {
   // A form left open when Plus expired could only fail on Gem, so it falls back to the list.
   const shownMode: WishlistSheetMode = page === "lapsed" ? "list" : mode;
   const [deletingEntryId, setDeletingEntryId] = useState<string | null>(null);
+  const [moreEntry, setMoreEntry] = useState<WishlistEntry | null>(null);
+  const [moreOpen, setMoreOpen] = useState(false);
+  const pendingMoreAction = useRef<"edit" | "delete" | null>(null);
   const [entries, setEntries] = useState<WishlistEntry[]>(cachedWishlist?.entries ?? []);
   const [loading, setLoading] = useState(cachedWishlist == null);
   const [saving, setSaving] = useState(false);
@@ -248,6 +257,34 @@ export function WishlistScreen() {
     void handleDelete(deletingEntryId);
   };
 
+  const openMore = (entry: WishlistEntry) => {
+    pendingMoreAction.current = null;
+    setMoreEntry(entry);
+    setMoreOpen(true);
+  };
+
+  // iOS cannot present a Modal over one that is still leaving, so the choice waits for More to hide.
+  const runPendingMoreAction = () => {
+    const next = pendingMoreAction.current;
+    pendingMoreAction.current = null;
+    if (!moreEntry) {
+      return;
+    }
+    if (next === "edit") {
+      void openEditForm(moreEntry);
+    } else if (next === "delete") {
+      setDeletingEntryId(moreEntry.id);
+    }
+  };
+
+  const chooseMoreAction = (action: "edit" | "delete") => {
+    pendingMoreAction.current = action;
+    setMoreOpen(false);
+    if (Platform.OS !== "ios") {
+      runPendingMoreAction();
+    }
+  };
+
   const handleThumbPress = (route: string) => {
     // SAFETY: the view-model builds `/search/${jerseyId}`, a typed Expo Router Href.
     router.push(route as Href);
@@ -265,7 +302,7 @@ export function WishlistScreen() {
     );
   }
 
-  const { lapsedCard, canAdd } = viewModel;
+  const { lapsedCard, canAdd, rowAction } = viewModel;
   const lapsedNotice = lapsedCard ? (
     <View
       testID="wishlist-lapsed-card"
@@ -290,6 +327,19 @@ export function WishlistScreen() {
         trailing={
           shownMode === "form" ? (
             <IconButton name="Tilbage" icon="chevron-back" onPress={() => setMode("list")} />
+          ) : canAdd ? (
+            <IconButton
+              name="Tilføj ønske"
+              testID="wishlist-add"
+              icon="add"
+              onPress={() => void openCreateForm()}
+              iconColor={theme.contentInverse}
+              style={({ pressed }) => [
+                styles.addDisc,
+                { backgroundColor: theme.fillPrimary },
+                pressed && styles.addPressed,
+              ]}
+            />
           ) : undefined
         }
       />
@@ -308,7 +358,7 @@ export function WishlistScreen() {
                     canAdd ? (
                       <Button
                         label={resolveWishlistEmptyActionLabel()}
-                        testID="wishlist-add"
+                        testID="wishlist-empty-add"
                         variant="primary"
                         width="fill"
                         onPress={() => void openCreateForm()}
@@ -318,145 +368,128 @@ export function WishlistScreen() {
                 />
               </>
             ) : (
-              <>
-                <ScrollView>
-                  {lapsedNotice}
-                  {viewModel.rows.map((row, index) => {
-                    const entry = entries[index];
-                    return (
-                      <View
-                        key={row.id}
-                        style={[
-                          styles.wishRow,
-                          index < viewModel.rows.length - 1 && {
-                            borderBottomWidth: StyleSheet.hairlineWidth,
-                            borderBottomColor: theme.borderSubtle,
-                          },
-                        ]}
-                      >
-                        <View style={styles.manageRow}>
-                          <View
-                            style={styles.manageMain}
-                            accessible
-                            accessibilityLabel={row.accessibilityLabel}
+              <ScrollView>
+                {lapsedNotice}
+                {viewModel.rows.map((row, index) => {
+                  const entry = entries[index];
+                  return (
+                    <View
+                      key={row.id}
+                      style={[
+                        styles.wishRow,
+                        index < viewModel.rows.length - 1 && {
+                          borderBottomWidth: StyleSheet.hairlineWidth,
+                          borderBottomColor: theme.borderSubtle,
+                        },
+                      ]}
+                    >
+                      <View style={styles.manageRow}>
+                        <View
+                          style={styles.manageMain}
+                          accessible
+                          accessibilityLabel={row.accessibilityLabel}
+                        >
+                          <Text
+                            style={[typography.label, { color: theme.contentPrimary }]}
+                            importantForAccessibility="no-hide-descendants"
                           >
+                            {row.title}
+                          </Text>
+                          <Text
+                            style={[typography.mono, { color: theme.contentMuted }]}
+                            importantForAccessibility="no-hide-descendants"
+                          >
+                            {row.facetLine}
+                          </Text>
+                        </View>
+                        {row.badge.kind === "new" ? (
+                          <View style={[styles.newPill, { backgroundColor: theme.fillPrimary }]}>
                             <Text
-                              style={[typography.label, { color: theme.contentPrimary }]}
-                              importantForAccessibility="no-hide-descendants"
-                            >
-                              {row.title}
-                            </Text>
-                            <Text
-                              style={[typography.mono, { color: theme.contentMuted }]}
-                              importantForAccessibility="no-hide-descendants"
-                            >
-                              {row.facetLine}
-                            </Text>
-                          </View>
-                          {row.badge.kind === "new" ? (
-                            <View style={[styles.newPill, { backgroundColor: theme.fillPrimary }]}>
-                              <Text
-                                style={[typography.captionSm, { color: theme.contentInverse }]}
-                                importantForAccessibility="no-hide-descendants"
-                              >
-                                {row.badge.label}
-                              </Text>
-                            </View>
-                          ) : row.badge.kind === "count" ? (
-                            <Text
-                              style={[typography.mono, { color: theme.contentMuted }]}
+                              style={[typography.captionSm, { color: theme.contentInverse }]}
                               importantForAccessibility="no-hide-descendants"
                             >
                               {row.badge.label}
                             </Text>
-                          ) : null}
-                          {entry && lapsedCard ? (
-                            <Button
-                              label="Slet"
-                              testID="wishlist-lapsed-delete"
-                              variant="tertiary"
-                              onPress={() => setDeletingEntryId(entry.id)}
-                            />
-                          ) : entry ? (
-                            <>
-                              <IconButton
-                                name="Rediger"
-                                icon="create-outline"
-                                onPress={() => void openEditForm(entry)}
-                              />
-                              <IconButton
-                                name="Slet"
-                                icon="trash-outline"
-                                onPress={() => void handleDelete(entry.id)}
-                              />
-                            </>
-                          ) : null}
-                        </View>
-                        {row.emptyLabel ? (
-                          <Text style={[typography.caption, { color: theme.contentMuted }]}>
-                            {row.emptyLabel}
-                          </Text>
-                        ) : row.thumbs.length > 0 ? (
-                          <ScrollView
-                            horizontal
-                            showsHorizontalScrollIndicator={false}
-                            contentContainerStyle={styles.thumbRow}
+                          </View>
+                        ) : row.badge.kind === "count" ? (
+                          <Text
+                            style={[typography.mono, { color: theme.contentMuted }]}
+                            importantForAccessibility="no-hide-descendants"
                           >
-                            {row.thumbs.map((thumb) => (
-                              <Pressable
-                                key={thumb.jerseyId}
-                                style={styles.thumb}
-                                accessibilityRole="button"
-                                accessibilityLabel={thumb.accessibilityLabel}
-                                onPress={() => handleThumbPress(thumb.route)}
-                              >
-                                {thumb.thumbUrl ? (
-                                  <Image
-                                    source={{
-                                      uri: resolvePhotoUrl(thumb.thumbUrl),
-                                      headers: accessToken
-                                        ? { Authorization: `Bearer ${accessToken}` }
-                                        : undefined,
-                                    }}
-                                    style={[
-                                      styles.thumbImage,
-                                      { backgroundColor: theme.fillSecondary },
-                                    ]}
-                                    resizeMode="cover"
-                                  />
-                                ) : (
-                                  <View
-                                    style={[
-                                      styles.thumbImage,
-                                      { backgroundColor: theme.fillSecondary },
-                                    ]}
-                                  />
-                                )}
-                                <Text
-                                  style={[typography.captionSm, { color: theme.contentSecondary }]}
-                                  numberOfLines={1}
-                                  importantForAccessibility="no-hide-descendants"
-                                >
-                                  {thumb.handle}
-                                </Text>
-                              </Pressable>
-                            ))}
-                          </ScrollView>
+                            {row.badge.label}
+                          </Text>
+                        ) : null}
+                        {entry && rowAction === "delete" ? (
+                          <Button
+                            label={WISH_MORE.deleteLabel}
+                            testID="wishlist-lapsed-delete"
+                            variant="tertiary"
+                            onPress={() => setDeletingEntryId(entry.id)}
+                          />
+                        ) : entry ? (
+                          <IconButton
+                            testID="wishlist-more"
+                            name={WISH_MORE.name}
+                            icon="ellipsis-horizontal"
+                            onPress={() => openMore(entry)}
+                          />
                         ) : null}
                       </View>
-                    );
-                  })}
-                </ScrollView>
-                {canAdd ? (
-                  <Button
-                    label="Tilføj"
-                    testID="wishlist-add"
-                    variant="primary"
-                    width="fill"
-                    onPress={() => void openCreateForm()}
-                  />
-                ) : null}
-              </>
+                      {row.emptyLabel ? (
+                        <Text style={[typography.caption, { color: theme.contentMuted }]}>
+                          {row.emptyLabel}
+                        </Text>
+                      ) : row.thumbs.length > 0 ? (
+                        <ScrollView
+                          horizontal
+                          showsHorizontalScrollIndicator={false}
+                          contentContainerStyle={styles.thumbRow}
+                        >
+                          {row.thumbs.map((thumb) => (
+                            <Pressable
+                              key={thumb.jerseyId}
+                              style={styles.thumb}
+                              accessibilityRole="button"
+                              accessibilityLabel={thumb.accessibilityLabel}
+                              onPress={() => handleThumbPress(thumb.route)}
+                            >
+                              {thumb.thumbUrl ? (
+                                <Image
+                                  source={{
+                                    uri: resolvePhotoUrl(thumb.thumbUrl),
+                                    headers: accessToken
+                                      ? { Authorization: `Bearer ${accessToken}` }
+                                      : undefined,
+                                  }}
+                                  style={[
+                                    styles.thumbImage,
+                                    { backgroundColor: theme.fillSecondary },
+                                  ]}
+                                  resizeMode="cover"
+                                />
+                              ) : (
+                                <View
+                                  style={[
+                                    styles.thumbImage,
+                                    { backgroundColor: theme.fillSecondary },
+                                  ]}
+                                />
+                              )}
+                              <Text
+                                style={[typography.captionSm, { color: theme.contentSecondary }]}
+                                numberOfLines={1}
+                                importantForAccessibility="no-hide-descendants"
+                              >
+                                {thumb.handle}
+                              </Text>
+                            </Pressable>
+                          ))}
+                        </ScrollView>
+                      ) : null}
+                    </View>
+                  );
+                })}
+              </ScrollView>
             )}
           </View>
         ) : (
@@ -539,11 +572,20 @@ export function WishlistScreen() {
         )}
       </View>
 
+      <WishMoreSheet
+        visible={moreOpen}
+        onDismiss={() => {
+          pendingMoreAction.current = null;
+          setMoreOpen(false);
+        }}
+        onModalHide={runPendingMoreAction}
+        onEdit={() => chooseMoreAction("edit")}
+        onDelete={() => chooseMoreAction("delete")}
+      />
+
       <ConfirmSheet
         visible={deletingEntryId !== null}
-        title="Slet ønske?"
-        consequence="Ønsket forsvinder fra din liste."
-        confirmLabel="Slet"
+        {...WISH_DELETE_CONFIRM}
         confirmTestID="wishlist-delete-confirm"
         onConfirm={confirmDelete}
         onDismiss={() => setDeletingEntryId(null)}
@@ -589,6 +631,16 @@ const styles = StyleSheet.create({
   listBody: {
     flex: 1,
     gap: space.insetMd,
+  },
+  addDisc: {
+    width: 44,
+    height: 44,
+    borderRadius: radius.pill,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  addPressed: {
+    opacity: 0.9,
   },
   formBody: {
     gap: space.insetMd,

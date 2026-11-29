@@ -38,8 +38,8 @@ const baseEntry = {
 } satisfies WishlistEntry;
 
 describe("resolveWishlistSheetTitle", () => {
-  it("uses locked Ønske title for list mode", () => {
-    expect(resolveWishlistSheetTitle("list")).toBe("Ønske");
+  it("uses locked Ønsker title for list mode", () => {
+    expect(resolveWishlistSheetTitle("list")).toBe("Ønsker");
   });
 
   it("uses locked Ny ønskerække title for form mode", () => {
