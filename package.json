@@ -9,7 +9,6 @@
     "test:factory-scripts": "node --test scripts/tests/*.test.mjs",
     "verify": "node scripts/verify.mjs --changed",
     "check:ratchets": "node scripts/run-ratchets.mjs",
-    "test:optio": "pnpm --filter @kit/bb-plugin-optio typecheck && pnpm --filter @kit/bb-plugin-optio test",
     "check:factory-ci-tests": "node scripts/check-factory-ci-tests.mjs",
     "seed:bulk": "node --env-file=.env seed/apify/scripts/seed-bulk.mjs",
     "lint": "biome lint .",

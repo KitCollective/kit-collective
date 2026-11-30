@@ -240,6 +240,7 @@ The bb workflow in which the Scenario judge runs one milestone's Holdout against
 _Avoid_: milestone promotion (Promotion is the PR itself); running it per issue
 
 **Optio**:
+_Retired (ADR-0073)_: Optio, and with it **Board**, **Staff**, **Charter**, **Heartbeat**, **Staff chat**, **Optio Inbox** and **Operating setting** below, no longer runs. The terms stay because earlier ADRs use them.
 The software factory built on bb: the bb plugin that runs KitCollective's Loops from Linear (the Board, the Loop registry, the record of runs, its pages in bb) and its Staff. Its code names no product; KitCollective's names live in `factory.config.json`.
 _Avoid_: Factory (its working name until 2026-10-15); meta-agents (its former plugin); the stand-alone Optio Factory and Optio Run (retired, replaced by this); the PI worker (archived); harness (the machine the runs use)
 
