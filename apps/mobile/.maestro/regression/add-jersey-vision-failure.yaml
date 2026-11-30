@@ -94,7 +94,7 @@ name: add-jersey-vision-failure
 - tapOn:
     id: detail-size-m
 - tapOn:
-    id: detail-condition-used
+    id: condition-scale
 - extendedWaitUntil:
     visible:
       id: confirm-save

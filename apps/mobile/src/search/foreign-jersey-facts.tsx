@@ -15,7 +15,7 @@ export function ForeignJerseyFacts({ facts }: { facts: readonly ForeignFact[] })
           key={fact.key}
           testID={`jersey-detail-fact-${fact.key}`}
           accessible
-          accessibilityLabel={`${fact.caption}, ${fact.value}`}
+          accessibilityLabel={fact.accessibilityLabel ?? `${fact.caption}, ${fact.value}`}
           style={style.column}
         >
           <View style={style.value}>

@@ -25,7 +25,7 @@ function jersey(overrides: Partial<CollectionJersey> = {}): CollectionJersey {
     catalogKitId: null,
     type: "home",
     size: "m",
-    condition: "used",
+    condition: 7,
     countryLabel: "Danmark",
     leagueLabel: null,
     clubLabel: "Brøndby IF",
@@ -120,7 +120,7 @@ describe("facts", () => {
     const { facts } = view(
       jersey({
         size: "xl",
-        condition: "new",
+        condition: 10,
         leagueLabel: "Superligaen",
         patches: [
           { id: "00000000-0000-4000-8000-0000000000a1", label: "Champions League" },
@@ -131,13 +131,13 @@ describe("facts", () => {
 
     expect(facts.map((fact) => [fact.key, fact.kind, fact.value, fact.caption])).toEqual([
       ["size", "print", "XL", "Størrelse"],
-      ["condition", "print", "Ny", "Stand"],
+      ["condition", "print", "10", "Stand af 10"],
       ["league", "mark", "Superligaen", "Superligaen"],
       ["badge", "text", "Champions League, Fair Play", "Badge"],
     ]);
     expect(facts.map((fact) => fact.accessibilityLabel)).toEqual([
       "Størrelse, XL",
-      "Stand, Ny",
+      "Stand, 10 af 10",
       "Liga, Superligaen",
       "Badge, Champions League, Fair Play",
     ]);

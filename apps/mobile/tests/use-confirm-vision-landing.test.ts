@@ -281,7 +281,7 @@ describe("A's save while its low-confidence guess is pending", () => {
     session = setDraftSeason(session, world.draftA, SEASON_A, "2023/24");
     session = selectDraftKitType(session, world.draftA, "home");
     session = selectDraftSize(session, world.draftA, "m");
-    session = selectDraftCondition(session, world.draftA, "used");
+    session = selectDraftCondition(session, world.draftA, 7);
     return { draftA: getDraft(session, world.draftA), states: world.states };
   }
 

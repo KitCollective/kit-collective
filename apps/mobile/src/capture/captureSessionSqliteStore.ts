@@ -1,7 +1,5 @@
 import {
-  JERSEY_CONDITIONS,
   JERSEY_SIZES,
-  type JerseyCondition,
   type JerseySize,
   KIT_TYPES,
   type KitType,
@@ -9,6 +7,7 @@ import {
   type PhotoRole,
   type PhotoSource,
 } from "@kit/domain";
+import { readStoredCondition } from "@/capture/storedCondition";
 import { draftDb } from "@/drafts/db";
 import { reloadCaptureSession } from "./captureSession";
 import type {
@@ -123,13 +122,6 @@ function readJerseySize(value: string | null): JerseySize | null {
   return JERSEY_SIZES.find((size) => size === value) ?? null;
 }
 
-function readJerseyCondition(value: string | null): JerseyCondition | null {
-  if (!value) {
-    return null;
-  }
-  return JERSEY_CONDITIONS.find((condition) => condition === value) ?? null;
-}
-
 function readPhotoRole(value: string | null): PhotoRole | null {
   if (!value) {
     return null;
@@ -166,7 +158,7 @@ function readDraft(row: DraftRow, photos: CaptureSessionPhoto[]): CaptureJerseyD
     seasonId: row.season_id,
     kitType: readKitType(row.kit_type),
     size: readJerseySize(row.size),
-    condition: readJerseyCondition(row.condition),
+    condition: readStoredCondition(row.condition),
     kitTypeSelected: row.kit_type_selected === 1,
     sizeSelected: row.size_selected === 1,
     conditionSelected: row.condition_selected === 1,

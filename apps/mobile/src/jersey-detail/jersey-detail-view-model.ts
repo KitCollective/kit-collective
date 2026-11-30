@@ -1,10 +1,6 @@
 import type { CollectionJersey } from "@kit/api-contract";
-import {
-  JERSEY_CONDITION_LABELS_DA,
-  JERSEY_SIZE_LABELS_DA,
-  KIT_TYPE_LABELS_DA,
-  MAX_USER_JERSEY_PHOTOS,
-} from "@kit/domain";
+import { JERSEY_SIZE_LABELS_DA, KIT_TYPE_LABELS_DA, MAX_USER_JERSEY_PHOTOS } from "@kit/domain";
+import { CONDITION_OF_TEN, CONDITION_TITLE, conditionSpoken } from "./condition-copy";
 
 /**
  * View logic for the own UserJersey page (docs/design-system.md, Revision 2026-11-28).
@@ -191,7 +187,7 @@ function headerFor(jersey: CollectionJersey): JerseyHeaderView {
 }
 
 function editableFact(
-  key: "size" | "condition" | "badge",
+  key: "size" | "badge",
   kind: FactView["kind"],
   caption: string,
   value: string,
@@ -211,8 +207,14 @@ function factsFor(jersey: CollectionJersey): FactView[] {
   const league = jersey.leagueLabel;
   return [
     editableFact("size", "print", "Størrelse", JERSEY_SIZE_LABELS_DA[jersey.size]),
-    // Today's three-step value until condition 1–10 lands.
-    editableFact("condition", "print", "Stand", JERSEY_CONDITION_LABELS_DA[jersey.condition]),
+    {
+      key: "condition",
+      kind: "print",
+      value: String(jersey.condition),
+      caption: CONDITION_OF_TEN,
+      accessibilityLabel: `${CONDITION_TITLE}, ${conditionSpoken(jersey.condition)}`,
+      accessibilityHint: `Ændrer ${CONDITION_TITLE.toLowerCase()}`,
+    },
     ...(league
       ? [
           {

@@ -9,8 +9,10 @@ import {
   ENTITLEMENT_SOURCES,
   EXTERNAL_ID_ENTITY_TYPES,
   HONOUR_SUBJECT_TYPES,
-  JERSEY_CONDITIONS,
+  JERSEY_CONDITION_MAX,
+  JERSEY_CONDITION_MIN,
   JERSEY_SIZES,
+  type JerseyCondition,
   KIT_PHOTO_RIGHTS,
   KIT_PHOTO_VISIBILITY,
   KIT_TYPES,
@@ -85,7 +87,6 @@ export const identityLinkedProviderEnum = pgEnum(
 export const userLocaleEnum = pgEnum("user_locale", USER_LOCALES);
 export const appearanceModeEnum = pgEnum("appearance_mode", APPEARANCE_MODES);
 export const jerseySizeEnum = pgEnum("jersey_size", JERSEY_SIZES);
-export const jerseyConditionEnum = pgEnum("jersey_condition", JERSEY_CONDITIONS);
 export const photoRoleEnum = pgEnum("photo_role", PHOTO_ROLES);
 export const photoSourceEnum = pgEnum("photo_source", PHOTO_SOURCES);
 export const ocrStatusEnum = pgEnum("ocr_status", OCR_STATUSES);
@@ -652,7 +653,8 @@ export const userJersey = pgTable(
     catalogKitId: uuid("catalog_kit_id").references(() => kit.id),
     type: kitTypeEnum("type").notNull(),
     size: jerseySizeEnum("size").notNull(),
-    condition: jerseyConditionEnum("condition").notNull(),
+    /** Whole number 1–10: 1 is worn out, 10 is as new. */
+    condition: smallint("condition").$type<JerseyCondition>().notNull(),
     authenticity: authenticityEnum("authenticity").notNull().default("unknown"),
     notes: text("notes"),
     draftId: uuid("draft_id"),
@@ -668,6 +670,10 @@ export const userJersey = pgTable(
         (${table.clubId} IS NOT NULL AND ${table.nationalTeamId} IS NULL)
         OR (${table.clubId} IS NULL AND ${table.nationalTeamId} IS NOT NULL)
       )`,
+    ),
+    check(
+      "user_jersey_condition_range",
+      sql`${table.condition} BETWEEN ${sql.raw(String(JERSEY_CONDITION_MIN))} AND ${sql.raw(String(JERSEY_CONDITION_MAX))}`,
     ),
   ],
 );

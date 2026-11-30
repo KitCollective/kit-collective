@@ -145,7 +145,7 @@ describe("resolveIdentityBlock: low confidence", () => {
     const { session } = filledSession();
     const id = getActiveDraft(session).id;
     let next = selectDraftSize(session, id, "m");
-    next = selectDraftCondition(next, id, "used");
+    next = selectDraftCondition(next, id, 7);
     const draft = getActiveDraft(next);
     expect(confirmSaveEnabled({ draft, lowConfidencePending: false })).toBe(true);
     expect(confirmSaveEnabled({ draft, lowConfidencePending: true })).toBe(false);
@@ -219,7 +219,7 @@ describe("the empty block after Vision found nothing", () => {
     session = setDraftSeason(session, id, SEASON_ID, "2023/24");
     session = selectDraftKitType(session, id, "home");
     session = selectDraftSize(session, id, "m");
-    session = selectDraftCondition(session, id, "used");
+    session = selectDraftCondition(session, id, 7);
     const draft = getActiveDraft(session);
 
     const block = resolveIdentityBlock(baseInput({ draft }));
@@ -238,7 +238,7 @@ describe("confirmSaveEnabled", () => {
       (s) => setDraftSeason(s, id, SEASON_ID, "2023/24"),
       (s) => selectDraftKitType(s, id, "home"),
       (s) => selectDraftSize(s, id, "m"),
-      (s) => selectDraftCondition(s, id, "used"),
+      (s) => selectDraftCondition(s, id, 7),
     ];
     let session = base;
     for (const [index, step] of steps.entries()) {
@@ -255,7 +255,7 @@ describe("confirmSaveEnabled", () => {
     const { session } = filledSession();
     const id = getActiveDraft(session).id;
     let next = selectDraftSize(session, id, "m");
-    next = selectDraftCondition(next, id, "used");
+    next = selectDraftCondition(next, id, 7);
     const draft = { ...getActiveDraft(next), photos: [] };
     expect(confirmSaveEnabled({ draft, lowConfidencePending: false })).toBe(false);
   });
@@ -264,7 +264,7 @@ describe("confirmSaveEnabled", () => {
     const { session } = filledSession();
     const id = getActiveDraft(session).id;
     let next = selectDraftSize(session, id, "m");
-    next = selectDraftCondition(next, id, "used");
+    next = selectDraftCondition(next, id, 7);
     const draft = {
       ...getActiveDraft(next),
       clubId: null,

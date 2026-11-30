@@ -73,7 +73,7 @@ describe("adminCollectorJerseyDrillSchema", () => {
       seasonLabel: "2024/25",
       type: "home" as const,
       size: "m" as const,
-      condition: "used" as const,
+      condition: 7 as const,
       photos: [
         {
           id: "550e8400-e29b-41d4-a716-446655440002",

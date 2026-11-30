@@ -10,7 +10,7 @@ draftDb.execSync(`
     season_id TEXT,
     kit_type TEXT NOT NULL DEFAULT 'home',
     size TEXT NOT NULL DEFAULT 'm',
-    condition TEXT NOT NULL DEFAULT 'used',
+    condition TEXT NOT NULL DEFAULT '7',
     active_role TEXT,
     updated_at INTEGER NOT NULL
   );

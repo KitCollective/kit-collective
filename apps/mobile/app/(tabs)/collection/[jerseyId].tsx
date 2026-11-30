@@ -20,6 +20,7 @@ import { ClubPickerOverlay } from "@/components/club-picker-overlay";
 import { formatThreadTime } from "@/components/thread-row";
 import { FactsRow } from "@/jersey-detail/facts-row";
 import { JerseyBidRow } from "@/jersey-detail/jersey-bid-row";
+import { JerseyConditionSheet } from "@/jersey-detail/jersey-condition-sheet";
 import { JerseyDeleteConfirmSheet, JerseyMoreSheet } from "@/jersey-detail/jersey-detail-sheets";
 import {
   type BidRowTarget,
@@ -625,9 +626,17 @@ export default function JerseyDetailScreen() {
         />
       </JerseyPage>
 
+      <JerseyConditionSheet
+        visible={surface?.kind === "fact" && surface.key === "condition"}
+        condition={jersey.condition}
+        onSelect={(value) => void submitEdit({ kind: "condition", value })}
+        onDismiss={closeSurface}
+        onModalHide={onSurfaceHidden}
+      />
+
       <JerseyFactSheet
-        visible={surface?.kind === "fact"}
-        factKey={surface?.kind === "fact" ? surface.key : null}
+        visible={surface?.kind === "fact" && surface.key !== "condition"}
+        factKey={surface?.kind === "fact" && surface.key !== "condition" ? surface.key : null}
         jersey={jersey}
         accessToken={accessToken}
         onSelect={(edit) => void submitEdit(edit)}
