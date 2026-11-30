@@ -2,203 +2,205 @@ import type { WishlistEntry } from "@kit/api-contract";
 import { describe, expect, it } from "vitest";
 import {
   buildWishlistViewModel,
-  WISH_DELETE_CONFIRM,
   WISH_MORE,
+  wishDeleteConfirm,
 } from "../src/wishlist/wishlist-view-model";
 
 const UUID = "550e8400-e29b-41d4-a716-446655440000";
 const UUID_B = "550e8400-e29b-41d4-a716-446655440001";
 const UUID_C = "550e8400-e29b-41d4-a716-446655440002";
 
-const noMatches = { matches: [], matchCount: 0, unseenCount: 0 };
+const NOW = new Date(2026, 10, 30, 12, 0);
 
 const clubWish = {
   id: UUID,
-  name: "F.C. København · 2023/24 · Hjemme · M",
-  meta: "F.C. København · 2023/24 · Hjemme · M",
+  name: "Arsenal · 2011/12 · Hjemme · M",
+  meta: "Arsenal · 2011/12 · Hjemme · M",
   clubId: UUID,
-  clubLabel: "F.C. København",
+  clubLabel: "Arsenal",
   nationalTeamId: null,
   nationalTeamLabel: null,
   seasonId: UUID_B,
-  seasonLabel: "2023/24",
+  seasonLabel: "2011/12",
   type: "home" as const,
   typeLabel: "Hjemme",
   size: "m" as const,
   sizeLabel: "M",
-  ...noMatches,
+  matches: [],
+  matchCount: 0,
+  unseenCount: 0,
 } satisfies WishlistEntry;
 
-function match(jerseyId: string, ownerHandle: string, seen: boolean) {
+function match(jerseyId: string, ownerHandle: string, seen = true, foundAt = NOW) {
   return {
     jerseyId,
     thumbUrl: `/v1/collection/showcase/photos/${jerseyId}`,
     ownerHandle,
-    foundAt: "2026-11-05T10:00:00.000Z",
+    foundAt: foundAt.toISOString(),
     seen,
   };
 }
 
+function matched(overrides: Partial<WishlistEntry> = {}): WishlistEntry {
+  return {
+    ...clubWish,
+    matches: [match(UUID_B, "anna", false), match(UUID_C, "bo")],
+    matchCount: 2,
+    unseenCount: 1,
+    ...overrides,
+  };
+}
+
+const build = (entries: WishlistEntry[], access: "list" | "lapsed" = "list") =>
+  buildWishlistViewModel(entries, access, NOW);
+
 describe("buildWishlistViewModel", () => {
   it("is the empty page when there are no wishes", () => {
-    expect(buildWishlistViewModel([])).toEqual({
+    expect(build([])).toEqual({
       page: "empty",
-      rows: [],
+      found: [],
+      searching: [],
+      searchingHeading: null,
       lapsedCard: null,
       canAdd: true,
       rowAction: "more",
     });
   });
 
-  it("shows club and season, then type and size", () => {
-    const [row] = buildWishlistViewModel([clubWish]).rows;
-    expect(row?.title).toBe("F.C. København · 2023/24");
-    expect(row?.facetLine).toBe("Hjemme · M");
+  it("names a wish by its side and type, with size under it and the season as print", () => {
+    const [row] = build([clubWish]).searching;
+    expect(row).toMatchObject({
+      title: "Arsenal, hjemme",
+      detail: "Størrelse M",
+      season: "11/12",
+      mark: "Arsenal",
+    });
   });
 
   it("shows a national team the same way as a club", () => {
-    const [row] = buildWishlistViewModel([
+    const [row] = build([
       {
         ...clubWish,
         clubId: null,
         clubLabel: null,
         nationalTeamId: UUID_C,
         nationalTeamLabel: "Danmark",
+        seasonLabel: "1992",
       },
-    ]).rows;
-    expect(row?.title).toBe("Danmark · 2023/24");
+    ]).searching;
+    expect(row).toMatchObject({ title: "Danmark, hjemme", season: "1992" });
   });
 
-  it("names the open facets Alle sæsoner and Alle størrelser", () => {
-    const [row] = buildWishlistViewModel([
-      { ...clubWish, seasonId: null, seasonLabel: null, size: null, sizeLabel: null },
-    ]).rows;
-    expect(row?.title).toBe("F.C. København · Alle sæsoner");
-    expect(row?.facetLine).toBe("Hjemme · Alle størrelser");
-  });
-
-  it("leaves an open type out of the facet line and an open club out of the title", () => {
-    const [row] = buildWishlistViewModel([
+  it("leaves open facets out of the print and says Alle størrelser", () => {
+    const [row] = build([
       {
         ...clubWish,
-        clubId: null,
-        clubLabel: null,
+        seasonId: null,
+        seasonLabel: null,
         type: null,
         typeLabel: null,
+        size: null,
+        sizeLabel: null,
       },
-    ]).rows;
-    expect(row?.title).toBe("2023/24");
-    expect(row?.facetLine).toBe("M");
+    ]).searching;
+    expect(row).toMatchObject({ title: "Arsenal", detail: "Alle størrelser", season: null });
+    expect(row?.accessibilityLabel).toBe("Arsenal, Alle sæsoner, Alle størrelser, 0 nye matches");
   });
 
-  it("shows the unseen count as a n nye pill when any Match is unseen", () => {
-    const [row] = buildWishlistViewModel([
-      {
-        ...clubWish,
-        matches: [match(UUID_B, "anna", false), match(UUID_C, "bo", true)],
-        matchCount: 2,
-        unseenCount: 1,
-      },
-    ]).rows;
-    expect(row?.badge).toEqual({ kind: "new", label: "1 nye" });
-    expect(row?.emptyLabel).toBeNull();
-  });
-
-  it("shows the Match count when every Match is seen", () => {
-    const [row] = buildWishlistViewModel([
-      {
-        ...clubWish,
-        matches: [match(UUID_B, "anna", true), match(UUID_C, "bo", true)],
-        matchCount: 14,
-        unseenCount: 0,
-      },
-    ]).rows;
-    expect(row?.badge).toEqual({ kind: "count", label: "14" });
-  });
-
-  it("shows Ingen endnu, no badge and no thumbs for a wish without Matches", () => {
-    const [row] = buildWishlistViewModel([clubWish]).rows;
-    expect(row?.badge).toEqual({ kind: "none" });
-    expect(row?.emptyLabel).toBe("Ingen endnu");
-    expect(row?.thumbs).toEqual([]);
-  });
-
-  it("makes a thumb per Match, in order, that opens that jersey and names its owner", () => {
-    const [row] = buildWishlistViewModel([
-      {
-        ...clubWish,
-        matches: [match(UUID_B, "anna", false), match(UUID_C, "bo", true)],
-        matchCount: 2,
-        unseenCount: 1,
-      },
-    ]).rows;
-    expect(row?.thumbs.map((thumb) => thumb.route)).toEqual([
-      `/search/${UUID_B}`,
-      `/search/${UUID_C}`,
-    ]);
-    expect(row?.thumbs.map((thumb) => thumb.handle)).toEqual(["anna", "bo"]);
-    expect(row?.thumbs[0]?.thumbUrl).toBe(`/v1/collection/showcase/photos/${UUID_B}`);
-    expect(row?.thumbs[0]?.accessibilityLabel).toBe(
-      "F.C. København · 2023/24, Hjemme · M, fra @anna",
-    );
-  });
-
-  it("keeps a thumb without a photo", () => {
-    const [row] = buildWishlistViewModel([
-      {
-        ...clubWish,
-        matches: [{ ...match(UUID_B, "anna", false), thumbUrl: null }],
-        matchCount: 1,
-        unseenCount: 1,
-      },
-    ]).rows;
-    expect(row?.thumbs[0]?.thumbUrl).toBeNull();
-  });
-
-  it("names the facets and the number of new Matches in the row's accessible name", () => {
-    const rows = buildWishlistViewModel([
-      { ...clubWish, matches: [match(UUID_B, "anna", false)], matchCount: 1, unseenCount: 1 },
-      { ...clubWish, id: UUID_C, matches: [], matchCount: 0, unseenCount: 0 },
-      {
-        ...clubWish,
-        id: UUID_B,
-        matches: [match(UUID_B, "anna", false), match(UUID_C, "bo", false)],
-        matchCount: 2,
-        unseenCount: 2,
-      },
-    ]).rows;
-    expect(rows[0]?.accessibilityLabel).toBe("F.C. København · 2023/24, Hjemme · M, 1 ny match");
-    expect(rows[1]?.accessibilityLabel).toBe("F.C. København · 2023/24, Hjemme · M, 0 nye matches");
-    expect(rows[2]?.accessibilityLabel).toBe("F.C. København · 2023/24, Hjemme · M, 2 nye matches");
-  });
-
-  it("gives each row More, which holds Rediger and Slet", () => {
-    expect(buildWishlistViewModel([clubWish]).rowAction).toBe("more");
-    expect(WISH_MORE).toEqual({ name: "Mere", editLabel: "Rediger", deleteLabel: "Slet" });
-  });
-
-  it("asks before a wish is deleted", () => {
-    expect(WISH_DELETE_CONFIRM).toEqual({
-      title: "Slet ønske?",
-      consequence: "Ønsket forsvinder fra din liste.",
-      confirmLabel: "Slet",
+  it("titles a wish without a side by its type, or by its season alone", () => {
+    const noSide = { ...clubWish, clubId: null, clubLabel: null };
+    expect(build([noSide]).searching[0]).toMatchObject({ title: "Hjemme", season: "11/12" });
+    expect(build([{ ...noSide, type: null, typeLabel: null }]).searching[0]).toMatchObject({
+      title: "2011/12",
+      season: null,
     });
   });
 
-  it("is the list page with a row per wish, in the API's order", () => {
-    const model = buildWishlistViewModel([clubWish, { ...clubWish, id: UUID_C }]);
-    expect(model.page).toBe("list");
-    expect(model.rows.map((row) => row.id)).toEqual([UUID, UUID_C]);
+  it("splits found wishes from the ones still searching, and heads the rest Leder stadig", () => {
+    const model = build([{ ...clubWish, id: UUID_C }, matched()]);
+    expect(model.found.map((wish) => wish.id)).toEqual([UUID]);
+    expect(model.searching.map((row) => row.id)).toEqual([UUID_C]);
+    expect(model.searchingHeading).toBe("Leder stadig");
+  });
+
+  it("needs no heading when nothing is found", () => {
+    expect(build([clubWish]).searchingHeading).toBeNull();
+  });
+
+  it("puts the wish with the newest Match first", () => {
+    const older = matched({
+      id: UUID_C,
+      matches: [match(UUID_C, "bo", true, new Date(2026, 10, 1))],
+      matchCount: 1,
+    });
+    expect(build([older, matched()]).found.map((wish) => wish.id)).toEqual([UUID, UUID_C]);
+  });
+
+  it("shows the newest Match large, with Send bud and the others beside it", () => {
+    const [wish] = build([matched()]).found;
+    expect(wish?.match).toEqual({
+      jerseyId: UUID_B,
+      handle: "anna",
+      route: `/search/${UUID_B}`,
+      thumbUrl: `/v1/collection/showcase/photos/${UUID_B}`,
+      accessibilityLabel: "Arsenal, hjemme, Størrelse M, fra @anna",
+    });
+    expect(wish?.others.map((other) => other.route)).toEqual([`/search/${UUID_C}`]);
+    expect(wish?.others.map((other) => other.handle)).toEqual(["bo"]);
+    expect(wish?.bidLabel).toBe("Send bud");
+    expect(wish?.bidRoute).toBe(`/(tabs)/search/send-bid/${UUID_B}?returnTo=%2F(tabs)%2Fwishlist`);
+  });
+
+  it("keeps a Match without a photo", () => {
+    const [wish] = build([
+      matched({ matches: [{ ...match(UUID_B, "anna"), thumbUrl: null }], matchCount: 1 }),
+    ]).found;
+    expect(wish?.match.thumbUrl).toBeNull();
+  });
+
+  it("says when and with whom the Match turned up", () => {
+    const line = (foundAt: Date) =>
+      build([matched({ matches: [match(UUID_B, "anna", true, foundAt)], matchCount: 1 })]).found[0]
+        ?.line;
+    expect(line(new Date(2026, 10, 30, 0, 5))).toBe("Dukkede op i dag hos anna");
+    expect(line(new Date(2026, 10, 29, 23, 50))).toBe("Dukkede op i går hos anna");
+    expect(line(new Date(2026, 10, 26))).toBe("Dukkede op for 4 dage siden hos anna");
+    expect(line(new Date(2026, 9, 3))).toBe("Dukkede op den 3. oktober hos anna");
+  });
+
+  it("counts unseen Matches in a pill, and has no pill once all are seen", () => {
+    expect(build([matched()]).found[0]?.newLabel).toBe("1 ny");
+    expect(build([matched({ unseenCount: 2 })]).found[0]?.newLabel).toBe("2 nye");
+    expect(build([matched({ unseenCount: 0 })]).found[0]?.newLabel).toBeNull();
+  });
+
+  it("names the facets and the number of new Matches in the accessible name", () => {
+    expect(build([matched()]).found[0]?.accessibilityLabel).toBe(
+      "Arsenal, hjemme, 11/12, Størrelse M, 1 ny match",
+    );
+  });
+
+  it("gives each wish More, which holds Rediger and Slet", () => {
+    expect(build([clubWish]).rowAction).toBe("more");
+    expect(WISH_MORE).toEqual({ name: "Mere", editLabel: "Rediger", deleteLabel: "Slet" });
+  });
+
+  it("asks before a wish is deleted and says which one", () => {
+    const row = build([clubWish]).searching[0];
+    expect(row && wishDeleteConfirm(row)).toEqual({
+      title: "Slet ønsket?",
+      consequence: "Du får ikke længere besked om Arsenal 11/12, hjemme.",
+      confirmLabel: "Slet ønske",
+      cancelLabel: "Annuller",
+    });
+    const open = build([{ ...clubWish, seasonId: null, seasonLabel: null }]).searching[0];
+    expect(open && wishDeleteConfirm(open).consequence).toBe(
+      "Du får ikke længere besked om Arsenal, hjemme.",
+    );
   });
 });
 
 describe("buildWishlistViewModel for a lapsed Collector", () => {
-  const matched = {
-    ...clubWish,
-    matches: [match(UUID_B, "anna", false)],
-    matchCount: 1,
-    unseenCount: 1,
-  };
   const card = {
     title: "Plus er udløbet",
     body: "Du får ikke besked om nye trøjer.",
@@ -206,32 +208,26 @@ describe("buildWishlistViewModel for a lapsed Collector", () => {
   };
 
   it("puts the Plus er udløbet card on the list and takes adding away", () => {
-    const model = buildWishlistViewModel([matched], "lapsed");
+    const model = build([matched()], "lapsed");
     expect(model.lapsedCard).toEqual(card);
     expect(model.canAdd).toBe(false);
   });
 
   it("keeps the card and takes adding away when there are no wishes", () => {
-    const model = buildWishlistViewModel([], "lapsed");
+    const model = build([], "lapsed");
     expect(model.page).toBe("empty");
     expect(model.lapsedCard).toEqual(card);
     expect(model.canAdd).toBe(false);
   });
 
   it("offers Slet on the row instead of More", () => {
-    expect(buildWishlistViewModel([matched], "lapsed").rowAction).toBe("delete");
+    expect(build([matched()], "lapsed").rowAction).toBe("delete");
   });
 
   it("keeps each wish without its Matches, so only Slet is left on the row", () => {
-    const [row] = buildWishlistViewModel([matched], "lapsed").rows;
-    expect(row).toEqual({
-      id: UUID,
-      title: "F.C. København · 2023/24",
-      facetLine: "Hjemme · M",
-      badge: { kind: "none" },
-      emptyLabel: null,
-      thumbs: [],
-      accessibilityLabel: "F.C. København · 2023/24, Hjemme · M",
-    });
+    const model = build([matched()], "lapsed");
+    expect(model.found).toEqual([]);
+    expect(model.searchingHeading).toBeNull();
+    expect(model.searching[0]?.accessibilityLabel).toBe("Arsenal, hjemme, 11/12, Størrelse M");
   });
 });

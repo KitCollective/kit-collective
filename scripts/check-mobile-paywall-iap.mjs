@@ -1,11 +1,11 @@
 #!/usr/bin/env node
 /**
  * Ratchet (KIT-134): fail CI when paywall IAP wiring regresses — missing store SDK
- * seam, wrong Button dock variants, or hardcoded display prices.
+ * seam, more than one buy button, missing renewal terms, or hardcoded display prices.
  */
 import { existsSync, readFileSync } from "node:fs";
 
-const PAYWALL_SHEET_PATH = "apps/mobile/src/components/paywall-sheet.tsx";
+const PAYWALL_SHEET_PATH = "apps/mobile/src/premium/paywall-sheet.tsx";
 const MOBILE_PACKAGE_PATH = "apps/mobile/package.json";
 const NATIVE_STORE_BILLING_PATH = "apps/mobile/src/premium/native-store-billing.ts";
 const STORE_BILLING_CLIENT_PATH = "apps/mobile/src/premium/store-billing-client.ts";
@@ -67,31 +67,25 @@ export function checkMobilePaywallIap(overrides = {}) {
     );
   }
 
-  if (!paywallSource.includes("typography.mono")) {
-    violations.push(
-      `${PAYWALL_SHEET_PATH}: paywall prices must use typography.mono per design lock`,
-    );
-  }
-
-  if (/29\s*kr/i.test(paywallSource)) {
+  if (/\d+([.,]\d+)?\s*kr/i.test(paywallSource)) {
     violations.push(
       `${PAYWALL_SHEET_PATH}: display price must come from the store SDK, not hardcoded kroner`,
     );
   }
 
-  const dockChecks = [
-    { label: "Månedlig", variant: "primary" },
-    { label: "Årlig", variant: "secondary" },
-    { label: "Gendan køb", variant: "tertiary" },
-  ];
+  const primaryButtons = paywallSource.match(/variant="primary"/g)?.length ?? 0;
+  if (primaryButtons !== 1) {
+    violations.push(`${PAYWALL_SHEET_PATH}: the paywall has exactly one primary Button`);
+  }
 
-  for (const { label, variant } of dockChecks) {
-    const pattern = new RegExp(`label="${label}"[\\s\\S]*?variant="${variant}"`);
-    if (!pattern.test(paywallSource)) {
-      violations.push(
-        `${PAYWALL_SHEET_PATH}: "${label}" must use Button variant="${variant}" in the paywall dock`,
-      );
+  for (const label of ["Gendan køb", "Vilkår", "Privatliv"]) {
+    if (!new RegExp(`variant="text"\\s+label="${label}"`).test(paywallSource)) {
+      violations.push(`${PAYWALL_SHEET_PATH}: "${label}" must be a Button variant="text"`);
     }
+  }
+
+  if (!paywallSource.includes("view.renewal")) {
+    violations.push(`${PAYWALL_SHEET_PATH}: the automatic renewal terms must be on the sheet`);
   }
 
   if (

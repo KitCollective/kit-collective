@@ -7,7 +7,7 @@ import { mapProductPricesById, PAYWALL_PRODUCT_IDS } from "../src/premium/store-
 
 const paywallPath = path.join(
   path.dirname(fileURLToPath(import.meta.url)),
-  "../src/components/paywall-sheet.tsx",
+  "../src/premium/paywall-sheet.tsx",
 );
 
 describe("store billing helpers", () => {
@@ -29,34 +29,29 @@ describe("store billing helpers", () => {
 });
 
 describe("PaywallSheet", () => {
-  it("uses mono prices, Button dock, and Danish IAP copy", () => {
+  it("has one dark button and never a price written in the app", () => {
     const source = readFileSync(paywallPath, "utf8");
-    expect(source).toContain("typography.mono");
-    expect(source).toContain("ButtonDock");
-    expect(source).toContain('label="Månedlig"');
-    expect(source).toMatch(/label="Månedlig"[\s\S]*variant="primary"/);
-    expect(source).toContain('label="Årlig"');
-    expect(source).toMatch(/label="Årlig"[\s\S]*variant="secondary"/);
-    expect(source).toContain('label="Gendan køb"');
-    expect(source).toMatch(/label="Gendan køb"[\s\S]*variant="tertiary"/);
-    expect(source).toContain("webUnavailableMessage");
-    expect(source).not.toContain("29 kr");
+    expect(source.match(/variant="primary"/g)).toHaveLength(1);
+    expect(source.match(/<Button\b/g)).toHaveLength(4);
+    expect(source).not.toMatch(/\d+([.,]\d+)?\s*kr/i);
   });
 
-  it("titles the Sheet KitCollective+ with the two benefits and no internal names", () => {
+  it("titles the Sheet KitCollective+ with the benefits and no internal names", () => {
     const source = readFileSync(paywallPath, "utf8");
     expect(source).toContain('title="KitCollective+"');
-    expect(source).toContain("PAYWALL_BENEFITS");
+    expect(source).toContain("view.benefits");
     expect(source).not.toContain("Vision Matcher");
     expect(source).not.toContain("Plus er");
     expect(source).not.toContain('"…"');
     expect(source).not.toMatch(/Premium/);
   });
 
-  it("has Gendan køb, Vilkår and Privatliv as tertiary links", () => {
+  it("has a close button, the renewal terms, and Gendan køb, Vilkår and Privatliv as text links", () => {
     const source = readFileSync(paywallPath, "utf8");
+    expect(source).toContain('icon="close"');
+    expect(source).toContain("view.renewal");
     for (const label of ["Gendan køb", "Vilkår", "Privatliv"]) {
-      expect(source).toMatch(new RegExp(`label="${label}"[\\s\\S]*?variant="tertiary"`));
+      expect(source).toMatch(new RegExp(`variant="text"\\s+label="${label}"`));
     }
   });
 });

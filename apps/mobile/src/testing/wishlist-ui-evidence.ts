@@ -3,6 +3,7 @@ import { join } from "node:path";
 
 const repoRoot = join(__dirname, "../../../..");
 const wishlistSheetPath = join(repoRoot, "apps/mobile/src/components/wishlist-screen.tsx");
+const wishRowStylePath = join(repoRoot, "apps/mobile/src/wishlist/wish-row-style.ts");
 const wishFormPath = join(repoRoot, "apps/mobile/src/wishlist/wish-form-screen.tsx");
 const wishlistLogicPath = join(repoRoot, "apps/mobile/src/components/wishlist-sheet-logic.ts");
 const wishlistTestPath = join(repoRoot, "apps/mobile/tests/wishlist-sheet.test.ts");
@@ -31,6 +32,7 @@ const REQUIRED_TEST_MARKERS = [
 
 export type WishlistUiEvidenceOverrides = {
   sheetSource?: string;
+  rowStyleSource?: string;
   formSource?: string;
   logicExists?: boolean;
   testExists?: boolean;
@@ -89,9 +91,13 @@ export function checkMobileWishlistUiEvidence(overrides: WishlistUiEvidenceOverr
     }
   }
 
-  if (!sheetSource.includes("borderSubtle")) {
+  // The screen has no style sheet of its own (Revision 2026-11-28): the hairline is the row recipe's.
+  const rowStyleSource =
+    overrides.rowStyleSource ??
+    (existsSync(wishRowStylePath) ? readFileSync(wishRowStylePath, "utf8") : "");
+  if (!sheetSource.includes("WishRow") || !rowStyleSource.includes("borderSubtle")) {
     violations.push(
-      `${wishlistSheetPath}: grouped manage rows must use borderSubtle hairlines between rows`,
+      `${wishRowStylePath}: grouped manage rows must use borderSubtle hairlines between rows`,
     );
   }
 
