@@ -10,6 +10,7 @@ import {
   wishlistMatchPreviewSchema,
   wishlistUnseenCountSchema,
 } from "@kit/api-contract";
+import { copy } from "@/locales";
 import { getApiBaseUrl } from "./config";
 
 async function requestJson(
@@ -48,14 +49,14 @@ async function parseWishlistError(response: Response): Promise<never> {
     }
   }
 
-  throw new Error("Kunne ikke opdatere ønskeliste");
+  throw new Error(copy.api.wishlist.update);
 }
 
 export async function fetchWishlistEntries(accessToken: string): Promise<WishlistEntries> {
   const response = await requestJson("/v1/wishlist/entries", accessToken);
 
   if (!response.ok) {
-    throw new Error("Kunne ikke hente ønskeliste");
+    throw new Error(copy.api.wishlist.list);
   }
 
   return wishlistEntriesSchema.parse(await response.json());
@@ -66,7 +67,7 @@ export async function fetchWishlistUnseenCount(accessToken: string): Promise<num
   const response = await requestJson("/v1/wishlist/matches/unseen-count", accessToken);
 
   if (!response.ok) {
-    throw new Error("Kunne ikke hente nye matches");
+    throw new Error(copy.api.wishlist.unseen);
   }
 
   return wishlistUnseenCountSchema.parse(await response.json()).unseenCount;
@@ -87,7 +88,7 @@ export async function previewWishlistMatches(
   }
 
   if (!response.ok) {
-    throw new Error("Kunne ikke hente matches");
+    throw new Error(copy.api.wishlist.matches);
   }
 
   return wishlistMatchPreviewSchema.parse(await response.json());
@@ -107,7 +108,7 @@ export async function createWishlistEntry(
   }
 
   if (!response.ok) {
-    throw new Error("Kunne ikke oprette ønske");
+    throw new Error(copy.api.wishlist.create);
   }
 
   return wishlistEntrySchema.parse(await response.json());
@@ -128,7 +129,7 @@ export async function updateWishlistEntry(
   }
 
   if (!response.ok) {
-    throw new Error("Kunne ikke opdatere ønske");
+    throw new Error(copy.api.wishlist.updateEntry);
   }
 
   return wishlistEntrySchema.parse(await response.json());
@@ -140,6 +141,6 @@ export async function deleteWishlistEntry(accessToken: string, entryId: string):
   });
 
   if (!response.ok) {
-    throw new Error("Kunne ikke slette ønske");
+    throw new Error(copy.api.wishlist.removeEntry);
   }
 }

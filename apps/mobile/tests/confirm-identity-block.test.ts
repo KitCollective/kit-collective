@@ -10,12 +10,12 @@ import {
   setDraftSeason,
 } from "../src/capture/captureSession";
 import {
-  CONFIRM_IDENTITY_COPY,
   confirmSaveEnabled,
   hasPendingLowConfidence,
   type IdentityBlockInput,
   resolveIdentityBlock,
 } from "../src/capture/confirmIdentityBlock";
+import { copy } from "../src/locales";
 
 const URI_FRONT = "file:///photos/front.jpg";
 const CLUB_ID = "550e8400-e29b-41d4-a716-446655440000";
@@ -197,8 +197,8 @@ describe("resolveIdentityBlock: empty", () => {
   });
 
   it("keeps the Danish copy in one place", () => {
-    expect(CONFIRM_IDENTITY_COPY.visionOff).toBe("Vision er slået fra");
-    expect(CONFIRM_IDENTITY_COPY.notFound).toBe("Vision fandt ikke trøjen");
+    expect(copy.capture.identity.visionOff).toBe("Vision er slået fra");
+    expect(copy.capture.identity.notFound).toBe("Vision fandt ikke trøjen");
   });
 });
 

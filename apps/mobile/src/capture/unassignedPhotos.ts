@@ -1,4 +1,5 @@
-import { type OverviewRow, overviewRows, plural } from "./captureOverview";
+import { copy } from "@/locales";
+import { type OverviewRow, overviewRows } from "./captureOverview";
 import { canAddPhotoToDraft } from "./captureSession";
 import type { CaptureSessionState } from "./captureSessionTypes";
 
@@ -33,17 +34,19 @@ export function unassignedDock(selectedCount: number, hasJersey: boolean): Unass
   const disabled = selectedCount === 0;
   return {
     primary: {
-      label: disabled ? "Ny trøje" : `Ny trøje af ${plural(selectedCount, "foto", "fotos")}`,
+      label: disabled
+        ? copy.capture.unassigned.newJersey
+        : copy.capture.unassigned.newJerseyOf(selectedCount),
       disabled,
     },
-    addToDraft: { label: "Læg til en trøje", disabled: disabled || !hasJersey },
-    discard: { label: "Slet", disabled },
+    addToDraft: { label: copy.capture.unassigned.addToJersey, disabled: disabled || !hasJersey },
+    discard: { label: copy.capture.unassigned.discard, disabled },
   };
 }
 
 /** `caption` under the picker Sheet's title. */
 export function selectedCaption(selectedCount: number): string {
-  return `${plural(selectedCount, "foto", "fotos")} valgt`;
+  return copy.capture.unassigned.selected(selectedCount);
 }
 
 export function deleteConfirmCopy(selectedCount: number): {
@@ -52,9 +55,9 @@ export function deleteConfirmCopy(selectedCount: number): {
   confirmLabel: string;
 } {
   return {
-    title: `Slet ${plural(selectedCount, "foto", "fotos")}?`,
-    consequence: "Fotoene fjernes fra denne session. Det kan ikke fortrydes.",
-    confirmLabel: "Slet",
+    title: copy.capture.unassigned.deleteTitle(selectedCount),
+    consequence: copy.capture.unassigned.deleteConsequence,
+    confirmLabel: copy.capture.unassigned.deleteConfirm,
   };
 }
 
@@ -76,12 +79,19 @@ export function draftPickerRows(state: CaptureSessionState): DraftPickerRow[] {
     }
     // The overview shows the photo count in place of a missing identity: do not say it twice.
     const named = Boolean(draft.seasonLabel || draft.kitType);
-    const meta = named ? `${row.meta} · ${plural(draft.photos.length, "foto", "fotos")}` : row.meta;
+    const meta = named
+      ? `${row.meta} · ${copy.capture.common.photoCount(draft.photos.length)}`
+      : row.meta;
     const full = !canAddPhotoToDraft(draft);
     rows.push({
       draftId: draft.id,
       full,
-      row: { ...row, meta, status: "ready", statusLabel: full ? "Fuld" : null },
+      row: {
+        ...row,
+        meta,
+        status: "ready",
+        statusLabel: full ? copy.capture.unassigned.full : null,
+      },
     });
   }
   return rows;

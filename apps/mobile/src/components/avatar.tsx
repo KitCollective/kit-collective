@@ -1,4 +1,5 @@
 import { Image, StyleSheet, Text, View } from "react-native";
+import { copy } from "@/locales";
 import { useTypography } from "@/theme/brand-fonts";
 import { radius } from "@/theme/tokens";
 import { useTheme } from "@/theme/use-theme";
@@ -57,7 +58,7 @@ export function Avatar({ handle, uri, uriHeaders, size = "lg" }: AvatarProps) {
 
   return (
     <View
-      accessibilityLabel={`Profilbillede for ${handle}`}
+      accessibilityLabel={copy.profile.avatarFor(handle)}
       style={[
         styles.circle,
         styles.initials,

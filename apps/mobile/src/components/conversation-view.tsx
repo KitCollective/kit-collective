@@ -37,16 +37,9 @@ import { conversationViewStyle } from "@/inbox/conversation-view-style";
 import { JerseyReferenceRow } from "@/inbox/jersey-reference-row";
 import { MessageComposer } from "@/inbox/message-composer";
 import { pickMessageImage } from "@/inbox/pick-message-image";
-import {
-  answerBid,
-  BID_ANSWER_FAILURE,
-  type BidDecision,
-  sendMessage,
-  withBidStatus,
-} from "@/inbox/thread-actions";
+import { answerBid, type BidDecision, sendMessage, withBidStatus } from "@/inbox/thread-actions";
 import { isNearEnd, opensAtNewest } from "@/inbox/thread-scroll";
 import {
-  CONVERSATION_MORE_FAILURE,
   conversationMore,
   type JerseyReference,
   sendMessageBody,
@@ -54,6 +47,7 @@ import {
   threadItems,
 } from "@/inbox/thread-view-model";
 import { performHaptic, useKitTheme } from "@/kit-theme";
+import { copy } from "@/locales";
 import { Banner, Text } from "@/ui";
 
 type ConversationViewProps = {
@@ -136,7 +130,7 @@ export function ConversationView({
       setDetail(response);
       onConversationOpened?.();
     } catch {
-      setError("Samtalen kunne ikke hentes.");
+      setError(copy.inbox.conversation.loadFailed);
     } finally {
       setLoading(false);
     }
@@ -200,7 +194,7 @@ export function ConversationView({
       setPeer(await fetchConversationPeer(accessToken, conversationId));
       setMoreOpen(true);
     } catch {
-      setMoreError(CONVERSATION_MORE_FAILURE);
+      setMoreError(copy.inbox.more.failure);
     }
   };
 
@@ -221,7 +215,7 @@ export function ConversationView({
       hideThread();
     } catch {
       setConfirmOpen(false);
-      setMoreError(CONVERSATION_MORE_FAILURE);
+      setMoreError(copy.inbox.more.failure);
     } finally {
       setConfirming(false);
     }
@@ -236,7 +230,7 @@ export function ConversationView({
       // Only an `error` Toast config exists, so this renders the library's default chrome (design gap).
       Toast.show({ type: "success", position: "bottom", text1: more.reportedToast });
     } catch {
-      setMoreError(CONVERSATION_MORE_FAILURE);
+      setMoreError(copy.inbox.more.failure);
     }
   };
 
@@ -321,7 +315,7 @@ export function ConversationView({
         setDetail((current) => current && withBidStatus(current, messageId, status)),
     });
     if (!stands) {
-      setError(BID_ANSWER_FAILURE);
+      setError(copy.inbox.conversation.bidAnswerFailure);
       return;
     }
     if (decision === "accept") {
@@ -334,7 +328,7 @@ export function ConversationView({
   if (!detail) {
     return (
       <ConversationStatus
-        message={loading ? null : (error ?? "Samtalen findes ikke")}
+        message={loading ? null : (error ?? copy.inbox.conversation.notFound)}
         onBack={onBack}
       />
     );

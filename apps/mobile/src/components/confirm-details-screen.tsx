@@ -8,6 +8,7 @@ import { useConfirmSave } from "@/capture/useConfirmSave";
 import { ConfirmBadgeSection } from "@/components/confirm-badge-section";
 import { ConfirmSizeCondition } from "@/components/confirm-size-condition";
 import { useKitTheme } from "@/kit-theme";
+import { copy } from "@/locales";
 import { Button, Inline, Inset, JerseyPhoto, Screen, Stack, Text, TextField } from "@/ui";
 
 /**
@@ -49,14 +50,14 @@ export function ConfirmDetailsScreen() {
         <Inset x="lg">
           <Stack gap="md">
             <Text variant="screenTitle" accessibilityRole="header">
-              Trøjens detaljer
+              {copy.capture.details.title}
             </Text>
             <Inline gap="md">
               <View style={summary.thumb}>
                 <JerseyPhoto source={front ? { uri: front.uri } : undefined} variant="thumb" />
               </View>
               <View style={summary.text}>
-                <Text variant="heading">{side ?? "Vælg klub og sæson"}</Text>
+                <Text variant="heading">{side ?? copy.capture.details.chooseSideAndSeason}</Text>
                 {detail ? (
                   <Text variant="caption" color="contentSecondary">
                     {detail}
@@ -74,10 +75,10 @@ export function ConfirmDetailsScreen() {
 
         <Inset x="lg">
           <Stack gap="sm">
-            <Text variant="headingSm">Noter</Text>
+            <Text variant="headingSm">{copy.capture.details.notes}</Text>
             <TextField
-              label="Noter"
-              placeholder="Fx hvor du har den fra"
+              label={copy.capture.details.notes}
+              placeholder={copy.capture.details.notesPlaceholder}
               value={draft.notes}
               onChangeText={(text) => {
                 mutate((current) => setDraftNotes(current, current.activeDraftId, text));
@@ -89,7 +90,11 @@ export function ConfirmDetailsScreen() {
       </ScrollView>
 
       <Inset x="lg">
-        <Button label="Gem" onPress={handleCommitDrill} testID="confirm-details-save" />
+        <Button
+          label={copy.capture.common.save}
+          onPress={handleCommitDrill}
+          testID="confirm-details-save"
+        />
       </Inset>
     </Screen>
   );

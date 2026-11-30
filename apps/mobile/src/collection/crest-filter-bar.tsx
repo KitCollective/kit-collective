@@ -14,6 +14,7 @@ import {
   underlineOffset,
 } from "@/collection/crest-filter-bar-style";
 import { useKitTheme } from "@/kit-theme";
+import { copy } from "@/locales";
 import { Crest, IconButton, Text } from "@/ui";
 
 type CrestFilterBarProps = {
@@ -67,7 +68,7 @@ export function CrestFilterBar({
       <View style={style.control}>
         <IconButton
           icon="options-outline"
-          label="Vis og sortér"
+          label={copy.collection.viewSort.title}
           testID="collection-view-control"
           onPress={onViewControlPress}
         />
@@ -79,10 +80,10 @@ export function CrestFilterBar({
       >
         {filter(
           ALL,
-          "Alle",
+          copy.collection.crestFilter.all,
           null,
           <Text variant="seasonSm" color={selected ? "contentSecondary" : "contentPrimary"}>
-            ALLE
+            {copy.collection.crestFilter.allPrint}
           </Text>,
         )}
         {crests.map((crest) =>

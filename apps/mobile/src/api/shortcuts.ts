@@ -5,6 +5,7 @@ import {
   collectionShortcutSchema,
   collectionShortcutsSchema,
 } from "@kit/api-contract";
+import { copy } from "@/locales";
 import { getApiBaseUrl } from "./config";
 
 async function requestJson(
@@ -31,7 +32,7 @@ export async function fetchCollectionShortcuts(accessToken: string): Promise<Col
   const response = await requestJson("/v1/collection/shortcuts", accessToken);
 
   if (!response.ok) {
-    throw new Error("Kunne ikke hente genveje");
+    throw new Error(copy.api.shortcuts.list);
   }
 
   return collectionShortcutsSchema.parse(await response.json());
@@ -47,7 +48,7 @@ export async function createCollectionShortcut(
   });
 
   if (!response.ok) {
-    throw new Error("Kunne ikke oprette genvej");
+    throw new Error(copy.api.shortcuts.create);
   }
 
   return collectionShortcutSchema.parse(await response.json());
@@ -64,7 +65,7 @@ export async function updateCollectionShortcut(
   });
 
   if (!response.ok) {
-    throw new Error("Kunne ikke opdatere genvej");
+    throw new Error(copy.api.shortcuts.update);
   }
 
   return collectionShortcutSchema.parse(await response.json());
@@ -80,7 +81,7 @@ export async function reorderCollectionShortcuts(
   });
 
   if (!response.ok) {
-    throw new Error("Kunne ikke omarrangere genveje");
+    throw new Error(copy.api.shortcuts.reorder);
   }
 
   return collectionShortcutsSchema.parse(await response.json());
@@ -95,6 +96,6 @@ export async function deleteCollectionShortcut(
   });
 
   if (!response.ok) {
-    throw new Error("Kunne ikke slette genvej");
+    throw new Error(copy.api.shortcuts.remove);
   }
 }

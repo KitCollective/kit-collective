@@ -2,7 +2,8 @@ import { Ionicons } from "@expo/vector-icons";
 import type { CollectionShortcut } from "@kit/api-contract";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { CollectionChip } from "@/collection/collection-chip";
-import { COLLECTION_VIEW_LABELS_DA, type CollectionView } from "@/collection/collection-view-model";
+import type { CollectionView } from "@/collection/collection-view-model";
+import { copy } from "@/locales";
 import { useTypography } from "@/theme/brand-fonts";
 import { radius, space } from "@/theme/tokens";
 import { useTheme } from "@/theme/use-theme";
@@ -35,7 +36,7 @@ export function ShortcutChipRow({
   const theme = useTheme();
   const typography = useTypography();
   const viewActive = view !== "all";
-  const viewName = COLLECTION_VIEW_LABELS_DA[view];
+  const viewName = copy.collection.views[view];
 
   return (
     <View style={styles.wrapper}>
@@ -48,7 +49,7 @@ export function ShortcutChipRow({
           <View style={[styles.activeView, { backgroundColor: theme.fillPrimary }]}>
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={`Vis og sortér, ${viewName}, ${viewCount}`}
+              accessibilityLabel={copy.shortcuts.chips.viewAndSortActive(viewName, viewCount)}
               testID="collection-view-control"
               onPress={onViewControlPress}
               style={({ pressed }) => [styles.activeViewLabel, pressed && styles.pressed]}
@@ -58,7 +59,7 @@ export function ShortcutChipRow({
             </Pressable>
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={`Ryd visning ${viewName}`}
+              accessibilityLabel={copy.shortcuts.chips.clearView(viewName)}
               testID="collection-view-clear"
               onPress={onClearView}
               style={({ pressed }) => [styles.clear, pressed && styles.pressed]}
@@ -74,7 +75,7 @@ export function ShortcutChipRow({
         ) : (
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Vis og sortér"
+            accessibilityLabel={copy.shortcuts.chips.viewAndSort}
             testID="collection-view-control"
             onPress={onViewControlPress}
             style={({ pressed }) => [
@@ -92,7 +93,7 @@ export function ShortcutChipRow({
           </Pressable>
         )}
         <CollectionChip
-          label="Alle"
+          label={copy.shortcuts.chips.all}
           testID="shortcut-chip-all"
           selected={selectedShortcutId === null}
           onPress={onSelectAlle}
@@ -108,11 +109,13 @@ export function ShortcutChipRow({
         ))}
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Tilpas genveje"
+          accessibilityLabel={copy.shortcuts.chips.customizeLabel}
           onPress={onTilpasPress}
           style={({ pressed }) => [styles.tilpas, pressed && styles.pressed]}
         >
-          <Text style={[typography.labelSm, { color: theme.contentPrimary }]}>Tilpas</Text>
+          <Text style={[typography.labelSm, { color: theme.contentPrimary }]}>
+            {copy.shortcuts.chips.customize}
+          </Text>
         </Pressable>
       </ScrollView>
     </View>

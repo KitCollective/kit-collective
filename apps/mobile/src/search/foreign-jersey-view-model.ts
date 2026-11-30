@@ -1,6 +1,7 @@
 import type { CollectionPeerJersey } from "@kit/api-contract";
 import { JERSEY_SIZE_LABELS_DA, KIT_TYPE_LABELS_DA } from "@kit/domain";
-import { CONDITION_OF_TEN, CONDITION_TITLE, conditionSpoken } from "@/jersey-detail/condition-copy";
+import { conditionSpoken } from "@/jersey-detail/condition";
+import { copy } from "@/locales";
 import { collectorCaption } from "./browse-view-model";
 import { peerProfileHref, sideMarkPath } from "./search-view-model";
 
@@ -44,20 +45,20 @@ function factsFor(jersey: CollectionPeerJersey): ForeignFact[] {
   const facts: ForeignFact[] = [];
   const size = JERSEY_SIZE_LABELS_DA[jersey.size];
   if (size) {
-    facts.push({ key: "size", value: size, caption: "Størrelse", print: true });
+    facts.push({ key: "size", value: size, caption: copy.search.jersey.sizeCaption, print: true });
   }
   facts.push({
     key: "condition",
     value: String(jersey.condition),
-    caption: CONDITION_OF_TEN,
+    caption: copy.jerseyDetail.condition.ofTen,
     print: true,
-    accessibilityLabel: `${CONDITION_TITLE}, ${conditionSpoken(jersey.condition)}`,
+    accessibilityLabel: `${copy.jerseyDetail.condition.title}, ${conditionSpoken(jersey.condition)}`,
   });
   if (jersey.patches.length > 0) {
     facts.push({
       key: "badge",
       value: jersey.patches.map((patch) => patch.label).join(", "),
-      caption: "Badge",
+      caption: copy.search.jersey.badgeCaption,
       print: false,
     });
   }
@@ -81,7 +82,7 @@ export function buildForeignJerseyView(jersey: CollectionPeerJersey): ForeignJer
       handle: jersey.ownerHandle,
       caption: ownerCaption,
       href: peerProfileHref(jersey.ownerHandle),
-      accessibilityLabel: `Ejer, ${jersey.ownerHandle}, ${ownerCaption}`,
+      accessibilityLabel: copy.search.jersey.ownerLabel(jersey.ownerHandle, ownerCaption),
     },
   };
 }

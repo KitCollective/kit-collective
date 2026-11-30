@@ -6,6 +6,7 @@ import { setDraftBadge, setDraftBadgeEnabled } from "@/capture/captureSession";
 import type { CaptureJerseyDraft, CaptureSessionMutator } from "@/capture/captureSessionTypes";
 import { markConfirmBadgeEdited } from "@/capture/confirmManualEdits";
 import { CatalogPickerModal } from "@/components/catalog-picker-modal";
+import { copy } from "@/locales";
 import { ListRow } from "@/ui";
 
 type ConfirmBadgeSectionProps = {
@@ -13,7 +14,7 @@ type ConfirmBadgeSectionProps = {
   mutate: CaptureSessionMutator;
 };
 
-const NO_BADGE = { id: "none", label: "Ingen badge" };
+const NO_BADGE_ID = "none";
 
 /**
  * The optional Badge row of Trøjens detaljer: the season's sleeve patches, or none, picked on
@@ -21,6 +22,7 @@ const NO_BADGE = { id: "none", label: "Ingen badge" };
  */
 export function ConfirmBadgeSection({ draft, mutate }: ConfirmBadgeSectionProps) {
   const { accessToken } = useAuth();
+  const noBadge = { id: NO_BADGE_ID, label: copy.capture.badge.noBadge };
   const [open, setOpen] = useState(false);
   const [livePatches, setLivePatches] = useState<CatalogPickerItem[]>([]);
   const [patchesLoading, setPatchesLoading] = useState(false);
@@ -50,7 +52,7 @@ export function ConfirmBadgeSection({ draft, mutate }: ConfirmBadgeSectionProps)
           return;
         }
         setLivePatches([]);
-        setPatchesError("Kunne ikke hente badges.");
+        setPatchesError(copy.capture.badge.loadFailed);
       })
       .finally(() => {
         if (!cancelled) {
@@ -67,27 +69,27 @@ export function ConfirmBadgeSection({ draft, mutate }: ConfirmBadgeSectionProps)
     <>
       <ListRow
         variant="value"
-        title="Badge"
-        value={draft.badgeLabel ?? "Ingen"}
+        title={copy.capture.badge.title}
+        value={draft.badgeLabel ?? copy.capture.badge.none}
         testID="confirm-badge"
         onPress={() => setOpen(true)}
       />
       <CatalogPickerModal
         visible={open}
-        title="Badge"
+        title={copy.capture.badge.title}
         searchable={false}
         searchPlaceholder=""
         query=""
         onQueryChange={() => undefined}
-        items={draft.seasonId ? [NO_BADGE, ...livePatches] : []}
-        selectedId={draft.badgeId ?? NO_BADGE.id}
+        items={draft.seasonId ? [noBadge, ...livePatches] : []}
+        selectedId={draft.badgeId ?? NO_BADGE_ID}
         loading={patchesLoading}
         errorMessage={patchesError}
-        emptyMessage="Vælg en sæson for at se badges."
+        emptyMessage={copy.capture.badge.chooseSeason}
         onSelect={(item) => {
           markConfirmBadgeEdited();
           mutate((current) =>
-            item.id === NO_BADGE.id
+            item.id === NO_BADGE_ID
               ? setDraftBadgeEnabled(current, current.activeDraftId, false)
               : setDraftBadge(current, current.activeDraftId, { id: item.id, label: item.label }),
           );

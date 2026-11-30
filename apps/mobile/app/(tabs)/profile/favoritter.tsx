@@ -4,8 +4,8 @@ import { useCallback } from "react";
 import { resolvePhotoUrl } from "@/api/collection";
 import { fetchFavorites } from "@/api/favorites";
 import { useAuth } from "@/auth/AuthProvider";
+import { copy } from "@/locales";
 import { JerseyGrid, JerseyGridLoading } from "@/profile/jersey-grid";
-import { PROFILE_COPY } from "@/profile/profile-copy";
 import { shortSeason } from "@/profile/profile-view-model";
 import { useLoaded } from "@/profile/use-loaded";
 import { useStableSafeAreaInsets } from "@/theme/use-stable-safe-area-insets";
@@ -28,23 +28,23 @@ export default function FavoritesScreen() {
   return (
     <Screen testID="profile-favorites-screen">
       <DrillHeader
-        title={PROFILE_COPY.favorites}
-        backLabel={PROFILE_COPY.back}
+        title={copy.profile.favorites}
+        backLabel={copy.profile.back}
         onBack={() => router.back()}
       />
       {state.status === "loading" ? <JerseyGridLoading /> : null}
       {state.status === "error" ? (
         <EmptyState
-          title={PROFILE_COPY.loadFailed}
-          action={{ label: PROFILE_COPY.retry, onPress: reload }}
+          title={copy.profile.loadFailed}
+          action={{ label: copy.profile.retry, onPress: reload }}
         />
       ) : null}
       {state.status === "ready" && state.value.length === 0 ? (
         <EmptyState
-          title={PROFILE_COPY.favoritesEmptyTitle}
-          body={PROFILE_COPY.favoritesEmptyBody}
+          title={copy.profile.favoritesEmptyTitle}
+          body={copy.profile.favoritesEmptyBody}
           action={{
-            label: PROFILE_COPY.findJerseys,
+            label: copy.profile.findJerseys,
             onPress: () => router.push("/(tabs)/search"),
             testID: "favorites-find",
           }}

@@ -1,3 +1,5 @@
+import { copy } from "@/locales";
+
 /** Pure meta-line formatter for JerseyTile — testable without react-native. */
 export function jerseyTileMetaLine(seasonLabel: string, typeLabel: string): string {
   return `${seasonLabel} · ${typeLabel}`;
@@ -20,7 +22,9 @@ export type JerseyTileCaption = {
 
 /** Text on the pill, and the name a screen reader gets for the badge. */
 export function jerseyTileBadgeLabel(badge: JerseyTileBadge): string {
-  return badge.kind === "bids" ? `${badge.count} bud` : "Privat";
+  return badge.kind === "bids"
+    ? copy.collection.tile.bids(badge.count)
+    : copy.collection.tile.private;
 }
 
 /** Accessible name: the club is always in it, even when a heading carries it visually. */

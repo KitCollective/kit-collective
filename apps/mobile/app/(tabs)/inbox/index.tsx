@@ -15,6 +15,7 @@ import { InboxColumns, InboxEmpty, InboxList, InboxLoading, InboxNotice } from "
 import { buildInbox, type InboxRow, inboxSections } from "@/inbox/inbox-view-model";
 import { ThreadRow } from "@/inbox/thread-row";
 import { formatThreadTime } from "@/inbox/thread-time";
+import { copy } from "@/locales";
 import { registerPlaceHome, useIsPlaceHomeLive } from "@/navigation/place-homes";
 import { readPlaceOverview, writePlaceOverview } from "@/navigation/place-overview-cache";
 import { PlacePagerScreen } from "@/navigation/place-pager-screen";
@@ -164,19 +165,19 @@ function InboxHome() {
   );
 
   const emptyState = filterActive ? (
-    <InboxNotice title="Ingen bud om trøjen" body="Der er ingen bud om denne trøje lige nu." />
+    <InboxNotice title={copy.inbox.noBidsOnJersey.title} body={copy.inbox.noBidsOnJersey.body} />
   ) : (
     <InboxEmpty>
       <EmptyState
-        title="Ingen samtaler endnu"
-        body="En samtale starter med et bud eller en besked."
+        title={copy.inbox.empty.title}
+        body={copy.inbox.empty.body}
         action={{
-          label: "Find trøjer",
+          label: copy.inbox.empty.find,
           testID: "inbox-empty-find",
           onPress: () => router.navigate(PLACE_HREFS.search),
         }}
         secondary={{
-          label: "Åbn for bud",
+          label: copy.inbox.empty.openForBid,
           testID: "inbox-empty-open-for-bid",
           onPress: () => router.navigate(PLACE_HREFS.collection),
         }}
@@ -192,7 +193,7 @@ function InboxHome() {
 
   const listPanel = (
     <Screen>
-      <ScreenHeader title="Indbakke" />
+      <ScreenHeader title={copy.inbox.title} />
       {filterActive ? (
         <InboxJerseyFilterChip
           kitLine={filtered.kitLine}
@@ -220,8 +221,8 @@ function InboxHome() {
           ) : (
             <Screen>
               <InboxNotice
-                title="Vælg en samtale"
-                body="Tråde vises her, når du vælger en fra listen."
+                title={copy.inbox.pickConversation.title}
+                body={copy.inbox.pickConversation.body}
               />
             </Screen>
           )

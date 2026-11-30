@@ -2,8 +2,9 @@ import { useCallback, useEffect, useState } from "react";
 import { searchCatalogClubs } from "@/api/catalog";
 import { formatCatalogMissSheetMessage } from "@/capture/catalogMissHint";
 import type { CatalogPickerRow } from "@/catalog/catalogPickerRow";
-import { CATALOG_SEARCH_ERROR_MESSAGE, resolveClubPickerRows } from "@/catalog/liveCatalogPicker";
+import { resolveClubPickerRows } from "@/catalog/liveCatalogPicker";
 import { CatalogPickerModal } from "@/components/catalog-picker-modal";
+import { copy } from "@/locales";
 
 type ClubPickerOverlayProps = {
   visible: boolean;
@@ -65,7 +66,7 @@ export function ClubPickerOverlay({
           liveFailed: true,
         });
         setItems(resolved.items);
-        setErrorMessage(resolved.errorMessage ?? CATALOG_SEARCH_ERROR_MESSAGE);
+        setErrorMessage(resolved.errorMessage ?? copy.catalog.searchFailed);
       } finally {
         setLoading(false);
       }
@@ -101,9 +102,9 @@ export function ClubPickerOverlay({
   return (
     <CatalogPickerModal
       visible={visible}
-      title="Vælg klub eller landshold"
+      title={copy.catalog.club.title}
       crests
-      searchPlaceholder="Søg klub eller landshold"
+      searchPlaceholder={copy.catalog.club.search}
       query={query}
       onQueryChange={setQuery}
       items={items}
@@ -111,9 +112,7 @@ export function ClubPickerOverlay({
       loading={loading}
       errorMessage={errorMessage}
       noticeMessage={catalogMissHint ? formatCatalogMissSheetMessage(catalogMissHint) : null}
-      emptyMessage={
-        !accessToken ? "Log ind for at søge i kataloget." : "Ingen klubber eller landshold matcher."
-      }
+      emptyMessage={!accessToken ? copy.catalog.signedOut : copy.catalog.club.noMatches}
       onSelect={(item) => {
         onSelect(item);
         onDismiss();

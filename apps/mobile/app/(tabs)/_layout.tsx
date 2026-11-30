@@ -8,6 +8,7 @@ import { useAuth } from "@/auth/AuthProvider";
 import { useTabBarIconSrc } from "@/components/tab-bar-icon";
 import { InboxChromeProvider } from "@/inbox/inbox-chrome";
 import { buildTheme } from "@/kit-theme/theme";
+import { copy } from "@/locales";
 import "@/navigation/place-home-warmup";
 import { clearPlaceOverviews } from "@/navigation/place-overview-cache";
 import {
@@ -116,7 +117,7 @@ export default function TabsLayout() {
               disableAutomaticContentInsets
               contentStyle={tabContentStyle}
             >
-              <NativeTabs.Trigger.Label>Samling</NativeTabs.Trigger.Label>
+              <NativeTabs.Trigger.Label>{copy.navigation.tabs.collection}</NativeTabs.Trigger.Label>
               <NativeTabs.Trigger.Icon renderingMode="template" src={collectionIcon} />
             </NativeTabs.Trigger>
 
@@ -125,7 +126,7 @@ export default function TabsLayout() {
               disableAutomaticContentInsets
               contentStyle={tabContentStyle}
             >
-              <NativeTabs.Trigger.Label>Indbakke</NativeTabs.Trigger.Label>
+              <NativeTabs.Trigger.Label>{copy.navigation.tabs.inbox}</NativeTabs.Trigger.Label>
               <NativeTabs.Trigger.Icon renderingMode="template" src={inboxIcon} />
               {unreadCount > 0 ? (
                 <NativeTabs.Trigger.Badge>{String(unreadCount)}</NativeTabs.Trigger.Badge>
@@ -137,7 +138,7 @@ export default function TabsLayout() {
               disableAutomaticContentInsets
               contentStyle={tabContentStyle}
             >
-              <NativeTabs.Trigger.Label>Søg</NativeTabs.Trigger.Label>
+              <NativeTabs.Trigger.Label>{copy.navigation.tabs.search}</NativeTabs.Trigger.Label>
               <NativeTabs.Trigger.Icon renderingMode="template" src={searchIcon} />
             </NativeTabs.Trigger>
 
@@ -146,7 +147,7 @@ export default function TabsLayout() {
               disableAutomaticContentInsets
               contentStyle={tabContentStyle}
             >
-              <NativeTabs.Trigger.Label>Ønsker</NativeTabs.Trigger.Label>
+              <NativeTabs.Trigger.Label>{copy.navigation.tabs.wishlist}</NativeTabs.Trigger.Label>
               <NativeTabs.Trigger.Icon renderingMode="template" src={wishlistIcon} />
               {wishlistUnseenCount > 0 ? (
                 <NativeTabs.Trigger.Badge>{String(wishlistUnseenCount)}</NativeTabs.Trigger.Badge>
@@ -158,7 +159,7 @@ export default function TabsLayout() {
               disableAutomaticContentInsets
               contentStyle={tabContentStyle}
             >
-              <NativeTabs.Trigger.Label>Profil</NativeTabs.Trigger.Label>
+              <NativeTabs.Trigger.Label>{copy.navigation.tabs.profile}</NativeTabs.Trigger.Label>
               <NativeTabs.Trigger.Icon renderingMode="template" src={profileIcon} />
             </NativeTabs.Trigger>
           </NativeTabs>

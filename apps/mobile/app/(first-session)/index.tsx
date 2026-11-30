@@ -9,8 +9,6 @@ import { resolveAuthErrorFeedback } from "@/auth/auth-error-feedback";
 import { FirstSessionAnalysingScreen } from "@/first-session/analysing-screen";
 import { FirstSessionChooserScreen } from "@/first-session/chooser-screen";
 import {
-  CODE_REQUEST_FAILED,
-  CODE_VERIFY_FAILED,
   codeFailureFromError,
   isCompleteCode,
   RESEND_COUNTDOWN_SECONDS,
@@ -23,7 +21,7 @@ import { markCookiesAsked, shouldAskCookies } from "@/first-session/cookie-step"
 import { exampleById } from "@/first-session/demo";
 import { DemoScreen } from "@/first-session/demo-screen";
 import { DoorSheet } from "@/first-session/door";
-import { emailError as emailProblem, socialCancelledMessage } from "@/first-session/door-copy";
+import { emailError as emailProblem, socialCancelledMessage } from "@/first-session/door-email";
 import { JerseyDetailsScreen } from "@/first-session/jersey-details-screen";
 import { LEGACY_DOOR_PARAM_VALUE } from "@/first-session/legacy-routes";
 import {
@@ -35,6 +33,7 @@ import {
 import { useResendCountdown } from "@/first-session/use-resend-countdown";
 import { VisionFailedScreen } from "@/first-session/vision-failed-screen";
 import { WelcomeScreen } from "@/first-session/welcome-screen";
+import { copy } from "@/locales";
 import { LoadingScreen } from "../_layout";
 
 export default function FirstSessionHost() {
@@ -142,7 +141,7 @@ export default function FirstSessionHost() {
       resendCountdown.start(RESEND_COUNTDOWN_SECONDS);
       dispatch({ type: "submitIdentity", method: "email" });
     } catch (caught) {
-      const feedback = resolveAuthErrorFeedback(caught, CODE_REQUEST_FAILED);
+      const feedback = resolveAuthErrorFeedback(caught, copy.firstSession.code.requestFailed);
       setShowThrottleBanner(feedback.showThrottleBanner);
       setEmailError(feedback.fieldError);
     } finally {
@@ -173,7 +172,11 @@ export default function FirstSessionHost() {
         setCodeStatus("expired");
       } else {
         setCodeStatus("idle");
-        Toast.show({ type: "error", position: "bottom", text1: CODE_VERIFY_FAILED });
+        Toast.show({
+          type: "error",
+          position: "bottom",
+          text1: copy.firstSession.code.verifyFailed,
+        });
       }
     } finally {
       codeInFlight.current = false;
@@ -203,11 +206,15 @@ export default function FirstSessionHost() {
       resetCodeEntry();
       resendCountdown.start(RESEND_COUNTDOWN_SECONDS);
     } catch (caught) {
-      const feedback = resolveAuthErrorFeedback(caught, CODE_REQUEST_FAILED);
+      const feedback = resolveAuthErrorFeedback(caught, copy.firstSession.code.requestFailed);
       if (feedback.showThrottleBanner) {
         setShowThrottleBanner(true);
       } else {
-        Toast.show({ type: "error", position: "bottom", text1: CODE_REQUEST_FAILED });
+        Toast.show({
+          type: "error",
+          position: "bottom",
+          text1: copy.firstSession.code.requestFailed,
+        });
       }
     }
   }

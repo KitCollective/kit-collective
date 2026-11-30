@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { type OwnPhotoPickers, pickOwnPhotos } from "../src/first-session/own-photo-source";
+import { copy } from "../src/locales";
 
 const srcDir = join(__dirname, "../src/first-session");
 
@@ -48,15 +49,17 @@ describe("own-photo source picking", () => {
 
 describe("own-photo road chrome", () => {
   it("the source sheet offers Tag billede, Fotobibliotek and Filer with testIDs", () => {
-    const copy = read("source-copy.ts");
     const sheet = read("source-sheet.tsx");
+    const { options, cancel } = copy.firstSession.source;
 
-    expect(copy).toContain('SOURCE_CAMERA_LABEL = "Tag billede"');
-    expect(copy).toContain('SOURCE_LIBRARY_LABEL = "Fotobibliotek"');
-    expect(copy).toContain('SOURCE_FILES_LABEL = "Filer"');
+    expect(options.camera.title).toBe("Tag billede");
+    expect(options.library.title).toBe("Fotobibliotek");
+    expect(options.files.title).toBe("Filer");
+    expect(cancel).toBe("Annuller");
+    expect(sheet).toContain("copy.firstSession.source.options[option.source]");
     expect(sheet).toContain("source-sheet-");
     expect(sheet).toContain("hideChrome");
-    expect(sheet).toContain("SOURCE_CANCEL_LABEL");
+    expect(sheet).toContain("copy.firstSession.source.cancel");
     expect(sheet).toContain('name="chevron-forward"');
   });
 
@@ -83,7 +86,7 @@ describe("own-photo road chrome", () => {
     expect(analysing).toContain("classifyVisionJob");
     expect(analysing).toContain("fetchUnsignedVisionJob");
     expect(analysing).toContain("visionResolvedRows");
-    expect(view).toContain("DEMO_ROW_LABELS");
+    expect(view).toContain("copy.firstSession.demo.rows[row]");
     expect(view).not.toContain("demoSecondsLabel");
     expect(view).not.toContain("StyleSheet");
   });

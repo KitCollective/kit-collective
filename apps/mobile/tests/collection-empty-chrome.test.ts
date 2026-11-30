@@ -3,7 +3,8 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 const collectionPath = join(__dirname, "../app/(tabs)/collection/index.tsx");
-const copyPath = join(__dirname, "../src/collection/samling-copy.ts");
+const copyPath = join(__dirname, "../src/locales/da/collection.ts");
+const captureCopyPath = join(__dirname, "../src/locales/da/capture.ts");
 const tabLayoutPath = join(__dirname, "../app/(tabs)/_layout.tsx");
 const collectionHeaderPath = join(__dirname, "../src/components/collection-header.tsx");
 const sheetPath = join(__dirname, "../src/components/capture-source-sheet.tsx");
@@ -18,6 +19,9 @@ describe("Collection empty chrome", () => {
     expect(copy).toContain('title: "Stativet er tomt"');
     expect(copy).toContain('camera: "Tag billeder"');
     expect(copy).toContain('gallery: "Vælg fra fotos"');
+    expect(source).toContain("title={copy.collection.empty.title}");
+    expect(source).toContain("label: copy.collection.empty.camera");
+    expect(source).toContain("label: copy.collection.empty.gallery");
     expect(source).toContain("collection-empty-camera");
     expect(source).toContain("collection-empty-gallery");
     expect(source).not.toContain("ButtonDock");
@@ -27,6 +31,7 @@ describe("Collection empty chrome", () => {
     const source = readFileSync(collectionPath, "utf8");
 
     expect(readFileSync(copyPath, "utf8")).toContain('retry: "Prøv igen"');
+    expect(source).toContain("label: copy.collection.error.retry");
     expect(source).toContain("collection-retry");
   });
 });
@@ -157,7 +162,8 @@ describe("Native tab bar chrome", () => {
     expect(layout).not.toContain('name="add"');
     expect(layout).not.toContain('name="capture"');
     // It lives as the top-right header button on Samling.
-    expect(header).toContain('label: "Tilføj trøje"');
+    expect(header).toContain("label: copy.collection.header.add");
+    expect(readFileSync(copyPath, "utf8")).toContain('add: "Tilføj trøje"');
     expect(header).toContain('icon: "add"');
     expect(collection).toContain("captureChooser.open()");
     // The bookmark is gone — wishlist is its own tab now.
@@ -181,8 +187,16 @@ describe("Native tab bar chrome", () => {
     expect(sheet).not.toContain("Op til tre billeder");
     // Tiles are direct actions (role button), not a radio group.
     expect(sheet).toContain('accessibilityRole="button"');
-    expect(sheet).toContain('title: "Tag billeder"');
-    expect(sheet).toContain('title: "Vælg billeder"');
+    expect(sheet).toContain("copy.capture.source.options[option.source]");
+    expect(sheet).toContain('source: "camera"');
+    expect(sheet).toContain('source: "gallery"');
+    const captureCopy = readFileSync(captureCopyPath, "utf8");
+    expect(captureCopy).toContain('camera: { title: "Tag billeder"');
+    expect(captureCopy).toContain('gallery: { title: "Vælg billeder"');
+    expect(captureCopy).not.toContain("Op til tre billeder");
+    expect(captureCopy).not.toContain("Næste billede");
+    expect(captureCopy).not.toContain('"Næste"');
+    expect(captureCopy).not.toContain("Vælg en mulighed for at fortsætte.");
     expect(sheet).toContain('icon: "image-outline"');
     expect(sheet).toContain('icon: "camera-outline"');
     // Tapping a tile is the commit — no Næste dock, no preselect, no "vælg en mulighed" caption.
@@ -195,7 +209,8 @@ describe("Native tab bar chrome", () => {
     expect(sheet).toContain("capture-vision-quota");
     expect(sheet).toContain("capture-vision-upgrade");
     // No cross on the sheet; a footer Annuller cancels.
-    expect(sheet).toContain('label="Annuller"');
+    expect(sheet).toContain("label={copy.capture.common.cancel}");
+    expect(captureCopy).toContain('cancel: "Annuller"');
   });
 
   it("keeps one chooser face for the plus and the post-Save re-entry", () => {

@@ -1,4 +1,5 @@
 import type { Entitlement, Offer } from "@kit/api-contract";
+import { copy } from "@/locales";
 import { entitlementGateIsOff } from "@/premium/premium-access";
 
 /** What the app needs from Offer to talk about the trial. */
@@ -26,24 +27,11 @@ export type PaywallBody =
     }
   | { kind: "buy" };
 
-export const PAYWALL_BENEFITS = [
-  "Besked, når en trøje, du ønsker, dukker op",
-  "Ubegrænset fotogenkendelse",
-];
-
 /** TODO(KIT-523 signal-up): no Vilkår or Privatliv URL is decided yet; the links stay inert until it is. */
 export const PAYWALL_LEGAL_URLS: { terms: string | null; privacy: string | null } = {
   terms: null,
   privacy: null,
 };
-
-const TRIAL_HEADLINE = "Din trøje dukker op.\nDu får besked.";
-const TRIAL_PITCH =
-  "KitCollective+ holder øje med dine ønsker og genkender dine fotos uden grænse.";
-
-function daysLabel(days: number): string {
-  return days === 1 ? "1 dag" : `${days} dage`;
-}
 
 function trialIsOffered(offer: TrialTerms | null): offer is TrialTerms {
   return offer !== null && offer.trialEnabled && offer.trialDays > 0;
@@ -87,11 +75,11 @@ export function resolveSellPage(
   offer: TrialTerms | null,
   monthPrice: string | null,
 ): SellPage {
-  const caption = monthPrice ? `${monthPrice}/md.` : null;
+  const caption = monthPrice ? copy.premium.plans.monthlyCaption(monthPrice) : null;
   if (state === "none-trial-available" && trialIsOffered(offer)) {
-    return { buttonLabel: `Prøv gratis i ${daysLabel(offer.trialDays)}`, caption };
+    return { buttonLabel: copy.premium.trial.start(offer.trialDays), caption };
   }
-  return { buttonLabel: "Fortsæt med Plus", caption };
+  return { buttonLabel: copy.premium.continueWithPlus, caption };
 }
 
 export function resolvePaywallBody(
@@ -105,9 +93,9 @@ export function resolvePaywallBody(
 
   return {
     kind: "trial",
-    headline: TRIAL_HEADLINE,
-    pitch: TRIAL_PITCH,
-    priceLine: monthPrice ? `Derefter ${monthPrice}/md. Intet trækkes automatisk.` : null,
-    buttonLabel: `Prøv gratis i ${daysLabel(offer.trialDays)}`,
+    headline: copy.premium.trial.headline,
+    pitch: copy.premium.trial.pitch,
+    priceLine: monthPrice ? copy.premium.trial.priceLine(monthPrice) : null,
+    buttonLabel: copy.premium.trial.start(offer.trialDays),
   };
 }

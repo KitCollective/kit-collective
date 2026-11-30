@@ -3,9 +3,8 @@ import type {
   JerseyDeleteConfirmCopy,
   PhotoChoice,
 } from "@/jersey-detail/jersey-detail-view-model";
+import { copy } from "@/locales";
 import { Button, Inline, JerseyPhoto, ListRow, Sheet, Stack, Text } from "@/ui";
-
-const DISMISS_LABEL = "Luk";
 
 type MoreSheetProps = {
   visible: boolean;
@@ -29,8 +28,8 @@ export function JerseyMoreSheet({
   return (
     <Sheet
       visible={visible}
-      title="Mere"
-      dismissLabel={DISMISS_LABEL}
+      title={copy.jerseyDetail.moreSheet.title}
+      dismissLabel={copy.jerseyDetail.moreSheet.dismiss}
       onDismiss={onDismiss}
       onModalHide={onModalHide}
     >
@@ -51,7 +50,7 @@ export function JerseyMoreSheet({
         ))}
         <ListRow
           variant="destructive"
-          title="Slet trøjen"
+          title={copy.jerseyDetail.moreSheet.delete}
           onPress={onDelete}
           testID="jersey-detail-more-delete"
         />
@@ -72,7 +71,7 @@ type DeleteConfirmSheetProps = {
 /** Delete asks first: which jersey, and what happens to its photos and bids. */
 export function JerseyDeleteConfirmSheet({
   visible,
-  copy,
+  copy: confirm,
   photo,
   loading,
   onConfirm,
@@ -82,29 +81,29 @@ export function JerseyDeleteConfirmSheet({
     <Sheet
       visible={visible}
       variant="confirm"
-      title={copy.title}
-      dismissLabel={DISMISS_LABEL}
+      title={confirm.title}
+      dismissLabel={copy.jerseyDetail.deleteConfirm.dismiss}
       onDismiss={onDismiss}
     >
       <Inline gap="md">
         <JerseyPhoto source={photo} variant="thumb" />
         <Stack gap="xxs">
-          <Text variant="heading">{copy.jerseyTitle}</Text>
+          <Text variant="heading">{confirm.jerseyTitle}</Text>
           <Text variant="caption" color="contentSecondary">
-            {copy.jerseyMeta}
+            {confirm.jerseyMeta}
           </Text>
         </Stack>
       </Inline>
-      <Text variant="body">{copy.consequence}</Text>
+      <Text variant="body">{confirm.consequence}</Text>
       <Stack gap="sm">
         <Button
           variant="destructive"
-          label={copy.confirmLabel}
+          label={confirm.confirmLabel}
           loading={loading}
           onPress={onConfirm}
           testID="jersey-detail-delete-confirm"
         />
-        <Button variant="text" label={copy.keepLabel} disabled={loading} onPress={onDismiss} />
+        <Button variant="text" label={confirm.keepLabel} disabled={loading} onPress={onDismiss} />
       </Stack>
     </Sheet>
   );

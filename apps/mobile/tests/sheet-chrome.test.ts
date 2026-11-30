@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { copy } from "../src/locales";
 
 const sheetPath = join(__dirname, "../src/components/sheet.tsx");
 const catalogUiPath = join(__dirname, "../src/components/catalog-ui.tsx");
@@ -20,7 +21,11 @@ describe("Sheet chrome", () => {
 
     // One circular chrome button — X ("Luk") on a root sheet, chevron ("Tilbage") on a sub-page.
     expect(catalog).toContain("SheetChromeButton");
-    expect(catalog).toContain('accessibilityLabel={isBack ? "Tilbage" : "Luk"}');
+    expect(catalog).toContain(
+      "accessibilityLabel={isBack ? copy.ui.sheet.back : copy.ui.sheet.close}",
+    );
+    expect(copy.ui.sheet.back).toBe("Tilbage");
+    expect(copy.ui.sheet.close).toBe("Luk");
     expect(catalog).toContain('name={isBack ? "chevron-back" : "close"}');
     // Circular, translucent neutral surface from a semantic token (no raw color).
     expect(catalog).toContain("sheetChromeButton");
@@ -113,15 +118,20 @@ describe("Door identity face", () => {
     const door = readDoorChrome();
     const host = readFileSync(hostPath, "utf8");
 
-    expect(door).toContain("DOOR_EMAIL_LABEL");
-    expect(door).toContain("DOOR_SUBMIT_LABEL");
-    expect(door).toContain("DOOR_TERMS_LINE");
+    expect(door).toContain("copy.firstSession.door.emailLabel");
+    expect(door).toContain("copy.firstSession.door.submit");
+    expect(door).toContain("copy.firstSession.door.terms");
+    expect(copy.firstSession.door.emailLabel).toBe("E-mail");
+    expect(copy.firstSession.door.submit).toBe("Fortsæt");
+    expect(copy.firstSession.door.terms).toBe(
+      "Når du fortsætter, accepterer du vilkårene og privatlivspolitikken.",
+    );
     expect(door).toContain("<BrandMark provider={provider}");
     expect(door).toContain('"google"');
     expect(door).toContain('"facebook"');
     // Social buttons are equal-width secondary Buttons with a leading mark and the name.
     expect(door).toContain('variant="secondary"');
-    expect(door).toContain("DOOR_PROVIDER_LABEL[provider]");
+    expect(door).toContain("copy.firstSession.door.providers[provider]");
     // Invalid e-mail: danger on the border and text only.
     expect(door).toContain("error={emailError ?? undefined}");
     // No multi-step chrome anywhere.
@@ -144,7 +154,8 @@ describe("Door title and Sheet title", () => {
   it("titles the door Kom i gang with the plain title and no mode switcher", () => {
     const door = readFileSync(doorSheetPath, "utf8");
 
-    expect(door).toContain("title={DOOR_TITLE}");
+    expect(door).toContain("title={copy.firstSession.door.title}");
+    expect(copy.firstSession.door.title).toBe("Kom i gang");
     expect(door).not.toContain("DoorModeSwitcher");
     expect(door).not.toContain("DOOR_LOGIN_SEGMENT");
     expect(door).not.toContain("DOOR_REGISTER_SEGMENT");

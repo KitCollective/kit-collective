@@ -5,7 +5,8 @@ import {
   KIT_TYPE_LABELS_DA,
   MAX_USER_JERSEY_PHOTOS,
 } from "@kit/domain";
-import { CONDITION_OF_TEN, CONDITION_TITLE, conditionSpoken } from "./condition-copy";
+import { copy } from "@/locales";
+import { conditionSpoken } from "./condition";
 
 /**
  * View logic for the own UserJersey page (docs/design-system.md, Revision 2026-11-28).
@@ -130,11 +131,6 @@ export type JerseyDeleteConfirmCopy = {
   keepLabel: string;
 };
 
-const ADD_LABEL = "Tilføj";
-const PLAYER_CAPTION = "Spiller på ryggen";
-export const SIGNED_LABEL = "Signeret";
-export const STORY_LABEL = "Historie";
-
 export function jerseyTitle(jersey: CollectionJersey): string {
   return jersey.clubLabel ?? jersey.nationalTeamLabel ?? "";
 }
@@ -152,15 +148,17 @@ function bidRowFor(
   const target: BidRowTarget = conversationId
     ? { kind: "thread", conversationId }
     : { kind: "inbox", jerseyId: jersey.id };
-  const text = `${count} bud venter på svar`;
+  const text = copy.jerseyDetail.bidRow.text(count);
   const time = jersey.unansweredBidLatestAt ? formatTime(jersey.unansweredBidLatestAt) : null;
 
   return {
     text,
-    actionLabel: "Se bud",
+    actionLabel: copy.jerseyDetail.bidRow.action,
     target,
-    accessibilityLabel: time ? `${text}, seneste ${time}` : text,
-    accessibilityHint: conversationId ? "Åbner samtalen" : "Åbner Indbakke for denne trøje",
+    accessibilityLabel: time ? copy.jerseyDetail.bidRow.labelWithTime(text, time) : text,
+    accessibilityHint: conversationId
+      ? copy.jerseyDetail.bidRow.threadHint
+      : copy.jerseyDetail.bidRow.inboxHint,
   };
 }
 
@@ -172,13 +170,14 @@ function playerDetail(jersey: CollectionJersey): HeaderDetailView | null {
 
   const number = jersey.playerNumber ? Number.parseInt(jersey.playerNumber, 10) : Number.NaN;
   const hasNumber = Number.isFinite(number);
+  const caption = copy.jerseyDetail.player.caption;
   return {
     key: "player",
     text: hasNumber ? `${name} ${number}` : name,
     accessibilityLabel: hasNumber
-      ? `${PLAYER_CAPTION}, ${name}, nummer ${number}`
-      : `${PLAYER_CAPTION}, ${name}`,
-    accessibilityHint: "Ændrer spiller",
+      ? copy.jerseyDetail.player.withNumber(caption, name, number)
+      : `${caption}, ${name}`,
+    accessibilityHint: copy.jerseyDetail.player.changeHint,
   };
 }
 
@@ -190,17 +189,20 @@ function headerFor(jersey: CollectionJersey): JerseyHeaderView {
     title,
     season: jersey.seasonLabel,
     markUrl: jersey.markUrl ?? null,
-    club: { accessibilityLabel: `Klub, ${title}`, accessibilityHint: "Ændrer klub" },
+    club: {
+      accessibilityLabel: copy.jerseyDetail.header.club(title),
+      accessibilityHint: copy.jerseyDetail.header.changeClubHint,
+    },
     seasonTarget: {
-      accessibilityLabel: `Sæson, ${jersey.seasonLabel}`,
-      accessibilityHint: "Ændrer sæson",
+      accessibilityLabel: copy.jerseyDetail.header.season(jersey.seasonLabel),
+      accessibilityHint: copy.jerseyDetail.header.changeSeasonHint,
     },
     details: [
       {
         key: "type",
         text: type,
-        accessibilityLabel: `Type, ${type}`,
-        accessibilityHint: "Ændrer type",
+        accessibilityLabel: copy.jerseyDetail.header.type(type),
+        accessibilityHint: copy.jerseyDetail.header.changeTypeHint,
       },
       ...(player ? [player] : []),
     ],
@@ -219,7 +221,7 @@ function editableFact(
     value,
     caption,
     accessibilityLabel: `${caption}, ${value}`,
-    accessibilityHint: `Ændrer ${caption.toLowerCase()}`,
+    accessibilityHint: copy.jerseyDetail.facts.changeHint(caption.toLowerCase()),
   };
 }
 
@@ -227,14 +229,16 @@ function factsFor(jersey: CollectionJersey): FactView[] {
   const badges = (jersey.patches ?? []).map((patch) => patch.label).join(", ");
   const league = jersey.leagueLabel;
   return [
-    editableFact("size", "print", "Størrelse", JERSEY_SIZE_LABELS_DA[jersey.size]),
+    editableFact("size", "print", copy.jerseyDetail.facts.size, JERSEY_SIZE_LABELS_DA[jersey.size]),
     {
       key: "condition",
       kind: "print",
       value: String(jersey.condition),
-      caption: CONDITION_OF_TEN,
-      accessibilityLabel: `${CONDITION_TITLE}, ${conditionSpoken(jersey.condition)}`,
-      accessibilityHint: `Ændrer ${CONDITION_TITLE.toLowerCase()}`,
+      caption: copy.jerseyDetail.condition.ofTen,
+      accessibilityLabel: `${copy.jerseyDetail.condition.title}, ${conditionSpoken(jersey.condition)}`,
+      accessibilityHint: copy.jerseyDetail.facts.changeHint(
+        copy.jerseyDetail.condition.title.toLowerCase(),
+      ),
     },
     ...(league
       ? [
@@ -243,28 +247,22 @@ function factsFor(jersey: CollectionJersey): FactView[] {
             kind: "mark" as const,
             value: league,
             caption: league,
-            accessibilityLabel: `Liga, ${league}`,
+            accessibilityLabel: copy.jerseyDetail.facts.league(league),
           },
         ]
       : []),
     badges
-      ? editableFact("badge", "text", "Badge", badges)
-      : editableFact("badge", "add", "Badge", ADD_LABEL),
+      ? editableFact("badge", "text", copy.jerseyDetail.facts.badge, badges)
+      : editableFact("badge", "add", copy.jerseyDetail.facts.badge, copy.jerseyDetail.add),
   ];
 }
 
-const CLOSE_UP_SUBJECTS: Record<DetailPhotoRole, string> = {
-  signature: "signaturen",
-  neck_label: "nakkemærket",
-  badge: "badget",
-};
-
 function isDetailRole(role: string): role is DetailPhotoRole {
-  return role in CLOSE_UP_SUBJECTS;
+  return role in copy.jerseyDetail.closeUp.subjects;
 }
 
 function closeUpTitle(role: DetailPhotoRole): string {
-  return `Nærbillede af ${CLOSE_UP_SUBJECTS[role]}`;
+  return copy.jerseyDetail.closeUp.title(copy.jerseyDetail.closeUp.subjects[role]);
 }
 
 function signatureFor(jersey: CollectionJersey): SignatureView | null {
@@ -275,7 +273,7 @@ function signatureFor(jersey: CollectionJersey): SignatureView | null {
   return {
     id: photo.id,
     photoUrl: photo.photoUrl,
-    caption: SIGNED_LABEL,
+    caption: copy.jerseyDetail.signed,
     accessibilityLabel: `${jerseyTitle(jersey)}, ${closeUpTitle("signature").toLowerCase()}`,
   };
 }
@@ -287,12 +285,12 @@ function stripPhotosFor(jersey: CollectionJersey, shownLargeId: string | null): 
     if (index === 0 || photo.id === shownLargeId) {
       return [];
     }
-    const subject = isDetailRole(photo.role) ? `${closeUpTitle(photo.role).toLowerCase()}, ` : "";
+    const closeUp = isDetailRole(photo.role) ? closeUpTitle(photo.role).toLowerCase() : null;
     return [
       {
         id: photo.id,
         photoUrl: photo.photoUrl,
-        accessibilityLabel: `${title}, ${subject}foto ${index + 1} af ${total}`,
+        accessibilityLabel: copy.jerseyDetail.photoLabel(title, closeUp, index + 1, total),
       },
     ];
   });
@@ -303,9 +301,9 @@ function storyFor(jersey: CollectionJersey): StoryView | null {
     return null;
   }
   return {
-    text: `”${jersey.notes}”`,
-    accessibilityLabel: `${STORY_LABEL}, ${jersey.notes}`,
-    accessibilityHint: "Ændrer historien",
+    text: copy.jerseyDetail.story.quoted(jersey.notes),
+    accessibilityLabel: `${copy.jerseyDetail.story.title}, ${jersey.notes}`,
+    accessibilityHint: copy.jerseyDetail.story.changeHint,
   };
 }
 
@@ -320,31 +318,20 @@ export function buildJerseyDetailView(input: {
     pageTitle: `${jerseyTitle(jersey)} ${jersey.seasonLabel}`,
     header: headerFor(jersey),
     bidRow: bidRowFor(jersey, formatTime),
-    addPlayer: jersey.playerLabel ? null : { title: PLAYER_CAPTION, value: ADD_LABEL },
+    addPlayer: jersey.playerLabel
+      ? null
+      : { title: copy.jerseyDetail.player.caption, value: copy.jerseyDetail.add },
     facts: factsFor(jersey),
     story,
-    addStory: story ? null : { title: STORY_LABEL, value: ADD_LABEL },
+    addStory: story ? null : { title: copy.jerseyDetail.story.title, value: copy.jerseyDetail.add },
     signature,
     addSignature:
       jersey.signed && !signature && canAddJerseyPhoto(jersey.photos.length)
-        ? { title: closeUpTitle("signature"), value: ADD_LABEL }
+        ? { title: closeUpTitle("signature"), value: copy.jerseyDetail.add }
         : null,
     stripPhotos: stripPhotosFor(jersey, signature?.id ?? null),
   };
 }
-
-const BIDDING_HELPER = "Andre kan finde trøjen under Søg";
-const BIDDING_HELPER_PRIVATE = "Slået fra, fordi trøjen er privat";
-const PRIVATE_HELPER = "Kun du kan se den";
-
-export const JERSEY_BIDDING_ON_MESSAGE = "Trøjen er åben for bud";
-
-/** The system error board's shape, worded for one jersey (copy is provisional: not drawn). */
-export const JERSEY_LOAD_ERROR = {
-  title: "Vi kan ikke hente trøjen",
-  body: "Den er der stadig. Prøv igen om lidt.",
-  retry: "Prøv igen",
-};
 
 /** Privat on turns bids off and disables the bidding switch; the helper says why. */
 export function jerseySettingsView(input: {
@@ -355,14 +342,16 @@ export function jerseySettingsView(input: {
 }): JerseySettingsView {
   return {
     bidding: {
-      label: "Åben for bud",
-      helper: input.isPrivate ? BIDDING_HELPER_PRIVATE : BIDDING_HELPER,
+      label: copy.jerseyDetail.settings.bidding,
+      helper: input.isPrivate
+        ? copy.jerseyDetail.settings.biddingHelperPrivate
+        : copy.jerseyDetail.settings.biddingHelper,
       checked: input.biddingEnabled && !input.isPrivate,
       disabled: input.savingBidding || input.isPrivate,
     },
     private: {
-      label: "Privat",
-      helper: PRIVATE_HELPER,
+      label: copy.jerseyDetail.settings.private,
+      helper: copy.jerseyDetail.settings.privateHelper,
       checked: input.isPrivate,
       disabled: input.savingPrivate,
     },
@@ -376,13 +365,12 @@ export function jerseySettingsView(input: {
  */
 export function jerseyDeleteConfirmCopy(jersey: CollectionJersey): JerseyDeleteConfirmCopy {
   return {
-    title: "Slet trøjen?",
+    title: copy.jerseyDetail.deleteConfirm.title,
     jerseyTitle: jerseyTitle(jersey),
     jerseyMeta: `${jersey.seasonLabel}, ${KIT_TYPE_LABELS_DA[jersey.type].toLowerCase()}`,
-    consequence:
-      "Trøjen og dens fotos fjernes fra din samling. Åbne bud på den afvises, men samtalerne bliver liggende i din Indbakke.",
-    confirmLabel: "Slet trøjen",
-    keepLabel: "Behold",
+    consequence: copy.jerseyDetail.deleteConfirm.consequence,
+    confirmLabel: copy.jerseyDetail.deleteConfirm.confirm,
+    keepLabel: copy.jerseyDetail.deleteConfirm.keep,
   };
 }
 
@@ -395,8 +383,6 @@ export function jerseyPhotoCountLabel(index: number, total: number): string {
 export function canAddJerseyPhoto(photoCount: number): boolean {
   return photoCount < MAX_USER_JERSEY_PHOTOS;
 }
-
-export const JERSEY_PHOTO_ADD_ERROR = "Fotoet kunne ikke tilføjes. Prøv igen.";
 
 /** The updated jersey takes the place of the one with the same id; order is kept. */
 export function replaceJerseyInList(
@@ -414,7 +400,7 @@ export function jerseyPhotoChoices(signed: boolean): PhotoChoice[] {
     ? ["signature", "neck_label", "badge"]
     : ["neck_label", "badge"];
   return [
-    { role: "other", title: "Tilføj foto" },
+    { role: "other", title: copy.jerseyDetail.addPhoto },
     ...details.map((role) => ({ role, title: closeUpTitle(role) })),
   ];
 }

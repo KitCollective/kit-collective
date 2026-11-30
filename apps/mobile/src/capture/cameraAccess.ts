@@ -1,4 +1,6 @@
 /** What the camera place shows for a permission answer (board Tilføj · Kamera · adgang slået fra). */
+import { copy } from "@/locales";
+
 export type CameraAccessAction = "open-settings" | "gallery";
 
 export type CameraAccess =
@@ -21,9 +23,9 @@ export function resolveCameraAccess(
   }
   return {
     kind: "denied",
-    title: ["Kameraet", "er slået fra"],
-    body: "Slå kameraet til i Indstillinger, eller vælg billeder, du allerede har.",
-    primary: { label: "Åbn Indstillinger", action: "open-settings" },
-    secondary: { label: "Vælg fra galleri", action: "gallery" },
+    title: copy.capture.cameraDenied.title,
+    body: copy.capture.cameraDenied.body,
+    primary: { label: copy.capture.cameraDenied.openSettings, action: "open-settings" },
+    secondary: { label: copy.capture.cameraDenied.gallery, action: "gallery" },
   };
 }

@@ -7,6 +7,7 @@ import {
   visionLogResponseSchema,
   visionSuggestResponseSchema,
 } from "@kit/api-contract";
+import { copy } from "@/locales";
 import { getApiBaseUrl } from "./config";
 
 async function requestJson(path: string, init: RequestInit = {}): Promise<Response> {
@@ -67,7 +68,7 @@ export async function startVisionSuggest(
   await throwIfPremiumRequired(response);
 
   if (!response.ok) {
-    throw new VisionRequestError("Kunne ikke starte Vision", response.status);
+    throw new VisionRequestError(copy.api.vision.start, response.status);
   }
 
   const body = visionSuggestResponseSchema.parse(await response.json());
@@ -86,7 +87,7 @@ export async function fetchVisionJob(
   });
 
   if (!response.ok) {
-    throw new VisionRequestError("Kunne ikke hente Vision-forslag", response.status);
+    throw new VisionRequestError(copy.api.vision.suggestions, response.status);
   }
 
   return visionJobResponseSchema.parse(await response.json());
@@ -105,7 +106,7 @@ export async function logVisionAction(
   });
 
   if (!response.ok) {
-    throw new Error("Kunne ikke logge Vision-handling");
+    throw new Error(copy.api.vision.log);
   }
 
   visionLogResponseSchema.parse(await response.json());
@@ -121,7 +122,7 @@ export async function startUnsignedVisionSuggest(payload: VisionSuggestRequest):
   });
 
   if (!response.ok) {
-    throw new VisionRequestError("Kunne ikke starte Vision", response.status);
+    throw new VisionRequestError(copy.api.vision.start, response.status);
   }
 
   const body = visionSuggestResponseSchema.parse(await response.json());
@@ -136,7 +137,7 @@ export async function fetchUnsignedVisionJob(jobId: string): Promise<VisionJobRe
   });
 
   if (!response.ok) {
-    throw new VisionRequestError("Kunne ikke hente Vision-forslag", response.status);
+    throw new VisionRequestError(copy.api.vision.suggestions, response.status);
   }
 
   return visionJobResponseSchema.parse(await response.json());

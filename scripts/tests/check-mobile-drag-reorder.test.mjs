@@ -11,12 +11,27 @@ const styles = StyleSheet.create({
     minHeight: 44,
   },
 });
-accessibilityLabel="Flyt"
+accessibilityLabel={copy.shortcuts.drag}
 `;
 
 describe("checkMobileDragReorder", () => {
   it("passes compliant drag-reorder implementation", () => {
     assert.deepEqual(checkMobileDragReorder({ sheetSource: compliantSource }), []);
+  });
+
+  it("fails when the drag handle is not named from the locale", () => {
+    const violations = checkMobileDragReorder({
+      sheetSource: compliantSource.replace("copy.shortcuts.drag", "copy.shortcuts.edit"),
+    });
+    assert.ok(violations.some((line) => line.includes("copy.shortcuts.drag")));
+  });
+
+  it("fails when the locale renames the drag handle", () => {
+    const violations = checkMobileDragReorder({
+      sheetSource: compliantSource,
+      localeSource: '  drag: "Træk",\n',
+    });
+    assert.ok(violations.some((line) => line.includes("named Flyt")));
   });
 
   it("fails when PanResponder is used", () => {

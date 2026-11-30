@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { copy } from "@/locales";
 
 const srcDir = join(__dirname, "../src/first-session");
 
@@ -46,7 +47,7 @@ describe("first-session visual host chrome", () => {
     const door = readFirstSession("door-sheet.tsx");
 
     expect(door).toContain('from "@/ui"');
-    expect(door).toContain("title={DOOR_TITLE}");
+    expect(door).toContain("title={copy.firstSession.door.title}");
     expect(door).toContain('testID: "door-close"');
     // The e-mail field stays above the keyboard.
     expect(door).toContain("avoidKeyboard");
@@ -54,18 +55,16 @@ describe("first-session visual host chrome", () => {
 
   it("keeps a single Kom i gang door: e-mail, Fortsæt, secondary social with icon + text, locked copy", () => {
     const door = `${readFirstSession("door-sheet.tsx")}\n${readFirstSession("door-faces.tsx")}`;
-    const copy = readFirstSession("door-copy.ts");
-
-    expect(door).toContain("DOOR_EMAIL_LABEL");
-    expect(door).toContain("DOOR_SUBMIT_LABEL");
-    expect(copy).toContain('DOOR_TITLE = "Kom i gang"');
-    expect(copy).toContain('DOOR_SUBMIT_LABEL = "Fortsæt"');
-    expect(copy).toContain("vilkårene og privatlivspolitikken");
+    expect(door).toContain("copy.firstSession.door.emailLabel");
+    expect(door).toContain("copy.firstSession.door.submit");
+    expect(door).toContain("copy.firstSession.door.terms");
+    expect(copy.firstSession.door.title).toBe("Kom i gang");
+    expect(copy.firstSession.door.submit).toBe("Fortsæt");
+    expect(copy.firstSession.door.terms).toContain("vilkårene og privatlivspolitikken");
     expect(door).toContain("<BrandMark provider={provider}");
     expect(door).toContain('variant="secondary"');
-    expect(door).toContain("DOOR_PROVIDER_LABEL[provider]");
-    expect(copy).toContain('google: "Google"');
-    expect(copy).toContain('facebook: "Facebook"');
+    expect(door).toContain("copy.firstSession.door.providers[provider]");
+    expect(copy.firstSession.door.providers).toEqual({ google: "Google", facebook: "Facebook" });
 
     expect(door).not.toContain("emailStep");
     expect(door).not.toContain("doorStepCaption");
@@ -84,13 +83,16 @@ describe("first-session visual host chrome", () => {
   it("locks chooser chrome as the source sheet over welcome, without premium or tab bar", () => {
     const chooser = readFirstSession("chooser-screen.tsx");
     const sheet = readFirstSession("source-sheet.tsx");
-    const copy = readFirstSession("source-copy.ts");
+    const source = copy.firstSession.source;
 
-    expect(copy).toContain("Tilføj trøje");
-    expect(copy).toContain("Op til tre billeder bliver én trøje");
-    expect(copy).toContain("Tag billede");
-    expect(copy).toContain("Fotobibliotek");
-    expect(copy).toContain("Filer");
+    expect(source.title).toBe("Tilføj trøje");
+    expect(source.sentence).toContain("Op til tre billeder bliver én trøje");
+    expect(source.options.camera.title).toBe("Tag billede");
+    expect(source.options.library.title).toBe("Fotobibliotek");
+    expect(source.options.files.title).toBe("Filer");
+    expect(sheet).toContain("copy.firstSession.source.title");
+    expect(sheet).toContain("copy.firstSession.source.sentence");
+    expect(sheet).toContain("copy.firstSession.source.options[option.source]");
     expect(sheet).toContain("Sheet");
     expect(chooser).toContain("FirstSessionSourceSheet");
     expect(chooser).toContain("CaptureCameraSession");
@@ -101,12 +103,15 @@ describe("first-session visual host chrome", () => {
 
   it("keeps analysing on real Vision, with no hairline bar and no wash", () => {
     const analysing = readFirstSession("analysing-screen.tsx");
-    const copy = readFirstSession("analysing-copy.ts");
-    const chrome = `${analysing}\n${copy}`;
+    const state = readFirstSession("analysis-state.ts");
+    const chrome = `${analysing}\n${state}`;
 
-    expect(copy).toContain("Læser trøjen");
-    expect(copy).toContain("Vi finder klub, sæson og type.");
-    expect(copy).toContain("Udfyld selv i stedet");
+    expect(copy.firstSession.analysing.title).toBe("Læser trøjen");
+    expect(copy.firstSession.analysing.caption).toBe("Vi finder klub, sæson og type.");
+    expect(copy.firstSession.analysing.fillSelf).toBe("Udfyld selv i stedet");
+    for (const key of ["title", "caption", "fillSelf"]) {
+      expect(state).toContain(`copy.firstSession.analysing.${key}`);
+    }
     expect(analysing).toContain("buildIdentitySuggestRequest");
     expect(analysing).toContain("startUnsignedVisionSuggest");
     expect(chrome).not.toContain("PhotoSlot");

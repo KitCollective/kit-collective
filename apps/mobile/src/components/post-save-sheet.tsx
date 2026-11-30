@@ -7,6 +7,7 @@ import { useCaptureChooser } from "@/capture/capture-chooser";
 import { savedSheetStyle } from "@/capture/capture-style";
 import { buildSavedSheetModel, pickSavedFrontPhoto } from "@/capture/confirmSheet";
 import { useKitTheme } from "@/kit-theme";
+import { copy } from "@/locales";
 import { Button, Inline, JerseyPhoto, Sheet, Stack, Text } from "@/ui";
 
 type PostSaveSheetProps = {
@@ -62,7 +63,7 @@ export function PostSaveSheet({
       title={model.title}
       titleHidden
       onDismiss={onDismiss}
-      dismissLabel="Luk"
+      dismissLabel={copy.capture.common.close}
     >
       <Inline gap="lg">
         <View style={savedSheetStyle(theme).thumb}>

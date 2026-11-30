@@ -1,10 +1,10 @@
 import { useState } from "react";
 import { type ImageSourcePropType, ScrollView, useWindowDimensions, View } from "react-native";
 import { useKitTheme } from "@/kit-theme";
+import { copy } from "@/locales";
 import { useStableSafeAreaInsets } from "@/theme/use-stable-safe-area-insets";
 import { IconButton, JerseyPhoto, Text } from "@/ui";
 import { foreignPhotosStyle } from "./foreign-jersey-style";
-import { SEARCH_COPY } from "./search-copy";
 
 type Photo = { id: string; source: ImageSourcePropType; accessibilityLabel: string };
 
@@ -51,7 +51,7 @@ export function ForeignJerseyPhotos({
         <IconButton
           variant="onPhoto"
           icon="chevron-back"
-          label={SEARCH_COPY.back}
+          label={copy.search.back}
           onPress={onBack}
           testID="jersey-detail-back"
         />
@@ -59,14 +59,16 @@ export function ForeignJerseyPhotos({
           <IconButton
             variant="onPhoto"
             icon={favorite.active ? "heart" : "heart-outline"}
-            label={favorite.active ? "Fjern favorit" : "Gem favorit"}
+            label={
+              favorite.active ? copy.search.jersey.removeFavorite : copy.search.jersey.saveFavorite
+            }
             onPress={favorite.onPress}
             testID="jersey-detail-favorite"
           />
           <IconButton
             variant="onPhoto"
             icon="ellipsis-horizontal"
-            label="Mere"
+            label={copy.search.jersey.more}
             onPress={onMore}
             testID="jersey-detail-more"
           />
@@ -75,10 +77,10 @@ export function ForeignJerseyPhotos({
       <View
         style={style.count}
         accessible
-        accessibilityLabel={`Foto ${index + 1} af ${photos.length}`}
+        accessibilityLabel={copy.search.jersey.photoCountLabel(index + 1, photos.length)}
         testID="jersey-detail-photo-count"
       >
-        <Text variant="caption">{`${index + 1} af ${photos.length}`}</Text>
+        <Text variant="caption">{copy.search.jersey.photoCount(index + 1, photos.length)}</Text>
       </View>
     </View>
   );

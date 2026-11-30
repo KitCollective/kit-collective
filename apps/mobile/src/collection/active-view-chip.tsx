@@ -1,6 +1,7 @@
 import { View } from "react-native";
 import { activeViewChipStyle } from "@/collection/active-view-chip-style";
 import { useKitTheme } from "@/kit-theme";
+import { copy } from "@/locales";
 import { Icon, Pressable, Text } from "@/ui";
 
 type ActiveViewChipProps = {
@@ -15,7 +16,7 @@ export function ActiveViewChip({ label, onClear }: ActiveViewChipProps) {
     <View style={style.row}>
       <Pressable
         testID="collection-view-clear"
-        accessibilityLabel={`Ryd visning ${label}`}
+        accessibilityLabel={copy.collection.clearView(label)}
         onPress={onClear}
       >
         <View style={style.target}>

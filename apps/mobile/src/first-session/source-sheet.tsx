@@ -4,47 +4,20 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import { Sheet } from "@/components/catalog-ui";
 import { Button } from "@/components/ui";
 import type { OwnPhotoSource } from "@/first-session/own-photo-source";
-import {
-  SOURCE_CAMERA_HELPER,
-  SOURCE_CAMERA_LABEL,
-  SOURCE_CANCEL_LABEL,
-  SOURCE_FILES_HELPER,
-  SOURCE_FILES_LABEL,
-  SOURCE_LIBRARY_HELPER,
-  SOURCE_LIBRARY_LABEL,
-  SOURCE_SHEET_SENTENCE,
-  SOURCE_SHEET_TITLE,
-} from "@/first-session/source-copy";
+import { copy } from "@/locales";
 import { useTypography } from "@/theme/brand-fonts";
 import { radius, space } from "@/theme/tokens";
 import { useTheme } from "@/theme/use-theme";
 
 type SourceOption = {
   source: OwnPhotoSource;
-  title: string;
-  helper: string;
   icon: ComponentProps<typeof Ionicons>["name"];
 };
 
 const SOURCE_OPTIONS: readonly SourceOption[] = [
-  {
-    source: "camera",
-    title: SOURCE_CAMERA_LABEL,
-    helper: SOURCE_CAMERA_HELPER,
-    icon: "camera-outline",
-  },
-  {
-    source: "library",
-    title: SOURCE_LIBRARY_LABEL,
-    helper: SOURCE_LIBRARY_HELPER,
-    icon: "images-outline",
-  },
-  {
-    source: "files",
-    title: SOURCE_FILES_LABEL,
-    helper: SOURCE_FILES_HELPER,
-    icon: "folder-outline",
-  },
+  { source: "camera", icon: "camera-outline" },
+  { source: "library", icon: "images-outline" },
+  { source: "files", icon: "folder-outline" },
 ];
 
 type FirstSessionSourceSheetProps = {
@@ -71,41 +44,44 @@ export function FirstSessionSourceSheet({
   return (
     <Sheet
       visible={visible}
-      title={SOURCE_SHEET_TITLE}
-      sentence={SOURCE_SHEET_SENTENCE}
+      title={copy.firstSession.source.title}
+      sentence={copy.firstSession.source.sentence}
       onDismiss={onDismiss}
       onModalHide={onModalHide}
       hideChrome
     >
       <View style={[styles.group, { borderColor: theme.borderSubtle }]}>
-        {SOURCE_OPTIONS.map((option, index) => (
-          <Pressable
-            key={option.source}
-            accessibilityRole="button"
-            accessibilityLabel={`${option.title}. ${option.helper}`}
-            testID={`source-sheet-${option.source}`}
-            onPress={() => onConfirm(option.source)}
-            style={({ pressed }) => [
-              styles.row,
-              index > 0 && { borderTopWidth: 1, borderTopColor: theme.borderSubtle },
-              pressed && { backgroundColor: theme.fillSecondary },
-            ]}
-          >
-            <Ionicons name={option.icon} size={22} color={theme.contentPrimary} />
-            <View style={styles.rowBody}>
-              <Text style={[typography.label, { color: theme.contentPrimary }]}>
-                {option.title}
-              </Text>
-              <Text style={[typography.caption, { color: theme.contentSecondary }]}>
-                {option.helper}
-              </Text>
-            </View>
-            <Ionicons name="chevron-forward" size={20} color={theme.contentMuted} />
-          </Pressable>
-        ))}
+        {SOURCE_OPTIONS.map((option, index) => {
+          const text = copy.firstSession.source.options[option.source];
+          return (
+            <Pressable
+              key={option.source}
+              accessibilityRole="button"
+              accessibilityLabel={copy.firstSession.source.optionSpoken(text.title, text.helper)}
+              testID={`source-sheet-${option.source}`}
+              onPress={() => onConfirm(option.source)}
+              style={({ pressed }) => [
+                styles.row,
+                index > 0 && { borderTopWidth: 1, borderTopColor: theme.borderSubtle },
+                pressed && { backgroundColor: theme.fillSecondary },
+              ]}
+            >
+              <Ionicons name={option.icon} size={22} color={theme.contentPrimary} />
+              <View style={styles.rowBody}>
+                <Text style={[typography.label, { color: theme.contentPrimary }]}>
+                  {text.title}
+                </Text>
+                <Text style={[typography.caption, { color: theme.contentSecondary }]}>
+                  {text.helper}
+                </Text>
+              </View>
+              <Ionicons name="chevron-forward" size={20} color={theme.contentMuted} />
+            </Pressable>
+          );
+        })}
       </View>
       <Button
-        label={SOURCE_CANCEL_LABEL}
+        label={copy.firstSession.source.cancel}
         variant="tertiary"
         width="fill"
         testID="source-sheet-cancel"

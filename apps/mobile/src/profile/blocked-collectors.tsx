@@ -2,11 +2,10 @@ import type { IdentityBlockedCollector } from "@kit/api-contract";
 import { useEffect, useRef, useState } from "react";
 import { View } from "react-native";
 import { useKitTheme } from "@/kit-theme";
+import { copy } from "@/locales";
 import { Avatar, Button, Sheet, Text } from "@/ui";
 import { unblockCollector } from "./blocks-api";
-import { PROFILE_COPY } from "./profile-copy";
 import { profileStyle } from "./profile-style";
-import { BLOCKED_COPY, SETTINGS_COPY } from "./settings-copy";
 
 /** No photo: a blocked Collector's picture is not served, so the initial stands in. */
 export function BlockedRow({ handle, onLift }: { handle: string; onLift: () => void }) {
@@ -22,7 +21,7 @@ export function BlockedRow({ handle, onLift }: { handle: string; onLift: () => v
       </View>
       <Button
         variant="secondary"
-        label={BLOCKED_COPY.lift}
+        label={copy.settings.blockedList.lift}
         onPress={onLift}
         testID={`unblock-${handle}`}
       />
@@ -70,24 +69,24 @@ export function UnblockSheet({
     <Sheet
       visible={collector !== null}
       variant="confirm"
-      title={BLOCKED_COPY.liftTitle(handle)}
-      sentence={BLOCKED_COPY.liftSentence(handle)}
-      dismissLabel={PROFILE_COPY.close}
+      title={copy.settings.blockedList.liftTitle(handle)}
+      sentence={copy.settings.blockedList.liftSentence(handle)}
+      dismissLabel={copy.profile.close}
       onDismiss={onDismiss}
       testID="unblock-sheet"
     >
       {failed ? (
         <Text variant="caption" color="danger" accessibilityRole="alert">
-          {BLOCKED_COPY.liftFailed}
+          {copy.settings.blockedList.liftFailed}
         </Text>
       ) : null}
       <Button
-        label={BLOCKED_COPY.lift}
+        label={copy.settings.blockedList.lift}
         onPress={() => collector && void lift(collector.collectorId)}
         loading={busy}
         testID="unblock-confirm"
       />
-      <Button variant="text" label={SETTINGS_COPY.cancel} onPress={onDismiss} />
+      <Button variant="text" label={copy.settings.cancel} onPress={onDismiss} />
     </Sheet>
   );
 }

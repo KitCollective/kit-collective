@@ -12,14 +12,8 @@ import {
   exampleById,
 } from "../src/first-session/demo";
 import { motionGate } from "../src/first-session/motion-gate";
-import {
-  DEMO_EXAMPLE_MARK,
-  exampleTileLabel,
-  WELCOME_HAVE_ACCOUNT_LABEL,
-  WELCOME_HEADLINE_LINES,
-  WELCOME_START_LABEL,
-} from "../src/first-session/welcome-copy";
 import { buildTheme } from "../src/kit-theme/theme";
+import { copy } from "../src/locales";
 import { exampleRailStyle } from "../src/ui/example-rail-style";
 
 const mobileRoot = join(__dirname, "..");
@@ -31,11 +25,17 @@ function source(file: string) {
 
 describe("the welcome", () => {
   it("says it in two lines, with one way to start and a way into an account", () => {
-    expect(WELCOME_HEADLINE_LINES).toEqual(["Hæng din", "samling op"]);
-    expect(WELCOME_START_LABEL).toBe("Kom i gang");
-    expect(WELCOME_HAVE_ACCOUNT_LABEL).toBe("Jeg har allerede en konto");
+    expect(copy.firstSession.welcome.headlineLines).toEqual(["Hæng din", "samling op"]);
+    expect(copy.firstSession.welcome.body).toBe(
+      "Tag billeder af trøjerne. Vi finder klub og sæson.",
+    );
+    expect(copy.firstSession.welcome.start).toBe("Kom i gang");
+    expect(copy.firstSession.welcome.haveAccount).toBe("Jeg har allerede en konto");
 
     const welcome = source("welcome-screen.tsx");
+    for (const key of ["headlineLines", "body", "start", "haveAccount", "exampleTile("]) {
+      expect(welcome).toContain(`copy.firstSession.welcome.${key}`);
+    }
     // One filled action: the account line is a text button.
     expect(welcome.match(/<Button/g)).toHaveLength(2);
     expect(welcome.match(/variant="text"/g)).toHaveLength(1);
@@ -75,7 +75,7 @@ describe("demo example jerseys", () => {
   });
 
   it("names each slice by what trying it shows", () => {
-    expect(exampleTileLabel("Eksempel FC", "2011/12", "Hjemme")).toBe(
+    expect(copy.firstSession.welcome.exampleTile("Eksempel FC", "2011/12", "Hjemme")).toBe(
       "Prøv med Eksempel FC 2011/12, Hjemme",
     );
   });
@@ -137,8 +137,12 @@ describe("demo marks the jersey as an example and never saves it", () => {
   it("the result screen shows the example mark, Kom i gang and Prøv en anden trøje", () => {
     const screen = source("demo-screen.tsx");
 
-    expect(DEMO_EXAMPLE_MARK).toBe("Eksempel, ikke gemt");
-    expect(screen).toContain("DEMO_EXAMPLE_MARK");
+    expect(copy.firstSession.demo.exampleMark).toBe("Eksempel, ikke gemt");
+    expect(copy.firstSession.demo.exampleMarkWithTime("Læst på 7 sek.")).toBe(
+      "Eksempel, ikke gemt. Læst på 7 sek.",
+    );
+    expect(screen).toContain("copy.firstSession.demo.exampleMark");
+    expect(screen).toContain("copy.firstSession.demo.exampleMarkWithTime(secondsLabel)");
     expect(screen).toContain("DEMO_MEASURED_SECONDS");
     // Both actions are there from the first frame: motion never blocks input.
     expect(screen).toContain('testID="demo-start"');

@@ -4,6 +4,7 @@ import {
   type IdentityPeerProfile,
   identityPeerProfileSchema,
 } from "@kit/api-contract";
+import { copy } from "@/locales";
 import { getApiBaseUrl } from "./config";
 
 async function requestJson(path: string, init: RequestInit = {}): Promise<Response> {
@@ -40,7 +41,7 @@ export async function fetchPeerProfileByHandle(
   });
 
   if (!response.ok) {
-    throw new PeerProfileFetchError("Peer profil ikke fundet", response.status);
+    throw new PeerProfileFetchError(copy.api.peerProfile.profileNotFound, response.status);
   }
 
   return identityPeerProfileSchema.parse(await response.json());
@@ -58,7 +59,7 @@ export async function fetchPeerJerseys(
   });
 
   if (!response.ok) {
-    throw new PeerProfileFetchError("Peer trøjer ikke fundet", response.status);
+    throw new PeerProfileFetchError(copy.api.peerProfile.jerseysNotFound, response.status);
   }
 
   return collectionPeerJerseysSchema.parse(await response.json());

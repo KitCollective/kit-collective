@@ -1,4 +1,5 @@
 import type { Theme } from "@/kit-theme/theme";
+import { copy } from "@/locales";
 
 export function jerseyTileStyle(theme: Theme) {
   return {
@@ -40,5 +41,7 @@ export function jerseyTileLabel({
   isPrivate?: boolean;
   pill?: string;
 }): string {
-  return [club, season, detail, isPrivate ? "Privat" : undefined, pill].filter(Boolean).join(", ");
+  return [club, season, detail, isPrivate ? copy.ui.jerseyTile.private : undefined, pill]
+    .filter(Boolean)
+    .join(", ");
 }

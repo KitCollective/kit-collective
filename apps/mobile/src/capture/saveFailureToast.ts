@@ -1,8 +1,6 @@
 import Toast from "react-native-toast-message";
 
-import { saveFailureMessage } from "./saveFailureCopy";
-
-export { SAVE_JERSEY_FAILURE_MESSAGE } from "./saveFailureCopy";
+import { saveFailureMessage } from "./saveFailureMessage";
 
 /**
  * Fire-and-forget save-failure toast: the `error` type renders the danger chrome

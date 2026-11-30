@@ -2,14 +2,13 @@ import { Ionicons } from "@expo/vector-icons";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { CollectionChip } from "@/collection/collection-chip";
 import {
-  COLLECTION_SORT_LABELS_DA,
   COLLECTION_SORTS,
-  COLLECTION_VIEW_LABELS_DA,
   COLLECTION_VIEWS,
   type CollectionSort,
   type CollectionView,
 } from "@/collection/collection-view-model";
 import { Sheet } from "@/components/sheet";
+import { copy } from "@/locales";
 import { useTypography } from "@/theme/brand-fonts";
 import { space } from "@/theme/tokens";
 import { useTheme } from "@/theme/use-theme";
@@ -42,19 +41,24 @@ export function ViewSortSheet({
   const typography = useTypography();
 
   return (
-    <Sheet visible={visible} title="Vis og sortér" onDismiss={onDismiss} variant="form">
+    <Sheet
+      visible={visible}
+      title={copy.collection.viewSort.title}
+      onDismiss={onDismiss}
+      variant="form"
+    >
       <View style={styles.body}>
         <Text
           accessibilityRole="header"
           style={[typography.label, { color: theme.contentSecondary }]}
         >
-          Vis
+          {copy.collection.viewSort.view}
         </Text>
         <View accessibilityRole="radiogroup" style={styles.chips}>
           {COLLECTION_VIEWS.map((option) => (
             <CollectionChip
               key={option}
-              label={COLLECTION_VIEW_LABELS_DA[option]}
+              label={copy.collection.views[option]}
               count={viewCounts[option]}
               selected={view === option}
               testID={`collection-view-option-${option}`}
@@ -69,7 +73,7 @@ export function ViewSortSheet({
           accessibilityRole="header"
           style={[typography.label, styles.sortHeading, { color: theme.contentSecondary }]}
         >
-          Sortér
+          {copy.collection.viewSort.sort}
         </Text>
         <View accessibilityRole="radiogroup">
           {COLLECTION_SORTS.map((option, index) => {
@@ -80,7 +84,7 @@ export function ViewSortSheet({
                 key={option}
                 accessibilityRole="radio"
                 accessibilityState={{ selected }}
-                accessibilityLabel={COLLECTION_SORT_LABELS_DA[option]}
+                accessibilityLabel={copy.collection.sorts[option]}
                 testID={`collection-sort-option-${option}`}
                 onPress={() => {
                   onSelectSort(option);
@@ -93,7 +97,7 @@ export function ViewSortSheet({
                 ]}
               >
                 <Text style={[typography.label, { color: theme.contentPrimary }]}>
-                  {COLLECTION_SORT_LABELS_DA[option]}
+                  {copy.collection.sorts[option]}
                 </Text>
                 {selected ? (
                   <Ionicons

@@ -1,3 +1,4 @@
+import { copy } from "@/locales";
 import type { PickDocumentImagesOptions } from "./pickDocumentImages";
 import type { PickGalleryPhotosOptions } from "./pickGalleryPhotos";
 
@@ -58,7 +59,11 @@ function showUploadSourcePicker(adapter: UploadFilesAdapter): Promise<UploadSour
     return new Promise((resolve) => {
       adapter.showActionSheet(
         {
-          options: ["Fotos", "Filer", "Annuller"],
+          options: [
+            copy.capture.uploadSource.photos,
+            copy.capture.uploadSource.files,
+            copy.capture.common.cancel,
+          ],
           cancelButtonIndex: 2,
         },
         (buttonIndex) => {
@@ -77,10 +82,11 @@ function showUploadSourcePicker(adapter: UploadFilesAdapter): Promise<UploadSour
   }
 
   return new Promise((resolve) => {
-    adapter.showAlert("Upload filer", "Vælg hvor billederne skal hentes fra.", [
-      { text: "Galleri", onPress: () => resolve("gallery") },
-      { text: "Filer", onPress: () => resolve("documents") },
-      { text: "Annuller", style: "cancel", onPress: () => resolve(null) },
+    const { title, message, gallery, files } = copy.capture.uploadSource;
+    adapter.showAlert(title, message, [
+      { text: gallery, onPress: () => resolve("gallery") },
+      { text: files, onPress: () => resolve("documents") },
+      { text: copy.capture.common.cancel, style: "cancel", onPress: () => resolve(null) },
     ]);
   });
 }

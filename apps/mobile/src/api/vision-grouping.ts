@@ -4,6 +4,7 @@ import {
   visionJobResponseSchema,
   visionSuggestResponseSchema,
 } from "@kit/api-contract";
+import { copy } from "@/locales";
 import { getApiBaseUrl } from "./config";
 
 async function requestJson(path: string, init: RequestInit = {}): Promise<Response> {
@@ -33,7 +34,7 @@ export async function startVisionGroupingSuggest(
   });
 
   if (!response.ok) {
-    throw new Error("Kunne ikke starte Vision-gruppering");
+    throw new Error(copy.api.visionGrouping.start);
   }
 
   const parsed = visionSuggestResponseSchema.parse(await response.json());
@@ -52,7 +53,7 @@ export async function fetchVisionGroupingJob(
   });
 
   if (!response.ok) {
-    throw new Error("Kunne ikke hente Vision-gruppering");
+    throw new Error(copy.api.visionGrouping.load);
   }
 
   return visionJobResponseSchema.parse(await response.json());

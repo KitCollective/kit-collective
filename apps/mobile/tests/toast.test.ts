@@ -1,7 +1,8 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { saveFailureMessage } from "../src/capture/saveFailureCopy";
+import { saveFailureMessage } from "../src/capture/saveFailureMessage";
+import { copy } from "../src/locales";
 
 const saveFailurePath = join(__dirname, "../src/capture/saveFailureToast.ts");
 const toastConfigPath = join(__dirname, "../src/components/toast-config.tsx");
@@ -55,7 +56,9 @@ describe("custom toast config keeps the app danger/content/surface tokens", () =
   });
 
   it("renders the Prøv igen action wired to onRetry", () => {
-    expect(source).toContain("Prøv igen");
+    expect(source).toContain("accessibilityLabel={copy.ui.toast.retry}");
+    expect(source).toContain("{copy.ui.toast.retry}</Text>");
+    expect(copy.ui.toast.retry).toBe("Prøv igen");
     expect(source).toContain("onRetry");
   });
 
@@ -112,6 +115,7 @@ describe("save flow uses the library helper, no alert or inline banner", () => {
   it("confirm hub no longer renders the inline save-error banner or reserves a toast inset", () => {
     const source = readFileSync(confirmPath, "utf8");
     expect(source).not.toContain("Kunne ikke gemme");
+    expect(source).not.toContain("copy.capture.save.failed");
     expect(source).not.toContain("Alert.alert");
     expect(source).not.toContain('activeBanner === "saveError"');
     expect(source).not.toContain("useToastBottomInset");
@@ -124,6 +128,7 @@ describe("save flow uses the library helper, no alert or inline banner", () => {
     expect(source).not.toContain("useToast");
     expect(source).not.toContain("Alert.alert");
     expect(source).not.toContain("Kunne ikke gemme");
+    expect(source).not.toContain("copy.capture.save.failed");
     expect(source).not.toContain('activeBanner === "saveError"');
   });
 });

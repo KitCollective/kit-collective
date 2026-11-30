@@ -2,7 +2,8 @@ import type { CollectionJersey, CollectionJerseyUpdate } from "@kit/api-contract
 import type { JerseyCondition, JerseySize, KitType } from "@kit/domain";
 import { JERSEY_SIZE_LABELS_DA, KIT_TYPE_LABELS_DA } from "@kit/domain";
 import { jerseyTitle } from "@/jersey-detail/jersey-detail-view-model";
-import { CONDITION_TITLE, conditionSpoken } from "./condition-copy";
+import { copy } from "@/locales";
+import { conditionSpoken } from "./condition";
 
 /**
  * The pure edit rules of an own UserJersey (docs/design-system.md -> Own UserJersey detail).
@@ -207,12 +208,6 @@ export type ClubChangeCopy = {
   accessibilityLabel: string;
 };
 
-const RESET_LABELS: Record<ResetKey, string> = {
-  player: "Spiller",
-  season: "Sæson",
-  badge: "Badge",
-};
-
 /**
  * The confirm sheet when the club changes: what carries over and what is reset. Nothing is
  * saved before the primary is tapped.
@@ -222,38 +217,35 @@ export function clubChangeCopy(
   newClubLabel: string,
   reset: readonly ResetKey[],
 ): ClubChangeCopy {
+  const words = copy.jerseyDetail.clubChange;
   const kept: string[] = [];
   if (!reset.includes("season")) {
-    kept.push(`Sæson ${jersey.seasonLabel}`);
+    kept.push(words.keptSeason(jersey.seasonLabel));
   }
-  kept.push("Type", "Størrelse", "Stand");
+  kept.push(words.type, words.size, words.condition);
   if (hasBadge(jersey) && !reset.includes("badge")) {
-    kept.push("Badge");
+    kept.push(words.badge);
   }
 
   const resetLabels = (["player", "season", "badge"] as const)
     .filter((key) => reset.includes(key))
-    .map((key) => RESET_LABELS[key]);
+    .map((key) => words[key]);
 
-  const title = "Skift klub?";
-  const confirmLabel = `Skift til ${newClubLabel}`;
-  const keepLabel = `Behold ${jerseyTitle(jersey)}`;
   return {
-    title,
-    keptHeading: "Beholdes",
+    title: words.title,
+    keptHeading: words.keptHeading,
     kept,
-    resetHeading: "Nulstilles",
+    resetHeading: words.resetHeading,
     reset: resetLabels,
-    confirmLabel,
-    keepLabel,
-    accessibilityLabel: `${title} Beholdes: ${kept.join(", ")}. Nulstilles: ${
-      resetLabels.length > 0 ? resetLabels.join(", ") : "intet"
-    }.`,
+    confirmLabel: words.confirm(newClubLabel),
+    keepLabel: words.keep(jerseyTitle(jersey)),
+    accessibilityLabel: words.spoken(
+      words.title,
+      kept.join(", "),
+      resetLabels.length > 0 ? resetLabels.join(", ") : words.nothingReset,
+    ),
   };
 }
-
-/** The danger toast when a save fails and the old value is put back (copy is provisional). */
-export const JERSEY_EDIT_FAILURE_MESSAGE = "Ændringen blev ikke gemt.";
 
 export type JerseyFactKey = "type" | "size" | "condition" | "badge";
 
@@ -264,15 +256,6 @@ export type JerseyFactSheetCopy = {
   current: string;
 };
 
-const FACT_TITLES: Record<JerseyFactKey, string> = {
-  type: "Type",
-  size: "Størrelse",
-  condition: CONDITION_TITLE,
-  badge: "Badge",
-};
-
-const NO_BADGE_LABEL = "Ingen";
-
 export function jerseyFactCurrentValue(key: JerseyFactKey, jersey: CollectionJersey): string {
   switch (key) {
     case "type":
@@ -282,7 +265,7 @@ export function jerseyFactCurrentValue(key: JerseyFactKey, jersey: CollectionJer
     case "condition":
       return conditionSpoken(jersey.condition);
     case "badge":
-      return patchesOf(jersey)[0]?.label ?? NO_BADGE_LABEL;
+      return patchesOf(jersey)[0]?.label ?? copy.jerseyDetail.factSheet.noBadge;
     default: {
       const _exhaustive: never = key;
       return _exhaustive;
@@ -295,14 +278,13 @@ export function jerseyFactSheetCopy(
   jersey: CollectionJersey,
 ): JerseyFactSheetCopy {
   const current = jerseyFactCurrentValue(key, jersey);
+  const title = copy.jerseyDetail.factSheet.titles[key];
   return {
-    title: FACT_TITLES[key],
-    accessibilityLabel: `${FACT_TITLES[key]}, nuværende ${current}`,
+    title,
+    accessibilityLabel: copy.jerseyDetail.factSheet.spoken(title, current),
     current,
   };
 }
-
-export { NO_BADGE_LABEL };
 
 /** First four-digit year in a season label ("2023/24" -> 2023), or null. */
 function seasonYear(label: string): number | null {
@@ -344,7 +326,7 @@ export function seasonDecades(sortedNewestFirst: readonly Named[]): SeasonDecade
       continue;
     }
     seen.add(decade);
-    decades.push({ label: `${decade}'erne`, firstSeasonId: season.id });
+    decades.push({ label: copy.jerseyDetail.seasonSheet.decade(decade), firstSeasonId: season.id });
   }
   return decades;
 }

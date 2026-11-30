@@ -1,0 +1,39 @@
+import { api } from "./api";
+import { auth } from "./auth";
+import { capture } from "./capture";
+import { catalog } from "./catalog";
+import { collection } from "./collection";
+import { firstSession } from "./first-session";
+import { inbox } from "./inbox";
+import { jerseyDetail } from "./jersey-detail";
+import { navigation } from "./navigation";
+import { prefs } from "./prefs";
+import { premium } from "./premium";
+import { profile } from "./profile";
+import { profilePrompt } from "./profile-prompt";
+import { search } from "./search";
+import { settings } from "./settings";
+import { shortcuts } from "./shortcuts";
+import { ui } from "./ui";
+import { wishlist } from "./wishlist";
+
+export const da = {
+  api,
+  auth,
+  capture,
+  catalog,
+  collection,
+  firstSession,
+  inbox,
+  jerseyDetail,
+  navigation,
+  premium,
+  prefs,
+  profile,
+  profilePrompt,
+  search,
+  settings,
+  shortcuts,
+  ui,
+  wishlist,
+};

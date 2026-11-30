@@ -19,6 +19,7 @@ import {
 } from "@/components/profile-ui";
 import { Button, ButtonDock } from "@/components/ui";
 import { loadAnalysisIfConsented } from "@/consent/analysis-loader";
+import { copy } from "@/locales";
 import { space } from "@/theme/tokens";
 import { useTheme } from "@/theme/use-theme";
 
@@ -81,7 +82,7 @@ export default function CookieSettingsScreen() {
   return (
     <View style={[styles.container, { backgroundColor: theme.canvas }]}>
       <View style={{ paddingTop: insets.top }}>
-        <DrillHeader title="Cookie-indstillinger" onBack={() => router.back()} />
+        <DrillHeader title={copy.settings.cookieScreen.title} onBack={() => router.back()} />
       </View>
       {loading || !consent ? (
         <ActivityIndicator style={styles.loader} color={theme.fillPrimary} />
@@ -89,19 +90,22 @@ export default function CookieSettingsScreen() {
         <>
           <ScrollView contentContainerStyle={styles.content}>
             <ProfileFlatSection>
-              <ListMetaRow title="Nødvendige" meta="Altid aktive" />
+              <ListMetaRow
+                title={copy.settings.cookieScreen.necessary}
+                meta={copy.settings.cookieScreen.alwaysActive}
+              />
               <ProfileRowDivider />
               <ListSwitchRow
-                title="Analyse"
-                helper="Hjælper os med at forbedre appen."
+                title={copy.settings.cookieScreen.analysis}
+                helper={copy.settings.cookieScreen.analysisHelper}
                 value={consent.analysis}
                 disabled={saving}
                 onValueChange={(value) => void applyConsent({ ...consent, analysis: value })}
               />
               <ProfileRowDivider />
               <ListSwitchRow
-                title="Marketing"
-                helper="Relevante tilbud og nyheder."
+                title={copy.settings.cookieScreen.marketing}
+                helper={copy.settings.cookieScreen.marketingHelper}
                 value={consent.marketing}
                 disabled={saving}
                 onValueChange={(value) => void applyConsent({ ...consent, marketing: value })}
@@ -110,21 +114,21 @@ export default function CookieSettingsScreen() {
           </ScrollView>
           <ButtonDock>
             <Button
-              label="Acceptér alle"
+              label={copy.settings.cookieScreen.acceptAll}
               variant="primary"
               width="fill"
               loading={saving}
               onPress={() => void applyConsent(acceptAllCookieConsent())}
             />
             <Button
-              label="Kun nødvendige"
+              label={copy.settings.cookieScreen.essentialOnly}
               variant="secondary"
               width="fill"
               loading={saving}
               onPress={() => void applyConsent(essentialOnlyCookieConsent())}
             />
             <Button
-              label="Bekræft mine valg"
+              label={copy.settings.cookieScreen.confirm}
               variant="tertiary"
               width="fill"
               loading={saving}

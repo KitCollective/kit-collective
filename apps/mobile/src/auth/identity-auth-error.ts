@@ -1,3 +1,5 @@
+import { copy } from "@/locales";
+
 export class IdentityAuthError extends Error {
   readonly status: number;
 
@@ -17,9 +19,6 @@ export function isRejectedSessionError(error: unknown): boolean {
   return error instanceof IdentityAuthError && error.status === 401;
 }
 
-// Design-system gap (KIT-181): Danish Auth throttle Banner copy is not locked in docs/design-system.md.
-export const AUTH_THROTTLE_BANNER_MESSAGE = "For mange forsøg. Vent et øjeblik og prøv igen.";
-
 export function identityAuthErrorFromResponse(
   response: Response,
   options: {
@@ -27,7 +26,9 @@ export function identityAuthErrorFromResponse(
   },
 ): IdentityAuthError {
   if (response.status === 429) {
-    return new IdentityAuthError(429, AUTH_THROTTLE_BANNER_MESSAGE);
+    // Design-system gap (KIT-181): Danish Auth throttle Banner copy is not locked in
+    // docs/design-system.md.
+    return new IdentityAuthError(429, copy.auth.throttleBanner);
   }
   return new IdentityAuthError(response.status, options.fallbackMessage);
 }

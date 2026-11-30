@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { copy } from "../src/locales";
 
 // Wiring with no seam below the router: which pages exist and which rows the one list holds.
 const profileDir = join(__dirname, "../app/(tabs)/profile");
@@ -22,13 +23,21 @@ describe("Settings as one list (Trøjerummet ticket 31)", () => {
   });
 
   it("gives every row that holds a choice its current value", () => {
+    expect(copy.settings).toMatchObject({
+      email: "E-mail",
+      birthday: "Fødselsdato",
+      language: "Sprog",
+      appearance: "Udseende",
+      blocked: "Blokerede samlere",
+      loginWith: "Log ind med",
+    });
     const settings = read("indstillinger.tsx");
     const rows = settings.split("<ListRow").slice(1);
     for (const key of ["email", "birthday", "language", "appearance", "blocked"]) {
-      const row = rows.find((candidate) => candidate.includes(`title={SETTINGS_COPY.${key}}`));
+      const row = rows.find((candidate) => candidate.includes(`title={copy.settings.${key}}`));
       expect(row, key).toMatch(/variant="value"[\s\S]*?value=\{/);
     }
-    const loginWith = rows.find((row) => row.includes("title={SETTINGS_COPY.loginWith}"));
+    const loginWith = rows.find((row) => row.includes("title={copy.settings.loginWith}"));
     expect(loginWith).toContain("status={loginMethods(user.linkedAccounts)}");
   });
 

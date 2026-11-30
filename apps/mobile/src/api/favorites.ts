@@ -4,6 +4,7 @@ import {
   collectionAddFavoriteRequestSchema,
   collectionFavoritesSchema,
 } from "@kit/api-contract";
+import { copy } from "@/locales";
 import { getApiBaseUrl } from "./config";
 
 export class FavoritesFetchError extends Error {
@@ -37,7 +38,7 @@ export async function fetchFavorites(accessToken: string): Promise<CollectionFav
   });
 
   if (!response.ok) {
-    throw new FavoritesFetchError("Kunne ikke hente favoritter", response.status);
+    throw new FavoritesFetchError(copy.api.favorites.list, response.status);
   }
 
   return collectionFavoritesSchema.parse(await response.json());
@@ -57,7 +58,7 @@ export async function addFavorite(
   });
 
   if (!response.ok) {
-    throw new FavoritesFetchError("Kunne ikke gemme favorit", response.status);
+    throw new FavoritesFetchError(copy.api.favorites.save, response.status);
   }
 }
 
@@ -70,6 +71,6 @@ export async function removeFavorite(accessToken: string, userJerseyId: string):
   });
 
   if (!response.ok) {
-    throw new FavoritesFetchError("Kunne ikke fjerne favorit", response.status);
+    throw new FavoritesFetchError(copy.api.favorites.remove, response.status);
   }
 }

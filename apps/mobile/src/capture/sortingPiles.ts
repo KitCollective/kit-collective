@@ -1,5 +1,5 @@
 /** What the sorting place shows while Vision groups the photos (board Bulk 2). Pure. */
-import { plural } from "./captureOverview";
+import { copy } from "@/locales";
 import type { CaptureJerseyDraft, CaptureSessionState } from "./captureSessionTypes";
 
 const PILE_PHOTOS = 2;
@@ -20,8 +20,8 @@ function pile(draft: CaptureJerseyDraft, position: number): SortingPile {
   const player = [draft.playerName, draft.playerNumber].filter(Boolean).join(" ");
   return {
     draftId: draft.id,
-    title: side ?? `Trøje ${position}`,
-    meta: [player, plural(draft.photos.length, "foto", "fotos")].filter(Boolean).join(" · "),
+    title: side ?? copy.capture.common.jerseyNumber(position),
+    meta: [player, copy.capture.common.photoCount(draft.photos.length)].filter(Boolean).join(" · "),
     season: draft.seasonLabel,
     crestName: side,
     photoUris: draft.photos.slice(0, PILE_PHOTOS).map((photo) => photo.uri),
@@ -48,15 +48,12 @@ export function sortingView(
     .map((draft, index) => pile(draft, index + 1));
   const total = state.orderedUris.length;
   const placed = Math.max(0, total - state.unboundUris.length);
-  const found = plural(piles.length, "trøje", "trøjer");
-  const title =
-    piles.length === 0
-      ? `Sorterer ${plural(total, "foto", "fotos")}`
-      : `${found} ${analyzing ? "indtil nu" : "fundet"}`;
+  const found = analyzing ? copy.capture.sorting.foundSoFar : copy.capture.sorting.found;
+  const title = piles.length === 0 ? copy.capture.sorting.sortingTitle(total) : found(piles.length);
 
   return {
     title,
-    counter: `${placed} af ${total}`,
+    counter: copy.capture.sorting.counter(placed, total),
     placed,
     total,
     piles,
@@ -85,9 +82,9 @@ export function sortingScreenShown(input: {
 export function sortingCloseLabel(input: {
   analyzing: boolean;
   condition: number | null;
-}): "Spring over" | "Færdig" | null {
+}): string | null {
   if (input.condition === null) {
-    return "Spring over";
+    return copy.capture.sorting.skip;
   }
-  return input.analyzing ? null : "Færdig";
+  return input.analyzing ? null : copy.capture.sorting.done;
 }

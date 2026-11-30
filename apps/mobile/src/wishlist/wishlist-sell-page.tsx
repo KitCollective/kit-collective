@@ -1,5 +1,6 @@
 import { ScrollView, View } from "react-native";
 import { useKitTheme } from "@/kit-theme";
+import { copy } from "@/locales";
 import type { SellPage } from "@/premium/plus-view-model";
 import { useStableSafeAreaInsets } from "@/theme/use-stable-safe-area-insets";
 import { Button, Crest, Screen, ScreenHeader, Skeleton, StatusPill, Text } from "@/ui";
@@ -14,12 +15,8 @@ type WishlistSellPageProps = {
 
 /** A picture of the feature, not a real wish: the handles are made up and there are no photos. */
 const EXAMPLE = {
-  title: "Arsenal, hjemme",
-  detail: "Størrelse M",
   season: "11/12",
-  newLabel: "2 nye",
   handles: ["frederik_kits", "gooner_dk"],
-  caption: "Eksempel",
 };
 
 /**
@@ -32,26 +29,29 @@ export function WishlistSellPage({ sell, priceLoading, onPressPlus }: WishlistSe
 
   return (
     <Screen testID="wishlist-sell-page">
-      <ScreenHeader title="Ønsker" />
+      <ScreenHeader title={copy.wishlist.sell.header} />
       <ScrollView style={style.body}>
         <View style={style.pitch}>
-          <Text variant="title">Få besked, når trøjen dukker op</Text>
+          <Text variant="title">{copy.wishlist.sell.title}</Text>
           <Text variant="body" color="contentSecondary">
-            Vi siger til, når en samler åbner den for bud.
+            {copy.wishlist.sell.body}
           </Text>
         </View>
         <View
           style={style.example}
           accessible
-          accessibilityLabel={`Eksempel på et ønske, ${EXAMPLE.title}, ${EXAMPLE.newLabel}`}
+          accessibilityLabel={copy.wishlist.sell.exampleLabel(
+            copy.wishlist.sell.exampleTitle,
+            copy.wishlist.sell.exampleNew,
+          )}
           testID="wishlist-example-row"
         >
           <View style={style.head}>
-            <Crest name={EXAMPLE.title} size="lg" />
+            <Crest name={copy.wishlist.sell.exampleTitle} size="lg" />
             <View style={style.headText}>
-              <Text variant="heading">{EXAMPLE.title}</Text>
+              <Text variant="heading">{copy.wishlist.sell.exampleTitle}</Text>
               <Text variant="caption" color="contentSecondary">
-                {EXAMPLE.detail}
+                {copy.wishlist.sell.exampleDetail}
               </Text>
             </View>
             <Text variant="seasonSm">{EXAMPLE.season}</Text>
@@ -62,7 +62,7 @@ export function WishlistSellPage({ sell, priceLoading, onPressPlus }: WishlistSe
                 <View style={[style.frame, { aspectRatio: style.frameAspect }]}>
                   {index === 0 ? (
                     <View style={style.pill}>
-                      <StatusPill label={EXAMPLE.newLabel} />
+                      <StatusPill label={copy.wishlist.sell.exampleNew} />
                     </View>
                   ) : null}
                 </View>
@@ -73,7 +73,7 @@ export function WishlistSellPage({ sell, priceLoading, onPressPlus }: WishlistSe
             ))}
           </View>
           <Text variant="caption" color="contentSecondary">
-            {EXAMPLE.caption}
+            {copy.wishlist.sell.exampleCaption}
           </Text>
         </View>
       </ScrollView>

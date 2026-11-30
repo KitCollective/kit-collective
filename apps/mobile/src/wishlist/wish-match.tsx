@@ -1,8 +1,9 @@
 import { ScrollView, View } from "react-native";
 import { useKitTheme } from "@/kit-theme";
+import { copy } from "@/locales";
 import { Button, Crest, IconButton, JerseyPhoto, Pressable, StatusPill, Text } from "@/ui";
 import { wishMatchStyle } from "./wish-match-style";
-import { type FoundWishView, WISH_MORE, type WishMatchPhoto } from "./wishlist-view-model";
+import type { FoundWishView, WishMatchPhoto } from "./wishlist-view-model";
 
 type WishMatchProps = {
   wish: FoundWishView;
@@ -52,7 +53,7 @@ export function WishMatch({ wish, primary, photoSource, onOpen, onBid, onMore }:
         {wish.season ? <Text variant="season">{wish.season}</Text> : null}
         <IconButton
           icon="ellipsis-horizontal"
-          label={`${WISH_MORE.name}, ${wish.title}`}
+          label={`${copy.wishlist.more.name}, ${wish.title}`}
           testID="wishlist-more"
           onPress={onMore}
         />

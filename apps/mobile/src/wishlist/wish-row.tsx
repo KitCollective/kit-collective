@@ -1,8 +1,9 @@
 import { View } from "react-native";
 import { useKitTheme } from "@/kit-theme";
+import { copy } from "@/locales";
 import { Button, Crest, IconButton, Text } from "@/ui";
 import { wishRowStyle } from "./wish-row-style";
-import { WISH_MORE, type WishRowView } from "./wishlist-view-model";
+import type { WishRowView } from "./wishlist-view-model";
 
 type WishRowProps = {
   row: WishRowView;
@@ -33,14 +34,14 @@ export function WishRow({ row, action, onMore, onDelete }: WishRowProps) {
       {action === "delete" ? (
         <Button
           variant="text"
-          label={WISH_MORE.deleteLabel}
+          label={copy.wishlist.more.deleteLabel}
           testID="wishlist-lapsed-delete"
           onPress={onDelete}
         />
       ) : (
         <IconButton
           icon="ellipsis-horizontal"
-          label={`${WISH_MORE.name}, ${row.title}`}
+          label={`${copy.wishlist.more.name}, ${row.title}`}
           testID="wishlist-more"
           onPress={onMore}
         />

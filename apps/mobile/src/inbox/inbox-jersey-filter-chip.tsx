@@ -1,6 +1,7 @@
 import { View } from "react-native";
 import { inboxJerseyFilterChipStyle } from "@/inbox/inbox-jersey-filter-chip-style";
 import { useKitTheme } from "@/kit-theme";
+import { copy } from "@/locales";
 import { Icon, Pressable, Text } from "@/ui";
 
 type InboxJerseyFilterChipProps = {
@@ -12,13 +13,13 @@ type InboxJerseyFilterChipProps = {
 /** The quiet way out of "Indbakke for this jersey". */
 export function InboxJerseyFilterChip({ kitLine, onClear }: InboxJerseyFilterChipProps) {
   const style = inboxJerseyFilterChipStyle(useKitTheme());
-  const label = kitLine ?? "Denne trøje";
+  const label = kitLine ?? copy.inbox.jerseyFilter.thisJersey;
 
   return (
     <View style={style.wrapper}>
       <Pressable
         testID="inbox-jersey-filter"
-        accessibilityLabel={`Fjern filter, ${label}`}
+        accessibilityLabel={copy.inbox.jerseyFilter.remove(label)}
         onPress={onClear}
       >
         <View style={style.chip}>

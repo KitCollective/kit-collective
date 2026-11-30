@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { StyleSheet, Text } from "react-native";
 import { Sheet } from "@/components/catalog-ui";
 import { Button } from "@/components/ui";
+import { copy } from "@/locales";
 import { useTypography } from "@/theme/brand-fonts";
 import { space } from "@/theme/tokens";
 import { useTheme } from "@/theme/use-theme";
@@ -37,7 +38,12 @@ export function ConfirmSheet({
         testID={confirmTestID}
         onPress={onConfirm}
       />
-      <Button label="Annuller" variant="tertiary" width="fill" onPress={onDismiss} />
+      <Button
+        label={copy.profile.confirmCancel}
+        variant="tertiary"
+        width="fill"
+        onPress={onDismiss}
+      />
     </Sheet>
   );
 }
@@ -70,8 +76,8 @@ export function formatBirthday(isoDate: string | null | undefined): string | nul
 }
 
 export function linkedProviderLabel(provider: "google" | "facebook", linked: boolean): string {
-  const name = provider === "google" ? "Google" : "Facebook";
-  return linked ? `${name} · Tilknyttet` : `${name} · Ikke tilknyttet`;
+  const name = copy.prefs.loginProviders[provider];
+  return linked ? copy.prefs.providerLinked(name) : copy.prefs.providerNotLinked(name);
 }
 
 export function SettingsSectionLabel({ children }: { children: ReactNode }) {

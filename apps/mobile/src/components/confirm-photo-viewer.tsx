@@ -1,9 +1,10 @@
 import type { PhotoRole } from "@kit/domain";
 import { ScrollView, View } from "react-native";
 import { photoStripStyle } from "@/capture/capture-style";
-import { CONFIRM_ADD_PHOTO_LABEL, confirmPhotoStrip } from "@/capture/confirmPhotoStrip";
+import { confirmPhotoStrip } from "@/capture/confirmPhotoStrip";
 import { CONFIRM_VIEWER_WIDTH, PhotoSlot } from "@/components/photo-slot";
 import { useKitTheme } from "@/kit-theme";
+import { copy } from "@/locales";
 import { Icon, Inset, Pressable, Stack, Text } from "@/ui";
 
 type ConfirmPhotoViewerProps = {
@@ -34,7 +35,7 @@ export function ConfirmPhotoViewer({
         horizontal
         nestedScrollEnabled
         showsHorizontalScrollIndicator={false}
-        accessibilityLabel="Fotos på denne trøje"
+        accessibilityLabel={copy.capture.photos.stripLabel}
         contentContainerStyle={style.strip}
       >
         {strip.roles.map((role) => (
@@ -50,13 +51,13 @@ export function ConfirmPhotoViewer({
         ))}
         {strip.showAddTile ? (
           <Pressable
-            accessibilityLabel="Tilføj foto"
+            accessibilityLabel={copy.capture.photos.add}
             testID="confirm-add-photo"
             onPress={onAddPhoto}
           >
             <View style={[style.addTile, { height: (CONFIRM_VIEWER_WIDTH * 5) / 4 }]}>
               <Icon name="add" />
-              <Text variant="caption">{CONFIRM_ADD_PHOTO_LABEL}</Text>
+              <Text variant="caption">{copy.capture.photos.addTile}</Text>
             </View>
           </Pressable>
         ) : null}

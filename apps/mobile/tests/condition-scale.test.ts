@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { conditionSpoken } from "@/jersey-detail/condition-copy";
+import { conditionSpoken } from "@/jersey-detail/condition";
 import { buildTheme } from "@/kit-theme/theme";
 import { conditionAtPosition, stepCondition } from "@/ui/condition-scale-math";
 import { conditionScaleStyle } from "@/ui/condition-scale-style";

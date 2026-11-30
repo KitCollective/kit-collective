@@ -1,8 +1,9 @@
 import { Pressable as NativePressable, View } from "react-native";
 import { sourceSheetStyle } from "@/capture/capture-style";
 import type { CaptureSource } from "@/capture/captureSourceFlow";
-import { CHOOSER_VISION_COPY, type ChooserVisionModel } from "@/capture/chooserVision";
+import type { ChooserVisionModel } from "@/capture/chooserVision";
 import { useKitTheme } from "@/kit-theme";
+import { copy } from "@/locales";
 import { Button, Divider, Icon, type IconName, Inline, Sheet, Stack, Switch, Text } from "@/ui";
 
 type CaptureSourceSheetProps = {
@@ -18,14 +19,12 @@ type CaptureSourceSheetProps = {
 
 type SourceOption = {
   source: CaptureSource;
-  title: string;
-  helper: string;
   icon: IconName;
 };
 
 const SOURCE_OPTIONS: readonly SourceOption[] = [
-  { source: "camera", title: "Tag billeder", helper: "Kamera", icon: "camera-outline" },
-  { source: "gallery", title: "Vælg billeder", helper: "Fotos eller filer", icon: "image-outline" },
+  { source: "camera", icon: "camera-outline" },
+  { source: "gallery", icon: "image-outline" },
 ];
 
 /**
@@ -49,41 +48,44 @@ export function CaptureSourceSheet({
   return (
     <Sheet
       visible={visible}
-      title="Tilføj trøje"
+      title={copy.capture.source.title}
       sentence={vision.caption}
       onDismiss={onDismiss}
-      dismissLabel="Luk"
+      dismissLabel={copy.capture.common.close}
       onModalHide={onModalHide}
     >
       <Inline gap="md" align="stretch">
-        {SOURCE_OPTIONS.map((option) => (
-          <NativePressable
-            key={option.source}
-            accessibilityRole="button"
-            accessibilityLabel={`${option.title}. ${option.helper}`}
-            testID={`capture-source-${option.source}`}
-            onPress={() => onConfirm(option.source)}
-            style={style.tileSlot}
-          >
-            {({ pressed }) => (
-              <View style={sourceSheetStyle(theme, { pressed }).tile}>
-                <Icon name={option.icon} />
-                <Stack>
-                  <Text variant="label">{option.title}</Text>
-                  <Text variant="caption" color="contentSecondary">
-                    {option.helper}
-                  </Text>
-                </Stack>
-              </View>
-            )}
-          </NativePressable>
-        ))}
+        {SOURCE_OPTIONS.map((option) => {
+          const { title, helper } = copy.capture.source.options[option.source];
+          return (
+            <NativePressable
+              key={option.source}
+              accessibilityRole="button"
+              accessibilityLabel={copy.capture.source.optionLabel(title, helper)}
+              testID={`capture-source-${option.source}`}
+              onPress={() => onConfirm(option.source)}
+              style={style.tileSlot}
+            >
+              {({ pressed }) => (
+                <View style={sourceSheetStyle(theme, { pressed }).tile}>
+                  <Icon name={option.icon} />
+                  <Stack>
+                    <Text variant="label">{title}</Text>
+                    <Text variant="caption" color="contentSecondary">
+                      {helper}
+                    </Text>
+                  </Stack>
+                </View>
+              )}
+            </NativePressable>
+          );
+        })}
       </Inline>
 
       <Inline gap="md" justify="between" testID="capture-vision-row">
         <View style={style.grow}>
           <Stack>
-            <Text variant="label">{CHOOSER_VISION_COPY.label}</Text>
+            <Text variant="label">{copy.capture.chooser.label}</Text>
             {vision.helperIsLink ? (
               <Button
                 label={vision.helper}
@@ -111,14 +113,14 @@ export function CaptureSourceSheet({
           value={vision.switchOn}
           disabled={vision.switchDisabled}
           onChange={onVisionChange}
-          label={CHOOSER_VISION_COPY.label}
+          label={copy.capture.chooser.label}
           testID="capture-vision-switch"
         />
       </Inline>
 
       <Stack>
         <Divider />
-        <Button label="Annuller" variant="text" onPress={onDismiss} />
+        <Button label={copy.capture.common.cancel} variant="text" onPress={onDismiss} />
       </Stack>
     </Sheet>
   );

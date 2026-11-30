@@ -4,10 +4,10 @@ import { Keyboard, Platform } from "react-native";
 import { BiddingFetchError, fetchPeerJersey, sendBid } from "@/api/bidding";
 import { resolvePhotoUrl } from "@/api/collection";
 import { useAuth } from "@/auth/AuthProvider";
+import { copy } from "@/locales";
 import { normalizeBidAmountInput, sendBidButton } from "@/search/bid-rules";
 import { rememberBidSent } from "@/search/bid-sent-handoff";
 import { sitsDirectlyAboveForeignJerseyOf } from "@/search/foreign-jersey-route";
-import { SEARCH_COPY } from "@/search/search-copy";
 import { DockedBody, SearchDock } from "@/search/search-dock";
 import { SearchScroll } from "@/search/search-section";
 import { SearchFailureBanner, SearchLoading, SearchNotice } from "@/search/search-states";
@@ -96,9 +96,9 @@ export default function SendBidScreen() {
       }
     } catch (caught) {
       if (caught instanceof BiddingFetchError) {
-        setError("Buddet kunne ikke sendes. Tjek at trøjen stadig er åben for bud.");
+        setError(copy.search.bid.failedStillOpen);
       } else {
-        setError("Buddet kunne ikke sendes.");
+        setError(copy.search.bid.failed);
       }
     } finally {
       setSubmitting(false);
@@ -107,15 +107,15 @@ export default function SendBidScreen() {
 
   const header = (
     <DrillHeader
-      title="Send bud"
-      backLabel={SEARCH_COPY.back}
+      title={copy.search.bid.send}
+      backLabel={copy.search.back}
       onBack={() => router.back()}
       action={
         // The number pad has no return key.
         keyboardVisible
           ? {
               icon: "chevron-down",
-              label: "Færdig",
+              label: copy.search.bid.keyboardDone,
               testID: "bid-keyboard-done",
               onPress: Keyboard.dismiss,
             }
@@ -134,10 +134,10 @@ export default function SendBidScreen() {
           <SearchFailureBanner
             failure={failure}
             onRetry={reload}
-            title="Trøjen kunne ikke hentes"
+            title={copy.search.jersey.failedTitle}
           />
         ) : (
-          <SearchNotice title="Ikke fundet" body="Trøjen findes ikke" />
+          <SearchNotice title={copy.search.notFoundTitle} body={copy.search.jersey.notFoundBody} />
         )}
       </Screen>
     );
@@ -165,8 +165,8 @@ export default function SendBidScreen() {
           <SendBidAmount>
             <AmountField
               testID="bid-amount"
-              label="Dit bud"
-              unit="kr"
+              label={copy.search.bid.yourBid}
+              unit={copy.search.bid.unit}
               value={amount}
               onChangeValue={(text) => setAmount(normalizeBidAmountInput(text))}
               autoFocus

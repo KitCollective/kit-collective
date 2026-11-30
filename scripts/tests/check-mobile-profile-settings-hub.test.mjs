@@ -12,12 +12,12 @@ test("checkMobileProfileSettingsHub passes on locked Indstillinger hub", () => {
 
 test("checkMobileProfileSettingsHub fails when a section is removed", () => {
   const settingsSource = readFileSync(settingsPath, "utf8");
-  const mutated = settingsSource.replace("<SectionHeading title={SETTINGS_COPY.privacy} />", "");
+  const mutated = settingsSource.replace("<SectionHeading title={copy.settings.privacy} />", "");
   const violations = checkMobileProfileSettingsHub({ settingsSource: mutated });
   assert.ok(violations.some((v) => v.includes('missing section "privacy"')));
 
   const extra = checkMobileProfileSettingsHub({
-    settingsSource: `${settingsSource}\n<SectionHeading title={SETTINGS_COPY.extra} />`,
+    settingsSource: `${settingsSource}\n<SectionHeading title={copy.settings.extra} />`,
   });
   assert.ok(extra.some((v) => v.includes("exactly 4 sections (found 5)")));
 });
@@ -38,3 +38,33 @@ test("checkMobileProfileSettingsHub fails when a removed row or page comes back"
   assert.ok(violations.some((v) => v.includes("a removed row is back")));
   assert.ok(violations.some((v) => v.includes('removed page "sprog"')));
 });
+
+const localeDir = "apps/mobile/src/locales/da";
+
+for (const file of ["settings.ts", "profile.ts"]) {
+  const localePath = `${localeDir}/${file}`;
+  const withText = (text) =>
+    checkMobileProfileSettingsHub({
+      [`locale:${localePath}`]: `${readFileSync(localePath, "utf8")}\nconst added = "${text}";`,
+    });
+
+  test(`checkMobileProfileSettingsHub fails when ${file} holds factory jargon`, () => {
+    for (const word of ["shell", "placeholder", "stub", "gap slice", "milestone", "prefs slice"]) {
+      const violations = withText(`Denne ${word} kommer snart`);
+      assert.ok(
+        violations.some((v) => v.startsWith(localePath) && v.includes("factory jargon")),
+        word,
+      );
+    }
+  });
+
+  test(`checkMobileProfileSettingsHub fails when ${file} holds a removed row`, () => {
+    for (const row of ["Skift adgangskode", "Password", "Login-historik", "Facebook"]) {
+      const violations = withText(row);
+      assert.ok(
+        violations.some((v) => v.startsWith(localePath) && v.includes("a removed row is back")),
+        row,
+      );
+    }
+  });
+}

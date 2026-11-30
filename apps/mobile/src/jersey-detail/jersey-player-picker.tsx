@@ -3,14 +3,11 @@ import { useCallback, useEffect, useState } from "react";
 import { Pressable, StyleSheet, Text } from "react-native";
 import { searchCatalogPlayers } from "@/api/catalog";
 import type { CatalogPickerRow } from "@/catalog/catalogPickerRow";
-import {
-  CATALOG_SEARCH_ERROR_MESSAGE,
-  pickerRowSquadNumber,
-  resolvePlayerPickerRows,
-} from "@/catalog/liveCatalogPicker";
+import { pickerRowSquadNumber, resolvePlayerPickerRows } from "@/catalog/liveCatalogPicker";
 import { CatalogPickerModal } from "@/components/catalog-picker-modal";
 import { NumberEmblem } from "@/components/number-emblem";
 import { ListDangerRow } from "@/components/profile-ui";
+import { copy } from "@/locales";
 import { useTypography } from "@/theme/brand-fonts";
 import { radius, space } from "@/theme/tokens";
 import { useTheme } from "@/theme/use-theme";
@@ -74,7 +71,7 @@ export function JerseyPlayerPicker({
         setErrorMessage(resolved.errorMessage);
       } catch {
         setItems([]);
-        setErrorMessage(CATALOG_SEARCH_ERROR_MESSAGE);
+        setErrorMessage(copy.catalog.searchFailed);
       } finally {
         setLoading(false);
       }
@@ -98,20 +95,20 @@ export function JerseyPlayerPicker({
   return (
     <CatalogPickerModal
       visible={visible}
-      title="Vælg spiller"
-      searchPlaceholder="Søg spiller eller nummer"
+      title={copy.jerseyDetail.playerPicker.title}
+      searchPlaceholder={copy.jerseyDetail.playerPicker.search}
       query={query}
       onQueryChange={setQuery}
       items={items}
       selectedId={jersey.playerId ?? null}
       loading={loading}
       errorMessage={errorMessage}
-      emptyMessage="Ingen spillere matcher."
+      emptyMessage={copy.jerseyDetail.playerPicker.empty}
       onModalHide={onModalHide}
       listHeader={
         jersey.playerId ? (
           <ListDangerRow
-            title="Fjern spiller"
+            title={copy.jerseyDetail.playerPicker.remove}
             icon="close-circle-outline"
             onPress={() => {
               onRemove();
@@ -126,7 +123,9 @@ export function JerseyPlayerPicker({
         return (
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={number === null ? item.label : `${item.label}, nummer ${number}`}
+            accessibilityLabel={
+              number === null ? item.label : copy.jerseyDetail.playerPicker.row(item.label, number)
+            }
             accessibilityState={{ selected: row.selected }}
             onPress={row.onPress}
             testID={`jersey-detail-squad-${item.id}`}

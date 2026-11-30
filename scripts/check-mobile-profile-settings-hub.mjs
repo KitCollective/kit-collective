@@ -3,12 +3,19 @@
  * Ratchet (KIT-125, moved to the one-list Indstillinger by Trøjerummet ticket 31): fail CI when
  * own-Profil settings drifts from docs/design-system.md (Revision 2026-11-28): one flat list in
  * four sections, no hub with leaves, no password, login history or Facebook row, removed pages
- * stay removed, and prefs screens carry no factory jargon.
+ * stay removed, and prefs screens carry no factory jargon. The text of these screens lives in
+ * locale files (docs/adr/0072), so those are scanned too.
  */
 import { existsSync, readFileSync } from "node:fs";
 
 const profileDir = "apps/mobile/app/(tabs)/profile";
 const settingsPath = `${profileDir}/indstillinger.tsx`;
+
+/** Every locale file the settings, notification and privacy screens read their text from. */
+const LOCALE_FILES = [
+  "apps/mobile/src/locales/da/settings.ts",
+  "apps/mobile/src/locales/da/profile.ts",
+];
 
 const REQUIRED_SECTIONS = ["account", "aboutYou", "app", "privacy"];
 
@@ -54,7 +61,7 @@ export function checkMobileProfileSettingsHub(overrides = {}) {
   }
 
   for (const section of REQUIRED_SECTIONS) {
-    if (!settings.includes(`<SectionHeading title={SETTINGS_COPY.${section}} />`)) {
+    if (!settings.includes(`<SectionHeading title={copy.settings.${section}} />`)) {
       violations.push(`${settingsPath}: missing section "${section}"`);
     }
   }
@@ -76,6 +83,20 @@ export function checkMobileProfileSettingsHub(overrides = {}) {
     for (const pattern of FACTORY_JARGON) {
       if (pattern.test(source)) {
         violations.push(`${screenPath}: prefs drill must not use factory jargon (${pattern})`);
+      }
+    }
+  }
+
+  for (const localePath of LOCALE_FILES) {
+    const source = overrides[`locale:${localePath}`] ?? readFileSync(localePath, "utf8");
+    for (const pattern of REMOVED_ROWS) {
+      if (pattern.test(source)) {
+        violations.push(`${localePath}: a removed row is back (${pattern})`);
+      }
+    }
+    for (const pattern of FACTORY_JARGON) {
+      if (pattern.test(source)) {
+        violations.push(`${localePath}: prefs text must not use factory jargon (${pattern})`);
       }
     }
   }

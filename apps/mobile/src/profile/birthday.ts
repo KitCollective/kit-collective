@@ -1,4 +1,4 @@
-import { MONTH_NAMES } from "./profile-copy";
+import { copy } from "@/locales";
 
 export type BirthdayParts = { day: number; month: number; year: number };
 export type BirthdayPart = keyof BirthdayParts;
@@ -26,7 +26,9 @@ function parseIso(iso: string | null | undefined): BirthdayParts | null {
 /** `12. maj 1995`, or null when there is no date. */
 export function birthdayLabel(iso: string | null | undefined): string | null {
   const parts = parseIso(iso);
-  return parts ? `${parts.day}. ${MONTH_NAMES[parts.month - 1]} ${parts.year}` : null;
+  return parts
+    ? copy.profile.birthday.date(parts.day, copy.profile.months[parts.month - 1] ?? "", parts.year)
+    : null;
 }
 
 export function partsFromIso(iso: string | null | undefined, today: Date): BirthdayParts {
@@ -68,7 +70,7 @@ export function birthdayColumns(
 ): Record<BirthdayPart, WheelItem[]> {
   return {
     day: numbers(range(1, daysIn(parts.year, parts.month))),
-    month: MONTH_NAMES.map((label, index) => ({ value: index + 1, label })),
+    month: copy.profile.months.map((label, index) => ({ value: index + 1, label })),
     year: numbers(range(FIRST_YEAR, today.getUTCFullYear())),
   };
 }

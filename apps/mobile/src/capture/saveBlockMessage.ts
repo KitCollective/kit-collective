@@ -1,23 +1,24 @@
+import { copy } from "@/locales";
 import type { CaptureJerseyDraft } from "./captureSessionTypes";
 
 export function getSaveBlockMessage(draft: CaptureJerseyDraft): string | null {
   if (draft.photos.length === 0) {
-    return "Tilføj mindst ét foto.";
+    return copy.capture.save.missingPhoto;
   }
   if (!draft.clubId && !draft.nationalTeamId) {
-    return "Vælg en klub eller et landshold.";
+    return copy.capture.save.missingSide;
   }
   if (!draft.seasonId) {
-    return "Vælg en sæson.";
+    return copy.capture.save.missingSeason;
   }
   if (!draft.kitTypeSelected) {
-    return "Vælg en type.";
+    return copy.capture.save.missingType;
   }
   if (!draft.sizeSelected) {
-    return "Vælg en størrelse.";
+    return copy.capture.save.missingSize;
   }
   if (!draft.conditionSelected) {
-    return "Vælg stand.";
+    return copy.capture.save.missingCondition;
   }
   return null;
 }

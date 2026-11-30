@@ -1,4 +1,5 @@
 import type { CollectionJersey } from "@kit/api-contract";
+import { copy } from "@/locales";
 
 /**
  * Pure Samling view-model (docs/design-system.md, Revision 2026-11-28 → Collection, and
@@ -11,20 +12,6 @@ export type CollectionView = (typeof COLLECTION_VIEWS)[number];
 
 export const COLLECTION_SORTS = ["latest", "club", "seasonNewest", "seasonOldest"] as const;
 export type CollectionSort = (typeof COLLECTION_SORTS)[number];
-
-export const COLLECTION_VIEW_LABELS_DA: Record<CollectionView, string> = {
-  all: "Alle",
-  open: "Åbne for bud",
-  bids: "Med bud",
-  private: "Private",
-};
-
-export const COLLECTION_SORT_LABELS_DA: Record<CollectionSort, string> = {
-  latest: "Senest tilføjet",
-  club: "Klub A–Å",
-  seasonNewest: "Sæson nyeste først",
-  seasonOldest: "Sæson ældste først",
-};
 
 export type CollectionTile = {
   id: string;
@@ -126,7 +113,7 @@ export function buildTile(jersey: CollectionJersey): CollectionTile {
     detail: jersey.playerLabel
       ? [jersey.playerLabel, jersey.playerNumber].filter(Boolean).join(" ")
       : undefined,
-    pill: bids > 0 ? `${bids} bud` : undefined,
+    pill: bids > 0 ? copy.collection.tile.bids(bids) : undefined,
     isPrivate: jersey.private,
     markUrl: jersey.markUrl,
   };
@@ -179,20 +166,6 @@ function groupByClub(tiles: CollectionTile[]): CollectionGroup[] {
   );
 }
 
-function noResultTitle(view: CollectionView, team: string | null): string {
-  const jerseys = team === null ? "trøjer" : `${team}-trøjer`;
-  switch (view) {
-    case "all":
-      return `Ingen ${jerseys}`;
-    case "open":
-      return `Ingen ${jerseys} åbne for bud`;
-    case "bids":
-      return `Ingen ${jerseys} med bud`;
-    case "private":
-      return `Ingen private ${jerseys}`;
-  }
-}
-
 export function buildCollectionView(input: {
   /** The whole collection, latest added first. */
   jerseys: CollectionJersey[];
@@ -238,7 +211,9 @@ export function buildCollectionView(input: {
   }
 
   const noResult =
-    jerseys.length > 0 && tiles.length === 0 ? { title: noResultTitle(view, team) } : null;
+    jerseys.length > 0 && tiles.length === 0
+      ? { title: copy.collection.noResult[view](team) }
+      : null;
 
   return { teamKey, viewCounts, groups, noResult };
 }

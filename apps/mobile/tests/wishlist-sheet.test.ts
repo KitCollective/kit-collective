@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import type { WishlistEntry } from "@kit/api-contract";
 import { describe, expect, it } from "vitest";
 import {
@@ -15,9 +17,9 @@ import {
   resolveWishlistSheetTitle,
   seedCriteriaForEdit,
   upsertWishlistEntry,
-  WISH_FORM_SAVE_LABEL,
   wishFormHref,
 } from "../src/components/wishlist-sheet-logic";
+import { copy } from "../src/locales";
 
 const UUID = "550e8400-e29b-41d4-a716-446655440000";
 const UUID_B = "550e8400-e29b-41d4-a716-446655440001";
@@ -54,7 +56,10 @@ describe("resolveWishlistSheetTitle", () => {
 
 describe("wish form", () => {
   it("saves with Gem ønske", () => {
-    expect(WISH_FORM_SAVE_LABEL).toBe("Gem ønske");
+    expect(copy.wishlist.save).toBe("Gem ønske");
+    expect(readFileSync(join(__dirname, "../src/wishlist/wish-form-screen.tsx"), "utf8")).toContain(
+      "label={copy.wishlist.save}",
+    );
   });
 
   it("opens a new wish without params and an existing one by its id", () => {

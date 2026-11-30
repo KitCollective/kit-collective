@@ -27,21 +27,16 @@ import {
   type BidRowTarget,
   buildJerseyDetailView,
   canAddJerseyPhoto,
-  JERSEY_BIDDING_ON_MESSAGE,
-  JERSEY_LOAD_ERROR,
-  JERSEY_PHOTO_ADD_ERROR,
   jerseyDeleteConfirmCopy,
   jerseyPhotoChoices,
   jerseySettingsView,
   type PhotoChoice,
   replaceJerseyInList,
-  SIGNED_LABEL,
 } from "@/jersey-detail/jersey-detail-view-model";
 import {
   applyJerseyEdit,
   type ClubChangeCopy,
   clubChangeCopy,
-  JERSEY_EDIT_FAILURE_MESSAGE,
   type JerseyEdit,
   type JerseyEditOutcome,
   type JerseyFactKey,
@@ -58,6 +53,7 @@ import { JerseyStoryQuote, SignatureCloseUp } from "@/jersey-detail/jersey-story
 import { JerseyStorySheet } from "@/jersey-detail/jersey-story-sheet";
 import { loadOwnJersey } from "@/jersey-detail/own-jersey-load";
 import { PhotoStrip } from "@/jersey-detail/photo-strip";
+import { copy } from "@/locales";
 import { readPlaceOverview, writePlaceOverview } from "@/navigation/place-overview-cache";
 import {
   Banner,
@@ -95,9 +91,6 @@ type EditSurface =
 
 // A close-up is prepared like any free photo; its role is what the Collector chose.
 const PHOTO_PREPARE_ROLE = "other";
-const BACK_LABEL = "Tilbage";
-const MORE_LABEL = "Mere";
-const PAGE_LABEL = "Trøje";
 
 export default function JerseyDetailScreen() {
   const { jerseyId } = useLocalSearchParams<{ jerseyId: string }>();
@@ -173,7 +166,11 @@ export default function JerseyDetailScreen() {
       });
       setBiddingEnabled(updated.biddingEnabled);
       if (updated.biddingEnabled) {
-        Toast.show({ type: "kitNeutral", position: "bottom", text1: JERSEY_BIDDING_ON_MESSAGE });
+        Toast.show({
+          type: "kitNeutral",
+          position: "bottom",
+          text1: copy.jerseyDetail.settings.biddingOnMessage,
+        });
       }
     } catch {
       setBiddingEnabled(!nextValue);
@@ -246,7 +243,7 @@ export default function JerseyDetailScreen() {
         syncCollectionCache(updated);
         closeSurface();
       } catch {
-        setStoryError(JERSEY_EDIT_FAILURE_MESSAGE);
+        setStoryError(copy.jerseyDetail.editFailure);
       }
     });
 
@@ -281,7 +278,7 @@ export default function JerseyDetailScreen() {
       setJersey(updated);
       syncCollectionCache(updated);
     } catch {
-      setPhotoError(JERSEY_PHOTO_ADD_ERROR);
+      setPhotoError(copy.jerseyDetail.photoAddError);
     } finally {
       setAddingPhoto(false);
     }
@@ -376,7 +373,7 @@ export default function JerseyDetailScreen() {
   };
 
   const showEditFailed = () => {
-    Toast.show({ type: "error", position: "bottom", text1: JERSEY_EDIT_FAILURE_MESSAGE });
+    Toast.show({ type: "error", position: "bottom", text1: copy.jerseyDetail.editFailure });
   };
 
   /** Runs one edit start to finish; a second edit while it runs is ignored. */
@@ -557,7 +554,11 @@ export default function JerseyDetailScreen() {
   if (loading) {
     return (
       <Screen testID="jersey-detail-loading">
-        <DrillHeader title={PAGE_LABEL} backLabel={BACK_LABEL} onBack={() => router.back()} />
+        <DrillHeader
+          title={copy.jerseyDetail.page.title}
+          backLabel={copy.jerseyDetail.page.back}
+          onBack={() => router.back()}
+        />
         <Skeleton shape="tile" />
         <Inset all="lg">
           <Stack gap="md">
@@ -572,13 +573,17 @@ export default function JerseyDetailScreen() {
   if (loadFailed) {
     return (
       <Screen testID="jersey-detail-load-error">
-        <DrillHeader title={PAGE_LABEL} backLabel={BACK_LABEL} onBack={() => router.back()} />
+        <DrillHeader
+          title={copy.jerseyDetail.page.title}
+          backLabel={copy.jerseyDetail.page.back}
+          onBack={() => router.back()}
+        />
         <Inset y="xxl">
           <EmptyState
-            title={JERSEY_LOAD_ERROR.title}
-            body={JERSEY_LOAD_ERROR.body}
+            title={copy.jerseyDetail.loadError.title}
+            body={copy.jerseyDetail.loadError.body}
             action={{
-              label: JERSEY_LOAD_ERROR.retry,
+              label: copy.jerseyDetail.loadError.retry,
               onPress: retryLoad,
               testID: "jersey-detail-load-retry",
             }}
@@ -591,10 +596,14 @@ export default function JerseyDetailScreen() {
   if (!jersey || !view) {
     return (
       <Screen testID="jersey-detail-not-found">
-        <DrillHeader title={PAGE_LABEL} backLabel={BACK_LABEL} onBack={() => router.back()} />
+        <DrillHeader
+          title={copy.jerseyDetail.page.title}
+          backLabel={copy.jerseyDetail.page.back}
+          onBack={() => router.back()}
+        />
         <Inset all="lg">
           <Text variant="body" color="contentSecondary">
-            Trøjen findes ikke
+            {copy.jerseyDetail.page.notFound}
           </Text>
         </Inset>
       </Screen>
@@ -607,7 +616,12 @@ export default function JerseyDetailScreen() {
   const heroPhotos = jersey.photos.map((photo, index) => ({
     id: photo.id,
     source: { uri: resolvePhotoUrl(photo.photoUrl, "lightbox"), headers: photoHeaders },
-    accessibilityLabel: `${view.header.title}, foto ${index + 1} af ${jersey.photos.length}`,
+    accessibilityLabel: copy.jerseyDetail.photoLabel(
+      view.header.title,
+      null,
+      index + 1,
+      jersey.photos.length,
+    ),
   }));
   const stripPhotos = view.stripPhotos.map((photo) => ({
     id: photo.id,
@@ -622,12 +636,12 @@ export default function JerseyDetailScreen() {
       <JerseyPage
         title={view.pageTitle}
         photos={heroPhotos}
-        backLabel={BACK_LABEL}
-        moreLabel={MORE_LABEL}
+        backLabel={copy.jerseyDetail.page.back}
+        moreLabel={copy.jerseyDetail.page.more}
         onBack={() => router.back()}
         onMore={() => setMoreOpen(true)}
       >
-        {addingPhoto ? <Banner title="Tilføjer foto …" /> : null}
+        {addingPhoto ? <Banner title={copy.jerseyDetail.page.addingPhoto} /> : null}
         {photoError ? <Banner variant="error" title={photoError} /> : null}
         <JerseyHeader
           header={view.header}
@@ -687,7 +701,7 @@ export default function JerseyDetailScreen() {
         ) : null}
         <ListRow
           variant="switch"
-          title={SIGNED_LABEL}
+          title={copy.jerseyDetail.signed}
           on={jersey.signed ?? false}
           disabled={savingSigned}
           onChange={(value) => void toggleSigned(value)}
@@ -733,7 +747,7 @@ export default function JerseyDetailScreen() {
 
       <JerseySeasonSheet
         visible={surface?.kind === "season"}
-        title="Sæson"
+        title={copy.jerseyDetail.page.season}
         sideId={sideId}
         currentSeasonId={jersey.seasonId}
         accessToken={accessToken}
@@ -781,7 +795,11 @@ export default function JerseyDetailScreen() {
 
       <JerseySeasonSheet
         visible={surface?.kind === "club-season"}
-        title={surface?.kind === "club-season" ? `Sæson hos ${surface.club.label}` : "Sæson"}
+        title={
+          surface?.kind === "club-season"
+            ? copy.jerseyDetail.page.seasonAt(surface.club.label)
+            : copy.jerseyDetail.page.season
+        }
         sideId={surface?.kind === "club-season" ? surface.club.id : null}
         currentSeasonId={null}
         accessToken={accessToken}

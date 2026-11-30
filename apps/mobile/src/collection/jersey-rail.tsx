@@ -6,12 +6,12 @@ import type { CollectionTile } from "@/collection/collection-view-model";
 import { forwardOrOpen, jerseyRailStyle, railLayout } from "@/collection/jersey-rail-style";
 import {
   groupForRail,
-  RAIL_GROUPING_LABELS_DA,
   RAIL_GROUPINGS,
   type RailGroup,
   type RailGrouping,
 } from "@/collection/rail-view-model";
 import { useKitTheme } from "@/kit-theme";
+import { copy } from "@/locales";
 import { Pressable, Text, TextTabs } from "@/ui";
 import { jerseyTileLabel } from "@/ui/jersey-tile-style";
 
@@ -23,18 +23,17 @@ type JerseyRailProps = {
   onOpen: (jerseyId: string) => void;
 };
 
-const TABS = RAIL_GROUPINGS.map((value) => ({
-  value,
-  label: RAIL_GROUPING_LABELS_DA[value],
-  testID: `rail-group-${value}`,
-}));
-
 export function JerseyRail({ jerseys, accessToken, bottomInset, onOpen }: JerseyRailProps) {
   const style = jerseyRailStyle(useKitTheme());
   const [grouping, setGrouping] = useState<RailGrouping>("team");
   const [forward, setForward] = useState<string | null>(null);
   const groups = useMemo(() => groupForRail(jerseys, grouping), [jerseys, grouping]);
   const headers = accessToken ? { Authorization: `Bearer ${accessToken}` } : undefined;
+  const tabs = RAIL_GROUPINGS.map((value) => ({
+    value,
+    label: copy.collection.railGroupings[value],
+    testID: `rail-group-${value}`,
+  }));
 
   const press = (jerseyId: string) => {
     const next = forwardOrOpen(forward, jerseyId);
@@ -47,7 +46,7 @@ export function JerseyRail({ jerseys, accessToken, bottomInset, onOpen }: Jersey
   return (
     <>
       <TextTabs
-        tabs={TABS}
+        tabs={tabs}
         value={grouping}
         onChange={(next) => {
           setGrouping(next);

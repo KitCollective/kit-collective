@@ -9,13 +9,13 @@ import { fetchDiscoverHome, fetchDiscoverTypeahead } from "@/api/bidding";
 import { fetchCollectionJerseys } from "@/api/collection";
 import { useAuth } from "@/auth/AuthProvider";
 import { tabBarContentInset } from "@/components/tab-bar-metrics";
+import { copy } from "@/locales";
 import { registerPlaceHome, useIsPlaceHomeLive } from "@/navigation/place-homes";
 import { readPlaceOverview, writePlaceOverview } from "@/navigation/place-overview-cache";
 import { PlacePagerScreen } from "@/navigation/place-pager-screen";
 import { usePlaceOverview } from "@/navigation/use-place-overview";
 import { JerseyGrid } from "@/search/jersey-grid";
 import { OpenForBidScreen } from "@/search/open-for-bid-screen";
-import { SEARCH_COPY } from "@/search/search-copy";
 import { SearchField } from "@/search/search-field";
 import { SearchRows, SearchScroll, SearchSection } from "@/search/search-section";
 import { SearchFailureBanner, SearchLoading, SearchNotice } from "@/search/search-states";
@@ -149,7 +149,7 @@ function SearchHome() {
   return (
     <Screen testID="search-home">
       {/* In focus, and while there is a query, the field takes the top and the title goes away. */}
-      {fieldFocused || searching ? null : <ScreenHeader title={SEARCH_COPY.title} />}
+      {fieldFocused || searching ? null : <ScreenHeader title={copy.search.title} />}
       <Inset x="lg" y="sm">
         <SearchField
           value={query}
@@ -169,7 +169,7 @@ function SearchHome() {
       ) : searching ? (
         state === "empty" ? (
           <SearchScroll testID="typeahead-empty" bottomInset={tabBarPadding}>
-            <SearchNotice title={SEARCH_COPY.noResultsTitle} body={SEARCH_COPY.noResultsBody} />
+            <SearchNotice title={copy.search.noResultsTitle} body={copy.search.noResultsBody} />
             {teamShelf}
           </SearchScroll>
         ) : (
@@ -192,7 +192,7 @@ function SearchHome() {
             ) : null}
             {tiles.length > 0 ? (
               <SearchSection
-                title={SEARCH_COPY.jerseys}
+                title={copy.search.jerseys}
                 count={jerseyCount}
                 countTestID="typeahead-jerseys-count"
                 testID="typeahead-jerseys"
@@ -203,7 +203,7 @@ function SearchHome() {
           </SearchScroll>
         )
       ) : state === "empty" ? (
-        <SearchNotice title={SEARCH_COPY.emptyTitle} body={SEARCH_COPY.emptyBody} />
+        <SearchNotice title={copy.search.emptyTitle} body={copy.search.emptyBody} />
       ) : (
         <SearchScroll bottomInset={tabBarPadding}>
           {shelves.map((shelf) => {
@@ -214,10 +214,10 @@ function SearchHome() {
                 return (
                   <SearchSection
                     key={shelf.kind}
-                    title={SEARCH_COPY.openForBid}
+                    title={copy.search.openForBid}
                     testID="magazine-shelf-open-for-bid"
                     action={{
-                      label: SEARCH_COPY.seeAll,
+                      label: copy.search.seeAll,
                       testID: "search-see-all",
                       onPress: () => router.push(shelf.seeAllHref),
                     }}
@@ -229,7 +229,7 @@ function SearchHome() {
                 return (
                   <SearchSection
                     key={shelf.kind}
-                    title={SEARCH_COPY.collectors}
+                    title={copy.search.collectors}
                     testID="magazine-shelf-collectors"
                   >
                     <SearchRows>

@@ -2,6 +2,7 @@ import type { KitType } from "@kit/domain";
 import { KIT_TYPE_LABELS_DA } from "@kit/domain";
 import { BRAND_MOMENTS } from "@/first-session/brand-moments";
 import type { DemoExampleId } from "@/first-session/session";
+import { copy } from "@/locales";
 
 export type DemoRowKey = "club" | "season" | "type";
 
@@ -9,21 +10,21 @@ export const DEMO_ROW_KEYS: readonly DemoRowKey[] = ["club", "season", "type"];
 
 export type ExampleJersey = {
   id: DemoExampleId;
-  clubLabel: string;
   seasonLabel: string;
   type: KitType;
 };
 
 /**
  * The fixed result the demo plays. The demo never calls Vision or the API:
- * these labels are the whole answer. The club is made up and has no crest.
+ * these labels are the whole answer. The club is made up and has no crest; its name is
+ * `copy.firstSession.demo.club`.
  */
 export const EXAMPLE_JERSEYS: readonly ExampleJersey[] = [
-  { id: "example-1", clubLabel: "Eksempel FC", seasonLabel: "2011/12", type: "home" },
-  { id: "example-2", clubLabel: "Eksempel FC", seasonLabel: "2006/07", type: "away" },
-  { id: "example-3", clubLabel: "Eksempel FC", seasonLabel: "1978/79", type: "home" },
-  { id: "example-4", clubLabel: "Eksempel FC", seasonLabel: "1996/97", type: "third" },
-  { id: "example-5", clubLabel: "Eksempel FC", seasonLabel: "1985/86", type: "away" },
+  { id: "example-1", seasonLabel: "2011/12", type: "home" },
+  { id: "example-2", seasonLabel: "2006/07", type: "away" },
+  { id: "example-3", seasonLabel: "1978/79", type: "home" },
+  { id: "example-4", seasonLabel: "1996/97", type: "third" },
+  { id: "example-5", seasonLabel: "1985/86", type: "away" },
 ];
 
 export function exampleById(id: DemoExampleId): ExampleJersey {
@@ -37,7 +38,7 @@ export function exampleById(id: DemoExampleId): ExampleJersey {
 export function demoRowValue(jersey: ExampleJersey, row: DemoRowKey): string {
   switch (row) {
     case "club":
-      return jersey.clubLabel;
+      return copy.firstSession.demo.club;
     case "season":
       return jersey.seasonLabel;
     case "type":
@@ -56,7 +57,7 @@ export function demoSecondsLabel(measuredSeconds: number | null): string | null 
   if (measuredSeconds === null || !Number.isFinite(measuredSeconds) || measuredSeconds <= 0) {
     return null;
   }
-  return `Læst på ${measuredSeconds} sek.`;
+  return copy.firstSession.demo.readInSeconds(measuredSeconds);
 }
 
 /** Gap between one row resolving and the next. Not in the lock: flagged, provisional. */

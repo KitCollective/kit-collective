@@ -2,15 +2,14 @@ import type { CollectionJersey } from "@kit/api-contract";
 import { describe, expect, it } from "vitest";
 import {
   buildCollectionView,
-  COLLECTION_SORT_LABELS_DA,
   COLLECTION_SORTS,
-  COLLECTION_VIEW_LABELS_DA,
   COLLECTION_VIEWS,
   crestFilters,
   samlingState,
   seasonStartYear,
   toListRows,
 } from "@/collection/collection-view-model";
+import { copy } from "@/locales";
 
 let counter = 0;
 
@@ -170,7 +169,7 @@ describe("views", () => {
 
   it("lists the four views and their Danish names", () => {
     expect(COLLECTION_VIEWS).toEqual(["all", "open", "bids", "private"]);
-    expect(COLLECTION_VIEW_LABELS_DA).toEqual({
+    expect(copy.collection.views).toEqual({
       all: "Alle",
       open: "Åbne for bud",
       bids: "Med bud",
@@ -208,7 +207,7 @@ describe("sorts", () => {
 
   it("lists the four sorts and their Danish names", () => {
     expect(COLLECTION_SORTS).toEqual(["latest", "club", "seasonNewest", "seasonOldest"]);
-    expect(COLLECTION_SORT_LABELS_DA).toEqual({
+    expect(copy.collection.sorts).toEqual({
       latest: "Senest tilføjet",
       club: "Klub A–Å",
       seasonNewest: "Sæson nyeste først",

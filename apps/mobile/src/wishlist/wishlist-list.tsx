@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { ScrollView, View } from "react-native";
 import { useKitTheme } from "@/kit-theme";
+import { copy } from "@/locales";
 import { Button, Skeleton, Text } from "@/ui";
 import { wishlistListStyle } from "./wishlist-list-style";
 import type { WishlistLapsedCard } from "./wishlist-view-model";
@@ -94,7 +95,7 @@ export function WishlistLoading() {
   const { loading } = wishlistListStyle(useKitTheme());
 
   return (
-    <View accessible accessibilityLabel="Henter dine ønsker" testID="wishlist-loading">
+    <View accessible accessibilityLabel={copy.wishlist.loading} testID="wishlist-loading">
       {["first", "second", "third"].map((row) => (
         <View key={row} style={loading.row}>
           <Skeleton shape="crest" />

@@ -9,13 +9,30 @@ import { readFileSync } from "node:fs";
 
 const tabLayoutPath = "apps/mobile/app/(tabs)/_layout.tsx";
 const collectionHeaderPath = "apps/mobile/src/components/collection-header.tsx";
+const navigationLocalePath = "apps/mobile/src/locales/da/navigation.ts";
+const collectionLocalePath = "apps/mobile/src/locales/da/collection.ts";
 
 const EXPECTED_TAB_ORDER = ["collection", "inbox", "search", "wishlist", "profile"];
-const EXPECTED_LABELS = ["Samling", "Indbakke", "Søg", "Ønsker", "Profil"];
+/** Danish label per tab. The layout reads it by key; the locale file holds the words. */
+const EXPECTED_LABELS = {
+  collection: "Samling",
+  inbox: "Indbakke",
+  search: "Søg",
+  wishlist: "Ønsker",
+  profile: "Profil",
+};
 
 /** Ordered list of NativeTabs.Trigger route names as declared in the layout. */
 export function tabTriggerNames(source) {
   return [...source.matchAll(/<NativeTabs\.Trigger\s+name="([^"]+)"/g)].map((match) => match[1]);
+}
+
+/** The source of one tab's NativeTabs.Trigger element; empty when it is not declared. */
+function triggerBlock(source, name) {
+  const pattern = new RegExp(
+    `<NativeTabs\\.Trigger\\s+name="${name}"[\\s\\S]*?</NativeTabs\\.Trigger>`,
+  );
+  return pattern.exec(source)?.[0] ?? "";
 }
 
 export function checkMobileTabBar(overrides = {}) {
@@ -23,6 +40,10 @@ export function checkMobileTabBar(overrides = {}) {
 
   const layoutSource = overrides.layoutSource ?? readFileSync(tabLayoutPath, "utf8");
   const headerSource = overrides.headerSource ?? readFileSync(collectionHeaderPath, "utf8");
+  const navigationLocaleSource =
+    overrides.navigationLocaleSource ?? readFileSync(navigationLocalePath, "utf8");
+  const collectionLocaleSource =
+    overrides.collectionLocaleSource ?? readFileSync(collectionLocalePath, "utf8");
 
   if (!layoutSource.includes("NativeTabs")) {
     violations.push(
@@ -47,9 +68,16 @@ export function checkMobileTabBar(overrides = {}) {
     violations.push(`${tabLayoutPath}: Søg (search) must be the center tab`);
   }
 
-  for (const label of EXPECTED_LABELS) {
-    if (!layoutSource.includes(`>${label}<`)) {
-      violations.push(`${tabLayoutPath}: missing Danish tab label "${label}"`);
+  const tabsBlock = /\btabs:\s*\{([^{}]*)\}/.exec(navigationLocaleSource)?.[1] ?? "";
+  for (const [name, label] of Object.entries(EXPECTED_LABELS)) {
+    const used = new RegExp(`>\\s*\\{copy\\.navigation\\.tabs\\.${name}\\}\\s*<`);
+    if (!used.test(triggerBlock(layoutSource, name))) {
+      violations.push(
+        `${tabLayoutPath}: tab "${name}" must be labelled {copy.navigation.tabs.${name}}`,
+      );
+    }
+    if (!tabsBlock.includes(`${name}: "${label}",`)) {
+      violations.push(`${navigationLocalePath}: missing Danish tab label "${label}"`);
     }
   }
 
@@ -59,7 +87,11 @@ export function checkMobileTabBar(overrides = {}) {
     );
   }
 
-  if (!headerSource.includes('label: "Tilføj trøje"') || !headerSource.includes('icon: "add"')) {
+  if (
+    !headerSource.includes("label: copy.collection.header.add") ||
+    !headerSource.includes('icon: "add"') ||
+    !/\bheader:\s*\{[^{}]*\badd: "Tilføj trøje",/.test(collectionLocaleSource)
+  ) {
     violations.push(
       `${collectionHeaderPath}: capture must be the Samling header button named "Tilføj trøje" with the add icon`,
     );

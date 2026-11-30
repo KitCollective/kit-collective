@@ -3,9 +3,8 @@ import { Platform } from "react-native";
 import { fetchCollectionJerseys } from "@/api/collection";
 import { deleteAccount } from "@/api/identity";
 import { useAuth } from "@/auth/AuthProvider";
+import { copy } from "@/locales";
 import { Button, Sheet, Text } from "@/ui";
-import { PROFILE_COPY } from "./profile-copy";
-import { SETTINGS_COPY } from "./settings-copy";
 import { deleteSentences } from "./settings-view-model";
 
 export function DeleteAccountSheet({
@@ -47,9 +46,9 @@ export function DeleteAccountSheet({
     <Sheet
       visible={visible}
       variant="confirm"
-      title={SETTINGS_COPY.deleteTitle}
+      title={copy.settings.deleteTitle}
       sentence={consequence}
-      dismissLabel={PROFILE_COPY.close}
+      dismissLabel={copy.profile.close}
       onDismiss={onDismiss}
       testID="delete-account-sheet"
     >
@@ -58,17 +57,17 @@ export function DeleteAccountSheet({
       </Text>
       {failed ? (
         <Text variant="caption" color="danger" accessibilityRole="alert">
-          {SETTINGS_COPY.deleteFailed}
+          {copy.settings.deleteFailed}
         </Text>
       ) : null}
       <Button
         variant="destructive"
-        label={SETTINGS_COPY.deleteAccount}
+        label={copy.settings.deleteAccount}
         onPress={() => void remove()}
         loading={busy}
         testID="delete-account-confirm"
       />
-      <Button variant="text" label={SETTINGS_COPY.cancel} onPress={onDismiss} />
+      <Button variant="text" label={copy.settings.cancel} onPress={onDismiss} />
     </Sheet>
   );
 }

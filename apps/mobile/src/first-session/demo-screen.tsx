@@ -11,12 +11,7 @@ import {
 } from "@/first-session/demo";
 import { examplePhoto } from "@/first-session/example-photos";
 import { motionGate } from "@/first-session/motion-gate";
-import {
-  DEMO_ANOTHER_LABEL,
-  DEMO_EXAMPLE_MARK,
-  DEMO_ROW_LABELS,
-  DEMO_START_LABEL,
-} from "@/first-session/welcome-copy";
+import { copy } from "@/locales";
 import { useReduceMotionSetting } from "@/theme/use-reduce-motion";
 import { Button, FactLine, Inset, PhotoStage, Screen, Stack, Text } from "@/ui";
 
@@ -68,13 +63,13 @@ function DemoBody({
             source={examplePhoto(example.id)}
             // One pass: the line goes when the first row lands.
             scanning={resolved.length === 0}
-            label={`${example.clubLabel} ${example.seasonLabel}`}
+            label={`${copy.firstSession.demo.club} ${example.seasonLabel}`}
           />
           <Stack>
             {DEMO_ROW_KEYS.map((row, index) => (
               <FactLine
                 key={row}
-                label={DEMO_ROW_LABELS[row]}
+                label={copy.firstSession.demo.rows[row]}
                 value={resolved.includes(row) ? demoRowValue(example, row) : undefined}
                 variant={row === "season" ? "season" : row === "club" ? "title" : "label"}
                 last={index === DEMO_ROW_KEYS.length - 1}
@@ -82,12 +77,14 @@ function DemoBody({
             ))}
           </Stack>
           <Text variant="caption" color="contentSecondary" align="center">
-            {secondsLabel ? `${DEMO_EXAMPLE_MARK}. ${secondsLabel}` : DEMO_EXAMPLE_MARK}
+            {secondsLabel
+              ? copy.firstSession.demo.exampleMarkWithTime(secondsLabel)
+              : copy.firstSession.demo.exampleMark}
           </Text>
           <Stack gap="xs">
-            <Button label={DEMO_START_LABEL} testID="demo-start" onPress={onStart} />
+            <Button label={copy.firstSession.demo.start} testID="demo-start" onPress={onStart} />
             <Button
-              label={DEMO_ANOTHER_LABEL}
+              label={copy.firstSession.demo.another}
               testID="demo-another"
               variant="text"
               onPress={onTryAnother}

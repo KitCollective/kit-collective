@@ -2,12 +2,12 @@ import { StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Banner } from "@/components/catalog-ui";
 import { Button } from "@/components/ui";
+import { copy } from "@/locales";
 import { space } from "@/theme/tokens";
 import { useTheme } from "@/theme/use-theme";
 
 // Design-system gap: docs/design-system.md locks neither an offline launch screen nor this copy.
 // Composed like the jersey detail load error until `/to-design` decides.
-export const RESTORE_FAILED_MESSAGE = "Kunne ikke få forbindelse. Prøv igen.";
 
 /** Shown at launch when a session is stored but the API could not confirm it. */
 export function RestoreFailedScreen({ onRetry }: { onRetry: () => void }) {
@@ -24,11 +24,11 @@ export function RestoreFailedScreen({ onRetry }: { onRetry: () => void }) {
     >
       <Banner
         tone="danger"
-        message={RESTORE_FAILED_MESSAGE}
+        message={copy.auth.restoreFailed.message}
         action={
           <Button
             testID="session-restore-retry"
-            label="Prøv igen"
+            label={copy.auth.restoreFailed.retry}
             variant="tertiary"
             onPress={onRetry}
           />

@@ -2,10 +2,10 @@ import type { HandleAvailabilityResponse } from "@kit/api-contract";
 import { handleSchema } from "@kit/api-contract";
 import { useEffect, useState } from "react";
 import { fetchHandleAvailability, updateProfile } from "@/api/identity";
+import { copy } from "@/locales";
 import { Button, Sheet, TextField } from "@/ui";
 import { type FieldEdit, openEdit, saveEdit, typeEdit, usernameSheet } from "./field-edit";
 import { KeyboardSpacer } from "./keyboard-spacer";
-import { PROFILE_COPY } from "./profile-copy";
 
 const CHECK_DELAY_MS = 300;
 
@@ -72,13 +72,13 @@ export function UsernameSheet({
   return (
     <Sheet
       visible={visible}
-      title={PROFILE_COPY.username}
-      dismissLabel={PROFILE_COPY.close}
+      title={copy.profile.username}
+      dismissLabel={copy.profile.close}
       onDismiss={onDismiss}
       testID="username-sheet"
     >
       <TextField
-        label={PROFILE_COPY.username}
+        label={copy.profile.username}
         value={edit.value}
         onChangeText={(value) => setEdit(typeEdit(edit, value.toLowerCase()))}
         autoCapitalize="none"

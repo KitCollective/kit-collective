@@ -1,5 +1,5 @@
 import { type HandleAvailabilityResponse, handleSchema } from "@kit/api-contract";
-import { PROFILE_COPY } from "./profile-copy";
+import { copy } from "@/locales";
 
 /** One field open in a sheet. A failed save never touches `value`. */
 export type FieldEdit = {
@@ -45,21 +45,21 @@ export function usernameSheet(
   current: string,
   availability: HandleAvailabilityResponse | null,
 ): SheetFieldView {
-  const buttonLabel = edit.problem === "failed" ? PROFILE_COPY.retry : PROFILE_COPY.save;
+  const buttonLabel = edit.problem === "failed" ? copy.profile.retry : copy.profile.save;
   const answer = availability?.handle === edit.value ? availability.status : null;
 
   if (edit.problem === "taken" || answer === "taken") {
-    return { error: PROFILE_COPY.taken, buttonLabel, canSave: false };
+    return { error: copy.profile.taken, buttonLabel, canSave: false };
   }
   if (edit.value !== current && !handleSchema.safeParse(edit.value).success) {
-    return { error: PROFILE_COPY.usernameRule, buttonLabel, canSave: false };
+    return { error: copy.profile.usernameRule, buttonLabel, canSave: false };
   }
   const canSave = edit.value === current || answer === "available";
   if (edit.problem === "failed") {
-    return { error: PROFILE_COPY.saveFailed, buttonLabel, canSave };
+    return { error: copy.profile.saveFailed, buttonLabel, canSave };
   }
   return {
-    confirmation: answer === "available" ? PROFILE_COPY.free : undefined,
+    confirmation: answer === "available" ? copy.profile.free : undefined,
     buttonLabel,
     canSave,
   };
@@ -68,9 +68,9 @@ export function usernameSheet(
 export function aboutSheet(edit: FieldEdit): SheetFieldView & { counter: string } {
   const failed = edit.problem !== null;
   return {
-    error: failed ? PROFILE_COPY.saveFailed : undefined,
-    buttonLabel: failed ? PROFILE_COPY.retry : PROFILE_COPY.save,
+    error: failed ? copy.profile.saveFailed : undefined,
+    buttonLabel: failed ? copy.profile.retry : copy.profile.save,
     canSave: true,
-    counter: `${edit.value.length} af ${ABOUT_MAX_LENGTH}`,
+    counter: copy.profile.aboutCounter(edit.value.length, ABOUT_MAX_LENGTH),
   };
 }

@@ -2,7 +2,8 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { startTrialFromPaywall, TRIAL_START_FAILED_MESSAGE } from "../src/premium/start-trial";
+import { copy } from "../src/locales";
+import { startTrialFromPaywall } from "../src/premium/start-trial";
 
 const mobileRoot = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -45,8 +46,8 @@ describe("startTrialFromPaywall", () => {
       },
     });
 
-    expect(result).toEqual({ status: "failed", message: TRIAL_START_FAILED_MESSAGE });
-    expect(TRIAL_START_FAILED_MESSAGE).toBe("Prøven kunne ikke starte. Prøv igen.");
+    expect(result).toEqual({ status: "failed", message: copy.premium.errors.trialStartFailed });
+    expect(copy.premium.errors.trialStartFailed).toBe("Prøven kunne ikke starte. Prøv igen.");
     expect(refreshed).toBe(false);
   });
 });

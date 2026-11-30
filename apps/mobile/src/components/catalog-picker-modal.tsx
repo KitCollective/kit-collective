@@ -3,6 +3,7 @@ import { ActivityIndicator, Modal, ScrollView } from "react-native";
 import { captureScrollStyle } from "@/capture/capture-style";
 import type { CatalogPickerRow } from "@/catalog/catalogPickerRow";
 import { useKitTheme } from "@/kit-theme";
+import { copy } from "@/locales";
 import { useReduceMotion } from "@/theme/use-reduce-motion";
 import { Banner, ChoiceRow, Crest, DrillHeader, Inset, Screen, SearchField, Text } from "@/ui";
 
@@ -54,7 +55,7 @@ export function CatalogPickerModal({
   loading = false,
   errorMessage = null,
   noticeMessage = null,
-  emptyMessage = "Ingen resultater.",
+  emptyMessage = copy.catalog.picker.noResults,
   searchable = true,
   crests = false,
   onSelect,
@@ -77,12 +78,17 @@ export function CatalogPickerModal({
       onDismiss={onModalHide}
     >
       <Screen safeBottom avoidKeyboard>
-        <DrillHeader title={title} backIcon="close" backLabel="Luk" onBack={onDismiss} />
+        <DrillHeader
+          title={title}
+          backIcon="close"
+          backLabel={copy.catalog.picker.close}
+          onBack={onDismiss}
+        />
 
         {searchable ? (
           <SearchField
             placeholder={searchPlaceholder}
-            clearLabel="Ryd søgning"
+            clearLabel={copy.catalog.picker.clearSearch}
             value={query}
             onChangeText={onQueryChange}
           />
@@ -127,7 +133,10 @@ export function CatalogPickerModal({
                   <ChoiceRow
                     key={item.id}
                     title={item.label}
-                    helper={item.meta ?? (item.kind === "national_team" ? "Landshold" : null)}
+                    helper={
+                      item.meta ??
+                      (item.kind === "national_team" ? copy.catalog.picker.nationalTeam : null)
+                    }
                     leading={crests ? <Crest name={item.label} size="md" /> : null}
                     testID={`catalog-picker-row-${item.label}`}
                     selected={selected}

@@ -1,4 +1,6 @@
 /** What fetch says when no answer came back at all, on iOS, Android and web. */
+import { copy } from "@/locales";
+
 const NO_ANSWER =
   /network request failed|fetch failed|could not connect|internet connection|connection was lost|failed to fetch/i;
 
@@ -10,9 +12,9 @@ export function isNetworkFailure(error: unknown): boolean {
 /** The screen shown when Vision could not be reached (board Tilføj · Offline · fotos gemt). */
 export function offlinePhotosCopy(photoCount: number) {
   return {
-    title: photoCount === 1 ? "1 foto er gemt" : `${photoCount} fotos er gemt`,
-    body: "Du er offline. Fotos bliver på telefonen, og Vision kan læse dem, når du er på nettet igen.",
-    retry: "Prøv Vision igen",
-    manual: "Udfyld selv",
+    title: copy.capture.offline.title(photoCount),
+    body: copy.capture.offline.body,
+    retry: copy.capture.offline.retry,
+    manual: copy.capture.offline.manual,
   };
 }

@@ -1,4 +1,5 @@
 import type { WishlistEntry, WishlistMatch } from "@kit/api-contract";
+import { copy } from "@/locales";
 import { sendBidHrefReturningTo } from "@/search/send-bid-return";
 
 export type WishMatchPhoto = {
@@ -49,37 +50,7 @@ export type WishlistViewModel = {
   rowAction: "more" | "delete";
 };
 
-export const WISH_MORE = { name: "Mere", editLabel: "Rediger", deleteLabel: "Slet" };
-
-const LAPSED_CARD: WishlistLapsedCard = {
-  title: "Plus er udløbet",
-  body: "Du får ikke besked om nye trøjer.",
-  buttonLabel: "Fortsæt",
-};
-
-const SEARCHING_HEADING = "Leder stadig";
-const BID_LABEL = "Send bud";
-const OPEN_SEASON_LABEL = "Alle sæsoner";
-const OPEN_SIZE_LABEL = "Alle størrelser";
-const MONTHS = [
-  "januar",
-  "februar",
-  "marts",
-  "april",
-  "maj",
-  "juni",
-  "juli",
-  "august",
-  "september",
-  "oktober",
-  "november",
-  "december",
-];
 const TWO_YEAR_SEASON = /^\d{2}(\d{2}\/\d{2})$/;
-
-function newMatchesPhrase(count: number): string {
-  return count === 1 ? "1 ny match" : `${count} nye matches`;
-}
 
 function sideOf(entry: WishlistEntry): string | null {
   return entry.clubLabel ?? entry.nationalTeamLabel;
@@ -92,9 +63,11 @@ function buildRow(entry: WishlistEntry): WishRowView {
   // A wish for a season alone has nothing else to be called by, so the season is its title.
   const title = side
     ? [side, type?.toLowerCase()].filter(Boolean).join(", ")
-    : (type ?? entry.seasonLabel ?? OPEN_SEASON_LABEL);
+    : (type ?? entry.seasonLabel ?? copy.wishlist.list.openSeason);
   const seasonInTitle = !side && !type;
-  const detail = entry.sizeLabel ? `Størrelse ${entry.sizeLabel}` : OPEN_SIZE_LABEL;
+  const detail = entry.sizeLabel
+    ? copy.wishlist.list.size(entry.sizeLabel)
+    : copy.wishlist.list.openSize;
   const named = [side ?? type ?? entry.seasonLabel, side || type ? season : null]
     .filter(Boolean)
     .join(" ");
@@ -109,9 +82,9 @@ function buildRow(entry: WishlistEntry): WishRowView {
     subject,
     accessibilityLabel: [
       title,
-      seasonInTitle ? null : (season ?? OPEN_SEASON_LABEL),
+      seasonInTitle ? null : (season ?? copy.wishlist.list.openSeason),
       detail,
-      newMatchesPhrase(entry.unseenCount),
+      copy.wishlist.list.newMatches(entry.unseenCount),
     ]
       .filter(Boolean)
       .join(", "),
@@ -126,13 +99,13 @@ function foundLine(match: WishlistMatch, now: Date): string {
   const days = Math.round((startOfDay(now) - startOfDay(found)) / 86_400_000);
   const when =
     days <= 0
-      ? "i dag"
+      ? copy.wishlist.list.today
       : days === 1
-        ? "i går"
+        ? copy.wishlist.list.yesterday
         : days < 7
-          ? `for ${days} dage siden`
-          : `den ${found.getDate()}. ${MONTHS[found.getMonth()]}`;
-  return `Dukkede op ${when} hos ${match.ownerHandle}`;
+          ? copy.wishlist.list.daysAgo(days)
+          : copy.wishlist.list.onDate(found.getDate(), found.getMonth());
+  return copy.wishlist.list.foundLine(when, match.ownerHandle);
 }
 
 function buildMatchPhoto(row: WishRowView, match: WishlistMatch): WishMatchPhoto {
@@ -141,7 +114,7 @@ function buildMatchPhoto(row: WishRowView, match: WishlistMatch): WishMatchPhoto
     thumbUrl: match.thumbUrl,
     handle: match.ownerHandle,
     route: `/search/${match.jerseyId}`,
-    accessibilityLabel: `${row.title}, ${row.detail}, fra @${match.ownerHandle}`,
+    accessibilityLabel: copy.wishlist.list.matchLabel(row.title, row.detail, match.ownerHandle),
   };
 }
 
@@ -154,8 +127,8 @@ function buildFound(entry: WishlistEntry, newest: WishlistMatch, now: Date): Fou
     match: buildMatchPhoto(row, newest),
     others: entry.matches.slice(1).map((match) => buildMatchPhoto(row, match)),
     line: foundLine(newest, now),
-    newLabel: unseen === 0 ? null : unseen === 1 ? "1 ny" : `${unseen} nye`,
-    bidLabel: BID_LABEL,
+    newLabel: unseen === 0 ? null : copy.wishlist.list.newBadge(unseen),
+    bidLabel: copy.wishlist.list.bid,
     bidRoute: sendBidHrefReturningTo(
       `/(tabs)/search/send-bid/${newest.jerseyId}`,
       "/(tabs)/wishlist",
@@ -169,7 +142,7 @@ function buildLapsedRow(entry: WishlistEntry): WishRowView {
   return {
     ...row,
     accessibilityLabel: row.accessibilityLabel.replace(
-      `, ${newMatchesPhrase(entry.unseenCount)}`,
+      `, ${copy.wishlist.list.newMatches(entry.unseenCount)}`,
       "",
     ),
   };
@@ -198,18 +171,20 @@ export function buildWishlistViewModel(
     page: entries.length === 0 ? "empty" : "list",
     found: found.sort((a, b) => b.foundAt.localeCompare(a.foundAt)).map((item) => item.wish),
     searching,
-    searchingHeading: found.length > 0 && searching.length > 0 ? SEARCHING_HEADING : null,
-    lapsedCard: lapsed ? LAPSED_CARD : null,
+    searchingHeading:
+      found.length > 0 && searching.length > 0 ? copy.wishlist.list.searchingHeading : null,
+    lapsedCard: lapsed ? copy.wishlist.list.lapsedCard : null,
     canAdd: !lapsed,
     rowAction: lapsed ? "delete" : "more",
   };
 }
 
 export function wishDeleteConfirm(row: Pick<WishRowView, "subject">) {
+  const words = copy.wishlist.deleteConfirm;
   return {
-    title: "Slet ønsket?",
-    consequence: `Du får ikke længere besked om ${row.subject}.`,
-    confirmLabel: "Slet ønske",
-    cancelLabel: "Annuller",
+    title: words.title,
+    consequence: words.consequence(row.subject),
+    confirmLabel: words.confirmLabel,
+    cancelLabel: words.cancelLabel,
   };
 }

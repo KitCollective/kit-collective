@@ -1,4 +1,5 @@
 import type { SvgProps } from "react-native-svg";
+import { copy } from "@/locales";
 import { useTheme } from "@/theme/use-theme";
 import AppleMark from "../../assets/brand/provider-apple.svg";
 import FacebookMark from "../../assets/brand/provider-facebook.svg";
@@ -18,12 +19,6 @@ type BrandMarkProps = {
   inverted?: boolean;
 } & Pick<SvgProps, "accessibilityElementsHidden" | "importantForAccessibility">;
 
-const PROVIDER_LABEL: Record<BrandMarkProvider, string> = {
-  google: "Google",
-  facebook: "Facebook",
-  apple: "Apple",
-};
-
 /**
  * Official Google / Facebook / Apple sign-in marks rendered from brand SVG
  * assets. Brand hex lives in the `.svg` files; Apple's monochrome mark takes its
@@ -37,7 +32,7 @@ export function BrandMark({
   ...accessibility
 }: BrandMarkProps) {
   const theme = useTheme();
-  const label = PROVIDER_LABEL[provider];
+  const label = copy.ui.brandNames[provider];
 
   const shared: SvgProps = {
     width: size,

@@ -6,6 +6,7 @@ import type {
   IdentityPillTone,
 } from "@/capture/confirmIdentityBlock";
 import { useKitTheme } from "@/kit-theme";
+import { copy } from "@/locales";
 import { Crest, Inline, Inset, Pressable, Skeleton, Stack, Text } from "@/ui";
 
 type ConfirmIdentityBlockProps = {
@@ -60,7 +61,7 @@ export function ConfirmIdentityBlock({
         <NativePressable
           accessibilityRole="button"
           accessibilityLabel={model.accessibilityLabel}
-          accessibilityHint="Åbner Data"
+          accessibilityHint={copy.capture.identity.openHint}
           accessibilityState={inFlight ? { busy: true } : undefined}
           testID="confirm-identity-open"
           onPress={onOpenData}

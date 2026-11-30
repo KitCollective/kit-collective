@@ -20,6 +20,7 @@ import {
   collectionSendBidRequestSchema,
   collectionSendBidResponseSchema,
 } from "@kit/api-contract";
+import { copy } from "@/locales";
 import { getApiBaseUrl } from "./config";
 
 async function requestJson(path: string, init: RequestInit = {}): Promise<Response> {
@@ -53,7 +54,7 @@ export async function fetchDiscoverHome(accessToken: string): Promise<Collection
   });
 
   if (!response.ok) {
-    throw new BiddingFetchError("Kunne ikke hente Søg", response.status);
+    throw new BiddingFetchError(copy.api.bidding.home, response.status);
   }
 
   return collectionDiscoverHomeSchema.parse(await response.json());
@@ -83,7 +84,7 @@ export async function fetchDiscoverCatalogDrill(
   });
 
   if (!response.ok) {
-    throw new BiddingFetchError("Kunne ikke hente katalog", response.status);
+    throw new BiddingFetchError(copy.api.bidding.catalog, response.status);
   }
 
   return collectionDiscoverCatalogDrillSchema.parse(await response.json());
@@ -105,7 +106,7 @@ export async function fetchDiscoverTypeahead(
   );
 
   if (!response.ok) {
-    throw new BiddingFetchError("Kunne ikke søge", response.status);
+    throw new BiddingFetchError(copy.api.bidding.search, response.status);
   }
 
   return collectionDiscoverTypeaheadSchema.parse(await response.json());
@@ -124,7 +125,7 @@ export async function fetchDiscoverJerseys(
   });
 
   if (!response.ok) {
-    throw new BiddingFetchError("Kunne ikke søge efter trøjer", response.status);
+    throw new BiddingFetchError(copy.api.bidding.searchJerseys, response.status);
   }
 
   return collectionDiscoverJerseysSchema.parse(await response.json());
@@ -142,7 +143,7 @@ export async function fetchPeerJersey(
   });
 
   if (!response.ok) {
-    throw new BiddingFetchError("Kunne ikke hente trøjen", response.status);
+    throw new BiddingFetchError(copy.api.bidding.jersey, response.status);
   }
 
   return collectionPeerJerseySchema.parse(await response.json());
@@ -162,7 +163,7 @@ export async function patchJerseyBidding(
   });
 
   if (!response.ok) {
-    throw new BiddingFetchError("Kunne ikke opdatere bud-indstilling", response.status);
+    throw new BiddingFetchError(copy.api.bidding.updateBidding, response.status);
   }
 
   // SAFETY: the /v1 collection PATCH returns an envelope { jersey: CollectionJersey };
@@ -185,7 +186,7 @@ export async function patchJerseyPrivate(
   });
 
   if (!response.ok) {
-    throw new BiddingFetchError("Kunne ikke opdatere privathed", response.status);
+    throw new BiddingFetchError(copy.api.bidding.updatePrivacy, response.status);
   }
 
   // SAFETY: the /v1 collection PATCH returns an envelope { jersey: CollectionJersey };
@@ -209,7 +210,7 @@ export async function sendBid(
   });
 
   if (!response.ok) {
-    throw new BiddingFetchError("Kunne ikke sende bud", response.status);
+    throw new BiddingFetchError(copy.api.bidding.send, response.status);
   }
 
   return collectionSendBidResponseSchema.parse(await response.json());
@@ -233,7 +234,7 @@ export async function respondBid(
   );
 
   if (!response.ok) {
-    throw new BiddingFetchError("Kunne ikke opdatere bud", response.status);
+    throw new BiddingFetchError(copy.api.bidding.update, response.status);
   }
 
   return collectionRespondBidResponseSchema.parse(await response.json());

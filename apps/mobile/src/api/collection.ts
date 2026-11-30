@@ -14,6 +14,7 @@ import {
   collectionSaveRequestSchema,
   collectionSaveResponseSchema,
 } from "@kit/api-contract";
+import { copy } from "@/locales";
 import { getApiBaseUrl } from "./config";
 
 async function requestJson(path: string, init: RequestInit = {}): Promise<Response> {
@@ -51,7 +52,7 @@ export async function fetchCollectionJerseys(
   });
 
   if (!response.ok) {
-    throw new CollectionFetchError("Kunne ikke hente samling", response.status);
+    throw new CollectionFetchError(copy.api.collection.list, response.status);
   }
 
   return collectionJerseysSchema.parse(await response.json());
@@ -72,7 +73,7 @@ export async function saveUserJersey(
   });
 
   if (!response.ok) {
-    throw new Error("Kunne ikke gemme trøjen");
+    throw new Error(copy.api.collection.save);
   }
 
   return collectionSaveResponseSchema.parse(await response.json());
@@ -93,7 +94,7 @@ export async function updateUserJersey(
   });
 
   if (!response.ok) {
-    throw new CollectionFetchError("Kunne ikke opdatere trøjen", response.status);
+    throw new CollectionFetchError(copy.api.collection.update, response.status);
   }
 
   const body = collectionJerseyUpdateResponseSchema.parse(await response.json());
@@ -116,7 +117,7 @@ export async function updateJerseyStory(
   });
 
   if (!response.ok) {
-    throw new CollectionFetchError("Kunne ikke opdatere trøjen", response.status);
+    throw new CollectionFetchError(copy.api.collection.update, response.status);
   }
 
   const body = collectionJerseyUpdateResponseSchema.parse(await response.json());
@@ -140,7 +141,7 @@ export async function addUserJerseyPhoto(
   });
 
   if (!response.ok) {
-    throw new CollectionFetchError("Kunne ikke tilføje fotoet", response.status);
+    throw new CollectionFetchError(copy.api.collection.addPhoto, response.status);
   }
 
   const parsed = collectionJerseyUpdateResponseSchema.parse(await response.json());
@@ -156,7 +157,7 @@ export async function deleteUserJersey(accessToken: string, jerseyId: string): P
   });
 
   if (!response.ok) {
-    throw new CollectionFetchError("Kunne ikke slette trøjen", response.status);
+    throw new CollectionFetchError(copy.api.collection.remove, response.status);
   }
 }
 
@@ -183,6 +184,6 @@ export async function uploadPhotoOriginal(
   });
 
   if (!response.ok) {
-    throw new CollectionFetchError("Kunne ikke uploade originalfoto", response.status);
+    throw new CollectionFetchError(copy.api.collection.uploadOriginal, response.status);
   }
 }

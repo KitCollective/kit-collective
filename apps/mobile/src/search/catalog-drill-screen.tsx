@@ -4,22 +4,15 @@ import { useCallback } from "react";
 import { BiddingFetchError, fetchDiscoverCatalogDrill, fetchDiscoverJerseys } from "@/api/bidding";
 import { resolvePhotoUrl } from "@/api/collection";
 import { useAuth } from "@/auth/AuthProvider";
+import { copy } from "@/locales";
 import { Crest, DrillHeader, Screen } from "@/ui";
 import { drillHeading, drillTiles, kitWishOffer, wishFormHref } from "./browse-view-model";
 import { JerseyGrid } from "./jersey-grid";
 import { PageIdentity } from "./page-identity";
-import { SEARCH_COPY } from "./search-copy";
 import { SearchScroll } from "./search-section";
 import { SearchFailureBanner, SearchLoading, SearchNotice } from "./search-states";
 import { useSearchLoad } from "./use-search-load";
 import { WishOfferCard } from "./wish-offer-card";
-
-const FALLBACK_TITLES: Record<CollectionDiscoverCatalogDrill["kind"], string> = {
-  club: "Klub",
-  national_team: "Landshold",
-  player: "Spiller",
-  kit: "Kit",
-};
 
 /** The page of a club, national team, player or kit: what it is, then its jerseys. */
 export function CatalogDrillScreen({
@@ -70,7 +63,7 @@ export function CatalogDrillScreen({
   const { value, loading, failure, reload } = useSearchLoad(load, Boolean(accessToken && entityId));
 
   const drill = value?.drill ?? null;
-  const fallback = params.label?.trim() ? params.label : FALLBACK_TITLES[kind];
+  const fallback = params.label?.trim() ? params.label : copy.search.drill.fallbackTitles[kind];
   const heading = drillHeading(kind, drill, fallback, entityId);
   const offer = drill ? kitWishOffer(drill, value?.openIds ?? null) : null;
   const headers = accessToken ? { Authorization: `Bearer ${accessToken}` } : undefined;
@@ -84,13 +77,17 @@ export function CatalogDrillScreen({
 
   return (
     <Screen testID={`catalog-drill-${kind}`}>
-      <DrillHeader title="" backLabel={SEARCH_COPY.back} onBack={() => router.back()} />
+      <DrillHeader title="" backLabel={copy.search.back} onBack={() => router.back()} />
       {loading ? (
         <SearchLoading />
       ) : failure ? (
-        <SearchFailureBanner failure={failure} onRetry={reload} title="Siden kunne ikke hentes" />
+        <SearchFailureBanner
+          failure={failure}
+          onRetry={reload}
+          title={copy.search.drill.failedTitle}
+        />
       ) : !drill ? (
-        <SearchNotice title="Ikke fundet" body="Denne katalogside findes ikke." />
+        <SearchNotice title={copy.search.notFoundTitle} body={copy.search.drill.notFoundBody} />
       ) : (
         <SearchScroll bottomInset={contentPaddingBottom}>
           <PageIdentity
@@ -114,8 +111,8 @@ export function CatalogDrillScreen({
           {drill.jerseys.length === 0 ? (
             offer ? null : (
               <SearchNotice
-                title="Ingen trøjer"
-                body="Ingen synlige trøjer matcher denne katalogside."
+                title={copy.search.drill.noJerseysTitle}
+                body={copy.search.drill.noJerseysBody}
               />
             )
           ) : (

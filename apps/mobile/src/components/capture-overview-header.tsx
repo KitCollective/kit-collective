@@ -2,6 +2,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { type LayoutChangeEvent, Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { FadeScrim } from "@/components/fade-scrim";
+import { copy } from "@/locales";
 import { useTypography } from "@/theme/brand-fonts";
 import { radius, space, withAlpha } from "@/theme/tokens";
 import { useTheme } from "@/theme/use-theme";
@@ -49,7 +50,7 @@ export function CaptureOverviewHeader({
       >
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={back ? "Tilbage" : "Luk"}
+          accessibilityLabel={back ? copy.capture.common.back : copy.capture.common.close}
           testID={`${testIDPrefix}-${back ? "back" : "close"}`}
           onPress={onClose}
           style={({ pressed }) => [

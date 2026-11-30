@@ -30,6 +30,7 @@ import { ConfirmVisionSlot } from "@/components/confirm-vision-slot";
 import { PhotoLightbox } from "@/components/photo-lightbox";
 import { PostSaveSheet } from "@/components/post-save-sheet";
 import { useKitTheme } from "@/kit-theme";
+import { copy } from "@/locales";
 import { stickySize } from "@/prefs/stickySizeStore";
 import { useVisionSwitch } from "@/prefs/vision-switch-device";
 import { useReduceMotion } from "@/theme/use-reduce-motion";
@@ -158,7 +159,7 @@ export default function ConfirmScreen() {
   }
 
   const activeJerseyIndex = state?.drafts.findIndex((entry) => entry.id === draft.id) ?? 0;
-  const activeTabLabel = `Trøje ${activeJerseyIndex + 1}`;
+  const activeTabLabel = copy.capture.common.jerseyNumber(activeJerseyIndex + 1);
   const outOfQuota = visionMatcherRemainingToOutOfQuota(entitlement?.visionMatcher);
   const visionOn = Boolean(accessToken) && !outOfQuota;
   const settled = vision.settledDraftIds.has(draft.id);
@@ -196,16 +197,16 @@ export default function ConfirmScreen() {
     <Screen safeBottom>
       {/* One jersey needs no index: only the way to add the next one. */}
       <DrillHeader
-        title="Bekræft"
+        title={copy.capture.confirm.title}
         backIcon="close"
-        backLabel="Luk"
+        backLabel={copy.capture.common.close}
         backTestID="confirm-close"
         onBack={exitToCollection}
         action={
           indexPlacement === "header"
             ? {
                 icon: "add",
-                label: "Tilføj trøje",
+                label: copy.capture.common.addJersey,
                 testID: "jersey-index-add",
                 onPress: handleAddJersey,
               }
@@ -234,9 +235,7 @@ export default function ConfirmScreen() {
             <Inset x="lg">
               <Stack gap="sm">
                 <Text variant="caption" color="contentSecondary">
-                  {unboundUris.length === 1
-                    ? "1 foto uden trøje"
-                    : `${unboundUris.length} fotos uden trøje`}
+                  {copy.capture.confirm.unboundPhotos(unboundUris.length)}
                 </Text>
                 <UnboundPhotosRow
                   uris={unboundUris}
@@ -268,8 +267,8 @@ export default function ConfirmScreen() {
 
         <ListRow
           variant="value"
-          title="Badge og noter"
-          value="Valgfrit"
+          title={copy.capture.confirm.badgeAndNotes}
+          value={copy.capture.confirm.optional}
           testID="confirm-section-details"
           onPress={() => openSection("details")}
         />

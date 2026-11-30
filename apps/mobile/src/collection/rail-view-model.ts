@@ -6,16 +6,11 @@ import {
   teamKeyOf,
   teamNameOf,
 } from "@/collection/collection-view-model";
+import { copy } from "@/locales";
 
 /** Pure grouping for the rail (Stativ): decade from the season, league from the jersey's season. */
 export const RAIL_GROUPINGS = ["team", "decade", "league"] as const;
 export type RailGrouping = (typeof RAIL_GROUPINGS)[number];
-
-export const RAIL_GROUPING_LABELS_DA: Record<RailGrouping, string> = {
-  team: "Hold",
-  decade: "Årti",
-  league: "Liga",
-};
 
 export type RailGroup = {
   key: string;
@@ -37,16 +32,16 @@ function bucketOf(jersey: CollectionJersey, by: RailGrouping): Bucket {
     case "decade": {
       const year = seasonStartYear(jersey.seasonLabel);
       if (year === null) {
-        return { key: "no-decade", label: "Ukendt årti", order: null };
+        return { key: "no-decade", label: copy.collection.rail.unknownDecade, order: null };
       }
       const decade = year - (year % 10);
       const short = String(decade % 100).padStart(2, "0");
-      return { key: `decade-${decade}`, label: `${short}’erne`, order: decade };
+      return { key: `decade-${decade}`, label: copy.collection.rail.decade(short), order: decade };
     }
     case "league":
       return jersey.leagueId && jersey.leagueLabel
         ? { key: jersey.leagueId, label: jersey.leagueLabel, order: jersey.leagueLabel }
-        : { key: "no-league", label: "Uden liga", order: null };
+        : { key: "no-league", label: copy.collection.rail.noLeague, order: null };
   }
 }
 

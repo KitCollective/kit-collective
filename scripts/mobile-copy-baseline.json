@@ -1,0 +1,8 @@
+{
+  "apps/mobile/src/api/vision.ts": ["Premium is required"],
+  "apps/mobile/src/api/wishlist.ts": ["Premium is required"],
+  "apps/mobile/src/capture/use-confirm-vision.ts": ["{} Premium declined, no job"],
+  "apps/mobile/src/components/photo-lightbox.tsx": ["Vaskemærke", "Slitage"],
+  "apps/mobile/src/navigation/place-swipe.ts": ["Beskeder", "Aktivitet"],
+  "apps/mobile/src/premium/store-billing.ts": ["Purchase cancelled"]
+}

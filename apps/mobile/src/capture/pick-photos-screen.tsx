@@ -12,6 +12,7 @@ import {
 import { galleryMultiSelectQuality } from "@/capture/photoBytes";
 import type { LibraryAlbum, LibraryPhoto, PhotoLibrary } from "@/capture/photoLibraryTypes";
 import { useKitTheme } from "@/kit-theme";
+import { copy } from "@/locales";
 import {
   Banner,
   Button,
@@ -29,12 +30,6 @@ import {
 const COLUMNS = 4;
 const PAGE = 120;
 
-const TABS = [
-  { value: "today", label: "I dag", testID: "pick-tab-today" },
-  { value: "recent", label: "Seneste", testID: "pick-tab-recent" },
-  { value: "albums", label: "Albums", testID: "pick-tab-albums" },
-] as const;
-
 type PickPhotosScreenProps = {
   library: PhotoLibrary;
   /** The chosen photos as app files, in the order they were chosen. */
@@ -44,18 +39,12 @@ type PickPhotosScreenProps = {
 };
 
 async function toJpeg(uri: string): Promise<string> {
-  const copy = await expoPhotoManipulatorAdapter.manipulateAsync(uri, [], {
+  const jpeg = await expoPhotoManipulatorAdapter.manipulateAsync(uri, [], {
     compress: galleryMultiSelectQuality(),
     format: "jpeg",
     includeBase64: false,
   });
-  return copy.uri;
-}
-
-function failedCopy(count: number): string {
-  return count === 1
-    ? "1 foto kunne ikke hentes og er fravalgt"
-    : `${count} fotos kunne ikke hentes og er fravalgt`;
+  return jpeg.uri;
 }
 
 /** Board Bulk 1 · Vælg fotos: everything from today is chosen already. */
@@ -63,6 +52,11 @@ export function PickPhotosScreen({ library, onPicked, onCamera, onClose }: PickP
   const theme = useKitTheme();
   const grid = pickGridStyle(theme);
   const scroll = captureScrollStyle(theme);
+  const tabs = [
+    { value: "today", label: copy.capture.pick.tabToday, testID: "pick-tab-today" },
+    { value: "recent", label: copy.capture.pick.tabRecent, testID: "pick-tab-recent" },
+    { value: "albums", label: copy.capture.pick.tabAlbums, testID: "pick-tab-albums" },
+  ] as const;
   const [tab, setTab] = useState<PickerTab>("today");
   const [today, setToday] = useState<LibraryPhoto[] | null>(null);
   const [picked, setPicked] = useState<string[]>([]);
@@ -159,21 +153,31 @@ export function PickPhotosScreen({ library, onPicked, onCamera, onClose }: PickP
   return (
     <Screen testID="capture-pick" safeBottom>
       <Inline justify="between">
-        <IconButton icon="close" label="Luk" testID="pick-close" onPress={onClose} />
-        <Button variant="text" label="Kamera" testID="pick-camera" onPress={onCamera} />
+        <IconButton
+          icon="close"
+          label={copy.capture.common.close}
+          testID="pick-close"
+          onPress={onClose}
+        />
+        <Button
+          variant="text"
+          label={copy.capture.pick.camera}
+          testID="pick-camera"
+          onPress={onCamera}
+        />
       </Inline>
       <Inset x="lg">
         <Stack gap="sm">
           <Text variant="screenTitle" accessibilityRole="header">
-            Vælg alt på én gang
+            {copy.capture.pick.title}
           </Text>
           <Text variant="body" color="contentSecondary">
-            Forsider, rygge og mærker. Rækkefølgen er ligegyldig.
+            {copy.capture.pick.body}
           </Text>
         </Stack>
       </Inset>
       <TextTabs
-        tabs={TABS}
+        tabs={tabs}
         value={tab}
         onChange={(next) => {
           setTab(next);
@@ -182,7 +186,7 @@ export function PickPhotosScreen({ library, onPicked, onCamera, onClose }: PickP
       />
       {tab === "albums" && album !== null ? (
         <ListRow
-          title="Alle albums"
+          title={copy.capture.pick.allAlbums}
           variant="value"
           value={album.title}
           onPress={() => setAlbum(null)}
@@ -198,7 +202,7 @@ export function PickPhotosScreen({ library, onPicked, onCamera, onClose }: PickP
             albums !== null ? (
               <Inset all="lg">
                 <Text variant="body" color="contentSecondary">
-                  Ingen albums
+                  {copy.capture.pick.noAlbums}
                 </Text>
               </Inset>
             ) : null
@@ -227,7 +231,7 @@ export function PickPhotosScreen({ library, onPicked, onCamera, onClose }: PickP
             tab === "today" && today !== null ? (
               <Inset all="lg">
                 <Text variant="body" color="contentSecondary">
-                  Ingen fotos fra i dag
+                  {copy.capture.pick.noPhotosToday}
                 </Text>
               </Inset>
             ) : null
@@ -236,7 +240,7 @@ export function PickPhotosScreen({ library, onPicked, onCamera, onClose }: PickP
             <PickCell
               testID={`pick-photo-${index}`}
               uri={item.id}
-              label={`Foto ${index + 1} af ${photos.length}`}
+              label={copy.capture.pick.photoLabel(index + 1, photos.length)}
               picked={picked.includes(item.id)}
               onPress={() => setPicked((current) => togglePicked(current, item.id))}
             />
@@ -244,7 +248,7 @@ export function PickPhotosScreen({ library, onPicked, onCamera, onClose }: PickP
         />
       )}
       {failed > 0 ? (
-        <Banner variant="error" title={failedCopy(failed)} testID="pick-failed" />
+        <Banner variant="error" title={copy.capture.pick.failed(failed)} testID="pick-failed" />
       ) : null}
       <Inset x="lg">
         <Button

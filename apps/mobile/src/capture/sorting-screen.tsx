@@ -2,14 +2,9 @@ import type { JerseyCondition } from "@kit/domain";
 import { ScrollView } from "react-native";
 import { captureScrollStyle } from "@/capture/capture-style";
 import { type SortingView, sortingCloseLabel } from "@/capture/sortingPiles";
-import {
-  CONDITION_HIGH_END,
-  CONDITION_HINT,
-  CONDITION_LOW_END,
-  CONDITION_TITLE,
-  conditionSpoken,
-} from "@/jersey-detail/condition-copy";
+import { conditionSpoken } from "@/jersey-detail/condition";
 import { useKitTheme } from "@/kit-theme";
+import { copy } from "@/locales";
 import {
   Button,
   ConditionScale,
@@ -24,9 +19,6 @@ import {
   Stack,
   Text,
 } from "@/ui";
-
-const SORT_BY_HAND = "Sortér selv i stedet";
-const CONDITION_QUESTION = "Hvilken stand er de fleste i?";
 
 type SortingScreenProps = {
   view: SortingView;
@@ -58,7 +50,12 @@ export function SortingScreen({
   return (
     <Screen testID="capture-sorting" safeBottom={questionClosed}>
       <Inline>
-        <IconButton icon="close" label="Luk" testID="overview-close" onPress={onClose} />
+        <IconButton
+          icon="close"
+          label={copy.capture.common.close}
+          testID="overview-close"
+          onPress={onClose}
+        />
       </Inline>
       <Inset x="lg">
         <Stack gap="sm">
@@ -73,7 +70,11 @@ export function SortingScreen({
             </Text>
           </Inline>
           <Stack testID="overview-progress">
-            <ProgressBar done={view.placed} total={view.total} label="Sorterer fotos" />
+            <ProgressBar
+              done={view.placed}
+              total={view.total}
+              label={copy.capture.sorting.progressLabel}
+            />
           </Stack>
         </Stack>
       </Inset>
@@ -96,7 +97,7 @@ export function SortingScreen({
       {analyzing ? (
         <Button
           variant="text"
-          label={SORT_BY_HAND}
+          label={copy.capture.sorting.byHand}
           testID="overview-tertiary"
           onPress={onSortByHand}
         />
@@ -104,7 +105,7 @@ export function SortingScreen({
       {questionClosed ? null : (
         <QuestionPanel
           testID="sorting-condition"
-          question={CONDITION_QUESTION}
+          question={copy.capture.sorting.conditionQuestion}
           close={
             closeLabel
               ? { label: closeLabel, onPress: onCloseQuestion, testID: "sorting-condition-close" }
@@ -117,11 +118,11 @@ export function SortingScreen({
             onChange={onCondition}
             // Lifting a finger after sorting has ended moves on; before that the answer stays.
             onRelease={analyzing ? undefined : onCloseQuestion}
-            label={CONDITION_TITLE}
+            label={copy.jerseyDetail.condition.title}
             valueText={conditionSpoken(condition)}
-            hint={CONDITION_HINT}
-            lowEnd={CONDITION_LOW_END}
-            highEnd={CONDITION_HIGH_END}
+            hint={copy.jerseyDetail.condition.hint}
+            lowEnd={copy.jerseyDetail.condition.lowEnd}
+            highEnd={copy.jerseyDetail.condition.highEnd}
           />
         </QuestionPanel>
       )}

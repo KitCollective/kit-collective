@@ -3,6 +3,7 @@ import { ScrollView, SectionList, View } from "react-native";
 import { INBOX_LOADING_SECTIONS, inboxListStyle } from "@/inbox/inbox-list-style";
 import type { InboxListSection, InboxRow } from "@/inbox/inbox-view-model";
 import { useKitTheme } from "@/kit-theme";
+import { copy } from "@/locales";
 import { Skeleton, Text } from "@/ui";
 
 type InboxListProps = {
@@ -49,7 +50,7 @@ export function InboxLoading() {
   const { loading } = inboxListStyle(useKitTheme());
 
   return (
-    <View accessible accessibilityLabel="Henter din indbakke" testID="inbox-loading">
+    <View accessible accessibilityLabel={copy.inbox.loading} testID="inbox-loading">
       {INBOX_LOADING_SECTIONS.map((section) => (
         <View key={section.key}>
           <View style={loading.heading}>

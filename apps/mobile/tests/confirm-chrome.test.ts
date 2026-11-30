@@ -6,7 +6,9 @@ import {
   openConfirmSheet,
   shouldOpenSeasonAfterClubDismiss,
 } from "../src/capture/confirmSheet";
+import { copy } from "../src/locales";
 
+const localeSource = readFileSync(join(__dirname, "../src/locales/da/capture.ts"), "utf8");
 const confirmPath = join(__dirname, "../app/(capture)/confirm.tsx");
 const dataScreenPath = join(__dirname, "../src/components/confirm-data-screen.tsx");
 const detailsScreenPath = join(__dirname, "../src/components/confirm-details-screen.tsx");
@@ -44,8 +46,19 @@ describe("Confirm chrome", () => {
 
     expect(confirm).toContain("ConfirmIdentityBlock");
     expect(confirm).toContain("ConfirmSizeCondition");
-    expect(confirm).toContain('title="Badge og noter"');
-    expect(confirm).toContain('value="Valgfrit"');
+    expect(confirm).toContain("title={copy.capture.confirm.badgeAndNotes}");
+    expect(confirm).toContain("value={copy.capture.confirm.optional}");
+    expect(copy.capture.confirm.badgeAndNotes).toBe("Badge og noter");
+    expect(copy.capture.confirm.optional).toBe("Valgfrit");
+    for (const gone of [
+      "Identitet",
+      "Tilstand",
+      "Bekræft og gem",
+      "Vælg klub, sæson og detaljer.",
+      "Flere trøjer i denne upload",
+    ]) {
+      expect(Object.values(copy.capture.confirm).map(String).join("\n")).not.toContain(gone);
+    }
     expect(confirm).toContain("confirm-data");
     expect(confirm).toContain("confirm-details");
     expect(confirm).not.toContain("Identitet");
@@ -76,7 +89,8 @@ describe("Confirm chrome", () => {
     expect(confirm).not.toContain("Flere trøjer i denne upload");
 
     expect(confirm).toContain('backIcon="close"');
-    expect(confirm).toContain('backLabel="Luk"');
+    expect(confirm).toContain("backLabel={copy.capture.common.close}");
+    expect(copy.capture.common.close).toBe("Luk");
     expect(confirm).toContain('backTestID="confirm-close"');
 
     // The hub wires Luk to a single guarded exit: one `dismissTo` pops the whole
@@ -91,14 +105,15 @@ describe("Confirm chrome", () => {
     expect(confirm).not.toContain('router.replace("/(tabs)/collection")');
 
     const jerseyTabs = readFileSync(jerseyTabBarPath, "utf8");
-    expect(jerseyTabs).toContain('accessibilityLabel="Tilføj trøje"');
+    const addJerseyProp = "accessibilityLabel={copy.capture.common.addJersey}";
+    expect(jerseyTabs).toContain(addJerseyProp);
+    expect(copy.capture.common.addJersey).toBe("Tilføj trøje");
     expect(jerseyTabs).toContain('name="add"');
     expect(jerseyTabs).not.toContain("+ trøje");
+    expect(localeSource).not.toContain("+ trøje");
     expect(jerseyTabs).not.toMatch(/Trøje \$\{index \+ 1\}/);
-    expect(jerseyTabs.indexOf("drafts.map")).toBeLessThan(
-      jerseyTabs.indexOf('accessibilityLabel="Tilføj trøje"'),
-    );
-    expect(jerseyTabs.indexOf('accessibilityLabel="Tilføj trøje"')).toBeLessThan(
+    expect(jerseyTabs.indexOf("drafts.map")).toBeLessThan(jerseyTabs.indexOf(addJerseyProp));
+    expect(jerseyTabs.indexOf(addJerseyProp)).toBeLessThan(
       jerseyTabs.indexOf("</Animated.ScrollView>"),
     );
     expect(jerseyTabs).not.toContain("flex: 1");
@@ -136,13 +151,17 @@ describe("Confirm chrome", () => {
     );
     expect(unboundRow).toContain('name="close-circle"');
     expect(unboundRow).toContain("theme.danger");
-    expect(unboundRow).toContain("Fjern foto");
+    expect(unboundRow).toContain("copy.capture.sandbox.discardLabel(index + 1)");
+    expect(copy.capture.sandbox.discardLabel(2)).toBe("Fjern foto 2 fra sandkassen");
+    expect(localeSource).not.toContain("Tryk og hold");
+    expect(localeSource).not.toContain("Grupperer fotoet");
     expect(unboundRow).not.toMatch(/>Fjern</);
     expect(unboundRow).toContain("top: 0");
     expect(unboundRow).toContain("right: 0");
     expect(unboundRow).not.toContain("paddingTop:");
     expect(unboundRow).not.toContain("paddingRight:");
-    expect(unboundRow).toContain("Upload");
+    expect(unboundRow).toContain("{copy.capture.sandbox.upload}");
+    expect(copy.capture.sandbox.upload).toBe("Upload");
     expect(unboundRow).toContain("onDiscardPhoto");
     expect(unboundRow).toContain("onUpload");
     expect(unboundRow).not.toContain("ConfirmPhotoSlotAnchor");
@@ -269,13 +288,16 @@ describe("Confirm chrome", () => {
 
     expect(dataScreen).toContain("DrillHeader");
     expect(dataScreen).toContain("handleCommitDrill");
-    expect(dataScreen).toContain('label="Gem"');
+    expect(dataScreen).toContain("label={copy.capture.common.save}");
+    expect(copy.capture.common.save).toBe("Gem");
     expect(dataScreen).not.toContain("dockHelper");
     expect(dataScreen).not.toContain("saveEnabled");
     expect(dataScreen).not.toContain("handleSave");
     expect(dataScreen).toContain("KIT_TYPES");
-    expect(dataScreen).toContain("Vælg spiller");
-    expect(dataScreen).toContain("Vælg sæson");
+    expect(dataScreen).toContain("copy.capture.data.choosePlayer");
+    expect(copy.capture.data.choosePlayer).toBe("Vælg spiller");
+    expect(dataScreen).toContain("copy.capture.data.chooseSeason");
+    expect(copy.capture.data.chooseSeason).toBe("Vælg sæson");
     // Badge moved to the Detaljer drill (Revision 2026-10-09): Detaljer holds Badge and Noter only.
     expect(dataScreen).not.toContain("SwitchControl");
     expect(dataScreen).not.toContain("fetchSeasonPatches");
@@ -285,16 +307,21 @@ describe("Confirm chrome", () => {
       "utf8",
     );
     // Badge is one row that opens the season's patches, or none.
-    expect(badgeSection).toContain('title="Badge"');
-    expect(badgeSection).toContain("Ingen badge");
+    expect(badgeSection).toContain("title={copy.capture.badge.title}");
+    expect(copy.capture.badge.title).toBe("Badge");
+    expect(badgeSection).toContain("copy.capture.badge.noBadge");
+    expect(copy.capture.badge.noBadge).toBe("Ingen badge");
     expect(badgeSection).toContain("fetchSeasonPatches");
     expect(badgeSection).toContain("setDraftBadge");
     expect(dataScreen).not.toContain("dummyBadgesForSeason");
     expect(dataScreen).not.toContain("dummyCatalog");
     expect(dataScreen).not.toContain('label="Noter"');
+    expect(dataScreen).not.toContain("copy.capture.details.notes");
     expect(dataScreen).not.toContain("Batch");
+    expect(Object.values(copy.capture.data).map(String).join("\n")).not.toContain("Batch");
 
     expect(confirm).not.toContain('label="Noter"');
+    expect(confirm).not.toContain("copy.capture.details.notes");
     expect(confirm).not.toContain("attachConfirmVisionFieldMarks");
     // No Data / Detaljer donut cards, fact capsules or equal-height pair.
     for (const gone of [
@@ -329,11 +356,14 @@ describe("Confirm chrome", () => {
     expect(rowIdx).toBeGreaterThan(sizeIdx);
     // The sandbox strip renders only while the session has photos without a jersey.
     expect(confirm).toContain("showSandbox");
-    expect(confirm).toContain("uden trøje");
+    expect(confirm).toContain("copy.capture.confirm.unboundPhotos(unboundUris.length)");
+    expect(copy.capture.confirm.unboundPhotos(1)).toBe("1 foto uden trøje");
+    expect(copy.capture.confirm.unboundPhotos(3)).toBe("3 fotos uden trøje");
 
-    expect(detailsScreen).toContain("Trøjens detaljer");
+    expect(detailsScreen).toContain("copy.capture.details.title");
+    expect(copy.capture.details.title).toBe("Trøjens detaljer");
     expect(detailsScreen).toContain("handleCommitDrill");
-    expect(detailsScreen).toContain('label="Gem"');
+    expect(detailsScreen).toContain("label={copy.capture.common.save}");
     expect(detailsScreen).not.toContain("dockHelper");
     expect(detailsScreen).not.toContain("saveEnabled");
     expect(detailsScreen).not.toContain("handleSave");
@@ -343,7 +373,8 @@ describe("Confirm chrome", () => {
     expect(detailsScreen).toContain("ConfirmBadgeSection");
     expect(detailsScreen).not.toContain("ProfileSurfaceGroup");
     expect(detailsScreen).not.toContain("groupHairline");
-    expect(detailsScreen).toContain('label="Noter"');
+    expect(detailsScreen).toContain("label={copy.capture.details.notes}");
+    expect(copy.capture.details.notes).toBe("Noter");
     expect(detailsScreen).not.toContain('helper="Valgfrit');
 
     expect(existsSync(join(__dirname, "../src/components/confirm-progress-donut.tsx"))).toBe(false);
@@ -377,7 +408,8 @@ describe("Confirm chrome", () => {
     expect(dataScreen).not.toContain("pendingSeasonAfterClub");
 
     expect(pickerModal).toContain('presentationStyle="fullScreen"');
-    expect(pickerModal).toContain('backLabel="Luk"');
+    expect(pickerModal).toContain("backLabel={copy.catalog.picker.close}");
+    expect(copy.catalog.picker.close).toBe("Luk");
     expect(pickerModal).toContain('backIcon="close"');
     expect(pickerModal).toContain("SearchField");
   });

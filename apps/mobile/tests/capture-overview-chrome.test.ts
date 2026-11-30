@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { copy } from "../src/locales";
 
 const read = (path: string): string => readFileSync(join(__dirname, path), "utf8");
 
@@ -49,7 +50,8 @@ describe("bulk overview wiring", () => {
     expect(saveHook).toContain('outcome.status === "overview-continue"');
     expect(saveHook).toContain('pathname: "/(capture)/overview"');
     expect(saveHook).toContain("router.dismissTo");
-    expect(saveHook).toContain("Gem og næste");
+    expect(saveHook).toContain("copy.capture.confirm.saveAndNext");
+    expect(copy.capture.confirm.saveAndNext).toBe("Gem og næste");
   });
 
   it("shows one parked row on Samling, between the header and the crest filter", () => {

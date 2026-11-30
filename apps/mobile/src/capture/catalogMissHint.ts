@@ -1,22 +1,23 @@
 import type { VisionJobResponse } from "@kit/api-contract";
+import { copy } from "@/locales";
 
 /** Picks the editable side hint from a catalogMiss job (club or national team). */
 export function resolveVisionCatalogMissHint(job: VisionJobResponse): string | null {
   return job.nationalTeamHint ?? job.clubHint ?? null;
 }
 
-/** Danish banner copy for catalogMiss with an optional model hint. */
+/** Banner copy for catalogMiss with an optional model hint. */
 export function formatCatalogMissBannerMessage(hint: string | null): string {
   if (hint) {
-    return `«${hint}» findes ikke i kataloget endnu. Dit draft bliver gemt.`;
+    return copy.catalog.miss.banner(hint);
   }
-  return "Klubben findes ikke i kataloget endnu. Dit draft bliver gemt.";
+  return copy.catalog.miss.bannerUnknown;
 }
 
 /** Shorter in-sheet copy when the club picker is open. */
 export function formatCatalogMissSheetMessage(hint: string | null): string {
   if (hint) {
-    return `«${hint}» findes ikke i kataloget endnu. Søg selv nedenfor.`;
+    return copy.catalog.miss.sheet(hint);
   }
-  return "Klubben findes ikke i kataloget endnu.";
+  return copy.catalog.miss.sheetUnknown;
 }

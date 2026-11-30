@@ -1,5 +1,4 @@
-/** Danish text of the own Profil. Moves to locale files with the English ticket. */
-export const PROFILE_COPY = {
+export const profile = {
   title: "Profil",
   settings: "Indstillinger",
   back: "Tilbage",
@@ -8,8 +7,10 @@ export const PROFILE_COPY = {
   favorites: "Favoritter",
   changePhoto: "Skift foto",
   avatar: "Profilbillede",
+  avatarFor: (handle: string) => `Profilbillede for ${handle}`,
   username: "Brugernavn",
   about: "Om mig",
+  aboutCounter: (length: number, max: number) => `${length} af ${max}`,
   city: "By",
   country: "Land",
   showCity: "Vis by på profil",
@@ -37,28 +38,29 @@ export const PROFILE_COPY = {
   ownEmptyBody: "Samleren har ingen synlige trøjer.",
   tabAll: (count: number) => `Alle ${count}`,
   tabOpen: (count: number) => `Åbne for bud ${count}`,
-} as const;
-
-export const BIRTHDAY_COPY = {
-  title: "Fødselsdato",
-  sentence: "Valgfrit. Vises ikke for andre. Bruges kun til statistik.",
-  remove: "Fjern fødselsdato",
-  day: "Dag",
-  month: "Måned",
-  year: "År",
-} as const;
-
-export const MONTH_NAMES = [
-  "januar",
-  "februar",
-  "marts",
-  "april",
-  "maj",
-  "juni",
-  "juli",
-  "august",
-  "september",
-  "oktober",
-  "november",
-  "december",
-] as const;
+  jerseyCount: (count: number) => (count === 1 ? "1 trøje" : `${count} trøjer`),
+  confirmCancel: "Annuller",
+  birthday: {
+    title: "Fødselsdato",
+    sentence: "Valgfrit. Vises ikke for andre. Bruges kun til statistik.",
+    remove: "Fjern fødselsdato",
+    day: "Dag",
+    month: "Måned",
+    year: "År",
+    date: (day: number, month: string, year: number) => `${day}. ${month} ${year}`,
+  },
+  months: [
+    "januar",
+    "februar",
+    "marts",
+    "april",
+    "maj",
+    "juni",
+    "juli",
+    "august",
+    "september",
+    "oktober",
+    "november",
+    "december",
+  ],
+};

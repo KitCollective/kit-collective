@@ -5,7 +5,7 @@ import { createCaptureSession, getActiveDraft } from "../src/capture/captureSess
 import { type IdentityBlockInput, resolveIdentityBlock } from "../src/capture/confirmIdentityBlock";
 import { IDENTITY_TIMEOUT_ERROR } from "../src/capture/identityDraftQueue";
 import { isNetworkFailure, offlinePhotosCopy } from "../src/capture/offline";
-import { saveFailureMessage } from "../src/capture/saveFailureCopy";
+import { saveFailureMessage } from "../src/capture/saveFailureMessage";
 import { groupSeasonsByDecade, initialDecade } from "../src/capture/seasonDecades";
 import { type IdentityReadDeps, runIdentityRead } from "../src/capture/use-confirm-vision";
 

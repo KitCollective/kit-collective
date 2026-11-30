@@ -1,0 +1,112 @@
+/** Indstillinger and the pages under it. check-mobile-profile-settings-hub scans this whole file. */
+export const settings = {
+  title: "Indstillinger",
+  account: "Konto",
+  email: "E-mail",
+  loginWith: "Log ind med",
+  aboutYou: "Om dig",
+  birthday: "Fødselsdato",
+  privateFact: "Valgfrit. Vises ikke for andre. Bruges kun til statistik.",
+  app: "App",
+  notifications: "Notifikationer",
+  language: "Sprog",
+  appearance: "Udseende",
+  privacy: "Privatliv",
+  privacyChoices: "Privatlivsvalg",
+  blocked: "Blokerede samlere",
+  cookies: "Cookies",
+  myData: "Mine data",
+  logOut: "Log ud",
+  deleteAccount: "Slet konto",
+  version: (version: string) => `Version ${version}`,
+  cancel: "Annuller",
+  logOutTitle: "Log ud af KitCollective?",
+  logOutSentence: "Din samling og dine favoritter bliver gemt.",
+  logOutEverywhere: "Log ud på alle enheder",
+  logOutEverywhereFailed: "Kunne ikke logge ud på alle enheder. Prøv igen.",
+  deleteTitle: "Slet din konto?",
+  deleteFailed: "Kunne ikke slette kontoen. Prøv igen.",
+  /** `jerseyCount` is null when it could not be fetched. */
+  deleteConsequence: (jerseyCount: number | null) => {
+    const jerseys =
+      jerseyCount === null || jerseyCount === 0
+        ? "alle dine trøjer"
+        : jerseyCount === 1
+          ? "din trøje"
+          : `alle ${jerseyCount} trøjer`;
+    return `Din profil og ${jerseys} slettes permanent. Det kan ikke fortrydes.`;
+  },
+  deleteSubscription: (store: string) => `Et abonnement skal du selv opsige i ${store}.`,
+  googlePlay: "Google Play",
+  appStore: "App Store",
+  languageNames: { da: "Dansk", en: "English", sv: "Svenska", no: "Norsk" },
+  appearanceNames: { system: "System", light: "Lys", dark: "Mørk" },
+  notificationList: {
+    pushSection: "Push",
+    pushEnabled: "Slå push til",
+    pushHighPriority: "Høj prioritet",
+    pushHighPriorityHelper: "Bud, beskeder og vigtige hændelser.",
+    pushOther: "Andre notifikationer",
+    pushOtherHelper: "Nyheder og mindre vigtige opdateringer.",
+    mailSection: "E-mail",
+    mailNews: "Nyheder",
+    mailNewsHelper: "Nyheder og tips fra KitCollective.",
+    mailHighPriority: "Høj prioritet",
+    mailHighPriorityHelper: "Vigtige beskeder om din samling.",
+  },
+  privacyScreen: {
+    title: "Privatlivsindstillinger",
+    personalised: "Personligt indhold",
+    personalisedHelper: "Anbefalinger baseret på din samling.",
+    recentlySeen: "Senest set",
+    recentlySeenHelper: "Gem hvad du har kigget på for at forbedre forslag.",
+    favoriteNotifications: "Notifikationer om favoritter",
+    favoriteNotificationsHelper: "Få besked når favorittrøjer ændrer sig.",
+    accountData: "Administrer kontodata",
+  },
+  cookieScreen: {
+    title: "Cookie-indstillinger",
+    necessary: "Nødvendige",
+    alwaysActive: "Altid aktive",
+    analysis: "Analyse",
+    analysisHelper: "Hjælper os med at forbedre appen.",
+    marketing: "Marketing",
+    marketingHelper: "Relevante tilbud og nyheder.",
+    acceptAll: "Acceptér alle",
+    essentialOnly: "Kun nødvendige",
+    confirm: "Bekræft mine valg",
+  },
+  accountData: {
+    title: "Administrer kontodata",
+    loadFailed: "Kunne ikke hente dine kontodata.",
+    intro: "Her er en kopi af dine profiloplysninger og trøje-id’er.",
+    jerseysInCollection: (count: number) => `${count} trøjer i din samling`,
+  },
+  emailChange: {
+    screen: "Skift e-mail",
+    title: "Din nye e-mail",
+    current: (masked: string) => `Nu bruger du ${masked}.`,
+    field: "Ny e-mail",
+    send: "Send kode",
+    sendFailed: "Kunne ikke sende koden",
+    confirmFailed: "Kunne ikke bekræfte koden",
+    // Design-system gap (KIT-510): this copy is not locked. "taken" says nothing about who has an
+    // account, the same as the sign-in door.
+    problems: {
+      invalid: "Skriv en gyldig e-mailadresse.",
+      same: "Det er allerede din e-mail.",
+      taken: "Den e-mail kan ikke bruges. Prøv en anden.",
+      wrong: "Koden passer ikke. Prøv igen, eller få en ny.",
+      expired: "Koden er udløbet. Tryk på Send ny kode for at få en ny.",
+      failed: "Noget gik galt. Prøv igen.",
+    },
+  },
+  blockedList: {
+    emptyTitle: "Du har ikke blokeret nogen",
+    emptyBody: "Du kan blokere en samler fra deres profil. Så dukker de op her.",
+    lift: "Fjern blokering",
+    liftTitle: (handle: string) => `Fjern blokeringen af ${handle}?`,
+    liftSentence: (handle: string) => `${handle} kan igen se din samling og skrive til dig.`,
+    liftFailed: "Kunne ikke fjerne blokeringen. Prøv igen.",
+  },
+};

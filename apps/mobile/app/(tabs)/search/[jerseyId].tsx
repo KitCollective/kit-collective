@@ -10,6 +10,7 @@ import { useAuth } from "@/auth/AuthProvider";
 import { toastConfig } from "@/components/toast-config";
 import { peerThreadHref, writeToPeerLabel } from "@/inbox/thread-view-model";
 import { useKitTheme } from "@/kit-theme";
+import { copy } from "@/locales";
 import { peerJerseyDockState } from "@/search/bid-rules";
 import { consumeBidSent } from "@/search/bid-sent-handoff";
 import { bidSentToastConfig, showBidSentToast } from "@/search/bid-sent-toast";
@@ -20,7 +21,6 @@ import { buildForeignJerseyView } from "@/search/foreign-jersey-view-model";
 import { ModerationSheet } from "@/search/moderation-sheet";
 import { OwnBidRow } from "@/search/own-bid-row";
 import { PageIdentity } from "@/search/page-identity";
-import { SEARCH_COPY } from "@/search/search-copy";
 import { MessageDockRow, SearchDock } from "@/search/search-dock";
 import { SearchScroll } from "@/search/search-section";
 import { SearchFailureBanner, SearchLoading, SearchNotice } from "@/search/search-states";
@@ -108,7 +108,7 @@ export default function ForeignJerseyDetailScreen() {
         setIsFavorite(true);
       }
     } catch {
-      Alert.alert("Favorit", "Favoritten kunne ikke opdateres.");
+      Alert.alert(copy.search.jersey.favoriteAlertTitle, copy.search.jersey.favoriteFailed);
     } finally {
       setFavoriteBusy(false);
     }
@@ -134,20 +134,20 @@ export default function ForeignJerseyDetailScreen() {
   if (!peerJersey || !view) {
     return (
       <Screen testID={loading ? "foreign-jersey-loading" : "foreign-jersey-not-found"}>
-        <DrillHeader title="" backLabel={SEARCH_COPY.back} onBack={() => router.back()} />
+        <DrillHeader title="" backLabel={copy.search.back} onBack={() => router.back()} />
         {loading ? (
           <SearchLoading />
         ) : failure ? (
           <SearchFailureBanner
             failure={failure}
-            title="Trøjen kunne ikke hentes"
+            title={copy.search.jersey.failedTitle}
             onRetry={() => {
               setLoading(true);
               void loadPeerJersey().finally(() => setLoading(false));
             }}
           />
         ) : (
-          <SearchNotice title="Ikke fundet" body="Trøjen findes ikke" />
+          <SearchNotice title={copy.search.notFoundTitle} body={copy.search.jersey.notFoundBody} />
         )}
       </Screen>
     );
@@ -160,7 +160,11 @@ export default function ForeignJerseyDetailScreen() {
   const photos = peerJersey.photos.map((photo, index) => ({
     id: photo.id,
     source: { uri: resolvePhotoUrl(photo.photoUrl, "lightbox"), headers },
-    accessibilityLabel: `${view.title}, foto ${index + 1} af ${peerJersey.photos.length}`,
+    accessibilityLabel: copy.search.jersey.photoLabel(
+      view.title,
+      index + 1,
+      peerJersey.photos.length,
+    ),
   }));
 
   return (
@@ -204,7 +208,7 @@ export default function ForeignJerseyDetailScreen() {
             onMessage={openThreadWithOwner}
           >
             <Button
-              label="Send bud"
+              label={copy.search.bid.send}
               testID="send-bid-open"
               onPress={() => router.push(`/(tabs)/search/send-bid/${jerseyId}`)}
             />

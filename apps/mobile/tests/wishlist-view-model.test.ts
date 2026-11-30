@@ -1,10 +1,9 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import type { WishlistEntry } from "@kit/api-contract";
 import { describe, expect, it } from "vitest";
-import {
-  buildWishlistViewModel,
-  WISH_MORE,
-  wishDeleteConfirm,
-} from "../src/wishlist/wishlist-view-model";
+import { copy } from "../src/locales";
+import { buildWishlistViewModel, wishDeleteConfirm } from "../src/wishlist/wishlist-view-model";
 
 const UUID = "550e8400-e29b-41d4-a716-446655440000";
 const UUID_B = "550e8400-e29b-41d4-a716-446655440001";
@@ -182,7 +181,10 @@ describe("buildWishlistViewModel", () => {
 
   it("gives each wish More, which holds Rediger and Slet", () => {
     expect(build([clubWish]).rowAction).toBe("more");
-    expect(WISH_MORE).toEqual({ name: "Mere", editLabel: "Rediger", deleteLabel: "Slet" });
+    expect(copy.wishlist.more).toEqual({ name: "Mere", editLabel: "Rediger", deleteLabel: "Slet" });
+    const sheet = readFileSync(join(__dirname, "../src/wishlist/wish-more-sheet.tsx"), "utf8");
+    expect(sheet).toContain("title={copy.wishlist.more.editLabel}");
+    expect(sheet).toContain("title={copy.wishlist.more.deleteLabel}");
   });
 
   it("asks before a wish is deleted and says which one", () => {

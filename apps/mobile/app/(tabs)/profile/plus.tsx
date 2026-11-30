@@ -4,12 +4,11 @@ import { Linking } from "react-native";
 import Toast from "react-native-toast-message";
 import { fetchWishlistEntries } from "@/api/wishlist";
 import { useAuth } from "@/auth/AuthProvider";
+import { copy } from "@/locales";
 import { restorePaywallPurchases } from "@/premium/paywall-offer";
 import { DockedBody } from "@/profile/bottom-dock";
 import { plusPage } from "@/profile/plus-page";
-import { PROFILE_COPY } from "@/profile/profile-copy";
 import { ProfileScroll } from "@/profile/profile-scroll";
-import { PLUS_COPY } from "@/profile/settings-copy";
 import { useLoaded } from "@/profile/use-loaded";
 import { Button, DrillHeader, Inset, ListRow, Screen, Stack, Text } from "@/ui";
 
@@ -40,7 +39,7 @@ export default function PlusScreen() {
       await restorePaywallPurchases(token);
       await refreshUser();
     } catch {
-      Toast.show({ type: "kitError", position: "bottom", text1: PLUS_COPY.restoreFailed });
+      Toast.show({ type: "kitError", position: "bottom", text1: copy.premium.page.restoreFailed });
     } finally {
       setRestoring(false);
     }
@@ -49,8 +48,8 @@ export default function PlusScreen() {
   return (
     <Screen testID="profile-plus-screen">
       <DrillHeader
-        title={PLUS_COPY.screen}
-        backLabel={PROFILE_COPY.back}
+        title={copy.premium.name}
+        backLabel={copy.profile.back}
         onBack={() => router.back()}
       />
       <DockedBody
@@ -68,7 +67,7 @@ export default function PlusScreen() {
             {accessToken ? (
               <Button
                 variant="text"
-                label={PLUS_COPY.restore}
+                label={copy.premium.page.restore}
                 onPress={() => void restore(accessToken)}
                 loading={restoring}
                 testID="plus-restore"
@@ -90,8 +89,12 @@ export default function PlusScreen() {
               ) : null}
             </Stack>
           </Inset>
-          <ListRow variant="status" title={PLUS_COPY.wishes} status={page.wishes} />
-          <ListRow variant="status" title={PLUS_COPY.recognition} status={page.recognition} />
+          <ListRow variant="status" title={copy.premium.page.wishes} status={page.wishes} />
+          <ListRow
+            variant="status"
+            title={copy.premium.page.recognition}
+            status={page.recognition}
+          />
         </ProfileScroll>
       </DockedBody>
     </Screen>

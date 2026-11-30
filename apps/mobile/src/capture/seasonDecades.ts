@@ -1,3 +1,5 @@
+import { copy } from "@/locales";
+
 type Season = { id: string; label: string };
 
 export type SeasonDecade<T extends Season> = {
@@ -25,7 +27,7 @@ export function groupSeasonsByDecade<T extends Season>(seasons: readonly T[]): S
     .sort(([a], [b]) => b - a)
     .map(([decade, entries]) => ({
       key: String(decade),
-      label: decade === 0 ? "Andre" : `${decade}'erne`,
+      label: decade === 0 ? copy.catalog.season.otherDecade : copy.catalog.season.decade(decade),
       seasons: [...entries].sort((a, b) => b.label.localeCompare(a.label)),
     }));
 }

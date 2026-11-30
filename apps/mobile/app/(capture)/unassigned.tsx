@@ -15,7 +15,6 @@ import {
   bindUnboundPhotosToDraft,
   createDraftFromUnbound,
   discardUnboundPhotos,
-  JERSEY_PHOTO_CAP_HELPER_DA,
 } from "@/capture/captureSession";
 import {
   deleteConfirmCopy,
@@ -36,6 +35,7 @@ import {
 import { CaptureOverviewRow } from "@/components/capture-overview-row";
 import { Sheet } from "@/components/catalog-ui";
 import { BUTTON_DOCK_FADE_SCROLL_PADDING, Button, ButtonDock } from "@/components/ui";
+import { copy } from "@/locales";
 import { stickySize } from "@/prefs/stickySizeStore";
 import { useTypography } from "@/theme/brand-fonts";
 import { radius, space } from "@/theme/tokens";
@@ -162,7 +162,9 @@ export default function UnassignedPhotosScreen() {
                 key={uri}
                 accessibilityRole="button"
                 accessibilityLabel={
-                  badge ? `Foto ${index + 1}, valgt som nummer ${badge}` : `Foto ${index + 1}`
+                  badge
+                    ? copy.capture.unassigned.photoSelectedLabel(index + 1, badge)
+                    : copy.capture.unassigned.photoLabel(index + 1)
                 }
                 accessibilityState={{ selected: badge !== null }}
                 testID={`unassigned-photo-${index}`}
@@ -199,8 +201,8 @@ export default function UnassignedPhotosScreen() {
       </ScrollView>
 
       <CaptureOverviewHeader
-        title="Fotos uden trøje"
-        caption="Vælg dem, der hører sammen"
+        title={copy.capture.unassigned.title}
+        caption={copy.capture.unassigned.caption}
         leading="back"
         testIDPrefix="unassigned"
         onClose={() => leave("overview")}
@@ -213,7 +215,7 @@ export default function UnassignedPhotosScreen() {
             testID="unassigned-cap-helper"
             style={[typography.caption, { color: theme.contentMuted }]}
           >
-            {JERSEY_PHOTO_CAP_HELPER_DA}
+            {copy.capture.photos.capHelper}
           </Text>
         ) : null}
         <Button
@@ -243,7 +245,11 @@ export default function UnassignedPhotosScreen() {
         />
       </ButtonDock>
 
-      <Sheet visible={pickerOpen} title="Læg til en trøje" onDismiss={() => setPickerOpen(false)}>
+      <Sheet
+        visible={pickerOpen}
+        title={copy.capture.unassigned.addToJersey}
+        onDismiss={() => setPickerOpen(false)}
+      >
         <Text style={[typography.caption, { color: theme.contentSecondary }]}>
           {selectedCaption(selection.length)}
         </Text>
@@ -262,7 +268,7 @@ export default function UnassignedPhotosScreen() {
           ))}
         </ScrollView>
         <Button
-          label="Annuller"
+          label={copy.capture.common.cancel}
           variant="tertiary"
           width="fill"
           onPress={() => setPickerOpen(false)}

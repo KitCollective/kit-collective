@@ -10,6 +10,7 @@ import { getSaveBlockMessage } from "@/capture/saveBlockMessage";
 import { saveConfirmJersey } from "@/capture/saveConfirmJersey";
 import { showSaveFailureToast } from "@/capture/saveFailureToast";
 import { usePersistedCaptureSession } from "@/capture/usePersistedCaptureSession";
+import { copy } from "@/locales";
 
 export function useConfirmSave(options: {
   sessionId: string | undefined;
@@ -154,7 +155,7 @@ export function useConfirmSave(options: {
   const moreToSave = state?.overview
     ? unsavedDraftCount(state) > 1
     : isBulk && state !== null && state.drafts.length > 1;
-  const saveLabel = moreToSave ? "Gem og næste" : "Gem";
+  const saveLabel = moreToSave ? copy.capture.confirm.saveAndNext : copy.capture.confirm.save;
 
   return {
     state,

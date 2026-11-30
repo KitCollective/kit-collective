@@ -1,5 +1,6 @@
-import { AUTH_THROTTLE_BANNER_MESSAGE, IdentityAuthError } from "@/auth/identity-auth-error";
+import { IdentityAuthError } from "@/auth/identity-auth-error";
 import { codeFailureFromError, isCompleteCode, sanitizeCode } from "@/first-session/code-entry";
+import { copy } from "@/locales";
 
 export type EmailChangeStep = "address" | "sending" | "code" | "verifying" | "done";
 
@@ -27,17 +28,11 @@ export const startEmailChange: EmailChangeState = {
   problem: null,
 };
 
-// Design-system gap (KIT-510): the e-mail change copy is not locked. "taken" says nothing about
-// who has an account, the same as the sign-in door.
-export const EMAIL_CHANGE_PROBLEM_MESSAGE: Record<EmailChangeProblem, string> = {
-  invalid: "Skriv en gyldig e-mailadresse.",
-  same: "Det er allerede din e-mail.",
-  taken: "Den e-mail kan ikke bruges. Prøv en anden.",
-  wrong: "Koden passer ikke. Prøv igen, eller få en ny.",
-  expired: "Koden er udløbet. Tryk på Send ny kode for at få en ny.",
-  throttled: AUTH_THROTTLE_BANNER_MESSAGE,
-  failed: "Noget gik galt. Prøv igen.",
-};
+export function emailChangeProblemMessage(problem: EmailChangeProblem): string {
+  return problem === "throttled"
+    ? copy.auth.throttleBanner
+    : copy.settings.emailChange.problems[problem];
+}
 
 const LOOKS_LIKE_EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 

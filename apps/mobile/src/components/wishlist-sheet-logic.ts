@@ -1,6 +1,7 @@
 import { type CatalogPickerItem, catalogSideId, type WishlistEntry } from "@kit/api-contract";
 import type { JerseySize, KitType } from "@kit/domain";
 import { JERSEY_SIZE_LABELS_DA, JERSEY_SIZES, KIT_TYPE_LABELS_DA, KIT_TYPES } from "@kit/domain";
+import { copy } from "@/locales";
 
 export type WishlistSheetMode = "list" | "create" | "edit";
 
@@ -20,17 +21,9 @@ const EMPTY_CRITERIA: WishlistCriteria = {
   size: null,
 };
 
-const SHEET_TITLES: Record<WishlistSheetMode, string> = {
-  list: "Ønsker",
-  create: "Nyt ønske",
-  edit: "Rediger ønske",
-};
-
 export function resolveWishlistSheetTitle(mode: WishlistSheetMode): string {
-  return SHEET_TITLES[mode];
+  return copy.wishlist.sheetTitles[mode];
 }
-
-export const WISH_FORM_SAVE_LABEL = "Gem ønske";
 
 /** The wish form's own stack screen: no `entryId` makes a new wish, one edits that wish. */
 export function wishFormHref(entryId?: string) {
@@ -51,15 +44,15 @@ export function buildWishFormPickerRows(
   const sideLabel = criteria.club?.label ?? criteria.nationalTeam?.label ?? null;
   return {
     side: {
-      label: "Klub eller landshold",
-      value: sideLabel ?? "Vælg",
+      label: copy.wishlist.form.side,
+      value: sideLabel ?? copy.wishlist.form.choose,
       unset: sideLabel === null,
       disabled: false,
     },
     // Seasons are listed per club or national team, so there is nothing to pick without one.
     season: {
-      label: "Sæson",
-      value: criteria.season?.label ?? "Alle sæsoner",
+      label: copy.wishlist.form.season,
+      value: criteria.season?.label ?? copy.wishlist.form.openSeason,
       unset: criteria.season === null,
       disabled: wishlistSideId(criteria) === null,
     },
@@ -80,7 +73,7 @@ function buildChipOptions<T extends string>(
 ): WishChipOption<T>[] {
   return [null, ...values].map((value) => ({
     value,
-    label: value === null ? "Alle" : labels[value],
+    label: value === null ? copy.wishlist.form.any : labels[value],
     selected: value === selected,
   }));
 }
@@ -204,9 +197,9 @@ export function manageRowAccessibilityLabel(name: string, meta: string): string 
 }
 
 export function resolveWishlistEmptyTitle(): string {
-  return "Ingen ønsker endnu";
+  return copy.wishlist.emptyTitle;
 }
 
 export function resolveWishlistEmptyActionLabel(): string {
-  return "Nyt ønske";
+  return copy.wishlist.emptyAction;
 }

@@ -7,6 +7,7 @@ import {
   type Offer,
   offerSchema,
 } from "@kit/api-contract";
+import { copy } from "@/locales";
 import { getApiBaseUrl } from "./config";
 
 async function requestJson(path: string, init: RequestInit = {}): Promise<Response> {
@@ -29,7 +30,7 @@ export async function fetchBillingOffer(accessToken: string): Promise<Offer> {
   });
 
   if (!response.ok) {
-    throw new Error("Kunne ikke hente tilbuddet");
+    throw new Error(copy.api.billing.offer);
   }
 
   return offerSchema.parse(await response.json());
@@ -44,11 +45,11 @@ export async function startNestTrial(accessToken: string): Promise<Entitlement> 
   });
 
   if (response.status === 409) {
-    throw new Error("Trial allerede brugt");
+    throw new Error(copy.api.billing.trialUsed);
   }
 
   if (!response.ok) {
-    throw new Error("Kunne ikke starte prøveperiode");
+    throw new Error(copy.api.billing.trial);
   }
 
   return billingStartTrialResponseSchema.parse(await response.json());
@@ -67,11 +68,11 @@ export async function verifyIapPurchase(
   });
 
   if (response.status === 422) {
-    throw new Error("Ugyldigt køb");
+    throw new Error(copy.api.billing.invalidPurchase);
   }
 
   if (!response.ok) {
-    throw new Error("Kunne ikke bekræfte køb");
+    throw new Error(copy.api.billing.verify);
   }
 
   return billingIapResponseSchema.parse(await response.json());
@@ -90,11 +91,11 @@ export async function restoreIapPurchases(
   });
 
   if (response.status === 422) {
-    throw new Error("Ugyldigt køb");
+    throw new Error(copy.api.billing.invalidPurchase);
   }
 
   if (!response.ok) {
-    throw new Error("Kunne ikke gendanne køb");
+    throw new Error(copy.api.billing.restore);
   }
 
   return billingIapResponseSchema.parse(await response.json());

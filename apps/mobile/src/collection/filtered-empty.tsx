@@ -2,6 +2,7 @@ import { View } from "react-native";
 import Svg, { Path } from "react-native-svg";
 import { filteredEmptyStyle } from "@/collection/filtered-empty-style";
 import { useKitTheme } from "@/kit-theme";
+import { copy } from "@/locales";
 import { Button, Text } from "@/ui";
 
 type FilteredEmptyProps = {
@@ -46,7 +47,7 @@ export function FilteredEmpty({ title, onClear }: FilteredEmptyProps) {
         </Text>
         <Button
           variant="secondary"
-          label="Vis alle trøjer"
+          label={copy.collection.noResult.showAll}
           testID="collection-show-all"
           onPress={onClear}
         />

@@ -3,6 +3,7 @@ import type { ComponentProps, ReactNode } from "react";
 import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { Avatar } from "@/components/avatar";
 import { IconButton } from "@/components/ui";
+import { copy } from "@/locales";
 import { useTypography } from "@/theme/brand-fonts";
 import { radius, space } from "@/theme/tokens";
 import { useTheme } from "@/theme/use-theme";
@@ -383,7 +384,9 @@ export function AvatarChangeRow({
       ]}
     >
       <Avatar handle={handle} uri={avatarUri} uriHeaders={avatarHeaders} size="md" />
-      <Text style={[typography.body, { color: theme.contentPrimary, flex: 1 }]}>Skift foto</Text>
+      <Text style={[typography.body, { color: theme.contentPrimary, flex: 1 }]}>
+        {copy.profile.changePhoto}
+      </Text>
       <Ionicons
         name="chevron-forward"
         size={18}

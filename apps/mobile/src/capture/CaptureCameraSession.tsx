@@ -8,15 +8,14 @@ import { Image, Linking, Platform, Pressable, ScrollView, Text, View } from "rea
 import { CameraDeniedScreen } from "@/capture/camera-denied-screen";
 import { cameraStyle } from "@/capture/camera-style";
 import { type CameraAccessAction, resolveCameraAccess } from "@/capture/cameraAccess";
-import { JERSEY_PHOTO_CAP_HELPER_DA } from "@/capture/captureSession";
 import { useKitTheme } from "@/kit-theme";
 import { buildTheme } from "@/kit-theme/theme";
+import { copy } from "@/locales";
 import { useKitFontsEnabled } from "@/theme/brand-fonts";
 import { useStableSafeAreaInsets } from "@/theme/use-stable-safe-area-insets";
 import { textStyle } from "@/ui/text-style";
 
 const CAMERA_CAPTURE_QUALITY = 0.8;
-const CAMERA_GUIDE_DA = "Hele trøjen i billedet, helst i dagslys";
 
 type CaptureCameraSessionProps = {
   initialPhotos?: string[];
@@ -149,7 +148,7 @@ export function CaptureCameraSession({
       <View style={style.header}>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Luk"
+          accessibilityLabel={copy.capture.common.close}
           onPress={onClose}
           style={style.headerSide}
         >
@@ -157,7 +156,7 @@ export function CaptureCameraSession({
         </Pressable>
         <View style={style.headerCount}>
           <Text style={text("headingSm")}>
-            {photoUris.length} af {MAX_USER_JERSEY_PHOTOS}
+            {copy.capture.camera.count(photoUris.length, MAX_USER_JERSEY_PHOTOS)}
           </Text>
         </View>
         <View style={style.headerSide} />
@@ -169,7 +168,7 @@ export function CaptureCameraSession({
 
       <View style={style.controls}>
         <Text style={text("label")}>
-          {atPhotoCap ? JERSEY_PHOTO_CAP_HELPER_DA : CAMERA_GUIDE_DA}
+          {atPhotoCap ? copy.capture.photos.capHelper : copy.capture.camera.guide}
         </Text>
 
         <View style={style.shutterRow}>
@@ -188,8 +187,8 @@ export function CaptureCameraSession({
           </View>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Tag billede"
-            accessibilityHint="Tager et foto til denne trøje"
+            accessibilityLabel={copy.capture.camera.shutter}
+            accessibilityHint={copy.capture.camera.shutterHint}
             accessibilityState={{ disabled: atPhotoCap }}
             disabled={atPhotoCap}
             onPress={() => void takeShot()}
@@ -203,7 +202,7 @@ export function CaptureCameraSession({
           <View style={style.sideEnd}>
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Fortsæt"
+              accessibilityLabel={copy.capture.camera.proceed}
               accessibilityState={{ disabled: proceedDisabled }}
               disabled={photoUris.length === 0}
               onPress={() => onComplete(photoUris)}
@@ -216,7 +215,7 @@ export function CaptureCameraSession({
                   fontsEnabled,
                 })}
               >
-                Fortsæt
+                {copy.capture.camera.proceed}
               </Text>
             </Pressable>
           </View>
@@ -224,11 +223,11 @@ export function CaptureCameraSession({
 
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Vælg fra galleri"
+          accessibilityLabel={copy.capture.camera.gallery}
           onPress={() => onGalleryEscape(photoUris)}
           style={style.gallery}
         >
-          <Text style={text("headingSm")}>Vælg fra galleri</Text>
+          <Text style={text("headingSm")}>{copy.capture.camera.gallery}</Text>
         </Pressable>
       </View>
     </View>

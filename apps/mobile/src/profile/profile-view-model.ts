@@ -1,5 +1,5 @@
 import type { CollectionJersey, Entitlement } from "@kit/api-contract";
-import { PROFILE_COPY } from "./profile-copy";
+import { copy } from "@/locales";
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 
@@ -13,23 +13,23 @@ export type ProfileHomeRow = {
 /** The KitCollective+ row's value, worked out from the Entitlement. */
 export function plusStatusText(entitlement: Entitlement | null, now: Date): string {
   if (!entitlement) {
-    return "Ikke aktiv";
+    return copy.premium.status.inactive;
   }
 
   if (entitlement.live) {
     if (entitlement.source !== "trial") {
-      return "Aktiv";
+      return copy.premium.status.active;
     }
     const msLeft = entitlement.expires
       ? new Date(entitlement.expires).getTime() - now.getTime()
       : 0;
     const days = Math.max(0, Math.ceil(msLeft / MS_PER_DAY));
-    return `Prøve · ${days} ${days === 1 ? "dag" : "dage"} tilbage`;
+    return copy.premium.status.trialDaysLeft(days);
   }
 
   const hadPlus =
     entitlement.trialUsed || entitlement.source !== null || entitlement.expires !== null;
-  return hadPlus ? "Udløbet" : "Ikke aktiv";
+  return hadPlus ? copy.premium.status.lapsed : copy.premium.status.inactive;
 }
 
 type IdentityCaptionInput = {
@@ -47,7 +47,7 @@ export function identityCaption({
   jerseyCount,
 }: IdentityCaptionInput): string {
   const location = showCity && city ? city : countryLabel;
-  const count = jerseyCount === 1 ? "1 trøje" : `${jerseyCount} trøjer`;
+  const count = copy.profile.jerseyCount(jerseyCount);
   return [location, count].filter(Boolean).join(" · ");
 }
 
@@ -64,8 +64,8 @@ export function profileHomeRows({
   now,
 }: ProfileHomeRowsInput): ProfileHomeRow[] {
   return [
-    homeRow("favorites", "Favoritter", String(favoriteCount)),
-    homeRow("plus", "KitCollective+", plusStatusText(entitlement, now)),
+    homeRow("favorites", copy.profile.favorites, String(favoriteCount)),
+    homeRow("plus", copy.premium.name, plusStatusText(entitlement, now)),
   ];
 }
 
@@ -91,8 +91,8 @@ export function editProfileRows(profile: {
 }): { handle: string; about: string; city: string } {
   return {
     handle: profile.handle,
-    about: profile.aboutMe?.trim() || PROFILE_COPY.add,
-    city: profile.city || profile.countryLabel || PROFILE_COPY.add,
+    about: profile.aboutMe?.trim() || copy.profile.add,
+    city: profile.city || profile.countryLabel || copy.profile.add,
   };
 }
 

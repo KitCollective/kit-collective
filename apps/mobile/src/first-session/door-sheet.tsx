@@ -1,12 +1,13 @@
 import Toast from "react-native-toast-message";
 import { toastConfig } from "@/components/toast-config";
-import { DOOR_CLOSE_LABEL, DOOR_TITLE, type DoorSocialProvider } from "@/first-session/door-copy";
+import type { DoorSocialProvider } from "@/first-session/door-email";
 import { DoorFace } from "@/first-session/door-faces";
 import { useKitTheme } from "@/kit-theme";
+import { copy } from "@/locales";
 import { useStableSafeAreaInsets } from "@/theme/use-stable-safe-area-insets";
 import { Sheet } from "@/ui";
 
-export type { DoorSocialProvider } from "@/first-session/door-copy";
+export type { DoorSocialProvider } from "@/first-session/door-email";
 
 type DoorSheetProps = {
   visible: boolean;
@@ -31,11 +32,11 @@ export function DoorSheet({ visible, onClose, onModalHide, ...face }: DoorSheetP
     <Sheet
       visible={visible}
       variant="form"
-      title={DOOR_TITLE}
+      title={copy.firstSession.door.title}
       onDismiss={onClose}
       onModalHide={onModalHide}
-      dismissLabel={DOOR_CLOSE_LABEL}
-      close={{ label: DOOR_CLOSE_LABEL, testID: "door-close" }}
+      dismissLabel={copy.firstSession.door.close}
+      close={{ label: copy.firstSession.door.close, testID: "door-close" }}
       avoidKeyboard
       // The Sheet is a native Modal the root <Toast> cannot cover. A host here lets the
       // library's ref-priority stack route the failed-sign-in toast to this surface.

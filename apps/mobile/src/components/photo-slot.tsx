@@ -2,6 +2,7 @@ import type { PhotoRole } from "@kit/domain";
 import { PHOTO_ROLE_LABELS_DA } from "@kit/domain";
 import { Image, Pressable, StyleSheet, Text, View } from "react-native";
 import { ConfirmScanLine } from "@/components/confirm-scan-line";
+import { copy } from "@/locales";
 import { useTypography } from "@/theme/brand-fonts";
 import { radius, space } from "@/theme/tokens";
 import { useTheme } from "@/theme/use-theme";
@@ -51,7 +52,7 @@ export function PhotoSlot({
   const typography = useTypography();
   const isAdd = variant === "add";
   const roleLabel = isAdd
-    ? "Tilføj foto"
+    ? copy.capture.photoSlot.add
     : role === "other"
       ? caption?.trim() || PHOTO_ROLE_LABELS_DA.other
       : PHOTO_ROLE_LABELS_DA[role];
@@ -78,14 +79,16 @@ export function PhotoSlot({
         accessibilityRole="button"
         accessibilityLabel={
           isAdd
-            ? "Tilføj foto, tom"
+            ? copy.capture.photoSlot.addEmptyLabel
             : isEmpty
-              ? `${roleLabel}, tom`
+              ? copy.capture.photoSlot.emptyLabel(roleLabel)
               : selected
-                ? `${roleLabel}, valgt`
+                ? copy.capture.photoSlot.selectedLabel(roleLabel)
                 : roleLabel
         }
-        accessibilityHint={isEmpty || isAdd ? "Tilføj foto" : "Erstat foto"}
+        accessibilityHint={
+          isEmpty || isAdd ? copy.capture.photoSlot.add : copy.capture.photoSlot.replaceHint
+        }
         onPress={onPress}
         style={({ pressed }) => [styles.slot, { width: slotWidth }, pressed && styles.slotPressed]}
       >
@@ -113,7 +116,7 @@ export function PhotoSlot({
                   { color: isOverlay ? theme.contentInverse : theme.contentMuted },
                 ]}
               >
-                {isAdd ? "+" : "Tom"}
+                {isAdd ? "+" : copy.capture.photoSlot.empty}
               </Text>
             )}
           </View>

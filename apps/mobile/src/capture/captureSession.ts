@@ -51,8 +51,6 @@ export function canAddPhotoToDraft(draft: CaptureJerseyDraft): boolean {
   return draft.photos.length < MAX_USER_JERSEY_PHOTOS;
 }
 
-export const JERSEY_PHOTO_CAP_HELPER_DA = "Du kan højst have 10 fotos på én trøje.";
-
 export function canSave(draft: CaptureJerseyDraft): boolean {
   if (draft.photos.length === 0) {
     return false;

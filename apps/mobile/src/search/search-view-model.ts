@@ -5,6 +5,7 @@ import type {
   CollectionJersey,
 } from "@kit/api-contract";
 import { KIT_TYPE_LABELS_DA } from "@kit/domain";
+import { copy } from "@/locales";
 
 /**
  * Pure Søg view-model (docs/design-system.md → Søg home and typeahead, and Revision
@@ -195,7 +196,7 @@ export function buildSearchHome(
   if (teams.length > 0) {
     shelves.push({
       kind: "teams",
-      title: mine.length > 0 ? "Dine hold" : "Klubber og landshold",
+      title: mine.length > 0 ? copy.search.teams.mine : copy.search.teams.popular,
       teams,
     });
   }
@@ -214,7 +215,7 @@ export function buildSearchHome(
       rows: collectors.map((collector) => ({
         handle: collector.handle,
         avatarUrl: collector.avatarUrl,
-        caption: `${collector.jerseyCount} trøjer · ${collector.openForBidCount} åbne for bud`,
+        caption: copy.search.collectorCounts(collector.jerseyCount, collector.openForBidCount),
         href: peerProfileHref(collector.handle),
       })),
     });
@@ -255,7 +256,7 @@ function hitInitials(name: string): string {
 }
 
 export function jerseyCountLabel(count: number): string {
-  return count === 1 ? "1 trøje" : `${count} trøjer`;
+  return copy.search.jerseyCount(count);
 }
 
 type RankedHit = SearchHit & { rank: number; jerseyCount: number };
@@ -286,7 +287,7 @@ export function buildSearchTypeahead(typeahead: CollectionDiscoverTypeahead): Se
         {
           key: `club-${club.clubId}`,
           name: club.clubLabel,
-          kind: "Klub",
+          kind: copy.search.hitKinds.club,
           jerseyCount: club.jerseyCount,
           leading: { kind: "initials", label: hitInitials(club.clubLabel) },
           href: clubDrillHref(club.clubId, club.clubLabel),
@@ -299,7 +300,7 @@ export function buildSearchTypeahead(typeahead: CollectionDiscoverTypeahead): Se
         {
           key: `national-team-${team.nationalTeamId}`,
           name: team.nationalTeamLabel,
-          kind: "Landshold",
+          kind: copy.search.hitKinds.nationalTeam,
           jerseyCount: team.jerseyCount,
           leading: { kind: "initials", label: hitInitials(team.nationalTeamLabel) },
           href: nationalTeamDrillHref(team.nationalTeamId, team.nationalTeamLabel),
@@ -312,7 +313,7 @@ export function buildSearchTypeahead(typeahead: CollectionDiscoverTypeahead): Se
         {
           key: `player-${player.playerId}`,
           name: player.playerLabel,
-          kind: "Spiller",
+          kind: copy.search.hitKinds.player,
           jerseyCount: player.jerseyCount,
           leading:
             player.number === null
@@ -328,7 +329,7 @@ export function buildSearchTypeahead(typeahead: CollectionDiscoverTypeahead): Se
         {
           key: `kit-${kit.kitId}`,
           name: kit.label,
-          kind: "Kit",
+          kind: copy.search.hitKinds.kit,
           jerseyCount: kit.jerseyCount,
           leading: kit.photo
             ? { kind: "thumb", photo: kit.photo }
@@ -343,7 +344,7 @@ export function buildSearchTypeahead(typeahead: CollectionDiscoverTypeahead): Se
         {
           key: `collector-${collector.handle}`,
           name: collector.handle,
-          kind: "Samler",
+          kind: copy.search.hitKinds.collector,
           jerseyCount: collector.jerseyCount,
           leading: { kind: "avatar", handle: collector.handle, avatarUrl: collector.avatarUrl },
           href: peerProfileHref(collector.handle),

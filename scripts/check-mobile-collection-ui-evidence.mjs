@@ -8,6 +8,7 @@ import { existsSync, readFileSync } from "node:fs";
 const genvejeSheetPath = "apps/mobile/src/components/genveje-sheet.tsx";
 const genvejeLogicPath = "apps/mobile/src/components/genveje-sheet-logic.ts";
 const genvejeTestPath = "apps/mobile/tests/genveje-sheet.test.ts";
+const shortcutsLocalePath = "apps/mobile/src/locales/da/shortcuts.ts";
 
 const REQUIRED_LOGIC_EXPORTS = [
   "resolveGenvejeSheetTitle",
@@ -55,8 +56,15 @@ export function checkMobileCollectionUiEvidence(overrides = {}) {
     violations.push(`${genvejeSheetPath}: must import shared logic from genveje-sheet-logic`);
   }
 
-  if (!sheetSource.includes('accessibilityLabel="Flyt"')) {
+  if (!sheetSource.includes("accessibilityLabel={copy.shortcuts.drag}")) {
     violations.push(`${genvejeSheetPath}: manage drag-handle must be named Flyt`);
+  }
+
+  const localeSource =
+    overrides.localeSource ??
+    (existsSync(shortcutsLocalePath) ? readFileSync(shortcutsLocalePath, "utf8") : "");
+  if (!/\bdrag: "Flyt",/.test(localeSource)) {
+    violations.push(`${shortcutsLocalePath}: copy.shortcuts.drag must be Flyt`);
   }
 
   if (logicExists) {

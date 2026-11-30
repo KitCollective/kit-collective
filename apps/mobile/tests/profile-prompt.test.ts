@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { copy } from "../src/locales";
 import {
   dismissProfilePrompt,
   nextProfilePromptState,
@@ -124,12 +125,18 @@ describe("profile prompt", () => {
 describe("Samling profile prompt and first arrival chrome", () => {
   const collection = readFileSync(join(__dirname, "../app/(tabs)/collection/index.tsx"), "utf8");
   const prompt = readFileSync(join(__dirname, "../src/profile-prompt/profile-prompt.tsx"), "utf8");
-  const copy = readFileSync(join(__dirname, "../src/profile-prompt/copy.ts"), "utf8");
 
   it("the prompt is dismissible and offers the profile editor", () => {
     expect(prompt).toContain('testID="profile-prompt"');
     expect(prompt).toContain('testID="profile-prompt-dismiss"');
-    expect(copy).toContain("Ikke nu");
+    expect(copy.profilePrompt).toEqual({
+      message: "Din første trøje er gemt. Vil du udfylde din profil?",
+      open: "Udfyld profil",
+      dismiss: "Ikke nu",
+    });
+    for (const key of ["message", "open", "dismiss"]) {
+      expect(prompt).toContain(`copy.profilePrompt.${key}`);
+    }
     expect(collection).toContain("ProfilePrompt");
     expect(collection).toContain("/(tabs)/profile/edit");
     expect(collection).toContain("shouldShowProfilePrompt");
@@ -139,16 +146,12 @@ describe("Samling profile prompt and first arrival chrome", () => {
   });
 
   it("first arrival shows one Tilføj din første trøje slot and the example-not-saved note", () => {
-    const arrivalCopy = readFileSync(
-      join(__dirname, "../src/first-session/first-arrival-copy.ts"),
-      "utf8",
-    );
-
-    expect(arrivalCopy).toContain('FIRST_ARRIVAL_SLOT_LABEL = "Tilføj din første trøje"');
-    expect(arrivalCopy).toContain("Eksemplet blev ikke gemt.");
+    expect(copy.firstSession.firstArrival.slot).toBe("Tilføj din første trøje");
+    expect(copy.firstSession.firstArrival.note).toBe("Eksemplet blev ikke gemt.");
+    expect(collection).toContain("copy.firstSession.firstArrival.slot");
     expect(collection).toContain("firstSessionArrival");
     expect(collection).toContain('testID="collection-first-slot"');
-    expect(collection).toContain("FIRST_ARRIVAL_NOTE");
+    expect(collection).toContain("copy.firstSession.firstArrival.note");
   });
 
   it("the profile editor route under Profil still exists", () => {

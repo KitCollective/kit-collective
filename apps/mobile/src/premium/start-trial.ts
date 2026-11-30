@@ -1,6 +1,4 @@
-/** The lock lists failed states as a gap; this line is provisional. */
-export const TRIAL_START_FAILED_MESSAGE = "Prøven kunne ikke starte. Prøv igen.";
-
+import { copy } from "@/locales";
 export type TrialStartResult<Profile> =
   | { status: "started"; profile: Profile }
   | { status: "failed"; message: string };
@@ -14,6 +12,6 @@ export async function startTrialFromPaywall<Profile>(deps: {
     await deps.startTrial();
     return { status: "started", profile: await deps.refreshProfile() };
   } catch {
-    return { status: "failed", message: TRIAL_START_FAILED_MESSAGE };
+    return { status: "failed", message: copy.premium.errors.trialStartFailed };
   }
 }

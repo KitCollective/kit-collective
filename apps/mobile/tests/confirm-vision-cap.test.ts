@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { copy } from "../src/locales";
 
 const visionApiPath = join(__dirname, "../src/api/vision.ts");
 const confirmVisionPath = join(__dirname, "../src/capture/use-confirm-vision.ts");
@@ -30,7 +31,9 @@ describe("Confirm identity 402 maps to startTrial-or-paywall", () => {
   });
 
   it("keeps collector-facing Vision errors in Danish", () => {
-    expect(visionApi).toContain("Kunne ikke starte Vision");
-    expect(visionApi).toContain("Kunne ikke hente Vision-forslag");
+    expect(visionApi).toContain("copy.api.vision.start");
+    expect(visionApi).toContain("copy.api.vision.suggestions");
+    expect(copy.api.vision.start).toBe("Kunne ikke starte Vision");
+    expect(copy.api.vision.suggestions).toBe("Kunne ikke hente Vision-forslag");
   });
 });

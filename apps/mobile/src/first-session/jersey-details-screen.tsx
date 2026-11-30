@@ -37,7 +37,6 @@ import {
   changeDraftPhotoRole,
   discardUnboundPhoto,
   getDraft,
-  JERSEY_PHOTO_CAP_HELPER_DA,
   photoUriForRole,
   removeDraft,
   removeDraftPhoto,
@@ -80,13 +79,8 @@ import { PhotoLightbox } from "@/components/photo-lightbox";
 import { PhotoSlot } from "@/components/photo-slot";
 import { Button, ButtonDock } from "@/components/ui";
 import { shouldGateFirstSessionSave } from "@/first-session/first-session-entitlement";
-import {
-  JERSEY_DETAILS_PRIMARY_SAVE,
-  JERSEY_DETAILS_SAVE_AND_NEXT,
-  JERSEY_DETAILS_TITLE,
-} from "@/first-session/jersey-details-copy";
-import { CONDITION_HINT, CONDITION_TITLE } from "@/jersey-detail/condition-copy";
 import { JerseyConditionScale } from "@/jersey-detail/jersey-condition-scale";
+import { copy } from "@/locales";
 import { markJerseySaved } from "@/session/addSession";
 import { useTypography } from "@/theme/brand-fonts";
 import { motion, radius, space } from "@/theme/tokens";
@@ -526,7 +520,7 @@ export function JerseyDetailsScreen({
     }
 
     if (!replaceUri && !canAddPhotoToDraft(draft)) {
-      setPhotoCapMessage(JERSEY_PHOTO_CAP_HELPER_DA);
+      setPhotoCapMessage(copy.capture.photos.capHelper);
       return;
     }
 
@@ -650,7 +644,7 @@ export function JerseyDetailsScreen({
     }
 
     if (!canAddPhotoToDraft(draft)) {
-      setPhotoCapMessage(JERSEY_PHOTO_CAP_HELPER_DA);
+      setPhotoCapMessage(copy.capture.photos.capHelper);
       return;
     }
 
@@ -734,7 +728,7 @@ export function JerseyDetailsScreen({
 
   const handleBindUnboundPhoto = (uri: string) => {
     if (draft && !canAddPhotoToDraft(draft)) {
-      setPhotoCapMessage(JERSEY_PHOTO_CAP_HELPER_DA);
+      setPhotoCapMessage(copy.capture.photos.capHelper);
       return;
     }
 
@@ -931,19 +925,24 @@ export function JerseyDetailsScreen({
   const dockHelper = saveBlockMessage ?? getSaveBlockMessage(draft);
   const saveEnabled = canSave(draft);
   const saveLabel =
-    isBulk && state.drafts.length > 1 ? JERSEY_DETAILS_SAVE_AND_NEXT : JERSEY_DETAILS_PRIMARY_SAVE;
+    isBulk && state.drafts.length > 1
+      ? copy.firstSession.jerseyDetails.saveAndNext
+      : copy.firstSession.jerseyDetails.save;
   const activeJerseyIndex =
     state?.drafts.findIndex((entry) => entry.id === state.activeDraftId) ?? -1;
-  const activeTabLabel = activeJerseyIndex >= 0 ? `Trøje ${activeJerseyIndex + 1}` : "Trøje";
+  const activeTabLabel =
+    activeJerseyIndex >= 0
+      ? copy.firstSession.jerseyDetails.jerseyTab(activeJerseyIndex + 1)
+      : copy.firstSession.jerseyDetails.jersey;
 
   return (
     <View style={[styles.container, { backgroundColor: theme.canvas }]}>
       <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
         <Text style={[typography.title, { color: theme.contentPrimary }]}>
-          {JERSEY_DETAILS_TITLE}
+          {copy.firstSession.jerseyDetails.title}
         </Text>
         <Text style={[typography.body, { color: theme.contentMuted }]}>
-          Vælg klub, sæson og detaljer.
+          {copy.firstSession.jerseyDetails.intro}
         </Text>
 
         {isBulk && state ? (
@@ -955,7 +954,9 @@ export function JerseyDetailsScreen({
         ) : null}
 
         <View style={styles.section}>
-          <Text style={[typography.label, { color: theme.contentPrimary }]}>Fotos</Text>
+          <Text style={[typography.label, { color: theme.contentPrimary }]}>
+            {copy.firstSession.jerseyDetails.photos}
+          </Text>
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
@@ -997,11 +998,11 @@ export function JerseyDetailsScreen({
           ) : null}
           {photoList.length === 0 ? (
             <Text style={[typography.caption, { color: theme.contentMuted }]}>
-              Mindst ét foto er påkrævet.
+              {copy.firstSession.jerseyDetails.photoRequired}
             </Text>
           ) : photoList.length < UNIVERSAL_PHOTO_ROLES.length ? (
             <Text style={[typography.caption, { color: theme.contentMuted }]}>
-              Fire universelle fotos anbefales — ekstra Andet-fotos er valgfrie.
+              {copy.firstSession.jerseyDetails.photosRecommended}
             </Text>
           ) : null}
         </View>
@@ -1018,7 +1019,7 @@ export function JerseyDetailsScreen({
 
         {visionPolling ? (
           <View
-            accessibilityLabel="Forslag indlæses"
+            accessibilityLabel={copy.firstSession.jerseyDetails.suggestionLoading}
             style={[styles.visionSkeleton, { backgroundColor: theme.surface }]}
           >
             <View style={[styles.visionSkeletonBar, { backgroundColor: theme.fillSecondary }]} />
@@ -1032,23 +1033,27 @@ export function JerseyDetailsScreen({
           <Animated.View style={{ opacity: suggestionOpacity }}>
             <Banner
               tone="info"
-              message={`Forslag: ${[
-                visionSuggestion.suggestions.clubLabel,
-                visionSuggestion.suggestions.seasonLabel,
-                visionSuggestion.suggestions.type
-                  ? KIT_TYPE_LABELS_DA[visionSuggestion.suggestions.type]
-                  : null,
-              ]
-                .filter(Boolean)
-                .join(" · ")}`}
+              message={copy.firstSession.jerseyDetails.suggestion(
+                [
+                  visionSuggestion.suggestions.clubLabel,
+                  visionSuggestion.suggestions.seasonLabel,
+                  visionSuggestion.suggestions.type
+                    ? KIT_TYPE_LABELS_DA[visionSuggestion.suggestions.type]
+                    : null,
+                ].filter((part): part is string => Boolean(part)),
+              )}
               action={
                 <View style={styles.visionActions}>
                   <Button
-                    label="Brug"
+                    label={copy.firstSession.jerseyDetails.useSuggestion}
                     variant="tertiary"
                     onPress={() => void applySuggestionBanner()}
                   />
-                  <Button label="Luk" variant="tertiary" onPress={dismissVisionSuggestion} />
+                  <Button
+                    label={copy.firstSession.jerseyDetails.dismissSuggestion}
+                    variant="tertiary"
+                    onPress={dismissVisionSuggestion}
+                  />
                 </View>
               }
             />
@@ -1059,14 +1064,22 @@ export function JerseyDetailsScreen({
           <Banner
             tone="info"
             message={formatCatalogMissBannerMessage(catalogMissHint)}
-            action={<Button label="Opgrader (kommer snart)" variant="tertiary" disabled />}
+            action={
+              <Button
+                label={copy.firstSession.jerseyDetails.upgradeSoon}
+                variant="tertiary"
+                disabled
+              />
+            }
           />
         ) : null}
 
         <View style={styles.section}>
-          <Text style={[typography.label, { color: theme.contentPrimary }]}>Klub</Text>
+          <Text style={[typography.label, { color: theme.contentPrimary }]}>
+            {copy.firstSession.jerseyDetails.club}
+          </Text>
           <ListRow
-            title={selectedClub?.label ?? "Vælg klub eller landshold"}
+            title={selectedClub?.label ?? copy.firstSession.jerseyDetails.chooseClub}
             onPress={openClubSheet}
             selected={selectedClub !== null}
           />
@@ -1074,9 +1087,11 @@ export function JerseyDetailsScreen({
 
         {selectedClub ? (
           <View style={styles.section}>
-            <Text style={[typography.label, { color: theme.contentPrimary }]}>Sæson</Text>
+            <Text style={[typography.label, { color: theme.contentPrimary }]}>
+              {copy.firstSession.jerseyDetails.season}
+            </Text>
             <ListRow
-              title={selectedSeason?.label ?? "Vælg sæson"}
+              title={selectedSeason?.label ?? copy.firstSession.jerseyDetails.chooseSeason}
               onPress={() => setSeasonSheetOpen(true)}
               selected={selectedSeason !== null}
             />
@@ -1084,7 +1099,9 @@ export function JerseyDetailsScreen({
         ) : null}
 
         <View style={styles.section}>
-          <Text style={[typography.label, { color: theme.contentPrimary }]}>Type</Text>
+          <Text style={[typography.label, { color: theme.contentPrimary }]}>
+            {copy.firstSession.jerseyDetails.type}
+          </Text>
           <View style={styles.chipRow}>
             {KIT_TYPES.map((value) => (
               <Chip
@@ -1102,7 +1119,9 @@ export function JerseyDetailsScreen({
         </View>
 
         <View style={styles.section}>
-          <Text style={[typography.label, { color: theme.contentPrimary }]}>Størrelse</Text>
+          <Text style={[typography.label, { color: theme.contentPrimary }]}>
+            {copy.firstSession.jerseyDetails.size}
+          </Text>
           <View style={styles.chipRow}>
             {JERSEY_SIZES.map((value) => (
               <Chip
@@ -1119,9 +1138,11 @@ export function JerseyDetailsScreen({
         </View>
 
         <View style={styles.section}>
-          <Text style={[typography.label, { color: theme.contentPrimary }]}>{CONDITION_TITLE}</Text>
+          <Text style={[typography.label, { color: theme.contentPrimary }]}>
+            {copy.jerseyDetail.condition.title}
+          </Text>
           <Text style={[typography.caption, { color: theme.contentSecondary }]}>
-            {CONDITION_HINT}
+            {copy.jerseyDetail.condition.hint}
           </Text>
           <JerseyConditionScale
             testID="condition-scale"
@@ -1137,19 +1158,21 @@ export function JerseyDetailsScreen({
           onPress={() => setDetailsSheetOpen(true)}
           style={styles.detailsLink}
         >
-          <Text style={[typography.label, { color: theme.contentSecondary }]}>Flere detaljer</Text>
+          <Text style={[typography.label, { color: theme.contentSecondary }]}>
+            {copy.firstSession.jerseyDetails.moreDetails}
+          </Text>
         </Pressable>
 
         {!isBulk ? (
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Flere trøjer i denne upload"
-            accessibilityHint="Åbner binding af flere trøjer uden at vælge billeder igen"
+            accessibilityLabel={copy.firstSession.jerseyDetails.moreJerseys}
+            accessibilityHint={copy.firstSession.jerseyDetails.moreJerseysHint}
             onPress={handleMoreJerseysInUpload}
             style={styles.detailsLink}
           >
             <Text style={[typography.label, { color: theme.contentSecondary }]}>
-              Flere trøjer i denne upload
+              {copy.firstSession.jerseyDetails.moreJerseys}
             </Text>
           </Pressable>
         ) : null}
@@ -1171,13 +1194,13 @@ export function JerseyDetailsScreen({
 
       <Sheet
         visible={clubSheetOpen}
-        title="Vælg klub eller landshold"
+        title={copy.firstSession.jerseyDetails.chooseClub}
         onDismiss={() => setClubSheetOpen(false)}
       >
         <SearchField
           variant="catalog"
-          accessibilityLabel="Søg klub eller landshold"
-          placeholder="Søg klub eller landshold"
+          accessibilityLabel={copy.firstSession.jerseyDetails.searchClub}
+          placeholder={copy.firstSession.jerseyDetails.searchClub}
           value={clubQuery}
           onChangeText={setClubQuery}
           onClear={() => setClubQuery("")}
@@ -1187,17 +1210,23 @@ export function JerseyDetailsScreen({
           <Banner
             tone="info"
             message={formatCatalogMissSheetMessage(catalogMissHint)}
-            action={<Button label="Opgrader (kommer snart)" variant="tertiary" disabled />}
+            action={
+              <Button
+                label={copy.firstSession.jerseyDetails.upgradeSoon}
+                variant="tertiary"
+                disabled
+              />
+            }
           />
         ) : null}
 
         {searchError ? (
           <Banner
             tone="warning"
-            message="Kunne ikke søge i kataloget. Prøv igen."
+            message={copy.firstSession.jerseyDetails.searchFailed}
             action={
               <Button
-                label="Prøv igen"
+                label={copy.firstSession.jerseyDetails.retry}
                 variant="tertiary"
                 onPress={() => void runClubSearch(clubQuery)}
               />
@@ -1223,7 +1252,7 @@ export function JerseyDetailsScreen({
 
       <Sheet
         visible={seasonSheetOpen}
-        title="Vælg sæson"
+        title={copy.firstSession.jerseyDetails.chooseSeason}
         onDismiss={() => setSeasonSheetOpen(false)}
       >
         {loadingSeasons ? (
@@ -1249,17 +1278,19 @@ export function JerseyDetailsScreen({
 
       <Sheet
         visible={detailsSheetOpen}
-        title="Flere detaljer"
+        title={copy.firstSession.jerseyDetails.moreDetails}
         onDismiss={() => setDetailsSheetOpen(false)}
       >
-        <Text style={[typography.label, { color: theme.contentPrimary }]}>Noter</Text>
+        <Text style={[typography.label, { color: theme.contentPrimary }]}>
+          {copy.firstSession.jerseyDetails.notes}
+        </Text>
         <Text style={[typography.caption, { color: theme.contentMuted }]}>
-          Noter gemmes i denne session. De sendes ikke med ved Gem endnu.
+          {copy.firstSession.jerseyDetails.notesSessionOnly}
         </Text>
         <TextInput
-          accessibilityLabel="Noter"
+          accessibilityLabel={copy.firstSession.jerseyDetails.notes}
           multiline
-          placeholder="Noter om trøjen"
+          placeholder={copy.firstSession.jerseyDetails.notesPlaceholder}
           placeholderTextColor={theme.contentMuted}
           value={draft.notes}
           onChangeText={(text) => {

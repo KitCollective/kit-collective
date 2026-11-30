@@ -2,6 +2,7 @@ import { View } from "react-native";
 import type { CameraAccess, CameraAccessAction } from "@/capture/cameraAccess";
 import { cameraDeniedStyle } from "@/capture/capture-style";
 import { useKitTheme } from "@/kit-theme";
+import { copy } from "@/locales";
 import { Button, Icon, IconButton, Inline, Inset, Screen, Stack, Text } from "@/ui";
 
 type CameraDeniedScreenProps = {
@@ -16,7 +17,7 @@ export function CameraDeniedScreen({ access, onAction, onClose }: CameraDeniedSc
   return (
     <Screen testID="camera-denied" safeBottom>
       <Inline>
-        <IconButton icon="close" label="Luk" onPress={onClose} />
+        <IconButton icon="close" label={copy.capture.common.close} onPress={onClose} />
       </Inline>
       <View style={cameraDeniedStyle(theme).body}>
         <Inset x="lg">

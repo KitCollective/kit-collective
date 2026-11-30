@@ -1,5 +1,4 @@
-import { NO_PURCHASE_TO_RESTORE_MESSAGE } from "@/premium/paywall-offer";
-import { TRIAL_START_FAILED_MESSAGE } from "@/premium/start-trial";
+import { copy } from "@/locales";
 import { PurchaseCancelledError } from "@/premium/store-billing";
 
 export type PaywallActionKind = "purchase" | "restore" | "trial";
@@ -9,22 +8,24 @@ export type PaywallActivity =
   | { status: "busy"; kind: PaywallActionKind }
   | { status: "failed"; kind: PaywallActionKind; message: string };
 
-const FAILURE_MESSAGES: Record<PaywallActionKind, string> = {
-  purchase: "Købet kunne ikke bekræftes. Prøv igen, eller vælg Gendan køb.",
-  restore: "Købet kunne ikke gendannes. Prøv igen.",
-  trial: TRIAL_START_FAILED_MESSAGE,
-};
+function failedMessage(kind: PaywallActionKind): string {
+  const { errors } = copy.premium;
+  return {
+    purchase: errors.purchaseUnconfirmed,
+    restore: errors.restoreFailed,
+    trial: errors.trialStartFailed,
+  }[kind];
+}
 
 /** The action went through, but Plus is still off. */
-const NOT_LIVE_MESSAGES: Record<PaywallActionKind, string> = {
-  ...FAILURE_MESSAGES,
-  restore: "Der er intet aktivt køb at gendanne.",
-};
+function notLiveMessage(kind: PaywallActionKind): string {
+  return kind === "restore" ? copy.premium.errors.nothingToRestore : failedMessage(kind);
+}
 
 function failureMessage(kind: PaywallActionKind, error: unknown): string {
-  const nothingToRestore =
-    error instanceof Error && error.message === NO_PURCHASE_TO_RESTORE_MESSAGE;
-  return nothingToRestore ? NO_PURCHASE_TO_RESTORE_MESSAGE : FAILURE_MESSAGES[kind];
+  const noPreviousPurchase = copy.premium.errors.noPreviousPurchase;
+  const nothingToRestore = error instanceof Error && error.message === noPreviousPurchase;
+  return nothingToRestore ? noPreviousPurchase : failedMessage(kind);
 }
 
 /**
@@ -47,7 +48,7 @@ export function createPaywallRunner(onChange: (activity: PaywallActivity) => voi
     try {
       const live = await action();
       onChange(
-        live ? { status: "idle" } : { status: "failed", kind, message: NOT_LIVE_MESSAGES[kind] },
+        live ? { status: "idle" } : { status: "failed", kind, message: notLiveMessage(kind) },
       );
     } catch (error) {
       onChange(

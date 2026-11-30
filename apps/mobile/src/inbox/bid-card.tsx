@@ -4,6 +4,7 @@ import { Appear } from "@/inbox/appear";
 import { bidCardStyle } from "@/inbox/bid-card-style";
 import type { BidCardState } from "@/inbox/thread-view-model";
 import { useKitTheme } from "@/kit-theme";
+import { copy } from "@/locales";
 import { sendBidHrefReturningTo } from "@/search/send-bid-return";
 import { Icon, JerseyPhoto, Pressable, Text } from "@/ui";
 import { type ButtonVariant, buttonStyle } from "@/ui/button-style";
@@ -122,7 +123,7 @@ export function BidCard({
               {card.whoLine}
             </Text>
           </View>
-          <Text variant="numberXl">{`${card.amount} kr`}</Text>
+          <Text variant="numberXl">{copy.inbox.amount(card.amount)}</Text>
         </View>
         {card.status ? (
           <Appear active={justAnswered}>
@@ -146,7 +147,7 @@ export function BidCard({
           <View style={style.action}>
             <BidAction
               testID={`bid-card-decline-${messageId}`}
-              label="Afvis"
+              label={copy.inbox.bidCard.decline}
               spokenName={card.accessibility.decline}
               variant="secondary"
               onPress={onDecline}
@@ -155,7 +156,7 @@ export function BidCard({
           <View style={style.action}>
             <BidAction
               testID={`bid-card-accept-${messageId}`}
-              label="Accepter"
+              label={copy.inbox.bidCard.accept}
               spokenName={card.accessibility.accept}
               variant="primary"
               onPress={onAccept}
@@ -169,7 +170,7 @@ export function BidCard({
           <View style={style.action}>
             <BidAction
               testID={`bid-card-send-new-bid-${messageId}`}
-              label="Send nyt bud"
+              label={copy.inbox.bidCard.sendNewBid}
               spokenName={card.accessibility.sendNewBid}
               variant="secondary"
               // Send bud returns to this thread after the send, not to Søg (KIT-413).

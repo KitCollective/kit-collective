@@ -1,6 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import type { ToastConfig, ToastConfigParams } from "react-native-toast-message";
+import { copy } from "@/locales";
 import { useTypography } from "@/theme/brand-fonts";
 import { radius, space } from "@/theme/tokens";
 import { useTheme } from "@/theme/use-theme";
@@ -52,7 +53,7 @@ function DangerToast({ text1, props, hide }: ToastConfigParams<DangerToastProps>
       {onRetry ? (
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Prøv igen"
+          accessibilityLabel={copy.ui.toast.retry}
           hitSlop={8}
           onPress={() => {
             onRetry();
@@ -60,7 +61,7 @@ function DangerToast({ text1, props, hide }: ToastConfigParams<DangerToastProps>
           }}
           style={({ pressed }) => [styles.action, pressed && styles.actionPressed]}
         >
-          <Text style={[typography.label, { color: theme.danger }]}>Prøv igen</Text>
+          <Text style={[typography.label, { color: theme.danger }]}>{copy.ui.toast.retry}</Text>
         </Pressable>
       ) : null}
     </View>

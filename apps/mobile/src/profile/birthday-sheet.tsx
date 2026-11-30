@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { View } from "react-native";
 import { updateAccount } from "@/api/identity";
 import { useKitTheme } from "@/kit-theme";
+import { copy } from "@/locales";
 import { Button, Sheet, Text } from "@/ui";
 import {
   type BirthdayPart,
@@ -12,7 +13,6 @@ import {
   withPart,
 } from "./birthday";
 import { WheelColumn } from "./date-wheel";
-import { BIRTHDAY_COPY, PROFILE_COPY } from "./profile-copy";
 import { wheelStyle } from "./profile-style";
 
 const PARTS: BirthdayPart[] = ["day", "month", "year"];
@@ -63,9 +63,9 @@ export function BirthdaySheet({
   return (
     <Sheet
       visible={visible}
-      title={BIRTHDAY_COPY.title}
-      sentence={BIRTHDAY_COPY.sentence}
-      dismissLabel={PROFILE_COPY.close}
+      title={copy.profile.birthday.title}
+      sentence={copy.profile.birthday.sentence}
+      dismissLabel={copy.profile.close}
       onDismiss={onDismiss}
       testID="birthday-sheet"
     >
@@ -74,7 +74,7 @@ export function BirthdaySheet({
         {PARTS.map((part) => (
           <WheelColumn
             key={part}
-            label={BIRTHDAY_COPY[part]}
+            label={copy.profile.birthday[part]}
             items={columns[part]}
             value={parts[part]}
             onChange={(value) => setParts((now) => withPart(now, part, value, new Date()))}
@@ -84,11 +84,11 @@ export function BirthdaySheet({
       </View>
       {failed ? (
         <Text variant="caption" color="danger" accessibilityRole="alert">
-          {PROFILE_COPY.changeFailed}
+          {copy.profile.changeFailed}
         </Text>
       ) : null}
       <Button
-        label={failed ? PROFILE_COPY.retry : PROFILE_COPY.save}
+        label={failed ? copy.profile.retry : copy.profile.save}
         onPress={() => void save(isoFromParts(parts))}
         loading={saving}
         testID="birthday-save"
@@ -96,7 +96,7 @@ export function BirthdaySheet({
       {current ? (
         <Button
           variant="text"
-          label={BIRTHDAY_COPY.remove}
+          label={copy.profile.birthday.remove}
           onPress={() => void save(null)}
           disabled={saving}
           testID="birthday-remove"

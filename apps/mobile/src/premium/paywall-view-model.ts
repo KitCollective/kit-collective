@@ -1,7 +1,8 @@
 import { OFFER_PRODUCT_IDS } from "@kit/domain";
+import { copy } from "@/locales";
 import type { PaywallActivity } from "@/premium/paywall-activity";
 import type { PaywallOfferState } from "@/premium/paywall-offer";
-import { PAYWALL_BENEFITS, type PaywallBody } from "@/premium/plus-view-model";
+import type { PaywallBody } from "@/premium/plus-view-model";
 
 export type PaywallPlanId = "year" | "month";
 
@@ -52,10 +53,6 @@ export type PaywallSheetInput = {
   platform: string;
 };
 
-const STORE_UNAVAILABLE_MESSAGE = "Butikken svarer ikke lige nu.";
-const TRIAL_WITHOUT_PRICE = "Prisen kan ikke hentes lige nu. Intet trækkes automatisk.";
-const RETRY_LABEL = "Prøv igen";
-
 function formatAmount(value: number): string {
   const rounded = Math.round(value * 100) / 100;
   const decimals = Number.isInteger(rounded) ? 0 : 2;
@@ -69,8 +66,7 @@ function monthlyPrice(amount: number | undefined, currency: string | undefined) 
   if (!amount || !currency) {
     return null;
   }
-  const unit = currency === "DKK" ? "kr./md." : `${currency}/md.`;
-  return { amount: formatAmount(amount), unit };
+  return { amount: formatAmount(amount), unit: copy.premium.plans.unit(currency) };
 }
 
 function savingBadge(offer: PaywallOfferState): string | null {
@@ -79,7 +75,7 @@ function savingBadge(offer: PaywallOfferState): string | null {
     return null;
   }
   const percent = Math.round((1 - yearAmount / (monthAmount * 12)) * 100);
-  return percent > 0 ? `Spar ${percent} %` : null;
+  return percent > 0 ? copy.premium.plans.saving(percent) : null;
 }
 
 function buildPlans(
@@ -92,9 +88,9 @@ function buildPlans(
     drafts.push({
       id: "year",
       productId: OFFER_PRODUCT_IDS.year,
-      label: "Årlig",
+      label: copy.premium.plans.year,
       badge: savingBadge(offer),
-      caption: `${offer.yearPrice} om året`,
+      caption: copy.premium.plans.perYear(offer.yearPrice),
       price: monthlyPrice(offer.yearAmount && offer.yearAmount / 12, offer.currency),
     });
   }
@@ -102,12 +98,12 @@ function buildPlans(
     drafts.push({
       id: "month",
       productId: OFFER_PRODUCT_IDS.month,
-      label: "Månedlig",
+      label: copy.premium.plans.month,
       badge: null,
       caption: null,
       price: monthlyPrice(offer.monthAmount, offer.currency) ?? {
         amount: offer.monthPrice,
-        unit: "/md.",
+        unit: copy.premium.plans.monthUnit,
       },
     });
   }
@@ -147,12 +143,11 @@ export function isStorePriceLoading(offer: PaywallOfferState | null, failed: boo
 /** What the stores require beside an auto-renewing subscription. */
 function renewalTerms(plan: PaywallPlanId, price: string, platform: string): string {
   const android = platform === "android";
-  const period = plan === "year" ? "om året" : "om måneden";
-  const account = android ? "Google Play" : "din Apple-konto";
-  const cancel = android
-    ? "Opsig når som helst under Abonnementer i Google Play."
-    : "Opsig senest 24 timer før perioden udløber under Abonnementer i App Store.";
-  return `Fornyes automatisk for ${price} ${period}, indtil du opsiger. Betales med ${account}, når du bekræfter. ${cancel}`;
+  const { renewal } = copy.premium;
+  const period = plan === "year" ? renewal.periodYear : renewal.periodMonth;
+  const account = android ? renewal.accountGoogle : renewal.accountApple;
+  const cancel = android ? renewal.cancelGoogle : renewal.cancelApple;
+  return renewal.terms(price, period, account, cancel);
 }
 
 export function buildPaywallSheetView(input: PaywallSheetInput): PaywallSheetView {
@@ -175,7 +170,7 @@ export function buildPaywallSheetView(input: PaywallSheetInput): PaywallSheetVie
       benefits: [],
       pitch: { headline: body.headline, text: body.pitch },
       message: null,
-      note: body.priceLine ?? (priceUnknown ? TRIAL_WITHOUT_PRICE : null),
+      note: body.priceLine ?? (priceUnknown ? copy.premium.sheet.trialWithoutPrice : null),
       plans: [],
       renewal: null,
       primary: {
@@ -197,28 +192,28 @@ export function buildPaywallSheetView(input: PaywallSheetInput): PaywallSheetVie
       return null;
     }
     if (store === "unavailable") {
-      return { kind: "reload", label: RETRY_LABEL, loading: false, disabled: busy };
+      return { kind: "reload", label: copy.premium.sheet.retry, loading: false, disabled: busy };
     }
     if (!chosen) {
-      return { kind: "buy", label: "Fortsæt", loading: false, disabled: true };
+      return { kind: "buy", label: copy.premium.sheet.continue, loading: false, disabled: true };
     }
     const label = purchasing
-      ? "Bekræfter købet"
+      ? copy.premium.sheet.confirmingPurchase
       : activity.status === "failed" && activity.kind === "purchase"
-        ? RETRY_LABEL
-        : `Fortsæt med ${chosen.label.toLocaleLowerCase("da-DK")}`;
+        ? copy.premium.sheet.retry
+        : copy.premium.sheet.continueWith(chosen.label.toLocaleLowerCase("da-DK"));
     return { kind: "buy", label, loading: purchasing, disabled: busy && !purchasing };
   };
 
   return {
     ...shared,
-    benefits: PAYWALL_BENEFITS,
+    benefits: copy.premium.benefits,
     pitch: null,
     message:
       store === "web"
         ? (offer?.webUnavailableMessage ?? null)
         : store === "unavailable"
-          ? STORE_UNAVAILABLE_MESSAGE
+          ? copy.premium.sheet.storeUnavailable
           : null,
     note: null,
     plans,

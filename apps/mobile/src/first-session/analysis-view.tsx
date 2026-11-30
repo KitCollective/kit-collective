@@ -5,7 +5,7 @@ import {
 } from "@/first-session/analysis-state";
 import { DEMO_ROW_KEYS, type DemoRowKey } from "@/first-session/demo";
 import type { VisionRows } from "@/first-session/vision-result";
-import { DEMO_ROW_LABELS } from "@/first-session/welcome-copy";
+import { copy } from "@/locales";
 import { Button, FactLine, Inset, PhotoStage, Screen, Stack, Text } from "@/ui";
 
 type AnalysisViewProps = {
@@ -44,7 +44,7 @@ export function AnalysisView({
             source={photoUri ? { uri: photoUri } : undefined}
             scanning={state.scanning && !done}
             failed={failed}
-            label={`${state.title}. ${state.body}`}
+            label={copy.firstSession.analysing.titleAndBody(state.title, state.body)}
           />
           {failed ? (
             <Stack gap="sm">
@@ -61,7 +61,7 @@ export function AnalysisView({
                 {DEMO_ROW_KEYS.map((row, index) => (
                   <FactLine
                     key={row}
-                    label={DEMO_ROW_LABELS[row]}
+                    label={copy.firstSession.demo.rows[row]}
                     value={resolved.includes(row) ? rows[row] : undefined}
                     variant={row === "season" ? "season" : row === "club" ? "title" : "label"}
                     last={index === DEMO_ROW_KEYS.length - 1}
@@ -69,7 +69,7 @@ export function AnalysisView({
                 ))}
               </Stack>
               <Text variant="caption" color="contentSecondary" align="center">
-                {`${state.title}. ${state.body}`}
+                {copy.firstSession.analysing.titleAndBody(state.title, state.body)}
               </Text>
             </>
           )}

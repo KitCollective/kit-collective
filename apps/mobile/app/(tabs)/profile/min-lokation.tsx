@@ -4,9 +4,9 @@ import Toast from "react-native-toast-message";
 import { searchCatalogCountries } from "@/api/catalog";
 import { fetchCurrentUser, updateProfile } from "@/api/identity";
 import { useAuth } from "@/auth/AuthProvider";
+import { copy } from "@/locales";
 import { ChoiceRow } from "@/profile/choice-row";
 import { cityChoices } from "@/profile/location-view-model";
-import { PROFILE_COPY } from "@/profile/profile-copy";
 import { ProfileScroll } from "@/profile/profile-scroll";
 import { useLoaded } from "@/profile/use-loaded";
 import { DrillHeader, EmptyState, Inset, ListRow, Screen, Stack, Text, TextField } from "@/ui";
@@ -40,7 +40,7 @@ export default function LocationScreen() {
       reload();
       return true;
     } catch {
-      Toast.show({ type: "kitError", position: "bottom", text1: PROFILE_COPY.changeFailed });
+      Toast.show({ type: "kitError", position: "bottom", text1: copy.profile.changeFailed });
       return false;
     }
   }
@@ -64,14 +64,14 @@ export default function LocationScreen() {
   return (
     <Screen testID="profile-location">
       <DrillHeader
-        title={pickingCountry ? PROFILE_COPY.country : PROFILE_COPY.city}
-        backLabel={PROFILE_COPY.back}
+        title={pickingCountry ? copy.profile.country : copy.profile.city}
+        backLabel={copy.profile.back}
         onBack={() => (pickingCountry ? setPickingCountry(false) : router.back())}
       />
       {state.status === "error" ? (
         <EmptyState
-          title={PROFILE_COPY.loadFailed}
-          action={{ label: PROFILE_COPY.retry, onPress: reload }}
+          title={copy.profile.loadFailed}
+          action={{ label: copy.profile.retry, onPress: reload }}
         />
       ) : null}
       {ready && choices ? (
@@ -89,8 +89,8 @@ export default function LocationScreen() {
             <Stack gap="md">
               <ListRow
                 variant="value"
-                title={PROFILE_COPY.country}
-                value={ready.profile.countryLabel ?? PROFILE_COPY.add}
+                title={copy.profile.country}
+                value={ready.profile.countryLabel ?? copy.profile.add}
                 onPress={() => setPickingCountry(true)}
                 testID="profile-country-row"
               />
@@ -98,8 +98,8 @@ export default function LocationScreen() {
                 <>
                   <Inset x="lg">
                     <TextField
-                      label={PROFILE_COPY.citySearch}
-                      placeholder={PROFILE_COPY.citySearch}
+                      label={copy.profile.citySearch}
+                      placeholder={copy.profile.citySearch}
                       value={query}
                       onChangeText={setQuery}
                       autoCapitalize="words"
@@ -110,7 +110,7 @@ export default function LocationScreen() {
                   {choices.cities.length > 0 ? (
                     <Inset x="lg">
                       <Text variant="heading" accessibilityRole="header">
-                        {PROFILE_COPY.popularCities(ready.profile.countryLabel ?? "")}
+                        {copy.profile.popularCities(ready.profile.countryLabel ?? "")}
                       </Text>
                     </Inset>
                   ) : null}
@@ -126,8 +126,8 @@ export default function LocationScreen() {
                     {choices.freeTag ? (
                       <ListRow
                         variant="link"
-                        title={PROFILE_COPY.freeCity(choices.freeTag)}
-                        helper={PROFILE_COPY.freeCityHelper}
+                        title={copy.profile.freeCity(choices.freeTag)}
+                        helper={copy.profile.freeCityHelper}
                         onPress={() => void chooseCity(choices.freeTag ?? "")}
                       />
                     ) : null}

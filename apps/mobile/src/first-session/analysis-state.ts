@@ -1,14 +1,4 @@
-import {
-  ANALYSING_CAPTION,
-  ANALYSING_FILL_SELF_LABEL,
-  ANALYSING_TITLE,
-} from "@/first-session/analysing-copy";
-import {
-  VISION_FAILED_BODY,
-  VISION_FAILED_FILL_SELF_LABEL,
-  VISION_FAILED_TITLE,
-  VISION_FAILED_TRY_ANOTHER_LABEL,
-} from "@/first-session/vision-failed-copy";
+import { copy } from "@/locales";
 
 export type AnalysisStatus = "reading" | "failed";
 
@@ -29,19 +19,23 @@ export type AnalysisState = {
 export function analysisState(status: AnalysisStatus): AnalysisState {
   if (status === "failed") {
     return {
-      title: VISION_FAILED_TITLE,
-      body: VISION_FAILED_BODY,
+      title: copy.firstSession.visionFailed.title,
+      body: copy.firstSession.visionFailed.body,
       scanning: false,
       actions: [
-        { id: "fill-self", label: VISION_FAILED_FILL_SELF_LABEL, variant: "primary" },
-        { id: "try-another", label: VISION_FAILED_TRY_ANOTHER_LABEL, variant: "secondary" },
+        { id: "fill-self", label: copy.firstSession.visionFailed.fillSelf, variant: "primary" },
+        {
+          id: "try-another",
+          label: copy.firstSession.visionFailed.tryAnother,
+          variant: "secondary",
+        },
       ],
     };
   }
   return {
-    title: ANALYSING_TITLE,
-    body: ANALYSING_CAPTION,
+    title: copy.firstSession.analysing.title,
+    body: copy.firstSession.analysing.caption,
     scanning: true,
-    actions: [{ id: "fill-self", label: ANALYSING_FILL_SELF_LABEL, variant: "text" }],
+    actions: [{ id: "fill-self", label: copy.firstSession.analysing.fillSelf, variant: "text" }],
   };
 }

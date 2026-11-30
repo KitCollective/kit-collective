@@ -1,4 +1,5 @@
 import type { VisionMatcherUsage } from "@kit/api-contract";
+import { copy } from "@/locales";
 import { visionMatcherRemainingToOutOfQuota } from "./confirmVisionQuota";
 
 /**
@@ -19,41 +20,18 @@ export type ChooserVisionModel = {
   caption: string;
 };
 
-export const CHOOSER_VISION_COPY = {
-  label: "Vision",
-  helper: "Læser trøjen og udfylder for dig.",
-  helperUpgrade: "Få mere med KitCollective+",
-  captionOn: "Én trøje eller en hel bunke. Vision sorterer dem.",
-  captionOff: "Én trøje eller en hel bunke. Du sorterer selv.",
-  exhaustedNoDate: "Brugt op denne måned",
-} as const;
-
-const MONTHS_DA = [
-  "jan",
-  "feb",
-  "mar",
-  "apr",
-  "maj",
-  "jun",
-  "jul",
-  "aug",
-  "sep",
-  "okt",
-  "nov",
-  "dec",
-] as const;
-
 /** "14. nov" in the collector's own calendar day. */
 export function formatRenewalDate(iso: string): string | null {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) {
     return null;
   }
-  return `${date.getDate()}. ${MONTHS_DA[date.getMonth()]}`;
+  const month = copy.capture.chooser.months[date.getMonth()] ?? "";
+  return copy.capture.chooser.renewalDate(date.getDate(), month);
 }
 
 export function chooserQuotaLine(usage: VisionMatcherUsage): string {
-  return `${usage.remaining} af ${usage.cap} tilbage denne måned`;
+  return copy.capture.chooser.quotaLine(usage.remaining, usage.cap);
 }
 
 /** The remembered choice, unless the free allowance is spent. This gates every Vision request. */
@@ -70,7 +48,7 @@ export function resolveChooserVision(
 ): ChooserVisionModel {
   const outOfQuota = visionMatcherRemainingToOutOfQuota(usage);
   const switchOn = resolveVisionEnabled(remembered, usage);
-  const caption = switchOn ? CHOOSER_VISION_COPY.captionOn : CHOOSER_VISION_COPY.captionOff;
+  const caption = switchOn ? copy.capture.chooser.captionOn : copy.capture.chooser.captionOff;
 
   if (!usage || usage.unlimited) {
     return {
@@ -78,7 +56,7 @@ export function resolveChooserVision(
       switchDisabled: false,
       quotaLine: null,
       quotaTone: "mono",
-      helper: CHOOSER_VISION_COPY.helper,
+      helper: copy.capture.chooser.helper,
       helperIsLink: false,
       caption,
     };
@@ -89,9 +67,11 @@ export function resolveChooserVision(
     return {
       switchOn: false,
       switchDisabled: true,
-      quotaLine: renewal ? `Brugt op · fornyes ${renewal}` : CHOOSER_VISION_COPY.exhaustedNoDate,
+      quotaLine: renewal
+        ? copy.capture.chooser.exhaustedUntil(renewal)
+        : copy.capture.chooser.exhaustedNoDate,
       quotaTone: "danger",
-      helper: CHOOSER_VISION_COPY.helperUpgrade,
+      helper: copy.capture.chooser.helperUpgrade,
       helperIsLink: true,
       caption,
     };
@@ -102,7 +82,7 @@ export function resolveChooserVision(
     switchDisabled: false,
     quotaLine: chooserQuotaLine(usage),
     quotaTone: "mono",
-    helper: CHOOSER_VISION_COPY.helper,
+    helper: copy.capture.chooser.helper,
     helperIsLink: false,
     caption,
   };

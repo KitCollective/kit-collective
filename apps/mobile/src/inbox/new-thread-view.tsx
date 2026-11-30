@@ -13,6 +13,7 @@ import { pickMessageImage } from "@/inbox/pick-message-image";
 import { sendMessage } from "@/inbox/thread-actions";
 import { type JerseyReference, sendMessageBody, threadStart } from "@/inbox/thread-view-model";
 import { useKitTheme } from "@/kit-theme";
+import { copy } from "@/locales";
 import { Avatar, Text } from "@/ui";
 
 type NewThreadViewProps = {
@@ -93,7 +94,7 @@ export function NewThreadView({
       <View testID="thread-start" style={style.start}>
         <Avatar
           name={start.handle}
-          label={`Billede af ${start.handle}`}
+          label={copy.inbox.photoOf(start.handle)}
           uri={resolvePeerAvatarUrl(start.avatarPath)}
           headers={start.avatarPath ? imageHeaders : undefined}
           size="lg"

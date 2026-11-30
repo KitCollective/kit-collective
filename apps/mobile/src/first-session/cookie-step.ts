@@ -6,21 +6,10 @@ import {
 
 export type CookieChoice = "accept" | "essential" | "confirm";
 
-export const COOKIE_TITLE = "Cookies";
-export const COOKIE_NECESSARY_LABEL = "Nødvendige";
-export const COOKIE_NECESSARY_STATUS = "Altid aktive";
-export const COOKIE_ANALYSIS_LABEL = "Analyse";
-export const COOKIE_ANALYSIS_HELPER = "Hjælper os med at forbedre appen.";
-export const COOKIE_MARKETING_LABEL = "Marketing";
-export const COOKIE_MARKETING_HELPER = "Relevante tilbud og nyheder.";
-export const COOKIE_CONFIRM_LABEL = "Bekræft mine valg";
-export const COOKIE_SAVE_FAILED = "Kunne ikke gemme dit valg. Prøv igen.";
-export const COOKIE_DISMISS_LABEL = "Luk cookies";
-
 /** Accept and refuse are drawn the same: refusing must be as easy as accepting. */
 export const COOKIE_ACTIONS = [
-  { choice: "accept", label: "Acceptér alle", variant: "secondary" },
-  { choice: "essential", label: "Kun nødvendige", variant: "secondary" },
+  { choice: "accept", variant: "secondary" },
+  { choice: "essential", variant: "secondary" },
 ] as const;
 
 export function consentFor(choice: CookieChoice, switches: CookieConsent): CookieConsent {

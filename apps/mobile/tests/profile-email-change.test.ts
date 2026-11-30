@@ -2,11 +2,12 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { IdentityAuthError } from "../src/auth/identity-auth-error";
+import { copy } from "../src/locales";
 import {
   codeConfirmed,
   codeSent,
   confirmFailed,
-  EMAIL_CHANGE_PROBLEM_MESSAGE,
+  emailChangeProblemMessage,
   sendFailed,
   startEmailChange,
   submitAddress,
@@ -145,10 +146,20 @@ describe("e-mail change flow: the code step", () => {
   });
 
   it("tells the collector what went wrong in Danish, without saying who has an account", () => {
-    expect(EMAIL_CHANGE_PROBLEM_MESSAGE.taken).not.toMatch(/bruger|konto|oprettet|registreret/i);
-    for (const message of Object.values(EMAIL_CHANGE_PROBLEM_MESSAGE)) {
-      expect(message.length).toBeGreaterThan(0);
+    expect(emailChangeProblemMessage("taken")).not.toMatch(/bruger|konto|oprettet|registreret/i);
+    const problems = [
+      "invalid",
+      "same",
+      "taken",
+      "wrong",
+      "expired",
+      "throttled",
+      "failed",
+    ] as const;
+    for (const problem of problems) {
+      expect(emailChangeProblemMessage(problem).length).toBeGreaterThan(0);
     }
+    expect(emailChangeProblemMessage("throttled")).toBe(copy.auth.throttleBanner);
   });
 });
 
@@ -183,8 +194,9 @@ describe("Indstillinger wires the flow", () => {
   const settings = readFileSync(join(__dirname, "../app/(tabs)/profile/indstillinger.tsx"), "utf8");
 
   it("opens the e-mail change screen from the e-mail row, which shows the masked address", () => {
+    expect(copy.settings.email).toBe("E-mail");
     expect(settings).toMatch(
-      /title=\{SETTINGS_COPY\.email\}\s+value=\{maskEmail\(user\.email\)\}\s+onPress=\{\(\) => router\.push\("\/\(tabs\)\/profile\/skift-email"\)\}/,
+      /title=\{copy\.settings\.email\}\s+value=\{maskEmail\(user\.email\)\}\s+onPress=\{\(\) => router\.push\("\/\(tabs\)\/profile\/skift-email"\)\}/,
     );
   });
 });
