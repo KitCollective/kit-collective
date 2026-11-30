@@ -8,6 +8,8 @@ import { Text } from "./text";
 export type ListRowProps = {
   title: string;
   helper?: string;
+  /** Inside a container that already has its own side padding, such as a sheet. */
+  flush?: boolean;
   testID?: string;
 } & (
   | { variant: "link"; onPress: () => void }
@@ -22,7 +24,7 @@ export function ListRow(props: ListRowProps) {
   const theme = useKitTheme();
   const { title, helper, testID } = props;
   const tone: ListRowTone = props.variant === "destructive" ? "danger" : "neutral";
-  const style = listRowStyle(theme, { tone, twoLines: Boolean(helper) });
+  const style = listRowStyle(theme, { tone, twoLines: Boolean(helper), flush: props.flush });
   const trailingText =
     props.variant === "value" ? props.value : props.variant === "status" ? props.status : null;
 

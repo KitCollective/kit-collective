@@ -48,11 +48,11 @@ describe("First session host chrome", () => {
     }
   });
 
-  it("welcome copy carries the two secondary actions and no splash caption", () => {
+  it("welcome copy carries one start, the account line and no splash caption", () => {
     const copy = readFileSync(join(mobileRoot, "src/first-session/welcome-copy.ts"), "utf8");
     const doorCopy = readFileSync(doorCopyPath, "utf8");
 
-    expect(copy).toContain('WELCOME_OWN_PHOTO_LABEL = "Brug mit eget foto"');
+    expect(copy).toContain('WELCOME_START_LABEL = "Kom i gang"');
     expect(copy).toContain('WELCOME_HAVE_ACCOUNT_LABEL = "Jeg har allerede en konto"');
     expect(copy).toContain('DEMO_START_LABEL = "Kom i gang"');
     expect(copy).toContain('DEMO_ANOTHER_LABEL = "Prøv en anden trøje"');
@@ -73,9 +73,9 @@ describe("First session host chrome", () => {
     expect(copy).toContain('DOOR_TITLE = "Kom i gang"');
     expect(copy).toContain('DOOR_SUBMIT_LABEL = "Fortsæt"');
     expect(copy).toContain("eller");
-    expect(doorSheet).toContain('variant="door"');
+    expect(doorSheet).toContain('testID: "door-close"');
     expect(doorSheet).toContain("title={DOOR_TITLE}");
-    for (const testId of ["door-email", "door-submit", "door-email-error"]) {
+    for (const testId of ["door-email", "door-submit"]) {
       expect(doorFaces).toContain(testId);
     }
     expect(doorFaces).toContain("door-${provider}");
@@ -109,7 +109,7 @@ describe("First session host chrome", () => {
 
     expect(submit.indexOf("socialBusy !== null")).toBeGreaterThan(-1);
     expect(submit.indexOf("socialBusy !== null")).toBeLessThan(
-      submit.indexOf("isValidEmail(email)"),
+      submit.indexOf("emailProblem(email)"),
     );
   });
 

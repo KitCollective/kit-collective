@@ -1,6 +1,6 @@
 import type { KitType } from "@kit/domain";
 import { KIT_TYPE_LABELS_DA } from "@kit/domain";
-import { BRAND_MOMENTS, REDUCED_TRAVEL_MS } from "@/first-session/brand-moments";
+import { BRAND_MOMENTS } from "@/first-session/brand-moments";
 import type { DemoExampleId } from "@/first-session/session";
 
 export type DemoRowKey = "club" | "season" | "type";
@@ -16,13 +16,14 @@ export type ExampleJersey = {
 
 /**
  * The fixed result the demo plays. The demo never calls Vision or the API:
- * these labels are the whole answer. Clubs are fictional placeholders until
- * Nicklas supplies KitCollective's own photos.
+ * these labels are the whole answer. The club is made up and has no crest.
  */
 export const EXAMPLE_JERSEYS: readonly ExampleJersey[] = [
-  { id: "example-1", clubLabel: "Pladsholder FC", seasonLabel: "2023/24", type: "home" },
-  { id: "example-2", clubLabel: "Eksempel IF", seasonLabel: "2021/22", type: "away" },
-  { id: "example-3", clubLabel: "Prøve BK", seasonLabel: "2019/20", type: "third" },
+  { id: "example-1", clubLabel: "Eksempel FC", seasonLabel: "2011/12", type: "home" },
+  { id: "example-2", clubLabel: "Eksempel FC", seasonLabel: "2006/07", type: "away" },
+  { id: "example-3", clubLabel: "Eksempel FC", seasonLabel: "1978/79", type: "home" },
+  { id: "example-4", clubLabel: "Eksempel FC", seasonLabel: "1996/97", type: "third" },
+  { id: "example-5", clubLabel: "Eksempel FC", seasonLabel: "1985/86", type: "away" },
 ];
 
 export function exampleById(id: DemoExampleId): ExampleJersey {
@@ -62,38 +63,25 @@ export function demoSecondsLabel(measuredSeconds: number | null): string | null 
 export const DEMO_ROW_STEP_MS = 400;
 
 export type DemoTimeline = {
-  /** "fly": scaled transform from the tray. "crossfade": Reduce Motion. */
-  travel: "fly" | "crossfade";
-  travelMs: number;
   showsScanLine: boolean;
-  /** Start of each row's reveal, in ms from the tap, in resolve order. */
+  /** When each row resolves, in ms from the screen opening, in resolve order. */
   rowAtMs: readonly [number, number, number];
-  rowRevealMs: number;
-  /** When the result (example marker and actions) is complete. */
-  resultAtMs: number;
+  /** When the last row has resolved. */
+  doneAtMs: number;
 };
 
 export function demoTimeline(reduceMotion: boolean): DemoTimeline {
-  const { scanPassMs, rowRevealMs } = BRAND_MOMENTS.visionAtWork;
-  const travelMs = reduceMotion ? REDUCED_TRAVEL_MS : BRAND_MOMENTS.jerseyToStage.travelMs;
   // With the scan line the first row resolves when the first pass ends.
-  const firstRowAt = travelMs + (reduceMotion ? DEMO_ROW_STEP_MS : scanPassMs);
+  const firstRowAt = reduceMotion ? DEMO_ROW_STEP_MS : BRAND_MOMENTS.visionAtWork.scanPassMs;
   const rowAtMs: [number, number, number] = [
     firstRowAt,
     firstRowAt + DEMO_ROW_STEP_MS,
     firstRowAt + DEMO_ROW_STEP_MS * 2,
   ];
-  return {
-    travel: reduceMotion ? "crossfade" : "fly",
-    travelMs,
-    showsScanLine: !reduceMotion,
-    rowAtMs,
-    rowRevealMs,
-    resultAtMs: rowAtMs[2] + rowRevealMs,
-  };
+  return { showsScanLine: !reduceMotion, rowAtMs, doneAtMs: rowAtMs[2] };
 }
 
-/** Rows resolved `elapsedMs` after the tap, one at a time. */
+/** Rows resolved `elapsedMs` after the screen opened, one at a time. */
 export function demoResolvedRows(timeline: DemoTimeline, elapsedMs: number): DemoRowKey[] {
   return DEMO_ROW_KEYS.filter((_, index) => elapsedMs >= (timeline.rowAtMs[index] ?? Infinity));
 }

@@ -1,4 +1,4 @@
-/** Source sheet over the welcome screen: Brug mit eget foto. */
+/** Source sheet over the welcome screen, opened by Kom i gang. */
 export const SOURCE_SHEET_TITLE = "Tilføj trøje";
 export const SOURCE_SHEET_SENTENCE = "Op til tre billeder bliver én trøje.";
 export const SOURCE_CAMERA_LABEL = "Tag billede";
