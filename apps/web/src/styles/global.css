@@ -1,0 +1,196 @@
+/*
+ * Landing page tokens: "Projektørlys". Night room, one hard light, straw is the only colour
+ * and it is used as light (answers and actions), never as decoration.
+ * Source: .scratch/design/landing/billedretning.md and copy-og-struktur.md.
+ */
+:root {
+  --color-night: #121315;
+  --color-night-deep: #0b0c0d;
+  --color-graphite: #1b1c1f;
+  --color-chalk: #f2f2ef;
+  --color-chalk-dim: #c9cac5;
+  --color-concrete: #9a9ca2;
+  --color-line: #2b2d31;
+  --color-line-soft: #24262a;
+  --color-straw: #ebd96a;
+  --color-on-straw: #1b1c1f;
+  --color-straw-glow: rgb(235 217 106 / 18%);
+
+  --font-poster: "Saira Extra Condensed", "Arial Narrow", sans-serif;
+  --font-name: "Archivo Variable", "Archivo", system-ui, sans-serif;
+  --font-body: "IBM Plex Sans", system-ui, sans-serif;
+
+  --page-inset: 64px;
+  --page-max: 1440px;
+  --radius-photo: 4px;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+@media (max-width: 900px) {
+  :root {
+    --page-inset: 20px;
+  }
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  background: var(--color-night);
+  color: var(--color-chalk);
+  font-family: var(--font-body);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+body {
+  margin: 0;
+  overflow-x: clip;
+}
+
+img {
+  display: block;
+  max-width: 100%;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+
+.poster {
+  font-family: var(--font-poster);
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: -0.005em;
+  line-height: 0.875;
+}
+
+.section-title {
+  font-size: clamp(60px, 8.9vw, 128px);
+}
+
+.body {
+  font-size: clamp(16px, 1.3vw, 19px);
+  line-height: 1.55;
+  color: var(--color-chalk-dim);
+}
+
+.small {
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--color-concrete);
+}
+
+.straw {
+  color: var(--color-straw);
+}
+
+.page {
+  width: 100%;
+  max-width: var(--page-max);
+  margin-inline: auto;
+  padding-inline: var(--page-inset);
+}
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  height: 52px;
+  padding-inline: 24px;
+  border-radius: 999px;
+  font-family: var(--font-body);
+  font-weight: 600;
+  font-size: 16px;
+  transition:
+    transform 160ms var(--ease-out),
+    background-color 160ms var(--ease-out);
+}
+
+.button:active {
+  transform: scale(0.97);
+}
+
+.button--straw {
+  background: var(--color-straw);
+  color: var(--color-on-straw);
+}
+
+.button--chalk {
+  background: var(--color-chalk);
+  color: var(--color-night);
+}
+
+.button--ghost {
+  border: 1px solid #3a3c41;
+  color: var(--color-chalk);
+}
+
+.button--ghost:hover {
+  background: rgb(242 242 239 / 6%);
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-straw);
+  outline-offset: 3px;
+}
+
+/* Ruled list: hairlines between rows, no boxes. */
+.rules > * {
+  padding-block: 14px;
+  border-top: 1px solid var(--color-line);
+}
+
+.rules > :last-child {
+  border-bottom: 1px solid var(--color-line);
+}
+
+/* Motion hooks. The script adds `is-in` once an element is in view; without JS or with
+   reduced motion everything is simply visible. */
+.js [data-reveal] {
+  opacity: 0;
+  transform: translateY(24px);
+  transition:
+    opacity 700ms var(--ease-out),
+    transform 900ms var(--ease-out);
+  transition-delay: calc(var(--i, 0) * 90ms);
+}
+
+.js [data-reveal].is-in {
+  opacity: 1;
+  transform: none;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .js [data-reveal] {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}

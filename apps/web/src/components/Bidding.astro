@@ -1,0 +1,376 @@
+---
+import { Image } from "astro:assets";
+import henry from "../assets/landing/tiles/02.png";
+import Phone from "./Phone.astro";
+---
+
+<section class="bidding" id="bud" data-bidding>
+  <div class="bidding__light" aria-hidden="true"></div>
+
+  <div class="bidding__phone">
+    <Phone label="En samtale hvor sofie.b byder 550 kroner på en Arsenal-trøje" class="chat-phone">
+      <div class="chat" data-chat>
+        <div class="chat__head">
+          <span class="chat__back">‹</span>
+          <span class="chat__avatar">S</span>
+          <span class="chat__name">sofie.b</span>
+          <span class="chat__more">•••</span>
+        </div>
+        <div class="chat__body">
+          <p class="chat__day">I går</p>
+          <p class="msg msg--in" data-seq>Hej! Er der pletter eller huller i din Henry-trøje?</p>
+          <p class="msg msg--out" data-seq>Nej, den er fin. Lidt slid på trykket.</p>
+          <p class="chat__day" data-seq>I dag</p>
+          <div class="typing" data-seq data-typing><span></span><span></span><span></span></div>
+          <div class="bid" data-seq>
+            <Image src={henry} alt="" widths={[300, 600]} sizes="300px" loading="eager" />
+            <div class="bid__info">
+              <span>
+                <strong>Arsenal 11/12</strong>
+                <span>sofie.b byder på din trøje</span>
+              </span>
+              <span class="bid__amount">550 kr</span>
+            </div>
+            <div class="bid__actions">
+              <span class="bid__decline">Afvis</span>
+              <span class="bid__accept" data-accept>Accepter</span>
+            </div>
+          </div>
+        </div>
+        <div class="chat__input">
+          <span>Skriv en besked</span>
+        </div>
+      </div>
+    </Phone>
+  </div>
+
+  <div class="bidding__text">
+    <h2 class="poster section-title" data-reveal>Byd direkte<br />til samleren</h2>
+    <p class="body" data-reveal style="--i: 1">
+      Er en trøje åben for bud, sender du et beløb. Ejeren svarer i samme samtale. Ingen auktion og
+      ingen mellemmand.
+    </p>
+    <div class="stance" data-reveal style="--i: 2">
+      <p class="stance__line">
+        Vi sætter ikke pris på din trøje. <span class="straw">Det gør samlerne.</span>
+      </p>
+      <p class="small">Betaling og fragt aftaler I selv.</p>
+    </div>
+  </div>
+</section>
+
+<style>
+  .bidding {
+    position: relative;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    align-items: center;
+    gap: 64px;
+    min-height: 1040px;
+    padding: 88px var(--page-inset);
+    overflow: hidden;
+    border-top: 1px solid var(--color-line-soft);
+  }
+
+  .bidding__light {
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(
+      ellipse 420px 520px at 30% 52%,
+      rgb(235 217 106 / 16%) 0%,
+      transparent 70%
+    );
+    pointer-events: none;
+  }
+
+  .bidding__phone {
+    display: flex;
+    justify-content: center;
+  }
+
+  .bidding__text {
+    display: flex;
+    flex-direction: column;
+    gap: 28px;
+    max-width: 560px;
+  }
+
+  .stance {
+    margin-top: 16px;
+    padding-top: 28px;
+    border-top: 1px solid var(--color-line);
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .stance__line {
+    font-family: var(--font-name);
+    font-weight: 800;
+    font-size: clamp(26px, 2.4vw, 34px);
+    line-height: 1.18;
+    letter-spacing: -0.02em;
+  }
+
+  /* Chat screen at 390x844. */
+  .chat {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .chat__head {
+    margin-top: 54px;
+    height: 56px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding-inline: 18px;
+    border-bottom: 1px solid #e8e8e8;
+  }
+
+  .chat__back {
+    font-size: 30px;
+    line-height: 1;
+  }
+
+  .chat__avatar {
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    background: #ebebe8;
+    display: grid;
+    place-items: center;
+    font-family: var(--font-name);
+    font-weight: 700;
+    font-size: 13px;
+  }
+
+  .chat__name {
+    font-family: var(--font-name);
+    font-weight: 700;
+    font-size: 16px;
+  }
+
+  .chat__more {
+    margin-left: auto;
+    font-size: 14px;
+    letter-spacing: 1px;
+  }
+
+  .chat__body {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 16px;
+  }
+
+  .chat__day {
+    align-self: center;
+    font-size: 12px;
+    color: #6b6b6b;
+  }
+
+  .msg {
+    max-width: 270px;
+    padding: 10px 14px;
+    border-radius: 18px;
+    font-size: 15px;
+    line-height: 21px;
+  }
+
+  .msg--in {
+    align-self: flex-start;
+    background: #f4f4f2;
+  }
+
+  .msg--out {
+    align-self: flex-end;
+    background: #1b1c1f;
+    color: #ffffff;
+  }
+
+  .typing {
+    align-self: flex-start;
+    display: none;
+    gap: 4px;
+    padding: 14px 16px;
+    border-radius: 18px;
+    background: #f4f4f2;
+  }
+
+  .typing span {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #9a9ca2;
+    animation: typing 1s infinite;
+  }
+
+  .typing span:nth-child(2) {
+    animation-delay: 150ms;
+  }
+
+  .typing span:nth-child(3) {
+    animation-delay: 300ms;
+  }
+
+  @keyframes typing {
+    50% {
+      transform: translateY(-3px);
+      opacity: 0.5;
+    }
+  }
+
+  .bid {
+    width: 300px;
+    border: 1px solid #1b1c1f;
+    border-radius: 18px;
+    overflow: hidden;
+  }
+
+  .bid img {
+    width: 300px;
+    height: 170px;
+    object-fit: cover;
+    object-position: 50% 28%;
+  }
+
+  .bid__info {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 12px 14px 4px;
+  }
+
+  .bid__info strong {
+    display: block;
+    font-family: var(--font-name);
+    font-size: 15px;
+  }
+
+  .bid__info span span {
+    font-size: 12px;
+    color: #5e5e5e;
+  }
+
+  .bid__amount {
+    font-family: var(--font-poster);
+    font-weight: 800;
+    font-size: 32px;
+  }
+
+  .bid__actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    padding: 10px 14px 14px;
+  }
+
+  .bid__actions span {
+    height: 44px;
+    border-radius: 12px;
+    display: grid;
+    place-items: center;
+    font-weight: 600;
+    font-size: 15px;
+  }
+
+  .bid__decline {
+    background: #f4f4f2;
+  }
+
+  .bid__accept {
+    background: #1b1c1f;
+    color: #ffffff;
+    transition:
+      transform 160ms var(--ease-out),
+      background-color 300ms var(--ease-out),
+      color 300ms var(--ease-out);
+  }
+
+  .bid__accept:global(.is-pressed) {
+    transform: scale(0.96);
+  }
+
+  .bid__accept:global(.is-done) {
+    background: var(--color-straw);
+    color: var(--color-on-straw);
+  }
+
+  .chat__input {
+    margin: 0 16px 34px;
+    height: 46px;
+    border-radius: 999px;
+    background: #f4f4f2;
+    display: flex;
+    align-items: center;
+    padding-inline: 18px;
+    font-size: 15px;
+    color: #8a8a8a;
+  }
+
+  /* Sequence: hidden until the script shows each step in turn. */
+  :global(.js) [data-seq] {
+    opacity: 0;
+    transform: translateY(10px) scale(0.98);
+    transition:
+      opacity 400ms var(--ease-out),
+      transform 600ms var(--ease-out);
+  }
+
+  :global(.js) [data-seq]:global(.is-shown) {
+    opacity: 1;
+    transform: none;
+  }
+
+  .typing:global(.is-shown) {
+    display: flex;
+  }
+
+  @media (max-width: 900px) {
+    .bidding {
+      grid-template-columns: 1fr;
+      min-height: 0;
+      padding-block: 64px 0;
+      gap: 40px;
+    }
+
+    .bidding__phone {
+      order: 2;
+      height: 560px;
+      align-items: flex-start;
+      overflow: hidden;
+      margin-inline: calc(var(--page-inset) * -1);
+      padding-left: 44px;
+      justify-content: flex-start;
+    }
+
+    .bidding__light {
+      background: radial-gradient(
+        ellipse 300px 420px at 60% 75%,
+        rgb(235 217 106 / 16%) 0%,
+        transparent 70%
+      );
+    }
+  }
+
+  @media (max-width: 900px) {
+    .bidding__phone :global(.chat-phone) {
+      --phone-width: 340px;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    :global(.js) [data-seq] {
+      opacity: 1;
+      transform: none;
+    }
+
+    .typing {
+      display: none !important;
+    }
+  }
+</style>

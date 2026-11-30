@@ -28,7 +28,7 @@ name: kit-509
 - startRecording: kc__kit-509
 - extendedWaitUntil:
     visible:
-      id: collection-facts
+      id: crest-filter-bar
     timeout: 15000
 - waitForAnimationToEnd:
     timeout: 5000

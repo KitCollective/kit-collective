@@ -12,6 +12,12 @@ export function collectionGridStyle(theme: Theme) {
       gap: theme.space.sm,
       paddingTop: theme.space.sm,
     },
+    /** The team a crest picked: the count is raised beside its name. */
+    filterHeading: {
+      flexDirection: "row" as const,
+      alignItems: "flex-start" as const,
+      gap: theme.space.xs,
+    },
     longLine: { width: "75%" as const },
     shortLine: { width: "40%" as const },
   };

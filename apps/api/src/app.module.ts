@@ -10,6 +10,7 @@ import { IdentityModule } from "./identity/identity.module.js";
 import { ModerationModule } from "./moderation/moderation.module.js";
 import { NotifyModule } from "./notify/notify.module.js";
 import { VisionModule } from "./vision/vision.module.js";
+import { WaitlistModule } from "./waitlist/waitlist.module.js";
 import { WishlistModule } from "./wishlist/wishlist.module.js";
 
 @Module({
@@ -23,6 +24,7 @@ import { WishlistModule } from "./wishlist/wishlist.module.js";
     VisionModule,
     CollectionModule,
     WishlistModule,
+    WaitlistModule,
     ModerationModule,
     AdminModule,
     E2eModule,

@@ -264,7 +264,7 @@ name: kit-298
     stopApp: true
 - extendedWaitUntil:
     visible:
-      id: collection-facts
+      id: crest-filter-bar
     timeout: 30000
 - waitForAnimationToEnd:
     timeout: 5000
