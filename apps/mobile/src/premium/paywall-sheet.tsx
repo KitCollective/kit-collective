@@ -1,6 +1,7 @@
 import { Linking, ScrollView, View } from "react-native";
 import { useKitTheme } from "@/kit-theme";
 import { PaywallPlanRow } from "@/premium/paywall-plan-row";
+import { PaywallRail } from "@/premium/paywall-rail";
 import { paywallSheetStyle } from "@/premium/paywall-sheet-style";
 import type { PaywallPlanId, PaywallSheetView } from "@/premium/paywall-view-model";
 import { PAYWALL_LEGAL_URLS } from "@/premium/plus-view-model";
@@ -23,7 +24,7 @@ function openLegalUrl(url: string | null) {
   }
 }
 
-/** KitCollective+: start the trial, or buy a plan, with one button. */
+/** KitCollective+: sell the trial, or the plans, with one button. */
 export function PaywallSheet({
   visible,
   view,
@@ -53,14 +54,26 @@ export function PaywallSheet({
     <Sheet
       visible={visible}
       title="KitCollective+"
+      titleHidden={view.pitch !== null}
       dismissLabel="Luk"
       onDismiss={onDismiss}
       testID="paywall-sheet"
     >
-      <View style={style.close}>
+      <View style={view.pitch ? style.closeAlone : style.close}>
         <IconButton icon="close" label="Luk" onPress={onDismiss} testID="paywall-close" />
       </View>
+      {view.pitch ? <PaywallRail /> : null}
       <ScrollView style={style.scroll} contentContainerStyle={style.content}>
+        {view.pitch ? (
+          <View style={style.pitch}>
+            <Text variant="screenTitle" accessibilityRole="header">
+              {view.pitch.headline}
+            </Text>
+            <Text variant="body" color="contentSecondary">
+              {view.pitch.text}
+            </Text>
+          </View>
+        ) : null}
         <View style={style.benefits}>
           {view.benefits.map((benefit) => (
             <Text key={benefit} variant="body">
@@ -68,25 +81,6 @@ export function PaywallSheet({
             </Text>
           ))}
         </View>
-        {view.timeline.length > 0 ? (
-          <View style={style.timeline}>
-            {view.timeline.map((line, index) => (
-              <View
-                key={line.label}
-                accessible
-                accessibilityLabel={`${line.label}, ${line.text}`}
-                style={[style.step, index === 0 ? style.stepNow : style.stepLater]}
-              >
-                <View style={style.stepText}>
-                  <Text variant="headingSm">{line.label}</Text>
-                  <Text variant="caption" color="contentSecondary">
-                    {line.text}
-                  </Text>
-                </View>
-              </View>
-            ))}
-          </View>
-        ) : null}
         {view.plans.length > 0 ? (
           <View accessibilityRole="radiogroup" style={style.plans} testID="paywall-prices">
             {view.plans.map((plan) => (

@@ -10,21 +10,13 @@ export function paywallSheetStyle(theme: Theme) {
       marginTop: -(theme.type.title.lineHeight + theme.space.md + aboveTitle),
       marginBottom: -aboveTitle,
     },
+    // With no title to sit beside, it takes its own line above the rail.
+    closeAlone: { alignSelf: "flex-end" as const, marginTop: -theme.space.md },
     // Scrolls when large text outgrows the sheet; the button and links stay in view.
     scroll: { flexShrink: 1 },
     content: { gap: theme.space.md },
+    pitch: { gap: theme.space.sm },
     benefits: { gap: theme.space.sm },
-    timeline: {
-      flexDirection: "row" as const,
-      gap: theme.space.sm,
-      borderTopWidth: 1,
-      borderTopColor: theme.color.borderSubtle,
-      paddingTop: theme.space.lg,
-    },
-    step: { flex: 1, gap: theme.space.xxs, borderTopWidth: theme.space.xs },
-    stepNow: { borderTopColor: theme.color.fillPrimary },
-    stepLater: { borderTopColor: theme.color.fillTertiary },
-    stepText: { paddingTop: theme.space.sm },
     plans: { gap: theme.space.sm },
     footer: { gap: theme.space.sm, paddingTop: theme.space.md, paddingBottom: theme.space.sm },
     links: {

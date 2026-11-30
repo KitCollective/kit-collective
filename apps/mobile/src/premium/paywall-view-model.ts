@@ -27,12 +27,13 @@ export type PaywallPrimary = {
 };
 
 export type PaywallSheetView = {
+  /** Listed above the plans; the trial has its pitch instead. */
   benefits: string[];
+  pitch: { headline: string; text: string } | null;
   store: "loading" | "ready" | "unavailable" | "web";
   /** Why there are no plans. */
   message: string | null;
-  timeline: Array<{ label: string; text: string }>;
-  /** Under the trial's timeline; null while the price loads. */
+  /** Under the trial's button area; null while the price loads. */
   note: string | null;
   plans: PaywallPlan[];
   renewal: string | null;
@@ -160,7 +161,6 @@ export function buildPaywallSheetView(input: PaywallSheetInput): PaywallSheetVie
   const busy = activity.status === "busy";
   const error = activity.status === "failed" ? activity.message : null;
   const shared = {
-    benefits: PAYWALL_BENEFITS,
     store,
     error,
     // The web has no store to restore from.
@@ -172,8 +172,9 @@ export function buildPaywallSheetView(input: PaywallSheetInput): PaywallSheetVie
     const priceUnknown = store === "unavailable" || store === "web";
     return {
       ...shared,
+      benefits: [],
+      pitch: { headline: body.headline, text: body.pitch },
       message: null,
-      timeline: body.timeline,
       note: body.priceLine ?? (priceUnknown ? TRIAL_WITHOUT_PRICE : null),
       plans: [],
       renewal: null,
@@ -211,13 +212,14 @@ export function buildPaywallSheetView(input: PaywallSheetInput): PaywallSheetVie
 
   return {
     ...shared,
+    benefits: PAYWALL_BENEFITS,
+    pitch: null,
     message:
       store === "web"
         ? (offer?.webUnavailableMessage ?? null)
         : store === "unavailable"
           ? STORE_UNAVAILABLE_MESSAGE
           : null,
-    timeline: [],
     note: null,
     plans,
     renewal: chosen && price ? renewalTerms(chosen.id, price, input.platform) : null,

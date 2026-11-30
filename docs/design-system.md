@@ -34,7 +34,7 @@ Flag missing context; do not invent values, tokens, variants, or rules.
 2. **One dark action.** At most one filled primary action per screen. Selection is never a black fill. *Violate:* black selected chips next to a black Save.
 3. **Real objects, not dashboards.** Counts, filters and progress are shown with jerseys, crests and type. *Violate:* a mini bar chart, a stat card.
 4. **Say it once.** No helper text that repeats the title or explains an obvious control.
-5. **Alive in a few moments.** Everyday motion is barely visible; delight is spent on six named moments (§6).
+5. **Alive in a few moments.** Everyday motion is barely visible; delight is spent on seven named moments (§6).
 
 ### Trøjerummet 2: architecture
 
@@ -196,6 +196,7 @@ Gate: tab switches and keyboard do not animate; screen transitions are the platf
 | Condition | thumb follows the finger; number grows 1.15 | step |
 | Found wish | grey to colour 600 ms; underline draws. Once per match | success |
 | Bid accepted | buttons crossfade to status; system line rises 8pt | success |
+| Paywall (2026-11-30) | the trial sheet opens on the rail; a drawn jersey drops 24pt onto it and swings ±3° once, under 700 ms. No bundled photo | none |
 
 Everyday: press 0.97; segment and switch 180 ms; filter underline 220 ms; sheet spring; toast in 200 / out 150; skeleton pulse.
 These replace the 2026-10-09 first-session brand moments where they overlap; the Vision scan moment stays.

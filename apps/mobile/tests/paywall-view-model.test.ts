@@ -30,9 +30,10 @@ const view = (overrides: Partial<PaywallSheetInput> = {}) =>
 
 const trialBody = {
   kind: "trial" as const,
-  timeline: [{ label: "I dag", text: "3 dage gratis" }],
+  headline: "Din trøje dukker op.",
+  pitch: "Vi holder øje.",
   priceLine: "Derefter 39,00 kr./md. Intet trækkes automatisk.",
-  buttonLabel: "Start gratis prøve",
+  buttonLabel: "Prøv gratis i 3 dage",
 };
 
 describe("plans", () => {
@@ -93,8 +94,12 @@ describe("one button buys", () => {
   it("starts the trial, with no plan to choose", () => {
     const trial = view({ body: trialBody });
     expect(trial.plans).toEqual([]);
-    expect(trial.primary).toMatchObject({ kind: "trial", label: "Start gratis prøve" });
-    expect(trial.timeline).toEqual(trialBody.timeline);
+    expect(trial.primary).toMatchObject({ kind: "trial", label: "Prøv gratis i 3 dage" });
+    expect(trial.pitch).toEqual({ headline: trialBody.headline, text: trialBody.pitch });
+    // The headline says it; the benefit list belongs to the buy body.
+    expect(trial.benefits).toEqual([]);
+    expect(view().benefits).toHaveLength(2);
+    expect(view().pitch).toBeNull();
     expect(trial.note).toBe(trialBody.priceLine);
     expect(trial.renewal).toBeNull();
   });
