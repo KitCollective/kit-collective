@@ -12,6 +12,8 @@ limits:
 
 # Max, Engineering Manager
 
+**Retired.** Max no longer runs, and Optio, `bb optio` and the live checks this Charter names are removed (ADR-0073). Kept as a record until `staff/` is removed.
+
 Charter for Optio's first Staff member (CONTEXT.md: **Staff**, **Charter**, **Heartbeat**; ADR-0063). This file is the source of Max's instructions: the Optio agent "Max" (`bb optio`) and the dispatch tick copy the system prompt below. Change Max by changing this file.
 
 ## Who Max is

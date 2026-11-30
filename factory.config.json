@@ -136,7 +136,6 @@
       "reports/**",
       "research_notes/**",
       "onboard-register/**",
-      "paperclip/**",
       "staff/**",
       "tools/**",
       ".gitignore",
@@ -159,7 +158,6 @@
         "paths": [
           "apps/**",
           "packages/**",
-          "plugins/**",
           "seed/**"
         ],
         "command": "pnpm typecheck",
@@ -184,7 +182,6 @@
         "paths": [
           "apps/**",
           "packages/**",
-          "plugins/**",
           "seed/**",
           "scripts/**",
           "docs/**",
@@ -193,14 +190,6 @@
         ],
         "command": "pnpm check:review-gate",
         "timeoutSeconds": 300
-      },
-      {
-        "id": "optio",
-        "paths": [
-          "plugins/factory/**"
-        ],
-        "command": "pnpm test:optio",
-        "timeoutSeconds": 600
       },
       {
         "id": "domain",

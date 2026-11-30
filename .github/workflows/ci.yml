@@ -38,7 +38,6 @@ jobs:
     outputs:
       typecheck: ${{ steps.select.outputs.typecheck }}
       factory: ${{ steps.select.outputs.factory }}
-      optio: ${{ steps.select.outputs.optio }}
       packages: ${{ steps.select.outputs.packages }}
       api: ${{ steps.select.outputs.api }}
       image: ${{ steps.select.outputs.image }}
@@ -102,10 +101,6 @@ jobs:
 
       - name: Check signal-up create contract
         run: node scripts/tests/check-signal-up-create-contract.mjs
-
-      - name: Test Optio plugin
-        if: needs.select.outputs.optio == 'true'
-        run: pnpm test:optio
 
   # The selected package tests except the API.
   apps:
