@@ -331,6 +331,16 @@ export class CollectionController {
     return this.collectionService.patchPrivate(user.sub, jerseyId, body);
   }
 
+  @Patch("collection/jerseys/:jerseyId/story")
+  @UseGuards(JwtAuthGuard)
+  patchStory(
+    @CurrentUser() user: JwtPayload,
+    @Param("jerseyId") jerseyId: string,
+    @Body() body: unknown,
+  ) {
+    return this.collectionService.patchStory(user.sub, jerseyId, body);
+  }
+
   @Patch("collection/jerseys/:jerseyId")
   @UseGuards(JwtAuthGuard)
   updateJersey(

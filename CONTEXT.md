@@ -154,9 +154,19 @@ _Avoid_: Kit (for a copy), collection item; stuffing a national side into `clubI
 How worn a UserJersey is, as the Collector judges it: a whole number 1–10, where 1 is worn out and 10 is as new. Required at Save, never pre-selected and never set by Vision. Shown as "8" with "Stand af 10", or "stand 8" in a line of text. Stored values from before 2026-11-30 became new 10, used 7, worn 4.
 _Avoid_: new / used / worn as stored values; star ratings; grade; half points
 
+**Signed** (Signeret):
+An optional mark the Collector sets on a UserJersey, false until set. It is the Collector's own claim: nothing verifies it and Vision never sets it. A signed UserJersey shows its first `signature` close-up large on its page.
+_Avoid_: verified signature, authenticity (a separate field); Vision detecting a signature
+
+**Story** (Historie):
+The Collector's own words about a UserJersey, stored in its `notes`, at most 1000 characters. Shown to the owner only.
+_Avoid_: a second story field; description (that is a photo's Beskrivelse); showing it to another Collector
+
 **UserJerseyPhoto**:
 One photo on a UserJersey. Four universal roles (`front` | `back` | `left` | `right` — Forside /
-Bagside / Venstre / Højre) plus many `other` (Andet) with an optional free Beskrivelse. At most ten
+Bagside / Venstre / Højre) plus many `other` (Andet) with an optional free Beskrivelse, and three
+detail roles for close-ups: `signature` (Signatur), `neck_label` (Nakkemærke) and `badge` (Badge),
+any number of each, added on the jersey page and not offered by capture. At most ten
 photos per UserJersey. Mærke is not a role.
 _Avoid_: a third fixed `label` role; a closed Andet enum; more than ten photos on one copy; Vision
 assigning roles

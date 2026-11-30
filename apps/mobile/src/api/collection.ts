@@ -6,6 +6,7 @@ import {
   type CollectionSavePhoto,
   type CollectionSaveRequest,
   type CollectionSaveResponse,
+  type CollectionStoryPatch,
   collectionJerseySchema,
   collectionJerseysSchema,
   collectionJerseyUpdateResponseSchema,
@@ -83,6 +84,29 @@ export async function updateUserJersey(
   payload: CollectionJerseyUpdate,
 ): Promise<CollectionJersey> {
   const response = await requestJson(`/v1/collection/jerseys/${jerseyId}`, {
+    method: "PATCH",
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+      "Accept-Language": "da",
+    },
+    body: JSON.stringify(payload),
+  });
+
+  if (!response.ok) {
+    throw new CollectionFetchError("Kunne ikke opdatere trøjen", response.status);
+  }
+
+  const body = collectionJerseyUpdateResponseSchema.parse(await response.json());
+  return collectionJerseySchema.parse(body.jersey);
+}
+
+/** Sets the signed flag or the story; what is left out stays as it is. */
+export async function updateJerseyStory(
+  accessToken: string,
+  jerseyId: string,
+  payload: CollectionStoryPatch,
+): Promise<CollectionJersey> {
+  const response = await requestJson(`/v1/collection/jerseys/${jerseyId}/story`, {
     method: "PATCH",
     headers: {
       Authorization: `Bearer ${accessToken}`,

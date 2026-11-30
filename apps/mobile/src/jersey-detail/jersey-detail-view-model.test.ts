@@ -4,8 +4,10 @@ import { describe, expect, it } from "vitest";
 import {
   buildJerseyDetailView,
   canAddJerseyPhoto,
+  isNewStory,
   JERSEY_PHOTO_ADD_ERROR,
   jerseyDeleteConfirmCopy,
+  jerseyPhotoChoices,
   jerseySettingsView,
   replaceJerseyInList,
 } from "@/jersey-detail/jersey-detail-view-model";
@@ -224,6 +226,108 @@ describe("photo strip", () => {
 
   it("is empty with one photo", () => {
     expect(view(jersey({ photos: [photo("a")] })).stripPhotos).toEqual([]);
+  });
+});
+
+describe("a signed jersey and its story", () => {
+  const photo = (id: string, role: CollectionJersey["photos"][number]["role"] = "other") => ({
+    id,
+    role,
+    source: "gallery" as const,
+    objectKey: id,
+    photoUrl: `/v1/photos/${id}`,
+    ocrStatus: "none" as const,
+  });
+
+  it("quotes the story, and tapping it changes it", () => {
+    const own = view(jersey({ notes: "Fra tribunen." }));
+
+    expect(own.story).toMatchObject({
+      text: "”Fra tribunen.”",
+      accessibilityLabel: "Historie, Fra tribunen.",
+      accessibilityHint: "Ændrer historien",
+    });
+    expect(own.addStory).toBeNull();
+  });
+
+  it("offers to write a story while there is none", () => {
+    const own = view(jersey({ notes: null }));
+
+    expect(own.story).toBeNull();
+    expect(own.addStory).toEqual({ title: "Historie", value: "Tilføj" });
+  });
+
+  it("shows the signature close-up large, and not again in the strip", () => {
+    const own = view(
+      jersey({
+        signed: true,
+        photos: [photo("a", "front"), photo("b", "signature"), photo("c", "back")],
+      }),
+    );
+
+    expect(own.signature).toEqual({
+      id: "b",
+      photoUrl: "/v1/photos/b",
+      caption: "Signeret",
+      accessibilityLabel: "Brøndby IF, nærbillede af signaturen",
+    });
+    expect(own.stripPhotos.map((item) => item.id)).toEqual(["c"]);
+    expect(own.addSignature).toBeNull();
+  });
+
+  it("asks for the signature close-up on a signed jersey that has none", () => {
+    const own = view(jersey({ signed: true, photos: [photo("a", "front")] }));
+
+    expect(own.signature).toBeNull();
+    expect(own.addSignature).toEqual({ title: "Nærbillede af signaturen", value: "Tilføj" });
+  });
+
+  it("does not ask for the signature close-up at the photo cap", () => {
+    const photos = Array.from({ length: MAX_USER_JERSEY_PHOTOS }, (_, index) => photo(`p${index}`));
+
+    expect(view(jersey({ signed: true, photos })).addSignature).toBeNull();
+  });
+
+  it("keeps a signature close-up in the strip once the jersey is unmarked", () => {
+    const own = view(
+      jersey({ signed: false, photos: [photo("a", "front"), photo("b", "signature")] }),
+    );
+
+    expect(own.signature).toBeNull();
+    expect(own.addSignature).toBeNull();
+    expect(own.stripPhotos.map((item) => item.id)).toEqual(["b"]);
+  });
+
+  it("names what a close-up in the strip shows", () => {
+    const own = view(
+      jersey({ photos: [photo("a", "front"), photo("b", "neck_label"), photo("c", "badge")] }),
+    );
+
+    expect(own.stripPhotos.map((item) => item.accessibilityLabel)).toEqual([
+      "Brøndby IF, nærbillede af nakkemærket, foto 2 af 3",
+      "Brøndby IF, nærbillede af badget, foto 3 af 3",
+    ]);
+  });
+
+  it("offers each close-up when adding a photo, the signature only on a signed jersey", () => {
+    expect(jerseyPhotoChoices(false).map((choice) => choice.role)).toEqual([
+      "other",
+      "neck_label",
+      "badge",
+    ]);
+    expect(jerseyPhotoChoices(true)).toEqual([
+      { role: "other", title: "Tilføj foto" },
+      { role: "signature", title: "Nærbillede af signaturen" },
+      { role: "neck_label", title: "Nærbillede af nakkemærket" },
+      { role: "badge", title: "Nærbillede af badget" },
+    ]);
+  });
+
+  it("saves a story only when it says something new", () => {
+    expect(isNewStory("Før", " Før ")).toBe(false);
+    expect(isNewStory(null, "   ")).toBe(false);
+    expect(isNewStory(null, "Ny")).toBe(true);
+    expect(isNewStory("Før", "")).toBe(true);
   });
 });
 
