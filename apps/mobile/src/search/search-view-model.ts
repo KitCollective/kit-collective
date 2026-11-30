@@ -45,7 +45,8 @@ export type SearchCollectorRow = {
 export type SearchShelf =
   | { kind: "teams"; title: string; teams: SearchTeam[] }
   | { kind: "open-for-bid"; tiles: SearchTile[]; seeAllHref: SearchSeeAllHref }
-  | { kind: "collectors"; rows: SearchCollectorRow[] };
+  | { kind: "collectors"; rows: SearchCollectorRow[] }
+  | { kind: "recently-seen"; tiles: SearchTile[] };
 
 export const OPEN_FOR_BID_SEE_ALL_HREF: SearchSeeAllHref = {
   pathname: "/(tabs)/search",
@@ -188,10 +189,12 @@ export function buildSearchHome(
 ): { shelves: SearchShelf[] } {
   const shelves: SearchShelf[] = [];
 
-  const mine = myTeams(ownJerseys);
+  // Off in Privatlivsvalg: nothing here is ordered by the Collector's own jerseys.
+  const mine = home.personalised === false ? [] : myTeams(ownJerseys);
   const teams = mine.length > 0 ? mine : popularTeams(home);
   const openForBid = home.openForBid ?? [];
   const collectors = home.collectors ?? [];
+  const recentlySeen = home.recentlySeen ?? [];
 
   if (teams.length > 0) {
     shelves.push({
@@ -219,6 +222,10 @@ export function buildSearchHome(
         href: peerProfileHref(collector.handle),
       })),
     });
+  }
+
+  if (recentlySeen.length > 0) {
+    shelves.push({ kind: "recently-seen", tiles: recentlySeen.map(buildSearchTile) });
   }
 
   return { shelves };

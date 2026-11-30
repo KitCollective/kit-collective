@@ -50,6 +50,12 @@ export function writePlaceOverview<K extends PlaceId>(
   notifyPlaceOverviews();
 }
 
+/** Drops one place's snapshot, so it is fetched again instead of showing what no longer holds. */
+export function forgetPlaceOverview(place: PlaceId): void {
+  delete snapshots[place];
+  notifyPlaceOverviews();
+}
+
 export function clearPlaceOverviews(): void {
   for (const place of PLACE_ORDER) {
     delete snapshots[place];

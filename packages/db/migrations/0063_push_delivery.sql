@@ -1,4 +1,4 @@
--- 0062_push_delivery
+-- 0063_push_delivery
 -- Push: the devices a Collector can be reached on, whether a finished Vision result has been read
 -- by their app, and which pushes have already gone, so nothing is told twice.
 -- Safe to run again: every statement is guarded.

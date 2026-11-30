@@ -15,7 +15,7 @@ Device registration and a push sender (none found in the code). Milestone 4 (dec
 
 ## State 2026-11-30
 
-**Built**: `PUT`/`DELETE /v1/notify/push-devices`, a push sender (recording by default, Expo with `PUSH_ADAPTER=expo`), and one "Bunkerne er klar" push per capture session when no app has read the finished grouping within 10 s. The app registers while signed in, drops the device on log out, shows "Du kan lukke appen. Vi giver besked, når bunkerne er klar." once Vision has the photos, and otherwise offers "Giv mig besked, når bunkerne er klar". A closed app fetches the run it started instead of asking Vision again; the session is parked so Samling shows the way back. Migration `0062_push_delivery`.
+**Built**: `PUT`/`DELETE /v1/notify/push-devices`, a push sender (recording by default, Expo with `PUSH_ADAPTER=expo`), and one "Bunkerne er klar" push per capture session when no app has read the finished grouping within 10 s. The app registers while signed in, drops the device on log out, shows "Du kan lukke appen. Vi giver besked, når bunkerne er klar." once Vision has the photos, and otherwise offers "Giv mig besked, når bunkerne er klar". A closed app fetches the run it started instead of asking Vision again; the session is parked so Samling shows the way back. Migration `0063_push_delivery`.
 
 **Proven in tests only** (the boxes stay unticked until a push has reached a phone): registration and removal, one push per session, none when the result was read, none with push off.
 

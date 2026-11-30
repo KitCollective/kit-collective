@@ -15,6 +15,7 @@ export const search = {
   back: "Tilbage",
   clear: "Ryd søgning",
   openForBid: "Åbne for bud",
+  recentlySeen: "Senest sete",
   seeAll: "Se alle",
   collectors: "Samlere",
   jerseys: "Trøjer",

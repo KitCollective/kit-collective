@@ -173,6 +173,22 @@ describe("buildSearchHome", () => {
     });
   });
 
+  it("orders nothing by my own collection once suggestions are off", () => {
+    const { shelves } = buildSearchHome({ ...fullHome(), personalised: false }, [ownJersey()]);
+    const teams = shelfOf(shelves, "teams");
+
+    expect(teams.title).toBe("Klubber og landshold");
+    expect(teams.teams.map((team) => team.label)).toEqual(["Danmark", "FC København"]);
+  });
+
+  it("ends with the jerseys I have seen, when the server remembers any", () => {
+    const home = { ...fullHome(), recentlySeen: [discoverJersey()] };
+    const { shelves } = buildSearchHome(home, [ownJersey()]);
+
+    expect(kinds(shelves).at(-1)).toBe("recently-seen");
+    expect(shelfOf(shelves, "recently-seen").tiles.map((tile) => tile.id)).toEqual([JERSEY_ID]);
+  });
+
   it("leaves out a shelf with nothing in it", () => {
     expect(kinds(buildSearchHome({ ...fullHome(), openForBid: [] }, []).shelves)).toEqual([
       "teams",
