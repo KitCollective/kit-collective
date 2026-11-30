@@ -11,6 +11,8 @@ import { Text } from "./text";
 export type SheetProps = {
   visible: boolean;
   title: string;
+  /** For a sheet that opens with a headline of its own. */
+  titleHidden?: boolean;
   /** One line under the title. */
   sentence?: string;
   variant?: SheetVariant;
@@ -27,6 +29,7 @@ export type SheetProps = {
 export function Sheet({
   visible,
   title,
+  titleHidden = false,
   sentence,
   variant = "form",
   onDismiss,
@@ -75,9 +78,11 @@ export function Sheet({
                 <View style={style.grabber} />
               </View>
               <View style={style.body}>
-                <Text variant="title" accessibilityRole="header">
-                  {title}
-                </Text>
+                {titleHidden ? null : (
+                  <Text variant="title" accessibilityRole="header">
+                    {title}
+                  </Text>
+                )}
                 {sentence ? (
                   <Text variant="body" color="contentSecondary">
                     {sentence}

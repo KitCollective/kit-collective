@@ -1,16 +1,13 @@
-import { StyleSheet, View } from "react-native";
-import { Sheet } from "@/components/catalog-ui";
-import {
-  ListDangerRow,
-  ListNavigateRow,
-  ProfileRowDivider,
-  ProfileSurfaceGroup,
-} from "@/components/profile-ui";
-import { space } from "@/theme/tokens";
-import { WISH_MORE } from "@/wishlist/wishlist-view-model";
+import { View } from "react-native";
+import { useKitTheme } from "@/kit-theme";
+import { ListRow, Sheet } from "@/ui";
+import { wishSheetsStyle } from "./wish-sheets-style";
+import { WISH_MORE, type WishRowView } from "./wishlist-view-model";
 
 type WishMoreSheetProps = {
   visible: boolean;
+  /** The wish More was opened on; kept while the sheet leaves. */
+  wish: WishRowView | null;
   onDismiss: () => void;
   onModalHide: () => void;
   onEdit: () => void;
@@ -19,35 +16,38 @@ type WishMoreSheetProps = {
 
 export function WishMoreSheet({
   visible,
+  wish,
   onDismiss,
   onModalHide,
   onEdit,
   onDelete,
 }: WishMoreSheetProps) {
+  const style = wishSheetsStyle(useKitTheme());
+
   return (
-    <Sheet visible={visible} title={WISH_MORE.name} onDismiss={onDismiss} onModalHide={onModalHide}>
-      <View style={styles.body}>
-        <ProfileSurfaceGroup>
-          <ListNavigateRow
-            title={WISH_MORE.editLabel}
-            onPress={onEdit}
-            testID="wishlist-more-edit"
-          />
-          <ProfileRowDivider />
-          <ListDangerRow
-            title={WISH_MORE.deleteLabel}
-            icon="trash-outline"
-            onPress={onDelete}
-            testID="wishlist-more-delete"
-          />
-        </ProfileSurfaceGroup>
+    <Sheet
+      visible={visible}
+      title={wish?.title ?? WISH_MORE.name}
+      sentence={wish ? [wish.season, wish.detail].filter(Boolean).join(", ") : undefined}
+      dismissLabel="Luk"
+      onDismiss={onDismiss}
+      onModalHide={onModalHide}
+      testID="wishlist-more-sheet"
+    >
+      <View style={style.rows}>
+        <ListRow
+          variant="link"
+          title={WISH_MORE.editLabel}
+          onPress={onEdit}
+          testID="wishlist-more-edit"
+        />
+        <ListRow
+          variant="destructive"
+          title={WISH_MORE.deleteLabel}
+          onPress={onDelete}
+          testID="wishlist-more-delete"
+        />
       </View>
     </Sheet>
   );
 }
-
-const styles = StyleSheet.create({
-  body: {
-    gap: space.gapLg,
-  },
-});

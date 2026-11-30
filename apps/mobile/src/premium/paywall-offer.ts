@@ -36,7 +36,13 @@ export type PaywallOfferState = {
   webUnavailableMessage: string | null;
   monthPrice: string | null;
   yearPrice: string | null;
+  /** Numbers behind the prices, for the monthly price and the saving. */
+  monthAmount?: number;
+  yearAmount?: number;
+  currency?: string;
 };
+
+export const NO_PURCHASE_TO_RESTORE_MESSAGE = "Ingen tidligere køb fundet";
 
 export async function loadPaywallOfferState(): Promise<PaywallOfferState> {
   const client = createStoreBillingClient();
@@ -51,11 +57,16 @@ export async function loadPaywallOfferState(): Promise<PaywallOfferState> {
 
   const prices = await client.fetchProductPrices(PAYWALL_PRODUCT_IDS);
   const byId = mapProductPricesById(prices);
+  const month = prices.find((price) => price.productId === OFFER_PRODUCT_IDS.month);
+  const year = prices.find((price) => price.productId === OFFER_PRODUCT_IDS.year);
   return {
     iapAvailable: true,
     webUnavailableMessage: null,
     monthPrice: byId[OFFER_PRODUCT_IDS.month] ?? null,
     yearPrice: byId[OFFER_PRODUCT_IDS.year] ?? null,
+    monthAmount: month?.amount,
+    yearAmount: year?.amount,
+    currency: month?.currency ?? year?.currency,
   };
 }
 
@@ -76,7 +87,7 @@ export async function restorePaywallPurchases(accessToken: string): Promise<Enti
   const client = createStoreBillingClient();
   const restored = await client.restorePurchases();
   if (!restored) {
-    throw new Error("Ingen tidligere køb fundet");
+    throw new Error(NO_PURCHASE_TO_RESTORE_MESSAGE);
   }
 
   return billingApi().restoreIapPurchases(accessToken, {

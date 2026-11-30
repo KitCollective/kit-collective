@@ -1,5 +1,5 @@
 # Ønsker for a Collector with no live Entitlement sells itself; its one button opens the paywall Sheet.
-# The flow never taps Start gratis prøve, so the fixed peer user keeps an unused trial.
+# The flow never taps the trial button, so the fixed peer user keeps an unused trial.
 appId: app.kitcollective.mobile
 name: wishlist-paywall
 ---
@@ -24,7 +24,7 @@ name: wishlist-paywall
     timeout: 15000
 # A Collector with an unused trial is offered it: this is what the app decides, so it is required.
 - extendedWaitUntil:
-    visible: Start gratis prøve
+    visible: Prøv gratis i .*
     timeout: 15000
 # The Sheet opens before the store answers, and the simulator's store does not always answer. Wait
 # for the price row so the screenshot has it when it comes; the flow does not depend on the store.
