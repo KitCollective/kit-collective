@@ -21,23 +21,7 @@ name: add-jersey
 - takeScreenshot: kc__add-jersey__01-source-sheet
 - tapOn:
     id: capture-source-gallery
-- tapOn: Fotos
-# The system photo picker has no stable ids. The simulator's library holds the
-# fixture photo, newest first, among the iOS sample photos: the first cell by
-# point, then Done by its text. iOS sometimes shows a "Private Access to Photos"
-# banner that pushes the grid down about 162px, so the banner subflow waits for
-# the picker, pauses so a cold simulator has loaded its cells, and closes the
-# banner before the cell tap. The picker's Done stays disabled until a cell is
-# selected, and on a slow hosted simulator a tap can fire before the selection
-# is live and be swallowed, leaving the picker open. So the done subflow waits
-# for an enabled Done (English: the hosted simulator's locale is fixed), taps it,
-# and taps again while an enabled Done still shows. Never a retry keyed on
-# Confirm not being visible: a stray tap at the confirm point would land on the
-# Confirm hub.
-- runFlow: ../subflows/photo-picker-banner.yaml
-- tapOn:
-    point: 16%,25%
-- runFlow: ../subflows/photo-picker-done.yaml
+- runFlow: ../subflows/pick-own-photo.yaml
 # Wait for the fixed Vision suggestion to land: a screenshot of the analysing
 # state would differ from run to run.
 - extendedWaitUntil:

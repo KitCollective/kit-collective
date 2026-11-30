@@ -27,7 +27,9 @@ All of today's photos preselected, piles forming, and a condition question while
 
 **iOS permission text (approved by Nicklas, 2026-11-30)**: "KitCollective viser dine fotos, så du kan vælge flere billeder af dine trøjer på én gang." It replaces "KitCollective bruger dit galleri til at tilføje trøjer.", which message photos also showed. `PHPhotoLibraryPreventAutomaticLimitedAccessAlert` is set.
 
-**Not seen (Bulk 1)**: "Ingen albums" (added after the run, when Albums turned out blank), an album with photos, "Vælg fotos" as the answer to the dialog (limited access), "Kamera", "Luk", a day without photos, photos only in iCloud, a large library, Android, a physical device. No flow picks through the own picker. The regression flows `add-jersey`, `add-jersey-low-confidence`, `add-jersey-vision-failure` and `add-jersey-vision-off` pick in the system picker behind "Fotos" and will now meet the own picker; they need updating before the next regression run.
+**Not seen (Bulk 1)**: "Ingen albums" (added after the run, when Albums turned out blank), an album with photos, "Vælg fotos" as the answer to the dialog (limited access), "Kamera", "Luk", a day without photos, photos only in iCloud, a large library, Android, a physical device.
+
+**Regression flows**: `add-jersey`, `add-jersey-low-confidence`, `add-jersey-vision-failure` and `add-jersey-vision-off` now pick through the own picker (`subflows/pick-own-photo.yaml`). All four passed locally (iOS 27, cached native binary with this branch's JavaScript, nothing published) with the fixture photo dated today; `add-jersey-vision-off` also passed on a temporary simulator with the fixture dated 2025, which covers Seneste with nothing preselected. The access dialog did not show in those runs. The hosted runner was not used. The slice flows that use `subflows/photo-picker-banner.yaml` still expect the system picker.
 
 **Built (Bulk 2)**: the sorting place inside the bulk overview. Title, count and progress bar, a pile per jersey, the pile still being read, and "Hvilken stand er de fleste i?". The answer is preselected on every jersey from these photos, including piles that form later, and is stored with the session. A condition the Collector chose on one jersey stays.
 
@@ -48,4 +50,4 @@ All of today's photos preselected, piles forming, and a condition question while
 
 **Seen on the iOS 27 simulator** (local API, fixed Vision `mixed-grouping`, eight photos; the cached native binary with this branch's JavaScript swapped in; flows written for this check and not committed): the sorting place from "Sorterer 8 fotos" to three piles, the photo travelling up into its pile, reduce motion with no travel, the answer 7 preselected on Confirm.
 
-**Not seen**: the crest fading in (no pile had a club), a screen reader, dragging on the scale, "Færdig", "Spring over", a slow or failing Vision, dark mode, large Dynamic Type, small phones, Android, a physical device. No flow in `.maestro/regression` was run.
+**Not seen**: the crest fading in (no pile had a club), a screen reader, dragging on the scale, "Færdig", "Spring over", a slow or failing Vision, dark mode, large Dynamic Type, small phones, Android, a physical device. Of `.maestro/regression`, only the four add flows above were run.
