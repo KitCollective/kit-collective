@@ -97,7 +97,7 @@ export function MatchRow({ row, accessToken }: { row: WishMatchRow; accessToken:
           source={thumb.thumbUrl ? { uri: resolvePhotoUrl(thumb.thumbUrl), headers } : undefined}
         />
       ))}
-      <View style={style.matchesLabel}>
+      <View style={row.thumbs.length > 0 ? style.matchesAfterPhotos : style.matchesAlone}>
         <Text variant="headingSm">{row.label}</Text>
       </View>
     </View>

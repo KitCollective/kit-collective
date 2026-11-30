@@ -29,7 +29,8 @@ export function wishFormStyle(theme: Theme, { disabled }: { disabled: boolean })
       gap: theme.space.sm,
       paddingBottom: theme.space.md,
     },
-    matchesLabel: { flex: 1, paddingLeft: theme.space.xs },
+    matchesAfterPhotos: { flex: 1, paddingLeft: theme.space.xs },
+    matchesAlone: { flex: 1 },
     dock: { paddingHorizontal: theme.space.lg, paddingTop: theme.space.sm },
     dockGap: theme.space.lg,
   };
