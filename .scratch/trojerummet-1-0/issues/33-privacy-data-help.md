@@ -1,6 +1,6 @@
 # 33 · Privacy choices, data, help and export
 
-Status: in-progress
+Status: built, not landed
 Milestone: 6 · Profil og privatliv
 Blocked by: 31
 write-scope: apps/mobile/app/(tabs)/profile/**, apps/api/src/identity/**, apps/api/src/collection/**, packages/db/**, packages/api-contract/src/**
@@ -41,4 +41,7 @@ Choices made:
 Open:
 
 - Vilkår, privatlivspolitik and support e-mail addresses.
-- `expo-sharing` is a native module: the share sheet needs a new native build.
+- `expo-sharing` is a native module: the share sheet needs a new native build. A full build was not possible (8 GB free, the script asks for 12), so **the share sheet is not seen**; a build without the module shows "Kunne ikke hente listen".
+- Device flows were not written or run.
+
+Seen on the simulator (2026-11-30, this commit's JavaScript in a cached binary, local API): settings, Privatlivsvalg, Data og samtykke (accept all), Mine data, Hent din samling, help, about, Senest sete on Søg, and both switches off removing Dine hold and Senest sete. Dark mode, Dynamic Type, VoiceOver and Android are unseen.
