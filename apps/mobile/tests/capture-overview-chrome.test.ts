@@ -53,13 +53,13 @@ describe("bulk overview wiring", () => {
     expect(saveHook).toContain("Gem og næste");
   });
 
-  it("shows one parked row on Samling, between the header and the shortcut chips", () => {
+  it("shows one parked row on Samling, between the header and the crest filter", () => {
     const header = collection.lastIndexOf("<CollectionHeader count={totalJerseyCount}");
     const parked = collection.indexOf("<ParkedSessionRow />", header);
-    const chips = collection.indexOf("<ShortcutChipRow", header);
+    const crests = collection.indexOf("<CrestFilterBar", header);
     expect(header).toBeGreaterThan(-1);
     expect(parked).toBeGreaterThan(header);
-    expect(chips).toBeGreaterThan(parked);
+    expect(crests).toBeGreaterThan(parked);
   });
 
   it("lands on the overview or Confirm by the pure entry decision", () => {

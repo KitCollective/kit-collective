@@ -24,8 +24,12 @@ export function CollectionGrid({ rows, accessToken, bottomInset, onOpen }: Colle
       contentContainerStyle={[style.content, { paddingBottom: bottomInset }]}
       renderItem={({ item: row }) =>
         row.kind === "heading" ? (
-          <View style={style.heading} accessible accessibilityRole="header">
-            <Text variant="heading">{row.label}</Text>
+          <View
+            style={row.filtered ? style.filterHeading : style.heading}
+            accessible
+            accessibilityRole="header"
+          >
+            <Text variant={row.filtered ? "title" : "heading"}>{row.label}</Text>
             <Text variant="seasonSm" color="contentSecondary">
               {row.count}
             </Text>

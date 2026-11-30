@@ -1,18 +1,19 @@
-import type { CollectionJersey, CollectionShortcut } from "@kit/api-contract";
+import type { CollectionJersey } from "@kit/api-contract";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { CollectionFetchError, fetchCollectionJerseys } from "@/api/collection";
-import { fetchCollectionShortcuts } from "@/api/shortcuts";
+import { fetchCollectionJerseys } from "@/api/collection";
 import { useAuth } from "@/auth/AuthProvider";
 import { useCaptureChooser } from "@/capture/capture-chooser";
 import { type CaptureSource, startCaptureFromSource } from "@/capture/captureSourceFlow";
-import { CollectionFactsBlock } from "@/collection/collection-facts";
+import { ActiveViewChip } from "@/collection/active-view-chip";
 import { CollectionGrid } from "@/collection/collection-grid";
 import { CollectionLoading } from "@/collection/collection-loading";
 import {
   buildCollectionView,
+  COLLECTION_VIEW_LABELS_DA,
   type CollectionSort,
   type CollectionView,
+  crestFilters,
   samlingState,
   toListRows,
 } from "@/collection/collection-view-model";
@@ -22,14 +23,13 @@ import {
   readCollectionViewPrefs,
   storeCollectionViewPrefs,
 } from "@/collection/collection-view-prefs";
+import { CrestFilterBar } from "@/collection/crest-filter-bar";
+import { FilteredEmpty } from "@/collection/filtered-empty";
 import { FirstArrivalSlot } from "@/collection/first-arrival-slot";
 import { SAMLING_EMPTY, SAMLING_ERROR } from "@/collection/samling-copy";
 import { ViewSortSheet } from "@/collection/view-sort-sheet";
 import { CollectionHeader } from "@/components/collection-header";
-import { ShortcutsSheet } from "@/components/genveje-sheet";
-import { shouldFallbackToAlleOnFetchError } from "@/components/genveje-sheet-logic";
 import { ParkedSessionRow } from "@/components/parked-session-row";
-import { ShortcutChipRow } from "@/components/shortcut-chip-row";
 import { tabBarContentInset } from "@/components/tab-bar-metrics";
 import { FIRST_ARRIVAL_NOTE, FIRST_ARRIVAL_SLOT_LABEL } from "@/first-session/first-arrival-copy";
 import { RESULT_COLLECTION_BUD_CAPTION } from "@/first-session/jersey-details-copy";
@@ -76,104 +76,41 @@ function CollectionHome() {
   const isLive = useIsPlaceHomeLive("collection");
   const [loading, setLoading] = useState(cachedCollection == null);
   const [loadFailed, setLoadFailed] = useState(false);
-  const [jerseys, setJerseys] = useState<CollectionJersey[]>(cachedCollection?.jerseys ?? []);
-  const [allJerseys, setAllJerseys] = useState<CollectionJersey[]>(
-    cachedCollection?.allJerseys ?? [],
-  );
-  const [totalJerseyCount, setTotalJerseyCount] = useState(cachedCollection?.totalJerseyCount ?? 0);
-  const [shortcuts, setShortcuts] = useState<CollectionShortcut[]>(
-    cachedCollection?.shortcuts ?? [],
-  );
-  const [selectedShortcutId, setSelectedShortcutId] = useState<string | null>(null);
-  const [genvejeOpen, setGenvejeOpen] = useState(false);
+  const [jerseys, setJerseys] = useState<CollectionJersey[]>(cachedCollection?.allJerseys ?? []);
+  const totalJerseyCount = jerseys.length;
+  const [teamKey, setTeamKey] = useState<string | null>(null);
   const [viewSortOpen, setViewSortOpen] = useState(false);
   const [prefs, setPrefs] = useState<CollectionViewPrefs>(COLLECTION_VIEW_PREFS_DEFAULT);
   const hasInitialLoadRef = useRef(cachedCollection != null);
 
   useEffect(() => {
-    if (!cachedCollection || selectedShortcutId != null) {
+    if (!cachedCollection) {
       return;
     }
-    setJerseys(cachedCollection.jerseys);
-    setAllJerseys(cachedCollection.allJerseys);
-    setTotalJerseyCount(cachedCollection.totalJerseyCount);
-    setShortcuts(cachedCollection.shortcuts);
+    setJerseys(cachedCollection.allJerseys);
     setLoading(false);
     hasInitialLoadRef.current = true;
-  }, [cachedCollection, selectedShortcutId]);
+  }, [cachedCollection]);
 
   const loadCollection = useCallback(async () => {
     if (!accessToken) {
       return;
     }
 
-    try {
-      const response = await fetchCollectionJerseys(accessToken, selectedShortcutId);
-      setJerseys(response.jerseys);
-
-      if (selectedShortcutId === null) {
-        setTotalJerseyCount(response.jerseys.length);
-        const previous = readPlaceOverview("collection");
-        writePlaceOverview("collection", {
-          jerseys: response.jerseys,
-          allJerseys: previous?.allJerseys ?? response.jerseys,
-          totalJerseyCount: response.jerseys.length,
-          shortcuts: previous?.shortcuts ?? [],
-        });
-      }
-    } catch (error) {
-      if (
-        error instanceof CollectionFetchError &&
-        shouldFallbackToAlleOnFetchError(error.status, selectedShortcutId)
-      ) {
-        setSelectedShortcutId(null);
-        return;
-      }
-
-      throw error;
-    }
-  }, [accessToken, selectedShortcutId]);
-
-  const loadTotalCount = useCallback(async () => {
-    if (!accessToken) {
-      return;
-    }
-
-    const response = await fetchCollectionJerseys(accessToken, null);
-    setTotalJerseyCount(response.jerseys.length);
-    setAllJerseys(response.jerseys);
+    const response = await fetchCollectionJerseys(accessToken);
+    setJerseys(response.jerseys);
     const previous = readPlaceOverview("collection");
     writePlaceOverview("collection", {
-      jerseys: previous?.jerseys ?? response.jerseys,
+      jerseys: response.jerseys,
       allJerseys: response.jerseys,
       totalJerseyCount: response.jerseys.length,
       shortcuts: previous?.shortcuts ?? [],
     });
   }, [accessToken]);
 
-  const loadShortcuts = useCallback(async () => {
-    if (!accessToken) {
-      return;
-    }
-
-    const response = await fetchCollectionShortcuts(accessToken);
-    setShortcuts(response.shortcuts);
-    const previous = readPlaceOverview("collection");
-    if (previous) {
-      writePlaceOverview("collection", {
-        ...previous,
-        shortcuts: response.shortcuts,
-      });
-    }
-  }, [accessToken]);
-
-  const refreshAll = useCallback(async () => {
-    await Promise.all([loadCollection(), loadShortcuts(), loadTotalCount()]);
-  }, [loadCollection, loadShortcuts, loadTotalCount]);
-
   const loadAll = useCallback(async () => {
     try {
-      await refreshAll();
+      await loadCollection();
       hasInitialLoadRef.current = true;
       setCollectionLoaded(true);
       setLoadFailed(false);
@@ -182,21 +119,13 @@ function CollectionHome() {
     } finally {
       setLoading(false);
     }
-  }, [refreshAll]);
+  }, [loadCollection]);
 
   useEffect(() => {
     if (accessToken && isLive) {
       void loadAll();
     }
   }, [accessToken, isLive, loadAll]);
-
-  useEffect(() => {
-    if (!accessToken || !isLive || !hasInitialLoadRef.current) {
-      return;
-    }
-
-    void loadCollection();
-  }, [accessToken, isLive, loadCollection]);
 
   useEffect(() => {
     if (!userId) {
@@ -264,9 +193,10 @@ function CollectionHome() {
   const selectView = (view: CollectionView) => changePrefs({ ...prefs, view });
   const selectSort = (sort: CollectionSort) => changePrefs({ ...prefs, sort });
 
+  const crests = useMemo(() => crestFilters(jerseys), [jerseys]);
   const collectionView = useMemo(
-    () => buildCollectionView({ allJerseys, jerseys, view: prefs.view, sort: prefs.sort }),
-    [allJerseys, jerseys, prefs.view, prefs.sort],
+    () => buildCollectionView({ jerseys, teamKey, view: prefs.view, sort: prefs.sort }),
+    [jerseys, teamKey, prefs.view, prefs.sort],
   );
   const listRows = useMemo(() => toListRows(collectionView.groups), [collectionView.groups]);
 
@@ -292,6 +222,11 @@ function CollectionHome() {
     if (await requestPremiumAccess()) {
       startCaptureFromSource(source, { router });
     }
+  };
+
+  const showAll = () => {
+    setTeamKey(null);
+    selectView("all");
   };
 
   const retry = () => {
@@ -373,7 +308,6 @@ function CollectionHome() {
   return (
     <Screen>
       <CollectionHeader count={totalJerseyCount} onAddPress={() => void startCapture()} />
-      <CollectionFactsBlock facts={collectionView.facts} />
       {resultCaption}
       {shouldShowProfilePrompt({
         jerseyCount: totalJerseyCount,
@@ -385,23 +319,29 @@ function CollectionHome() {
         />
       ) : null}
       <ParkedSessionRow />
-      <ShortcutChipRow
-        shortcuts={shortcuts}
-        selectedShortcutId={selectedShortcutId}
-        onSelectAlle={() => setSelectedShortcutId(null)}
-        onSelectShortcut={(shortcutId) => setSelectedShortcutId(shortcutId)}
-        onTilpasPress={() => setGenvejeOpen(true)}
-        view={prefs.view}
-        viewCount={collectionView.viewCounts[prefs.view]}
-        onViewControlPress={() => setViewSortOpen(true)}
-        onClearView={() => selectView("all")}
-      />
-      <CollectionGrid
-        rows={listRows}
+      <CrestFilterBar
+        crests={crests}
+        selected={collectionView.teamKey}
         accessToken={accessToken}
-        bottomInset={tabBarPadding}
-        onOpen={openJerseyDetail}
+        onSelect={setTeamKey}
+        onViewControlPress={() => setViewSortOpen(true)}
       />
+      {prefs.view === "all" ? null : (
+        <ActiveViewChip
+          label={COLLECTION_VIEW_LABELS_DA[prefs.view]}
+          onClear={() => selectView("all")}
+        />
+      )}
+      {collectionView.noResult ? (
+        <FilteredEmpty title={collectionView.noResult.title} onClear={showAll} />
+      ) : (
+        <CollectionGrid
+          rows={listRows}
+          accessToken={accessToken}
+          bottomInset={tabBarPadding}
+          onOpen={openJerseyDetail}
+        />
+      )}
       <ViewSortSheet
         visible={viewSortOpen}
         view={prefs.view}
@@ -410,18 +350,6 @@ function CollectionHome() {
         onSelectView={selectView}
         onSelectSort={selectSort}
         onDismiss={() => setViewSortOpen(false)}
-      />
-      <ShortcutsSheet
-        visible={genvejeOpen}
-        accessToken={accessToken ?? ""}
-        activeShortcutId={selectedShortcutId}
-        ownerJerseys={allJerseys}
-        onDismiss={() => setGenvejeOpen(false)}
-        onShortcutDeleted={() => setSelectedShortcutId(null)}
-        onShortcutSaved={() => setSelectedShortcutId(null)}
-        onShortcutsChanged={() => {
-          void refreshAll();
-        }}
       />
     </Screen>
   );

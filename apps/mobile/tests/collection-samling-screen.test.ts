@@ -42,3 +42,27 @@ describe("Samling on the Trøjerummet system", () => {
     expect(layout).toContain("NativeTabs");
   });
 });
+
+describe("Samling's crest filter", () => {
+  it("replaces the shortcut chips and the facts block", () => {
+    expect(screen()).toContain("<CrestFilterBar");
+    expect(screen()).not.toContain("CollectionFactsBlock");
+  });
+
+  it("leaves no way to create, edit or apply a shortcut", () => {
+    for (const trace of [
+      "ShortcutsSheet",
+      "ShortcutChipRow",
+      "genveje-sheet",
+      "selectedShortcutId",
+      "fetchCollectionShortcuts",
+    ]) {
+      expect(screen()).not.toContain(trace);
+    }
+  });
+
+  it("offers to clear a filter that finds nothing", () => {
+    expect(screen()).toContain("<FilteredEmpty");
+    expect(screen()).toContain("onClear={showAll}");
+  });
+});

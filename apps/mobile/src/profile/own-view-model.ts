@@ -11,8 +11,8 @@ export function ownProfileView(
 ): { tabs: { value: OwnViewTab; label: string }[]; tiles: CollectionTile[] } {
   const visible = jerseys.filter((jersey) => !jersey.private);
   const view = buildCollectionView({
-    allJerseys: visible,
     jerseys: visible,
+    teamKey: null,
     view: tab,
     sort: "latest",
   });
