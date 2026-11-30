@@ -6,14 +6,19 @@ import {
 } from "@/collection/collection-view-model";
 import type { PromptStore } from "@/profile-prompt/dismissal";
 
+export const COLLECTION_LAYOUTS = ["grid", "rail"] as const;
+export type CollectionLayout = (typeof COLLECTION_LAYOUTS)[number];
+
 export type CollectionViewPrefs = {
   view: CollectionView;
   sort: CollectionSort;
+  layout: CollectionLayout;
 };
 
 export const COLLECTION_VIEW_PREFS_DEFAULT: CollectionViewPrefs = {
   view: "all",
   sort: "latest",
+  layout: "grid",
 };
 
 /** One entry per account, so two collectors on one device keep their own choice. */
@@ -29,7 +34,13 @@ function pickSort(value: unknown): CollectionSort {
   return COLLECTION_SORTS.find((sort) => sort === value) ?? COLLECTION_VIEW_PREFS_DEFAULT.sort;
 }
 
-/** A missing, unknown or unreadable value reads as Alle + latest added. */
+function pickLayout(value: unknown): CollectionLayout {
+  return (
+    COLLECTION_LAYOUTS.find((layout) => layout === value) ?? COLLECTION_VIEW_PREFS_DEFAULT.layout
+  );
+}
+
+/** A missing, unknown or unreadable value reads as Alle + latest added, in the grid. */
 export async function readCollectionViewPrefs(
   store: PromptStore,
   userId: string,
@@ -46,6 +57,7 @@ export async function readCollectionViewPrefs(
     return {
       view: pickView("view" in parsed ? parsed.view : undefined),
       sort: pickSort("sort" in parsed ? parsed.sort : undefined),
+      layout: pickLayout("layout" in parsed ? parsed.layout : undefined),
     };
   } catch {
     return COLLECTION_VIEW_PREFS_DEFAULT;
@@ -61,7 +73,7 @@ export async function storeCollectionViewPrefs(
   try {
     await store.set(
       collectionViewPrefsKey(userId),
-      JSON.stringify({ view: prefs.view, sort: prefs.sort }),
+      JSON.stringify({ view: prefs.view, sort: prefs.sort, layout: prefs.layout }),
     );
     return true;
   } catch {

@@ -54,7 +54,7 @@ describe("bulk overview wiring", () => {
   });
 
   it("shows one parked row on Samling, between the header and the crest filter", () => {
-    const header = collection.lastIndexOf("<CollectionHeader count={totalJerseyCount}");
+    const header = collection.search(/<CollectionHeader\s+count=\{totalJerseyCount\}/);
     const parked = collection.indexOf("<DraftResumeRow />", header);
     const crests = collection.indexOf("<CrestFilterBar", header);
     expect(header).toBeGreaterThan(-1);

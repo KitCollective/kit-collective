@@ -21,6 +21,7 @@ import {
 } from "@/collection/collection-view-model";
 import {
   COLLECTION_VIEW_PREFS_DEFAULT,
+  type CollectionLayout,
   type CollectionViewPrefs,
   readCollectionViewPrefs,
   storeCollectionViewPrefs,
@@ -29,6 +30,7 @@ import { CrestFilterBar } from "@/collection/crest-filter-bar";
 import { DraftResumeRow } from "@/collection/draft-resume-row";
 import { FilteredEmpty } from "@/collection/filtered-empty";
 import { FirstArrivalSlot } from "@/collection/first-arrival-slot";
+import { JerseyRail } from "@/collection/jersey-rail";
 import { SAMLING_EMPTY, SAMLING_ERROR, SAMLING_OFFLINE } from "@/collection/samling-copy";
 import { ViewSortSheet } from "@/collection/view-sort-sheet";
 import { CollectionHeader } from "@/components/collection-header";
@@ -204,6 +206,7 @@ function CollectionHome() {
   };
   const selectView = (view: CollectionView) => changePrefs({ ...prefs, view });
   const selectSort = (sort: CollectionSort) => changePrefs({ ...prefs, sort });
+  const selectLayout = (layout: CollectionLayout) => changePrefs({ ...prefs, layout });
 
   const crests = useMemo(() => crestFilters(jerseys), [jerseys]);
   const collectionView = useMemo(
@@ -258,7 +261,11 @@ function CollectionHome() {
   if (state === "loading") {
     return (
       <Screen>
-        <CollectionHeader onAddPress={() => void startCapture()} />
+        <CollectionHeader
+          onAddPress={() => void startCapture()}
+          layout={prefs.layout}
+          onLayoutChange={selectLayout}
+        />
         <CollectionLoading />
       </Screen>
     );
@@ -319,7 +326,12 @@ function CollectionHome() {
 
   return (
     <Screen>
-      <CollectionHeader count={totalJerseyCount} onAddPress={() => void startCapture()} />
+      <CollectionHeader
+        count={totalJerseyCount}
+        onAddPress={() => void startCapture()}
+        layout={prefs.layout}
+        onLayoutChange={selectLayout}
+      />
       {offline ? (
         <Banner
           testID="collection-offline"
@@ -339,38 +351,49 @@ function CollectionHome() {
         />
       ) : null}
       <DraftResumeRow />
-      <CrestFilterBar
-        crests={crests}
-        selected={collectionView.teamKey}
-        accessToken={accessToken}
-        onSelect={setTeamKey}
-        onViewControlPress={() => setViewSortOpen(true)}
-      />
-      {prefs.view === "all" ? null : (
-        <ActiveViewChip
-          label={COLLECTION_VIEW_LABELS_DA[prefs.view]}
-          onClear={() => selectView("all")}
-        />
-      )}
-      {collectionView.noResult ? (
-        <FilteredEmpty title={collectionView.noResult.title} onClear={showAll} />
-      ) : (
-        <CollectionGrid
-          rows={listRows}
+      {prefs.layout === "rail" ? (
+        <JerseyRail
+          jerseys={jerseys}
           accessToken={accessToken}
           bottomInset={tabBarPadding}
           onOpen={openJerseyDetail}
         />
+      ) : (
+        <>
+          <CrestFilterBar
+            crests={crests}
+            selected={collectionView.teamKey}
+            accessToken={accessToken}
+            onSelect={setTeamKey}
+            onViewControlPress={() => setViewSortOpen(true)}
+          />
+          {prefs.view === "all" ? null : (
+            <ActiveViewChip
+              label={COLLECTION_VIEW_LABELS_DA[prefs.view]}
+              onClear={() => selectView("all")}
+            />
+          )}
+          {collectionView.noResult ? (
+            <FilteredEmpty title={collectionView.noResult.title} onClear={showAll} />
+          ) : (
+            <CollectionGrid
+              rows={listRows}
+              accessToken={accessToken}
+              bottomInset={tabBarPadding}
+              onOpen={openJerseyDetail}
+            />
+          )}
+          <ViewSortSheet
+            visible={viewSortOpen}
+            view={prefs.view}
+            sort={prefs.sort}
+            viewCounts={collectionView.viewCounts}
+            onSelectView={selectView}
+            onSelectSort={selectSort}
+            onDismiss={() => setViewSortOpen(false)}
+          />
+        </>
       )}
-      <ViewSortSheet
-        visible={viewSortOpen}
-        view={prefs.view}
-        sort={prefs.sort}
-        viewCounts={collectionView.viewCounts}
-        onSelectView={selectView}
-        onSelectSort={selectSort}
-        onDismiss={() => setViewSortOpen(false)}
-      />
     </Screen>
   );
 }

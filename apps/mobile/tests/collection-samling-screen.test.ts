@@ -43,6 +43,19 @@ describe("Samling on the Trøjerummet system", () => {
   });
 });
 
+describe("Samling's rail", () => {
+  it("switches between grid and rail from the header, and remembers the choice", () => {
+    expect(read("src/components/collection-header.tsx")).toContain("<SegmentedControl");
+    expect(screen()).toContain("onLayoutChange={selectLayout}");
+    expect(screen()).toContain('prefs.layout === "rail"');
+  });
+
+  it("shows the rail instead of the crest filter and the grid", () => {
+    expect(screen()).toContain("<JerseyRail");
+    expect(read("src/collection/jersey-rail.tsx")).toContain("<TextTabs");
+  });
+});
+
 describe("Samling's draft and offline states", () => {
   it("resumes a parked capture in every state that has a header", () => {
     expect(screen().match(/<DraftResumeRow \/>/g)).toHaveLength(3);
