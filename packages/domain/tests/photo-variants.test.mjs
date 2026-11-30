@@ -61,6 +61,10 @@ describe("photo-variants", () => {
   });
 
   it("uses role-specific save byte caps", () => {
+    for (const role of ["signature", "neck_label", "badge"]) {
+      assert.equal(maxSavePhotoBytesForRole(role), maxSavePhotoBytesForRole("other"), role);
+      assert.equal(maxOriginalPhotoBytesForRole(role), maxOriginalPhotoBytesForRole("other"), role);
+    }
     assert.ok(maxSavePhotoBytesForRole("front") < maxSavePhotoBytesForRole("other"));
     assert.ok(maxSavePhotoBytesForRole("front") < maxOriginalPhotoBytesForRole("front"));
     assert.ok(maxOriginalPhotoBytesForRole("front") < maxOriginalPhotoBytesForRole("other"));

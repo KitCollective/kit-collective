@@ -103,15 +103,20 @@ export function isJerseyCondition(value: unknown): value is JerseyCondition {
 }
 
 export {
+  DETAIL_PHOTO_ROLES,
+  type DetailPhotoRole,
   isUniversalPhotoRole,
   type JerseyPhotoInput,
   type JerseyPhotoValidationError,
+  MAX_USER_JERSEY_NOTES_LENGTH,
   MAX_USER_JERSEY_PHOTOS,
   PHOTO_ROLE_LABELS_DA,
   PHOTO_ROLES,
   type PhotoRole,
   UNIVERSAL_PHOTO_ROLES,
   type UniversalPhotoRole,
+  USER_JERSEY_PHOTO_ROLES,
+  type UserJerseyPhotoRole,
   validateJerseyPhotos,
 } from "./photo-roles.js";
 

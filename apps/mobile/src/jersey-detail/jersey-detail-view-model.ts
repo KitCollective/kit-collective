@@ -1,5 +1,10 @@
 import type { CollectionJersey } from "@kit/api-contract";
-import { JERSEY_SIZE_LABELS_DA, KIT_TYPE_LABELS_DA, MAX_USER_JERSEY_PHOTOS } from "@kit/domain";
+import {
+  type DetailPhotoRole,
+  JERSEY_SIZE_LABELS_DA,
+  KIT_TYPE_LABELS_DA,
+  MAX_USER_JERSEY_PHOTOS,
+} from "@kit/domain";
 import { CONDITION_OF_TEN, CONDITION_TITLE, conditionSpoken } from "./condition-copy";
 
 /**
@@ -78,6 +83,13 @@ export type FactView = {
 
 export type StripPhotoView = { id: string; photoUrl: string; accessibilityLabel: string };
 
+export type StoryView = TargetView & { text: string };
+
+/** The signature close-up of a signed jersey, shown large above the facts. */
+export type SignatureView = StripPhotoView & { caption: string };
+
+export type OfferRowView = { title: string; value: string };
+
 export type SettingRowView = {
   label: string;
   helper: string;
@@ -98,7 +110,14 @@ export type JerseyDetailView = {
   /** Offered only while the jersey has no player. */
   addPlayer: { title: string; value: string } | null;
   facts: FactView[];
-  /** Every photo after the first. */
+  /** The Collector's story, or null while there is none. */
+  story: StoryView | null;
+  /** Offered only while the jersey has no story. */
+  addStory: OfferRowView | null;
+  signature: SignatureView | null;
+  /** Offered only on a signed jersey without a signature close-up. */
+  addSignature: OfferRowView | null;
+  /** Every photo after the first, except the one shown as the signature. */
   stripPhotos: StripPhotoView[];
 };
 
@@ -113,6 +132,8 @@ export type JerseyDeleteConfirmCopy = {
 
 const ADD_LABEL = "Tilføj";
 const PLAYER_CAPTION = "Spiller på ryggen";
+export const SIGNED_LABEL = "Signeret";
+export const STORY_LABEL = "Historie";
 
 export function jerseyTitle(jersey: CollectionJersey): string {
   return jersey.clubLabel ?? jersey.nationalTeamLabel ?? "";
@@ -232,14 +253,60 @@ function factsFor(jersey: CollectionJersey): FactView[] {
   ];
 }
 
-function stripPhotosFor(jersey: CollectionJersey): StripPhotoView[] {
-  const title = jerseyTitle(jersey);
-  const total = jersey.photos.length;
-  return jersey.photos.slice(1).map((photo, index) => ({
+const CLOSE_UP_SUBJECTS: Record<DetailPhotoRole, string> = {
+  signature: "signaturen",
+  neck_label: "nakkemærket",
+  badge: "badget",
+};
+
+function isDetailRole(role: string): role is DetailPhotoRole {
+  return role in CLOSE_UP_SUBJECTS;
+}
+
+function closeUpTitle(role: DetailPhotoRole): string {
+  return `Nærbillede af ${CLOSE_UP_SUBJECTS[role]}`;
+}
+
+function signatureFor(jersey: CollectionJersey): SignatureView | null {
+  const photo = jersey.signed ? jersey.photos.find((item) => item.role === "signature") : null;
+  if (!photo) {
+    return null;
+  }
+  return {
     id: photo.id,
     photoUrl: photo.photoUrl,
-    accessibilityLabel: `${title}, foto ${index + 2} af ${total}`,
-  }));
+    caption: SIGNED_LABEL,
+    accessibilityLabel: `${jerseyTitle(jersey)}, ${closeUpTitle("signature").toLowerCase()}`,
+  };
+}
+
+function stripPhotosFor(jersey: CollectionJersey, shownLargeId: string | null): StripPhotoView[] {
+  const title = jerseyTitle(jersey);
+  const total = jersey.photos.length;
+  return jersey.photos.flatMap((photo, index) => {
+    if (index === 0 || photo.id === shownLargeId) {
+      return [];
+    }
+    const subject = isDetailRole(photo.role) ? `${closeUpTitle(photo.role).toLowerCase()}, ` : "";
+    return [
+      {
+        id: photo.id,
+        photoUrl: photo.photoUrl,
+        accessibilityLabel: `${title}, ${subject}foto ${index + 1} af ${total}`,
+      },
+    ];
+  });
+}
+
+function storyFor(jersey: CollectionJersey): StoryView | null {
+  if (!jersey.notes) {
+    return null;
+  }
+  return {
+    text: `”${jersey.notes}”`,
+    accessibilityLabel: `${STORY_LABEL}, ${jersey.notes}`,
+    accessibilityHint: "Ændrer historien",
+  };
 }
 
 export function buildJerseyDetailView(input: {
@@ -247,13 +314,22 @@ export function buildJerseyDetailView(input: {
   formatTime: (iso: string) => string;
 }): JerseyDetailView {
   const { jersey, formatTime } = input;
+  const signature = signatureFor(jersey);
+  const story = storyFor(jersey);
   return {
     pageTitle: `${jerseyTitle(jersey)} ${jersey.seasonLabel}`,
     header: headerFor(jersey),
     bidRow: bidRowFor(jersey, formatTime),
     addPlayer: jersey.playerLabel ? null : { title: PLAYER_CAPTION, value: ADD_LABEL },
     facts: factsFor(jersey),
-    stripPhotos: stripPhotosFor(jersey),
+    story,
+    addStory: story ? null : { title: STORY_LABEL, value: ADD_LABEL },
+    signature,
+    addSignature:
+      jersey.signed && !signature && canAddJerseyPhoto(jersey.photos.length)
+        ? { title: closeUpTitle("signature"), value: ADD_LABEL }
+        : null,
+    stripPhotos: stripPhotosFor(jersey, signature?.id ?? null),
   };
 }
 
@@ -328,4 +404,22 @@ export function replaceJerseyInList(
   updated: CollectionJersey,
 ): CollectionJersey[] {
   return list.map((item) => (item.id === updated.id ? updated : item));
+}
+
+export type PhotoChoice = { role: "other" | DetailPhotoRole; title: string };
+
+/** What More can add a photo of. The signature is offered once the jersey is marked signed. */
+export function jerseyPhotoChoices(signed: boolean): PhotoChoice[] {
+  const details: DetailPhotoRole[] = signed
+    ? ["signature", "neck_label", "badge"]
+    : ["neck_label", "badge"];
+  return [
+    { role: "other", title: "Tilføj foto" },
+    ...details.map((role) => ({ role, title: closeUpTitle(role) })),
+  ];
+}
+
+/** Whether what is typed differs from the saved story. */
+export function isNewStory(saved: string | null | undefined, typed: string): boolean {
+  return typed.trim() !== (saved ?? "");
 }

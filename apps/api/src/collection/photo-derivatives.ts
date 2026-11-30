@@ -1,4 +1,4 @@
-import type { PhotoRole } from "@kit/domain";
+import type { UserJerseyPhotoRole } from "@kit/domain";
 import {
   centerCrop4x5Rect,
   lightboxMaxEdgeForRole,
@@ -19,7 +19,7 @@ export type PhotoDerivativeJob = {
   userId: string;
   jerseyId: string;
   photoId: string;
-  role: PhotoRole;
+  role: UserJerseyPhotoRole;
   sourceObjectKey: string;
 };
 
@@ -116,7 +116,7 @@ export async function renderGridVariant(bytes: Uint8Array): Promise<Uint8Array> 
 /** Uncropped resize for Photo lightbox — larger long edge than grid tiles. */
 export async function renderLightboxVariant(
   bytes: Uint8Array,
-  role: PhotoRole,
+  role: UserJerseyPhotoRole,
 ): Promise<Uint8Array> {
   const maxLongEdge = lightboxMaxEdgeForRole(role);
   const input = sharp(Buffer.from(bytes)).rotate();

@@ -10,6 +10,7 @@ import {
   deleteUserJersey,
   fetchCollectionJerseys,
   resolvePhotoUrl,
+  updateJerseyStory,
   updateUserJersey,
 } from "@/api/collection";
 import { useAuth } from "@/auth/AuthProvider";
@@ -30,8 +31,11 @@ import {
   JERSEY_LOAD_ERROR,
   JERSEY_PHOTO_ADD_ERROR,
   jerseyDeleteConfirmCopy,
+  jerseyPhotoChoices,
   jerseySettingsView,
+  type PhotoChoice,
   replaceJerseyInList,
+  SIGNED_LABEL,
 } from "@/jersey-detail/jersey-detail-view-model";
 import {
   applyJerseyEdit,
@@ -50,6 +54,8 @@ import {
 import { JerseyHeader } from "@/jersey-detail/jersey-header";
 import { JerseyPage } from "@/jersey-detail/jersey-page";
 import { JerseyPlayerPicker } from "@/jersey-detail/jersey-player-picker";
+import { JerseyStoryQuote, SignatureCloseUp } from "@/jersey-detail/jersey-story";
+import { JerseyStorySheet } from "@/jersey-detail/jersey-story-sheet";
 import { loadOwnJersey } from "@/jersey-detail/own-jersey-load";
 import { PhotoStrip } from "@/jersey-detail/photo-strip";
 import { readPlaceOverview, writePlaceOverview } from "@/navigation/place-overview-cache";
@@ -66,7 +72,7 @@ import {
   Text,
 } from "@/ui";
 
-type PendingMoreAction = "add-photo" | "delete";
+type PendingMoreAction = PhotoChoice["role"] | "delete";
 
 type Named = { id: string; label: string };
 type Side = Named & { kind?: "club" | "national_team" };
@@ -76,6 +82,7 @@ type EditSurface =
   | { kind: "fact"; key: JerseyFactKey }
   | { kind: "season" }
   | { kind: "player" }
+  | { kind: "story" }
   | { kind: "club" }
   | {
       kind: "club-confirm";
@@ -86,7 +93,8 @@ type EditSurface =
     }
   | { kind: "club-season"; club: Side; seasons: Named[] };
 
-const PICKED_PHOTO_ROLE = "other";
+// A close-up is prepared like any free photo; its role is what the Collector chose.
+const PHOTO_PREPARE_ROLE = "other";
 const BACK_LABEL = "Tilbage";
 const MORE_LABEL = "Mere";
 const PAGE_LABEL = "Trøje";
@@ -118,6 +126,8 @@ export default function JerseyDetailScreen() {
   const [saving, setSaving] = useState(false);
   const [addingPhoto, setAddingPhoto] = useState(false);
   const [photoError, setPhotoError] = useState<string | null>(null);
+  const [savingSigned, setSavingSigned] = useState(false);
+  const [storyError, setStoryError] = useState<string | undefined>();
 
   const loadSeq = useRef(0);
 
@@ -204,7 +214,48 @@ export default function JerseyDetailScreen() {
     });
   };
 
-  const handleAddPhoto = async () => {
+  const toggleSigned = async (nextValue: boolean) => {
+    if (!accessToken || !jersey) {
+      return;
+    }
+    const jerseyIdToSave = jersey.id;
+    setJersey((current) => (current ? { ...current, signed: nextValue } : current));
+    setSavingSigned(true);
+    try {
+      const updated = await updateJerseyStory(accessToken, jerseyIdToSave, { signed: nextValue });
+      setJersey(updated);
+      syncCollectionCache(updated);
+    } catch {
+      setJersey((current) => (current ? { ...current, signed: !nextValue } : current));
+      showEditFailed();
+    } finally {
+      setSavingSigned(false);
+    }
+  };
+
+  // The sheet stays open until the story is saved, so a failed save keeps what was typed.
+  const saveStory = (story: string) =>
+    exclusively(async () => {
+      if (!accessToken || !jersey) {
+        return;
+      }
+      setStoryError(undefined);
+      try {
+        const updated = await updateJerseyStory(accessToken, jersey.id, { notes: story });
+        setJersey(updated);
+        syncCollectionCache(updated);
+        closeSurface();
+      } catch {
+        setStoryError(JERSEY_EDIT_FAILURE_MESSAGE);
+      }
+    });
+
+  const openStory = () => {
+    setStoryError(undefined);
+    openSurface({ kind: "story" });
+  };
+
+  const handleAddPhoto = async (role: PhotoChoice["role"]) => {
     if (!accessToken || !jersey || addingPhoto) {
       return;
     }
@@ -212,7 +263,7 @@ export default function JerseyDetailScreen() {
     setPhotoError(null);
     try {
       const uris = await pickGalleryPhotos(
-        { quality: captureQualityForRole(PICKED_PHOTO_ROLE) },
+        { quality: captureQualityForRole(PHOTO_PREPARE_ROLE) },
         expoGalleryPickerAdapter,
       );
       const uri = uris?.[0];
@@ -221,9 +272,9 @@ export default function JerseyDetailScreen() {
       }
 
       setAddingPhoto(true);
-      const contentBase64 = await readPreparedPhotoBase64(uri, PICKED_PHOTO_ROLE, "display");
+      const contentBase64 = await readPreparedPhotoBase64(uri, PHOTO_PREPARE_ROLE, "display");
       const updated = await addUserJerseyPhoto(accessToken, jersey.id, {
-        role: PICKED_PHOTO_ROLE,
+        role,
         source: "gallery",
         contentBase64,
       });
@@ -278,8 +329,8 @@ export default function JerseyDetailScreen() {
       setDeleteSheetOpen(true);
     }
     // The system picker may only be shown once the sheet's Modal has left the screen.
-    if (next === "add-photo") {
-      void handleAddPhoto();
+    else if (next) {
+      void handleAddPhoto(next);
     }
   };
 
@@ -588,6 +639,7 @@ export default function JerseyDetailScreen() {
           onTypePress={() => openFact("type")}
           onPlayerPress={openPlayer}
         />
+        {view.story ? <JerseyStoryQuote story={view.story} onPress={openStory} /> : null}
         {bidRow ? <JerseyBidRow row={bidRow} onPress={() => openBidTarget(bidRow.target)} /> : null}
         {/* The bid row brings its own hairlines; without it the player row needs one on top. */}
         {addPlayer && !bidRow ? (
@@ -604,8 +656,43 @@ export default function JerseyDetailScreen() {
             testID="jersey-detail-player-row"
           />
         ) : null}
+        {view.signature ? (
+          <SignatureCloseUp
+            signature={view.signature}
+            source={{
+              uri: resolvePhotoUrl(view.signature.photoUrl, "lightbox"),
+              headers: photoHeaders,
+            }}
+          />
+        ) : null}
+        {view.addSignature ? (
+          <ListRow
+            variant="value"
+            title={view.addSignature.title}
+            value={view.addSignature.value}
+            onPress={() => void handleAddPhoto("signature")}
+            testID="jersey-detail-add-signature"
+          />
+        ) : null}
         <FactsRow facts={view.facts} disabled={saving} onPress={openFact} />
         <PhotoStrip photos={stripPhotos} />
+        {view.addStory ? (
+          <ListRow
+            variant="value"
+            title={view.addStory.title}
+            value={view.addStory.value}
+            onPress={openStory}
+            testID="jersey-detail-add-story"
+          />
+        ) : null}
+        <ListRow
+          variant="switch"
+          title={SIGNED_LABEL}
+          on={jersey.signed ?? false}
+          disabled={savingSigned}
+          onChange={(value) => void toggleSigned(value)}
+          testID="jersey-detail-signed"
+        />
         <ListRow
           variant="switch"
           title={settings.bidding.label}
@@ -655,6 +742,16 @@ export default function JerseyDetailScreen() {
         onModalHide={onSurfaceHidden}
       />
 
+      <JerseyStorySheet
+        visible={surface?.kind === "story"}
+        story={jersey.notes}
+        saving={saving}
+        error={storyError}
+        onSave={(story) => void saveStory(story)}
+        onDismiss={closeSurface}
+        onModalHide={onSurfaceHidden}
+      />
+
       <JerseyPlayerPicker
         visible={surface?.kind === "player"}
         jersey={jersey}
@@ -697,13 +794,17 @@ export default function JerseyDetailScreen() {
 
       <JerseyMoreSheet
         visible={moreOpen}
-        canAddPhoto={canAddJerseyPhoto(jersey.photos.length) && !addingPhoto}
+        photoChoices={
+          canAddJerseyPhoto(jersey.photos.length) && !addingPhoto
+            ? jerseyPhotoChoices(jersey.signed ?? false)
+            : []
+        }
         onDismiss={() => {
           pendingMoreAction.current = null;
           setMoreOpen(false);
         }}
         onModalHide={runPendingMoreAction}
-        onAddPhoto={() => chooseMoreAction("add-photo")}
+        onAddPhoto={chooseMoreAction}
         onDelete={() => chooseMoreAction("delete")}
       />
 
