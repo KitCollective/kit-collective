@@ -2,9 +2,9 @@ import { useKitTheme } from "@/kit-theme";
 import LockupBlack from "../../assets/brand/kitcollective-lockup-black.svg";
 import LockupWhite from "../../assets/brand/kitcollective-lockup-white.svg";
 
-/** The smallest width the brand allows; the files are 2592 by 480. */
+/** The smallest width the brand allows; the files are 478 by 92. */
 const width = 132;
-const height = width * (480 / 2592);
+const height = width * (92 / 478);
 
 /** The lockup: black on a light canvas, white on a dark one. */
 export function Lockup() {
