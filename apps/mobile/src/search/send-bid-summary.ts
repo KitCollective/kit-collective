@@ -1,5 +1,6 @@
 import type { CollectionPeerJersey } from "@kit/api-contract";
-import { JERSEY_CONDITION_LABELS_DA, JERSEY_SIZE_LABELS_DA, KIT_TYPE_LABELS_DA } from "@kit/domain";
+import { JERSEY_SIZE_LABELS_DA, KIT_TYPE_LABELS_DA } from "@kit/domain";
+import { conditionInList } from "@/jersey-detail/condition-copy";
 
 export type SendBidSummary = {
   title: string;
@@ -34,7 +35,7 @@ export function buildSendBidSummary(
     facts: [
       player ?? KIT_TYPE_LABELS_DA[jersey.type],
       `str. ${JERSEY_SIZE_LABELS_DA[jersey.size]}`,
-      JERSEY_CONDITION_LABELS_DA[jersey.condition].toLowerCase(),
+      conditionInList(jersey.condition),
     ].join(", "),
     byline: `Fra ${jersey.ownerHandle}`,
   };

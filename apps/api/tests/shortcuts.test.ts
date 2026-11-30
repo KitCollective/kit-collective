@@ -227,7 +227,7 @@ async function saveJersey(
       seasonId,
       type: "home",
       size: "m",
-      condition: "used",
+      condition: 7,
       photos: [{ role: "front", source: "gallery", contentBase64: JPEG_BASE64 }],
     },
   });
