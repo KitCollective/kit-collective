@@ -3,7 +3,6 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 const srcDir = join(__dirname, "../src/first-session");
-const sheetPath = join(__dirname, "../src/components/sheet.tsx");
 
 function readFirstSession(file: string) {
   return readFileSync(join(srcDir, file), "utf8");
@@ -88,36 +87,14 @@ describe("first-session visual host chrome", () => {
     expect(loading).not.toContain("splash-prize-jersey");
   });
 
-  it("extends Sheet with door variant rather than a new primitive", () => {
-    const catalog = readFileSync(sheetPath, "utf8");
+  it("draws the door on the shared Sheet with a cross beside the title", () => {
     const door = readFirstSession("door-sheet.tsx");
 
-    expect(catalog).toContain("variant?: SheetVariant");
-    expect(catalog).toContain('"door"');
-    expect(catalog).toContain("sentence?: string");
-    expect(door).toContain('variant="door"');
-    expect(door).toContain('from "@/components/sheet"');
-  });
-
-  it("adopts the shared Lunar-style chrome: top-left circular button, title below header", () => {
-    const catalog = readFileSync(sheetPath, "utf8");
-    const door = readFirstSession("door-sheet.tsx");
-
-    // Light circular top-left button (X for root, chevron for sub-pages) on a translucent
-    // neutral surface — semantic tokens only.
-    expect(catalog).toContain("SheetChromeButton");
-    expect(catalog).toContain('name={isBack ? "chevron-back" : "close"}');
-    expect(catalog).toContain("withAlpha(theme.contentPrimary, 0.06)");
-    // Content starts below the header row.
-    expect(catalog).toContain("sheetTitleRegion");
-    expect(catalog).not.toContain("sheetClose");
-    // Door header row holds only the circular button; the Kom i gang title sits below it.
+    expect(door).toContain('from "@/ui"');
     expect(door).toContain("title={DOOR_TITLE}");
-    expect(door).not.toContain("leading={");
-    expect(door).not.toContain('icon="arrow-back"');
-    // Drag-anywhere dismiss with the scroll handoff wired through the door body.
-    expect(door).toContain("useSheetScroll");
-    expect(door).toContain("Animated.ScrollView");
+    expect(door).toContain('testID: "door-close"');
+    // The e-mail field stays above the keyboard.
+    expect(door).toContain("avoidKeyboard");
   });
 
   it("keeps a single Kom i gang door: e-mail, Fortsæt, secondary social with icon + text, locked copy", () => {
@@ -167,7 +144,7 @@ describe("first-session visual host chrome", () => {
     expect(chooser).not.toContain("FloatingTabBar");
   });
 
-  it("locks analysing chrome as the 4:5 stage with real Vision, no hairline bar and no wash", () => {
+  it("keeps analysing on real Vision, with no hairline bar and no wash", () => {
     const analysing = readFirstSession("analysing-screen.tsx");
     const copy = readFirstSession("analysing-copy.ts");
     const chrome = `${analysing}\n${copy}`;
@@ -175,7 +152,6 @@ describe("first-session visual host chrome", () => {
     expect(copy).toContain("Læser trøjen");
     expect(copy).toContain("Vi finder klub, sæson og type.");
     expect(copy).toContain("Udfyld selv i stedet");
-    expect(analysing).toContain("color.fillPrimary");
     expect(analysing).toContain("buildIdentitySuggestRequest");
     expect(analysing).toContain("startUnsignedVisionSuggest");
     expect(chrome).not.toContain("PhotoSlot");

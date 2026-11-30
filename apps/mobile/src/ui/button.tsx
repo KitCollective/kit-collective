@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { ActivityIndicator, View } from "react-native";
 import { type HapticToken, useKitTheme } from "@/kit-theme";
 import { type ButtonVariant, buttonStyle } from "./button-style";
@@ -11,6 +12,8 @@ export type ButtonProps = {
   disabled?: boolean;
   loading?: boolean;
   haptic?: HapticToken;
+  /** A mark before the label, e.g. a sign-in provider's. */
+  leading?: ReactNode;
   testID?: string;
 };
 
@@ -21,6 +24,7 @@ export function Button({
   disabled = false,
   loading = false,
   haptic,
+  leading,
   testID,
 }: ButtonProps) {
   const theme = useKitTheme();
@@ -40,9 +44,12 @@ export function Button({
         {loading ? (
           <ActivityIndicator color={theme.color[style.labelColor]} />
         ) : (
-          <Text variant="label" color={style.labelColor} align="center">
-            {label}
-          </Text>
+          <>
+            {leading}
+            <Text variant="label" color={style.labelColor} align="center">
+              {label}
+            </Text>
+          </>
         )}
       </View>
     </Pressable>

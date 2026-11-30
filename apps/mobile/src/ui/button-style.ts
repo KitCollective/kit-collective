@@ -25,6 +25,8 @@ export function buttonStyle(
       minHeight: variant === "text" ? theme.size.hitTarget : theme.size.button,
       borderRadius: theme.radius.lg,
       paddingHorizontal: theme.space.lg,
+      flexDirection: "row" as const,
+      gap: theme.space.sm,
       alignItems: "center" as const,
       justifyContent: "center" as const,
       backgroundColor: fill,

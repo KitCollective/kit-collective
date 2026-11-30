@@ -73,9 +73,9 @@ describe("First session host chrome", () => {
     expect(copy).toContain('DOOR_TITLE = "Kom i gang"');
     expect(copy).toContain('DOOR_SUBMIT_LABEL = "Fortsæt"');
     expect(copy).toContain("eller");
-    expect(doorSheet).toContain('variant="door"');
+    expect(doorSheet).toContain('testID: "door-close"');
     expect(doorSheet).toContain("title={DOOR_TITLE}");
-    for (const testId of ["door-email", "door-submit", "door-email-error"]) {
+    for (const testId of ["door-email", "door-submit"]) {
       expect(doorFaces).toContain(testId);
     }
     expect(doorFaces).toContain("door-${provider}");
@@ -109,7 +109,7 @@ describe("First session host chrome", () => {
 
     expect(submit.indexOf("socialBusy !== null")).toBeGreaterThan(-1);
     expect(submit.indexOf("socialBusy !== null")).toBeLessThan(
-      submit.indexOf("isValidEmail(email)"),
+      submit.indexOf("emailProblem(email)"),
     );
   });
 

@@ -6,6 +6,7 @@ export type FirstSessionPlace =
   | "vision-failed"
   | "door"
   | "code"
+  | "cookies"
   | "jersey-details"
   | "collection"
   | "tab-shell";
@@ -47,7 +48,8 @@ export type FirstSessionEvent =
   | { type: "backFromCode" }
   | { type: "startDemo"; exampleId: DemoExampleId }
   | { type: "demoTryAnother" }
-  | { type: "submitIdentity"; method: IdentitySubmitMethod }
+  | { type: "submitIdentity"; method: IdentitySubmitMethod; askCookies?: boolean }
+  | { type: "cookiesDone" }
   | { type: "saveJersey" }
   | { type: "recordDumpSave" }
   | { type: "startAdd" }
@@ -105,8 +107,8 @@ export function firstSessionBackdrop(state: FirstSessionState): FirstSessionBack
   ) {
     return state.place;
   }
-  // The source sheet is a sheet over the welcome screen.
-  if (state.place === "chooser") {
+  // The source sheet and the cookie sheet are sheets over the welcome screen.
+  if (state.place === "chooser" || state.place === "cookies") {
     return "welcome";
   }
   return null;
@@ -145,10 +147,18 @@ function submitIdentity(
     identitySession: { emailVerified: true },
   };
 
-  if (state.hasDraft) {
-    return { ...signedIn, place: "jersey-details", skippedJerseyDetails: false };
+  if (event.askCookies) {
+    return { ...signedIn, place: "cookies" };
   }
-  return { ...signedIn, place: "collection", skippedJerseyDetails: true };
+  return arrive(signedIn);
+}
+
+/** Where a signed-in collector lands: jersey details for a draft, otherwise Samling. */
+function arrive(state: FirstSessionState): FirstSessionState {
+  if (state.hasDraft) {
+    return { ...state, place: "jersey-details", skippedJerseyDetails: false };
+  }
+  return { ...state, place: "collection", skippedJerseyDetails: true };
 }
 
 function nextPlace(state: FirstSessionState, event: FirstSessionEvent): FirstSessionState {
@@ -197,6 +207,8 @@ function nextPlace(state: FirstSessionState, event: FirstSessionEvent): FirstSes
       return { ...state, ...DOOR_CLOSED, place: state.doorOver ?? "welcome" };
     case "submitIdentity":
       return submitIdentity(state, event);
+    case "cookiesDone":
+      return state.place === "cookies" ? arrive(state) : state;
     case "recordDumpSave":
       return { ...state, jerseysSavedInSession: state.jerseysSavedInSession + 1 };
     case "saveJersey":

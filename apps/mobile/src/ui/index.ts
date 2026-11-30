@@ -5,6 +5,7 @@ export { Button, type ButtonProps } from "./button";
 export { CodeField, type CodeFieldProps } from "./code-field";
 export { Crest, type CrestProps } from "./crest";
 export { EmptyState, type EmptyStateProps } from "./empty-state";
+export { FactLine, type FactLineProps } from "./fact-line";
 export { Icon, type IconName } from "./icon";
 export { IconButton, type IconButtonProps } from "./icon-button";
 export { JerseyPhoto, type JerseyPhotoProps } from "./jersey-photo";
@@ -12,6 +13,7 @@ export { JerseyTile, type JerseyTileProps } from "./jersey-tile";
 export { Divider, Inline, Inset, Screen, Stack } from "./layout";
 export type { Align, Justify, SpaceToken } from "./layout-style";
 export { ListRow, type ListRowProps } from "./list-row";
+export { PhotoStage, type PhotoStageProps } from "./photo-stage";
 export { Pressable, type PressableProps } from "./pressable";
 export { ProgressBar, type ProgressBarProps } from "./progress-bar";
 export {
