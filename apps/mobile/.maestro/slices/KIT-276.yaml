@@ -63,14 +63,13 @@ name: kit-276
 - assertVisible: "Kom i gang"
 - assertNotVisible: "Adgangskode|Password|Ny adgangskode"
 - takeScreenshot: kc__kit-276__02-old-reset-link-opens-kom-i-gang
-# AC 2: Konto has no password row and no e-mail change action. Signed in with the e-mail code.
+# AC 2: Indstillinger has no password row. Signed in with the e-mail code.
 - runFlow:
     file: ../subflows/sign-in.yaml
     env:
       EMAIL: ${MAESTRO_COLLECTOR_EMAIL}
 - tapOn: Profil
 - tapOn: Indstillinger
-- tapOn: Kontoindstillinger
 - waitForAnimationToEnd:
     timeout: 5000
 - assertVisible: "E-mail"

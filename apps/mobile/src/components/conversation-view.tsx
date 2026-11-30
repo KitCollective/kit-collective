@@ -2,13 +2,12 @@ import type { CollectionConversationDetail, CollectionConversationPeer } from "@
 import { type Href, useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  ActivityIndicator,
   FlatList,
   KeyboardAvoidingView,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
   Platform,
   Pressable,
-  StyleSheet,
-  Text,
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -25,27 +24,37 @@ import {
   sendConversationMessage,
 } from "@/api/conversations";
 import { useAuth } from "@/auth/AuthProvider";
-import { ConfirmSheet } from "@/components/account-ui";
-import { BidCard } from "@/components/bid-card";
-import { Banner } from "@/components/catalog-ui";
-import { ChatBubble } from "@/components/chat-bubble";
-import { MessageComposer } from "@/components/message-composer";
-import { IconButton } from "@/components/ui";
-import { ConversationMoreSheet } from "@/inbox/conversation-more-sheets";
+import { Appear } from "@/inbox/appear";
+import { BidCard } from "@/inbox/bid-card";
+import { ChatBubble } from "@/inbox/chat-bubble";
+import {
+  ConversationError,
+  ConversationHeader,
+  ConversationStatus,
+} from "@/inbox/conversation-chrome";
+import { ConversationConfirmSheet, ConversationMoreSheet } from "@/inbox/conversation-more-sheets";
+import { conversationViewStyle } from "@/inbox/conversation-view-style";
 import { JerseyReferenceRow } from "@/inbox/jersey-reference-row";
+import { MessageComposer } from "@/inbox/message-composer";
 import { pickMessageImage } from "@/inbox/pick-message-image";
+import {
+  answerBid,
+  BID_ANSWER_FAILURE,
+  type BidDecision,
+  sendMessage,
+  withBidStatus,
+} from "@/inbox/thread-actions";
+import { isNearEnd, opensAtNewest } from "@/inbox/thread-scroll";
 import {
   CONVERSATION_MORE_FAILURE,
   conversationMore,
-  headerInitial,
   type JerseyReference,
   sendMessageBody,
   threadItemIndex,
   threadItems,
 } from "@/inbox/thread-view-model";
-import { useTypography } from "@/theme/brand-fonts";
-import { radius, space } from "@/theme/tokens";
-import { useTheme } from "@/theme/use-theme";
+import { performHaptic, useKitTheme } from "@/kit-theme";
+import { Banner, Text } from "@/ui";
 
 type ConversationViewProps = {
   conversationId: string;
@@ -62,64 +71,6 @@ type ConversationViewProps = {
 type MoreAction = "profile" | "report" | "block" | "delete";
 type ConfirmKind = "block" | "delete";
 
-/** Conversation header: a 32px round initial. Not the Avatar primitive, which has no 32 size (lock contradiction, flagged in KIT-297). */
-const HEADER_INITIAL_SIZE = 32;
-/** System line: max 300 wide (Conversation, Composition 4). */
-const SYSTEM_LINE_MAX_WIDTH = 300;
-
-type ConversationHeaderProps = {
-  handle: string;
-  onBack: () => void;
-  /** Without it the header has no More (a thread that does not exist yet has nothing to report, block or delete). */
-  onMore?: () => void;
-};
-
-/** Conversation → Header (composition 1): Back, a 32px round initial, the Handle and More. */
-export function ConversationHeader({ handle, onBack, onMore }: ConversationHeaderProps) {
-  const theme = useTheme();
-  const typography = useTypography();
-  const insets = useSafeAreaInsets();
-
-  return (
-    <View
-      testID="conversation-header"
-      style={[
-        styles.header,
-        { paddingTop: insets.top + space.insetSm, borderBottomColor: theme.borderSubtle },
-      ]}
-    >
-      <IconButton name="Tilbage" icon="arrow-back" onPress={onBack} />
-      <View style={styles.headerCenter}>
-        <View
-          style={[styles.headerInitial, { backgroundColor: theme.fillSecondary }]}
-          accessibilityElementsHidden
-          importantForAccessibility="no-hide-descendants"
-        >
-          <Text style={[typography.headingSm, { color: theme.contentPrimary }]}>
-            {headerInitial(handle)}
-          </Text>
-        </View>
-        {/* The lock says `label` 16 / 600; there is no 600 Plex face, so `label` stays at 500 (design gap). */}
-        <Text
-          style={[typography.label, styles.headerHandle, { color: theme.contentPrimary }]}
-          numberOfLines={1}
-          accessibilityRole="header"
-        >
-          {handle}
-        </Text>
-      </View>
-      {onMore ? (
-        <IconButton
-          testID="conversation-more"
-          name="Mere"
-          icon="ellipsis-horizontal"
-          onPress={onMore}
-        />
-      ) : null}
-    </View>
-  );
-}
-
 export function ConversationView({
   conversationId,
   onBack,
@@ -129,8 +80,8 @@ export function ConversationView({
   reference: initialReference = null,
 }: ConversationViewProps) {
   const { accessToken } = useAuth();
-  const theme = useTheme();
-  const typography = useTypography();
+  const theme = useKitTheme();
+  const style = conversationViewStyle(theme);
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const [loading, setLoading] = useState(true);
@@ -141,7 +92,8 @@ export function ConversationView({
   const [replyTo, setReplyTo] = useState<{ id: string; text: string } | null>(null);
   // Dismissed by the Collector, or gone after the first message that carried it.
   const [reference, setReference] = useState<JerseyReference | null>(initialReference);
-  const [respondingBidId, setRespondingBidId] = useState<string | null>(null);
+  // The Bud answered in this visit, and the lines that were there before: what is new moves in.
+  const [answered, setAnswered] = useState<{ bidId: string; known: Set<string> } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [peer, setPeer] = useState<CollectionConversationPeer | null>(null);
   const [moreOpen, setMoreOpen] = useState(false);
@@ -154,6 +106,18 @@ export function ConversationView({
   const listRef = useRef<FlatList>(null);
   // The thread scrolls to the focused message once per (conversation, message), not on every reload.
   const focusRequest = useRef<{ key: string; scrolled: boolean }>({ key: "", scrolled: false });
+
+  // True while the newest message should stay in view as rows are measured and arrive.
+  const followsNewest = useRef(true);
+  const showNewest = () => {
+    if (followsNewest.current) {
+      // Next frame: asked for during the layout pass, the native list drops the scroll.
+      requestAnimationFrame(() => listRef.current?.scrollToEnd({ animated: false }));
+    }
+  };
+  const readScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+    followsNewest.current = isNearEnd(event.nativeEvent);
+  };
 
   const imageHeaders = useMemo(
     () => (accessToken ? { Authorization: `Bearer ${accessToken}` } : undefined),
@@ -193,6 +157,9 @@ export function ConversationView({
     // A mounted view whose conversationId or focusMessageId prop changes starts over and scrolls to the new message.
     if (focusRequest.current.key !== key) {
       focusRequest.current = { key, scrolled: false };
+    }
+    if (items.length > 0 && !focusRequest.current.scrolled) {
+      followsNewest.current = opensAtNewest(items, focusMessageId);
     }
     const index = threadItemIndex(items, focusMessageId);
     if (index === null || focusRequest.current.scrolled) {
@@ -316,8 +283,8 @@ export function ConversationView({
 
     setSending(true);
     setError(null);
-    try {
-      await sendConversationMessage(
+    const result = await sendMessage(() =>
+      sendConversationMessage(
         accessToken,
         conversationId,
         sendMessageBody({
@@ -326,58 +293,56 @@ export function ConversationView({
           replyToMessageId: replyTo?.id,
           reference,
         }),
-      );
+      ),
+    );
+    if (result.sent) {
+      followsNewest.current = true;
       setDraft("");
       setPendingImageBase64(null);
       setReplyTo(null);
       setReference(null);
       await loadConversation();
-    } catch {
-      setError("Beskeden kunne ikke sendes.");
-    } finally {
-      setSending(false);
+    } else {
+      setError(result.error);
     }
+    setSending(false);
   };
 
-  const handleRespondBid = async (messageId: string, decision: "accept" | "decline") => {
+  const handleRespondBid = async (messageId: string, decision: BidDecision) => {
     if (!accessToken) {
       return;
     }
 
-    setRespondingBidId(messageId);
     setError(null);
-    try {
-      await respondBid(accessToken, conversationId, messageId, decision);
-      await loadConversation();
-    } catch {
-      setError("Buddet kunne ikke opdateres.");
-    } finally {
-      setRespondingBidId(null);
+    setAnswered({ bidId: messageId, known: new Set(items.map((item) => item.id)) });
+    const stands = await answerBid(decision, {
+      send: () => respondBid(accessToken, conversationId, messageId, decision),
+      show: (status) =>
+        setDetail((current) => current && withBidStatus(current, messageId, status)),
+    });
+    if (!stands) {
+      setError(BID_ANSWER_FAILURE);
+      return;
     }
+    if (decision === "accept") {
+      performHaptic(theme, "success");
+    }
+    // The server writes the system line.
+    await loadConversation();
   };
-
-  if (loading && !detail) {
-    return (
-      <View style={[styles.centered, { backgroundColor: theme.canvas }]}>
-        <ActivityIndicator color={theme.fillPrimary} />
-      </View>
-    );
-  }
 
   if (!detail) {
     return (
-      <View style={[styles.centered, { backgroundColor: theme.canvas }]}>
-        <Text style={[typography.body, { color: theme.contentSecondary }]}>
-          {error ?? "Samtalen findes ikke"}
-        </Text>
-        <IconButton name="Tilbage" icon="arrow-back" onPress={onBack} />
-      </View>
+      <ConversationStatus
+        message={loading ? null : (error ?? "Samtalen findes ikke")}
+        onBack={onBack}
+      />
     );
   }
 
   return (
     <KeyboardAvoidingView
-      style={[styles.container, { backgroundColor: theme.canvas }]}
+      style={style.container}
       behavior={Platform.OS === "ios" ? "padding" : undefined}
       keyboardVerticalOffset={insets.top}
     >
@@ -387,21 +352,19 @@ export function ConversationView({
         onMore={() => void handleOpenMore()}
       />
 
-      {error ? (
-        <Text style={[typography.caption, styles.error, { color: theme.contentSecondary }]}>
-          {error}
-        </Text>
-      ) : null}
-
       {moreError ? (
-        <View testID="conversation-more-error" style={styles.moreError}>
-          <Banner tone="danger" message={moreError} />
+        <View testID="conversation-more-error">
+          <Banner variant="error" title={moreError} />
         </View>
       ) : null}
 
       <FlatList
         ref={listRef}
         data={items}
+        onContentSizeChange={showNewest}
+        onLayout={showNewest}
+        onScrollEndDrag={readScroll}
+        onMomentumScrollEnd={readScroll}
         // Rows differ in height; when the target is not measured yet, jump near it and try again.
         onScrollToIndexFailed={({ index, averageItemLength }) => {
           listRef.current?.scrollToOffset({ offset: index * averageItemLength, animated: false });
@@ -410,24 +373,32 @@ export function ConversationView({
           }, 100);
         }}
         keyExtractor={(item) => item.id}
-        contentContainerStyle={styles.listContent}
+        contentContainerStyle={style.column}
         renderItem={({ item }) => {
           if (item.type === "date") {
             return (
-              <Text style={[typography.mono, styles.dateLabel, { color: theme.contentMuted }]}>
-                {item.label}
-              </Text>
+              <View style={style.date}>
+                <Text variant="caption" color="contentSecondary" align="center">
+                  {item.label}
+                </Text>
+              </View>
             );
           }
 
           if (item.type === "system") {
             return (
-              <Text
-                testID="thread-system-line"
-                style={[typography.caption, styles.systemLine, { color: theme.contentSecondary }]}
-              >
-                {item.text}
-              </Text>
+              <Appear active={answered !== null && !answered.known.has(item.id)} rise>
+                <View style={style.systemLine}>
+                  <Text
+                    testID="thread-system-line"
+                    variant="caption"
+                    color="contentSecondary"
+                    align="center"
+                  >
+                    {item.text}
+                  </Text>
+                </View>
+              </Appear>
             );
           }
 
@@ -435,22 +406,24 @@ export function ConversationView({
             const incomingPending = item.card.actions === "answer";
             const thumbPath = item.card.jersey?.thumbPath;
             return (
-              <BidCard
-                card={item.card}
-                messageId={item.id}
-                thumbUri={thumbPath ? resolvePhotoUrl(thumbPath, "grid") : null}
-                imageHeaders={imageHeaders}
-                responding={respondingBidId === item.id}
-                incomingPending={incomingPending}
-                onAccept={
-                  incomingPending ? () => void handleRespondBid(item.id, "accept") : undefined
-                }
-                onDecline={
-                  incomingPending ? () => void handleRespondBid(item.id, "decline") : undefined
-                }
-                // SAFETY: the view-model builds only routes that exist under app/(tabs).
-                onNavigate={(href) => router.push(href as Href)}
-              />
+              <View style={style.card}>
+                <BidCard
+                  card={item.card}
+                  messageId={item.id}
+                  thumbUri={thumbPath ? resolvePhotoUrl(thumbPath, "grid") : null}
+                  imageHeaders={imageHeaders}
+                  justAnswered={answered?.bidId === item.id}
+                  incomingPending={incomingPending}
+                  onAccept={
+                    incomingPending ? () => void handleRespondBid(item.id, "accept") : undefined
+                  }
+                  onDecline={
+                    incomingPending ? () => void handleRespondBid(item.id, "decline") : undefined
+                  }
+                  // SAFETY: the view-model builds only routes that exist under app/(tabs).
+                  onNavigate={(href) => router.push(href as Href)}
+                />
+              </View>
             );
           }
 
@@ -478,10 +451,8 @@ export function ConversationView({
                 <View
                   testID={`thread-message-reference-${item.id}`}
                   style={[
-                    styles.bubbleReference,
-                    message.role === "outgoing"
-                      ? styles.referenceOutgoing
-                      : styles.referenceIncoming,
+                    style.bubbleReference,
+                    message.role === "outgoing" ? style.referenceOutgoing : style.referenceIncoming,
                   ]}
                 >
                   <JerseyReferenceRow
@@ -501,6 +472,8 @@ export function ConversationView({
           );
         }}
       />
+
+      {error ? <ConversationError message={error} /> : null}
 
       <MessageComposer
         value={draft}
@@ -534,13 +507,10 @@ export function ConversationView({
             onBlock={() => chooseMoreAction("block")}
             onDelete={() => chooseMoreAction("delete")}
           />
-          <ConfirmSheet
+          <ConversationConfirmSheet
             visible={confirmOpen}
-            title={more.confirm[confirmKind].title}
-            consequence={more.confirm[confirmKind].consequence}
-            confirmLabel={more.confirm[confirmKind].confirmLabel}
+            copy={more.confirm[confirmKind]}
             loading={confirming}
-            confirmTestID="conversation-confirm-submit"
             onConfirm={() => void runConfirmed()}
             onDismiss={() => setConfirmOpen(false)}
           />
@@ -549,72 +519,3 @@ export function ConversationView({
     </KeyboardAvoidingView>
   );
 }
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
-  centered: {
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
-    gap: space.gapMd,
-  },
-  header: {
-    flexDirection: "row",
-    alignItems: "center",
-    paddingHorizontal: space.insetMd,
-    paddingBottom: space.insetSm,
-    gap: space.gapSm,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-  },
-  headerCenter: {
-    flex: 1,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: space.gapSm,
-  },
-  headerInitial: {
-    width: HEADER_INITIAL_SIZE,
-    height: HEADER_INITIAL_SIZE,
-    borderRadius: radius.pill,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  headerHandle: {
-    flexShrink: 1,
-  },
-  listContent: {
-    paddingVertical: space.insetMd,
-    gap: space.gapSm,
-  },
-  dateLabel: {
-    textAlign: "center",
-    marginVertical: space.gapMd,
-  },
-  systemLine: {
-    alignSelf: "center",
-    textAlign: "center",
-    maxWidth: SYSTEM_LINE_MAX_WIDTH,
-    marginVertical: space.gapSm,
-    paddingHorizontal: space.insetMd,
-  },
-  error: {
-    paddingHorizontal: space.insetMd,
-  },
-  bubbleReference: {
-    maxWidth: 300,
-    marginHorizontal: space.insetMd,
-    marginBottom: space.gapSm,
-  },
-  referenceIncoming: {
-    alignSelf: "flex-start",
-  },
-  referenceOutgoing: {
-    alignSelf: "flex-end",
-  },
-  moreError: {
-    paddingHorizontal: space.insetMd,
-    paddingTop: space.insetSm,
-  },
-});

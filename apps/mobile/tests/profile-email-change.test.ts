@@ -178,15 +178,13 @@ describe("e-mail change client", () => {
   });
 });
 
-describe("Konto wires the flow", () => {
-  // Wiring with no other seam: the row is a screen, the check script guards it too.
-  const konto = readFileSync(
-    join(__dirname, "../app/(tabs)/profile/kontoindstillinger.tsx"),
-    "utf8",
-  );
+describe("Indstillinger wires the flow", () => {
+  // Wiring with no other seam: the row is a screen.
+  const settings = readFileSync(join(__dirname, "../app/(tabs)/profile/indstillinger.tsx"), "utf8");
 
-  it("gives the e-mail row a Skift action that opens the e-mail change screen", () => {
-    expect(konto).toMatch(/title="E-mail"[\s\S]*?actionLabel="Skift"[\s\S]*?onAction=/);
-    expect(konto).toContain("skift-email");
+  it("opens the e-mail change screen from the e-mail row, which shows the masked address", () => {
+    expect(settings).toMatch(
+      /title=\{SETTINGS_COPY\.email\}\s+value=\{maskEmail\(user\.email\)\}\s+onPress=\{\(\) => router\.push\("\/\(tabs\)\/profile\/skift-email"\)\}/,
+    );
   });
 });

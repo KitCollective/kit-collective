@@ -19,12 +19,12 @@ name: first-session
     timeout: 5000
 - takeScreenshot: kc__first-session__01-welcome
 - tapOn:
-    id: welcome-example-example-1
+    id: welcome-example-1
 - extendedWaitUntil:
     visible:
       id: demo-start
     timeout: 20000
-# The actions are tappable from the first frame, so wait for the travel and the rows to settle.
+# The actions are tappable from the first frame, so wait for the rows to settle.
 - waitForAnimationToEnd:
     timeout: 10000
 - takeScreenshot: kc__first-session__02-demo-result

@@ -1,65 +1,60 @@
-import { StyleSheet, Text, View } from "react-native";
-import { IconButton } from "@/components/ui";
-import { useTypography } from "@/theme/brand-fonts";
-import { radius, space } from "@/theme/tokens";
-import { useStableSafeAreaInsets } from "@/theme/use-stable-safe-area-insets";
-import { useTheme } from "@/theme/use-theme";
+import { View } from "react-native";
+import { collectionHeaderStyle } from "@/collection/collection-header-style";
+import type { CollectionLayout } from "@/collection/collection-view-prefs";
+import { useKitTheme } from "@/kit-theme";
+import { IconButton, ScreenHeader, SegmentedControl } from "@/ui";
 
 type CollectionHeaderProps = {
-  /** Not drawn (the facts block replaces the small count). Only the screen reader hears it. */
+  /** Raised beside the title. */
   count?: number;
-  onAddPress: () => void;
+  /** Capture. Left out on the empty rail, where the two buttons below start it. */
+  onAddPress?: () => void;
+  /** Grid or rail; the switch shows only where there is a collection to show both ways. */
+  layout?: CollectionLayout;
+  onLayoutChange?: (layout: CollectionLayout) => void;
 };
 
-const CAPTURE_DISC = 44;
+const LAYOUT_OPTIONS = [
+  { value: "grid", label: "Gitter", testID: "collection-layout-grid" },
+  { value: "rail", label: "Stativ", testID: "collection-layout-rail" },
+] as const;
 
-export function CollectionHeader({ count, onAddPress }: CollectionHeaderProps) {
-  const insets = useStableSafeAreaInsets();
-  const theme = useTheme();
-  const typography = useTypography();
+export function CollectionHeader({
+  count,
+  onAddPress,
+  layout = "grid",
+  onLayoutChange,
+}: CollectionHeaderProps) {
+  const style = collectionHeaderStyle(useKitTheme());
+  const action = onAddPress
+    ? { icon: "add" as const, label: "Tilføj trøje", testID: "collection-add", onPress: onAddPress }
+    : undefined;
+  const title = (
+    <ScreenHeader
+      title="Samling"
+      count={count}
+      accessibilityLabel={count ? `Samling, ${count} trøjer` : "Samling"}
+      action={onLayoutChange ? undefined : action}
+    />
+  );
 
+  if (!onLayoutChange) {
+    return title;
+  }
+
+  // ScreenHeader takes one action, so the switch and capture sit beside it.
   return (
-    <View style={[styles.container, { paddingTop: insets.top + space.insetSm }]}>
-      <Text
-        accessibilityRole="header"
-        accessibilityLabel={count ? `Samling, ${count} trøjer` : "Samling"}
-        style={[typography.displayLarge, { color: theme.contentPrimary }]}
-      >
-        Samling
-      </Text>
-      <IconButton
-        name="Tilføj trøje"
-        testID="collection-add"
-        icon="add"
-        onPress={onAddPress}
-        iconColor={theme.contentInverse}
-        style={({ pressed }) => [
-          styles.captureDisc,
-          { backgroundColor: theme.fillPrimary },
-          pressed && styles.capturePressed,
-        ]}
-      />
+    <View style={style.row}>
+      <View style={style.title}>{title}</View>
+      <View style={style.controls}>
+        <SegmentedControl
+          label="Vis samlingen som"
+          options={LAYOUT_OPTIONS}
+          value={layout}
+          onChange={onLayoutChange}
+        />
+        {action ? <IconButton variant="filled" {...action} /> : null}
+      </View>
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  container: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: space.insetMd,
-    paddingBottom: space.insetSm,
-    minHeight: 52,
-  },
-  captureDisc: {
-    width: CAPTURE_DISC,
-    height: CAPTURE_DISC,
-    borderRadius: radius.pill,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  capturePressed: {
-    opacity: 0.9,
-  },
-});

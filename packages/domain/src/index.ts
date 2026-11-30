@@ -65,6 +65,19 @@ export type HonourSubjectType = (typeof HONOUR_SUBJECT_TYPES)[number];
 export const CATALOG_MARK_ENTITY_TYPES = ["club", "league", "honour", "national_team"] as const;
 export type CatalogMarkEntityType = (typeof CATALOG_MARK_ENTITY_TYPES)[number];
 
+/** Marks Collectors may see (ADR-0068, ADR-0069). Honour trophies stay admin-only. */
+export const COLLECTOR_MARK_ENTITY_TYPES = ["club", "national_team", "league"] as const;
+export type CollectorMarkEntityType = (typeof COLLECTOR_MARK_ENTITY_TYPES)[number];
+
+export function isCollectorMarkEntityType(value: string): value is CollectorMarkEntityType {
+  return COLLECTOR_MARK_ENTITY_TYPES.some((type) => type === value);
+}
+
+/** Visibility a newly stored catalog mark starts with. */
+export function catalogMarkVisibility(entityType: CatalogMarkEntityType): KitPhotoVisibility {
+  return isCollectorMarkEntityType(entityType) ? "public" : "admin_only";
+}
+
 export {
   compareSquadOrder,
   SQUAD_POSITION_GROUPS,

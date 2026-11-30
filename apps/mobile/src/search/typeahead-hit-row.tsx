@@ -1,21 +1,19 @@
-import { Image, Pressable, StyleSheet, Text, View } from "react-native";
+import { Image, StyleSheet, View } from "react-native";
 import { resolvePeerAvatarUrl } from "@/api/peer-profile";
-import { Avatar } from "@/components/avatar";
-import { NumberEmblem } from "@/components/number-emblem";
-import { searchTilePhotoSource } from "@/search/search-tile-photo";
-import type { SearchHit, SearchHitLeading } from "@/search/search-view-model";
-import { useTypography } from "@/theme/brand-fonts";
-import { radius, space } from "@/theme/tokens";
-import { useTheme } from "@/theme/use-theme";
-
-/** Row height and leading slot from docs/design-system.md → Søg home and typeahead. */
-const ROW_HEIGHT = 64;
-const LEADING_SLOT = 44;
+import { useKitTheme } from "@/kit-theme";
+import { Avatar, Icon, Pressable, Text } from "@/ui";
+import { searchRowStyle } from "./search-row-style";
+import { searchTilePhotoSource } from "./search-tile-photo";
+import type { SearchHitLeading } from "./search-view-model";
 
 type TypeaheadHitRowProps = {
-  hit: SearchHit;
+  name: string;
+  caption: string;
+  accessibilityLabel: string;
+  leading: SearchHitLeading;
   accessToken: string | null | undefined;
   onPress: () => void;
+  testID: string;
 };
 
 function LeadingSlot({
@@ -25,38 +23,42 @@ function LeadingSlot({
   leading: SearchHitLeading;
   accessToken: string | null | undefined;
 }) {
-  const theme = useTheme();
-  const typography = useTypography();
+  const style = searchRowStyle(useKitTheme());
 
   switch (leading.kind) {
     case "number":
-      return <NumberEmblem size="md" state="rest" number={leading.number} />;
+      return (
+        <View style={style.box}>
+          <Text variant="seasonSm">{leading.number}</Text>
+        </View>
+      );
     case "thumb":
       return (
-        <Image
-          accessibilityIgnoresInvertColors
-          source={searchTilePhotoSource(leading.photo, accessToken)}
-          resizeMode="cover"
-          style={[styles.thumb, { backgroundColor: theme.fillSecondary }]}
-        />
+        <View style={style.box}>
+          <Image
+            accessibilityIgnoresInvertColors
+            source={searchTilePhotoSource(leading.photo, accessToken)}
+            resizeMode="cover"
+            style={StyleSheet.absoluteFill}
+          />
+        </View>
       );
     case "avatar": {
-      const avatarUri = resolvePeerAvatarUrl(leading.avatarUrl);
+      const uri = resolvePeerAvatarUrl(leading.avatarUrl);
       return (
         <Avatar
-          handle={leading.handle}
-          uri={avatarUri}
-          uriHeaders={
-            accessToken && avatarUri ? { Authorization: `Bearer ${accessToken}` } : undefined
-          }
+          name={leading.handle}
+          label={leading.handle}
+          uri={uri}
+          headers={accessToken && uri ? { Authorization: `Bearer ${accessToken}` } : undefined}
           size="sm"
         />
       );
     }
     case "initials":
       return (
-        <View style={[styles.initials, { backgroundColor: theme.fillSecondary }]}>
-          <Text style={[typography.label, { color: theme.contentPrimary }]}>{leading.label}</Text>
+        <View style={style.box}>
+          <Text variant="label">{leading.label}</Text>
         </View>
       );
     default: {
@@ -67,72 +69,42 @@ function LeadingSlot({
 }
 
 /**
- * One hit of the typeahead list (docs/design-system.md → Søg home and typeahead, Revision
- * 2026-10-10): 64 high, a 44px leading slot, the name, the kind as a caption, a hairline
- * under it. Not List row: that is 44 high with a Mark and a chevron.
+ * One row of the typeahead list and of Samlere (docs/design-system.md → Søg home and typeahead).
+ * Not List row: that has no leading slot.
  */
-export function TypeaheadHitRow({ hit, accessToken, onPress }: TypeaheadHitRowProps) {
-  const theme = useTheme();
-  const typography = useTypography();
+export function TypeaheadHitRow({
+  name,
+  caption,
+  accessibilityLabel,
+  leading,
+  accessToken,
+  onPress,
+  testID,
+}: TypeaheadHitRowProps) {
+  const style = searchRowStyle(useKitTheme());
 
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={hit.accessibilityLabel}
-      testID={`typeahead-hit-${hit.key}`}
-      onPress={onPress}
-      style={({ pressed }) => [
-        styles.row,
-        { borderBottomColor: theme.borderSubtle },
-        pressed && { backgroundColor: theme.fillSecondary },
-      ]}
-    >
-      <View
-        style={styles.leading}
-        accessibilityElementsHidden
-        importantForAccessibility="no-hide-descendants"
-      >
-        <LeadingSlot leading={hit.leading} accessToken={accessToken} />
-      </View>
-      <View style={styles.text}>
-        <Text style={[typography.label, { color: theme.contentPrimary }]} numberOfLines={1}>
-          {hit.name}
-        </Text>
-        <Text style={[typography.caption, { color: theme.contentSecondary }]} numberOfLines={1}>
-          {hit.caption}
-        </Text>
+    <Pressable testID={testID} accessibilityLabel={accessibilityLabel} onPress={onPress}>
+      <View style={[style.row, styles.hairline]}>
+        <View
+          style={style.leading}
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+        >
+          <LeadingSlot leading={leading} accessToken={accessToken} />
+        </View>
+        <View style={style.text}>
+          <Text variant="label" numberOfLines={1}>
+            {name}
+          </Text>
+          <Text variant="caption" color="contentSecondary" numberOfLines={1}>
+            {caption}
+          </Text>
+        </View>
+        <Icon name="chevron-forward" size="sm" color="contentSecondary" />
       </View>
     </Pressable>
   );
 }
 
-const styles = StyleSheet.create({
-  row: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: space.gapMd,
-    height: ROW_HEIGHT,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-  },
-  leading: {
-    width: LEADING_SLOT,
-    height: LEADING_SLOT,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  text: {
-    flex: 1,
-  },
-  thumb: {
-    width: LEADING_SLOT,
-    height: LEADING_SLOT,
-    borderRadius: radius.sm,
-  },
-  initials: {
-    width: LEADING_SLOT,
-    height: LEADING_SLOT,
-    borderRadius: radius.sm,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-});
+const styles = StyleSheet.create({ hairline: { borderBottomWidth: StyleSheet.hairlineWidth } });

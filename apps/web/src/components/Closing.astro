@@ -1,0 +1,180 @@
+---
+import { Image } from "astro:assets";
+import hands from "../assets/landing/closing-hands.png";
+import WaitlistForm from "./WaitlistForm.astro";
+---
+
+<section class="closing" id="venteliste" data-closing>
+  <div class="closing__photo" data-brighten>
+    <Image
+      src={hands}
+      alt="To hænder holder en gammel fodboldtrøje op mod en lampe i et mørkt rum"
+      widths={[1376]}
+      sizes="100vw"
+      loading="lazy"
+    />
+  </div>
+  <div class="closing__shade" aria-hidden="true"></div>
+
+  <div class="closing__text">
+    <h2 class="poster closing__title" data-reveal>Vær med<br />fra dag ét</h2>
+    <p class="body" data-reveal style="--i: 1">
+      Skriv dig på ventelisten, og find den trøje frem, du holder mest af. Den bliver den første på
+      din væg.
+    </p>
+    <div class="closing__form" data-reveal style="--i: 2">
+      <WaitlistForm source="closing" tone="straw" align="center" />
+    </div>
+    <p class="small" data-reveal style="--i: 3">
+      Vi bruger kun din e-mail til at give besked om lanceringen. Afmeld med ét klik.
+      <a class="closing__link" href="#">Privatliv</a>
+    </p>
+  </div>
+</section>
+
+<footer class="footer page">
+  <div class="footer__brand">
+    <span class="footer__mark" aria-hidden="true">KC</span>
+    <span>KitCollective</span>
+  </div>
+  <nav class="footer__links" aria-label="Om KitCollective">
+    <a href="#pris">Plus</a>
+    <a href="#">Hjælp</a>
+    <a href="#">Privatliv</a>
+    <a href="#">Vilkår</a>
+    <a href="#">Instagram</a>
+  </nav>
+  <p class="small">Lavet i Danmark</p>
+</footer>
+
+<style>
+  .closing {
+    position: relative;
+    min-height: 868px;
+    display: grid;
+    place-items: center;
+    overflow: hidden;
+    text-align: center;
+  }
+
+  .closing__photo {
+    position: absolute;
+    inset: 0;
+    opacity: 0.45;
+  }
+
+  .closing__photo img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  .closing__shade {
+    position: absolute;
+    inset: 0;
+    background:
+      radial-gradient(ellipse 520px 260px at 50% 58%, rgb(18 19 21 / 55%) 0%, transparent 100%),
+      radial-gradient(ellipse at 50% 60%, transparent 0%, rgb(18 19 21 / 70%) 80%);
+  }
+
+  .closing__text {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 24px;
+    padding-inline: var(--page-inset);
+  }
+
+  .closing__title {
+    font-size: clamp(84px, 12vw, 172px);
+  }
+
+  .closing__text .body {
+    max-width: 520px;
+  }
+
+  .closing__text > .small {
+    max-width: 420px;
+  }
+
+  .closing__form {
+    width: min(460px, 100%);
+  }
+
+  .closing__link {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
+  @media (max-width: 900px) {
+    .closing__form :global(.waitlist--center) {
+      align-items: stretch;
+      margin-inline: 0;
+    }
+
+    .closing__form :global(.waitlist--center .waitlist__status) {
+      text-align: left;
+    }
+  }
+
+  .footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 24px;
+    padding-block: 36px;
+    border-top: 1px solid var(--color-line-soft);
+  }
+
+  .footer__brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-family: var(--font-name);
+    font-weight: 700;
+    font-size: 17px;
+  }
+
+  .footer__mark {
+    width: 28px;
+    height: 28px;
+    border-radius: 7px;
+    background: var(--color-chalk);
+    color: var(--color-night);
+    display: grid;
+    place-items: center;
+    font-weight: 800;
+    font-size: 12px;
+  }
+
+  .footer__links {
+    display: flex;
+    gap: 28px;
+    font-size: 14px;
+    color: var(--color-chalk-dim);
+  }
+
+  @media (max-width: 900px) {
+    .closing {
+      min-height: 720px;
+      align-items: end;
+      padding-bottom: 72px;
+      text-align: left;
+    }
+
+    .closing__text {
+      align-items: flex-start;
+    }
+
+    .footer {
+      flex-direction: column;
+      align-items: flex-start;
+    }
+
+    .footer__links {
+      flex-wrap: wrap;
+      gap: 12px 24px;
+    }
+  }
+</style>

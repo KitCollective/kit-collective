@@ -55,7 +55,7 @@ type FirstSessionSourceSheetProps = {
 };
 
 /**
- * Source sheet over the welcome screen (Brug mit eget foto). Same anatomy as the
+ * Source sheet over the welcome screen (Kom i gang). Same anatomy as the
  * capture Chooser Sheet: each row is a direct action, a footer Annuller cancels,
  * no top-left Luk (docs/design-system.md -> Sheet, hideChrome).
  */

@@ -40,6 +40,13 @@ appId: app.kitcollective.mobile
       EMAIL: ${EMAIL}
       EXPIRE: "false"
 - inputText: ${output.code}
+# A cleared device is asked about cookies once.
+- extendedWaitUntil:
+    visible:
+      id: cookie-essential
+    timeout: 60000
+- tapOn:
+    id: cookie-essential
 - extendedWaitUntil:
     visible:
       id: collection-add

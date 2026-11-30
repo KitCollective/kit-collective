@@ -108,7 +108,7 @@ Worker moving Approval → Merging when the PR is MERGEABLE, required checks are
 _Avoid_: force-push; treating Auto-merge as land; requiring Pi delegate for flip
 
 **Promotion**:
-A Linear **milestone** complete → `staging`; release helper → `production`. Separate from land. Not the whole project at once. The `development → staging` PR merges only with a green `Scenarios` from Milestone scenarios, and only by a person.
+A Linear **milestone** complete → `staging`; release helper → `production`. Separate from land. Not the whole project at once. The `development → staging` PR merges only with a green `test`, and only by a person.
 _Avoid_: deploy, release PR as a synonym for land, treating the Linear project as one staging dump
 
 **Triage** *(Linear state)*:
@@ -342,8 +342,8 @@ Titles and trophies from Transfermarkt `/erfolge/…` for **Club** and **Nationa
 _Avoid_: scraping market-value charts as honours; inventing titles not on the page; treating “Teilnehmer” participation rows as wins without keeping the vendor wording; blocking a Club season squad map only because the club Honours page failed when identity facts already landed; persisting the Transfermarkt image URL on the honour row
 
 **Catalog mark**:
-Club crest, league badge, honour trophy, and national-team mark bytes from the Transfermarkt image CDN. Stamdata now: stored like Player photo (`rights: unresolved`, `visibility: admin_only`). Postgres: **`catalog_mark`**. Object keys are ours (`club/{tmId}/crest`, `league/{code}/badge`, `honour/erfolge/{id}`) — never `tmLogoUrl`. Admin Master Data and club Honours may render them; Expo, Astro, and OG do not until rights are cleared.
-_Avoid_: treating the crest as ADR-0002 “TM branding” drop of a hot-linked URL; inventing SVG crests; using `KitPhoto` as a club mark; serving unresolved marks on collector surfaces
+Club crest, league badge, honour trophy, and national-team mark bytes from the Transfermarkt image CDN. Stamdata now: stored like Player photo (`rights: unresolved`). Club, national-team and league marks are `visibility: public`: signed-in Collectors see them in the app (ADR-0068, ADR-0069). Honour trophies are `admin_only`. Postgres: **`catalog_mark`**. Object keys are ours (`club/{tmId}/crest`, `league/{code}/badge`, `honour/erfolge/{id}`) — never `tmLogoUrl`. Admin Master Data and club Honours may render them; Astro and OG do not until rights are cleared.
+_Avoid_: treating the crest as ADR-0002 “TM branding” drop of a hot-linked URL; inventing SVG crests; using `KitPhoto` as a club mark; serving an `admin_only` mark to a Collector
 
 **NationalTeam season**:
 Catalog row that a **NationalTeam** fielded a squad in a **Season** — sibling of `TeamSeason` (club path). Stamdata now for Denmark WC 2010 proof. Postgres: **`national_team_season`** + **`player_national_team_season`** — not a Club row.
@@ -492,6 +492,10 @@ _Avoid_: dash.better-auth.com; Catalog peek as auth ops; a second operator login
 **Collector**:
 A User in Expo. The same row can later hold Staff access. Not a separate account type.
 _Avoid_: a dedicated admin user table; a Better Auth user beside `User`; locking `role=admin` out of Expo
+
+**Waitlist signup**:
+An e-mail left on the public landing page (Astro) before the app is out, with where on the page it came from. Stored lower case in **`waitlist_signup`**, one row per e-mail. Not a Collector, not linked to a User, and not consent to news mail: it is used only to tell the person the app is out. `POST /v1/waitlist` is public and capped per IP; a known e-mail gets the same answer as a new one.
+_Avoid_: creating a User or Identity from a signup; reusing the list for marketing mail; telling the caller whether an e-mail was already on the list
 
 **Profil**:
 Own collector place in Expo tab slot 5 — identity card, favorites drill, and settings under one person tab. Own Auth events and “log out everywhere” live under settings. Not Peer Profil.

@@ -295,6 +295,27 @@
       "when": 1789200000000,
       "tag": "0041_wishlist_match",
       "breakpoints": true
+    },
+    {
+      "idx": 42,
+      "version": "7",
+      "when": 1789300000000,
+      "tag": "0042_catalog_mark_collector_visibility",
+      "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "7",
+      "when": 1789310000000,
+      "tag": "0043_waitlist_signup",
+      "breakpoints": true
+    },
+    {
+      "idx": 44,
+      "version": "7",
+      "when": 1789320000000,
+      "tag": "0044_catalog_mark_league_visibility",
+      "breakpoints": true
     }
   ]
 }

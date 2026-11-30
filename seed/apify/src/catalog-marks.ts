@@ -6,7 +6,7 @@ import {
   honour,
   SEED_CREATE_DB_OPTIONS,
 } from "@kit/db";
-import type { CatalogMarkEntityType } from "@kit/domain";
+import { type CatalogMarkEntityType, catalogMarkVisibility } from "@kit/domain";
 import { and, asc, eq } from "drizzle-orm";
 import {
   catalogMarkObjectKeyFromCdnUrl,
@@ -95,7 +95,7 @@ async function writeMark(
     entityId,
     objectKey,
     rights: "unresolved",
-    visibility: "admin_only",
+    visibility: catalogMarkVisibility(entityType),
   });
   return "created";
 }

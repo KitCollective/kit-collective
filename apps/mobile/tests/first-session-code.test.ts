@@ -81,12 +81,13 @@ describe("code copy", () => {
 describe("code screen chrome", () => {
   const screen = read("src/first-session/code-screen.tsx");
   const copy = read("src/first-session/code-copy.ts");
+  const field = read("src/ui/code-field.tsx");
 
   it("has six boxes, one-time-code autofill and no submit button", () => {
-    expect(screen).toContain("code-box-${index}");
-    expect(screen).toContain('keyboardType="number-pad"');
-    expect(screen).toContain('textContentType="oneTimeCode"');
-    expect(screen).toContain('autoComplete="sms-otp"');
+    expect(screen).toContain("length={CODE_CELL_COUNT}");
+    expect(field).toContain('keyboardType="number-pad"');
+    expect(field).toContain('textContentType="oneTimeCode"');
+    expect(field).toContain('autoComplete="one-time-code"');
     for (const testId of [
       "code-screen",
       "code-title",
@@ -99,20 +100,12 @@ describe("code screen chrome", () => {
       expect(screen).toContain(testId);
     }
     expect(screen).not.toMatch(/Fortsæt|Bekræft|onSubmit|onSubmitEditing/);
+    expect(screen).not.toContain("StyleSheet");
   });
 
-  it("announces errors and uses danger on the box border and the message only", () => {
+  it("announces errors", () => {
     expect(screen).toContain('accessibilityRole="alert"');
-    const dangerUses = screen.match(/theme\.danger/g) ?? [];
-    expect(dangerUses).toHaveLength(2);
-    expect(screen).toContain("borderColor: theme.danger");
-    expect(screen).toContain("color: theme.danger");
-  });
-
-  it("disables the boxes when the code expired and sends a new one from a primary button", () => {
-    expect(screen).toContain("editable={!expired}");
-    expect(screen).toContain("CODE_RESEND_EXPIRED_LABEL");
-    expect(screen).toContain("disabled={!resendEnabled}");
+    expect(screen).toContain('error={status === "wrong"}');
   });
 
   it("asks for no password anywhere", () => {
@@ -137,7 +130,7 @@ describe("code step host wiring", () => {
     expect(host).toContain("isCompleteCode(next)");
     expect(host).toContain("codeInFlight");
     expect(host).toContain("signInWithCode(email.trim(), value)");
-    expect(host).toContain('dispatch({ type: "submitIdentity", method: "code" })');
+    expect(host).toContain('dispatch({ type: "submitIdentity", method: "code", askCookies })');
   });
 
   it("a wrong code clears the boxes and enables resend at once; an expired one disables them", () => {

@@ -7,23 +7,22 @@ const identityApiPath = join(__dirname, "../src/api/identity.ts");
 const peerProfilePath = join(__dirname, "../app/(tabs)/search/peer/[handle].tsx");
 const peerIdentityPath = join(__dirname, "../src/api/peer-profile.ts");
 
-describe("Profil Auth events (KIT-177)", () => {
-  it("lists own Auth events and log out everywhere on settings, never Auth security", () => {
+describe("Profil Auth events (KIT-177, trimmed by Trøjerummet ticket 31)", () => {
+  it("has no login history on settings, and log out everywhere in the log out sheet", () => {
     const settings = readFileSync(join(profileDir, "indstillinger.tsx"), "utf8");
+    const sheet = readFileSync(join(__dirname, "../src/profile/log-out-sheet.tsx"), "utf8");
     const identityApi = readFileSync(identityApiPath, "utf8");
 
-    expect(settings).toContain("Login-historik");
-    expect(settings).toContain("Log ud overalt");
-    expect(settings).toContain("fetchAuthEvents");
-    expect(settings).toContain("revokeAllSessions");
-    expect(settings).toContain("ConfirmSheet");
-    expect(settings).toContain("authEventKindLabel");
-    expect(settings).not.toMatch(/auth.security/i);
-    expect(settings).not.toContain("/admin/auth/security");
-    expect(settings).not.toContain("Sentinel");
-    expect(settings).not.toContain("dash.better-auth.com");
+    expect(settings).not.toContain("Login-historik");
+    expect(settings).not.toContain("fetchAuthEvents");
+    expect(settings).toContain("<LogOutSheet");
+    expect(sheet).toContain("revokeAllSessions");
+    for (const source of [settings, sheet]) {
+      expect(source).not.toMatch(/auth.security/i);
+      expect(source).not.toContain("Sentinel");
+      expect(source).not.toContain("dash.better-auth.com");
+    }
 
-    expect(identityApi).toContain("/v1/identity/auth-events");
     expect(identityApi).toContain("/v1/identity/sessions/revoke-all");
     expect(identityApi).not.toContain("/admin/auth/security");
   });

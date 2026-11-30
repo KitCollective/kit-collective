@@ -1,4 +1,4 @@
-# Samling (facts, bid badge, lock), Vis og sortér, and the test Collector's own UserJersey detail:
+# Samling (crests, bid badge, lock), Vis og sortér, and the test Collector's own UserJersey detail:
 # bid row, type, club change and the thread. `slices/KIT-519.yaml` copies these steps as
 # `kc__kit-519__NN`. Keep the two in step.
 #
@@ -19,10 +19,10 @@ name: collection
     env:
       EMAIL: ${MAESTRO_COLLECTOR_EMAIL}
 - startRecording: kc__collection
-# Samling: the facts block, the bid badge on FC København and Brøndby IF, the lock on AGF.
+# Samling: the crest filter, the bid badge on FC København and Brøndby IF, the lock on AGF.
 - extendedWaitUntil:
     visible:
-      id: collection-facts
+      id: crest-filter-bar
     timeout: 15000
 - runFlow: ../subflows/settle.yaml
 - takeScreenshot: kc__collection__01-samling
@@ -164,4 +164,15 @@ name: collection
     timeout: 15000
 - runFlow: ../subflows/settle.yaml
 - takeScreenshot: kc__collection__11-thread-from-bid-row
+# Empty Samling: the second peer owns no jerseys.
+- runFlow:
+    file: ../subflows/sign-in.yaml
+    env:
+      EMAIL: e2e-second-peer@test.kitcollective
+- extendedWaitUntil:
+    visible:
+      id: collection-empty-camera
+    timeout: 15000
+- runFlow: ../subflows/settle.yaml
+- takeScreenshot: kc__collection__12-empty-samling
 - stopRecording

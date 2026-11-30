@@ -1,6 +1,7 @@
 import type { IdentityLinkedProvider } from "@kit/api-contract";
 import { Redirect, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { Platform } from "react-native";
 import Toast from "react-native-toast-message";
 import { requestSignInCode } from "@/api/identity";
 import { useAuth } from "@/auth/AuthProvider";
@@ -16,14 +17,13 @@ import {
   sanitizeCode,
 } from "@/first-session/code-entry";
 import { CodeScreen, type CodeScreenStatus } from "@/first-session/code-screen";
+import { cookieDeviceStore } from "@/first-session/cookie-device";
+import { CookieSheet } from "@/first-session/cookie-sheet";
+import { markCookiesAsked, shouldAskCookies } from "@/first-session/cookie-step";
 import { exampleById } from "@/first-session/demo";
 import { DemoScreen } from "@/first-session/demo-screen";
 import { DoorSheet } from "@/first-session/door";
-import {
-  DOOR_EMAIL_INVALID,
-  isValidEmail,
-  socialCancelledMessage,
-} from "@/first-session/door-copy";
+import { emailError as emailProblem, socialCancelledMessage } from "@/first-session/door-copy";
 import { JerseyDetailsScreen } from "@/first-session/jersey-details-screen";
 import { LEGACY_DOOR_PARAM_VALUE } from "@/first-session/legacy-routes";
 import {
@@ -34,7 +34,7 @@ import {
 } from "@/first-session/session";
 import { useResendCountdown } from "@/first-session/use-resend-countdown";
 import { VisionFailedScreen } from "@/first-session/vision-failed-screen";
-import { type ExampleOrigins, WelcomeScreen } from "@/first-session/welcome-screen";
+import { WelcomeScreen } from "@/first-session/welcome-screen";
 import { LoadingScreen } from "../_layout";
 
 export default function FirstSessionHost() {
@@ -51,11 +51,12 @@ export default function FirstSessionHost() {
   const [emailError, setEmailError] = useState<string | null>(null);
   const [showThrottleBanner, setShowThrottleBanner] = useState(false);
   const [socialBusy, setSocialBusy] = useState<IdentityLinkedProvider | null>(null);
-  const [demoOrigins, setDemoOrigins] = useState<ExampleOrigins | null>(null);
   const [emailBusy, setEmailBusy] = useState(false);
   const [code, setCode] = useState("");
   const [codeStatus, setCodeStatus] = useState<CodeScreenStatus>("idle");
   const resendCountdown = useResendCountdown();
+  // iOS cannot present the cookie sheet while the door's Modal is still leaving.
+  const [doorLeaving, setDoorLeaving] = useState(false);
   // A sixth digit and a second tap must not send the same code twice.
   const codeInFlight = useRef(false);
 
@@ -127,8 +128,9 @@ export default function FirstSessionHost() {
     if (socialBusy !== null || emailBusy) {
       return;
     }
-    if (!isValidEmail(email)) {
-      setEmailError(DOOR_EMAIL_INVALID);
+    const problem = emailProblem(email);
+    if (problem) {
+      setEmailError(problem);
       return;
     }
     setEmailError(null);
@@ -155,8 +157,9 @@ export default function FirstSessionHost() {
     codeInFlight.current = true;
     setCodeStatus("verifying");
     try {
+      const askCookies = await shouldAskCookies(cookieDeviceStore);
       await signInWithCode(email.trim(), value);
-      dispatch({ type: "submitIdentity", method: "code" });
+      dispatch({ type: "submitIdentity", method: "code", askCookies });
     } catch (caught) {
       setCode("");
       const failure = codeFailureFromError(caught);
@@ -220,8 +223,10 @@ export default function FirstSessionHost() {
     setShowThrottleBanner(false);
     setSocialBusy(provider);
     try {
+      const askCookies = await shouldAskCookies(cookieDeviceStore);
       await signInSocial(provider);
-      dispatch({ type: "submitIdentity", method: "social" });
+      setDoorLeaving(askCookies && Platform.OS === "ios");
+      dispatch({ type: "submitIdentity", method: "social", askCookies });
     } catch (caught) {
       setShowThrottleBanner(resolveAuthErrorFeedback(caught, "").showThrottleBanner);
       Toast.show({
@@ -240,20 +245,14 @@ export default function FirstSessionHost() {
     <>
       {backdrop === "welcome" ? (
         <WelcomeScreen
-          onStartDemo={(exampleId, origins) => {
-            setDemoOrigins(origins);
-            dispatch({ type: "startDemo", exampleId });
-          }}
-          onOwnPhoto={() => {
-            dispatch({ type: "startAdd" });
-          }}
+          onStartDemo={(exampleId) => dispatch({ type: "startDemo", exampleId })}
+          onStart={() => dispatch({ type: "startAdd" })}
           onHaveAccount={() => openDoor()}
         />
       ) : null}
       {backdrop === "demo" && session.demoExampleId ? (
         <DemoScreen
           example={exampleById(session.demoExampleId)}
-          origins={demoOrigins}
           onStart={() => openDoor()}
           onTryAnother={() => {
             dispatch({ type: "demoTryAnother" });
@@ -296,6 +295,16 @@ export default function FirstSessionHost() {
           onBack={handleWrongEmail}
         />
       ) : null}
+      {session.place === "cookies" ? (
+        <CookieSheet
+          visible={!doorLeaving}
+          onAnswered={() => {
+            void markCookiesAsked(cookieDeviceStore);
+            dispatch({ type: "cookiesDone" });
+          }}
+          onDismiss={() => dispatch({ type: "cookiesDone" })}
+        />
+      ) : null}
       <DoorSheet
         visible={session.place === "door"}
         email={email}
@@ -304,6 +313,7 @@ export default function FirstSessionHost() {
         socialBusy={socialBusy}
         emailBusy={emailBusy}
         onClose={closeDoor}
+        onModalHide={() => setDoorLeaving(false)}
         onEmailChange={(value) => {
           setEmail(value);
           setEmailError(null);

@@ -1,0 +1,327 @@
+---
+import { Image } from "astro:assets";
+import ghostArsenal from "../assets/landing/ghost-arsenal.png";
+import ghostJuventus from "../assets/landing/ghost-juventus.png";
+import heroShirt from "../assets/landing/hero-italy-2006.png";
+import Nav from "./Nav.astro";
+import WaitlistForm from "./WaitlistForm.astro";
+
+const ghosts = [ghostArsenal, heroShirt, ghostJuventus];
+---
+
+<section class="hero" data-hero>
+  <Nav />
+  <div class="hero__rules" aria-hidden="true"></div>
+  <div class="hero__light" aria-hidden="true" data-hero-light></div>
+
+  <div class="hero__ghosts" aria-hidden="true">
+    <div class="hero__ghost-track">
+      {
+        [...ghosts, ...ghosts].map((ghost) => (
+          <Image src={ghost} alt="" widths={[320, 640]} sizes="320px" loading="lazy" />
+        ))
+      }
+    </div>
+  </div>
+
+  <h1 class="hero__title poster">
+    <span class="line"><span>Alle dine</span></span>
+    <span class="line"><span>trøjer.</span></span>
+    <span class="line"><span>Ét rum.</span></span>
+  </h1>
+
+  <figure class="card" data-card>
+    <div class="card__photo">
+      <Image
+        src={heroShirt}
+        alt="Italiens hjemmetrøje fra 2006 med Pirlo 21 på en bøjle i projektørlys"
+        widths={[340, 680]}
+        sizes="340px"
+        loading="eager"
+        fetchpriority="high"
+      />
+      <svg class="card__scan" viewBox="0 0 58 58" aria-hidden="true" data-scan>
+        <path d="M1 16V1h15M42 1h15v15M57 42v15H42M16 57H1V42" />
+      </svg>
+    </div>
+    <figcaption class="card__caption" data-card-caption>
+      <span>
+        <strong>Italien</strong>
+        <span>Hjemme, Pirlo 21</span>
+      </span>
+      <span class="card__season">2006</span>
+    </figcaption>
+  </figure>
+
+  <div class="hero__intro">
+    <p class="body" data-reveal style="--i: 3">
+      Fotografér hele bunken på én gang. KitCollective læser hver trøje og hænger den op i dit eget
+      rum. Skriv dig op, så får du besked den dag, appen er klar.
+    </p>
+    <div data-reveal style="--i: 4">
+      <WaitlistForm source="hero" />
+    </div>
+  </div>
+
+  <div class="hero__aside" data-reveal style="--i: 5">
+    <p class="hero__aside-title straw">Læst på 2 sekunder</p>
+    <p class="small">
+      Klub, sæson og type bliver foreslået fra billedet. Du bekræfter med ét tryk.
+    </p>
+  </div>
+</section>
+
+<style>
+  .hero {
+    position: relative;
+    height: max(920px, 100svh);
+    overflow: hidden;
+    isolation: isolate;
+  }
+
+  .hero__rules {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background:
+      linear-gradient(var(--color-line-soft), var(--color-line-soft)) 33.333% 0 / 1px 100% no-repeat,
+      linear-gradient(var(--color-line-soft), var(--color-line-soft)) 66.666% 0 / 1px 100% no-repeat;
+  }
+
+  .hero__light {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: radial-gradient(
+      ellipse 360px 560px at 50% 46%,
+      rgb(235 217 106 / 20%) 0%,
+      rgb(235 217 106 / 6%) 45%,
+      transparent 75%
+    );
+  }
+
+  .hero__ghosts {
+    position: absolute;
+    left: 50%;
+    top: 0;
+    width: 320px;
+    height: 100%;
+    translate: -50% 0;
+    z-index: -1;
+    opacity: 0.22;
+    mask-image: linear-gradient(transparent, #000 20%, #000 80%, transparent);
+  }
+
+  .hero__ghost-track {
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+    animation: ghost-drift 48s linear infinite;
+  }
+
+  .hero__ghost-track img {
+    width: 320px;
+    height: 400px;
+    object-fit: cover;
+    border-radius: 6px;
+  }
+
+  @keyframes ghost-drift {
+    to {
+      transform: translateY(calc(-50% - 12px));
+    }
+  }
+
+  .hero__title {
+    position: absolute;
+    left: var(--page-inset);
+    top: 168px;
+    font-size: clamp(84px, 8.1vw, 128px);
+    line-height: 0.95;
+  }
+
+  .line {
+    display: block;
+    overflow: hidden;
+    padding-block: 0.02em;
+  }
+
+  .line > span {
+    display: block;
+  }
+
+  :global(.js) .line > span {
+    transform: translateY(105%);
+    animation: line-in 1100ms var(--ease-out) forwards;
+  }
+
+  :global(.js) .line:nth-child(2) > span {
+    animation-delay: 90ms;
+  }
+
+  :global(.js) .line:nth-child(3) > span {
+    animation-delay: 180ms;
+  }
+
+  @keyframes line-in {
+    to {
+      transform: none;
+    }
+  }
+
+  .card {
+    position: absolute;
+    left: 50%;
+    top: 200px;
+    width: 340px;
+    margin: 0 0 0 -170px;
+    border-radius: 14px;
+    overflow: hidden;
+    background: var(--color-night-deep);
+    box-shadow:
+      0 50px 100px rgb(0 0 0 / 55%),
+      0 0 0 1px rgb(242 242 239 / 6%);
+    transform-style: preserve-3d;
+    will-change: transform;
+  }
+
+  .card__photo {
+    position: relative;
+  }
+
+  .card__photo img {
+    width: 340px;
+    height: 425px;
+    object-fit: cover;
+  }
+
+  .card__scan {
+    position: absolute;
+    left: 141px;
+    top: 146px;
+    width: 58px;
+    height: 58px;
+    fill: none;
+    stroke: var(--color-straw);
+    stroke-width: 2.5;
+    stroke-linecap: round;
+  }
+
+  .card__caption {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 16px 20px;
+    background: var(--color-chalk);
+    color: var(--color-night);
+  }
+
+  .card__caption strong {
+    display: block;
+    font-family: var(--font-name);
+    font-weight: 700;
+    font-size: 18px;
+    line-height: 22px;
+  }
+
+  .card__caption span span {
+    font-size: 14px;
+    color: #5e5e5e;
+  }
+
+  .card__season {
+    font-family: var(--font-poster);
+    font-weight: 800;
+    font-size: 40px;
+    line-height: 1;
+  }
+
+  .hero__intro {
+    position: absolute;
+    left: var(--page-inset);
+    bottom: 72px;
+    width: 440px;
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+  }
+
+  .hero__aside {
+    position: absolute;
+    right: var(--page-inset);
+    bottom: 72px;
+    width: 330px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .hero__aside-title {
+    font-family: var(--font-name);
+    font-weight: 700;
+    font-size: 20px;
+  }
+
+  @media (max-width: 1100px) {
+    .hero__aside {
+      display: none;
+    }
+  }
+
+  @media (max-width: 900px) {
+    .hero {
+      height: auto;
+      padding: 104px var(--page-inset) 64px;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .hero__rules,
+    .hero__ghosts {
+      display: none;
+    }
+
+    .hero__light {
+      background: radial-gradient(
+        ellipse 280px 460px at 50% 72%,
+        rgb(235 217 106 / 20%) 0%,
+        transparent 75%
+      );
+    }
+
+    .hero__title,
+    .hero__intro,
+    .card {
+      position: relative;
+      inset: auto;
+    }
+
+    .hero__title {
+      font-size: clamp(64px, 21vw, 92px);
+    }
+
+    .hero__intro {
+      width: auto;
+      margin-top: 24px;
+      order: 1;
+    }
+
+    .card {
+      order: 2;
+      left: auto;
+      margin: 48px auto 0;
+      width: min(340px, 100%);
+    }
+
+    .card__photo img {
+      width: 100%;
+      height: auto;
+      aspect-ratio: 4 / 5;
+    }
+
+    .card__scan {
+      left: 41.5%;
+      top: 34.5%;
+    }
+  }
+</style>

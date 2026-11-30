@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { bidCardAmountTypography } from "../src/components/bid-card-amount";
 
-const bidCardPath = join(__dirname, "../src/components/bid-card.tsx");
+const bidCardPath = join(__dirname, "../src/inbox/bid-card.tsx");
 const conversationViewPath = join(__dirname, "../src/components/conversation-view.tsx");
 
 describe("bidCardAmountTypography", () => {
@@ -24,12 +24,13 @@ describe("BidCard (Revision 2026-10-10, KIT-297)", () => {
     expect(source).toMatch(/incomingPending: boolean/);
     expect(source).toMatch(/\{incomingPending \? \(/);
     expect(view).toMatch(/const incomingPending = item\.card\.actions === "answer"/);
+    expect(source).toMatch(/accessibilityLabel=\{spokenName\}/);
     expect(source).toMatch(/label="Accepter"/);
     expect(source).toMatch(/label="Afvis"/);
     expect(source).toMatch(/label="Send nyt bud"/);
-    expect(source).toMatch(/accessibilityLabel=\{card\.accessibility\.accept\}/);
-    expect(source).toMatch(/accessibilityLabel=\{card\.accessibility\.decline\}/);
-    expect(source).toMatch(/accessibilityLabel=\{card\.accessibility\.sendNewBid\}/);
+    expect(source).toMatch(/spokenName=\{card\.accessibility\.accept\}/);
+    expect(source).toMatch(/spokenName=\{card\.accessibility\.decline\}/);
+    expect(source).toMatch(/spokenName=\{card\.accessibility\.sendNewBid\}/);
   });
 
   it("opens Send bud with the thread it was tapped in as returnTo (KIT-413)", () => {
@@ -39,21 +40,18 @@ describe("BidCard (Revision 2026-10-10, KIT-297)", () => {
     expect(source).toMatch(/onNavigate\(sendBidHrefReturningTo\(sendNewBidHref, pathname\)\)/);
   });
 
-  it("sets the amount in mono 28 with kr in mono 15, not bidCardAmountTypography", () => {
+  it("prints the amount, not in bidCardAmountTypography", () => {
     const source = readFileSync(bidCardPath, "utf8");
 
     expect(source).not.toMatch(/bidCardAmountTypography/);
-    expect(source).toMatch(/BID_CARD_AMOUNT_SIZE = 28/);
-    expect(source).toMatch(/BID_CARD_UNIT_SIZE = 15/);
+    expect(source).toMatch(/<Text variant="numberXl">\{`\$\{card\.amount\} kr`\}<\/Text>/);
   });
 
-  it("is 290 wide with a 40 x 50 jersey thumb, aligned by the view-model", () => {
+  it("leads with the jersey photo, aligned by the view-model", () => {
     const source = readFileSync(bidCardPath, "utf8");
 
-    expect(source).toMatch(/BID_CARD_WIDTH = 290/);
-    expect(source).toMatch(/JERSEY_THUMB_WIDTH = 40/);
-    expect(source).toMatch(/JERSEY_THUMB_HEIGHT = 50/);
-    expect(source).toMatch(/card\.align === "end" \? "flex-end" : "flex-start"/);
+    expect(source).toMatch(/<JerseyPhoto/);
+    expect(source).toMatch(/bidCardStyle\(useKitTheme\(\), \{ align: card\.align/);
   });
 });
 
@@ -73,13 +71,12 @@ describe("ConversationView (Revision 2026-10-10, KIT-297)", () => {
     expect(source).toMatch(/item\.type === "system"[\s\S]*?testID="thread-system-line"/);
   });
 
-  it("shows a 32px round initial in the header, not the Avatar primitive, and reloads on focus", () => {
+  it("shows a 32px round initial in the header and reloads on focus", () => {
     const source = readFileSync(conversationViewPath, "utf8");
+    const header = readFileSync(join(__dirname, "../src/inbox/conversation-chrome.tsx"), "utf8");
 
-    expect(source).toMatch(/HEADER_INITIAL_SIZE = 32/);
-    expect(source).toMatch(/headerInitial\(handle\)/);
+    expect(header).toMatch(/<Avatar name=\{handle\} label=\{handle\} size="sm" \/>/);
     expect(source).toMatch(/<ConversationHeader[\s\S]*?handle=\{detail\.peerHandle\}/);
-    expect(source).not.toMatch(/@\/components\/avatar/);
     expect(source).toMatch(/useFocusEffect/);
   });
 });

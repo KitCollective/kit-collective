@@ -6,7 +6,6 @@ import {
   canAddJerseyPhoto,
   JERSEY_PHOTO_ADD_ERROR,
   jerseyDeleteConfirmCopy,
-  jerseyPhotoCountLabel,
   jerseySettingsView,
   replaceJerseyInList,
 } from "@/jersey-detail/jersey-detail-view-model";
@@ -42,41 +41,125 @@ function jersey(overrides: Partial<CollectionJersey> = {}): CollectionJersey {
 
 const formatTime = (iso: string) => `t(${iso})`;
 
-function view(own: CollectionJersey, list: CollectionJersey[] = [own]) {
-  return buildJerseyDetailView({ jersey: own, list, formatTime });
+function view(own: CollectionJersey) {
+  return buildJerseyDetailView({ jersey: own, formatTime });
 }
 
-describe("caption: Trøje nr. n · type", () => {
-  // The owner's list is ordered createdAt desc (listJerseys), so the newest jersey is index 0
-  // and the oldest is nr. 1: n = list.length - index.
-  it("numbers by date added, assuming the list is createdAt desc", () => {
-    const newest = jersey({ type: "away" });
-    const middle = jersey({ type: "home" });
-    const oldest = jersey({ type: "third" });
-    const list = [newest, middle, oldest];
+describe("header", () => {
+  it("shows the club, the season, the type and the player with the number", () => {
+    const header = view(jersey({ playerLabel: "Henry", playerNumber: "12" })).header;
 
-    expect(view(oldest, list).caption).toBe("Trøje nr. 1 · Tredje");
-    expect(view(middle, list).caption).toBe("Trøje nr. 2 · Hjemme");
-    expect(view(newest, list).caption).toBe("Trøje nr. 3 · Ude");
+    expect(header.title).toBe("Brøndby IF");
+    expect(header.season).toBe("2023/24");
+    expect(header.details.map((detail) => detail.text)).toEqual(["Hjemme", "Henry 12"]);
   });
 
-  it("drops the number when the jersey is not in the list", () => {
-    expect(view(jersey({ type: "gk" }), []).caption).toBe("Trøje · Keeper");
+  it("leaves the player out of the line when there is none", () => {
+    expect(view(jersey()).header.details.map((detail) => detail.key)).toEqual(["type"]);
+  });
+
+  it("names a player without a shirt number alone", () => {
+    const header = view(jersey({ playerLabel: "Ny Spiller", playerNumber: null })).header;
+    expect(header.details[1]?.text).toBe("Ny Spiller");
+  });
+
+  it("falls back to the national team, which stays a target", () => {
+    const { header } = view(
+      jersey({
+        clubId: null,
+        clubLabel: null,
+        nationalTeamId: "nt",
+        nationalTeamLabel: "Danmark",
+      }),
+    );
+    expect(header.title).toBe("Danmark");
+    expect(header.club.accessibilityLabel).toBe("Klub, Danmark");
+  });
+
+  it("carries the mark of the side, or none", () => {
+    expect(view(jersey({ markUrl: "/v1/marks/a" })).header.markUrl).toBe("/v1/marks/a");
+    expect(view(jersey()).header.markUrl).toBeNull();
+  });
+
+  it("makes each fact a target that says its value and what it does", () => {
+    const header = view(jersey({ playerLabel: "Henry", playerNumber: "12" })).header;
+
+    expect(header.club).toEqual({
+      accessibilityLabel: "Klub, Brøndby IF",
+      accessibilityHint: "Ændrer klub",
+    });
+    expect(header.seasonTarget).toEqual({
+      accessibilityLabel: "Sæson, 2023/24",
+      accessibilityHint: "Ændrer sæson",
+    });
+    expect(
+      header.details.map((detail) => [detail.accessibilityLabel, detail.accessibilityHint]),
+    ).toEqual([
+      ["Type, Hjemme", "Ændrer type"],
+      ["Spiller på ryggen, Henry, nummer 12", "Ændrer spiller"],
+    ]);
+  });
+
+  it("names the page by club and season", () => {
+    expect(view(jersey()).pageTitle).toBe("Brøndby IF 2023/24");
   });
 });
 
-describe("title and season", () => {
-  it("shows the club and the season", () => {
-    const result = view(jersey());
-    expect(result.title).toBe("Brøndby IF");
-    expect(result.season).toBe("2023/24");
+describe("a missing player", () => {
+  it("is offered as a row", () => {
+    expect(view(jersey()).addPlayer).toEqual({ title: "Spiller på ryggen", value: "Tilføj" });
   });
 
-  it("falls back to the national team", () => {
-    const result = view(
-      jersey({ clubId: null, clubLabel: null, nationalTeamId: "nt", nationalTeamLabel: "Danmark" }),
+  it("is not offered when the jersey has one", () => {
+    expect(view(jersey({ playerLabel: "Henry" })).addPlayer).toBeNull();
+  });
+});
+
+describe("facts", () => {
+  it("shows size, condition, league and badge as value and caption", () => {
+    const { facts } = view(
+      jersey({
+        size: "xl",
+        condition: "new",
+        leagueLabel: "Superligaen",
+        patches: [
+          { id: "00000000-0000-4000-8000-0000000000a1", label: "Champions League" },
+          { id: "00000000-0000-4000-8000-0000000000a2", label: "Fair Play" },
+        ],
+      }),
     );
-    expect(result.title).toBe("Danmark");
+
+    expect(facts.map((fact) => [fact.key, fact.kind, fact.value, fact.caption])).toEqual([
+      ["size", "print", "XL", "Størrelse"],
+      ["condition", "print", "Ny", "Stand"],
+      ["league", "mark", "Superligaen", "Superligaen"],
+      ["badge", "text", "Champions League, Fair Play", "Badge"],
+    ]);
+    expect(facts.map((fact) => fact.accessibilityLabel)).toEqual([
+      "Størrelse, XL",
+      "Stand, Ny",
+      "Liga, Superligaen",
+      "Badge, Champions League, Fair Play",
+    ]);
+    expect(facts.map((fact) => fact.accessibilityHint)).toEqual([
+      "Ændrer størrelse",
+      "Ændrer stand",
+      undefined,
+      "Ændrer badge",
+    ]);
+  });
+
+  it("offers a missing badge as an action", () => {
+    const badge = view(jersey()).facts.find((fact) => fact.key === "badge");
+    expect(badge).toMatchObject({
+      kind: "add",
+      value: "Tilføj",
+      accessibilityLabel: "Badge, Tilføj",
+    });
+  });
+
+  it("has no league column without a league", () => {
+    expect(view(jersey()).facts.map((fact) => fact.key)).toEqual(["size", "condition", "badge"]);
   });
 });
 
@@ -87,18 +170,17 @@ describe("bid row", () => {
   });
 
   it("opens the thread when one collector has bid", () => {
-    const own = jersey({
-      unansweredBidCount: 2,
-      unansweredBidLatestAt: "2026-10-15T10:00:00.000Z",
-      unansweredBidderInitials: ["MH"],
-      unansweredBidConversationId: "11111111-1111-4111-8111-111111111111",
-    });
-    const row = view(own).bidRow;
+    const row = view(
+      jersey({
+        unansweredBidCount: 2,
+        unansweredBidLatestAt: "2026-10-15T10:00:00.000Z",
+        unansweredBidConversationId: "11111111-1111-4111-8111-111111111111",
+      }),
+    ).bidRow;
 
     expect(row).toEqual({
-      initials: ["MH"],
       text: "2 bud venter på svar",
-      time: "t(2026-10-15T10:00:00.000Z)",
+      actionLabel: "Se bud",
       target: { kind: "thread", conversationId: "11111111-1111-4111-8111-111111111111" },
       accessibilityLabel: "2 bud venter på svar, seneste t(2026-10-15T10:00:00.000Z)",
       accessibilityHint: "Åbner samtalen",
@@ -106,204 +188,82 @@ describe("bid row", () => {
   });
 
   it("opens Indbakke filtered to the jersey when several have bid", () => {
-    const own = jersey({
-      unansweredBidCount: 3,
-      unansweredBidLatestAt: "2026-10-15T10:00:00.000Z",
-      unansweredBidderInitials: ["AB", "CD"],
-      unansweredBidConversationId: null,
-    });
+    const own = jersey({ unansweredBidCount: 3, unansweredBidConversationId: null });
     const row = view(own).bidRow;
 
-    expect(row?.initials).toEqual(["AB", "CD"]);
-    expect(row?.text).toBe("3 bud venter på svar");
     expect(row?.target).toEqual({ kind: "inbox", jerseyId: own.id });
     expect(row?.accessibilityHint).toBe("Åbner Indbakke for denne trøje");
+    expect(row?.accessibilityLabel).toBe("3 bud venter på svar");
   });
 
-  it("reads 1 bud venter på svar for a single bid", () => {
-    const row = view(
-      jersey({
-        unansweredBidCount: 1,
-        unansweredBidLatestAt: "2026-10-15T10:00:00.000Z",
-        unansweredBidderInitials: ["MH"],
-        unansweredBidConversationId: "11111111-1111-4111-8111-111111111111",
-      }),
-    ).bidRow;
-    expect(row?.text).toBe("1 bud venter på svar");
-  });
-
-  it("shows no amount and survives an API without the summary fields", () => {
+  it("shows no amount", () => {
     const row = view(jersey({ unansweredBidCount: 1 })).bidRow;
-    expect(row?.time).toBeNull();
-    expect(row?.initials).toEqual([]);
-    expect(row?.target.kind).toBe("inbox");
+    expect(row?.text).toBe("1 bud venter på svar");
     expect(JSON.stringify(row)).not.toMatch(/kr\b/);
   });
 });
 
-describe("player row", () => {
-  it("shows the player with the shirt number", () => {
-    const row = view(jersey({ playerLabel: "Kasper Schmeichel", playerNumber: "1" })).playerRow;
-    expect(row).toEqual({
-      kind: "player",
-      name: "Kasper Schmeichel",
-      number: 1,
-      caption: "Spiller på ryggen",
-      accessibilityLabel: "Spiller på ryggen, Kasper Schmeichel, nummer 1",
-      accessibilityHint: "Ændrer spiller",
-    });
+describe("photo strip", () => {
+  const photo = (id: string) => ({
+    id,
+    role: "other" as const,
+    source: "gallery" as const,
+    objectKey: id,
+    photoUrl: `/v1/photos/${id}`,
+    ocrStatus: "none" as const,
   });
 
-  it("keeps a player without a shirt number (empty emblem, design gap)", () => {
-    const row = view(jersey({ playerLabel: "Ny Spiller", playerNumber: null })).playerRow;
-    expect(row).toMatchObject({ kind: "player", name: "Ny Spiller", number: null });
-    expect(row.accessibilityLabel).toBe("Spiller på ryggen, Ny Spiller");
-  });
+  it("holds every photo after the first, with its place among all of them", () => {
+    const { stripPhotos } = view(jersey({ photos: [photo("a"), photo("b"), photo("c")] }));
 
-  it("shows the add state without a player", () => {
-    const row = view(jersey()).playerRow;
-    expect(row).toEqual({
-      kind: "add",
-      title: "Tilføj spiller",
-      accessibilityLabel: "Spiller på ryggen, Tilføj spiller",
-      accessibilityHint: "Vælger spiller",
-    });
-  });
-});
-
-describe("title targets", () => {
-  it("makes the club and the season each a target that says its value and what it does", () => {
-    const targets = view(jersey()).titleTargets;
-
-    expect(targets.club).toEqual({
-      accessibilityLabel: "Klub, Brøndby IF",
-      accessibilityHint: "Ændrer klub",
-    });
-    expect(targets.season).toEqual({
-      accessibilityLabel: "Sæson, 2023/24",
-      accessibilityHint: "Ændrer sæson",
-    });
-  });
-
-  it("keeps the club target on a national-team jersey: the picker lists national teams too", () => {
-    const targets = view(
-      jersey({
-        clubId: null,
-        clubLabel: null,
-        nationalTeamId: "00000000-0000-4000-8000-0000000000d1",
-        nationalTeamLabel: "Danmark",
-      }),
-    ).titleTargets;
-
-    expect(targets.club).toEqual({
-      accessibilityLabel: "Klub, Danmark",
-      accessibilityHint: "Ændrer klub",
-    });
-    expect(targets.season.accessibilityLabel).toBe("Sæson, 2023/24");
-  });
-});
-
-describe("fact rows", () => {
-  it("lists Type, Størrelse, Stand and Badge as label and value, one announcement each", () => {
-    const rows = view(
-      jersey({
-        type: "away",
-        size: "xl",
-        condition: "new",
-        patches: [
-          { id: "00000000-0000-4000-8000-0000000000a1", label: "Champions League" },
-          { id: "00000000-0000-4000-8000-0000000000a2", label: "Fair Play" },
-        ],
-      }),
-    ).factRows;
-
-    expect(rows.map((row) => [row.label, row.value])).toEqual([
-      ["Type", "Ude"],
-      ["Størrelse", "XL"],
-      ["Stand", "Ny"],
-      ["Badge", "Champions League, Fair Play"],
+    expect(stripPhotos).toEqual([
+      { id: "b", photoUrl: "/v1/photos/b", accessibilityLabel: "Brøndby IF, foto 2 af 3" },
+      { id: "c", photoUrl: "/v1/photos/c", accessibilityLabel: "Brøndby IF, foto 3 af 3" },
     ]);
-    expect(rows.map((row) => row.accessibilityLabel)).toEqual([
-      "Type, Ude",
-      "Størrelse, XL",
-      "Stand, Ny",
-      "Badge, Champions League, Fair Play",
-    ]);
-    expect(rows.map((row) => row.accessibilityHint)).toEqual([
-      "Ændrer type",
-      "Ændrer størrelse",
-      "Ændrer stand",
-      "Ændrer badge",
-    ]);
-    expect(rows.every((row) => !row.muted)).toBe(true);
   });
 
-  it("reads an unset Badge as Tilføj in muted, and has no Note row", () => {
-    const rows = view(jersey()).factRows;
-    const badge = rows.find((row) => row.label === "Badge");
-
-    expect(badge).toMatchObject({
-      value: "Tilføj",
-      muted: true,
-      accessibilityLabel: "Badge, Tilføj",
-    });
-    expect(rows.map((row) => row.label)).toEqual(["Type", "Størrelse", "Stand", "Badge"]);
+  it("is empty with one photo", () => {
+    expect(view(jersey({ photos: [photo("a")] })).stripPhotos).toEqual([]);
   });
 });
 
 describe("settings", () => {
-  it("lets both switches be used when the jersey is not private", () => {
-    const settings = jerseySettingsView({
-      biddingEnabled: true,
+  const settings = (input: Partial<Parameters<typeof jerseySettingsView>[0]>) =>
+    jerseySettingsView({
+      biddingEnabled: false,
       isPrivate: false,
       savingBidding: false,
       savingPrivate: false,
+      ...input,
     });
 
-    expect(settings.bidding).toMatchObject({
-      label: "Åben for bud",
-      checked: true,
-      disabled: false,
+  it("has the two switches with one helper line each", () => {
+    expect(settings({ biddingEnabled: true })).toEqual({
+      bidding: {
+        label: "Åben for bud",
+        helper: "Andre kan finde trøjen under Søg",
+        checked: true,
+        disabled: false,
+      },
+      private: { label: "Privat", helper: "Kun du kan se den", checked: false, disabled: false },
     });
-    expect(settings.private).toMatchObject({ label: "Privat", checked: false, disabled: false });
   });
 
   it("private turns bids off, disables that switch and says why", () => {
-    const settings = jerseySettingsView({
-      biddingEnabled: true,
-      isPrivate: true,
-      savingBidding: false,
-      savingPrivate: false,
-    });
+    const view = settings({ biddingEnabled: true, isPrivate: true });
 
-    expect(settings.bidding.checked).toBe(false);
-    expect(settings.bidding.disabled).toBe(true);
-    expect(settings.bidding.helper).toBe("Slået fra, fordi trøjen er privat.");
-    expect(settings.bidding.accessibilityLabel).toContain("Åben for bud");
-    expect(settings.bidding.accessibilityLabel).toContain("fordi trøjen er privat");
-    expect(settings.private.checked).toBe(true);
+    expect(view.bidding).toMatchObject({
+      checked: false,
+      disabled: true,
+      helper: "Slået fra, fordi trøjen er privat",
+    });
+    expect(view.private.checked).toBe(true);
   });
 
   it("disables a switch while it saves", () => {
-    const settings = jerseySettingsView({
-      biddingEnabled: false,
-      isPrivate: false,
-      savingBidding: true,
-      savingPrivate: true,
-    });
-    expect(settings.bidding.disabled).toBe(true);
-    expect(settings.private.disabled).toBe(true);
-  });
-
-  it("has one helper line per row", () => {
-    const settings = jerseySettingsView({
-      biddingEnabled: false,
-      isPrivate: false,
-      savingBidding: false,
-      savingPrivate: false,
-    });
-    expect(settings.bidding.helper).toBe("Andre samlere kan finde trøjen under Søg og sende bud.");
-    expect(settings.private.helper).toBe("Skjuler trøjen fra søgning og andre samlere.");
+    const view = settings({ savingBidding: true, savingPrivate: true });
+    expect(view.bidding.disabled).toBe(true);
+    expect(view.private.disabled).toBe(true);
   });
 });
 
@@ -313,7 +273,7 @@ describe("delete confirmation", () => {
 
     expect(copy.title).toBe("Slet trøjen?");
     expect(copy.jerseyTitle).toBe("Brøndby IF");
-    expect(copy.jerseyMeta).toBe("2023/24 · Ude");
+    expect(copy.jerseyMeta).toBe("2023/24, ude");
     expect(copy.consequence).toContain("Trøjen og dens fotos fjernes");
     expect(copy.consequence).toContain("Åbne bud på den afvises");
     expect(copy.consequence).toContain("samtalerne bliver liggende");
@@ -331,14 +291,7 @@ describe("delete confirmation", () => {
   });
 });
 
-describe("photo count", () => {
-  it("reads current/total", () => {
-    expect(jerseyPhotoCountLabel(0, 2)).toBe("1/2");
-    expect(jerseyPhotoCountLabel(1, 2)).toBe("2/2");
-  });
-});
-
-describe("add photo tile", () => {
+describe("adding a photo", () => {
   it("is offered below the photo cap", () => {
     expect(canAddJerseyPhoto(0)).toBe(true);
     expect(canAddJerseyPhoto(MAX_USER_JERSEY_PHOTOS - 1)).toBe(true);

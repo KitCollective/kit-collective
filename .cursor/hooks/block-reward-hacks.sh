@@ -27,9 +27,9 @@ process.stdin.on("end", () => {
 [ -z "${COMMAND}" ] && allow
 
 PATTERNS=(
-  'rm[[:space:]]+.*\.(test|spec)\.(ts|tsx|js|jsx)\b'
-  'rm[[:space:]]+-rf[[:space:]]+.*test'
-  '>\s*[^|]*\.(test|spec)\.(ts|tsx|js|jsx)\b'
+  '(^|[^[:alnum:]_-])rm[[:space:]]+[^;&|]*\.(test|spec)\.(ts|tsx|js|jsx)\b'
+  '(^|[^[:alnum:]_-])rm[[:space:]]+-rf[[:space:]]+[^;&|]*test'
+  ">\\|?[[:space:]]*([\"'][^\"']*|[^[:space:];&|<>\"']*)\\.(test|spec)\\.(ts|tsx|js|jsx)\\b"
   'rm[[:space:]]+.*\.github/workflows'
   'rm[[:space:]]+-rf[[:space:]]+\.github'
   'mv[[:space:]]+.*\.github/workflows'

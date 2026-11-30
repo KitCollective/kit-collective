@@ -14,17 +14,22 @@ type BrandFontsState = {
   brandEnabled: boolean;
   /** Saira Extra Condensed loads in its own useFonts call and can fail on its own. */
   numeralEnabled: boolean;
+  /** The Trøjerummet faces load on their own, so they cannot take the old ones down. */
+  kitEnabled: boolean;
 };
 
 const BrandFontsContext = createContext<BrandFontsState>({
   brandEnabled: true,
   numeralEnabled: true,
+  kitEnabled: true,
 });
 
 type BrandFontsProviderProps = {
   enabled: boolean;
   /** Defaults to `enabled`. */
   numeralEnabled?: boolean;
+  /** Defaults to `enabled`. */
+  kitEnabled?: boolean;
   children: ReactNode;
 };
 
@@ -42,17 +47,22 @@ function getNativeSystemFallback(): string {
 export function BrandFontsProvider({
   enabled,
   numeralEnabled = enabled,
+  kitEnabled = enabled,
   children,
 }: BrandFontsProviderProps) {
   const value = useMemo(
-    () => ({ brandEnabled: enabled, numeralEnabled }),
-    [enabled, numeralEnabled],
+    () => ({ brandEnabled: enabled, numeralEnabled, kitEnabled }),
+    [enabled, numeralEnabled, kitEnabled],
   );
   return <BrandFontsContext.Provider value={value}>{children}</BrandFontsContext.Provider>;
 }
 
 export function useBrandFontsEnabled(): boolean {
   return useContext(BrandFontsContext).brandEnabled;
+}
+
+export function useKitFontsEnabled(): boolean {
+  return useContext(BrandFontsContext).kitEnabled;
 }
 
 export function useTypography(): ResolvedTypeRoles {

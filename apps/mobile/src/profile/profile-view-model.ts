@@ -1,4 +1,5 @@
-import type { Entitlement } from "@kit/api-contract";
+import type { CollectionJersey, Entitlement } from "@kit/api-contract";
+import { PROFILE_COPY } from "./profile-copy";
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 
@@ -71,3 +72,32 @@ export function profileHomeRows({
 function homeRow(key: ProfileHomeRow["key"], label: string, value: string): ProfileHomeRow {
   return { key, label, value, accessibilityLabel: `${label}, ${value}` };
 }
+
+const STRIP_LENGTH = 3;
+
+/** The three photos under the identity on Profil home. */
+export function frontStrip(jerseys: CollectionJersey[]): string[] {
+  return jerseys
+    .flatMap((jersey) => jersey.photos.slice(0, 1).map((photo) => photo.photoUrl))
+    .slice(0, STRIP_LENGTH);
+}
+
+/** What each row of Rediger profil shows on its right. */
+export function editProfileRows(profile: {
+  handle: string;
+  aboutMe: string | null;
+  city: string | null;
+  countryLabel: string | null;
+}): { handle: string; about: string; city: string } {
+  return {
+    handle: profile.handle,
+    about: profile.aboutMe?.trim() || PROFILE_COPY.add,
+    city: profile.city || profile.countryLabel || PROFILE_COPY.add,
+  };
+}
+
+const TWO_YEAR_SEASON = /^\d{2}(\d{2}\/\d{2})$/;
+
+/** The short print of a season, as on the Samling tiles: `11/12`, `2006`. */
+export const shortSeason = (seasonLabel: string): string =>
+  seasonLabel.replace(TWO_YEAR_SEASON, "$1");

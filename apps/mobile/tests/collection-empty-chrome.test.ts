@@ -3,8 +3,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 const collectionPath = join(__dirname, "../app/(tabs)/collection/index.tsx");
-const emptyStatePath = join(__dirname, "../src/components/ui.tsx");
-const diagramPath = join(__dirname, "../src/components/collection-empty-diagram.tsx");
+const copyPath = join(__dirname, "../src/collection/samling-copy.ts");
 const tabLayoutPath = join(__dirname, "../app/(tabs)/_layout.tsx");
 const collectionHeaderPath = join(__dirname, "../src/components/collection-header.tsx");
 const sheetPath = join(__dirname, "../src/components/capture-source-sheet.tsx");
@@ -12,29 +11,23 @@ const chooserPath = join(__dirname, "../src/capture/capture-chooser.tsx");
 const postSavePath = join(__dirname, "../src/components/post-save-sheet.tsx");
 
 describe("Collection empty chrome", () => {
-  it("keeps only the title and a hug action under a shirt diagram", () => {
+  it("shows the empty rail with two ways to start, from the Samling copy", () => {
     const source = readFileSync(collectionPath, "utf8");
+    const copy = readFileSync(copyPath, "utf8");
 
-    expect(source).toContain('title="Ingen trøjer endnu"');
-    expect(source).toContain("CollectionEmptyDiagram");
-    expect(source).toContain('width="hug"');
-    expect(source).not.toContain("Tilføj den første fra galleriet.");
+    expect(copy).toContain('title: "Stativet er tomt"');
+    expect(copy).toContain('camera: "Tag billeder"');
+    expect(copy).toContain('gallery: "Vælg fra fotos"');
+    expect(source).toContain("collection-empty-camera");
+    expect(source).toContain("collection-empty-gallery");
     expect(source).not.toContain("ButtonDock");
   });
 
-  it("makes EmptyState body optional and accepts a diagram slot", () => {
-    const source = readFileSync(emptyStatePath, "utf8");
+  it("offers a retry when the collection cannot be fetched", () => {
+    const source = readFileSync(collectionPath, "utf8");
 
-    expect(source).toContain("body?: string");
-    expect(source).toContain("diagram?: ReactNode");
-  });
-
-  it("uses the Tab bar icon family for the empty diagram", () => {
-    const source = readFileSync(diagramPath, "utf8");
-
-    expect(source).toContain('name="shirt-outline"');
-    expect(source).toContain("useReduceMotion");
-    expect(source).toContain("withRepeat");
+    expect(readFileSync(copyPath, "utf8")).toContain('retry: "Prøv igen"');
+    expect(source).toContain("collection-retry");
   });
 });
 
@@ -118,12 +111,11 @@ describe("Native tab bar chrome", () => {
       join(__dirname, "../src/components/screen-header.tsx"),
       "utf8",
     );
-    const collectionHeader = readFileSync(
-      join(__dirname, "../src/components/collection-header.tsx"),
-      "utf8",
-    );
     expect(screenHeader).toContain("useStableSafeAreaInsets");
-    expect(collectionHeader).toContain("useStableSafeAreaInsets");
+    expect(collection).toContain("<Screen>");
+    expect(readFileSync(join(__dirname, "../src/ui/layout.tsx"), "utf8")).toContain(
+      "useStableSafeAreaInsets",
+    );
     expect(warmup).toContain("collection/index");
     expect(warmup).toContain("inbox/index");
     expect(inbox).toContain("usePlaceOverview");
@@ -165,8 +157,8 @@ describe("Native tab bar chrome", () => {
     expect(layout).not.toContain('name="add"');
     expect(layout).not.toContain('name="capture"');
     // It lives as the top-right header button on Samling.
-    expect(header).toContain('name="Tilføj trøje"');
-    expect(header).toContain('icon="add"');
+    expect(header).toContain('label: "Tilføj trøje"');
+    expect(header).toContain('icon: "add"');
     expect(collection).toContain("captureChooser.open()");
     // The bookmark is gone — wishlist is its own tab now.
     expect(header).not.toContain("bookmark-outline");

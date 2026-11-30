@@ -59,7 +59,7 @@ export function checkMobileTabBar(overrides = {}) {
     );
   }
 
-  if (!headerSource.includes('name="Tilføj trøje"') || !headerSource.includes('icon="add"')) {
+  if (!headerSource.includes('label: "Tilføj trøje"') || !headerSource.includes('icon: "add"')) {
     violations.push(
       `${collectionHeaderPath}: capture must be the Samling header button named "Tilføj trøje" with the add icon`,
     );

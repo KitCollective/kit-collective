@@ -3,6 +3,7 @@ import { join } from "node:path";
 
 const repoRoot = join(__dirname, "../../../..");
 const wishlistSheetPath = join(repoRoot, "apps/mobile/src/components/wishlist-screen.tsx");
+const wishRowStylePath = join(repoRoot, "apps/mobile/src/wishlist/wish-row-style.ts");
 const wishFormPath = join(repoRoot, "apps/mobile/src/wishlist/wish-form-screen.tsx");
 const wishlistLogicPath = join(repoRoot, "apps/mobile/src/components/wishlist-sheet-logic.ts");
 const wishlistTestPath = join(repoRoot, "apps/mobile/tests/wishlist-sheet.test.ts");
@@ -10,7 +11,6 @@ const wishlistServicePath = join(repoRoot, "apps/api/src/wishlist/wishlist.servi
 const domainWishlistPath = join(repoRoot, "packages/domain/src/wishlist.ts");
 
 const REQUIRED_LOGIC_EXPORTS = [
-  "resolveWishlistEmptyBody",
   "resolveWishlistEmptyTitle",
   "resolveWishlistSheetTitle",
   "canSaveWishlistEntry",
@@ -21,7 +21,6 @@ const REQUIRED_LOGIC_EXPORTS = [
 ];
 
 const REQUIRED_TEST_MARKERS = [
-  "resolveWishlistEmptyBody",
   "resolveWishlistSheetTitle",
   "canSaveWishlistEntry",
   "hasWishlistCriterion",
@@ -33,6 +32,7 @@ const REQUIRED_TEST_MARKERS = [
 
 export type WishlistUiEvidenceOverrides = {
   sheetSource?: string;
+  rowStyleSource?: string;
   formSource?: string;
   logicExists?: boolean;
   testExists?: boolean;
@@ -67,14 +67,9 @@ export function checkMobileWishlistUiEvidence(overrides: WishlistUiEvidenceOverr
     violations.push(`${wishlistSheetPath}: must import shared logic from wishlist-sheet-logic`);
   }
 
-  if (sheetSource.includes('body=""') || sheetSource.includes("body={''}")) {
-    violations.push(
-      `${wishlistSheetPath}: EmptyState body must use resolveWishlistEmptyBody(), not an empty string`,
-    );
-  }
-
-  if (!sheetSource.includes("resolveWishlistEmptyBody()")) {
-    violations.push(`${wishlistSheetPath}: EmptyState must call resolveWishlistEmptyBody()`);
+  // The lock's empty state is a title and a button (docs/design-system.md → Ønsker).
+  if (/\bbody=/.test(sheetSource)) {
+    violations.push(`${wishlistSheetPath}: EmptyState on Ønsker takes no body line`);
   }
 
   if (!formSource.includes("wishlist-sheet-logic")) {
@@ -96,9 +91,13 @@ export function checkMobileWishlistUiEvidence(overrides: WishlistUiEvidenceOverr
     }
   }
 
-  if (!sheetSource.includes("borderSubtle")) {
+  // The screen has no style sheet of its own (Revision 2026-11-28): the hairline is the row recipe's.
+  const rowStyleSource =
+    overrides.rowStyleSource ??
+    (existsSync(wishRowStylePath) ? readFileSync(wishRowStylePath, "utf8") : "");
+  if (!sheetSource.includes("WishRow") || !rowStyleSource.includes("borderSubtle")) {
     violations.push(
-      `${wishlistSheetPath}: grouped manage rows must use borderSubtle hairlines between rows`,
+      `${wishRowStylePath}: grouped manage rows must use borderSubtle hairlines between rows`,
     );
   }
 
@@ -116,16 +115,6 @@ export function checkMobileWishlistUiEvidence(overrides: WishlistUiEvidenceOverr
       if (!logicSource.includes(`export function ${exportName}`)) {
         violations.push(`${wishlistLogicPath}: missing export ${exportName}`);
       }
-    }
-
-    const bodyMatch = logicSource.match(
-      /export function resolveWishlistEmptyBody\(\)[^{]*\{[^}]*return\s+"([^"]*)"/,
-    );
-    const bodyText = bodyMatch?.[1]?.trim() ?? "";
-    if (bodyText.length === 0) {
-      violations.push(
-        `${wishlistLogicPath}: resolveWishlistEmptyBody must return a one-sentence Danish body`,
-      );
     }
   }
 

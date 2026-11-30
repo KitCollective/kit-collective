@@ -1,4 +1,4 @@
-import { useFocusEffect } from "expo-router";
+import { useFocusEffect, useGlobalSearchParams, useSegments } from "expo-router";
 import { NativeTabs } from "expo-router/unstable-native-tabs";
 import { useCallback, useEffect, useState } from "react";
 import { DynamicColorIOS, Platform } from "react-native";
@@ -7,6 +7,7 @@ import { fetchWishlistUnseenCount } from "@/api/wishlist";
 import { useAuth } from "@/auth/AuthProvider";
 import { useTabBarIconSrc } from "@/components/tab-bar-icon";
 import { InboxChromeProvider } from "@/inbox/inbox-chrome";
+import { buildTheme } from "@/kit-theme/theme";
 import "@/navigation/place-home-warmup";
 import { clearPlaceOverviews } from "@/navigation/place-overview-cache";
 import {
@@ -14,6 +15,7 @@ import {
   resetPlaceOverviewPrefetch,
 } from "@/navigation/place-overview-prefetch";
 import { PlaceSwipeProvider } from "@/navigation/place-swipe-context";
+import { tabBarHidden } from "@/navigation/tab-bar-visibility";
 import { useAppearanceOptional } from "@/theme/appearance";
 import { getThemeColors, type ThemeColors } from "@/theme/tokens";
 import { WishlistBadgeProvider } from "@/wishlist/wishlist-badge";
@@ -26,6 +28,8 @@ import { WishlistBadgeProvider } from "@/wishlist/wishlist-badge";
 export default function TabsLayout() {
   const { accessToken } = useAuth();
   const appearance = useAppearanceOptional();
+  const segments: readonly string[] = useSegments();
+  const params = useGlobalSearchParams<{ shelf?: string }>();
   const [unreadCount, setUnreadCount] = useState(0);
   const [wishlistUnseenCount, setWishlistUnseenCount] = useState(0);
 
@@ -81,10 +85,17 @@ export default function TabsLayout() {
     Platform.OS === "ios"
       ? DynamicColorIOS({ light: light[token], dark: dark[token] })
       : resolved[token];
-  const canvas = nativeTabColor("canvas");
-  const tint = nativeTabColor("contentPrimary");
-  const tabContentStyle = { backgroundColor: canvas };
-  const label = nativeTabColor("contentSecondary");
+  const tabContentStyle = { backgroundColor: nativeTabColor("canvas") };
+  // The bar's tint and labels come from the Trøjerummet theme; the places behind it move one by one.
+  const lightKit = buildTheme({ scheme: "light", reduceMotion: false }).color;
+  const darkKit = buildTheme({ scheme: "dark", reduceMotion: false }).color;
+  const resolvedKit = appearance?.effectiveScheme === "dark" ? darkKit : lightKit;
+  const kitTabColor = (token: "contentPrimary" | "contentSecondary") =>
+    Platform.OS === "ios"
+      ? DynamicColorIOS({ light: lightKit[token], dark: darkKit[token] })
+      : resolvedKit[token];
+  const tint = kitTabColor("contentPrimary");
+  const label = kitTabColor("contentSecondary");
   const collectionIcon = useTabBarIconSrc("grid-outline", "grid");
   const inboxIcon = useTabBarIconSrc("mail-outline", "mail");
   const searchIcon = useTabBarIconSrc("search");
@@ -95,7 +106,11 @@ export default function TabsLayout() {
     <InboxChromeProvider refreshUnreadCount={refreshUnreadCount}>
       <WishlistBadgeProvider refreshUnseenCount={refreshWishlistUnseenCount}>
         <PlaceSwipeProvider>
-          <NativeTabs tintColor={tint} labelStyle={{ color: label }}>
+          <NativeTabs
+            hidden={tabBarHidden(segments, params)}
+            tintColor={tint}
+            labelStyle={{ color: label }}
+          >
             <NativeTabs.Trigger
               name="collection"
               disableAutomaticContentInsets

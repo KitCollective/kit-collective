@@ -6,14 +6,14 @@ import { buildSearchTypeahead } from "../src/search/search-view-model";
 const kitRoutePath = join(__dirname, "../app/(tabs)/search/kit/[kitId].tsx");
 const clubRoutePath = join(__dirname, "../app/(tabs)/search/club/[clubId].tsx");
 const searchIndexPath = join(__dirname, "../app/(tabs)/search/index.tsx");
-const catalogDrillPath = join(__dirname, "../src/components/catalog-drill-screen.tsx");
+const catalogDrillPath = join(__dirname, "../src/search/catalog-drill-screen.tsx");
 const biddingPath = join(__dirname, "../src/api/bidding.ts");
 
-const TAB_BAR_PADDING_DECL = /const tabBarPadding =[\s\S]*?;/;
+const BOTTOM_PADDING_DECL = /const bottomPadding =[\s\S]*?;/;
 
-function tabBarPaddingDecl(source: string, file: string): string {
-  const match = source.match(TAB_BAR_PADDING_DECL)?.[0];
-  expect(match, `${file} must declare tabBarPadding`).toBeTruthy();
+function bottomPaddingDecl(source: string, file: string): string {
+  const match = source.match(BOTTOM_PADDING_DECL)?.[0];
+  expect(match, `${file} must declare bottomPadding`).toBeTruthy();
   return match ?? "";
 }
 
@@ -26,8 +26,8 @@ describe("Søg Kit catalog drill (KIT-157)", () => {
     expect(source).not.toMatch(/SearchKitDrillStubScreen/);
     expect(source).toMatch(/export default function SearchKitDrillScreen\(/);
     expect(source).toMatch(/kind="kit"/);
-    expect(tabBarPaddingDecl(source, "kit/[kitId].tsx")).toBe(
-      tabBarPaddingDecl(clubSource, "club/[clubId].tsx"),
+    expect(bottomPaddingDecl(source, "kit/[kitId].tsx")).toBe(
+      bottomPaddingDecl(clubSource, "club/[clubId].tsx"),
     );
   });
 
@@ -50,14 +50,12 @@ describe("Søg Kit catalog drill (KIT-157)", () => {
     expect(source).toContain("`/v1/collection/discover/${segment}/${entityId}`");
   });
 
-  it("uses kitId and a club Mark when kind is kit", () => {
+  it("uses kitId when kind is kit; the heading and its mark come from the view-model", () => {
     const source = readFileSync(catalogDrillPath, "utf8");
 
     expect(source).toMatch(/kitId\?: string/);
     expect(source).toMatch(/params\.kitId/);
-    expect(source).toContain(
-      'const markLabel = kind === "kit" ? (drill?.jerseys[0]?.clubLabel ?? title) : title;',
-    );
+    expect(source).toContain("drillHeading(kind, drill, fallback, entityId)");
     expect(source).toMatch(/testID=\{`catalog-drill-\$\{kind\}`\}/);
   });
 });

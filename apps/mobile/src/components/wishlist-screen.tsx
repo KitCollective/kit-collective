@@ -1,49 +1,39 @@
 import type { WishlistEntry } from "@kit/api-contract";
 import { type Href, useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import {
-  ActivityIndicator,
-  Image,
-  Platform,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from "react-native";
+import { Platform } from "react-native";
 import { resolvePhotoUrl } from "@/api/collection";
 import { deleteWishlistEntry, fetchWishlistEntries } from "@/api/wishlist";
 import { useAuth } from "@/auth/AuthProvider";
-import { ConfirmSheet } from "@/components/account-ui";
-import { ScreenHeader } from "@/components/screen-header";
-import { Button, EmptyState, IconButton } from "@/components/ui";
+import { tabBarContentInset } from "@/components/tab-bar-metrics";
 import { useIsPlaceHomeLive } from "@/navigation/place-homes";
 import { readPlaceOverview, writePlaceOverview } from "@/navigation/place-overview-cache";
 import { usePlaceOverview } from "@/navigation/use-place-overview";
 import { resolveSellPage, resolveWishlistPage } from "@/premium/plus-view-model";
-import { useTypography } from "@/theme/brand-fonts";
-import { radius, space } from "@/theme/tokens";
 import { useStableSafeAreaInsets } from "@/theme/use-stable-safe-area-insets";
-import { useTheme } from "@/theme/use-theme";
+import { EmptyState, Screen, ScreenHeader } from "@/ui";
+import { WishDeleteSheet } from "@/wishlist/wish-delete-sheet";
+import { WishMatch } from "@/wishlist/wish-match";
 import { WishMoreSheet } from "@/wishlist/wish-more-sheet";
+import { WishRow } from "@/wishlist/wish-row";
 import { useWishlistBadge } from "@/wishlist/wishlist-badge";
-import { WishlistSellPage } from "@/wishlist/wishlist-sell-page";
 import {
-  buildWishlistViewModel,
-  WISH_DELETE_CONFIRM,
-  WISH_MORE,
-} from "@/wishlist/wishlist-view-model";
+  WishLapsedNotice,
+  WishlistEmptyBody,
+  WishlistList,
+  WishlistLoading,
+  WishSectionHeading,
+} from "@/wishlist/wishlist-list";
+import { WishlistSellPage } from "@/wishlist/wishlist-sell-page";
+import { buildWishlistViewModel, type WishRowView } from "@/wishlist/wishlist-view-model";
 import {
   resolveWishlistEmptyActionLabel,
-  resolveWishlistEmptyBody,
   resolveWishlistEmptyTitle,
   resolveWishlistSheetTitle,
   wishFormHref,
 } from "./wishlist-sheet-logic";
 
 export function WishlistScreen() {
-  const theme = useTheme();
-  const typography = useTypography();
   const router = useRouter();
   const { refreshUnseenCount } = useWishlistBadge();
   const insets = useStableSafeAreaInsets();
@@ -52,8 +42,8 @@ export function WishlistScreen() {
 
   const cachedWishlist = usePlaceOverview("wishlist");
   const isLive = useIsPlaceHomeLive("wishlist");
-  const [deletingEntryId, setDeletingEntryId] = useState<string | null>(null);
-  const [moreEntry, setMoreEntry] = useState<WishlistEntry | null>(null);
+  const [deletingWish, setDeletingWish] = useState<WishRowView | null>(null);
+  const [moreWish, setMoreWish] = useState<WishRowView | null>(null);
   const [moreOpen, setMoreOpen] = useState(false);
   const pendingMoreAction = useRef<"edit" | "delete" | null>(null);
   const [entries, setEntries] = useState<WishlistEntry[]>(cachedWishlist?.entries ?? []);
@@ -122,17 +112,17 @@ export function WishlistScreen() {
   };
 
   const confirmDelete = () => {
-    if (!deletingEntryId) {
+    if (!deletingWish) {
       return;
     }
 
-    setDeletingEntryId(null);
-    void handleDelete(deletingEntryId);
+    setDeletingWish(null);
+    void handleDelete(deletingWish.id);
   };
 
-  const openMore = (entry: WishlistEntry) => {
+  const openMore = (wish: WishRowView) => {
     pendingMoreAction.current = null;
-    setMoreEntry(entry);
+    setMoreWish(wish);
     setMoreOpen(true);
   };
 
@@ -140,13 +130,13 @@ export function WishlistScreen() {
   const runPendingMoreAction = () => {
     const next = pendingMoreAction.current;
     pendingMoreAction.current = null;
-    if (!moreEntry) {
+    if (!moreWish) {
       return;
     }
     if (next === "edit") {
-      void openForm(moreEntry.id);
+      void openForm(moreWish.id);
     } else if (next === "delete") {
-      setDeletingEntryId(moreEntry.id);
+      setDeletingWish(moreWish);
     }
   };
 
@@ -158,211 +148,100 @@ export function WishlistScreen() {
     }
   };
 
-  const handleThumbPress = (route: string) => {
-    // SAFETY: the view-model builds `/search/${jerseyId}`, a typed Expo Router Href.
+  const openRoute = (route: string) => {
+    // SAFETY: the view-model builds `/search/…` paths, typed Expo Router Hrefs.
     router.push(route as Href);
   };
+
+  const photoSource = (thumbUrl: string | null) =>
+    thumbUrl
+      ? {
+          uri: resolvePhotoUrl(thumbUrl),
+          headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : undefined,
+        }
+      : null;
 
   if (page === "sell") {
     return (
       <WishlistSellPage
         sell={resolveSellPage(plus.accessState, plus.offer, plus.monthPrice)}
+        priceLoading={plus.priceLoading}
         onPressPlus={() => void plus.openPaywall()}
       />
     );
   }
 
-  const { lapsedCard, canAdd, rowAction } = viewModel;
+  const { lapsedCard, canAdd, rowAction, found, searching, searchingHeading } = viewModel;
+  const bottomInset = tabBarContentInset(insets.bottom);
   const lapsedNotice = lapsedCard ? (
-    <View
-      testID="wishlist-lapsed-card"
-      style={[styles.lapsedCard, { backgroundColor: theme.fillSecondary }]}
-    >
-      <Text style={[typography.label, { color: theme.contentPrimary }]}>{lapsedCard.title}</Text>
-      <Text style={[typography.body, { color: theme.contentSecondary }]}>{lapsedCard.body}</Text>
-      <Button
-        label={lapsedCard.buttonLabel}
-        testID="wishlist-lapsed-continue"
-        variant="primary"
-        width="fill"
-        onPress={() => void plus.openPaywall()}
-      />
-    </View>
+    <WishLapsedNotice card={lapsedCard} onContinue={() => void plus.openPaywall()} />
   ) : null;
 
   return (
-    <View style={[styles.screen, { backgroundColor: theme.canvas }]}>
+    <Screen>
       <ScreenHeader
         title={resolveWishlistSheetTitle("list")}
-        trailing={
-          canAdd ? (
-            <IconButton
-              name="Tilføj ønske"
-              testID="wishlist-add"
-              icon="add"
-              onPress={() => void openForm()}
-              iconColor={theme.contentInverse}
-              style={({ pressed }) => [
-                styles.addDisc,
-                { backgroundColor: theme.fillPrimary },
-                pressed && styles.addPressed,
-              ]}
-            />
-          ) : undefined
+        action={
+          canAdd
+            ? {
+                icon: "add",
+                label: "Tilføj ønske",
+                testID: "wishlist-add",
+                onPress: () => void openForm(),
+              }
+            : undefined
         }
       />
-      <View style={[styles.content, { paddingBottom: insets.bottom + space.insetMd }]}>
-        <View style={styles.listBody}>
-          {loading ? (
-            <ActivityIndicator color={theme.fillPrimary} />
-          ) : viewModel.page === "empty" ? (
-            <>
-              {lapsedNotice}
+      {loading ? (
+        <WishlistLoading />
+      ) : viewModel.page === "empty" ? (
+        <WishlistList bottomInset={bottomInset}>
+          <WishlistEmptyBody
+            notice={lapsedNotice}
+            title={canAdd ? null : resolveWishlistEmptyTitle()}
+          >
+            {canAdd ? (
               <EmptyState
                 title={resolveWishlistEmptyTitle()}
-                body={canAdd ? resolveWishlistEmptyBody() : undefined}
-                action={
-                  canAdd ? (
-                    <Button
-                      label={resolveWishlistEmptyActionLabel()}
-                      testID="wishlist-empty-add"
-                      variant="primary"
-                      width="fill"
-                      onPress={() => void openForm()}
-                    />
-                  ) : undefined
-                }
+                action={{
+                  label: resolveWishlistEmptyActionLabel(),
+                  testID: "wishlist-empty-add",
+                  onPress: () => void openForm(),
+                }}
               />
-            </>
-          ) : (
-            <ScrollView>
-              {lapsedNotice}
-              {viewModel.rows.map((row, index) => {
-                const entry = entries[index];
-                return (
-                  <View
-                    key={row.id}
-                    style={[
-                      styles.wishRow,
-                      index < viewModel.rows.length - 1 && {
-                        borderBottomWidth: StyleSheet.hairlineWidth,
-                        borderBottomColor: theme.borderSubtle,
-                      },
-                    ]}
-                  >
-                    <View style={styles.manageRow}>
-                      <View
-                        style={styles.manageMain}
-                        accessible
-                        accessibilityLabel={row.accessibilityLabel}
-                      >
-                        <Text
-                          style={[typography.label, { color: theme.contentPrimary }]}
-                          importantForAccessibility="no-hide-descendants"
-                        >
-                          {row.title}
-                        </Text>
-                        <Text
-                          style={[typography.mono, { color: theme.contentMuted }]}
-                          importantForAccessibility="no-hide-descendants"
-                        >
-                          {row.facetLine}
-                        </Text>
-                      </View>
-                      {row.badge.kind === "new" ? (
-                        <View style={[styles.newPill, { backgroundColor: theme.fillPrimary }]}>
-                          <Text
-                            style={[typography.captionSm, { color: theme.contentInverse }]}
-                            importantForAccessibility="no-hide-descendants"
-                          >
-                            {row.badge.label}
-                          </Text>
-                        </View>
-                      ) : row.badge.kind === "count" ? (
-                        <Text
-                          style={[typography.mono, { color: theme.contentMuted }]}
-                          importantForAccessibility="no-hide-descendants"
-                        >
-                          {row.badge.label}
-                        </Text>
-                      ) : null}
-                      {entry && rowAction === "delete" ? (
-                        <Button
-                          label={WISH_MORE.deleteLabel}
-                          testID="wishlist-lapsed-delete"
-                          variant="tertiary"
-                          onPress={() => setDeletingEntryId(entry.id)}
-                        />
-                      ) : entry ? (
-                        <IconButton
-                          testID="wishlist-more"
-                          name={WISH_MORE.name}
-                          icon="ellipsis-horizontal"
-                          onPress={() => openMore(entry)}
-                        />
-                      ) : null}
-                    </View>
-                    {row.emptyLabel ? (
-                      <Text style={[typography.caption, { color: theme.contentMuted }]}>
-                        {row.emptyLabel}
-                      </Text>
-                    ) : row.thumbs.length > 0 ? (
-                      <ScrollView
-                        horizontal
-                        showsHorizontalScrollIndicator={false}
-                        contentContainerStyle={styles.thumbRow}
-                      >
-                        {row.thumbs.map((thumb) => (
-                          <Pressable
-                            key={thumb.jerseyId}
-                            style={styles.thumb}
-                            accessibilityRole="button"
-                            accessibilityLabel={thumb.accessibilityLabel}
-                            onPress={() => handleThumbPress(thumb.route)}
-                          >
-                            {thumb.thumbUrl ? (
-                              <Image
-                                source={{
-                                  uri: resolvePhotoUrl(thumb.thumbUrl),
-                                  headers: accessToken
-                                    ? { Authorization: `Bearer ${accessToken}` }
-                                    : undefined,
-                                }}
-                                style={[
-                                  styles.thumbImage,
-                                  { backgroundColor: theme.fillSecondary },
-                                ]}
-                                resizeMode="cover"
-                              />
-                            ) : (
-                              <View
-                                style={[
-                                  styles.thumbImage,
-                                  { backgroundColor: theme.fillSecondary },
-                                ]}
-                              />
-                            )}
-                            <Text
-                              style={[typography.captionSm, { color: theme.contentSecondary }]}
-                              numberOfLines={1}
-                              importantForAccessibility="no-hide-descendants"
-                            >
-                              {thumb.handle}
-                            </Text>
-                          </Pressable>
-                        ))}
-                      </ScrollView>
-                    ) : null}
-                  </View>
-                );
-              })}
-            </ScrollView>
-          )}
-        </View>
-      </View>
+            ) : null}
+          </WishlistEmptyBody>
+        </WishlistList>
+      ) : (
+        <WishlistList bottomInset={bottomInset}>
+          {lapsedNotice}
+          {found.map((wish, index) => (
+            <WishMatch
+              key={wish.id}
+              wish={wish}
+              primary={index === 0}
+              photoSource={photoSource}
+              onOpen={openRoute}
+              onBid={() => openRoute(wish.bidRoute)}
+              onMore={() => openMore(wish)}
+            />
+          ))}
+          {searchingHeading ? <WishSectionHeading title={searchingHeading} /> : null}
+          {searching.map((row) => (
+            <WishRow
+              key={row.id}
+              row={row}
+              action={rowAction}
+              onMore={() => openMore(row)}
+              onDelete={() => setDeletingWish(row)}
+            />
+          ))}
+        </WishlistList>
+      )}
 
       <WishMoreSheet
         visible={moreOpen}
+        wish={moreWish}
         onDismiss={() => {
           pendingMoreAction.current = null;
           setMoreOpen(false);
@@ -372,72 +251,11 @@ export function WishlistScreen() {
         onDelete={() => chooseMoreAction("delete")}
       />
 
-      <ConfirmSheet
-        visible={deletingEntryId !== null}
-        {...WISH_DELETE_CONFIRM}
-        confirmTestID="wishlist-delete-confirm"
+      <WishDeleteSheet
+        wish={deletingWish}
         onConfirm={confirmDelete}
-        onDismiss={() => setDeletingEntryId(null)}
+        onDismiss={() => setDeletingWish(null)}
       />
-    </View>
+    </Screen>
   );
 }
-
-const styles = StyleSheet.create({
-  screen: {
-    flex: 1,
-  },
-  content: {
-    flex: 1,
-    paddingHorizontal: space.insetMd,
-  },
-  listBody: {
-    flex: 1,
-    gap: space.insetMd,
-  },
-  addDisc: {
-    width: 44,
-    height: 44,
-    borderRadius: radius.pill,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  addPressed: {
-    opacity: 0.9,
-  },
-  lapsedCard: {
-    borderRadius: radius.md,
-    padding: space.insetMd,
-    gap: space.gapSm,
-  },
-  wishRow: {
-    gap: space.gapSm,
-    paddingVertical: space.insetSm,
-  },
-  newPill: {
-    borderRadius: radius.pill,
-    paddingHorizontal: space.insetSm,
-    paddingVertical: 2,
-  },
-  thumbRow: {
-    gap: space.gapSm,
-  },
-  thumb: {
-    width: 84,
-    gap: 4,
-  },
-  thumbImage: {
-    width: 84,
-    height: 105,
-    borderRadius: radius.sm,
-  },
-  manageRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: space.gapSm,
-  },
-  manageMain: {
-    flex: 1,
-    gap: space.gapSm,
-  },
-});

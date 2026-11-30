@@ -55,6 +55,7 @@ import {
 import type { Db } from "@kit/db";
 import {
   catalogLabel,
+  catalogMark,
   club,
   conversation,
   conversationMessage,
@@ -75,6 +76,8 @@ import {
 } from "@kit/db";
 import type { JerseySize, KitType, LabelLocale } from "@kit/domain";
 import {
+  COLLECTOR_MARK_ENTITY_TYPES,
+  isCollectorMarkEntityType,
   KIT_TYPE_LABELS_DA,
   maxOriginalPhotoBytesForRole,
   maxSavePhotoBytesForRole,
@@ -360,6 +363,7 @@ export class CollectionService {
       playerFieldsByJersey,
       patchesByJersey,
       unansweredBidSummaries,
+      markUrls,
     ] = await Promise.all([
       this.resolveEntityLabels("club", clubIds, locale),
       this.resolveEntityLabels("national_team", nationalTeamIds, locale),
@@ -370,6 +374,7 @@ export class CollectionService {
       this.loadPlayerFieldsForJerseys(rows, locale),
       this.loadPatchesForJerseys(jerseyIds, locale),
       this.loadUnansweredBidSummaries(userId, jerseyIds),
+      this.loadCollectorMarkUrls([...clubIds, ...nationalTeamIds]),
     ]);
 
     const jerseys: CollectionJersey[] = [];
@@ -414,6 +419,7 @@ export class CollectionService {
       }
 
       const playerFields = playerFieldsByJersey.get(row.id);
+      const markUrl = markUrls.get(row.clubId ?? row.nationalTeamId!);
 
       jerseys.push({
         id: row.id,
@@ -444,6 +450,7 @@ export class CollectionService {
         photos,
         biddingEnabled: row.biddingEnabled,
         private: row.private,
+        ...(markUrl ? { markUrl } : {}),
         unansweredBidCount: bidSummary?.count ?? 0,
         ...(bidSummary
           ? {
@@ -456,6 +463,53 @@ export class CollectionService {
     }
 
     return collectionJerseysSchema.parse({ jerseys });
+  }
+
+  /** Mark URL per Club or NationalTeam id, for the marks a Collector may see (ADR-0068). */
+  private async loadCollectorMarkUrls(sideIds: string[]): Promise<Map<string, string>> {
+    if (sideIds.length === 0) {
+      return new Map();
+    }
+    const rows = await this.db
+      .select({ entityType: catalogMark.entityType, entityId: catalogMark.entityId })
+      .from(catalogMark)
+      .where(
+        and(
+          inArray(catalogMark.entityType, [...COLLECTOR_MARK_ENTITY_TYPES]),
+          inArray(catalogMark.entityId, sideIds),
+          eq(catalogMark.visibility, "public"),
+        ),
+      );
+    return new Map(
+      rows.map((row) => [row.entityId, `/v1/collection/marks/${row.entityType}/${row.entityId}`]),
+    );
+  }
+
+  async getCollectorMarkBytes(
+    entityType: string,
+    entityId: string,
+  ): Promise<{ bytes: Uint8Array; contentType: string }> {
+    const notFound = () => new NotFoundException("Catalog mark not found");
+    if (!isCollectorMarkEntityType(entityType) || !UUID_PATTERN.test(entityId)) {
+      throw notFound();
+    }
+    const [row] = await this.db
+      .select({ objectKey: catalogMark.objectKey })
+      .from(catalogMark)
+      .where(
+        and(
+          eq(catalogMark.entityType, entityType),
+          eq(catalogMark.entityId, entityId),
+          eq(catalogMark.visibility, "public"),
+        ),
+      )
+      .limit(1);
+    const bytes = row ? await this.objectStore.getObject(row.objectKey) : undefined;
+    const contentType = bytes ? collectorImageContentType(bytes) : undefined;
+    if (!bytes || !contentType) {
+      throw notFound();
+    }
+    return { bytes, contentType };
   }
 
   /**

@@ -1,19 +1,19 @@
 import type { CollectionConversationPeer } from "@kit/api-contract";
 import { useMemo, useState } from "react";
-import { KeyboardAvoidingView, Platform, StyleSheet, Text, View } from "react-native";
+import { KeyboardAvoidingView, Platform, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { resolvePhotoUrl } from "@/api/collection";
 import { sendPeerMessage } from "@/api/conversations";
 import { resolvePeerAvatarUrl } from "@/api/peer-profile";
 import { useAuth } from "@/auth/AuthProvider";
-import { Avatar } from "@/components/avatar";
-import { ConversationHeader } from "@/components/conversation-view";
-import { MessageComposer } from "@/components/message-composer";
+import { ConversationError, ConversationHeader } from "@/inbox/conversation-chrome";
+import { conversationViewStyle } from "@/inbox/conversation-view-style";
+import { MessageComposer } from "@/inbox/message-composer";
 import { pickMessageImage } from "@/inbox/pick-message-image";
+import { sendMessage } from "@/inbox/thread-actions";
 import { type JerseyReference, sendMessageBody, threadStart } from "@/inbox/thread-view-model";
-import { useTypography } from "@/theme/brand-fonts";
-import { space } from "@/theme/tokens";
-import { useTheme } from "@/theme/use-theme";
+import { useKitTheme } from "@/kit-theme";
+import { Avatar, Text } from "@/ui";
 
 type NewThreadViewProps = {
   peer: CollectionConversationPeer;
@@ -37,8 +37,7 @@ export function NewThreadView({
   onSent,
 }: NewThreadViewProps) {
   const { accessToken } = useAuth();
-  const theme = useTheme();
-  const typography = useTypography();
+  const style = conversationViewStyle(useKitTheme());
   const insets = useSafeAreaInsets();
   const [draft, setDraft] = useState("");
   const [pendingImageBase64, setPendingImageBase64] = useState<string | null>(null);
@@ -70,11 +69,14 @@ export function NewThreadView({
 
     setSending(true);
     setError(null);
-    try {
-      const sent = await sendPeerMessage(accessToken, peer.peerId, body);
-      onSent(sent.conversationId);
-    } catch {
-      setError("Beskeden kunne ikke sendes.");
+    let conversationId = "";
+    const result = await sendMessage(async () => {
+      conversationId = (await sendPeerMessage(accessToken, peer.peerId, body)).conversationId;
+    });
+    if (result.sent) {
+      onSent(conversationId);
+    } else {
+      setError(result.error);
       setSending(false);
     }
   };
@@ -82,28 +84,27 @@ export function NewThreadView({
   return (
     <KeyboardAvoidingView
       testID="new-thread"
-      style={[styles.container, { backgroundColor: theme.canvas }]}
+      style={style.container}
       behavior={Platform.OS === "ios" ? "padding" : undefined}
       keyboardVerticalOffset={insets.top}
     >
       <ConversationHeader handle={start.handle} onBack={onBack} />
 
-      <View testID="thread-start" style={styles.start}>
+      <View testID="thread-start" style={style.start}>
         <Avatar
-          handle={start.handle}
+          name={start.handle}
+          label={`Billede af ${start.handle}`}
           uri={resolvePeerAvatarUrl(start.avatarPath)}
-          uriHeaders={start.avatarPath ? imageHeaders : undefined}
+          headers={start.avatarPath ? imageHeaders : undefined}
           size="lg"
         />
-        <Text style={[typography.headingSm, { color: theme.contentPrimary }]}>{start.handle}</Text>
-        <Text style={[typography.caption, { color: theme.contentSecondary }]}>{start.meta}</Text>
+        <Text variant="title">{start.handle}</Text>
+        <Text variant="caption" color="contentSecondary">
+          {start.meta}
+        </Text>
       </View>
 
-      {error ? (
-        <Text style={[typography.caption, styles.error, { color: theme.contentSecondary }]}>
-          {error}
-        </Text>
-      ) : null}
+      {error ? <ConversationError message={error} /> : null}
 
       <MessageComposer
         value={draft}
@@ -122,19 +123,3 @@ export function NewThreadView({
     </KeyboardAvoidingView>
   );
 }
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
-  start: {
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
-    gap: space.gapSm,
-    paddingHorizontal: space.insetLg,
-  },
-  error: {
-    paddingHorizontal: space.insetMd,
-  },
-});

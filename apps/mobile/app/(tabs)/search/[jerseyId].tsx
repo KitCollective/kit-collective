@@ -1,60 +1,53 @@
 import type { CollectionPeerJersey } from "@kit/api-contract";
 import { type Href, useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
-import { useCallback, useMemo, useRef, useState } from "react";
-import { ActivityIndicator, Alert, ScrollView, StyleSheet, Text, View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useCallback, useMemo, useState } from "react";
+import { Alert } from "react-native";
 import Toast from "react-native-toast-message";
 import { BiddingFetchError, fetchPeerJersey } from "@/api/bidding";
 import { resolvePhotoUrl } from "@/api/collection";
 import { addFavorite, fetchFavorites, removeFavorite } from "@/api/favorites";
-import { blockPeer, reportPeer } from "@/api/moderation";
 import { useAuth } from "@/auth/AuthProvider";
-import { Sheet } from "@/components/catalog-ui";
 import { toastConfig } from "@/components/toast-config";
-import { Button, ButtonDock, IconButton } from "@/components/ui";
 import { peerThreadHref, writeToPeerLabel } from "@/inbox/thread-view-model";
-import { WriteToPeerButton } from "@/inbox/write-to-peer-button";
-import {
-  JerseyFactRow,
-  JerseyPlayerRow,
-  JerseyTitleBlock,
-} from "@/jersey-detail/jersey-detail-rows";
-import { JerseyPhotoPager } from "@/jersey-detail/jersey-photos";
+import { useKitTheme } from "@/kit-theme";
 import { peerJerseyDockState } from "@/search/bid-rules";
 import { consumeBidSent } from "@/search/bid-sent-handoff";
 import { bidSentToastConfig, showBidSentToast } from "@/search/bid-sent-toast";
+import { ForeignJerseyFacts } from "@/search/foreign-jersey-facts";
 import { ForeignJerseyOwnerRow } from "@/search/foreign-jersey-owner-row";
+import { ForeignJerseyPhotos } from "@/search/foreign-jersey-photos";
 import { buildForeignJerseyView } from "@/search/foreign-jersey-view-model";
+import { ModerationSheet } from "@/search/moderation-sheet";
 import { OwnBidRow } from "@/search/own-bid-row";
-import { useTypography } from "@/theme/brand-fonts";
-import { space } from "@/theme/tokens";
-import { useTheme } from "@/theme/use-theme";
-
-/** Dock content (the 54 high own bid row and Send bud) plus the dock's top padding and a gap. */
-const BID_ROW_DOCK_CLEARANCE = 54 + space.insetMd + space.gapMd;
+import { PageIdentity } from "@/search/page-identity";
+import { SEARCH_COPY } from "@/search/search-copy";
+import { MessageDockRow, SearchDock } from "@/search/search-dock";
+import { SearchScroll } from "@/search/search-section";
+import { SearchFailureBanner, SearchLoading, SearchNotice } from "@/search/search-states";
+import { type SearchFailure, searchFailure } from "@/search/search-view-model";
+import { useStableSafeAreaInsets } from "@/theme/use-stable-safe-area-insets";
+import { Button, Crest, DrillHeader, Screen } from "@/ui";
 
 export default function ForeignJerseyDetailScreen() {
   const { jerseyId } = useLocalSearchParams<{ jerseyId: string }>();
   const router = useRouter();
   const { accessToken } = useAuth();
-  const theme = useTheme();
-  const typography = useTypography();
-  const insets = useSafeAreaInsets();
-  const pagerRef = useRef<ScrollView>(null);
+  const theme = useKitTheme();
+  const insets = useStableSafeAreaInsets();
 
   const [loading, setLoading] = useState(true);
+  const [failure, setFailure] = useState<SearchFailure | null>(null);
   const [peerJersey, setPeerJersey] = useState<CollectionPeerJersey | null>(null);
   const [isFavorite, setIsFavorite] = useState(false);
   const [favoriteBusy, setFavoriteBusy] = useState(false);
-  const [photoIndex, setPhotoIndex] = useState(0);
-  const [overflowOpen, setOverflowOpen] = useState(false);
-  const [moderationBusy, setModerationBusy] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
 
   const loadPeerJersey = useCallback(async () => {
     if (!accessToken || !jerseyId) {
       return;
     }
 
+    setFailure(null);
     try {
       const [response, favorites] = await Promise.all([
         fetchPeerJersey(accessToken, jerseyId),
@@ -66,7 +59,8 @@ export default function ForeignJerseyDetailScreen() {
       if (caught instanceof BiddingFetchError && caught.status === 404) {
         setPeerJersey(null);
       } else {
-        throw caught;
+        // A later failure keeps the jersey that is already shown.
+        setFailure(searchFailure(caught));
       }
     }
   }, [accessToken, jerseyId]);
@@ -120,44 +114,6 @@ export default function ForeignJerseyDetailScreen() {
     }
   };
 
-  const runModeration = async (label: string, action: () => Promise<void>) => {
-    if (!accessToken || moderationBusy) {
-      return;
-    }
-
-    setModerationBusy(true);
-    setOverflowOpen(false);
-    try {
-      await action();
-      Alert.alert(label, "Handlingen er gennemført.", [
-        {
-          text: "OK",
-          onPress: () => router.back(),
-        },
-      ]);
-    } catch {
-      Alert.alert(label, "Handlingen kunne ikke gennemføres.");
-    } finally {
-      setModerationBusy(false);
-    }
-  };
-
-  const handleReport = () => {
-    if (!peerJersey || !accessToken) {
-      return;
-    }
-
-    void runModeration("Rapportér", () => reportPeer(accessToken, peerJersey.ownerId, {}));
-  };
-
-  const handleBlock = () => {
-    if (!peerJersey || !accessToken) {
-      return;
-    }
-
-    void runModeration("Blokér", () => blockPeer(accessToken, peerJersey.ownerId));
-  };
-
   // This screen is a full-screen modal over the Søg tab: a push into the Indbakke tab alone opens
   // the thread behind it (hosted Device flow, KIT-291). Close the Søg stack first.
   const openThreadWithOwner = () => {
@@ -173,24 +129,27 @@ export default function ForeignJerseyDetailScreen() {
     () => (peerJersey ? buildForeignJerseyView(peerJersey) : null),
     [peerJersey],
   );
-
-  if (loading) {
-    return (
-      <View style={[styles.centered, { backgroundColor: theme.canvas }]}>
-        <ActivityIndicator color={theme.fillPrimary} />
-      </View>
-    );
-  }
+  const headers = accessToken ? { Authorization: `Bearer ${accessToken}` } : undefined;
 
   if (!peerJersey || !view) {
     return (
-      <View
-        testID="foreign-jersey-not-found"
-        style={[styles.centered, { backgroundColor: theme.canvas }]}
-      >
-        <Text style={[typography.body, { color: theme.contentSecondary }]}>Trøjen findes ikke</Text>
-        <IconButton name="Tilbage" icon="arrow-back" onPress={() => router.back()} />
-      </View>
+      <Screen testID={loading ? "foreign-jersey-loading" : "foreign-jersey-not-found"}>
+        <DrillHeader title="" backLabel={SEARCH_COPY.back} onBack={() => router.back()} />
+        {loading ? (
+          <SearchLoading />
+        ) : failure ? (
+          <SearchFailureBanner
+            failure={failure}
+            title="Trøjen kunne ikke hentes"
+            onRetry={() => {
+              setLoading(true);
+              void loadPeerJersey().finally(() => setLoading(false));
+            }}
+          />
+        ) : (
+          <SearchNotice title="Ikke fundet" body="Trøjen findes ikke" />
+        )}
+      </Screen>
     );
   }
 
@@ -198,77 +157,74 @@ export default function ForeignJerseyDetailScreen() {
     biddingEnabled: peerJersey.biddingEnabled,
     myPendingBid: peerJersey.myPendingBid,
   });
+  const photos = peerJersey.photos.map((photo, index) => ({
+    id: photo.id,
+    source: { uri: resolvePhotoUrl(photo.photoUrl, "lightbox"), headers },
+    accessibilityLabel: `${view.title}, foto ${index + 1} af ${peerJersey.photos.length}`,
+  }));
 
   return (
-    <View testID="foreign-jersey-detail" style={[styles.root, { backgroundColor: theme.canvas }]}>
-      <ScrollView
-        contentContainerStyle={{
-          paddingBottom: space.insetLg,
-        }}
-        showsVerticalScrollIndicator={false}
-      >
-        <JerseyPhotoPager
-          pagerRef={pagerRef}
-          photos={peerJersey.photos}
-          photoUris={peerJersey.photos.map((photo) => resolvePhotoUrl(photo.photoUrl, "lightbox"))}
-          title={view.title}
-          accessToken={accessToken}
-          index={photoIndex}
-          onIndexChange={setPhotoIndex}
+    <Screen testID="foreign-jersey-detail" safeTop={false}>
+      <SearchScroll>
+        <ForeignJerseyPhotos
+          photos={photos}
           onBack={() => router.back()}
-          onMore={() => setOverflowOpen(true)}
+          onMore={() => setMoreOpen(true)}
           favorite={{ active: isFavorite, onPress: () => void handleToggleFavorite() }}
         />
-
-        <View style={styles.column}>
-          <JerseyTitleBlock caption={view.caption} title={view.title} season={view.season} />
-
-          {view.playerRow ? <JerseyPlayerRow row={view.playerRow} /> : null}
-
-          <View>
-            {view.factRows.map((row, index) => (
-              <JerseyFactRow key={row.key} row={row} hairline={index < view.factRows.length - 1} />
-            ))}
-          </View>
-
-          <ForeignJerseyOwnerRow owner={view.owner} onPress={() => router.push(view.owner.href)} />
-        </View>
-      </ScrollView>
+        <PageIdentity
+          testID="jersey-detail-title"
+          captionTestID={view.hasPlayer ? "jersey-detail-player-row" : undefined}
+          leading={
+            <Crest
+              uri={resolvePhotoUrl(view.crestPath)}
+              headers={headers}
+              name={view.title}
+              size="xl"
+              plate
+            />
+          }
+          title={view.title}
+          caption={view.caption}
+          season={view.season}
+        />
+        <ForeignJerseyFacts facts={view.facts} />
+        <ForeignJerseyOwnerRow
+          owner={view.owner}
+          // SAFETY: the view-model builds only routes that exist under app/(tabs).
+          onPress={() => router.push(view.owner.href as Href)}
+        />
+      </SearchScroll>
 
       {dockState.kind === "send" ? (
-        <ButtonDock>
-          <View style={styles.dockRow}>
-            <WriteToPeerButton
-              testID="foreign-jersey-write"
-              name={writeToPeerLabel(peerJersey.ownerHandle)}
-              onPress={openThreadWithOwner}
+        <SearchDock>
+          <MessageDockRow
+            testID="foreign-jersey-write"
+            label={writeToPeerLabel(peerJersey.ownerHandle)}
+            onMessage={openThreadWithOwner}
+          >
+            <Button
+              label="Send bud"
+              testID="send-bid-open"
+              onPress={() => router.push(`/(tabs)/search/send-bid/${jerseyId}`)}
             />
-            <View style={styles.dockPrimary}>
-              <Button
-                label="Send bud"
-                testID="send-bid-open"
-                width="fill"
-                onPress={() => router.push(`/(tabs)/search/send-bid/${jerseyId}`)}
-              />
-            </View>
-          </View>
-        </ButtonDock>
+          </MessageDockRow>
+        </SearchDock>
       ) : null}
 
       {dockState.kind === "message-only" ? (
-        <ButtonDock>
+        <SearchDock>
           <Button
             label={writeToPeerLabel(peerJersey.ownerHandle)}
             testID="foreign-jersey-write"
             variant="secondary"
-            width="fill"
             onPress={openThreadWithOwner}
           />
-        </ButtonDock>
+        </SearchDock>
       ) : null}
 
       {dockState.kind === "own-pending" ? (
-        <ButtonDock>
+        <SearchDock>
           <OwnBidRow
             amountDkk={dockState.amountDkk}
             onPress={() => {
@@ -279,7 +235,7 @@ export default function ForeignJerseyDetailScreen() {
               router.push(`/(tabs)/inbox/${dockState.conversationId}`);
             }}
           />
-        </ButtonDock>
+        </SearchDock>
       ) : null}
 
       {/*
@@ -292,57 +248,18 @@ export default function ForeignJerseyDetailScreen() {
       <Toast
         config={{ ...toastConfig, ...bidSentToastConfig }}
         position="bottom"
-        bottomOffset={Math.max(insets.bottom, space.insetMd) + BID_ROW_DOCK_CLEARANCE}
+        bottomOffset={Math.max(insets.bottom, theme.space.md) + theme.size.button + theme.space.xl}
       />
 
-      <Sheet visible={overflowOpen} title="Handlinger" onDismiss={() => setOverflowOpen(false)}>
-        <View style={styles.overflowActions}>
-          <Button
-            label="Rapportér"
-            testID="foreign-jersey-report"
-            variant="secondary"
-            width="fill"
-            disabled={moderationBusy}
-            onPress={handleReport}
-          />
-          <Button
-            label="Blokér"
-            testID="foreign-jersey-block"
-            variant="destructive"
-            width="fill"
-            disabled={moderationBusy}
-            onPress={handleBlock}
-          />
-        </View>
-      </Sheet>
-    </View>
+      <ModerationSheet
+        visible={moreOpen}
+        onDismiss={() => setMoreOpen(false)}
+        onDone={() => router.back()}
+        accessToken={accessToken}
+        peerId={peerJersey.ownerId}
+        handle={peerJersey.ownerHandle}
+        testIDPrefix="foreign-jersey"
+      />
+    </Screen>
   );
 }
-
-const styles = StyleSheet.create({
-  root: {
-    flex: 1,
-  },
-  centered: {
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
-    gap: space.gapMd,
-  },
-  column: {
-    paddingHorizontal: space.insetMd,
-    paddingTop: space.insetMd,
-    gap: space.gapLg,
-  },
-  dockRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: space.gapMd,
-  },
-  dockPrimary: {
-    flex: 1,
-  },
-  overflowActions: {
-    gap: space.gapSm,
-  },
-});

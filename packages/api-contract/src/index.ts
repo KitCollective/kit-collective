@@ -436,6 +436,12 @@ export {
   authEventsSchema,
 } from "./identity/auth-events.js";
 export {
+  type IdentityBlockedCollector,
+  type IdentityBlockedCollectors,
+  identityBlockedCollectorSchema,
+  identityBlockedCollectorsSchema,
+} from "./identity/blocks.js";
+export {
   IDENTITY_CODE_LENGTH,
   type IdentityCodeAccepted,
   type IdentityCodeRequest,
@@ -527,6 +533,12 @@ export {
   type IdentitySocialLogin,
   identitySocialLoginSchema,
 } from "./identity/social.js";
+export {
+  WAITLIST_SIGNUP_CAP,
+  WAITLIST_SOURCE_PATTERN,
+  type WaitlistSignupRequest,
+  waitlistSignupRequestSchema,
+} from "./waitlist/signup.js";
 export {
   WISHLIST_MATCH_CAP,
   WISHLIST_PREVIEW_CAP,

@@ -1,0 +1,166 @@
+---
+import { Image } from "astro:assets";
+import crest from "../assets/landing/macro-crest.png";
+import gold from "../assets/landing/macro-gold.png";
+import label from "../assets/landing/macro-label.png";
+import signature from "../assets/landing/macro-signature.png";
+
+const details = [
+  {
+    src: crest,
+    caption: "Laurbærkransen, kun i 2011/12",
+    alt: "Nærbillede af et broderet Arsenal-mærke med laurbærkrans",
+    area: "crest",
+  },
+  {
+    src: signature,
+    caption: "Signeret efter kampen",
+    alt: "Nærbillede af en signatur med tusch på et nummer",
+    area: "signature",
+  },
+  {
+    src: label,
+    caption: "Nakkemærket afslører sæsonen",
+    alt: "Nærbillede af et nakkemærke med produktionskode",
+    area: "label",
+  },
+  {
+    src: gold,
+    caption: "Guldtrykket fra 2006",
+    alt: "Nærbillede af et guldtrykt nummer 21 på en blå trøje",
+    area: "gold",
+  },
+];
+---
+
+<section class="catalog page" id="kataloget">
+  <div class="catalog__head">
+    <h2 class="poster section-title" data-reveal>Den kender forskel<br />på 06 og 07</h2>
+    <p class="body" data-reveal style="--i: 1">
+      Tag et billede, og appen foreslår klub, sæson og type fra kataloget. Du bekræfter. Mærke,
+      signatur, nakkemærke og tryk gemmes som op til ti billeder pr. trøje.
+    </p>
+  </div>
+
+  <div class="catalog__grid" data-wipe-group>
+    {
+      details.map((detail, i) => (
+        <figure class="detail" style={`grid-area:${detail.area};--i:${i}`} data-wipe>
+          <Image
+            src={detail.src}
+            alt={detail.alt}
+            widths={[520, 1040]}
+            sizes="(max-width: 900px) 100vw, 520px"
+            loading="lazy"
+          />
+          <figcaption>{detail.caption}</figcaption>
+        </figure>
+      ))
+    }
+  </div>
+</section>
+
+<style>
+  .catalog {
+    padding-block: 140px 120px;
+    display: flex;
+    flex-direction: column;
+    gap: 56px;
+  }
+
+  .catalog__head {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 48px;
+  }
+
+  .catalog__head .body {
+    max-width: 420px;
+    padding-bottom: 12px;
+  }
+
+  .catalog__grid {
+    display: grid;
+    grid-template-columns: 520px 1fr 1fr;
+    grid-template-rows: 316px 316px;
+    grid-template-areas:
+      "crest signature signature"
+      "crest label gold";
+    gap: 8px;
+  }
+
+  .detail {
+    position: relative;
+    margin: 0;
+    border-radius: var(--radius-photo);
+    overflow: hidden;
+  }
+
+  .detail img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transition: transform 1400ms var(--ease-out);
+  }
+
+  .detail:hover img {
+    transform: scale(1.04);
+  }
+
+  .detail figcaption {
+    position: absolute;
+    left: 20px;
+    bottom: 18px;
+    font-family: var(--font-name);
+    font-weight: 700;
+    font-size: 17px;
+    color: var(--color-chalk);
+    text-shadow: 0 1px 12px rgb(0 0 0 / 80%);
+  }
+
+  /* Wipe in from the bottom, like a print coming out of the developer. */
+  :global(.js) .detail {
+    clip-path: inset(100% 0 0 0);
+    transition: clip-path 1200ms var(--ease-out);
+    transition-delay: calc(var(--i) * 120ms);
+  }
+
+  :global(.js) .detail:global(.is-in) {
+    clip-path: inset(0 0 0 0);
+  }
+
+  @media (max-width: 900px) {
+    .catalog {
+      padding-block: 72px;
+      gap: 28px;
+    }
+
+    .catalog__head {
+      flex-direction: column;
+      align-items: stretch;
+      gap: 16px;
+    }
+
+    .catalog__grid {
+      grid-template-columns: 1fr 1fr;
+      grid-template-rows: 420px 200px 200px;
+      grid-template-areas:
+        "crest crest"
+        "signature label"
+        "gold gold";
+    }
+
+    .detail figcaption {
+      left: 14px;
+      bottom: 12px;
+      font-size: 14px;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    :global(.js) .detail {
+      clip-path: none;
+    }
+  }
+</style>

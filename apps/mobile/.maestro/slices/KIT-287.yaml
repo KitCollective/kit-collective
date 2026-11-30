@@ -1,4 +1,4 @@
-# KIT-287: the own UserJersey detail in its new composition (Revision 2026-10-10).
+# KIT-287: the own jersey page, composed as in Revision 2026-11-28 (Trøjerummet).
 #
 # design-sections: Own UserJersey detail, List row, Switch, Sheet, Number emblem, Banner, Chip, Inbox, Button
 #
@@ -11,12 +11,11 @@
 #
 # The photo is added through the system photo picker; the simulator holds one photo, so the first
 # cell is it (as in regression/add-jersey.yaml). A single-select picker closes on that tap, so
-# there is no confirm tap: at the top right sits the detail's More button.
+# there is no confirm tap.
 #
-# Not shown here: the title block at the largest Dynamic Type size (AC 14). Nothing in .maestro
-# sets the simulator's content size and this slice adds no such infra. The title block cannot
-# clip by construction (the club and the season wrap onto separate lines), see
-# apps/mobile/src/jersey-detail/jersey-detail-rows.tsx.
+# Not shown here: the header at the largest Dynamic Type size (AC 14). Nothing in .maestro sets
+# the simulator's content size. The header wraps instead of clipping, see
+# apps/mobile/src/jersey-detail/jersey-header-style.ts.
 appId: app.kitcollective.mobile
 name: kit-287
 ---
@@ -28,7 +27,7 @@ name: kit-287
 # Samling must have loaded and settled before the first tap, as in KIT-286.
 - extendedWaitUntil:
     visible:
-      id: collection-facts
+      id: crest-filter-bar
     timeout: 15000
 - waitForAnimationToEnd:
     timeout: 5000
@@ -41,24 +40,22 @@ name: kit-287
     timeout: 15000
 - waitForAnimationToEnd:
     timeout: 5000
-# AC 1, 2: the photo at 4:5 with Back and More over it and the count pill (1/2), no dots, no
-# Tab bar; under it the thumb strip with the current thumb outlined and the trailing add tile.
-- takeScreenshot: kc__kit-287__01-photo-thumb-strip-and-add-tile
-# AC 3, 4, 8: the title block (caption, club in display, season in numeral on the same line), the
-# quiet bid row with ONE bidder under it, then the player row.
+# The photo at 4:5 with Back and More on it, then crest, club, type and season.
+- takeScreenshot: kc__kit-287__01-photo-and-header
+# The bid row, one line with "Se bud", under the header.
 - scrollUntilVisible:
     element:
       id: jersey-detail-bid-row
     centerElement: true
 - runFlow: ../subflows/settle.yaml
-- takeScreenshot: kc__kit-287__02-title-bid-row-and-player-row
-# AC 9, 10: the fact rows (label secondary, value primary, hairlines) and the two switch rows.
+- takeScreenshot: kc__kit-287__02-header-and-bid-row
+# The facts without boxes, the other photo, and the two switches.
 - scrollUntilVisible:
     element:
       id: jersey-detail-private
     centerElement: true
 - runFlow: ../subflows/settle.yaml
-- takeScreenshot: kc__kit-287__03-fact-rows-and-switch-rows
+- takeScreenshot: kc__kit-287__03-facts-photos-and-switches
 # AC 4: with one bidder the bid row opens that bidder's thread.
 - scrollUntilVisible:
     element:
@@ -80,7 +77,7 @@ name: kit-287
     stopApp: true
 - extendedWaitUntil:
     visible:
-      id: collection-facts
+      id: crest-filter-bar
     timeout: 30000
 - tapOn:
     id: jersey-tile-e2e00000-0000-4000-8000-000000000102
@@ -113,12 +110,12 @@ name: kit-287
       id: inbox-jersey-filter
     timeout: 10000
 # AC 10, 2: AGF is private, so Privat is on and the bidding switch is disabled with its helper.
-# Adding a photo through the tile: the system picker, then the count reads 2/2 on the new photo.
+# Adding a photo from More: the system picker, then the new photo shows below the facts.
 - launchApp:
     stopApp: true
 - extendedWaitUntil:
     visible:
-      id: collection-facts
+      id: crest-filter-bar
     timeout: 30000
 - scrollUntilVisible:
     element:
@@ -139,8 +136,14 @@ name: kit-287
 - takeScreenshot: kc__kit-287__07-private-on-disables-bidding
 - scrollUntilVisible:
     element:
-      id: jersey-detail-add-photo
+      id: jersey-detail-more
     direction: UP
+- tapOn:
+    id: jersey-detail-more
+- extendedWaitUntil:
+    visible:
+      id: jersey-detail-add-photo
+    timeout: 10000
 - tapOn:
     id: jersey-detail-add-photo
 # The system photo picker has no stable ids: the simulator holds exactly one photo, the first cell by
@@ -151,14 +154,12 @@ name: kit-287
     point: 16%,25%
 - extendedWaitUntil:
     visible:
-      id: jersey-detail-photo-count
-      text: "Foto 2 af 2"
+      id: jersey-detail-strip-photo-1
     timeout: 60000
 - waitForAnimationToEnd:
     timeout: 5000
-- takeScreenshot: kc__kit-287__08-photo-added-count-2-of-2
-# AC 11: More holds Slet trøjen (danger); the detail itself has no destructive button. (Rediger
-# trøjen left More with KIT-509: every fact is edited where it is shown.)
+- takeScreenshot: kc__kit-287__08-photo-added-below-the-facts
+# More holds Tilføj foto and Slet trøjen (danger); the page itself has no destructive button.
 - scrollUntilVisible:
     element:
       id: jersey-detail-more

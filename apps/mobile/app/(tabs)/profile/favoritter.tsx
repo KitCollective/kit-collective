@@ -1,124 +1,69 @@
-import type { CollectionFavoriteItem } from "@kit/api-contract";
 import { KIT_TYPE_LABELS_DA } from "@kit/domain";
-import { useFocusEffect, useRouter } from "expo-router";
-import { useCallback, useState } from "react";
-import { ActivityIndicator, FlatList, StyleSheet, useWindowDimensions, View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useRouter } from "expo-router";
+import { useCallback } from "react";
 import { resolvePhotoUrl } from "@/api/collection";
 import { fetchFavorites } from "@/api/favorites";
 import { useAuth } from "@/auth/AuthProvider";
-import { JerseyTile } from "@/components/jersey-tile";
-import { DrillHeader } from "@/components/profile-ui";
-import { EmptyState } from "@/components/ui";
-import { space } from "@/theme/tokens";
-import { useTheme } from "@/theme/use-theme";
+import { JerseyGrid, JerseyGridLoading } from "@/profile/jersey-grid";
+import { PROFILE_COPY } from "@/profile/profile-copy";
+import { shortSeason } from "@/profile/profile-view-model";
+import { useLoaded } from "@/profile/use-loaded";
+import { useStableSafeAreaInsets } from "@/theme/use-stable-safe-area-insets";
+import { DrillHeader, EmptyState, Screen } from "@/ui";
 
 export default function FavoritesScreen() {
-  const theme = useTheme();
-  const insets = useSafeAreaInsets();
   const router = useRouter();
-  const { width } = useWindowDimensions();
+  const insets = useStableSafeAreaInsets();
   const { accessToken } = useAuth();
-  const [loading, setLoading] = useState(true);
-  const [favorites, setFavorites] = useState<CollectionFavoriteItem[]>([]);
 
-  const loadFavorites = useCallback(async () => {
+  const load = useCallback(async () => {
     if (!accessToken) {
-      setFavorites([]);
-      return;
+      return [];
     }
-
-    const response = await fetchFavorites(accessToken);
-    setFavorites(response.favorites);
+    return (await fetchFavorites(accessToken)).favorites;
   }, [accessToken]);
-
-  useFocusEffect(
-    useCallback(() => {
-      let active = true;
-
-      async function run() {
-        setLoading(true);
-        try {
-          await loadFavorites();
-        } finally {
-          if (active) {
-            setLoading(false);
-          }
-        }
-      }
-
-      void run();
-
-      return () => {
-        active = false;
-      };
-    }, [loadFavorites]),
-  );
-
-  const columnGap = space.gapMd;
-  const horizontalPadding = space.insetMd * 2;
-  const tileWidth = (width - horizontalPadding - columnGap) / 2;
-
-  const openPeerDetail = (userJerseyId: string) => {
-    router.push(`/(tabs)/search/${userJerseyId}`);
-  };
+  const { state, reload } = useLoaded(load);
+  const headers = accessToken ? { Authorization: `Bearer ${accessToken}` } : undefined;
 
   return (
-    <View style={[styles.container, { backgroundColor: theme.canvas }]}>
-      <View style={{ paddingTop: insets.top }}>
-        <DrillHeader title="Favoritter" onBack={() => router.back()} />
-      </View>
-      {loading ? (
-        <View style={styles.centered}>
-          <ActivityIndicator color={theme.fillPrimary} />
-        </View>
-      ) : favorites.length === 0 ? (
+    <Screen testID="profile-favorites-screen">
+      <DrillHeader
+        title={PROFILE_COPY.favorites}
+        backLabel={PROFILE_COPY.back}
+        onBack={() => router.back()}
+      />
+      {state.status === "loading" ? <JerseyGridLoading /> : null}
+      {state.status === "error" ? (
         <EmptyState
-          title="Ingen favoritter endnu"
-          body="Når du gemmer en anden collectors trøje fra Søg, dukker den op her."
+          title={PROFILE_COPY.loadFailed}
+          action={{ label: PROFILE_COPY.retry, onPress: reload }}
         />
-      ) : (
-        <FlatList
-          data={favorites}
-          keyExtractor={(item) => item.userJerseyId}
-          numColumns={2}
-          columnWrapperStyle={styles.row}
-          contentContainerStyle={styles.gridContent}
-          renderItem={({ item }) => (
-            <View style={{ width: tileWidth }}>
-              <JerseyTile
-                photoSource={{
-                  uri: resolvePhotoUrl(item.photoUrl, "grid"),
-                  headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : undefined,
-                }}
-                clubLabel={item.clubLabel}
-                seasonLabel={item.seasonLabel}
-                typeLabel={KIT_TYPE_LABELS_DA[item.type]}
-                onPress={() => openPeerDetail(item.userJerseyId)}
-              />
-            </View>
-          )}
+      ) : null}
+      {state.status === "ready" && state.value.length === 0 ? (
+        <EmptyState
+          title={PROFILE_COPY.favoritesEmptyTitle}
+          body={PROFILE_COPY.favoritesEmptyBody}
+          action={{
+            label: PROFILE_COPY.findJerseys,
+            onPress: () => router.push("/(tabs)/search"),
+            testID: "favorites-find",
+          }}
         />
-      )}
-    </View>
+      ) : null}
+      {state.status === "ready" && state.value.length > 0 ? (
+        <JerseyGrid
+          bottomInset={insets.bottom}
+          tiles={state.value.map((item) => ({
+            id: item.userJerseyId,
+            photo: { uri: resolvePhotoUrl(item.photoUrl, "grid"), headers },
+            club: item.clubLabel,
+            season: shortSeason(item.seasonLabel),
+            detail: KIT_TYPE_LABELS_DA[item.type],
+            onPress: () => router.push(`/(tabs)/search/${item.userJerseyId}`),
+            testID: `favorite-${item.userJerseyId}`,
+          }))}
+        />
+      ) : null}
+    </Screen>
   );
 }
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    paddingHorizontal: space.insetMd,
-  },
-  centered: {
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  gridContent: {
-    gap: space.gapMd,
-    paddingBottom: space.insetLg,
-  },
-  row: {
-    gap: space.gapMd,
-  },
-});
