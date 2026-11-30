@@ -33,6 +33,8 @@ export function hungUpSceneStyle(theme: Theme, count: number) {
       borderBottomRightRadius: theme.radius.sm,
       backgroundColor: theme.color.fillSecondary,
       transformOrigin: "top",
+      // Nothing shows before the animation starts; it holds the jersey in view afterwards.
+      opacity: 0,
     },
     // With reduce motion the distances and the stagger are 0: a fade.
     landing: (index: number) => ({

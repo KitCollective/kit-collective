@@ -145,8 +145,10 @@ export const capture = {
   },
   /** Board Bulk 6 · Hængt op. */
   hungUp: {
-    title: (count: number) =>
-      count === 1 ? "En ny på stativet" : `${numberWords[count - 2] ?? count} nye på stativet`,
+    titleLines: (count: number) => [
+      count === 1 ? "En ny på" : `${numberWords[count - 2] ?? count} nye på`,
+      "stativet",
+    ],
     total: (count: number) => `Nu har du ${jerseys(count)}.`,
     seeCollection: "Se samlingen",
     more: "Tag flere",

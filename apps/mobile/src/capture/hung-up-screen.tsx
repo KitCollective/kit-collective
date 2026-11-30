@@ -23,14 +23,17 @@ export function HungUpScreen({
     <Screen testID="capture-hung-up" safeBottom>
       <Inset x="lg" y="xxl">
         <Stack gap="sm">
-          <Text variant="heroTitle" accessibilityRole="header">
-            {view.title}
+          <Stack>
+            {view.titleLines.map((line) => (
+              <Text key={line} variant="heroTitle" accessibilityRole="header">
+                {line}
+              </Text>
+            ))}
+          </Stack>
+          {/* The total is asked for as the screen opens: its line is held so the rail stays put. */}
+          <Text variant="body" color="contentSecondary">
+            {view.caption ?? " "}
           </Text>
-          {view.caption ? (
-            <Text variant="body" color="contentSecondary">
-              {view.caption}
-            </Text>
-          ) : null}
         </Stack>
       </Inset>
       <HungUpScene

@@ -93,7 +93,8 @@ export function failedUploadView(batch: HangBatch): FailedUploadView {
 export const HUNG_UP_MAX = 8;
 
 export type HungUpView = {
-  title: string;
+  /** Set as lines of their own, as the welcome headline is: a wrapped print line gapes. */
+  titleLines: string[];
   caption: string | null;
   jerseys: Array<{ key: string; uri: string; label: string }>;
   secondary: { kind: "more" | "rest"; label: string };
@@ -105,7 +106,7 @@ export function hungUpView(
 ): HungUpView {
   const text = copy.capture.hungUp;
   return {
-    title: text.title(batch.hung.length),
+    titleLines: text.titleLines(batch.hung.length),
     caption: total === null ? null : text.total(total),
     jerseys: batch.hung.slice(0, HUNG_UP_MAX).map(({ jerseyId, draft }, index) => {
       const front = draft.photos.find((photo) => photo.role === "front") ?? draft.photos[0];

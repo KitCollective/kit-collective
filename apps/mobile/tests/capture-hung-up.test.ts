@@ -173,7 +173,7 @@ describe("board Bulk 6, hung up", () => {
   it("says how many went up, how many there are now, and shows each", async () => {
     const view = hungUpView(await hung(), { total: 33, unfinished: false });
 
-    expect(view.title).toBe("Tre nye på stativet");
+    expect(view.titleLines).toEqual(["Tre nye på", "stativet"]);
     expect(view.caption).toBe("Nu har du 33 trøjer.");
     expect(view.jerseys).toHaveLength(3);
     expect(view.jerseys[0]?.uri).toBe(URIS[0]);
@@ -195,7 +195,7 @@ describe("board Bulk 6, hung up", () => {
       unfinished: false,
     });
 
-    expect(view.title).toBe("13 nye på stativet");
+    expect(view.titleLines).toEqual(["13 nye på", "stativet"]);
     expect(view.jerseys).toHaveLength(8);
   });
 
@@ -203,7 +203,7 @@ describe("board Bulk 6, hung up", () => {
     const [a] = three();
     const view = hungUpView(addRun(null, [a], await run([a])), { total: 1, unfinished: false });
 
-    expect(view.title).toBe("En ny på stativet");
+    expect(view.titleLines).toEqual(["En ny på", "stativet"]);
     expect(view.caption).toBe("Nu har du 1 trøje.");
   });
 });
