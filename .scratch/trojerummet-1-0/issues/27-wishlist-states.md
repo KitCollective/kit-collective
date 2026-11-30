@@ -23,13 +23,15 @@ These screens work today in the old look; restyle them with `WishMatch` and `Wis
 
 ## State 2026-11-30
 
-Ticked on tests only (view model and recipes). **No screen has been seen**: no simulator, no native build, and no device flow has run.
+Ticked on tests only (view model and recipes). No device flow has run.
 
-Not seen: Ønsker with found and searching wishes, with several found wishes, empty, without Plus, Plus expired, loading, More, the delete confirm, Nyt ønske and Rediger ønske, the club and season pickers opened from the new form, Send bud from a found wish and the way back, dark, large text, VoiceOver, Android.
+Seen on the iOS 27 simulator (2026-11-30, local API, a cached native binary with this branch's JavaScript swapped in): Nyt ønske with the match count at none, one and two, set by size and type only. The list was seen with one searching wish.
+
+Not seen (apart from the above): Ønsker with found and searching wishes, with several found wishes, empty, without Plus, Plus expired, loading, More, the delete confirm, Nyt ønske and Rediger ønske, the club and season pickers opened from the new form, Send bud from a found wish and the way back, dark, large text, VoiceOver, Android.
 
 The user applied the ratchet patch for `tests/wishlist-ui-evidence.test.ts` on 2026-11-30: it now looks for the hairline in the row recipe (`src/wishlist/wish-row-style.ts`).
 
-The live match count has not landed on `development` (it sits on `factory/wishlist-match-row`, commit a264e4b2), so the form does not have it. That commit edits the old form and will conflict; its row belongs above Gem ønske, in `WishSaveDock`.
+The live match count (`factory/wishlist-match-row`) is merged into the new form: its row sits above Gem ønske, in `WishSaveDock`, as the board draws it (two thumbs and one line, no filled box). The row hides while the answer is on its way and if the request fails.
 
 ## Where the build differs from the board, and gaps
 
@@ -43,6 +45,7 @@ The live match count has not landed on `development` (it sits on `factory/wishli
 - Rows read "Barcelona, ude" and "Alle størrelser" on every board, though the lapsed and More boards word them differently.
 - The grey-to-colour moment is ticket 29.
 - The delete and More copy is the board's ("Slet ønsket?", "Slet ønske").
+- The match count line is `headingSm` (14/18) where the board has 15/20, and the space under it is 12 where the board has 14: the type and space scales have neither value.
 
 ## Shared component gaps (not changed)
 

@@ -541,16 +541,21 @@ export {
 } from "./waitlist/signup.js";
 export {
   WISHLIST_MATCH_CAP,
+  WISHLIST_PREVIEW_CAP,
   type WishlistEntries,
   type WishlistEntry,
   type WishlistEntryIdParam,
   type WishlistEntryWrite,
   type WishlistMatch,
+  type WishlistMatchPreview,
+  type WishlistMatchPreviewQuery,
   type WishlistUnseenCount,
   wishlistEntriesSchema,
   wishlistEntryIdParamSchema,
   wishlistEntrySchema,
   wishlistEntryWriteSchema,
+  wishlistMatchPreviewQuerySchema,
+  wishlistMatchPreviewSchema,
   wishlistMatchSchema,
   wishlistUnseenCountSchema,
 } from "./wishlist/entries.js";

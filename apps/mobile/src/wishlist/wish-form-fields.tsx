@@ -1,10 +1,12 @@
 import type { ReactNode } from "react";
 import { Pressable as NativePressable, ScrollView, View } from "react-native";
+import { resolvePhotoUrl } from "@/api/collection";
 import type { WishFormPickerRow } from "@/components/wishlist-sheet-logic";
 import { useKitTheme } from "@/kit-theme";
 import { useStableSafeAreaInsets } from "@/theme/use-stable-safe-area-insets";
-import { Button, Icon, Text } from "@/ui";
+import { Button, Icon, JerseyPhoto, Text } from "@/ui";
 import { wishFormStyle } from "./wish-form-style";
+import type { WishMatchRow } from "./wishlist-match-preview";
 
 export function WishFormBody({ children }: { children: ReactNode }) {
   const style = wishFormStyle(useKitTheme(), { disabled: false });
@@ -75,22 +77,53 @@ export function WishField({ label, children }: { label: string; children: ReactN
   );
 }
 
+/** How many jerseys the criteria match right now, with up to two of them. */
+export function MatchRow({ row, accessToken }: { row: WishMatchRow; accessToken: string | null }) {
+  const style = wishFormStyle(useKitTheme(), { disabled: false });
+  const headers = accessToken ? { Authorization: `Bearer ${accessToken}` } : undefined;
+
+  return (
+    <View
+      testID="wish-form-matches"
+      accessible
+      accessibilityLabel={row.label}
+      accessibilityLiveRegion="polite"
+      style={style.matches}
+    >
+      {row.thumbs.map((thumb) => (
+        <JerseyPhoto
+          key={thumb.jerseyId}
+          variant="thumb"
+          source={thumb.thumbUrl ? { uri: resolvePhotoUrl(thumb.thumbUrl), headers } : undefined}
+        />
+      ))}
+      <View style={row.thumbs.length > 0 ? style.matchesAfterPhotos : style.matchesAlone}>
+        <Text variant="headingSm">{row.label}</Text>
+      </View>
+    </View>
+  );
+}
+
 export function WishSaveDock({
   label,
   loading,
   disabled,
   onSave,
+  children,
 }: {
   label: string;
   loading: boolean;
   disabled: boolean;
   onSave: () => void;
+  /** Sits above the button. */
+  children?: ReactNode;
 }) {
   const style = wishFormStyle(useKitTheme(), { disabled: false });
   const insets = useStableSafeAreaInsets();
 
   return (
     <View style={[style.dock, { paddingBottom: insets.bottom + style.dockGap }]}>
+      {children}
       <Button
         label={label}
         testID="wish-form-save"

@@ -5,6 +5,7 @@ import { fetchClubSeasons } from "@/api/catalog";
 import {
   createWishlistEntry,
   fetchWishlistEntries,
+  previewWishlistMatches,
   updateWishlistEntry,
   WishlistPremiumRequiredError,
 } from "@/api/wishlist";
@@ -29,8 +30,14 @@ import {
 import { readPlaceOverview, writePlaceOverview } from "@/navigation/place-overview-cache";
 import { resolveWishlistPage } from "@/premium/plus-view-model";
 import { DrillHeader, Screen } from "@/ui";
+import {
+  buildWishPreviewKey,
+  type LoadedWishPreview,
+  resolveWishMatchRow,
+} from "@/wishlist/wishlist-match-preview";
 import { WishChoices } from "./wish-choices";
 import {
+  MatchRow,
   WishField,
   WishFormBody,
   WishPickerRow,
@@ -102,6 +109,29 @@ export function WishFormScreen({ entryId }: { entryId: string | null }) {
       cancelled = true;
     };
   }, [seeding, accessToken, entryId, leave]);
+
+  const [loadedPreview, setLoadedPreview] = useState<LoadedWishPreview | null>(null);
+  const previewKey = buildWishPreviewKey(criteria);
+
+  // The row is extra information: if the request fails it stays away and Gem ønske still works.
+  useEffect(() => {
+    if (previewKey === null || !accessToken) {
+      return;
+    }
+    let cancelled = false;
+    void previewWishlistMatches(accessToken, JSON.parse(previewKey))
+      .then((preview) => {
+        if (!cancelled) {
+          setLoadedPreview({ key: previewKey, preview });
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [previewKey, accessToken]);
+
+  const matchRow = resolveWishMatchRow(criteria, loadedPreview);
 
   const sideId = wishlistSideId(criteria);
 
@@ -224,7 +254,9 @@ export function WishFormScreen({ entryId }: { entryId: string | null }) {
         loading={saving}
         disabled={seeding || !canSaveWishlistEntry(criteria, saving)}
         onSave={() => void handleSave()}
-      />
+      >
+        {matchRow ? <MatchRow row={matchRow} accessToken={accessToken} /> : null}
+      </WishSaveDock>
 
       {clubPickerOpen && accessToken ? (
         <ClubPickerOverlay

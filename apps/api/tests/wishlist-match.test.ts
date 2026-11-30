@@ -8,6 +8,7 @@ import {
   WISHLIST_MATCH_CAP,
   wishlistEntriesSchema,
   wishlistEntrySchema,
+  wishlistMatchPreviewSchema,
   wishlistUnseenCountSchema,
 } from "@kit/api-contract";
 import {
@@ -293,6 +294,29 @@ async function block(app: NestFastifyApplication, accessToken: string, peerId: s
     headers: { authorization: `Bearer ${accessToken}` },
   });
   expect(response.statusCode).toBe(201);
+}
+
+async function requestPreview(
+  app: NestFastifyApplication,
+  accessToken: string,
+  payload: Record<string, unknown>,
+) {
+  return app.inject({
+    method: "POST",
+    url: "/v1/wishlist/matches/preview",
+    headers: auth(accessToken),
+    payload,
+  });
+}
+
+async function previewMatches(
+  app: NestFastifyApplication,
+  accessToken: string,
+  payload: Record<string, unknown>,
+) {
+  const response = await requestPreview(app, accessToken, payload);
+  expect(response.statusCode).toBe(200);
+  return wishlistMatchPreviewSchema.parse(JSON.parse(response.body));
 }
 
 describe("Wishlist Match /v1", () => {
@@ -681,5 +705,95 @@ describe("Wishlist Match /v1", () => {
     await pool.end();
 
     expect(rows).toEqual([{ userJerseyId: matching.id, wishlistEntryId: wish.id, seen: false }]);
+  });
+
+  it("previews unsaved criteria: the total and the two newest jerseys, by the match rule", async () => {
+    const fixture = await insertFixture();
+    const watcher = await registerSession(app, "preview-watcher@example.com");
+    const peer = await registerSession(app, "preview-peer@example.com");
+    const blocked = await registerSession(app, "preview-blocked@example.com");
+    const blocker = await registerSession(app, "preview-blocker@example.com");
+    await startTrial(app, watcher.accessToken);
+
+    await saveOpenJersey(app, peer.accessToken, fixture);
+    const second = await saveOpenJersey(app, peer.accessToken, fixture);
+    const third = await saveOpenJersey(app, peer.accessToken, fixture);
+    // None of these may count: another size, closed for bids, private, own, either way blocked.
+    await saveOpenJersey(app, peer.accessToken, fixture, { size: "l" });
+    await saveJersey(app, peer.accessToken, fixture);
+    const hidden = await saveOpenJersey(app, peer.accessToken, fixture);
+    await patchPrivate(app, peer.accessToken, hidden.id, true);
+    await saveOpenJersey(app, watcher.accessToken, fixture);
+    await saveOpenJersey(app, blocked.accessToken, fixture);
+    await saveOpenJersey(app, blocker.accessToken, fixture);
+    await block(app, watcher.accessToken, blocked.user.id);
+    await block(app, blocker.accessToken, watcher.user.id);
+
+    const preview = await previewMatches(app, watcher.accessToken, {
+      clubId: fixture.clubId,
+      size: "m",
+    });
+
+    expect(preview.matchCount).toBe(3);
+    expect(preview.matches.map((match) => match.jerseyId)).toEqual([third.id, second.id]);
+    expect(preview.matches[0]?.thumbUrl).toMatch(/^\/v1\/collection\/showcase\/photos\//);
+  });
+
+  it("previews a size on its own and reports none as zero without jerseys", async () => {
+    const fixture = await insertFixture();
+    const watcher = await registerSession(app, "preview-size-watcher@example.com");
+    const peer = await registerSession(app, "preview-size-peer@example.com");
+    await startTrial(app, watcher.accessToken);
+    await saveOpenJersey(app, peer.accessToken, fixture, { size: "xl" });
+
+    const bySize = await previewMatches(app, watcher.accessToken, { size: "xl" });
+    expect(bySize.matches.length).toBeGreaterThan(0);
+
+    const none = await previewMatches(app, watcher.accessToken, {
+      clubId: fixture.clubId,
+      type: "third",
+    });
+    expect(none).toEqual({ matchCount: 0, matches: [] });
+  });
+
+  it("stores no Match, marks none seen and creates no wish when previewing", async () => {
+    const fixture = await insertFixture();
+    const watcher = await registerSession(app, "preview-quiet-watcher@example.com");
+    const peer = await registerSession(app, "preview-quiet-peer@example.com");
+    await startTrial(app, watcher.accessToken);
+    await createWish(app, watcher.accessToken, { clubId: fixture.clubId });
+    await saveOpenJersey(app, peer.accessToken, fixture);
+    expect(await unseenCount(app, watcher.accessToken)).toBe(1);
+    await saveOpenJersey(app, peer.accessToken, fixture);
+
+    const { db, pool } = createDb(DATABASE_URL);
+    const storedMatches = () => db.select().from(wishlistMatch);
+    const before = await storedMatches();
+
+    await previewMatches(app, watcher.accessToken, { clubId: fixture.clubId });
+
+    expect(await storedMatches()).toEqual(before);
+    await pool.end();
+    const listed = await listWishes(app, watcher.accessToken);
+    expect(listed.entries).toHaveLength(1);
+    expect(listed.entries[0]?.unseenCount).toBe(2);
+  });
+
+  it("refuses a preview without a live Entitlement, without a facet or with two sides", async () => {
+    const fixture = await insertFixture();
+    const free = await registerSession(app, "preview-free@example.com");
+    const watcher = await registerSession(app, "preview-invalid@example.com");
+    await startTrial(app, watcher.accessToken);
+
+    const unpaid = await requestPreview(app, free.accessToken, { clubId: fixture.clubId });
+    expect(unpaid.statusCode).toBe(402);
+    expect(JSON.parse(unpaid.body).code).toBe("PREMIUM_REQUIRED");
+
+    expect((await requestPreview(app, watcher.accessToken, {})).statusCode).toBe(400);
+    const twoSides = await requestPreview(app, watcher.accessToken, {
+      clubId: fixture.clubId,
+      nationalTeamId: fixture.clubId,
+    });
+    expect(twoSides.statusCode).toBe(400);
   });
 });

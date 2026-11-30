@@ -94,6 +94,43 @@ export const wishlistEntryWriteSchema = z
 
 export type WishlistEntryWrite = z.infer<typeof wishlistEntryWriteSchema>;
 
+/** Most jerseys the wish form shows beside its match count. */
+export const WISHLIST_PREVIEW_CAP = 2;
+
+/** Unsaved wish criteria. Unlike a saved wish, a size on its own can be previewed. */
+export const wishlistMatchPreviewQuerySchema = z
+  .object(wishlistEntryWriteFields)
+  .strict()
+  .superRefine((value, ctx) => {
+    if (value.clubId !== undefined && value.nationalTeamId !== undefined) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "clubId and nationalTeamId are mutually exclusive",
+        path: ["nationalTeamId"],
+      });
+    }
+
+    if (Object.values(value).every((facet) => facet === undefined)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "At least one facet is required",
+      });
+    }
+  });
+
+export type WishlistMatchPreviewQuery = z.infer<typeof wishlistMatchPreviewQuerySchema>;
+
+export const wishlistMatchPreviewSchema = z
+  .object({
+    matchCount: z.number().int().nonnegative(),
+    matches: z
+      .array(wishlistMatchSchema.pick({ jerseyId: true, thumbUrl: true }))
+      .max(WISHLIST_PREVIEW_CAP),
+  })
+  .strict();
+
+export type WishlistMatchPreview = z.infer<typeof wishlistMatchPreviewSchema>;
+
 export const wishlistEntryIdParamSchema = z
   .object({
     entryId: z.string().uuid(),
