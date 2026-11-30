@@ -1,75 +1,44 @@
-import { Ionicons } from "@expo/vector-icons";
-import { Pressable, StyleSheet, Text, View } from "react-native";
-import { Avatar } from "@/components/avatar";
-import type { ForeignOwnerRowView } from "@/search/foreign-jersey-view-model";
-import { useTypography } from "@/theme/brand-fonts";
-import { space } from "@/theme/tokens";
-import { useTheme } from "@/theme/use-theme";
-
-const ROW_MIN_HEIGHT = 64;
-
-type ForeignJerseyOwnerRowProps = {
-  owner: ForeignOwnerRowView;
-  onPress: () => void;
-};
+import { StyleSheet, View } from "react-native";
+import { useKitTheme } from "@/kit-theme";
+import { Avatar, Icon, Pressable, Text } from "@/ui";
+import { foreignOwnerRowStyle } from "./foreign-jersey-style";
+import type { ForeignOwnerRowView } from "./foreign-jersey-view-model";
 
 /**
- * The owner block, last on a foreign UserJersey (docs/design-system.md → Foreign UserJersey
- * detail, item 5): a `caption` Ejer, then one row with a 44px Avatar, the Handle, a `caption`
- * line (city per Vis by · n trøjer) and a trailing chevron. Opens Peer Profil.
- *
- * The peer jersey response carries no owner photo, so the Avatar shows the initial.
+ * The owner, last on a foreign UserJersey: Avatar, Handle, city and jersey count. Opens Peer
+ * Profil. The peer jersey response carries no owner photo, so the Avatar shows the initial.
  */
-export function ForeignJerseyOwnerRow({ owner, onPress }: ForeignJerseyOwnerRowProps) {
-  const theme = useTheme();
-  const typography = useTypography();
+export function ForeignJerseyOwnerRow({
+  owner,
+  onPress,
+}: {
+  owner: ForeignOwnerRowView;
+  onPress: () => void;
+}) {
+  const style = foreignOwnerRowStyle(useKitTheme());
 
   return (
-    <View style={styles.block} testID="foreign-jersey-owner">
-      <Text style={[typography.caption, { color: theme.contentSecondary }]}>
-        {owner.sectionCaption}
-      </Text>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={owner.accessibilityLabel}
-        accessibilityHint="Åbner profilen"
-        onPress={onPress}
-        testID="foreign-jersey-owner-row"
-        style={({ pressed }) => [styles.row, pressed && { backgroundColor: theme.fillSecondary }]}
-      >
+    <Pressable
+      testID="foreign-jersey-owner-row"
+      accessibilityLabel={owner.accessibilityLabel}
+      onPress={onPress}
+    >
+      <View style={[style.row, styles.hairline]}>
         <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-          <Avatar handle={owner.handle} size="sm" />
+          <Avatar name={owner.handle} label={owner.handle} />
         </View>
-        <View style={styles.text}>
-          <Text style={[typography.label, { color: theme.contentPrimary }]} numberOfLines={1}>
+        <View style={style.text}>
+          <Text variant="label" numberOfLines={1}>
             {owner.handle}
           </Text>
-          <Text style={[typography.caption, { color: theme.contentSecondary }]} numberOfLines={1}>
+          <Text variant="caption" color="contentSecondary" numberOfLines={1}>
             {owner.caption}
           </Text>
         </View>
-        <Ionicons
-          name="chevron-forward"
-          size={18}
-          color={theme.contentMuted}
-          accessibilityElementsHidden
-        />
-      </Pressable>
-    </View>
+        <Icon name="chevron-forward" size="sm" color="contentSecondary" />
+      </View>
+    </Pressable>
   );
 }
 
-const styles = StyleSheet.create({
-  block: {
-    gap: space.gapSm,
-  },
-  row: {
-    minHeight: ROW_MIN_HEIGHT,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: space.gapMd,
-  },
-  text: {
-    flex: 1,
-  },
-});
+const styles = StyleSheet.create({ hairline: { borderTopWidth: StyleSheet.hairlineWidth } });

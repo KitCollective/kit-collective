@@ -1,6 +1,4 @@
 {
-  "apps/mobile/app/(tabs)/search/index.tsx": 2,
-  "apps/mobile/app/(tabs)/search/send-bid/[jerseyId].tsx": 7,
   "apps/mobile/src/capture/CaptureCameraSession.tsx": 1,
   "apps/mobile/src/collection/collection-chip.tsx": 1,
   "apps/mobile/src/collection/view-sort-sheet.tsx": 1,
@@ -19,7 +17,6 @@
   "apps/mobile/src/components/photo-slot.tsx": 1,
   "apps/mobile/src/components/profile-ui.tsx": 20,
   "apps/mobile/src/components/screen-header.tsx": 1,
-  "apps/mobile/src/components/search-field-discover.tsx": 3,
   "apps/mobile/src/components/session-summary-row.tsx": 2,
   "apps/mobile/src/components/sheet.tsx": 4,
   "apps/mobile/src/components/shortcut-chip-row.tsx": 7,
@@ -30,7 +27,5 @@
   "apps/mobile/src/first-session/door-faces.tsx": 1,
   "apps/mobile/src/first-session/jersey-details-screen.tsx": 4,
   "apps/mobile/src/first-session/source-sheet.tsx": 2,
-  "apps/mobile/src/first-session/vision-stage.tsx": 2,
-  "apps/mobile/src/jersey-detail/jersey-detail-rows.tsx": 1,
-  "apps/mobile/src/search/bid-sent-toast.tsx": 1
+  "apps/mobile/src/first-session/vision-stage.tsx": 2
 }

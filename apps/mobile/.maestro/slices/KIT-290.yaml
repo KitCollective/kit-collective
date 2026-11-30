@@ -54,11 +54,11 @@ name: kit-290
 - waitForAnimationToEnd:
     timeout: 5000
 # AC 1, 2, 3, 12: the 4:5 photo with the count pill and Back, Favorit and More over it, no thumb
-# strip and no bottom sheet; under it the title block (type · Åben for bud, OB in display, the
-# season in numeral); no Tab bar; the Send bud dock at the bottom.
+# strip and no bottom sheet; under it the header (crest, OB, type and player, the season);
+# no Tab bar; the Send bud dock at the bottom.
 - takeScreenshot: kc__kit-290__01-photo-and-title-block
-# AC 5, 6: the fact rows (Størrelse, Stand; no Badge row), then the owner last: Ejer, the Avatar,
-# the Handle, city · n trøjer (no city when Vis by is off) and a chevron.
+# AC 5, 6: the facts (Størrelse, Stand; no Badge), then the owner row last: the Avatar, the
+# Handle, city and jersey count (no city when Vis by is off) and a chevron.
 # The owner row sits in the screen's bounds before it is scrolled clear of the dock, so
 # scrollUntilVisible would stop at once: scroll the column down the one step it has.
 - scroll
@@ -93,9 +93,9 @@ name: kit-290
 - tapOn:
     id: foreign-jersey-owner-row
 # Peer Profil lists the owner's one jersey (OB) in a tile whose caption the detail does not have.
-# The tile is one accessible element labelled "OB, 2023/24 · Hjemme", so match the caption inside it.
+# The tile is one accessible element labelled "OB, 2023/24, Hjemme".
 - extendedWaitUntil:
-    visible: ".*2023/24 · Hjemme.*"
+    visible: ".*2023/24, Hjemme.*"
     timeout: 15000
 - waitForAnimationToEnd:
     timeout: 5000

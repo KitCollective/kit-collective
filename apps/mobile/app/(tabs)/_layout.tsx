@@ -1,4 +1,4 @@
-import { useFocusEffect, useSegments } from "expo-router";
+import { useFocusEffect, useGlobalSearchParams, useSegments } from "expo-router";
 import { NativeTabs } from "expo-router/unstable-native-tabs";
 import { useCallback, useEffect, useState } from "react";
 import { DynamicColorIOS, Platform } from "react-native";
@@ -29,6 +29,7 @@ export default function TabsLayout() {
   const { accessToken } = useAuth();
   const appearance = useAppearanceOptional();
   const segments: readonly string[] = useSegments();
+  const params = useGlobalSearchParams<{ shelf?: string }>();
   const [unreadCount, setUnreadCount] = useState(0);
   const [wishlistUnseenCount, setWishlistUnseenCount] = useState(0);
 
@@ -106,7 +107,7 @@ export default function TabsLayout() {
       <WishlistBadgeProvider refreshUnseenCount={refreshWishlistUnseenCount}>
         <PlaceSwipeProvider>
           <NativeTabs
-            hidden={tabBarHidden(segments)}
+            hidden={tabBarHidden(segments, params)}
             tintColor={tint}
             labelStyle={{ color: label }}
           >

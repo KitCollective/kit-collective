@@ -1,6 +1,8 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { buildTheme } from "@/kit-theme/theme";
+import { ownBidRowStyle } from "@/search/foreign-jersey-style";
 
 const root = join(__dirname, "..");
 
@@ -14,7 +16,7 @@ describe("foreign jersey detail screen chrome (KIT-290)", () => {
   it("is one column: the photo pager, no thumb strip, no bottom sheet, no pager dots", () => {
     const source = screen();
 
-    expect(source).toContain("JerseyPhotoPager");
+    expect(source).toContain("ForeignJerseyPhotos");
     expect(source).not.toContain("JerseyThumbStrip");
     expect(source).not.toContain("bottomSheet");
     expect(source).not.toContain("pagerDot");
@@ -27,8 +29,8 @@ describe("foreign jersey detail screen chrome (KIT-290)", () => {
 
   it("docks Send bud outside the scroll body, behind the dock state", () => {
     const source = screen();
-    const scrollClose = source.indexOf("</ScrollView>");
-    const dock = source.indexOf("<ButtonDock");
+    const scrollClose = source.indexOf("</SearchScroll>");
+    const dock = source.indexOf("<SearchDock");
     const send = source.indexOf('testID="send-bid-open"');
 
     expect(scrollClose).toBeGreaterThan(-1);
@@ -48,7 +50,7 @@ describe("foreign jersey detail screen chrome (KIT-290)", () => {
 
   it("docks the own bid row, not Send bud, and opens the thread of that Bud (KIT-291)", () => {
     const source = screen();
-    const scrollClose = source.indexOf("</ScrollView>");
+    const scrollClose = source.indexOf("</SearchScroll>");
     const row = source.indexOf("<OwnBidRow");
 
     expect(row).toBeGreaterThan(scrollClose);
@@ -70,56 +72,52 @@ describe("foreign jersey detail screen chrome (KIT-290)", () => {
     expect(source).toContain("config={{ ...toastConfig, ...bidSentToastConfig }}");
   });
 
-  it("puts the owner block last in the column, after the fact rows", () => {
+  it("puts the owner row last in the column, after the facts", () => {
     const source = screen();
+    const facts = source.indexOf("<ForeignJerseyFacts");
 
-    expect(source.indexOf("JerseyFactRow")).toBeGreaterThan(-1);
-    expect(
-      source.indexOf("ForeignJerseyOwnerRow", source.indexOf("<JerseyFactRow")),
-    ).toBeGreaterThan(source.indexOf("<JerseyFactRow"));
+    expect(facts).toBeGreaterThan(-1);
+    expect(source.indexOf("<ForeignJerseyOwnerRow")).toBeGreaterThan(facts);
   });
 
   it("reads no other Collector's bid amount", () => {
     expect(screen()).not.toContain("latestBidAmountDkk");
   });
 
-  it("gives Favorit to the pager through the optional favorite prop", () => {
+  it("gives Favorit to the photos through the favorite prop", () => {
     expect(screen()).toContain("favorite={");
   });
 });
 
 describe("own bid row and sent-bid Toast chrome (KIT-291)", () => {
-  it("builds the own bid row from lock tokens: fill.secondary, radius.md, 54 high, chevron", () => {
-    const source = read("src/search/own-bid-row.tsx");
+  it.each(["light", "dark"] as const)("is a quiet block as high as a Button (%s)", (scheme) => {
+    const theme = buildTheme({ scheme, reduceMotion: false });
+    const { row } = ownBidRowStyle(theme);
 
-    expect(source).toContain("theme.fillSecondary");
-    expect(source).toContain("radius.md");
-    expect(source).toContain("ROW_HEIGHT = 54");
-    expect(source).toContain("chevron-forward");
-    expect(source).toContain("typography.mono");
+    expect(row.backgroundColor).toBe(theme.color.fillSecondary);
+    expect(row.minHeight).toBe(theme.size.button);
+    expect(row.borderRadius).toBe(theme.radius.lg);
+    expect(read("src/search/own-bid-row.tsx")).toContain("chevron-forward");
   });
 
-  it("builds the sent-bid Toast from the Toast tokens, without the danger border, icon or action", () => {
+  it("shows the sent-bid message in the shared neutral Toast", () => {
     const source = read("src/search/bid-sent-toast.tsx");
 
-    expect(source).toContain("theme.fillSecondary");
-    expect(source).toContain("radius.md");
-    expect(source).toContain("typography.body");
-    expect(source).toContain("theme.contentPrimary");
-    expect(source).not.toContain("theme.danger");
-    expect(source).not.toContain("Ionicons");
+    expect(source).toContain("<ToastBody message=");
+    expect(source).not.toContain('variant="error"');
     expect(source).not.toContain("Prøv igen");
   });
 });
 
-describe("photo pager favorite slot (KIT-290)", () => {
-  it("renders a Favorit round button only when a favorite prop is given", () => {
-    const source = read("src/jersey-detail/jersey-photos.tsx");
+describe("foreign jersey photos favorite (KIT-290)", () => {
+  it("has a Favorit round button between Back and More", () => {
+    const source = read("src/search/foreign-jersey-photos.tsx");
+    const favorite = source.indexOf('testID="jersey-detail-favorite"');
 
-    expect(source).toContain("favorite?:");
     expect(source).toContain("Fjern favorit");
     expect(source).toContain("Gem favorit");
-    expect(source).toMatch(/favorite\s*\?/);
+    expect(favorite).toBeGreaterThan(source.indexOf('testID="jersey-detail-back"'));
+    expect(favorite).toBeLessThan(source.indexOf('testID="jersey-detail-more"'));
   });
 
   it("leaves the own detail with Back and More only", () => {

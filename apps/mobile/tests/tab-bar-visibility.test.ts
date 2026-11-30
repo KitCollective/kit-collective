@@ -21,6 +21,12 @@ describe("tabBarHidden", () => {
     expect(tabBarHidden(segments)).toBe(true);
   });
 
+  it("hides it on a view pushed on a root route, like Se alle on Søg", () => {
+    expect(tabBarHidden(["(tabs)", "search"], { shelf: "open-for-bid" })).toBe(true);
+    expect(tabBarHidden(["(tabs)", "search"], {})).toBe(false);
+    expect(tabBarHidden(["(tabs)", "inbox"], { shelf: "open-for-bid" })).toBe(false);
+  });
+
   it("says nothing about screens outside the tabs", () => {
     expect(tabBarHidden(["(capture)", "overview", "x"])).toBe(false);
     expect(tabBarHidden([])).toBe(false);
@@ -28,6 +34,6 @@ describe("tabBarHidden", () => {
 
   it("is what the tab layout gives the native bar", () => {
     const layout = readFileSync(join(__dirname, "../app/(tabs)/_layout.tsx"), "utf8");
-    expect(layout).toContain("hidden={tabBarHidden(segments)}");
+    expect(layout).toContain("hidden={tabBarHidden(segments, params)}");
   });
 });

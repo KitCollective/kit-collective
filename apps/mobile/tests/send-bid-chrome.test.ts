@@ -6,6 +6,7 @@ import { sendBidDockBottomPadding } from "../src/search/send-bid-layout";
 import { space } from "../src/theme/tokens";
 
 const screenPath = join(__dirname, "../app/(tabs)/search/send-bid/[jerseyId].tsx");
+const dockPath = join(__dirname, "../src/search/search-dock.tsx");
 
 function readScreen(): string {
   return readFileSync(screenPath, "utf8");
@@ -34,11 +35,11 @@ describe("send bid dock layout (KIT-270)", () => {
 });
 
 describe("send bid screen chrome (KIT-270)", () => {
-  it("lifts the dock above the number pad with KeyboardAvoidingView", () => {
-    const source = readScreen();
-
-    expect(source).toContain("KeyboardAvoidingView");
-    expect(source).toMatch(/behavior=\{Platform\.OS === "ios" \? "padding" : undefined\}/);
+  it("lifts the dock above the number pad", () => {
+    expect(readScreen()).toContain("<DockedBody");
+    expect(readFileSync(dockPath, "utf8")).toMatch(
+      /behavior=\{Platform\.OS === "ios" \? "padding" : undefined\}/,
+    );
   });
 
   it("shows no large photo, so Dit bud clears the tab bar on open", () => {
@@ -49,54 +50,35 @@ describe("send bid screen chrome (KIT-270)", () => {
 
   it("keeps the submit Button outside the scroll body", () => {
     const source = readScreen();
-    const scrollClose = source.indexOf("</ScrollView>");
+    const scrollClose = source.indexOf("</SearchScroll>");
     const submit = source.indexOf('testID="bid-submit"');
 
     expect(scrollClose).toBeGreaterThan(-1);
     expect(submit).toBeGreaterThan(scrollClose);
   });
 
-  it("opens the number pad from the start and lets a tap outside the field keep working", () => {
+  it("opens the number pad from the start with the shared amount field", () => {
     const source = readScreen();
 
-    expect(source).toMatch(/amountInputRef\.current\?\.focus\(\)/);
-    expect(source).toMatch(/keyboardShouldPersistTaps="handled"/);
-    expect(source).toMatch(/keyboardDismissMode="on-drag"/);
+    expect(source).toContain("<AmountField");
+    expect(source).toMatch(/\bautoFocus\b/);
   });
 
-  it("focuses the field from JS, not native autoFocus, so the Færdig accessory is attached first", () => {
-    // RN Fabric: native autoFocus makes the field first responder in its own didMoveToWindow,
-    // before the sibling InputAccessoryView attaches, and the accessory never reloads the
-    // input views, so the iOS number pad opens without Færdig (hosted Device flow, 9ee252ab).
+  it("gives the number pad a Færdig control that dismisses it, while it is open", () => {
     const source = readScreen();
 
-    expect(source).not.toMatch(/\bautoFocus\b/);
-    expect(source).toMatch(/requestAnimationFrame\(\(\) => amountInputRef\.current\?\.focus\(\)\)/);
+    // The shared field takes no input accessory, so the control sits in the header.
+    expect(source).toMatch(/keyboardVisible\s*\? \{[\s\S]*?testID: "bid-keyboard-done"/);
+    expect(source).toContain('label: "Færdig"');
+    expect(source).toContain("onPress: Keyboard.dismiss");
+    expect(source).toContain("<SearchScroll dismissKeyboardOnDrag>");
   });
 
-  it("links the field and the accessory by the same id", () => {
+  it("shows a failed send above the button and keeps the amount", () => {
     const source = readScreen();
 
-    expect(source).toMatch(/inputAccessoryViewID=\{[^}]*KEYBOARD_ACCESSORY_ID/);
-    expect(source).toMatch(/nativeID=\{KEYBOARD_ACCESSORY_ID\}/);
-  });
-
-  it("gives the number pad a Færdig control that dismisses it", () => {
-    const source = readScreen();
-
-    expect(source).toMatch(/inputAccessoryViewID=/);
-    expect(source).toContain("InputAccessoryView");
-    expect(source).toContain('testID="bid-keyboard-done"');
-    expect(source).toContain("Færdig");
-    expect(source).toMatch(/onPress=\{Keyboard\.dismiss\}/);
-  });
-
-  it("shows a failed send as a danger Banner under the header and keeps the amount", () => {
-    const source = readScreen();
-
-    expect(source).toContain("<Banner");
-    expect(source).toContain('tone="danger"');
-    expect(source.indexOf("<Banner")).toBeLessThan(source.indexOf("<ScrollView"));
+    expect(source).toContain("sendBidNotice(");
+    expect(source.indexOf("<SendBidNotice")).toBeLessThan(source.indexOf('testID="bid-submit"'));
     expect(source).not.toMatch(/setAmount\(""\)/);
   });
 
@@ -125,11 +107,11 @@ describe("send bid screen chrome (KIT-270)", () => {
     expect(source.indexOf("rememberBidSent(")).toBeLessThan(source.indexOf("router.back();"));
   });
 
-  it("summarises the jersey as club and season, type · size · condition, player · owner", () => {
+  it("summarises the jersey in a small row", () => {
     const source = readScreen();
 
     expect(source).toContain("buildSendBidSummary");
-    expect(source).not.toMatch(/aspectRatio:\s*4\s*\/\s*5/);
+    expect(source).toContain("<SendBidSummaryRow");
   });
 
   it("does not show the last bid or any other collector's amount", () => {
@@ -146,8 +128,8 @@ describe("send bid screen chrome (KIT-270)", () => {
     expect(source).toMatch(/if \(peerJersey && landsOnJerseyDetail\) \{\s+rememberBidSent/);
   });
 
-  it("keeps Back at the left edge, not centred over the title", () => {
-    expect(readScreen()).toMatch(/header: \{\s+alignItems: "flex-start"/);
+  it("uses the shared drill header for Back and the title", () => {
+    expect(readScreen()).toMatch(/<DrillHeader\s+title="Send bud"/);
   });
 
   it("keeps the documented test ids", () => {

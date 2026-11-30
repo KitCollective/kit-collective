@@ -122,7 +122,7 @@ name: search-bid
     timeout: 5000
 # Step 6: a whole-kroner amount, and the button carrying it.
 - takeScreenshot: kc__search-bid__06-send-bid-amount
-# The number pad has no return key; the keyboard accessory's Færdig dismisses it.
+# The number pad has no return key; Færdig in the header dismisses it.
 - tapOn:
     id: bid-keyboard-done
 - waitForAnimationToEnd:

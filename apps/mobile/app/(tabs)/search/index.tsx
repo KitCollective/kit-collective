@@ -1,38 +1,36 @@
-import { Ionicons } from "@expo/vector-icons";
-import type { CollectionDiscoverHome, CollectionDiscoverTypeahead } from "@kit/api-contract";
+import type {
+  CollectionDiscoverHome,
+  CollectionDiscoverTypeahead,
+  CollectionJersey,
+} from "@kit/api-contract";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { useCallback, useEffect, useState } from "react";
-import {
-  ActivityIndicator,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  useWindowDimensions,
-  View,
-} from "react-native";
+import { Fragment, useEffect, useState } from "react";
 import { fetchDiscoverHome, fetchDiscoverTypeahead } from "@/api/bidding";
-import { resolvePeerAvatarUrl } from "@/api/peer-profile";
+import { fetchCollectionJerseys } from "@/api/collection";
 import { useAuth } from "@/auth/AuthProvider";
-import { Avatar } from "@/components/avatar";
-import { Chip } from "@/components/chip";
-import { JerseyTile } from "@/components/jersey-tile";
-import { ScreenHeader } from "@/components/screen-header";
-import { SearchFieldDiscover } from "@/components/search-field-discover";
 import { tabBarContentInset } from "@/components/tab-bar-metrics";
-import { Button, EmptyState } from "@/components/ui";
 import { registerPlaceHome, useIsPlaceHomeLive } from "@/navigation/place-homes";
 import { readPlaceOverview, writePlaceOverview } from "@/navigation/place-overview-cache";
 import { PlacePagerScreen } from "@/navigation/place-pager-screen";
 import { usePlaceOverview } from "@/navigation/use-place-overview";
+import { JerseyGrid } from "@/search/jersey-grid";
 import { OpenForBidScreen } from "@/search/open-for-bid-screen";
-import { searchTilePhotoSource } from "@/search/search-tile-photo";
-import { buildSearchHome, buildSearchTypeahead } from "@/search/search-view-model";
+import { SEARCH_COPY } from "@/search/search-copy";
+import { SearchField } from "@/search/search-field";
+import { SearchRows, SearchScroll, SearchSection } from "@/search/search-section";
+import { SearchFailureBanner, SearchLoading, SearchNotice } from "@/search/search-states";
+import {
+  buildSearchHome,
+  buildSearchTypeahead,
+  type SearchFailure,
+  searchBodyState,
+  searchFailure,
+} from "@/search/search-view-model";
+import { TeamRow } from "@/search/team-row";
 import { TypeaheadHitRow } from "@/search/typeahead-hit-row";
-import { useTypography } from "@/theme/brand-fonts";
 import { space } from "@/theme/tokens";
 import { useStableSafeAreaInsets } from "@/theme/use-stable-safe-area-insets";
-import { useTheme } from "@/theme/use-theme";
+import { Inset, Screen, ScreenHeader } from "@/ui";
 
 export default function SearchScreen() {
   const { shelf } = useLocalSearchParams<{ shelf?: string }>();
@@ -40,7 +38,8 @@ export default function SearchScreen() {
 
   // Se alle on the Åbne for bud shelf: a pushed entry of this route, so back returns to the home.
   if (shelf === "open-for-bid") {
-    return <OpenForBidScreen contentPaddingBottom={tabBarContentInset(insets.bottom)} />;
+    // No Tab bar below the root: only the home indicator to clear.
+    return <OpenForBidScreen bottomInset={Math.max(insets.bottom, space.insetMd)} />;
   }
   return <PlacePagerScreen place="search" />;
 }
@@ -48,352 +47,219 @@ export default function SearchScreen() {
 function SearchHome() {
   const router = useRouter();
   const { accessToken } = useAuth();
-  const { width } = useWindowDimensions();
-  const theme = useTheme();
-  const typography = useTypography();
   const insets = useStableSafeAreaInsets();
   const tabBarPadding = tabBarContentInset(insets.bottom);
   const cachedSearch = usePlaceOverview("search");
   const isLive = useIsPlaceHomeLive("search");
+  const [home, setHome] = useState<CollectionDiscoverHome | null>(cachedSearch?.home ?? null);
+  const [ownJerseys, setOwnJerseys] = useState<CollectionJersey[]>(
+    () => readPlaceOverview("collection")?.allJerseys ?? [],
+  );
+  const [typeahead, setTypeahead] = useState<CollectionDiscoverTypeahead | null>(null);
   const [loading, setLoading] = useState(cachedSearch == null);
-  const [home, setHome] = useState<CollectionDiscoverHome>(cachedSearch?.home ?? {});
-  const [typeahead, setTypeahead] = useState<CollectionDiscoverTypeahead>({});
+  const [failure, setFailure] = useState<SearchFailure | null>(null);
+  const [attempt, setAttempt] = useState(0);
   const [query, setQuery] = useState("");
   const [fieldFocused, setFieldFocused] = useState(false);
+  const searching = query.trim().length > 0;
 
   useEffect(() => {
-    if (!cachedSearch || query.trim()) {
-      return;
+    if (cachedSearch && !query.trim()) {
+      setHome(cachedSearch.home);
+      setLoading(false);
     }
-    setHome(cachedSearch.home);
-    setLoading(false);
   }, [cachedSearch, query]);
 
-  const loadMagazine = useCallback(async () => {
-    if (!accessToken) {
-      return;
-    }
-
-    if (query.trim()) {
-      setTypeahead(await fetchDiscoverTypeahead(accessToken, query));
-      return;
-    }
-
-    const response = await fetchDiscoverHome(accessToken);
-    setHome(response);
-    setTypeahead({});
-    writePlaceOverview("search", { home: response });
-  }, [accessToken, query]);
-
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `attempt` asks for another go.
   useEffect(() => {
+    if (!accessToken || !isLive) {
+      return;
+    }
     let active = true;
+    const wanted = query.trim();
+    setFailure(null);
 
-    async function run() {
-      if (!accessToken || !isLive) {
-        return;
-      }
-
-      if (readPlaceOverview("search") == null || query.trim()) {
+    const timer = setTimeout(async () => {
+      if (wanted || readPlaceOverview("search") == null) {
         setLoading(true);
       }
       try {
-        await loadMagazine();
+        if (wanted) {
+          const hits = await fetchDiscoverTypeahead(accessToken, query);
+          if (active) {
+            setTypeahead(hits);
+          }
+          return;
+        }
+        const response = await fetchDiscoverHome(accessToken);
+        if (active) {
+          setHome(response);
+          setTypeahead(null);
+          writePlaceOverview("search", { home: response });
+        }
+      } catch (error) {
+        if (active) {
+          setTypeahead(null);
+          setFailure(searchFailure(error));
+        }
       } finally {
         if (active) {
           setLoading(false);
         }
       }
-    }
-
-    const timer = setTimeout(() => {
-      void run();
     }, 250);
 
     return () => {
       active = false;
       clearTimeout(timer);
     };
-  }, [accessToken, isLive, loadMagazine, query]);
+  }, [accessToken, isLive, query, attempt]);
 
-  const columnGap = space.gapMd;
-  const horizontalPadding = space.insetMd * 2;
-  const tileWidth = (width - horizontalPadding - columnGap) / 2;
+  // My teams are the sides of my own jerseys. Søg still works if they cannot be fetched.
+  useEffect(() => {
+    if (!accessToken || !isLive) {
+      return;
+    }
+    let active = true;
+    fetchCollectionJerseys(accessToken)
+      .then((response) => active && setOwnJerseys(response.jerseys))
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [accessToken, isLive]);
 
-  const { shelves } = buildSearchHome(home);
-  const searching = query.trim().length > 0;
-  const { hits, tiles, jerseyCount } = buildSearchTypeahead(typeahead);
-  const typeaheadEmpty = hits.length === 0 && tiles.length === 0;
-  // The lock: in focus (and while there is a query) the field takes the top and the title goes away.
-  const titleHidden = fieldFocused || searching;
+  const { shelves } = buildSearchHome(home ?? {}, ownJerseys);
+  const teams = shelves.find((shelf) => shelf.kind === "teams");
+  const { hits, tiles, jerseyCount } = buildSearchTypeahead(typeahead ?? {});
+  const state = searchBodyState({
+    loading,
+    failure,
+    empty: searching ? hits.length === 0 && tiles.length === 0 : shelves.length === 0,
+  });
+  const open = (href: string) => router.push(href);
+  const headers = accessToken ? { Authorization: `Bearer ${accessToken}` } : undefined;
+  const retry = () => setAttempt((previous) => previous + 1);
+  const teamShelf = teams ? (
+    <SearchSection title={teams.title} testID="magazine-shelf-teams">
+      <TeamRow teams={teams.teams} headers={headers} onOpen={open} />
+    </SearchSection>
+  ) : null;
 
   return (
-    <View style={[styles.container, { backgroundColor: theme.canvas }]}>
-      {titleHidden ? (
-        <View style={{ height: insets.top + space.insetSm }} />
-      ) : (
-        <ScreenHeader title="Søg" />
-      )}
-      <View style={styles.searchWrapper}>
-        <SearchFieldDiscover
+    <Screen testID="search-home">
+      {/* In focus, and while there is a query, the field takes the top and the title goes away. */}
+      {fieldFocused || searching ? null : <ScreenHeader title={SEARCH_COPY.title} />}
+      <Inset x="lg" y="sm">
+        <SearchField
           value={query}
           onChangeText={setQuery}
-          placeholder="Klub, spiller eller samler"
-          accessibilityLabel="Søg"
-          testID="search-input"
           onClear={() => setQuery("")}
           onFocus={() => setFieldFocused(true)}
           onBlur={() => setFieldFocused(false)}
         />
-      </View>
-      {loading ? (
-        <View style={styles.centered}>
-          <ActivityIndicator color={theme.fillPrimary} />
-        </View>
+      </Inset>
+      {failure && state === "content" ? (
+        <SearchFailureBanner failure={failure} onRetry={retry} />
+      ) : null}
+      {state === "loading" ? (
+        <SearchLoading />
+      ) : state === "offline" || state === "error" ? (
+        <SearchFailureBanner failure={state} onRetry={retry} />
       ) : searching ? (
-        typeaheadEmpty ? (
-          <View testID="typeahead-empty" style={styles.centered}>
-            <EmptyState
-              title="Ingen resultater"
-              body="Prøv et andet klub-, landsholds-, kit-, spiller- eller samlernavn."
-            />
-          </View>
+        state === "empty" ? (
+          <SearchScroll testID="typeahead-empty" bottomInset={tabBarPadding}>
+            <SearchNotice title={SEARCH_COPY.noResultsTitle} body={SEARCH_COPY.noResultsBody} />
+            {teamShelf}
+          </SearchScroll>
         ) : (
-          <ScrollView
-            testID="search-typeahead"
-            keyboardShouldPersistTaps="handled"
-            contentContainerStyle={[styles.magazineContent, { paddingBottom: tabBarPadding }]}
-          >
+          <SearchScroll testID="search-typeahead" bottomInset={tabBarPadding}>
             {hits.length > 0 ? (
-              <View testID="typeahead-list">
+              <SearchRows testID="typeahead-list">
                 {hits.map((hit) => (
                   <TypeaheadHitRow
                     key={hit.key}
-                    hit={hit}
+                    testID={`typeahead-hit-${hit.key}`}
+                    name={hit.name}
+                    caption={hit.caption}
+                    accessibilityLabel={hit.accessibilityLabel}
+                    leading={hit.leading}
                     accessToken={accessToken}
                     onPress={() => router.push(hit.href)}
                   />
                 ))}
-              </View>
+              </SearchRows>
             ) : null}
             {tiles.length > 0 ? (
-              <View testID="typeahead-jerseys" style={styles.shelf}>
-                <View style={styles.sectionHeading}>
-                  <Text style={[typography.section, { color: theme.contentPrimary }]}>Trøjer</Text>
-                  <Text
-                    testID="typeahead-jerseys-count"
-                    style={[typography.monoSm, { color: theme.contentMuted }]}
-                  >
-                    {jerseyCount}
-                  </Text>
-                </View>
-                <View style={styles.grid}>
-                  {tiles.map((tile) => (
-                    <View key={tile.id} style={{ width: tileWidth }}>
-                      <JerseyTile
-                        photoSource={searchTilePhotoSource(tile.photo, accessToken)}
-                        clubLabel={tile.clubLabel}
-                        seasonLabel={tile.seasonLabel}
-                        typeLabel={tile.typeLabel}
-                        caption={tile.caption}
-                        onPress={() => router.push(tile.href)}
-                        testID={`jersey-tile-${tile.id}`}
-                      />
-                    </View>
-                  ))}
-                </View>
-              </View>
+              <SearchSection
+                title={SEARCH_COPY.jerseys}
+                count={jerseyCount}
+                countTestID="typeahead-jerseys-count"
+                testID="typeahead-jerseys"
+              >
+                <JerseyGrid tiles={tiles} accessToken={accessToken} onOpen={open} />
+              </SearchSection>
             ) : null}
-          </ScrollView>
+          </SearchScroll>
         )
-      ) : shelves.length === 0 ? (
-        <EmptyState
-          title="Ingen trøjer at browse"
-          body="Når andre samlere gemmer synlige trøjer, vises de her."
-        />
+      ) : state === "empty" ? (
+        <SearchNotice title={SEARCH_COPY.emptyTitle} body={SEARCH_COPY.emptyBody} />
       ) : (
-        <ScrollView
-          contentContainerStyle={[styles.magazineContent, { paddingBottom: tabBarPadding }]}
-        >
+        <SearchScroll bottomInset={tabBarPadding}>
           {shelves.map((shelf) => {
             switch (shelf.kind) {
+              case "teams":
+                return <Fragment key={shelf.kind}>{teamShelf}</Fragment>;
               case "open-for-bid":
                 return (
-                  <View key={shelf.kind} testID="magazine-shelf-open-for-bid" style={styles.shelf}>
-                    <View style={styles.shelfHeading}>
-                      <Text style={[typography.section, { color: theme.contentPrimary }]}>
-                        Åbne for bud
-                      </Text>
-                      <Button
-                        label="Se alle"
-                        variant="tertiary"
-                        onPress={() => router.push(shelf.seeAllHref)}
-                      />
-                    </View>
-                    <ScrollView
-                      horizontal
-                      showsHorizontalScrollIndicator={false}
-                      contentContainerStyle={styles.rail}
-                    >
-                      {shelf.tiles.map((tile) => (
-                        <View key={tile.id} style={styles.shelfTile}>
-                          <JerseyTile
-                            photoSource={searchTilePhotoSource(tile.photo, accessToken)}
-                            clubLabel={tile.clubLabel}
-                            seasonLabel={tile.seasonLabel}
-                            typeLabel={tile.typeLabel}
-                            caption={tile.caption}
-                            onPress={() => router.push(tile.href)}
-                            testID={`jersey-tile-${tile.id}`}
-                          />
-                        </View>
-                      ))}
-                    </ScrollView>
-                  </View>
-                );
-              case "sides":
-                return (
-                  <View key={shelf.kind} testID="magazine-shelf-sides" style={styles.shelf}>
-                    <Text style={[typography.section, { color: theme.contentPrimary }]}>
-                      Klubber og landshold
-                    </Text>
-                    <ScrollView
-                      horizontal
-                      showsHorizontalScrollIndicator={false}
-                      contentContainerStyle={styles.chipRail}
-                    >
-                      {shelf.chips.map((chip) => (
-                        <Chip
-                          key={chip.key}
-                          label={chip.label}
-                          onPress={() => router.push(chip.href)}
-                        />
-                      ))}
-                    </ScrollView>
-                  </View>
+                  <SearchSection
+                    key={shelf.kind}
+                    title={SEARCH_COPY.openForBid}
+                    testID="magazine-shelf-open-for-bid"
+                    action={{
+                      label: SEARCH_COPY.seeAll,
+                      testID: "search-see-all",
+                      onPress: () => router.push(shelf.seeAllHref),
+                    }}
+                  >
+                    <JerseyGrid tiles={shelf.tiles} accessToken={accessToken} onOpen={open} />
+                  </SearchSection>
                 );
               case "collectors":
                 return (
-                  <View key={shelf.kind} testID="magazine-shelf-collectors" style={styles.shelf}>
-                    <Text style={[typography.section, { color: theme.contentPrimary }]}>
-                      Samlere
-                    </Text>
-                    {shelf.rows.map((row) => {
-                      const avatarUri = resolvePeerAvatarUrl(row.avatarUrl);
-                      return (
-                        <Pressable
+                  <SearchSection
+                    key={shelf.kind}
+                    title={SEARCH_COPY.collectors}
+                    testID="magazine-shelf-collectors"
+                  >
+                    <SearchRows>
+                      {shelf.rows.map((row) => (
+                        <TypeaheadHitRow
                           key={row.handle}
-                          accessibilityRole="button"
+                          testID={`search-collector-${row.handle}`}
+                          name={row.handle}
+                          caption={row.caption}
                           accessibilityLabel={`${row.handle}, ${row.caption}`}
+                          leading={{
+                            kind: "avatar",
+                            handle: row.handle,
+                            avatarUrl: row.avatarUrl,
+                          }}
+                          accessToken={accessToken}
                           onPress={() => router.push(row.href)}
-                          style={({ pressed }) => [styles.collectorRow, pressed && styles.pressed]}
-                        >
-                          <Avatar
-                            handle={row.handle}
-                            uri={avatarUri}
-                            uriHeaders={
-                              accessToken && avatarUri
-                                ? { Authorization: `Bearer ${accessToken}` }
-                                : undefined
-                            }
-                            size="sm"
-                          />
-                          <View style={styles.collectorText}>
-                            <Text
-                              style={[typography.headingSm, { color: theme.contentPrimary }]}
-                              numberOfLines={1}
-                            >
-                              {row.handle}
-                            </Text>
-                            <Text
-                              style={[typography.caption, { color: theme.contentSecondary }]}
-                              numberOfLines={1}
-                            >
-                              {row.caption}
-                            </Text>
-                          </View>
-                          <Ionicons
-                            name="chevron-forward"
-                            size={18}
-                            color={theme.contentMuted}
-                            accessibilityElementsHidden
-                          />
-                        </Pressable>
-                      );
-                    })}
-                  </View>
+                        />
+                      ))}
+                    </SearchRows>
+                  </SearchSection>
                 );
               default:
                 return null;
             }
           })}
-        </ScrollView>
+        </SearchScroll>
       )}
-    </View>
+    </Screen>
   );
 }
 
 registerPlaceHome("search", SearchHome);
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
-  searchWrapper: {
-    paddingHorizontal: space.insetMd,
-    marginBottom: space.insetMd,
-  },
-  centered: {
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  magazineContent: {
-    paddingHorizontal: space.insetMd,
-    gap: space.gapLg,
-  },
-  shelf: {
-    gap: space.gapMd,
-  },
-  rail: {
-    gap: space.gapMd,
-    paddingRight: space.insetMd,
-  },
-  sectionHeading: {
-    flexDirection: "row",
-    alignItems: "baseline",
-    gap: space.gapSm,
-  },
-  shelfHeading: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-  },
-  shelfTile: {
-    width: 148,
-  },
-  chipRail: {
-    gap: space.gapSm,
-    paddingRight: space.insetMd,
-  },
-  collectorRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: space.gapMd,
-    minHeight: 56,
-  },
-  collectorText: {
-    flex: 1,
-  },
-  pressed: {
-    opacity: 0.9,
-  },
-  gridContent: {
-    paddingHorizontal: space.insetMd,
-    gap: space.gapMd,
-  },
-  grid: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: space.gapMd,
-  },
-});

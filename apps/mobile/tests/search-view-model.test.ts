@@ -2,6 +2,7 @@ import type {
   CollectionDiscoverHome,
   CollectionDiscoverJersey,
   CollectionDiscoverTypeahead,
+  CollectionJersey,
 } from "@kit/api-contract";
 import { describe, expect, it } from "vitest";
 import {
@@ -10,7 +11,8 @@ import {
   kitDrillHref,
   playerDrillHref,
   type SearchShelf,
-  searchJerseyTileCaption,
+  searchBodyState,
+  searchFailure,
 } from "../src/search/search-view-model";
 
 const CLUB_ID = "11111111-1111-4111-8111-111111111111";
@@ -57,81 +59,110 @@ function shelfOf<K extends SearchShelf["kind"]>(shelves: SearchShelf[], kind: K)
   return shelf as Extract<SearchShelf, { kind: K }>;
 }
 
+function ownJersey(overrides: Partial<CollectionJersey> = {}) {
+  // SAFETY: the view-model reads only the side of an own jersey and its mark.
+  return {
+    clubId: CLUB_ID,
+    nationalTeamId: null,
+    clubLabel: "FC København",
+    nationalTeamLabel: null,
+    ...overrides,
+  } as CollectionJersey;
+}
+
+const ownDanmark = {
+  clubId: null,
+  nationalTeamId: TEAM_ID,
+  clubLabel: null,
+  nationalTeamLabel: "Danmark",
+};
+
 describe("buildSearchHome", () => {
-  it("builds exactly three shelves in order and ignores moreJerseys", () => {
-    const { shelves } = buildSearchHome(fullHome());
+  it("shows my teams, then Åbne for bud, then Samlere", () => {
+    const { shelves } = buildSearchHome(fullHome(), [ownJersey()]);
 
-    expect(kinds(shelves)).toEqual(["open-for-bid", "sides", "collectors"]);
+    expect(kinds(shelves)).toEqual(["teams", "open-for-bid", "collectors"]);
+    expect(shelfOf(shelves, "teams").title).toBe("Dine hold");
   });
 
-  it("merges clubs and national teams by copy count, most collected first", () => {
-    const { shelves } = buildSearchHome(fullHome());
-    const sides = shelfOf(shelves, "sides");
+  it("lists each of my sides once, the one I own most of first, ties in Danish order", () => {
+    const { shelves } = buildSearchHome(fullHome(), [
+      ownJersey({ clubId: OTHER_CLUB_ID, clubLabel: "Åbyhøj IF" }),
+      ownJersey(),
+      ownJersey(ownDanmark),
+      ownJersey(ownDanmark),
+    ]);
 
-    expect(sides.chips.map((chip) => chip.label)).toEqual(["Danmark", "FC København"]);
+    expect(shelfOf(shelves, "teams").teams.map((team) => team.label)).toEqual([
+      "Danmark",
+      "FC København",
+      "Åbyhøj IF",
+    ]);
   });
 
-  it("breaks count ties on label in Danish order", () => {
-    const { shelves } = buildSearchHome({
-      clubs: [
-        { clubId: CLUB_ID, clubLabel: "Brøndby IF", jerseyCount: 2 },
-        { clubId: OTHER_CLUB_ID, clubLabel: "Esbjerg fB", jerseyCount: 2 },
-      ],
-      nationalTeams: [{ nationalTeamId: TEAM_ID, nationalTeamLabel: "Åland", jerseyCount: 2 }],
-    });
-    const sides = shelfOf(shelves, "sides");
+  it("shows a team's mark when the API served one, and none otherwise", () => {
+    const markUrl = `/v1/collection/marks/club/${CLUB_ID}`;
+    const { shelves } = buildSearchHome(fullHome(), [
+      ownJersey({ markUrl }),
+      ownJersey(ownDanmark),
+    ]);
+    const teams = shelfOf(shelves, "teams").teams;
 
-    // 'da' collation puts Å after Z.
-    expect(sides.chips.map((chip) => chip.label)).toEqual(["Brøndby IF", "Esbjerg fB", "Åland"]);
+    expect(teams.find((team) => team.label === "FC København")?.crestPath).toBe(markUrl);
+    expect(teams.find((team) => team.label === "Danmark")?.crestPath).toBeNull();
   });
 
   it("opens a club or a national team on the Søg catalog drill", () => {
-    const { shelves } = buildSearchHome(fullHome());
-    const sides = shelfOf(shelves, "sides");
+    const { shelves } = buildSearchHome(fullHome(), [ownJersey(), ownJersey(ownDanmark)]);
+    const teams = shelfOf(shelves, "teams").teams;
 
-    expect(sides.chips.find((chip) => chip.label === "FC København")?.href).toBe(
+    expect(teams.find((team) => team.label === "FC København")?.href).toBe(
       `/(tabs)/search/club/${CLUB_ID}?label=${encodeURIComponent("FC København")}`,
     );
-    expect(sides.chips.find((chip) => chip.label === "Danmark")?.href).toBe(
-      `/(tabs)/search/national-team/${TEAM_ID}?label=${encodeURIComponent("Danmark")}`,
+    expect(teams.find((team) => team.label === "Danmark")?.href).toBe(
+      `/(tabs)/search/national-team/${TEAM_ID}?label=Danmark`,
     );
   });
 
-  it("gives an open-for-bid tile the size, season and type, and no badge", () => {
-    const { shelves } = buildSearchHome(fullHome());
+  it("shows the most collected sides when I have no jersey of my own", () => {
+    const { shelves } = buildSearchHome(fullHome(), []);
+    const shelf = shelfOf(shelves, "teams");
+
+    expect(shelf.title).toBe("Klubber og landshold");
+    expect(shelf.teams.map((team) => team.label)).toEqual(["Danmark", "FC København"]);
+    expect(shelf.teams[0]?.crestPath).toBe(`/v1/collection/marks/national_team/${TEAM_ID}`);
+    expect(shelf.teams[1]?.crestPath).toBe(`/v1/collection/marks/club/${CLUB_ID}`);
+  });
+
+  it("gives a tile the club, crest, season and kit type, and neither size nor badge", () => {
+    const { shelves } = buildSearchHome(fullHome(), []);
+    const tile = shelfOf(shelves, "open-for-bid").tiles[0];
+
+    expect(tile).toEqual({
+      id: JERSEY_ID,
+      href: `/(tabs)/search/${JERSEY_ID}`,
+      club: "FC København",
+      season: "2023/24",
+      detail: "Hjemme",
+      crestPath: `/v1/collection/marks/club/${CLUB_ID}`,
+      photo: fullHome().openForBid?.[0]?.photos[0],
+    });
+  });
+
+  it("previews four jerseys open for bid and points Se alle at the whole list", () => {
+    const openForBid = ["1", "2", "3", "4", "5"].map((id) => discoverJersey({ id }));
+    const { shelves } = buildSearchHome({ openForBid }, []);
     const shelf = shelfOf(shelves, "open-for-bid");
-    const tile = shelf.tiles[0];
 
-    expect(tile?.caption).toEqual({
-      lead: "FC København",
-      leadRole: "club",
-      trailing: "M",
-      secondary: "2023/24 · Hjemme",
-    });
-    expect(tile).not.toHaveProperty("badge");
-    expect(tile?.href).toBe(`/(tabs)/search/${JERSEY_ID}`);
-    expect(tile?.clubLabel).toBe("FC København");
-    expect(tile?.seasonLabel).toBe("2023/24");
-  });
-
-  it("exposes the caption builder for reuse", () => {
-    expect(searchJerseyTileCaption(discoverJersey({ size: "xl", type: "away" }))).toMatchObject({
-      leadRole: "club",
-      trailing: "XL",
-    });
-  });
-
-  it("points Se alle at the open-for-bid list on the Søg route", () => {
-    const { shelves } = buildSearchHome(fullHome());
-
-    expect(shelfOf(shelves, "open-for-bid").seeAllHref).toEqual({
+    expect(shelf.tiles.map((tile) => tile.id)).toEqual(["1", "2", "3", "4"]);
+    expect(shelf.seeAllHref).toEqual({
       pathname: "/(tabs)/search",
       params: { shelf: "open-for-bid" },
     });
   });
 
   it("reads a collector row as handle, counts and Peer Profil", () => {
-    const { shelves } = buildSearchHome(fullHome());
+    const { shelves } = buildSearchHome(fullHome(), []);
     const row = shelfOf(shelves, "collectors").rows[0];
 
     expect(row).toEqual({
@@ -143,22 +174,46 @@ describe("buildSearchHome", () => {
   });
 
   it("leaves out a shelf with nothing in it", () => {
-    expect(kinds(buildSearchHome({ ...fullHome(), openForBid: [] }).shelves)).toEqual([
-      "sides",
+    expect(kinds(buildSearchHome({ ...fullHome(), openForBid: [] }, []).shelves)).toEqual([
+      "teams",
       "collectors",
     ]);
-    expect(kinds(buildSearchHome({ ...fullHome(), clubs: [], nationalTeams: [] }).shelves)).toEqual(
-      ["open-for-bid", "collectors"],
-    );
-    expect(kinds(buildSearchHome({ ...fullHome(), collectors: [] }).shelves)).toEqual([
+    expect(
+      kinds(buildSearchHome({ ...fullHome(), clubs: [], nationalTeams: [] }, []).shelves),
+    ).toEqual(["open-for-bid", "collectors"]);
+    expect(kinds(buildSearchHome({ ...fullHome(), collectors: [] }, []).shelves)).toEqual([
+      "teams",
       "open-for-bid",
-      "sides",
     ]);
   });
 
   it("returns no shelves for an empty home, so the screen shows its Empty state", () => {
-    expect(buildSearchHome({}).shelves).toEqual([]);
-    expect(buildSearchHome({ moreJerseys: fullHome().moreJerseys }).shelves).toEqual([]);
+    expect(buildSearchHome({}, []).shelves).toEqual([]);
+    expect(buildSearchHome({ moreJerseys: fullHome().moreJerseys }, []).shelves).toEqual([]);
+  });
+});
+
+describe("searchFailure", () => {
+  it("is offline when the request never reached the server", () => {
+    expect(searchFailure(new TypeError("Network request failed"))).toBe("offline");
+  });
+
+  it("is an error when the server answered with one", () => {
+    expect(searchFailure(new Error("Kunne ikke søge"))).toBe("error");
+  });
+});
+
+describe("searchBodyState", () => {
+  it("loads, then shows the content or that there is none", () => {
+    expect(searchBodyState({ loading: true, failure: null, empty: true })).toBe("loading");
+    expect(searchBodyState({ loading: false, failure: null, empty: false })).toBe("content");
+    expect(searchBodyState({ loading: false, failure: null, empty: true })).toBe("empty");
+  });
+
+  it("says offline or error only when there is nothing to keep on screen", () => {
+    expect(searchBodyState({ loading: false, failure: "offline", empty: true })).toBe("offline");
+    expect(searchBodyState({ loading: false, failure: "error", empty: true })).toBe("error");
+    expect(searchBodyState({ loading: false, failure: "offline", empty: false })).toBe("content");
   });
 });
 
@@ -193,7 +248,7 @@ function scrambledTypeahead(): CollectionDiscoverTypeahead {
       { clubId: CLUB_ID, clubLabel: "FC København", jerseyCount: 2 },
       { clubId: OTHER_CLUB_ID, clubLabel: "Brøndby IF", jerseyCount: 7 },
     ],
-    jerseys: [discoverJersey({ size: "xl" })],
+    jerseys: [discoverJersey()],
   };
 }
 
@@ -324,17 +379,12 @@ describe("buildSearchTypeahead", () => {
     );
   });
 
-  it("builds the Trøjer grid from the jerseys with the owner's size, and counts them", () => {
+  it("builds the Trøjer grid from the jerseys as tiles, and counts them", () => {
     const { tiles, jerseyCount } = buildSearchTypeahead(scrambledTypeahead());
 
     expect(jerseyCount).toBe(1);
     expect(tiles).toHaveLength(1);
-    expect(tiles[0]?.caption).toEqual({
-      lead: "FC København",
-      leadRole: "club",
-      trailing: "XL",
-      secondary: "2023/24 · Hjemme",
-    });
+    expect(tiles[0]).toMatchObject({ club: "FC København", season: "2023/24" });
     expect(tiles[0]?.href).toBe(`/(tabs)/search/${JERSEY_ID}`);
   });
 

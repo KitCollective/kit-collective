@@ -65,8 +65,8 @@ export type HonourSubjectType = (typeof HONOUR_SUBJECT_TYPES)[number];
 export const CATALOG_MARK_ENTITY_TYPES = ["club", "league", "honour", "national_team"] as const;
 export type CatalogMarkEntityType = (typeof CATALOG_MARK_ENTITY_TYPES)[number];
 
-/** Marks Collectors may see (ADR-0068). League badges and honour trophies stay admin-only. */
-export const COLLECTOR_MARK_ENTITY_TYPES = ["club", "national_team"] as const;
+/** Marks Collectors may see (ADR-0068, ADR-0069). Honour trophies stay admin-only. */
+export const COLLECTOR_MARK_ENTITY_TYPES = ["club", "national_team", "league"] as const;
 export type CollectorMarkEntityType = (typeof COLLECTOR_MARK_ENTITY_TYPES)[number];
 
 export function isCollectorMarkEntityType(value: string): value is CollectorMarkEntityType {

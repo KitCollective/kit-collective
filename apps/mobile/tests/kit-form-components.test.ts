@@ -116,7 +116,19 @@ describe("amount field", () => {
   });
 
   it("keeps the unit close to a short amount", () => {
-    expect(amountFieldStyle(light).input.minWidth).toBe(light.size.button);
+    expect(amountFieldStyle(light).box.minWidth).toBe(light.size.button);
+  });
+
+  // A centred TextInput did not grow with its value and cut the first digit off 250.
+  it("takes its width from a hidden copy of the amount, with room for the caret", () => {
+    const style = amountFieldStyle(light);
+    expect(style.sizer).toMatchObject({
+      fontFamily: style.input.fontFamily,
+      fontSize: style.input.fontSize,
+      opacity: 0,
+    });
+    expect(style.sizer.paddingHorizontal).toBeGreaterThan(0);
+    expect(style.input).toMatchObject({ position: "absolute", left: 0, right: 0 });
   });
 
   it("underlines the amount", () => {

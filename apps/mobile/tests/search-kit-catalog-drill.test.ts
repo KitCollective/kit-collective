@@ -6,7 +6,7 @@ import { buildSearchTypeahead } from "../src/search/search-view-model";
 const kitRoutePath = join(__dirname, "../app/(tabs)/search/kit/[kitId].tsx");
 const clubRoutePath = join(__dirname, "../app/(tabs)/search/club/[clubId].tsx");
 const searchIndexPath = join(__dirname, "../app/(tabs)/search/index.tsx");
-const catalogDrillPath = join(__dirname, "../src/components/catalog-drill-screen.tsx");
+const catalogDrillPath = join(__dirname, "../src/search/catalog-drill-screen.tsx");
 const biddingPath = join(__dirname, "../src/api/bidding.ts");
 
 const BOTTOM_PADDING_DECL = /const bottomPadding =[\s\S]*?;/;
@@ -50,14 +50,12 @@ describe("Søg Kit catalog drill (KIT-157)", () => {
     expect(source).toContain("`/v1/collection/discover/${segment}/${entityId}`");
   });
 
-  it("uses kitId and a club Mark when kind is kit", () => {
+  it("uses kitId when kind is kit; the heading and its mark come from the view-model", () => {
     const source = readFileSync(catalogDrillPath, "utf8");
 
     expect(source).toMatch(/kitId\?: string/);
     expect(source).toMatch(/params\.kitId/);
-    expect(source).toContain(
-      'const markLabel = kind === "kit" ? (drill?.jerseys[0]?.clubLabel ?? title) : title;',
-    );
+    expect(source).toContain("drillHeading(kind, drill, fallback, entityId)");
     expect(source).toMatch(/testID=\{`catalog-drill-\$\{kind\}`\}/);
   });
 });

@@ -2,14 +2,13 @@ import type {
   CollectionDiscoverHome,
   CollectionDiscoverJersey,
   CollectionDiscoverTypeahead,
+  CollectionJersey,
 } from "@kit/api-contract";
-import { JERSEY_SIZE_LABELS_DA, KIT_TYPE_LABELS_DA } from "@kit/domain";
-import { type JerseyTileCaption, jerseyTileMetaLine } from "@/components/jersey-tile-meta";
+import { KIT_TYPE_LABELS_DA } from "@kit/domain";
 
 /**
- * Pure Søg home view-model (docs/design-system.md → Søg home and typeahead, Revision
- * 2026-10-10): the discover home in, up to three shelves out. No React Native import, so
- * it is tested without rendering.
+ * Pure Søg view-model (docs/design-system.md → Søg home and typeahead, and Revision
+ * 2026-11-28). No React Native import, so it is tested without rendering.
  */
 
 export type SearchSeeAllHref = {
@@ -20,14 +19,20 @@ export type SearchSeeAllHref = {
 export type SearchTile = {
   id: string;
   href: string;
-  clubLabel: string;
-  seasonLabel: string;
-  typeLabel: string;
-  caption: JerseyTileCaption;
+  club: string;
+  season: string;
+  /** The tile's one second line. */
+  detail?: string;
+  crestPath: string;
   photo: CollectionDiscoverJersey["photos"][number] | null;
 };
 
-export type SearchChip = { key: string; label: string; href: string };
+export type SearchTeam = {
+  key: string;
+  label: string;
+  href: string;
+  crestPath: string | null;
+};
 
 export type SearchCollectorRow = {
   handle: string;
@@ -37,8 +42,8 @@ export type SearchCollectorRow = {
 };
 
 export type SearchShelf =
+  | { kind: "teams"; title: string; teams: SearchTeam[] }
   | { kind: "open-for-bid"; tiles: SearchTile[]; seeAllHref: SearchSeeAllHref }
-  | { kind: "sides"; chips: SearchChip[] }
   | { kind: "collectors"; rows: SearchCollectorRow[] };
 
 export const OPEN_FOR_BID_SEE_ALL_HREF: SearchSeeAllHref = {
@@ -46,26 +51,55 @@ export const OPEN_FOR_BID_SEE_ALL_HREF: SearchSeeAllHref = {
   params: { shelf: "open-for-bid" },
 };
 
-/** Søg tile caption: club, the owner's size trailing, then season · type. No badge, no amount. */
-export function searchJerseyTileCaption(jersey: CollectionDiscoverJersey): JerseyTileCaption {
-  return {
-    lead: jersey.clubLabel,
-    leadRole: "club",
-    trailing: JERSEY_SIZE_LABELS_DA[jersey.size],
-    secondary: jerseyTileMetaLine(jersey.seasonLabel, KIT_TYPE_LABELS_DA[jersey.type]),
-  };
+/** Two rows of tiles on the home; the whole list is behind Se alle. */
+const OPEN_FOR_BID_PREVIEW = 4;
+
+/** Where the API serves a side's mark. It answers 404 for a side without one. */
+export function sideMarkPath(side: {
+  clubId?: string | null;
+  nationalTeamId?: string | null;
+}): string {
+  return side.clubId
+    ? `/v1/collection/marks/club/${side.clubId}`
+    : `/v1/collection/marks/national_team/${side.nationalTeamId}`;
 }
 
 export function buildSearchTile(jersey: CollectionDiscoverJersey): SearchTile {
   return {
     id: jersey.id,
     href: `/(tabs)/search/${jersey.id}`,
-    clubLabel: jersey.clubLabel,
-    seasonLabel: jersey.seasonLabel,
-    typeLabel: KIT_TYPE_LABELS_DA[jersey.type],
-    caption: searchJerseyTileCaption(jersey),
+    club: jersey.clubLabel,
+    season: jersey.seasonLabel,
+    detail: KIT_TYPE_LABELS_DA[jersey.type],
+    crestPath: sideMarkPath(jersey),
     photo: jersey.photos[0] ?? null,
   };
+}
+
+/** A request that never reached the server throws a TypeError; anything else is the server. */
+export function searchFailure(error: unknown): "offline" | "error" {
+  return error instanceof TypeError ? "offline" : "error";
+}
+
+export type SearchFailure = ReturnType<typeof searchFailure>;
+
+/** What a Søg list shows. A failure never replaces what is already on screen. */
+export function searchBodyState({
+  loading,
+  failure,
+  empty,
+}: {
+  loading: boolean;
+  failure: SearchFailure | null;
+  empty: boolean;
+}): "loading" | "offline" | "error" | "empty" | "content" {
+  if (loading) {
+    return "loading";
+  }
+  if (!empty) {
+    return "content";
+  }
+  return failure ?? "empty";
 }
 
 export function clubDrillHref(clubId: string, clubLabel: string): string {
@@ -88,47 +122,92 @@ export function peerProfileHref(handle: string): string {
   return `/(tabs)/search/peer/${handle}`;
 }
 
-function buildSides(home: CollectionDiscoverHome): SearchChip[] {
-  const sides = [
-    ...(home.clubs ?? []).map((club) => ({
-      key: `club-${club.clubId}`,
-      label: club.clubLabel,
-      href: clubDrillHref(club.clubId, club.clubLabel),
-      jerseyCount: club.jerseyCount,
-    })),
-    ...(home.nationalTeams ?? []).map((team) => ({
-      key: `national-team-${team.nationalTeamId}`,
-      label: team.nationalTeamLabel,
-      href: nationalTeamDrillHref(team.nationalTeamId, team.nationalTeamLabel),
-      jerseyCount: team.jerseyCount,
-    })),
-  ];
-  sides.sort(
-    (left, right) =>
-      right.jerseyCount - left.jerseyCount || left.label.localeCompare(right.label, "da"),
-  );
-  return sides.map(({ key, label, href }) => ({ key, label, href }));
+type CountedTeam = SearchTeam & { count: number };
+
+function mostFirst(teams: CountedTeam[]): SearchTeam[] {
+  return teams
+    .sort((left, right) => right.count - left.count || left.label.localeCompare(right.label, "da"))
+    .map(({ count: _count, ...team }) => team);
 }
 
-/** The three shelves in screen order; a shelf with nothing is left out. `moreJerseys` is not shown. */
-export function buildSearchHome(home: CollectionDiscoverHome): { shelves: SearchShelf[] } {
+function countedTeam(
+  side: { clubId?: string | null; nationalTeamId?: string | null },
+  label: string,
+  crestPath: string | null,
+  count: number,
+): CountedTeam {
+  const { clubId, nationalTeamId } = side;
+  return {
+    key: clubId ? `club-${clubId}` : `national-team-${nationalTeamId}`,
+    label,
+    href: clubId
+      ? clubDrillHref(clubId, label)
+      : nationalTeamDrillHref(nationalTeamId ?? "", label),
+    crestPath,
+    count,
+  };
+}
+
+/** The sides of the Collector's own jerseys. */
+function myTeams(ownJerseys: CollectionJersey[]): SearchTeam[] {
+  const teams = new Map<string, CountedTeam>();
+  for (const jersey of ownJerseys) {
+    const label = jersey.clubLabel ?? jersey.nationalTeamLabel;
+    if (!label) {
+      continue;
+    }
+    const team = countedTeam(jersey, label, jersey.markUrl ?? null, 1);
+    const seen = teams.get(team.key);
+    teams.set(team.key, seen ? { ...seen, count: seen.count + 1 } : team);
+  }
+  return mostFirst([...teams.values()]);
+}
+
+/** The sides other Collectors have most of, for a Collector without jerseys. */
+function popularTeams(home: CollectionDiscoverHome): SearchTeam[] {
+  return mostFirst([
+    ...(home.clubs ?? []).map(({ clubId, clubLabel, jerseyCount }) =>
+      countedTeam({ clubId }, clubLabel, sideMarkPath({ clubId }), jerseyCount),
+    ),
+    ...(home.nationalTeams ?? []).map(({ nationalTeamId, nationalTeamLabel, jerseyCount }) =>
+      countedTeam(
+        { nationalTeamId },
+        nationalTeamLabel,
+        sideMarkPath({ nationalTeamId }),
+        jerseyCount,
+      ),
+    ),
+  ]);
+}
+
+/** The shelves in screen order; a shelf with nothing is left out. `moreJerseys` is not shown. */
+export function buildSearchHome(
+  home: CollectionDiscoverHome,
+  ownJerseys: CollectionJersey[],
+): { shelves: SearchShelf[] } {
   const shelves: SearchShelf[] = [];
 
+  const mine = myTeams(ownJerseys);
+  const teams = mine.length > 0 ? mine : popularTeams(home);
   const openForBid = home.openForBid ?? [];
+  const collectors = home.collectors ?? [];
+
+  if (teams.length > 0) {
+    shelves.push({
+      kind: "teams",
+      title: mine.length > 0 ? "Dine hold" : "Klubber og landshold",
+      teams,
+    });
+  }
+
   if (openForBid.length > 0) {
     shelves.push({
       kind: "open-for-bid",
-      tiles: openForBid.map(buildSearchTile),
+      tiles: openForBid.slice(0, OPEN_FOR_BID_PREVIEW).map(buildSearchTile),
       seeAllHref: OPEN_FOR_BID_SEE_ALL_HREF,
     });
   }
 
-  const chips = buildSides(home);
-  if (chips.length > 0) {
-    shelves.push({ kind: "sides", chips });
-  }
-
-  const collectors = home.collectors ?? [];
   if (collectors.length > 0) {
     shelves.push({
       kind: "collectors",
@@ -175,7 +254,7 @@ function hitInitials(name: string): string {
   return name.trim().slice(0, 2).toUpperCase();
 }
 
-function jerseyCountLabel(count: number): string {
+export function jerseyCountLabel(count: number): string {
   return count === 1 ? "1 trøje" : `${count} trøjer`;
 }
 
