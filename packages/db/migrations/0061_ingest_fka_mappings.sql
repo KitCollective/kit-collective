@@ -52,8 +52,9 @@ FROM (VALUES
 JOIN "competition" c ON c."slug" = v.slug
 ON CONFLICT ("source", "entity_kind", "external_id") DO UPDATE SET "internal_id" = EXCLUDED."internal_id";
 --> statement-breakpoint
+-- New manufacturers are added only to a filled catalog, so an empty database stays empty.
 INSERT INTO "manufacturer" ("id")
-VALUES
+SELECT v."id"::uuid FROM (VALUES
   ('d55cb687-5cc8-44c3-9772-e2b0f2af90c3'),
   ('312edec5-a391-46cc-a6f0-b8a427563a7e'),
   ('d1628de9-b924-49af-aea4-bc37b5b48036'),
@@ -61,10 +62,13 @@ VALUES
   ('d54ddc9b-7e39-4920-9eb9-59828f9be8ee'),
   ('f963e613-a193-4cc9-8a87-8dbf197e392a'),
   ('7f56692e-4850-4489-afe2-fa5ba3369eb2')
+) AS v("id")
+WHERE EXISTS (SELECT 1 FROM "manufacturer")
 ON CONFLICT ("id") DO NOTHING;
 --> statement-breakpoint
 INSERT INTO "catalog_label" ("entity_type", "entity_id", "locale", "kind", "text", "source")
-VALUES
+SELECT v."entity_type"::"catalog_entity_type", v."entity_id"::uuid, v."locale"::"label_locale", v."kind"::"label_kind", v."text", v."source"::"label_source"
+FROM (VALUES
   ('manufacturer', 'd55cb687-5cc8-44c3-9772-e2b0f2af90c3', 'mul', 'label', 'Umbro', 'admin'),
   ('manufacturer', '312edec5-a391-46cc-a6f0-b8a427563a7e', 'mul', 'label', 'Joma', 'admin'),
   ('manufacturer', 'd1628de9-b924-49af-aea4-bc37b5b48036', 'mul', 'label', 'Lotto', 'admin'),
@@ -72,10 +76,13 @@ VALUES
   ('manufacturer', 'd54ddc9b-7e39-4920-9eb9-59828f9be8ee', 'mul', 'label', 'Burrda', 'admin'),
   ('manufacturer', 'f963e613-a193-4cc9-8a87-8dbf197e392a', 'mul', 'label', 'Brooks', 'admin'),
   ('manufacturer', '7f56692e-4850-4489-afe2-fa5ba3369eb2', 'mul', 'label', 'Legea', 'admin')
+) AS v("entity_type", "entity_id", "locale", "kind", "text", "source")
+WHERE EXISTS (SELECT 1 FROM "manufacturer" m WHERE m."id" = v."entity_id"::uuid)
 ON CONFLICT ("entity_type", "entity_id", "locale") WHERE "kind" = 'label' DO NOTHING;
 --> statement-breakpoint
 INSERT INTO "external_ref" ("source", "entity_kind", "external_id", "internal_id")
-VALUES
+SELECT v."source", v."entity_kind", v."external_id", v."internal_id"::uuid
+FROM (VALUES
   ('fka', 'manufacturer', 'b1115', 'd55cb687-5cc8-44c3-9772-e2b0f2af90c3'),
   ('fka', 'manufacturer', 'b516', '312edec5-a391-46cc-a6f0-b8a427563a7e'),
   ('fka', 'manufacturer', 'b619', 'd1628de9-b924-49af-aea4-bc37b5b48036'),
@@ -83,4 +90,6 @@ VALUES
   ('fka', 'manufacturer', 'b151', 'd54ddc9b-7e39-4920-9eb9-59828f9be8ee'),
   ('fka', 'manufacturer', 'b144', 'f963e613-a193-4cc9-8a87-8dbf197e392a'),
   ('fka', 'manufacturer', 'b593', '7f56692e-4850-4489-afe2-fa5ba3369eb2')
+) AS v("source", "entity_kind", "external_id", "internal_id")
+WHERE EXISTS (SELECT 1 FROM "manufacturer" m WHERE m."id" = v."internal_id"::uuid)
 ON CONFLICT ("source", "entity_kind", "external_id") DO UPDATE SET "internal_id" = EXCLUDED."internal_id";

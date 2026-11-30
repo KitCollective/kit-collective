@@ -200,30 +200,41 @@ SELECT 'fka', 'competition', 'l116389', c."id"
 FROM "competition" c WHERE c."slug" = 'league-fr-regional-1-nouvelle-aquitaine-groupe-b'
 ON CONFLICT ("source", "entity_kind", "external_id") DO UPDATE SET "internal_id" = EXCLUDED."internal_id";
 --> statement-breakpoint
-
 -- 6) Manufacturers (new brands, no existing ones to alias onto)
-INSERT INTO "manufacturer" ("id") VALUES
+-- New manufacturers are added only to a filled catalog, so an empty database stays empty.
+INSERT INTO "manufacturer" ("id")
+SELECT v."id"::uuid FROM (VALUES
   ('3d113bd4-ff2b-472b-91ef-112b29ef4994'),
   ('56bf08e3-7103-4a21-b798-740daf10eec7'),
   ('9af5bfd5-e36a-4ead-976f-bcf7a960a832'),
   ('8da43b77-d15c-4bb5-8a48-bd7044fee502'),
   ('3ece8c62-ceff-4146-afff-ed29d7eb0ebd')
+) AS v("id")
+WHERE EXISTS (SELECT 1 FROM "manufacturer")
 ON CONFLICT ("id") DO NOTHING;
 --> statement-breakpoint
-INSERT INTO "catalog_label" ("entity_type", "entity_id", "locale", "kind", "text", "source") VALUES
+INSERT INTO "catalog_label" ("entity_type", "entity_id", "locale", "kind", "text", "source")
+SELECT v."entity_type"::"catalog_entity_type", v."entity_id"::uuid, v."locale"::"label_locale", v."kind"::"label_kind", v."text", v."source"::"label_source"
+FROM (VALUES
   ('manufacturer', '3d113bd4-ff2b-472b-91ef-112b29ef4994', 'mul', 'label', 'Mizuno', 'admin'),
   ('manufacturer', '56bf08e3-7103-4a21-b798-740daf10eec7', 'mul', 'label', 'New Balance', 'admin'),
   ('manufacturer', '9af5bfd5-e36a-4ead-976f-bcf7a960a832', 'mul', 'label', 'EA7', 'admin'),
   ('manufacturer', '8da43b77-d15c-4bb5-8a48-bd7044fee502', 'mul', 'label', 'Castore', 'admin'),
   ('manufacturer', '3ece8c62-ceff-4146-afff-ed29d7eb0ebd', 'mul', 'label', 'Air Jordan', 'admin')
+) AS v("entity_type", "entity_id", "locale", "kind", "text", "source")
+WHERE EXISTS (SELECT 1 FROM "manufacturer" m WHERE m."id" = v."entity_id"::uuid)
 ON CONFLICT ("entity_type", "entity_id", "locale") WHERE "kind" = 'label' DO NOTHING;
 --> statement-breakpoint
-INSERT INTO "external_ref" ("source", "entity_kind", "external_id", "internal_id") VALUES
+INSERT INTO "external_ref" ("source", "entity_kind", "external_id", "internal_id")
+SELECT v."source", v."entity_kind", v."external_id", v."internal_id"::uuid
+FROM (VALUES
   ('fka', 'manufacturer', 'b692', '3d113bd4-ff2b-472b-91ef-112b29ef4994'),
   ('fka', 'manufacturer', 'b721', '56bf08e3-7103-4a21-b798-740daf10eec7'),
   ('fka', 'manufacturer', 'b281', '9af5bfd5-e36a-4ead-976f-bcf7a960a832'),
   ('fka', 'manufacturer', 'b173', '8da43b77-d15c-4bb5-8a48-bd7044fee502'),
   ('fka', 'manufacturer', 'b2654', '3ece8c62-ceff-4146-afff-ed29d7eb0ebd')
+) AS v("source", "entity_kind", "external_id", "internal_id")
+WHERE EXISTS (SELECT 1 FROM "manufacturer" m WHERE m."id" = v."internal_id"::uuid)
 ON CONFLICT ("source", "entity_kind", "external_id") DO UPDATE SET "internal_id" = EXCLUDED."internal_id";
 --> statement-breakpoint
 

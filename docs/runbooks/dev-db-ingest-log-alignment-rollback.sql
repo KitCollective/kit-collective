@@ -1,9 +1,8 @@
--- Rollback of dev-db-ingest-log-alignment.sql. Moves the migration log back; it does not undo
--- 0046_signed_jersey, which stays applied and recorded.
+-- Rollback of dev-db-ingest-log-alignment.sql: removes the 15 rows it added.
 \set ON_ERROR_STOP on
 BEGIN;
 SET LOCAL lock_timeout = '10s';
-LOCK TABLE drizzle.__drizzle_migrations, drizzle.__ingest_migrations IN EXCLUSIVE MODE;
+LOCK TABLE drizzle.__drizzle_migrations IN EXCLUSIVE MODE;
 DO $check$
 BEGIN
   IF EXISTS (SELECT 1 FROM drizzle.__drizzle_migrations WHERE created_at > 1789490000000)
@@ -14,8 +13,8 @@ DELETE FROM drizzle.__drizzle_migrations WHERE hash IN (
   'ffeeecc08540d92eb33cb7f57672e66bd75329b5dbff0d0e081f4bb2dc8fcaf4', -- 0048_kit_identity
   'fbec032d7174380c81d7a17e9db0509d9c19e1bcb9eac8850e50371c06fdcece', -- 0049_ingest_registry
   'bd89db6badae9c97494854c301c68cdceabcfc4c60a549771ada54f052004dad', -- 0050_kit_image_fetch
-  '4e51e04c06c162686add1c368b78a92301e2e5786a72ba9b5f80b3c0e2f4d782', -- 0051_ingest_fka_mappings
-  '1792cea65a06c660f4cb110437d7ae5edc1fc3b66bf74f0a8f16fd00377fbaab', -- 0052_ingest_fka_mappings
+  '217b6c072bd5442e977bf75c549374a0e3904a9dfb855e9c72b0772101270543', -- 0051_ingest_fka_mappings
+  '45108aab39f7911e981d08ede1649e7aecf506e8095f53d1ac417c9ed44288b7', -- 0052_ingest_fka_mappings
   'b97271024cf7983ef70f8442620a6edaee2c63aa0eec945ab9cc2db8d1b8c553', -- 0053_ingest_fka_mappings
   'b822b2f231deb917d33f60ac84adc8c80a5f81c5f70cf930e31147777ffe328e', -- 0054_ingest_fka_mappings
   'c7b3596ac21cff8fd5aab7c76be398717e9a3e745e099266a3f28d2db1755883', -- 0055_ingest_fka_mappings
@@ -23,10 +22,7 @@ DELETE FROM drizzle.__drizzle_migrations WHERE hash IN (
   'ebc4d113cb681ec444666b3c64833403b4edc672f1050f8f045ba055c90ce9ae', -- 0057_ingest_fka_mappings
   'ee9b217def4cf07418017a0aec02dd2b067062d1e2c293327807c17e1bb988c4', -- 0058_ingest_fka_mappings
   '8a09be3c1f6be37566cf15fe5d3c5822f20c40df301f067927a5c9ed67758a94', -- 0059_ingest_fka_mappings
-  'f2c304712a3512795f46f63ba8d1a0a683358e197a2c4b75f2ed703902db1594', -- 0060_ingest_fka_mappings
-  'fd601f2e78edd70fc2af8367056a590efa2a402165fd97e2df452c7f80a0f028' -- 0061_ingest_fka_mappings
+  '55ef5f43373654c7f3a46a1ace53316071485a93ad565da70fd4c14e574bfaf9', -- 0060_ingest_fka_mappings
+  '3991845b7de61bb616968023d3ede7c5909175ce40b42683dea7a82b090b35d6' -- 0061_ingest_fka_mappings
 );
-INSERT INTO drizzle.__drizzle_migrations (hash, created_at)
-SELECT hash, created_at FROM drizzle.__ingest_migrations WHERE hash = '334ce1f78b81327369bcec311fe8937e3d7c495389a2e1413b75cab3a0d6c27f';
-DELETE FROM drizzle.__ingest_migrations WHERE hash = '334ce1f78b81327369bcec311fe8937e3d7c495389a2e1413b75cab3a0d6c27f';
 COMMIT;

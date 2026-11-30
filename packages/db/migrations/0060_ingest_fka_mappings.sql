@@ -11,17 +11,22 @@
 -- Down: delete the three new national_team rows and their country rows, and reset
 --   fka_team_slug on the 52 existing profiles that are set here.
 
+-- The three missing countries and their teams are added only to a filled catalog. An empty database
+-- has no national teams, and nothing below then matches.
 INSERT INTO "country" ("id", "iso3166", "iso3166_alpha3", "iso3166_numeric", "fifa", "ioc")
 SELECT '170a5d5a-67fe-4025-a62b-2c00c0c6c1be', 'KP', 'PRK', '408', 'PRK', 'PRK'
-WHERE NOT EXISTS (SELECT 1 FROM "country" WHERE "iso3166" = 'KP');
+WHERE NOT EXISTS (SELECT 1 FROM "country" WHERE "iso3166" = 'KP')
+  AND EXISTS (SELECT 1 FROM "national_team");
 --> statement-breakpoint
 INSERT INTO "country" ("id", "iso3166", "iso3166_alpha3", "iso3166_numeric", "fifa", "ioc")
 SELECT '60c8310e-b341-43e6-9735-75189830e342', 'TT', 'TTO', '780', 'TRI', 'TTO'
-WHERE NOT EXISTS (SELECT 1 FROM "country" WHERE "iso3166" = 'TT');
+WHERE NOT EXISTS (SELECT 1 FROM "country" WHERE "iso3166" = 'TT')
+  AND EXISTS (SELECT 1 FROM "national_team");
 --> statement-breakpoint
 INSERT INTO "country" ("id", "iso3166", "iso3166_alpha3", "iso3166_numeric", "fifa", "ioc", "valid_from", "valid_to")
 SELECT 'f6912e2b-18bd-46ce-b043-f3c518a20c08', 'CS', 'SCG', '891', 'SCG', 'SCG', DATE '2003-02-04', DATE '2006-06-05'
-WHERE NOT EXISTS (SELECT 1 FROM "country" WHERE "iso3166" = 'CS');
+WHERE NOT EXISTS (SELECT 1 FROM "country" WHERE "iso3166" = 'CS')
+  AND EXISTS (SELECT 1 FROM "national_team");
 --> statement-breakpoint
 
 INSERT INTO "catalog_label" ("entity_type", "entity_id", "kind", "locale", "source", "text")
