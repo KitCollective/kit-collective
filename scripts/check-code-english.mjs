@@ -2,7 +2,7 @@
 /**
  * Review-gate check (ADR-0050): code identifiers and code file names added on this branch
  * are English (.cursor/rules/code-english.mdc). Reuses the commit hook's scanner so the hook,
- * the pre-review gate and CI agree. Added lines only; UI copy and Expo route slugs are not flagged.
+ * the pre-review gate and CI agree. Added lines only; UI copy is not flagged.
  *
  * BASE_REF defaults to origin/development. Diff is merge-base to HEAD. A BASE_REF that is set but
  * cannot be resolved is exit 2; only the unset default may be absent (skip, exit 0).

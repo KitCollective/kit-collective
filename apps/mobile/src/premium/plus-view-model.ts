@@ -6,7 +6,7 @@ export type TrialTerms = Pick<Offer, "trialEnabled" | "trialDays">;
 
 export type PlusAccessState = "none-trial-available" | "none-trial-used" | "live" | "lapsed";
 
-export type WishlistPage = "sell" | "list";
+export type WishlistPage = "sell" | "list" | "lapsed";
 
 export type SellPage = {
   buttonLabel: string;
@@ -17,14 +17,19 @@ export type SellPage = {
 export type PaywallBody =
   | {
       kind: "trial";
-      timeline: Array<{ label: string; text: string }>;
+      /** Two lines, set large. */
+      headline: string;
+      pitch: string;
       /** `null` while the store price loads (the Sheet shows a skeleton). */
       priceLine: string | null;
       buttonLabel: string;
     }
   | { kind: "buy" };
 
-export const PAYWALL_BENEFITS = ["Besked ved match", "Ubegrænset fotogenkendelse"];
+export const PAYWALL_BENEFITS = [
+  "Besked, når en trøje, du ønsker, dukker op",
+  "Ubegrænset fotogenkendelse",
+];
 
 /** TODO(KIT-523 signal-up): no Vilkår or Privatliv URL is decided yet; the links stay inert until it is. */
 export const PAYWALL_LEGAL_URLS: { terms: string | null; privacy: string | null } = {
@@ -32,7 +37,9 @@ export const PAYWALL_LEGAL_URLS: { terms: string | null; privacy: string | null 
   privacy: null,
 };
 
-const START_TRIAL_LABEL = "Start gratis prøve";
+const TRIAL_HEADLINE = "Din trøje dukker op.\nDu får besked.";
+const TRIAL_PITCH =
+  "KitCollective+ holder øje med dine ønsker og genkender dine fotos uden grænse.";
 
 function daysLabel(days: number): string {
   return days === 1 ? "1 dag" : `${days} dage`;
@@ -69,7 +76,10 @@ export function resolvePlusAccessState(
 
 /** A lapsed Collector keeps their wishes, so only the two `none-*` states get the sell page. */
 export function resolveWishlistPage(state: PlusAccessState): WishlistPage {
-  return state === "none-trial-available" || state === "none-trial-used" ? "sell" : "list";
+  if (state === "lapsed") {
+    return "lapsed";
+  }
+  return state === "live" ? "list" : "sell";
 }
 
 export function resolveSellPage(
@@ -93,18 +103,11 @@ export function resolvePaywallBody(
     return { kind: "buy" };
   }
 
-  const days = offer.trialDays;
-  const timeline = [{ label: "I dag", text: `${daysLabel(days)} gratis` }];
-  // The reminder is the day before the end. With a one-day trial that day is today.
-  if (days > 1) {
-    timeline.push({ label: `Dag ${days - 1}`, text: "Påmindelse" });
-  }
-  timeline.push({ label: `Dag ${days}`, text: "Prøven slutter" });
-
   return {
     kind: "trial",
-    timeline,
+    headline: TRIAL_HEADLINE,
+    pitch: TRIAL_PITCH,
     priceLine: monthPrice ? `Derefter ${monthPrice}/md. Intet trækkes automatisk.` : null,
-    buttonLabel: START_TRIAL_LABEL,
+    buttonLabel: `Prøv gratis i ${daysLabel(offer.trialDays)}`,
   };
 }

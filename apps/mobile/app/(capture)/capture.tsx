@@ -1,7 +1,7 @@
 import type { PhotoSource } from "@kit/domain";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Platform, StyleSheet, View } from "react-native";
+import { Platform } from "react-native";
 import { CaptureCameraSession } from "@/capture/CaptureCameraSession";
 import {
   clearActiveCameraCaptureSessionId,
@@ -18,11 +18,10 @@ import { galleryMultiSelectQuality } from "@/capture/photoBytes";
 import { pickGalleryPhotos } from "@/capture/pickGalleryPhotos";
 import { useCaptureLanding } from "@/capture/use-capture-landing";
 import { isRepeatCaptureSession } from "@/session/addSession";
-import { useTheme } from "@/theme/use-theme";
+import { Screen } from "@/ui";
 
 export default function CaptureScreen() {
   const router = useRouter();
-  const theme = useTheme();
   const landingFor = useCaptureLanding();
   const params = useLocalSearchParams<{
     prefilledClubId?: string;
@@ -133,7 +132,7 @@ export default function CaptureScreen() {
   }, [openGalleryEscape, resumedSession]);
 
   if (!showCameraAfterGallery) {
-    return <View style={[styles.fallback, { backgroundColor: theme.canvas }]} />;
+    return <Screen>{null}</Screen>;
   }
 
   return (
@@ -146,9 +145,3 @@ export default function CaptureScreen() {
     />
   );
 }
-
-const styles = StyleSheet.create({
-  fallback: {
-    flex: 1,
-  },
-});

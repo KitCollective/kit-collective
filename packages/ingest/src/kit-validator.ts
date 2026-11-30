@@ -3,7 +3,7 @@ import type { FkaKitCandidate } from "./fka-kit-parser.js";
 import type { IssueCode, IssueSeverity } from "./issues.js";
 import { identityKey, isKitType, type KitIdentity } from "./kit-identity.js";
 
-/** Hvad registryet allerede ved om URL'en (fra source_url og source_url_match). */
+/** What the registry already knows about the URL (from source_url and source_url_match). */
 export type ValidationContext = {
   sourceUrlId: string;
   registryExternalId: string;
@@ -17,7 +17,7 @@ export type ValidationContext = {
   } | null;
 };
 
-/** Opslag mod masterdata. Implementeres af PgKitResolver; testene bruger en falsk udgave. */
+/** Lookups against master data. Implemented by PgKitResolver; the tests use a fake. */
 export interface KitResolver {
   organizationByFkaTeam(ref: {
     fkaTeamId: string | null;
@@ -78,8 +78,8 @@ function warning(
 }
 
 /**
- * KitValidator — reglerne, der skal være opfyldt, før en kandidat må skrives i masterdata.
- * Fejl blokerer; advarsler gemmes i fejllisten, men kittet skrives alligevel.
+ * KitValidator — the rules a candidate must meet before it may be written to master data.
+ * Errors block; warnings are stored in the issue list, but the kit is written anyway.
  */
 export async function validateKitCandidate(
   candidate: FkaKitCandidate,
@@ -88,7 +88,7 @@ export async function validateKitCandidate(
 ): Promise<ValidationResult> {
   const findings: ValidationFinding[] = [];
 
-  // 1. Påkrævede felter.
+  // 1. Required fields.
   if (!candidate.fkaKitId) {
     findings.push(error("missing_field", "FKA kit id is missing", "fka_kit_id"));
   }
@@ -102,7 +102,7 @@ export async function validateKitCandidate(
     findings.push(error("missing_field", "Team is missing on the page", "team"));
   }
 
-  // 2. ID'et skal være det, registryet forventer.
+  // 2. The id must be the one the registry expects.
   if (candidate.fkaKitId && candidate.fkaKitId !== context.registryExternalId) {
     findings.push(
       error("id_mismatch", "Page kit id differs from registry", "fka_kit_id", {
@@ -120,7 +120,7 @@ export async function validateKitCandidate(
     );
   }
 
-  // 3. Type: enum og krydstjek mod sidens tabel.
+  // 3. Type: enum and cross-check against the page's table.
   const identity = candidate.identity;
   if (identity && !isKitType(identity.type)) {
     findings.push(error("invalid_type", `Kit type ${identity.type} is not allowed`, "type"));
@@ -135,7 +135,7 @@ export async function validateKitCandidate(
     );
   }
 
-  // 4. Sæson.
+  // 4. Season.
   let seasonId: string | null = null;
   if (candidate.seasonLabel) {
     seasonId = await resolver.seasonByLabel(candidate.seasonLabel);
@@ -158,7 +158,7 @@ export async function validateKitCandidate(
     }
   }
 
-  // 5. Organisation: fra URL-match (CSV) og/eller sidens hold-ID. Må ikke modsige hinanden.
+  // 5. Organization: from the URL match (CSV) and/or the page's team id. They must not contradict.
   const fromTeam = await resolver.organizationByFkaTeam({
     fkaTeamId: candidate.fkaTeamId,
     fkaTeamSlug: candidate.fkaTeamSlug,
@@ -184,7 +184,7 @@ export async function validateKitCandidate(
     );
   }
 
-  // 6. CSV-forventningen.
+  // 6. The CSV expectation.
   const match = context.match;
   if (identity && match?.expectedType && match.expectedType !== identity.type) {
     findings.push(
@@ -214,12 +214,12 @@ export async function validateKitCandidate(
     );
   }
 
-  // 7. Billede.
+  // 7. Image.
   if (!candidate.imageUrl) {
     findings.push(error("missing_image", "Kit page has no full-size image", "image"));
   }
 
-  // 8. Konkurrencer og producent: advarsler (blokerer ikke kittet).
+  // 8. Competitions and manufacturer: warnings (do not block the kit).
   const competitionIds: string[] = [];
   for (const ref of candidate.competitions) {
     const id = await resolver.competitionByFka(ref);
@@ -255,7 +255,7 @@ export async function validateKitCandidate(
     }
   }
 
-  // 9. Unik identitet: ingen anden FKA-side må eje samme nøgle.
+  // 9. Unique identity: no other FKA page may own the same key.
   let existingKitId: string | null = null;
   if (identity && organizationId && seasonId) {
     const byFka = candidate.fkaKitId ? await resolver.kitByFkaId(candidate.fkaKitId) : null;

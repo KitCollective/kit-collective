@@ -93,7 +93,7 @@ export function CollectorJerseyDrillPage() {
               </div>
               <div>
                 <dt>Condition</dt>
-                <dd>{jersey.condition}</dd>
+                <dd className="type-mono">{jersey.condition} / 10</dd>
               </div>
             </dl>
 

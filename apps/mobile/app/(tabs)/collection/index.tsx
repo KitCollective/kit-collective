@@ -1,45 +1,40 @@
-import { Ionicons } from "@expo/vector-icons";
-import type { CollectionJersey, CollectionShortcut } from "@kit/api-contract";
-import { KIT_TYPE_LABELS_DA } from "@kit/domain";
+import type { CollectionJersey } from "@kit/api-contract";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import {
-  ActivityIndicator,
-  FlatList,
-  Pressable,
-  StyleSheet,
-  Text,
-  useWindowDimensions,
-  View,
-} from "react-native";
-import { CollectionFetchError, fetchCollectionJerseys, resolvePhotoUrl } from "@/api/collection";
-import { fetchCollectionShortcuts } from "@/api/shortcuts";
+import { AppState } from "react-native";
+import { fetchCollectionJerseys } from "@/api/collection";
 import { useAuth } from "@/auth/AuthProvider";
 import { useCaptureChooser } from "@/capture/capture-chooser";
-import { CollectionFactsBlock } from "@/collection/collection-facts";
+import { type CaptureSource, startCaptureFromSource } from "@/capture/captureSourceFlow";
+import { ActiveViewChip } from "@/collection/active-view-chip";
+import { CollectionGrid } from "@/collection/collection-grid";
+import { CollectionLoading } from "@/collection/collection-loading";
+import { isUnreachable, retryWhileOffline } from "@/collection/collection-offline";
 import {
   buildCollectionView,
-  type CollectionListRow,
+  COLLECTION_VIEW_LABELS_DA,
   type CollectionSort,
   type CollectionView,
+  crestFilters,
+  samlingState,
   toListRows,
 } from "@/collection/collection-view-model";
 import {
   COLLECTION_VIEW_PREFS_DEFAULT,
+  type CollectionLayout,
   type CollectionViewPrefs,
   readCollectionViewPrefs,
   storeCollectionViewPrefs,
 } from "@/collection/collection-view-prefs";
+import { CrestFilterBar } from "@/collection/crest-filter-bar";
+import { DraftResumeRow } from "@/collection/draft-resume-row";
+import { FilteredEmpty } from "@/collection/filtered-empty";
+import { FirstArrivalSlot } from "@/collection/first-arrival-slot";
+import { JerseyRail } from "@/collection/jersey-rail";
+import { SAMLING_EMPTY, SAMLING_ERROR, SAMLING_OFFLINE } from "@/collection/samling-copy";
 import { ViewSortSheet } from "@/collection/view-sort-sheet";
-import { CollectionEmptyDiagram } from "@/components/collection-empty-diagram";
 import { CollectionHeader } from "@/components/collection-header";
-import { ShortcutsSheet } from "@/components/genveje-sheet";
-import { shouldFallbackToAlleOnFetchError } from "@/components/genveje-sheet-logic";
-import { JerseyTile } from "@/components/jersey-tile";
-import { ParkedSessionRow } from "@/components/parked-session-row";
-import { ShortcutChipRow } from "@/components/shortcut-chip-row";
 import { tabBarContentInset } from "@/components/tab-bar-metrics";
-import { Button, EmptyState } from "@/components/ui";
 import { FIRST_ARRIVAL_NOTE, FIRST_ARRIVAL_SLOT_LABEL } from "@/first-session/first-arrival-copy";
 import { RESULT_COLLECTION_BUD_CAPTION } from "@/first-session/jersey-details-copy";
 import { registerPlaceHome, useIsPlaceHomeLive } from "@/navigation/place-homes";
@@ -56,10 +51,8 @@ import {
 } from "@/profile-prompt/dismissal";
 import { ProfilePrompt } from "@/profile-prompt/profile-prompt";
 import { securePromptStore } from "@/profile-prompt/secure-prompt-store";
-import { useTypography } from "@/theme/brand-fonts";
-import { radius, space } from "@/theme/tokens";
 import { useStableSafeAreaInsets } from "@/theme/use-stable-safe-area-insets";
-import { useTheme } from "@/theme/use-theme";
+import { Banner, EmptyState, Inset, Screen, Text } from "@/ui";
 
 export default function CollectionScreen() {
   return <PlacePagerScreen place="collection" />;
@@ -81,146 +74,72 @@ function CollectionHome() {
   const [collectionLoaded, setCollectionLoaded] = useState(false);
   const [profilePromptState, setProfilePromptState] = useState<ProfilePromptState | null>(null);
   const captureChooser = useCaptureChooser();
-  const { width } = useWindowDimensions();
-  const theme = useTheme();
-  const typography = useTypography();
   const insets = useStableSafeAreaInsets();
   const tabBarPadding = tabBarContentInset(insets.bottom);
   const cachedCollection = usePlaceOverview("collection");
   const isLive = useIsPlaceHomeLive("collection");
   const [loading, setLoading] = useState(cachedCollection == null);
-  const [jerseys, setJerseys] = useState<CollectionJersey[]>(cachedCollection?.jerseys ?? []);
-  const [allJerseys, setAllJerseys] = useState<CollectionJersey[]>(
-    cachedCollection?.allJerseys ?? [],
-  );
-  const [totalJerseyCount, setTotalJerseyCount] = useState(cachedCollection?.totalJerseyCount ?? 0);
-  const [shortcuts, setShortcuts] = useState<CollectionShortcut[]>(
-    cachedCollection?.shortcuts ?? [],
-  );
-  const [selectedShortcutId, setSelectedShortcutId] = useState<string | null>(null);
-  const [genvejeOpen, setGenvejeOpen] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [offline, setOffline] = useState(false);
+  const [jerseys, setJerseys] = useState<CollectionJersey[]>(cachedCollection?.allJerseys ?? []);
+  const totalJerseyCount = jerseys.length;
+  const [teamKey, setTeamKey] = useState<string | null>(null);
   const [viewSortOpen, setViewSortOpen] = useState(false);
   const [prefs, setPrefs] = useState<CollectionViewPrefs>(COLLECTION_VIEW_PREFS_DEFAULT);
   const hasInitialLoadRef = useRef(cachedCollection != null);
 
   useEffect(() => {
-    if (!cachedCollection || selectedShortcutId != null) {
+    if (!cachedCollection) {
       return;
     }
-    setJerseys(cachedCollection.jerseys);
-    setAllJerseys(cachedCollection.allJerseys);
-    setTotalJerseyCount(cachedCollection.totalJerseyCount);
-    setShortcuts(cachedCollection.shortcuts);
+    setJerseys(cachedCollection.allJerseys);
     setLoading(false);
     hasInitialLoadRef.current = true;
-  }, [cachedCollection, selectedShortcutId]);
+  }, [cachedCollection]);
 
   const loadCollection = useCallback(async () => {
     if (!accessToken) {
       return;
     }
 
-    try {
-      const response = await fetchCollectionJerseys(accessToken, selectedShortcutId);
-      setJerseys(response.jerseys);
-
-      if (selectedShortcutId === null) {
-        setTotalJerseyCount(response.jerseys.length);
-        const previous = readPlaceOverview("collection");
-        writePlaceOverview("collection", {
-          jerseys: response.jerseys,
-          allJerseys: previous?.allJerseys ?? response.jerseys,
-          totalJerseyCount: response.jerseys.length,
-          shortcuts: previous?.shortcuts ?? [],
-        });
-      }
-    } catch (error) {
-      if (
-        error instanceof CollectionFetchError &&
-        shouldFallbackToAlleOnFetchError(error.status, selectedShortcutId)
-      ) {
-        setSelectedShortcutId(null);
-        return;
-      }
-
-      throw error;
-    }
-  }, [accessToken, selectedShortcutId]);
-
-  const loadTotalCount = useCallback(async () => {
-    if (!accessToken) {
-      return;
-    }
-
-    const response = await fetchCollectionJerseys(accessToken, null);
-    setTotalJerseyCount(response.jerseys.length);
-    setAllJerseys(response.jerseys);
+    const response = await fetchCollectionJerseys(accessToken);
+    setJerseys(response.jerseys);
     const previous = readPlaceOverview("collection");
     writePlaceOverview("collection", {
-      jerseys: previous?.jerseys ?? response.jerseys,
+      jerseys: response.jerseys,
       allJerseys: response.jerseys,
       totalJerseyCount: response.jerseys.length,
       shortcuts: previous?.shortcuts ?? [],
     });
   }, [accessToken]);
 
-  const loadShortcuts = useCallback(async () => {
-    if (!accessToken) {
-      return;
+  const loadAll = useCallback(async () => {
+    try {
+      await loadCollection();
+      hasInitialLoadRef.current = true;
+      setCollectionLoaded(true);
+      setLoadFailed(false);
+      setOffline(false);
+    } catch (error) {
+      setLoadFailed(true);
+      setOffline(isUnreachable(error));
+    } finally {
+      setLoading(false);
     }
-
-    const response = await fetchCollectionShortcuts(accessToken);
-    setShortcuts(response.shortcuts);
-    const previous = readPlaceOverview("collection");
-    if (previous) {
-      writePlaceOverview("collection", {
-        ...previous,
-        shortcuts: response.shortcuts,
-      });
-    }
-  }, [accessToken]);
-
-  const refreshAll = useCallback(async () => {
-    await Promise.all([loadCollection(), loadShortcuts(), loadTotalCount()]);
-  }, [loadCollection, loadShortcuts, loadTotalCount]);
+  }, [loadCollection]);
 
   useEffect(() => {
-    let active = true;
-
-    async function run() {
-      if (!accessToken || !isLive) {
-        return;
-      }
-
-      try {
-        await refreshAll();
-        if (active) {
-          hasInitialLoadRef.current = true;
-          setCollectionLoaded(true);
-        }
-      } catch {
-        // The empty state keeps its existing behaviour; the prompt just does not move.
-      } finally {
-        if (active) {
-          setLoading(false);
-        }
-      }
+    if (accessToken && isLive) {
+      void loadAll();
     }
-
-    void run();
-
-    return () => {
-      active = false;
-    };
-  }, [accessToken, isLive, refreshAll]);
+  }, [accessToken, isLive, loadAll]);
 
   useEffect(() => {
-    if (!accessToken || !isLive || !hasInitialLoadRef.current) {
+    if (!offline || !isLive) {
       return;
     }
-
-    void loadCollection();
-  }, [accessToken, isLive, loadCollection]);
+    return retryWhileOffline(() => void loadAll(), AppState);
+  }, [offline, isLive, loadAll]);
 
   useEffect(() => {
     if (!userId) {
@@ -287,10 +206,12 @@ function CollectionHome() {
   };
   const selectView = (view: CollectionView) => changePrefs({ ...prefs, view });
   const selectSort = (sort: CollectionSort) => changePrefs({ ...prefs, sort });
+  const selectLayout = (layout: CollectionLayout) => changePrefs({ ...prefs, layout });
 
+  const crests = useMemo(() => crestFilters(jerseys), [jerseys]);
   const collectionView = useMemo(
-    () => buildCollectionView({ allJerseys, jerseys, view: prefs.view, sort: prefs.sort }),
-    [allJerseys, jerseys, prefs.view, prefs.sort],
+    () => buildCollectionView({ jerseys, teamKey, view: prefs.view, sort: prefs.sort }),
+    [jerseys, teamKey, prefs.view, prefs.sort],
   );
   const listRows = useMemo(() => toListRows(collectionView.groups), [collectionView.groups]);
 
@@ -312,131 +233,114 @@ function CollectionHome() {
     }
   };
 
-  if (loading) {
-    return (
-      <View style={[styles.centered, { backgroundColor: theme.canvas }]}>
-        <ActivityIndicator color={theme.fillPrimary} />
-      </View>
-    );
-  }
-
-  if (totalJerseyCount === 0) {
-    return (
-      <View
-        style={[
-          styles.emptyContainer,
-          { backgroundColor: theme.canvas, paddingBottom: tabBarPadding },
-        ]}
-      >
-        <CollectionHeader onAddPress={() => void startCapture()} />
-        <ParkedSessionRow />
-        {showResultCollectionCaption ? (
-          <Text style={[typography.body, styles.resultCaption, { color: theme.contentMuted }]}>
-            {RESULT_COLLECTION_BUD_CAPTION}
-          </Text>
-        ) : null}
-        {isFirstArrival ? (
-          <View style={styles.firstArrival}>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={FIRST_ARRIVAL_SLOT_LABEL}
-              testID="collection-first-slot"
-              onPress={() => void startCapture()}
-              style={({ pressed }) => [
-                styles.firstSlot,
-                { borderColor: theme.borderSubtle },
-                pressed && { backgroundColor: theme.fillSecondary },
-              ]}
-            >
-              <Ionicons name="add" size={28} color={theme.contentPrimary} />
-              <Text style={[typography.label, { color: theme.contentPrimary }]}>
-                {FIRST_ARRIVAL_SLOT_LABEL}
-              </Text>
-            </Pressable>
-            <Text
-              style={[typography.body, { color: theme.contentMuted, textAlign: "center" }]}
-              testID="collection-first-note"
-            >
-              {FIRST_ARRIVAL_NOTE}
-            </Text>
-          </View>
-        ) : (
-          <EmptyState
-            title="Ingen trøjer endnu"
-            diagram={<CollectionEmptyDiagram />}
-            action={
-              <Button
-                label="Tilføj trøje"
-                variant="primary"
-                width="hug"
-                onPress={() => void startCapture()}
-              />
-            }
-          />
-        )}
-      </View>
-    );
-  }
-
-  const columnGap = space.gapMd;
-  const horizontalPadding = space.insetMd * 2;
-  const tileWidth = (width - horizontalPadding - columnGap) / 2;
-
-  const renderListRow = (row: CollectionListRow) => {
-    if (row.kind === "heading") {
-      return (
-        <View style={styles.groupHeading} accessible accessibilityRole="header">
-          <Text style={[typography.section, { color: theme.contentPrimary }]}>{row.label}</Text>
-          <Text style={[typography.mono, { color: theme.contentSecondary }]}>{row.count}</Text>
-        </View>
-      );
+  const startCaptureFrom = async (source: CaptureSource) => {
+    if (await requestPremiumAccess()) {
+      startCaptureFromSource(source, { router });
     }
-
-    return (
-      <View style={styles.row}>
-        {row.tiles.map((tile) => {
-          const item = tile.jersey;
-          const primaryPhoto = item.photos[0];
-          const photoSource = primaryPhoto
-            ? {
-                uri: resolvePhotoUrl(primaryPhoto.photoUrl, "grid"),
-                headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : undefined,
-              }
-            : undefined;
-
-          return (
-            <View key={tile.id} style={{ width: tileWidth }}>
-              <JerseyTile
-                photoSource={photoSource}
-                clubLabel={item.clubLabel ?? item.nationalTeamLabel ?? ""}
-                seasonLabel={item.seasonLabel}
-                typeLabel={KIT_TYPE_LABELS_DA[item.type]}
-                caption={{
-                  lead: tile.primaryLead,
-                  leadRole: prefs.sort === "club" ? "season" : "club",
-                  trailing: tile.primaryTrailing,
-                  secondary: tile.secondaryLine,
-                }}
-                badge={tile.badge}
-                onPress={() => openJerseyDetail(item.id)}
-                testID={`jersey-tile-${item.id}`}
-              />
-            </View>
-          );
-        })}
-      </View>
-    );
   };
 
+  const showAll = () => {
+    setTeamKey(null);
+    selectView("all");
+  };
+
+  const retry = () => {
+    setLoading(true);
+    void loadAll();
+  };
+
+  const state = samlingState({ loading, loadFailed, jerseyCount: totalJerseyCount });
+  const resultCaption = showResultCollectionCaption ? (
+    <Inset x="lg" y="sm">
+      <Text variant="body" color="contentSecondary">
+        {RESULT_COLLECTION_BUD_CAPTION}
+      </Text>
+    </Inset>
+  ) : null;
+
+  if (state === "loading") {
+    return (
+      <Screen>
+        <CollectionHeader
+          onAddPress={() => void startCapture()}
+          layout={prefs.layout}
+          onLayoutChange={selectLayout}
+        />
+        <CollectionLoading />
+      </Screen>
+    );
+  }
+
+  if (state === "error") {
+    return (
+      <Screen>
+        <CollectionHeader />
+        <DraftResumeRow />
+        <Inset y="xxl">
+          <EmptyState
+            testID="collection-error"
+            title={SAMLING_ERROR.title}
+            body={SAMLING_ERROR.body}
+            action={{ label: SAMLING_ERROR.retry, onPress: retry, testID: "collection-retry" }}
+          />
+        </Inset>
+      </Screen>
+    );
+  }
+
+  if (state === "empty") {
+    return (
+      <Screen>
+        <CollectionHeader onAddPress={isFirstArrival ? () => void startCapture() : undefined} />
+        <DraftResumeRow />
+        {resultCaption}
+        {isFirstArrival ? (
+          <FirstArrivalSlot
+            testID="collection-first-slot"
+            label={FIRST_ARRIVAL_SLOT_LABEL}
+            note={FIRST_ARRIVAL_NOTE}
+            onPress={() => void startCapture()}
+          />
+        ) : (
+          <Inset y="xxl">
+            <EmptyState
+              testID="collection-empty"
+              title={SAMLING_EMPTY.title}
+              body={SAMLING_EMPTY.body}
+              action={{
+                label: SAMLING_EMPTY.camera,
+                onPress: () => void startCaptureFrom("camera"),
+                testID: "collection-empty-camera",
+              }}
+              secondary={{
+                label: SAMLING_EMPTY.gallery,
+                onPress: () => void startCaptureFrom("gallery"),
+                testID: "collection-empty-gallery",
+              }}
+            />
+          </Inset>
+        )}
+      </Screen>
+    );
+  }
+
   return (
-    <View style={[styles.container, { backgroundColor: theme.canvas }]}>
-      <CollectionHeader count={totalJerseyCount} onAddPress={() => void startCapture()} />
-      <CollectionFactsBlock facts={collectionView.facts} />
-      {showResultCollectionCaption ? (
-        <Text style={[typography.body, styles.resultCaption, { color: theme.contentMuted }]}>
-          {RESULT_COLLECTION_BUD_CAPTION}
-        </Text>
+    <Screen>
+      <CollectionHeader
+        count={totalJerseyCount}
+        onAddPress={() => void startCapture()}
+        layout={prefs.layout}
+        onLayoutChange={selectLayout}
+      />
+      {offline ? (
+        <Banner
+          testID="collection-offline"
+          variant="offline"
+          title={SAMLING_OFFLINE.title}
+          message={SAMLING_OFFLINE.message}
+        />
       ) : null}
+      {resultCaption}
       {shouldShowProfilePrompt({
         jerseyCount: totalJerseyCount,
         state: profilePromptState,
@@ -446,97 +350,52 @@ function CollectionHome() {
           onDismiss={dismissPrompt}
         />
       ) : null}
-      <ParkedSessionRow />
-      <ShortcutChipRow
-        shortcuts={shortcuts}
-        selectedShortcutId={selectedShortcutId}
-        onSelectAlle={() => setSelectedShortcutId(null)}
-        onSelectShortcut={(shortcutId) => setSelectedShortcutId(shortcutId)}
-        onTilpasPress={() => setGenvejeOpen(true)}
-        view={prefs.view}
-        viewCount={collectionView.viewCounts[prefs.view]}
-        onViewControlPress={() => setViewSortOpen(true)}
-        onClearView={() => selectView("all")}
-      />
-      <FlatList
-        data={listRows}
-        keyExtractor={(row) => row.key}
-        contentContainerStyle={[styles.gridContent, { paddingBottom: tabBarPadding }]}
-        renderItem={({ item: row }) => renderListRow(row)}
-      />
-      <ViewSortSheet
-        visible={viewSortOpen}
-        view={prefs.view}
-        sort={prefs.sort}
-        viewCounts={collectionView.viewCounts}
-        onSelectView={selectView}
-        onSelectSort={selectSort}
-        onDismiss={() => setViewSortOpen(false)}
-      />
-      <ShortcutsSheet
-        visible={genvejeOpen}
-        accessToken={accessToken ?? ""}
-        activeShortcutId={selectedShortcutId}
-        ownerJerseys={allJerseys}
-        onDismiss={() => setGenvejeOpen(false)}
-        onShortcutDeleted={() => setSelectedShortcutId(null)}
-        onShortcutSaved={() => setSelectedShortcutId(null)}
-        onShortcutsChanged={() => {
-          void refreshAll();
-        }}
-      />
-    </View>
+      <DraftResumeRow />
+      {prefs.layout === "rail" ? (
+        <JerseyRail
+          jerseys={jerseys}
+          accessToken={accessToken}
+          bottomInset={tabBarPadding}
+          onOpen={openJerseyDetail}
+        />
+      ) : (
+        <>
+          <CrestFilterBar
+            crests={crests}
+            selected={collectionView.teamKey}
+            accessToken={accessToken}
+            onSelect={setTeamKey}
+            onViewControlPress={() => setViewSortOpen(true)}
+          />
+          {prefs.view === "all" ? null : (
+            <ActiveViewChip
+              label={COLLECTION_VIEW_LABELS_DA[prefs.view]}
+              onClear={() => selectView("all")}
+            />
+          )}
+          {collectionView.noResult ? (
+            <FilteredEmpty title={collectionView.noResult.title} onClear={showAll} />
+          ) : (
+            <CollectionGrid
+              rows={listRows}
+              accessToken={accessToken}
+              bottomInset={tabBarPadding}
+              onOpen={openJerseyDetail}
+            />
+          )}
+          <ViewSortSheet
+            visible={viewSortOpen}
+            view={prefs.view}
+            sort={prefs.sort}
+            viewCounts={collectionView.viewCounts}
+            onSelectView={selectView}
+            onSelectSort={selectSort}
+            onDismiss={() => setViewSortOpen(false)}
+          />
+        </>
+      )}
+    </Screen>
   );
 }
 
 registerPlaceHome("collection", CollectionHome);
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
-  emptyContainer: {
-    flex: 1,
-  },
-  centered: {
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  resultCaption: {
-    paddingHorizontal: space.insetMd,
-    paddingBottom: space.insetSm,
-  },
-  firstArrival: {
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
-    gap: space.gapMd,
-    paddingHorizontal: space.insetLg,
-  },
-  firstSlot: {
-    width: "50%",
-    aspectRatio: 4 / 5,
-    alignItems: "center",
-    justifyContent: "center",
-    gap: space.gapSm,
-    borderWidth: 1,
-    borderStyle: "dashed",
-    borderRadius: radius.md,
-    padding: space.insetMd,
-  },
-  gridContent: {
-    paddingHorizontal: space.insetMd,
-    gap: space.gapMd,
-  },
-  row: {
-    flexDirection: "row",
-    gap: space.gapMd,
-  },
-  groupHeading: {
-    flexDirection: "row",
-    alignItems: "baseline",
-    gap: space.gapSm,
-    paddingTop: space.insetSm,
-  },
-});

@@ -7,6 +7,9 @@ const LOCAL_EXPO_ORIGINS = [
 
 const LOCAL_ADMIN_ORIGINS = ["http://localhost:5173", "http://127.0.0.1:5173"] as const;
 
+/** The Astro site in `apps/web` (`astro dev`), which posts the waitlist form. */
+const LOCAL_WEB_ORIGINS = ["http://localhost:4321", "http://127.0.0.1:4321"] as const;
+
 /**
  * Allowed browser origins for credentialed CORS.
  * Production/staging must set CORS_ALLOWED_ORIGINS explicitly.
@@ -24,7 +27,7 @@ export function corsAllowedOrigins(): readonly string[] | false {
     return false;
   }
 
-  return [...LOCAL_EXPO_ORIGINS, ...LOCAL_ADMIN_ORIGINS];
+  return [...LOCAL_EXPO_ORIGINS, ...LOCAL_ADMIN_ORIGINS, ...LOCAL_WEB_ORIGINS];
 }
 
 export function isCorsOriginAllowed(origin: string | undefined): boolean {

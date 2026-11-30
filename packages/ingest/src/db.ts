@@ -1,4 +1,4 @@
-/** Det lille udsnit af pg, vi bruger. Både Pool og PoolClient opfylder det. */
+/** The small slice of pg we use. Both Pool and PoolClient satisfy it. */
 export interface Queryable {
   query<R extends Record<string, unknown> = Record<string, unknown>>(
     text: string,
@@ -6,7 +6,7 @@ export interface Queryable {
   ): Promise<{ rows: R[]; rowCount: number | null }>;
 }
 
-/** En forbindelse, der kan køre en transaktion (PoolClient). */
+/** A connection that can run a transaction (PoolClient). */
 export interface TransactionClient extends Queryable {
   release?: () => void;
 }
@@ -15,7 +15,7 @@ export interface ConnectionSource extends Queryable {
   connect(): Promise<TransactionClient & { release: () => void }>;
 }
 
-/** Første række fra en RETURNING/SELECT, der altid skal give en; kaster ellers. */
+/** First row of a RETURNING/SELECT that must always yield one; throws otherwise. */
 export function requireRow<T>(rows: T[], what: string): T {
   const row = rows[0];
   if (row === undefined) {
@@ -24,7 +24,7 @@ export function requireRow<T>(rows: T[], what: string): T {
   return row;
 }
 
-/** Kører fn i én transaktion. Ruller tilbage og kaster videre ved fejl. */
+/** Runs fn in one transaction. Rolls back and rethrows on error. */
 export async function inTransaction<T>(
   source: ConnectionSource,
   fn: (client: TransactionClient) => Promise<T>,
@@ -44,8 +44,8 @@ export async function inTransaction<T>(
 }
 
 /**
- * Remote Postgres kræver TLS (samme regel som @kit/db). Mangler sslmode i en remote URL, tilføjes
- * sslmode=require. Bruges af scripts og worker; URL'en logges aldrig.
+ * Remote Postgres requires TLS (same rule as @kit/db). If a remote URL has no sslmode,
+ * sslmode=require is added. Used by the scripts and the worker; the URL is never logged.
  */
 export function withTlsDefault(connectionString: string): string {
   try {
@@ -54,8 +54,8 @@ export function withTlsDefault(connectionString: string): string {
     if (host === "localhost" || host === "127.0.0.1" || url.searchParams.has("sslmode")) {
       return connectionString;
     }
-    // Samme regel som seed:bulk for CX33-lanes: krypteret forbindelse med libpq-semantik
-    // (node-pg behandler ellers "require" som verify-full og afviser værtens certifikat).
+    // Same rule as seed:bulk for the CX33 lanes: encrypted connection with libpq semantics
+    // (otherwise node-pg treats "require" as verify-full and rejects the host's certificate).
     url.searchParams.set("sslmode", "require");
     url.searchParams.set("uselibpqcompat", "true");
     return url.toString();

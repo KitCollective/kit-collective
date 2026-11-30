@@ -14,18 +14,18 @@ import { R2RawStore, type RawStore } from "./raw-store.js";
 import { deliverPendingWebhooks } from "./webhooks.js";
 
 /**
- * ingest-worker — én proces, der skiftevis kører fetch-køen, parse-køen, job-afslutning og
- * udgående webhooks. Konfiguration (se docs/runbooks/ingest-worker.md):
- *   DATABASE_URL, FIRECRAWL_API_KEY (hemmelig), INGEST_WEBHOOK_SECRET (hemmelig),
+ * ingest-worker — one process that takes turns running the fetch queue, the parse queue, job
+ * finalization and outgoing webhooks. Configuration (see docs/runbooks/ingest-worker.md):
+ *   DATABASE_URL, FIRECRAWL_API_KEY (secret), INGEST_WEBHOOK_SECRET (secret),
  *   R2_ENDPOINT, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, INGEST_RAW_BUCKET/R2_BUCKET,
- *   INGEST_WEBHOOK_URL, INGEST_PAGES_PER_SECOND (standard 1), INGEST_FETCH_ENABLED (standard true),
+ *   INGEST_WEBHOOK_URL, INGEST_PAGES_PER_SECOND (default 1), INGEST_FETCH_ENABLED (default true),
  *   INGEST_IMAGES_ENABLED, INGEST_IMAGE_BUCKET/R2_BUCKET, INGEST_IMAGE_CONTACT, INGEST_IMAGE_DELAY_MS,
- *   R2_ENV_FILE (valgfri sti til laneens R2-nøgler; overskriver process-env), INGEST_STORE_DIR
- *   (kun fallback når R2 ikke er konfigureret).
+ *   R2_ENV_FILE (optional path to the lane's R2 keys; overrides process env), INGEST_STORE_DIR
+ *   (fallback only, when R2 is not configured).
  */
 
 function log(event: string, data: Record<string, unknown> = {}): void {
-  // Struktureret log uden headere, nøgler eller forbindelsesstrenge.
+  // Structured log without headers, keys or connection strings.
   process.stdout.write(`${JSON.stringify({ at: new Date().toISOString(), event, ...data })}\n`);
 }
 
@@ -40,7 +40,7 @@ function required(name: string): string {
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 async function main(): Promise<void> {
-  // R2_ENV_FILE: læs laneens R2-nøgler fra en eksisterende env-fil (ingen kopiering af hemmeligheder).
+  // R2_ENV_FILE: read the lane's R2 keys from an existing env file (no copying of secrets).
   const r2EnvFile = process.env.R2_ENV_FILE;
   if (r2EnvFile) {
     const applied = applyR2EnvFile(r2EnvFile, process.env, { override: true });
@@ -52,7 +52,7 @@ async function main(): Promise<void> {
   const pagesPerSecond = Number(process.env.INGEST_PAGES_PER_SECOND ?? "1") || 1;
   const webhookUrl = process.env.INGEST_WEBHOOK_URL ?? null;
   const webhookSecret = process.env.INGEST_WEBHOOK_SECRET ?? "";
-  // R2 vinder, når det er konfigureret. INGEST_STORE_DIR er kun lokal fallback (samme nøgler som i R2).
+  // R2 wins when it is configured. INGEST_STORE_DIR is only a local fallback (same keys as in R2).
   const r2Ready = r2StoreConfigured();
   const storeDir = r2Ready ? null : process.env.INGEST_STORE_DIR || null;
   if (r2Ready && process.env.INGEST_STORE_DIR) {
@@ -66,7 +66,7 @@ async function main(): Promise<void> {
       })
     : null;
 
-  // Billeder hentes direkte fra FKA's CDN (ikke via Firecrawl) med en identificerende User-Agent.
+  // Images are fetched directly from FKA's CDN (not via Firecrawl) with an identifying User-Agent.
   const imagesEnabled = process.env.INGEST_IMAGES_ENABLED !== "false";
   const imageStore: ImageStore | null = !imagesEnabled
     ? null
@@ -79,7 +79,7 @@ async function main(): Promise<void> {
       `KitCollectiveBot/1.0 (+mailto:${process.env.INGEST_IMAGE_CONTACT || "contact-missing"})`,
   });
   const imageDelayMs = Number(process.env.INGEST_IMAGE_DELAY_MS ?? "1000");
-  // Kun til afgrænsede kørsler (pilot): afslut, når der ikke har været arbejde i et stykke tid.
+  // For scoped runs (pilot) only: exit when there has been no work for a while.
   const exitWhenIdleMs = Number(process.env.INGEST_EXIT_WHEN_IDLE_SECONDS ?? "0") * 1000;
   let idleSince = Date.now();
 
@@ -115,7 +115,7 @@ async function main(): Promise<void> {
         });
         if (outcome.claimed > 0) {
           didWork = true;
-          // Rate limit: en batch på n sider giver n / pagesPerSecond sekunders pause.
+          // Rate limit: a batch of n pages gives a pause of n / pagesPerSecond seconds.
           const paceMs = (outcome.claimed / pagesPerSecond) * 1000;
           nextFetchAt = Date.now() + Math.max(paceMs, outcome.backoffMs);
         } else if (outcome.backoffMs > 0) {

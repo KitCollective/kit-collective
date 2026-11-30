@@ -3,11 +3,11 @@ import { describe, it } from "node:test";
 import { checkMobilePaywallIap } from "../check-mobile-paywall-iap.mjs";
 
 const compliantPaywall = `
-<Button label="Månedlig" variant="primary" />
-<Button label="Årlig" variant="secondary" />
-<Button label="Gendan køb" variant="tertiary" />
-typography.mono
-webUnavailableMessage
+<Button variant="primary" />
+<Button variant="text" label="Gendan køb" />
+<Button variant="text" label="Vilkår" />
+<Button variant="text" label="Privatliv" />
+{view.renewal}
 `;
 
 const compliantMobilePackage = JSON.stringify({
@@ -59,14 +59,27 @@ describe("checkMobilePaywallIap", () => {
     assert.ok(violations.some((line) => line.includes("react-native-iap")));
   });
 
-  it("fails when Restore uses secondary instead of tertiary", () => {
-    const violations = checkMobilePaywallIap({
-      paywallSource: compliantPaywall.replace('variant="tertiary"', 'variant="secondary"'),
+  const violationsFor = (paywallSource) =>
+    checkMobilePaywallIap({
+      paywallSource,
       mobilePackageJson: compliantMobilePackage,
       nativeStoreBillingSource: compliantNativeStoreBilling,
       storeBillingClientSource: compliantStoreClient,
     });
-    assert.ok(violations.some((line) => line.includes("Gendan køb")));
+
+  it("fails when Restore is not a text link", () => {
+    const source = compliantPaywall.replace('variant="text" label="Gendan', 'label="Gendan');
+    assert.ok(violationsFor(source).some((line) => line.includes("Gendan køb")));
+  });
+
+  it("fails when a second buy button appears", () => {
+    const source = `${compliantPaywall}<Button variant="primary" />`;
+    assert.ok(violationsFor(source).some((line) => line.includes("exactly one primary")));
+  });
+
+  it("fails when the renewal terms are gone", () => {
+    const source = compliantPaywall.replace("{view.renewal}", "");
+    assert.ok(violationsFor(source).some((line) => line.includes("renewal")));
   });
 
   it("fails when hardcoded kroner appears in paywall", () => {

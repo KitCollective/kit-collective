@@ -25,7 +25,7 @@ const URL_A =
 const URL_B =
   "https://www.footballkitarchive.com/inverness-caledonian-thistle-2010-11-home-kit-78241/";
 
-/** Testhjælper: værdien skal findes. */
+/** Test helper: the value must exist. */
 function must<T>(value: T | null | undefined, what = "value"): T {
   if (value === null || value === undefined) {
     throw new Error(`Expected ${what}`);

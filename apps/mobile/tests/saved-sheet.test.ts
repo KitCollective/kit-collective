@@ -25,7 +25,7 @@ describe("buildSavedSheetModel", () => {
       count: 5,
     });
     expect(model.title).toBe("Gemt");
-    expect(model.summary).toBe("Arsenal · 2023/24 · Hjemme");
+    expect(model.summary).toBe("Arsenal 2023/24, hjemme");
     expect(model.countLine).toBe("Trøje nr. 5 i din samling");
     expect(model.nextLabel).toBe("Tilføj næste trøje");
     expect(model.sameSideLabel).toBe("Endnu en Arsenal");
@@ -52,7 +52,7 @@ describe("buildSavedSheetModel", () => {
     });
     expect(model.sameSideLabel).toBeNull();
     expect(model.sameSide).toBeNull();
-    expect(model.summary).toBe("2023/24 · Hjemme");
+    expect(model.summary).toBe("2023/24, hjemme");
   });
 });
 
@@ -65,6 +65,6 @@ describe("PostSaveSheet source", () => {
     expect(source).not.toContain("Ny trøje");
     expect(source).not.toContain("Til samling");
     expect(source).toContain('variant="secondary"');
-    expect(source).toContain('variant="tertiary"');
+    expect(source).toContain('variant="text"');
   });
 });

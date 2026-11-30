@@ -1,4 +1,10 @@
 import { IdentityAuthError } from "@/auth/identity-auth-error";
+import {
+  CODE_EXPIRED_MESSAGE,
+  CODE_RESEND_EXPIRED_LABEL,
+  CODE_WRONG_MESSAGE,
+  resendLabel,
+} from "@/first-session/code-copy";
 
 /** Digits in the e-mail sign-in code. Mirrors `IDENTITY_CODE_LENGTH` in the API contract. */
 export const CODE_LENGTH = 6;
@@ -44,4 +50,32 @@ export function codeFailureFromError(error: unknown): CodeFailure {
 /** One tick of the Send igen countdown. */
 export function nextCountdown(seconds: number): number {
   return Math.max(0, seconds - 1);
+}
+
+export type CodeStepStatus = "idle" | "verifying" | "wrong" | "expired";
+
+export type CodeStepState = {
+  error: string | null;
+  editable: boolean;
+  resend: { label: string; disabled: boolean; primary: boolean };
+};
+
+/** What the code step shows for a status and the seconds left before a new code may be sent. */
+export function codeStepState(status: CodeStepStatus, resendSeconds: number): CodeStepState {
+  if (status === "expired") {
+    return {
+      error: CODE_EXPIRED_MESSAGE,
+      editable: false,
+      resend: { label: CODE_RESEND_EXPIRED_LABEL, disabled: false, primary: true },
+    };
+  }
+  return {
+    error: status === "wrong" ? CODE_WRONG_MESSAGE : null,
+    editable: status !== "verifying",
+    resend: {
+      label: resendLabel(resendSeconds),
+      disabled: resendSeconds > 0,
+      primary: false,
+    },
+  };
 }

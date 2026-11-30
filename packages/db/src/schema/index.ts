@@ -9,8 +9,10 @@ import {
   ENTITLEMENT_SOURCES,
   EXTERNAL_ID_ENTITY_TYPES,
   HONOUR_SUBJECT_TYPES,
-  JERSEY_CONDITIONS,
+  JERSEY_CONDITION_MAX,
+  JERSEY_CONDITION_MIN,
   JERSEY_SIZES,
+  type JerseyCondition,
   KIT_PHOTO_RIGHTS,
   KIT_PHOTO_VISIBILITY,
   KIT_TYPES,
@@ -19,9 +21,9 @@ import {
   LABEL_SOURCES,
   NATIONAL_TEAM_GENDERS,
   OCR_STATUSES,
-  PHOTO_ROLES,
   PHOTO_SOURCES,
   PREFERRED_FOOT,
+  USER_JERSEY_PHOTO_ROLES,
   USER_LOCALES,
   USER_ROLES,
   VISION_EVAL_CLASSES,
@@ -87,8 +89,7 @@ export const identityLinkedProviderEnum = pgEnum(
 export const userLocaleEnum = pgEnum("user_locale", USER_LOCALES);
 export const appearanceModeEnum = pgEnum("appearance_mode", APPEARANCE_MODES);
 export const jerseySizeEnum = pgEnum("jersey_size", JERSEY_SIZES);
-export const jerseyConditionEnum = pgEnum("jersey_condition", JERSEY_CONDITIONS);
-export const photoRoleEnum = pgEnum("photo_role", PHOTO_ROLES);
+export const photoRoleEnum = pgEnum("photo_role", USER_JERSEY_PHOTO_ROLES);
 export const photoSourceEnum = pgEnum("photo_source", PHOTO_SOURCES);
 export const ocrStatusEnum = pgEnum("ocr_status", OCR_STATUSES);
 export const authenticityEnum = pgEnum("authenticity", AUTHENTICITY_VALUES);
@@ -232,7 +233,7 @@ export const season = pgTable("season", {
   startsOn: date("starts_on").notNull(),
   endsOn: date("ends_on").notNull(),
   calendarKind: calendarKindEnum("calendar_kind").notNull(),
-  /** Den kanoniske sæson med samme label (0042); sættes af en trigger ved insert. */
+  /** The canonical season with the same label (0047), set by a trigger on insert. */
   canonicalSeasonId: uuid("canonical_season_id").references((): AnyPgColumn => canonicalSeason.id),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
@@ -335,15 +336,15 @@ export const kit = pgTable("kit", {
   description: text("description"),
   validFrom: date("valid_from"),
   validTo: date("valid_to"),
-  /** Organisationssæsonen, der ejer kittet (0043). Null indtil datamigreringen har kørt. */
+  /** The organization season that owns the kit (0048). Null until the data migration has run. */
   organizationSeasonId: uuid("organization_season_id").references(
     (): AnyPgColumn => organizationSeason.id,
   ),
-  /** Målmandssæt-nummer (gk-1, gk-2 ...). 0 = ikke nummereret. Kun gk må have andet end 0. */
+  /** Goalkeeper kit number (gk-1, gk-2 ...). 0 = not numbered. Only gk may have anything but 0. */
   gkSlot: smallint("gk_slot").notNull().default(0),
-  /** Normaliseret variant ('' = standardudgaven, fx 'v2', 'european', 'cup'). */
+  /** Normalized variant ('' = the standard edition, e.g. 'v2', 'european', 'cup'). */
   variantSlug: text("variant_slug").notNull().default(""),
-  /** Udgavenummer af samme type (home-2 = 2). */
+  /** Edition number of the same type (home-2 = 2). */
   ordinal: smallint("ordinal").notNull().default(1),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
@@ -527,6 +528,17 @@ export const notificationPreference = pgTable("notification_preference", {
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
+/**
+ * Waitlist signup: an e-mail left on the public landing page before the app is out. Not a
+ * Collector and not linked to one. The e-mail is stored lower case and is the key, so a second
+ * signup with the same address changes nothing.
+ */
+export const waitlistSignup = pgTable("waitlist_signup", {
+  email: text("email").primaryKey(),
+  source: text("source").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
 export const identityProvider = pgTable(
   "identity_provider",
   {
@@ -655,9 +667,12 @@ export const userJersey = pgTable(
     catalogKitId: uuid("catalog_kit_id").references(() => kit.id),
     type: kitTypeEnum("type").notNull(),
     size: jerseySizeEnum("size").notNull(),
-    condition: jerseyConditionEnum("condition").notNull(),
+    /** Whole number 1–10: 1 is worn out, 10 is as new. */
+    condition: smallint("condition").$type<JerseyCondition>().notNull(),
     authenticity: authenticityEnum("authenticity").notNull().default("unknown"),
+    /** The Collector's own story about this UserJersey. */
     notes: text("notes"),
+    signed: boolean("signed").notNull().default(false),
     draftId: uuid("draft_id"),
     biddingEnabled: boolean("bidding_enabled").notNull().default(false),
     private: boolean("private").notNull().default(false),
@@ -671,6 +686,10 @@ export const userJersey = pgTable(
         (${table.clubId} IS NOT NULL AND ${table.nationalTeamId} IS NULL)
         OR (${table.clubId} IS NULL AND ${table.nationalTeamId} IS NOT NULL)
       )`,
+    ),
+    check(
+      "user_jersey_condition_range",
+      sql`${table.condition} BETWEEN ${sql.raw(String(JERSEY_CONDITION_MIN))} AND ${sql.raw(String(JERSEY_CONDITION_MAX))}`,
     ),
   ],
 );
@@ -1286,8 +1305,8 @@ export const jerseyDraftRelations = relations(jerseyDraft, ({ one }) => ({
 }));
 
 // ---------------------------------------------------------------------------------------------
-// Organisationsmodel (migration 0042) — ADR-0068. En Organization har samme UUID som den
-// eksisterende club- eller national_team-række; navne bor fortsat i catalog_label.
+// Organization model (migration 0047), ADR-0072. An Organization has the same UUID as the
+// existing club or national_team row. Names still live in catalog_label.
 // ---------------------------------------------------------------------------------------------
 
 export const ORGANIZATION_KINDS = ["club", "national_team"] as const;
@@ -1356,7 +1375,7 @@ export const nationalTeamProfile = pgTable(
   ],
 );
 
-/** Én sæson pr. label ("2010/11", "2010"), uafhængig af liga. */
+/** One season per label ("2010/11", "2010"), independent of league. */
 export const canonicalSeason = pgTable(
   "canonical_season",
   {
@@ -1410,7 +1429,7 @@ export const competitionSeason = pgTable(
   ],
 );
 
-/** Organisationen i en sæson. Ejer kits via kit.organization_season_id. */
+/** The organization in one season. Owns kits via kit.organization_season_id. */
 export const organizationSeason = pgTable(
   "organization_season",
   {
@@ -1429,7 +1448,7 @@ export const organizationSeason = pgTable(
   ],
 );
 
-/** Deltagelse: en organisation i en konkurrencesæson. */
+/** Participation: an organization in a competition season. */
 export const team = pgTable(
   "team",
   {
@@ -1460,7 +1479,7 @@ export const EXTERNAL_REF_ENTITY_KINDS = [
   "kit",
 ] as const;
 
-/** Eksterne ID'er for den nye model (fx FKA-hold t1578, FKA-konkurrence l254, FKA-producent b12). */
+/** External IDs for the new model (e.g. FKA team t1578, FKA competition l254, FKA manufacturer b12). */
 export const externalRef = pgTable(
   "external_ref",
   {
@@ -1482,7 +1501,7 @@ export const externalRef = pgTable(
 );
 
 // ---------------------------------------------------------------------------------------------
-// Kit-identitet og proveniens (migration 0043).
+// Kit identity and provenance (migration 0048).
 // ---------------------------------------------------------------------------------------------
 
 export const kitImage = pgTable(
@@ -1569,7 +1588,7 @@ export const kitSponsor = pgTable(
 
 export const KIT_SOURCES = ["fka", "fkapi", "transfermarkt", "manual", "internet_archive"] as const;
 
-/** Proveniens pr. kilde. Upsert-nøglen er (source, external_id). */
+/** Provenance per source. The upsert key is (source, external_id). */
 export const kitSource = pgTable(
   "kit_source",
   {
@@ -1599,7 +1618,7 @@ export const kitSource = pgTable(
 );
 
 // ---------------------------------------------------------------------------------------------
-// URL-registry og ingest-drift (migration 0044).
+// URL registry and ingest operations (migration 0049).
 // ---------------------------------------------------------------------------------------------
 
 export const INGEST_SOURCES = ["fka", "transfermarkt"] as const;
@@ -1761,7 +1780,7 @@ export const sourceUrlMatchHistory = pgTable(
   (table) => [index("source_url_match_history_url_idx").on(table.sourceUrlId, table.changedAt)],
 );
 
-/** Uforanderligt råindhold. Rækken og R2-objekterne overskrives aldrig. */
+/** Immutable raw content. The row and the R2 objects are never overwritten. */
 export const rawPage = pgTable(
   "raw_page",
   {
@@ -1842,7 +1861,7 @@ export const ingestJobItem = pgTable(
   ],
 );
 
-/** Kildeloggen: ét hentningsforsøg pr. række. */
+/** The source log: one fetch attempt per row. */
 export const sourceUrlFetch = pgTable(
   "source_url_fetch",
   {
@@ -1897,7 +1916,7 @@ export const INGEST_ISSUE_STAGES = [
   "promote",
 ] as const;
 
-/** Fejllisten. Åbne fejl er unikke på fingerprint, så genkørsler ikke dublerer dem. */
+/** The error list. Open errors are unique on fingerprint, so reruns do not duplicate them. */
 export const ingestIssue = pgTable(
   "ingest_issue",
   {

@@ -6,7 +6,7 @@ import {
 } from "@aws-sdk/client-s3";
 import { assertIngestBucket, r2EndpointFromEnv } from "./r2-env.js";
 
-/** Lager til rå HTML og markdown. Nøgler er indholdsadresserede, så intet overskrives. */
+/** Storage for raw HTML and markdown. Keys are content-addressed, so nothing is overwritten. */
 export interface RawStore {
   put(key: string, body: string, contentType: string): Promise<void>;
   get(key: string): Promise<string | null>;
@@ -39,8 +39,8 @@ export class MemoryRawStore implements RawStore {
 }
 
 /**
- * R2 via S3-API'et, samme miljøvariabler som seed/fkapi (R2_ENDPOINT, R2_ACCESS_KEY_ID,
- * R2_SECRET_ACCESS_KEY). Rå sider lægges i INGEST_RAW_BUCKET (standard: R2_BUCKET).
+ * R2 through the S3 API, same environment variables as seed/fkapi (R2_ENDPOINT, R2_ACCESS_KEY_ID,
+ * R2_SECRET_ACCESS_KEY). Raw pages go into INGEST_RAW_BUCKET (default: R2_BUCKET).
  */
 export class R2RawStore implements RawStore {
   private readonly client: S3Client;
@@ -63,7 +63,7 @@ export class R2RawStore implements RawStore {
   }
 
   static fromEnv(): R2RawStore {
-    // Tom streng (fx fra compose) tæller som ikke sat.
+    // An empty string (e.g. from compose) counts as not set.
     const bucket = process.env.INGEST_RAW_BUCKET || process.env.R2_BUCKET || "";
     const missing = ["R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY"].filter(
       (name) => !process.env[name],

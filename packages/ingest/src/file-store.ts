@@ -4,9 +4,9 @@ import type { ImageStore } from "./image-store.js";
 import type { RawStore } from "./raw-store.js";
 
 /**
- * Lokale diskadaptere med de samme nøgler som R2 (raw/fka/<sha>.html, kits/fka/<id>/<sha>.<ext>).
- * Kun til udvikling og afgrænsede piloter, når laneens R2 ikke er konfigureret (INGEST_STORE_DIR).
- * Mappen kan senere synkroniseres til bucketten uden at nøglerne ændres.
+ * Local disk adapters with the same keys as R2 (raw/fka/<sha>.html, kits/fka/<id>/<sha>.<ext>).
+ * Only for development and scoped pilots when the lane's R2 is not configured (INGEST_STORE_DIR).
+ * The folder can later be synced to the bucket without changing the keys.
  */
 function safePath(root: string, key: string): string {
   const base = resolve(root);

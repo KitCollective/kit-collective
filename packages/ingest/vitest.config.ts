@@ -1,6 +1,6 @@
 import { defineConfig } from "vitest/config";
 
-// Integrationstestene nulstiller én database, så filerne køres efter hinanden.
+// The integration tests reset one database, so the files run one after another.
 export default defineConfig({
   test: {
     fileParallelism: false,

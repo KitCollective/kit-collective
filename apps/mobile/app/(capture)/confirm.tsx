@@ -1,8 +1,8 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useState } from "react";
-import { ScrollView, StyleSheet, Text, View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { ScrollView } from "react-native";
 import { useAuth } from "@/auth/AuthProvider";
+import { captureScrollStyle } from "@/capture/capture-style";
 import { addJerseyDraft, setActiveDraft, switchSingleToBulkBind } from "@/capture/captureSession";
 import { resolveVisionEnabled } from "@/capture/chooserVision";
 import {
@@ -13,6 +13,7 @@ import {
 import { confirmJerseyIndexPlacement } from "@/capture/confirmPhotoStrip";
 import { visionMatcherRemainingToOutOfQuota } from "@/capture/confirmVisionQuota";
 import { visionRequestToken } from "@/capture/identitySuggestRequest";
+import { OfflinePhotosScreen } from "@/capture/offline-photos-screen";
 import { leaveOverviewSession } from "@/capture/parkedSession";
 import { warmDevicePrepareForDraftRuntime } from "@/capture/photoPrepareRuntime";
 import { scanLineLedger } from "@/capture/scanLineLedger";
@@ -20,30 +21,24 @@ import { useConfirmExit } from "@/capture/use-confirm-exit";
 import { useConfirmPhotos } from "@/capture/use-confirm-photos";
 import { useConfirmVision } from "@/capture/use-confirm-vision";
 import { useConfirmSave } from "@/capture/useConfirmSave";
-import { JerseyTabBar, jerseyTabBarWidth } from "@/components/bulk/JerseyTabBar";
+import { JerseyTabBar } from "@/components/bulk/JerseyTabBar";
 import { UnboundPhotosRow } from "@/components/bulk/UnboundPhotosRow";
-import { ConfirmHubHeader, confirmHubHeaderScrollPadding } from "@/components/confirm-hub-header";
 import { ConfirmIdentityBlock } from "@/components/confirm-identity-block";
 import { ConfirmPhotoViewer } from "@/components/confirm-photo-viewer";
-import { ConfirmSectionRow } from "@/components/confirm-section-row";
 import { ConfirmSizeCondition } from "@/components/confirm-size-condition";
 import { ConfirmVisionSlot } from "@/components/confirm-vision-slot";
 import { PhotoLightbox } from "@/components/photo-lightbox";
 import { PostSaveSheet } from "@/components/post-save-sheet";
-import { BUTTON_DOCK_FADE_SCROLL_PADDING, Button, ButtonDock } from "@/components/ui";
+import { useKitTheme } from "@/kit-theme";
 import { stickySize } from "@/prefs/stickySizeStore";
 import { useVisionSwitch } from "@/prefs/vision-switch-device";
-import { useTypography } from "@/theme/brand-fonts";
-import { space } from "@/theme/tokens";
 import { useReduceMotion } from "@/theme/use-reduce-motion";
-import { useTheme } from "@/theme/use-theme";
+import { Button, DrillHeader, Inset, ListRow, Screen, Stack, Text } from "@/ui";
 
 export default function ConfirmScreen() {
   const router = useRouter();
-  const theme = useTheme();
-  const typography = useTypography();
+  const theme = useKitTheme();
   const reduceMotion = useReduceMotion();
-  const insets = useSafeAreaInsets();
   const { sessionId } = useLocalSearchParams<{
     sessionId: string;
   }>();
@@ -146,11 +141,20 @@ export default function ConfirmScreen() {
     });
   };
 
-  const fadeDockScrollPadding =
-    BUTTON_DOCK_FADE_SCROLL_PADDING + Math.max(insets.bottom, space.insetMd);
-
   if (!sessionId || !draft || !photos.photoUris) {
     return null;
+  }
+
+  // A single jersey that Vision could not read for want of a network: say the photos are safe.
+  if (vision.offline && !isBulk) {
+    return (
+      <OfflinePhotosScreen
+        uris={draft.photos.map((photo) => photo.uri)}
+        onRetry={vision.retryOffline}
+        onFillIn={vision.dismissOffline}
+        onClose={exitToCollection}
+      />
+    );
   }
 
   const activeJerseyIndex = state?.drafts.findIndex((entry) => entry.id === draft.id) ?? 0;
@@ -165,6 +169,8 @@ export default function ConfirmScreen() {
   const identityBlock = resolveIdentityBlock({
     draft,
     visionOn,
+    visionUsedUp: outOfQuota,
+    unreached: vision.unreached,
     inFlight: identityInFlight,
     filledByVision: vision.filledByVision,
     suggestion: identitySuggestion,
@@ -174,6 +180,7 @@ export default function ConfirmScreen() {
   const indexPlacement = confirmJerseyIndexPlacement(jerseyCount);
   const unboundUris = state?.unboundUris ?? [];
   const showSandbox = unboundUris.length > 0;
+  const scroll = captureScrollStyle(theme);
 
   const jerseyIndex = state ? (
     <JerseyTabBar
@@ -181,27 +188,40 @@ export default function ConfirmScreen() {
       activeDraftId={state.activeDraftId}
       onSelectDraft={handleSelectDraft}
       onAddJersey={handleAddJersey}
-      showPhotoCount={indexPlacement === "row"}
+      showPhotoCount
     />
   ) : null;
 
   return (
-    <View style={[styles.container, { backgroundColor: theme.canvas }]}>
+    <Screen safeBottom>
+      {/* One jersey needs no index: only the way to add the next one. */}
+      <DrillHeader
+        title="Bekræft"
+        backIcon="close"
+        backLabel="Luk"
+        backTestID="confirm-close"
+        onBack={exitToCollection}
+        action={
+          indexPlacement === "header"
+            ? {
+                icon: "add",
+                label: "Tilføj trøje",
+                testID: "jersey-index-add",
+                onPress: handleAddJersey,
+              }
+            : undefined
+        }
+      />
+
       <ScrollView
-        contentContainerStyle={[
-          styles.scrollContent,
-          {
-            paddingTop: confirmHubHeaderScrollPadding(insets.top, {
-              withIndex: indexPlacement === "header",
-            }),
-            paddingBottom: fadeDockScrollPadding,
-          },
-        ]}
+        style={scroll.fill}
+        contentContainerStyle={scroll.content}
         keyboardShouldPersistTaps="handled"
       >
-        {indexPlacement === "row" ? jerseyIndex : null}
+        {indexPlacement === "row" ? <Inset x="lg">{jerseyIndex}</Inset> : null}
 
-        <View style={styles.photoStack}>
+        {/* Viewer and sandbox share one tighter gap, so the sandbox reads as attached. */}
+        <Stack gap="md">
           <ConfirmPhotoViewer
             photoUris={photos.photoUris}
             photoCount={draft.photos.length}
@@ -211,23 +231,23 @@ export default function ConfirmScreen() {
           />
 
           {showSandbox ? (
-            <View style={styles.sandbox}>
-              {unboundUris.length > 0 ? (
-                <Text style={[typography.caption, { color: theme.contentSecondary }]}>
+            <Inset x="lg">
+              <Stack gap="sm">
+                <Text variant="caption" color="contentSecondary">
                   {unboundUris.length === 1
                     ? "1 foto uden trøje"
                     : `${unboundUris.length} fotos uden trøje`}
                 </Text>
-              ) : null}
-              <UnboundPhotosRow
-                uris={unboundUris}
-                activeTabLabel={activeTabLabel}
-                onPressPhoto={photos.bindUnboundPhoto}
-                onDiscardPhoto={photos.discardUnboundPhoto}
-              />
-            </View>
+                <UnboundPhotosRow
+                  uris={unboundUris}
+                  activeTabLabel={activeTabLabel}
+                  onPressPhoto={photos.bindUnboundPhoto}
+                  onDiscardPhoto={photos.discardUnboundPhoto}
+                />
+              </Stack>
+            </Inset>
           ) : null}
-        </View>
+        </Stack>
 
         <ConfirmVisionSlot
           catalogMiss={vision.catalogMiss}
@@ -246,36 +266,24 @@ export default function ConfirmScreen() {
 
         <ConfirmSizeCondition draft={draft} mutate={mutate} />
 
-        <View style={styles.hubSpacer} />
-
-        <ConfirmSectionRow
+        <ListRow
+          variant="value"
           title="Badge og noter"
-          meta="valgfrit"
+          value="Valgfrit"
           testID="confirm-section-details"
           onPress={() => openSection("details")}
         />
       </ScrollView>
 
-      <ConfirmHubHeader
-        onClose={exitToCollection}
-        trailing={
-          indexPlacement === "header" ? (
-            <View style={{ width: jerseyTabBarWidth(1), flexShrink: 0 }}>{jerseyIndex}</View>
-          ) : null
-        }
-      />
-
-      <ButtonDock variant="fade">
+      <Inset x="lg">
         <Button
           label={saveLabel}
           testID="confirm-save"
-          variant="primary"
-          width="fill"
           loading={saving}
           disabled={!saveEnabled}
           onPress={() => void handleSave()}
         />
-      </ButtonDock>
+      </Inset>
 
       <PostSaveSheet
         visible={postSaveOpen}
@@ -297,27 +305,6 @@ export default function ConfirmScreen() {
           onChangeRole={photos.changeLightboxPhotoRole}
         />
       ) : null}
-    </View>
+    </Screen>
   );
 }
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
-  scrollContent: {
-    flexGrow: 1,
-    padding: space.insetLg,
-    gap: space.gapLg,
-  },
-  hubSpacer: {
-    flexGrow: 1,
-  },
-  // Tighter than the column's gapLg so the sandbox reads as attached to the viewer.
-  photoStack: {
-    gap: space.gapMd,
-  },
-  sandbox: {
-    gap: space.gapSm,
-  },
-});

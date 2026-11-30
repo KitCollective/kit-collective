@@ -235,7 +235,7 @@ async function saveJerseyForUser(
       seasonId: fixture.seasonId,
       type: "home",
       size: options.size ?? "m",
-      condition: "used",
+      condition: 7,
       ...(options.catalogKitId !== undefined ? { catalogKitId: options.catalogKitId } : {}),
       photos: [{ role: "front", source: "gallery", contentBase64: JPEG_BASE64 }],
     },
@@ -262,7 +262,7 @@ async function saveNationalTeamJerseyForUser(
       seasonId: fixture.seasonId,
       type: "home",
       size: "m",
-      condition: "used",
+      condition: 7,
       photos: [{ role: "front", source: "gallery", contentBase64: JPEG_BASE64 }],
     },
   });
@@ -431,7 +431,7 @@ describe("Collection /v1", () => {
         seasonId: "00000000-0000-0000-0000-000000000002",
         type: "home",
         size: "m",
-        condition: "used",
+        condition: 7,
         photos: [{ role: "front", source: "gallery", contentBase64: JPEG_BASE64 }],
       },
     });
@@ -456,7 +456,7 @@ describe("Collection /v1", () => {
         catalogKitId: null,
         type: "home",
         size: "m",
-        condition: "used",
+        condition: 7,
         photos: [{ role: "front", source: "gallery", contentBase64: JPEG_BASE64 }],
       },
     });
@@ -488,7 +488,7 @@ describe("Collection /v1", () => {
         seasonId: fixture.seasonId,
         type: "home",
         size: "m",
-        condition: "used",
+        condition: 7,
         photos: [{ role: "front", source: "gallery", contentBase64: JPEG_BASE64 }],
       },
     });
@@ -531,7 +531,7 @@ describe("Collection /v1", () => {
         seasonId: fixture.seasonId,
         type: "home",
         size: "m",
-        condition: "used",
+        condition: 7,
         photos: [{ role: "front", source: "gallery", contentBase64: JPEG_BASE64 }],
       },
     });
@@ -556,7 +556,7 @@ describe("Collection /v1", () => {
         seasonId: fixture.seasonId,
         type: "home",
         size: "m",
-        condition: "used",
+        condition: 7,
         photos: [
           { role: "front", source: "gallery", contentBase64: JPEG_BASE64 },
           { role: "front", source: "gallery", contentBase64: JPEG_BASE64 },
@@ -583,7 +583,7 @@ describe("Collection /v1", () => {
         seasonId: fixture.seasonId,
         type: "home",
         size: "m",
-        condition: "used",
+        condition: 7,
         photos: [
           { role: "front", source: "gallery", contentBase64: JPEG_BASE64 },
           { role: "other", source: "gallery", contentBase64: JPEG_BASE64, label: "Vaskemærke" },
@@ -612,7 +612,7 @@ describe("Collection /v1", () => {
         seasonId: fixture.seasonId,
         type: "away",
         size: "l",
-        condition: "new",
+        condition: 10,
         photos: [{ role: "front", source: "gallery", contentBase64: JPEG_BASE64 }],
       },
     });
@@ -634,6 +634,36 @@ describe("Collection /v1", () => {
     expect(JSON.stringify(body)).not.toContain("kit/");
   });
 
+  it("saves a condition from 1 to 10 and refuses anything else", async () => {
+    const session = await registerSession(app, "condition@example.com");
+    const fixture = await insertClubSeasonFixture();
+    const save = (condition: unknown) =>
+      app.inject({
+        method: "POST",
+        url: "/v1/collection/jerseys/save",
+        headers: {
+          authorization: `Bearer ${session.accessToken}`,
+        },
+        payload: {
+          clubId: fixture.clubId,
+          seasonId: fixture.seasonId,
+          type: "home",
+          size: "m",
+          condition,
+          photos: [{ role: "front", source: "gallery", contentBase64: JPEG_BASE64 }],
+        },
+      });
+
+    for (const condition of [0, 11, 7.5, "used"]) {
+      expect((await save(condition)).statusCode, String(condition)).toBe(400);
+    }
+    for (const condition of [1, 10]) {
+      const saved = await save(condition);
+      expect(saved.statusCode, String(condition)).toBe(201);
+      expect(JSON.parse(saved.body).jersey.condition).toBe(condition);
+    }
+  });
+
   it("is idempotent when the same draftId is retried", async () => {
     const session = await registerSession(app, "draft@example.com");
     const fixture = await insertClubSeasonFixture();
@@ -651,7 +681,7 @@ describe("Collection /v1", () => {
         seasonId: fixture.seasonId,
         type: "home",
         size: "s",
-        condition: "worn",
+        condition: 4,
         photos: [{ role: "front", source: "gallery", contentBase64: JPEG_BASE64 }],
       },
     });
@@ -668,7 +698,7 @@ describe("Collection /v1", () => {
         seasonId: fixture.seasonId,
         type: "home",
         size: "s",
-        condition: "worn",
+        condition: 4,
         photos: [{ role: "front", source: "gallery", contentBase64: JPEG_BASE64 }],
       },
     });
@@ -706,7 +736,7 @@ describe("Collection /v1", () => {
         seasonId: fixture.seasonId,
         type: "home",
         size: "m",
-        condition: "used",
+        condition: 7,
         photos: [{ role: "front", source: "gallery", contentBase64: JPEG_BASE64 }],
       },
     });
@@ -743,7 +773,7 @@ describe("Collection /v1", () => {
         seasonId: fixture.seasonId,
         type: "away",
         size: "l",
-        condition: "new",
+        condition: 10,
         photos: [{ role: "front", source: "gallery", contentBase64: JPEG_BASE64 }],
       },
     });
@@ -767,7 +797,7 @@ describe("Collection /v1", () => {
         seasonId: fixture.seasonId,
         type: "home",
         size: "m",
-        condition: "used",
+        condition: 7,
         photos: [{ role: "front", source: "gallery", contentBase64: JPEG_BASE64 }],
       },
     });
@@ -1106,7 +1136,7 @@ describe("Collection /v1", () => {
           seasonId: fixture.seasonId,
           type: "home",
           size: "l",
-          condition: "worn",
+          condition: 4,
           playerId,
           patchIds: [patchId],
           photos: [{ role: "front", source: "gallery", contentBase64: JPEG_BASE64 }],
@@ -1118,14 +1148,14 @@ describe("Collection /v1", () => {
 
       const fullPeer = await getPeerJersey(viewer, full.id);
       expect(fullPeer.size).toBe("l");
-      expect(fullPeer.condition).toBe("worn");
+      expect(fullPeer.condition).toBe(4);
       expect(fullPeer.playerLabel).toBe("Jonas Wind");
       expect(fullPeer.playerNumber).toBe("9");
       expect(fullPeer.patches).toEqual([{ id: patchId, label: "Superligaen" }]);
 
       const plainPeer = await getPeerJersey(viewer, plain.id);
       expect(plainPeer.size).toBe("s");
-      expect(plainPeer.condition).toBe("used");
+      expect(plainPeer.condition).toBe(7);
       expect(plainPeer.playerLabel).toBeNull();
       expect(plainPeer.playerNumber).toBeNull();
       expect(plainPeer.patches).toEqual([]);
@@ -1486,6 +1516,128 @@ describe("Collection /v1", () => {
     expect(emptyBody.favorites).toHaveLength(0);
   });
 
+  describe("signed jersey, detail close-ups and the story (Trøjerummet ticket 11)", () => {
+    const patchStory = (session: Session, jerseyId: string, payload: Record<string, unknown>) =>
+      app.inject({
+        method: "PATCH",
+        url: `/v1/collection/jerseys/${jerseyId}/story`,
+        headers: { authorization: `Bearer ${session.accessToken}` },
+        payload,
+      });
+
+    it("marks a jersey signed and unmarks it", async () => {
+      const fixture = await insertClubSeasonFixture();
+      const owner = await registerSession(app, "signed-owner@example.com");
+      const saved = await saveJerseyForUser(app, owner, fixture);
+      expect(saved.signed).toBe(false);
+
+      const marked = await patchStory(owner, saved.id, { signed: true });
+      expect(marked.statusCode).toBe(200);
+      expect((await findOwnJersey(app, owner, saved.id))?.signed).toBe(true);
+
+      const unmarked = await patchStory(owner, saved.id, { signed: false });
+      expect(unmarked.statusCode).toBe(200);
+      expect((await findOwnJersey(app, owner, saved.id))?.signed).toBe(false);
+    });
+
+    it("saves the story in notes, keeps it when only signed changes, and can remove it", async () => {
+      const fixture = await insertClubSeasonFixture();
+      const owner = await registerSession(app, "story-owner@example.com");
+      const saved = await saveJerseyForUser(app, owner, fixture);
+      expect(saved.notes).toBeNull();
+
+      const story = "Signeret efter hjemmekampen.";
+      const written = await patchStory(owner, saved.id, { notes: `  ${story}  ` });
+      expect(written.statusCode).toBe(200);
+      expect((await findOwnJersey(app, owner, saved.id))?.notes).toBe(story);
+
+      await patchStory(owner, saved.id, { signed: true });
+      expect((await findOwnJersey(app, owner, saved.id))?.notes).toBe(story);
+
+      const cleared = await patchStory(owner, saved.id, { notes: "   " });
+      expect(cleared.statusCode).toBe(200);
+      const after = await findOwnJersey(app, owner, saved.id);
+      expect(after?.notes).toBeNull();
+      expect(after?.signed).toBe(true);
+    });
+
+    it("keeps signed and the story through an edit of the facts", async () => {
+      const fixture = await insertClubSeasonFixture();
+      const owner = await registerSession(app, "story-edit-owner@example.com");
+      const saved = await saveJerseyForUser(app, owner, fixture);
+      await patchStory(owner, saved.id, { signed: true, notes: "Fra tribunen" });
+
+      const edited = await app.inject({
+        method: "PATCH",
+        url: `/v1/collection/jerseys/${saved.id}`,
+        headers: { authorization: `Bearer ${owner.accessToken}` },
+        payload: {
+          clubId: fixture.clubId,
+          seasonId: fixture.seasonId,
+          type: "away",
+          size: "l",
+          condition: 9,
+        },
+      });
+      expect(edited.statusCode).toBe(200);
+      const after = await findOwnJersey(app, owner, saved.id);
+      expect(after).toMatchObject({ signed: true, notes: "Fra tribunen" });
+    });
+
+    it("refuses an empty change, a too long story, a stranger and a missing sign-in", async () => {
+      const fixture = await insertClubSeasonFixture();
+      const owner = await registerSession(app, "story-guard-owner@example.com");
+      const stranger = await registerSession(app, "story-guard-stranger@example.com");
+      const saved = await saveJerseyForUser(app, owner, fixture);
+
+      expect((await patchStory(owner, saved.id, {})).statusCode).toBe(400);
+      expect((await patchStory(owner, saved.id, { notes: "a".repeat(1001) })).statusCode).toBe(400);
+      expect((await patchStory(stranger, saved.id, { signed: true })).statusCode).toBe(404);
+      const anonymous = await app.inject({
+        method: "PATCH",
+        url: `/v1/collection/jerseys/${saved.id}/story`,
+        payload: { signed: true },
+      });
+      expect(anonymous.statusCode).toBe(401);
+      expect(await findOwnJersey(app, owner, saved.id)).toMatchObject({
+        signed: false,
+        notes: null,
+      });
+    });
+
+    it("never gives another Collector the story", async () => {
+      const fixture = await insertClubSeasonFixture();
+      const owner = await registerSession(app, "story-private-owner@example.com");
+      const peer = await registerSession(app, "story-private-peer@example.com");
+      const saved = await saveJerseyForUser(app, owner, fixture);
+      await patchStory(owner, saved.id, { notes: "Kun for mig" });
+      await patchJerseyBidding(app, owner, saved.id, true);
+
+      const peerView = await getPeerJerseyRaw(app, peer, saved.id);
+      expect(peerView.statusCode).toBe(200);
+      expect(peerView.body).not.toContain("Kun for mig");
+    });
+
+    it("adds a close-up for each detail role", async () => {
+      const fixture = await insertClubSeasonFixture();
+      const owner = await registerSession(app, "detail-roles-owner@example.com");
+      const saved = await saveJerseyForUser(app, owner, fixture);
+
+      for (const role of ["signature", "neck_label", "badge"]) {
+        const added = await app.inject({
+          method: "POST",
+          url: `/v1/collection/jerseys/${saved.id}/photos`,
+          headers: { authorization: `Bearer ${owner.accessToken}` },
+          payload: { role, source: "gallery", contentBase64: JPEG_BASE64 },
+        });
+        expect(added.statusCode, role).toBe(201);
+      }
+
+      const roles = (await findOwnJersey(app, owner, saved.id))?.photos.map((photo) => photo.role);
+      expect(roles).toEqual(["front", "signature", "neck_label", "badge"]);
+    });
+  });
+
   it("defaults private to false and is visible to a peer on discover + peer detail (owner/peer)", async () => {
     const fixture = await insertClubSeasonFixture();
     const owner = await registerSession(app, "private-default-owner@example.com");
@@ -1769,7 +1921,7 @@ describe("Collection /v1", () => {
         seasonId: fixture.seasonId,
         type: "away",
         size: "xl",
-        condition: "worn",
+        condition: 4,
       },
     });
     expect(updateResponse.statusCode).toBe(200);
@@ -1777,7 +1929,7 @@ describe("Collection /v1", () => {
     expect(body.jersey.id).toBe(ownerJersey.id);
     expect(body.jersey.type).toBe("away");
     expect(body.jersey.size).toBe("xl");
-    expect(body.jersey.condition).toBe("worn");
+    expect(body.jersey.condition).toBe(4);
   });
 
   it("owner DELETE removes jersey from own list (owner)", async () => {
@@ -1965,7 +2117,7 @@ describe("Collection /v1", () => {
         seasonId: fixture.seasonId,
         type: "home",
         size: "m",
-        condition: "used",
+        condition: 7,
         photos: [
           { role: "front", source: "gallery", contentBase64: JPEG_BASE64 },
           ...Array.from({ length: 9 }, () => ({
@@ -2853,7 +3005,7 @@ describe("Collection /v1", () => {
         seasonId: fixture.seasonId,
         type: "home",
         size: "m",
-        condition: "used",
+        condition: 7,
         photos: [{ role: "front", source: "gallery", contentBase64: JPEG_BASE64 }],
       },
     });
@@ -2911,7 +3063,7 @@ describe("Collection /v1", () => {
         seasonId: fixture.seasonId,
         type: "home",
         size: "m",
-        condition: "used",
+        condition: 7,
         photos: [{ role: "front", source: "gallery", contentBase64: JPEG_BASE64 }],
       },
     });
@@ -3077,7 +3229,7 @@ describe("Collection /v1", () => {
           seasonId: fixture.seasonId,
           type: "home",
           size: "m",
-          condition: "used",
+          condition: 7,
           photos: [{ role: "front", source: "gallery", contentBase64: notAnImage }],
         },
       });
@@ -3105,7 +3257,7 @@ describe("Collection /v1", () => {
         seasonId: fixture.seasonId,
         type: "home",
         size: "m",
-        condition: "used",
+        condition: 7,
         photos: [{ role: "front", source: "gallery", contentBase64: oversized }],
       },
     });
@@ -3158,7 +3310,7 @@ describe("Collection /v1", () => {
         seasonId: fixture.seasonId,
         type: "home",
         size: "m",
-        condition: "used",
+        condition: 7,
         playerId: insertedPlayer!.id,
         patchIds: [insertedPatch!.id],
         photos: [{ role: "front", source: "gallery", contentBase64: JPEG_BASE64 }],
@@ -3218,7 +3370,7 @@ describe("Collection /v1", () => {
           seasonId: fixture.seasonId,
           type: "home",
           size: "m",
-          condition: "used",
+          condition: 7,
           photos: photos.map((photo) => ({ ...photo, source: "gallery" })),
         },
       });
@@ -3395,7 +3547,7 @@ describe("Collection /v1", () => {
           seasonId: fixture.seasonId,
           type: "home",
           size: "m",
-          condition: "used",
+          condition: 7,
         })
         .returning({ id: userJersey.id });
       await pool.end();
@@ -3438,7 +3590,7 @@ describe("Collection /v1", () => {
             seasonId: nationalTeamFixture.seasonId,
             type: "home",
             size: "m",
-            condition: "used",
+            condition: 7,
             photos: [{ role: "front", source: "gallery", contentBase64: JPEG_BASE64 }],
           },
         });

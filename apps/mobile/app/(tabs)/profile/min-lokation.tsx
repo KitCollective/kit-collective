@@ -1,220 +1,143 @@
-import { popularCitiesForCountryLabel } from "@kit/domain";
 import { useRouter } from "expo-router";
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useCallback, useState } from "react";
+import Toast from "react-native-toast-message";
 import { searchCatalogCountries } from "@/api/catalog";
 import { fetchCurrentUser, updateProfile } from "@/api/identity";
 import { useAuth } from "@/auth/AuthProvider";
-import { SearchField } from "@/components/catalog-ui";
-import {
-  DrillHeader,
-  ListSelectRow,
-  ListValueRow,
-  ProfileFlatSection,
-  ProfileRowDivider,
-} from "@/components/profile-ui";
-import { useTypography } from "@/theme/brand-fonts";
-import { space } from "@/theme/tokens";
-import { useTheme } from "@/theme/use-theme";
+import { ChoiceRow } from "@/profile/choice-row";
+import { cityChoices } from "@/profile/location-view-model";
+import { PROFILE_COPY } from "@/profile/profile-copy";
+import { ProfileScroll } from "@/profile/profile-scroll";
+import { useLoaded } from "@/profile/use-loaded";
+import { DrillHeader, EmptyState, Inset, ListRow, Screen, Stack, Text, TextField } from "@/ui";
 
 export default function LocationScreen() {
-  const theme = useTheme();
-  const typography = useTypography();
-  const insets = useSafeAreaInsets();
   const router = useRouter();
   const { accessToken, refreshUser } = useAuth();
+  const [pickingCountry, setPickingCountry] = useState(false);
+  const [query, setQuery] = useState("");
 
-  const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
-  const [countryId, setCountryId] = useState<string | null>(null);
-  const [countryLabel, setCountryLabel] = useState<string | null>(null);
-  const [city, setCity] = useState<string | null>(null);
-  const [cityQuery, setCityQuery] = useState("");
-  const [countries, setCountries] = useState<Array<{ id: string; label: string }>>([]);
-
-  const loadScreen = useCallback(async () => {
+  const load = useCallback(async () => {
     if (!accessToken) {
-      return;
+      throw new Error("Signed out");
     }
-
-    const [profile, countryResults] = await Promise.all([
+    const [profile, countries] = await Promise.all([
       fetchCurrentUser(accessToken),
       searchCatalogCountries(accessToken, ""),
     ]);
-
-    setCountryId(profile.countryId);
-    setCountryLabel(profile.countryLabel);
-    setCity(profile.city);
-    setCountries(countryResults.items);
+    return { profile, countries: countries.items };
   }, [accessToken]);
+  const { state, reload } = useLoaded(load);
 
-  useEffect(() => {
-    let active = true;
-
-    async function run() {
-      try {
-        await loadScreen();
-      } finally {
-        if (active) {
-          setLoading(false);
-        }
-      }
-    }
-
-    void run();
-
-    return () => {
-      active = false;
-    };
-  }, [loadScreen]);
-
-  const popularCities = useMemo(() => popularCitiesForCountryLabel(countryLabel), [countryLabel]);
-
-  const filteredPopularCities = useMemo(() => {
-    const query = cityQuery.trim().toLowerCase();
-    if (!query) {
-      return popularCities;
-    }
-    return popularCities.filter((entry) => entry.toLowerCase().includes(query));
-  }, [cityQuery, popularCities]);
-
-  const showFreeTagRow = useMemo(() => {
-    const query = cityQuery.trim();
-    if (!query || !countryId) {
+  /** True when saved. A failure keeps what was typed. */
+  async function save(patch: { countryId?: string; city?: string | null }): Promise<boolean> {
+    if (!accessToken) {
       return false;
     }
-    return !popularCities.some((entry) => entry.toLowerCase() === query.toLowerCase());
-  }, [cityQuery, countryId, popularCities]);
-
-  async function saveLocation(patch: { countryId?: string | null; city?: string | null }) {
-    if (!accessToken) {
-      return;
-    }
-
-    setSaving(true);
     try {
-      const updated = await updateProfile(accessToken, patch);
-      setCountryId(updated.countryId);
-      setCountryLabel(updated.countryLabel);
-      setCity(updated.city);
+      await updateProfile(accessToken, patch);
       await refreshUser();
-    } finally {
-      setSaving(false);
+      reload();
+      return true;
+    } catch {
+      Toast.show({ type: "kitError", position: "bottom", text1: PROFILE_COPY.changeFailed });
+      return false;
     }
   }
 
-  async function selectCountry(id: string, label: string) {
-    if (id === countryId) {
-      return;
+  async function chooseCountry(countryId: string, currentCountryId: string | null) {
+    if (countryId === currentCountryId || (await save({ countryId, city: null }))) {
+      setQuery("");
+      setPickingCountry(false);
     }
-
-    setCountryId(id);
-    setCountryLabel(label);
-    setCity(null);
-    setCityQuery("");
-    await saveLocation({ countryId: id, city: null });
   }
 
-  async function selectCity(nextCity: string) {
-    setCity(nextCity);
-    setCityQuery(nextCity);
-    await saveLocation({ city: nextCity });
-    router.back();
+  async function chooseCity(city: string) {
+    if (await save({ city })) {
+      router.back();
+    }
   }
 
-  if (loading) {
-    return (
-      <View style={[styles.centered, { backgroundColor: theme.canvas }]}>
-        <ActivityIndicator color={theme.contentPrimary} />
-      </View>
-    );
-  }
+  const ready = state.status === "ready" ? state.value : null;
+  const choices = ready ? cityChoices({ countryLabel: ready.profile.countryLabel, query }) : null;
 
   return (
-    <View style={[styles.container, { backgroundColor: theme.canvas }]}>
-      <View style={{ paddingTop: insets.top }}>
-        <DrillHeader title="Min lokation" onBack={() => router.back()} />
-      </View>
-
-      <ScrollView contentContainerStyle={styles.content}>
-        <ProfileFlatSection>
-          {countries.map((entry, index) => (
-            <View key={entry.id}>
-              {index > 0 ? <ProfileRowDivider /> : null}
-              <ListValueRow
-                title={entry.label}
-                meta={entry.id === countryId ? "Nuværende" : undefined}
-                onPress={() => void selectCountry(entry.id, entry.label)}
-                chevron
+    <Screen testID="profile-location">
+      <DrillHeader
+        title={pickingCountry ? PROFILE_COPY.country : PROFILE_COPY.city}
+        backLabel={PROFILE_COPY.back}
+        onBack={() => (pickingCountry ? setPickingCountry(false) : router.back())}
+      />
+      {state.status === "error" ? (
+        <EmptyState
+          title={PROFILE_COPY.loadFailed}
+          action={{ label: PROFILE_COPY.retry, onPress: reload }}
+        />
+      ) : null}
+      {ready && choices ? (
+        <ProfileScroll>
+          {pickingCountry ? (
+            ready.countries.map((country) => (
+              <ChoiceRow
+                key={country.id}
+                title={country.label}
+                selected={country.id === ready.profile.countryId}
+                onPress={() => void chooseCountry(country.id, ready.profile.countryId)}
               />
-            </View>
-          ))}
-        </ProfileFlatSection>
-
-        {countryId ? (
-          <>
-            <SearchField
-              variant="city"
-              accessibilityLabel="Søg efter by"
-              placeholder="Søg efter by"
-              value={cityQuery}
-              onChangeText={setCityQuery}
-              onClear={() => setCityQuery("")}
-            />
-
-            <Text style={[typography.labelSm, { color: theme.contentSecondary }]}>
-              Populære byer · {countryLabel ?? ""}
-            </Text>
-
-            <ProfileFlatSection>
-              {filteredPopularCities.map((entry, index) => (
-                <View key={entry}>
-                  {index > 0 ? <ProfileRowDivider /> : null}
-                  <ListSelectRow
-                    title={entry}
-                    selected={city === entry}
-                    onPress={() => void selectCity(entry)}
-                  />
-                </View>
-              ))}
-
-              {showFreeTagRow ? (
+            ))
+          ) : (
+            <Stack gap="md">
+              <ListRow
+                variant="value"
+                title={PROFILE_COPY.country}
+                value={ready.profile.countryLabel ?? PROFILE_COPY.add}
+                onPress={() => setPickingCountry(true)}
+                testID="profile-country-row"
+              />
+              {ready.profile.countryId ? (
                 <>
-                  {filteredPopularCities.length > 0 ? <ProfileRowDivider /> : null}
-                  <ListValueRow
-                    title={`Brug «${cityQuery.trim()}»`}
-                    helper="Gemmes som et frit tag — ikke en fejl."
-                    onPress={() => void selectCity(cityQuery.trim())}
-                    chevron
-                  />
+                  <Inset x="lg">
+                    <TextField
+                      label={PROFILE_COPY.citySearch}
+                      placeholder={PROFILE_COPY.citySearch}
+                      value={query}
+                      onChangeText={setQuery}
+                      autoCapitalize="words"
+                      autoCorrect={false}
+                      testID="profile-city-search"
+                    />
+                  </Inset>
+                  {choices.cities.length > 0 ? (
+                    <Inset x="lg">
+                      <Text variant="heading" accessibilityRole="header">
+                        {PROFILE_COPY.popularCities(ready.profile.countryLabel ?? "")}
+                      </Text>
+                    </Inset>
+                  ) : null}
+                  <Stack>
+                    {choices.cities.map((city) => (
+                      <ChoiceRow
+                        key={city}
+                        title={city}
+                        selected={ready.profile.city === city}
+                        onPress={() => void chooseCity(city)}
+                      />
+                    ))}
+                    {choices.freeTag ? (
+                      <ListRow
+                        variant="link"
+                        title={PROFILE_COPY.freeCity(choices.freeTag)}
+                        helper={PROFILE_COPY.freeCityHelper}
+                        onPress={() => void chooseCity(choices.freeTag ?? "")}
+                      />
+                    ) : null}
+                  </Stack>
                 </>
               ) : null}
-            </ProfileFlatSection>
-          </>
-        ) : null}
-
-        {saving ? <ActivityIndicator color={theme.contentPrimary} style={styles.saving} /> : null}
-      </ScrollView>
-    </View>
+            </Stack>
+          )}
+        </ProfileScroll>
+      ) : null}
+    </Screen>
   );
 }
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    paddingHorizontal: space.insetMd,
-  },
-  centered: {
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  content: {
-    gap: space.gapLg,
-    paddingBottom: space.insetLg,
-  },
-  saving: {
-    marginTop: space.insetSm,
-  },
-});

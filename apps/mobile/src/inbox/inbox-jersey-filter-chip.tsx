@@ -1,8 +1,7 @@
-import { Ionicons } from "@expo/vector-icons";
-import { Pressable, StyleSheet, Text, View } from "react-native";
-import { useTypography } from "@/theme/brand-fonts";
-import { radius, space } from "@/theme/tokens";
-import { useTheme } from "@/theme/use-theme";
+import { View } from "react-native";
+import { inboxJerseyFilterChipStyle } from "@/inbox/inbox-jersey-filter-chip-style";
+import { useKitTheme } from "@/kit-theme";
+import { Icon, Pressable, Text } from "@/ui";
 
 type InboxJerseyFilterChipProps = {
   /** The jersey's kit line (club and season); null while the Indbakke has not loaded. */
@@ -10,61 +9,27 @@ type InboxJerseyFilterChipProps = {
   onClear: () => void;
 };
 
-/**
- * The quiet way out of "Indbakke for this jersey". It draws the same selected pill as the
- * Samling view chip (fill.primary, labelSm, clear cross): the lock has no mobile filter Chip
- * variant yet (design gap).
- */
+/** The quiet way out of "Indbakke for this jersey". */
 export function InboxJerseyFilterChip({ kitLine, onClear }: InboxJerseyFilterChipProps) {
-  const theme = useTheme();
-  const typography = useTypography();
+  const style = inboxJerseyFilterChipStyle(useKitTheme());
   const label = kitLine ?? "Denne trøje";
 
   return (
-    <View style={styles.wrapper}>
+    <View style={style.wrapper}>
       <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={`Fjern filter, ${label}`}
         testID="inbox-jersey-filter"
+        accessibilityLabel={`Fjern filter, ${label}`}
         onPress={onClear}
-        style={({ pressed }) => [
-          styles.chip,
-          { backgroundColor: theme.fillPrimary },
-          pressed && styles.pressed,
-        ]}
       >
-        <Text
-          style={[typography.labelSm, styles.label, { color: theme.contentInverse }]}
-          numberOfLines={1}
-        >
-          {label}
-        </Text>
-        <Ionicons name="close" size={18} color={theme.contentInverse} accessibilityElementsHidden />
+        <View style={style.chip}>
+          <View style={style.label}>
+            <Text variant="label" numberOfLines={1}>
+              {label}
+            </Text>
+          </View>
+          <Icon name="close" size="sm" />
+        </View>
       </Pressable>
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  wrapper: {
-    flexDirection: "row",
-    paddingHorizontal: space.insetMd,
-    paddingVertical: space.insetSm,
-  },
-  chip: {
-    minHeight: 44,
-    maxWidth: "100%",
-    borderRadius: radius.pill,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: space.gapSm,
-    paddingLeft: space.insetMd,
-    paddingRight: space.insetSm,
-  },
-  label: {
-    flexShrink: 1,
-  },
-  pressed: {
-    opacity: 0.8,
-  },
-});

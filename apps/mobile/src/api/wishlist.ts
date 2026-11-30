@@ -3,8 +3,11 @@ import {
   type WishlistEntries,
   type WishlistEntry,
   type WishlistEntryWrite,
+  type WishlistMatchPreview,
+  type WishlistMatchPreviewQuery,
   wishlistEntriesSchema,
   wishlistEntrySchema,
+  wishlistMatchPreviewSchema,
   wishlistUnseenCountSchema,
 } from "@kit/api-contract";
 import { getApiBaseUrl } from "./config";
@@ -67,6 +70,27 @@ export async function fetchWishlistUnseenCount(accessToken: string): Promise<num
   }
 
   return wishlistUnseenCountSchema.parse(await response.json()).unseenCount;
+}
+
+/** What unsaved criteria match right now. Stores nothing and marks nothing seen. */
+export async function previewWishlistMatches(
+  accessToken: string,
+  query: WishlistMatchPreviewQuery,
+): Promise<WishlistMatchPreview> {
+  const response = await requestJson("/v1/wishlist/matches/preview", accessToken, {
+    method: "POST",
+    body: JSON.stringify(query),
+  });
+
+  if (response.status === 402) {
+    await parseWishlistError(response);
+  }
+
+  if (!response.ok) {
+    throw new Error("Kunne ikke hente matches");
+  }
+
+  return wishlistMatchPreviewSchema.parse(await response.json());
 }
 
 export async function createWishlistEntry(

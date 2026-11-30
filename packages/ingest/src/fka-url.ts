@@ -5,22 +5,22 @@ export const FKA_ORIGIN = "https://www.footballkitarchive.com";
 
 export type SourceItemKind = "kit" | "gk_kit" | "training" | "merchandise" | "other";
 
-/** Alt, der kan udledes af en FKA-URL alene (uden at hente siden). */
+/** Everything that can be derived from an FKA URL alone (without fetching the page). */
 export type FkaUrlFacts = {
   url: string;
   externalId: string;
   slug: string;
-  /** Slug uden det numeriske ID, fx "aalborg-2010-11-away-kit" — svarer til de gamle FKA-slugs. */
+  /** Slug without the numeric id, e.g. "aalborg-2010-11-away-kit" — matches the legacy FKA slugs. */
   slugStem: string;
   slugTeam: string | null;
   slugSeasonRaw: string | null;
   seasonLabel: string | null;
-  /** Det efter sæsonen, fx "gk-1-kit" eller "training-shirt". */
+  /** What follows the season, e.g. "gk-1-kit" or "training-shirt". */
   slugRemainder: string | null;
   itemKind: SourceItemKind;
   kitType: KitType | null;
   variant: string | null;
-  /** Begrundelse, når URL'en ikke er et kit og derfor markeres ignored. */
+  /** Reason, when the URL is not a kit and is therefore marked ignored. */
   ignoreReason: string | null;
 };
 
@@ -44,9 +44,9 @@ function closedKitType(value: string | undefined): KitType | null {
 }
 
 /**
- * Klassificerer resten af en kit-slug (mellem sæson og "-kit"). Samme regler som
- * seed/fkapi (classifyFkaKitRemainder): gk-*, home/away/third/fourth/special først, ellers
- * "<noget>-home" → home med variant, ellers special.
+ * Classifies the rest of a kit slug (between the season and "-kit"). Same rules as
+ * seed/fkapi (classifyFkaKitRemainder): gk-*, leading home/away/third/fourth/special first, then
+ * "<something>-home" → home with a variant, else special.
  */
 export function classifyKitRemainder(remainder: string): { type: KitType; variant: string | null } {
   const normalized = remainder
@@ -64,7 +64,7 @@ export function classifyKitRemainder(remainder: string): { type: KitType; varian
   if (startType) {
     return { type: startType, variant: startsWithBase?.[2] ?? null };
   }
-  // "<konkurrence>-gk" (fx champions-league-gk) forbliver special som i seed/fkapi og CSV'en.
+  // "<competition>-gk" (e.g. champions-league-gk) stays special, as in seed/fkapi and the CSV.
   const endsWithBase = normalized.match(/^(.*)-(home|away|third|fourth)$/);
   const endType = closedKitType(endsWithBase?.[2]);
   if (endsWithBase?.[1] && endType) {
@@ -74,11 +74,11 @@ export function classifyKitRemainder(remainder: string): { type: KitType; varian
 }
 
 /**
- * Finder sæsonen i en slug. Holdnavne kan indeholde årstal (tsv-1860-munchen), så vi foretrækker
- * det sidste split-år (2010-11); ellers det sidste enkelt-år, hvis resten ikke starter med et årstal.
+ * Finds the season in a slug. Team names can contain years (tsv-1860-munchen), so we prefer
+ * the last split year (2010-11); otherwise the last single year, if the rest does not start with a year.
  */
 function splitSeason(stem: string): { team: string; season: string; remainder: string } | null {
-  // Overlappende årstal ("-1913-2013-") kræver, at vi søger videre fra næste tegn.
+  // Overlapping years ("-1913-2013-") require that we keep searching from the next character.
   const all: { index: number; season: string }[] = [];
   const re = /-((?:18|19|20)\d{2}(?:-\d{2})?)(?=-)/g;
   let found: RegExpExecArray | null = re.exec(stem);
@@ -105,7 +105,7 @@ function splitSeason(stem: string): { team: string; season: string; remainder: s
   return { team, season: pick.season, remainder };
 }
 
-/** Læser en FKA-detalje-URL ("/<slug>-<id>/"). Returnerer null, hvis den ikke har et numerisk ID. */
+/** Reads an FKA detail URL ("/<slug>-<id>/"). Returns null if it has no numeric id. */
 export function parseFkaUrl(input: string): FkaUrlFacts | null {
   let url: URL;
   try {

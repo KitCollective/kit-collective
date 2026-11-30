@@ -11,15 +11,15 @@ import { isKitType, kitIdentityFrom } from "../kit-identity.js";
 import { argValues, createScriptPool, hasFlag, printJson } from "./cli.js";
 
 /**
- * Indlæser FKA-sitemaps og den matchede CSV i URL-registryet.
+ * Loads FKA sitemaps and the matched CSV into the URL registry.
  *
  *   DATABASE_URL=... node dist/scripts/import-sitemap.js \
- *     --sitemaps <fil.txt ...> --csv fka-kit-urls-matched.csv [--dry-run]
+ *     --sitemaps <file.txt ...> --csv fka-kit-urls-matched.csv [--dry-run]
  *
- * Alt kører i én transaktion: rå rækker COPY'es ind i midlertidige tabeller og flettes med
- * INSERT ... ON CONFLICT, så scriptet kan køres igen uden dubletter. Ikke-kits (træning,
- * merchandise) får status ignored med en årsag. CSV-rækker, der ikke kan mappes, bliver
- * ingest_issue-rækker i stedet for at blive skrevet ind.
+ * Everything runs in one transaction: raw rows are COPY'd into temporary tables and merged with
+ * INSERT ... ON CONFLICT, so the script can be rerun without duplicates. Non-kits (training,
+ * merchandise) get status ignored with a reason. CSV rows that cannot be mapped become
+ * ingest_issue rows instead of being written.
  */
 
 type CopyRow = (string | number | null)[];
@@ -32,7 +32,7 @@ function csvField(value: string | number | null): string {
   return /[",\n\r]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
 }
 
-/** COPY med NULL som tom streng uden anførselstegn; tomme tekster skrives som "". */
+/** COPY with NULL as an unquoted empty string; empty texts are written as "". */
 function csvLine(row: CopyRow): string {
   return `${row.map((value) => (value === "" ? '""' : csvField(value))).join(",")}\n`;
 }
@@ -141,14 +141,14 @@ export async function importSitemaps(
     freshImports[fileIdx] = importRow.inserted === true;
   }
 
-  // Hvilke ID'er er nye, og hvilken fil så dem først? (DISTINCT ON fjerner dubletter på tværs af filer.)
+  // Which ids are new, and which file saw them first? (DISTINCT ON removes duplicates across files.)
   await client.query(`CREATE TEMP TABLE tmp_sitemap_first ON COMMIT DROP AS
     SELECT DISTINCT ON (external_id) t.*, (su.id IS NULL) AS is_new
     FROM tmp_sitemap_url t
     LEFT JOIN source_url su ON su.source = 'fka' AND su.external_id = t.external_id
     ORDER BY external_id, file_idx`);
   await client.query("ANALYZE tmp_sitemap_first");
-  // Tællerne skrives kun første gang en fil importeres; en genkørsel bevarer de oprindelige tal.
+  // The counters are written only the first time a file is imported; a rerun keeps the original numbers.
   await client.query(
     `UPDATE sitemap_import si SET new_count = c.new_count, seen_again_count = c.seen_again_count
      FROM (
@@ -233,8 +233,8 @@ async function importMatchedCsv(
     url_external_id text, gk_slot smallint, variant_slug text, ordinal smallint) ON COMMIT DROP`);
   await copyRows(client, "COPY tmp_fka_matched FROM STDIN WITH (FORMAT csv)", rows);
 
-  // Klassificér hver række én gang; kun rækker uden fejl skrives ind.
-  // Én gruppering i stedet for en korreleret underforespørgsel pr. række (kvadratisk på 29k rækker).
+  // Classify each row once; only rows without errors are written.
+  // One grouping instead of a correlated subquery per row (quadratic on 29k rows).
   await client.query(`CREATE TEMP TABLE tmp_fka_clubs ON COMMIT DROP AS
     SELECT fka_kit_id, count(DISTINCT club_id) AS club_count FROM tmp_fka_matched GROUP BY fka_kit_id`);
   await client.query("ANALYZE tmp_fka_matched");
@@ -271,7 +271,7 @@ async function importMatchedCsv(
        occurrences = ingest_issue.occurrences + 1, last_seen_at = now()`,
     [matchedBy],
   );
-  // Advarsel: CSV-typen afviger fra slug'ens type (rækken importeres med CSV'ens forventning).
+  // Warning: the CSV type differs from the slug's type (the row is imported with the CSV expectation).
   await client.query(
     `INSERT INTO ingest_issue (code, severity, stage, fingerprint, source_url_id, message, details)
      SELECT 'csv_type_mismatch', 'warning', 'import', 'import:csv_type_mismatch:' || c.fka_kit_id,

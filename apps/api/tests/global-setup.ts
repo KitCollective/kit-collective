@@ -7,8 +7,7 @@ const DUPLICATE_DATABASE = "42P04";
 /** Creates the databases the workers will use. Tests reset their contents themselves. */
 export default async function createWorkerDatabases(project: TestProject): Promise<void> {
   const baseUrl = process.env.API_TEST_DATABASE_URL ?? DEFAULT_API_TEST_DATABASE_URL;
-  const workers = project.config.poolOptions?.forks?.maxForks;
-  const count = typeof workers === "number" ? workers : 1;
+  const count = project.config.maxWorkers;
   const maintenanceUrl = new URL(baseUrl);
   maintenanceUrl.pathname = "/postgres";
   const { pool } = createDb(maintenanceUrl.toString());

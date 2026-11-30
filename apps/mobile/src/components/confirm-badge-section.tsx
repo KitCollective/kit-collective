@@ -1,37 +1,33 @@
 import type { CatalogPickerItem } from "@kit/api-contract";
 import { useEffect, useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
 import { fetchSeasonPatches } from "@/api/catalog";
 import { useAuth } from "@/auth/AuthProvider";
 import { setDraftBadge, setDraftBadgeEnabled } from "@/capture/captureSession";
 import type { CaptureJerseyDraft, CaptureSessionMutator } from "@/capture/captureSessionTypes";
 import { markConfirmBadgeEdited } from "@/capture/confirmManualEdits";
-import { Chip } from "@/components/chip";
-import { SwitchControl } from "@/components/profile-ui";
-import { useTypography } from "@/theme/brand-fonts";
-import { space } from "@/theme/tokens";
-import { useTheme } from "@/theme/use-theme";
+import { CatalogPickerModal } from "@/components/catalog-picker-modal";
+import { ListRow } from "@/ui";
 
 type ConfirmBadgeSectionProps = {
   draft: CaptureJerseyDraft;
   mutate: CaptureSessionMutator;
 };
 
+const NO_BADGE = { id: "none", label: "Ingen badge" };
+
 /**
- * Optional Badge switch and sleeve-patch chips. Lives on the Detaljer drill since the
- * 2026-10-09 revision (Detaljer holds only Badge and Noter); the behaviour is unchanged from
- * when it sat on the Data drill.
+ * The optional Badge row of Trøjens detaljer: the season's sleeve patches, or none, picked on
+ * the same full-screen place as club and season.
  */
 export function ConfirmBadgeSection({ draft, mutate }: ConfirmBadgeSectionProps) {
-  const theme = useTheme();
-  const typography = useTypography();
   const { accessToken } = useAuth();
+  const [open, setOpen] = useState(false);
   const [livePatches, setLivePatches] = useState<CatalogPickerItem[]>([]);
   const [patchesLoading, setPatchesLoading] = useState(false);
   const [patchesError, setPatchesError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!accessToken || !draft.badgeEnabled || !draft.seasonId) {
+    if (!accessToken || !open || !draft.seasonId) {
       setLivePatches([]);
       setPatchesLoading(false);
       setPatchesError(null);
@@ -65,94 +61,40 @@ export function ConfirmBadgeSection({ draft, mutate }: ConfirmBadgeSectionProps)
     return () => {
       cancelled = true;
     };
-  }, [accessToken, draft.badgeEnabled, draft.seasonId]);
+  }, [accessToken, open, draft.seasonId]);
 
   return (
-    <View style={styles.section}>
-      <Pressable
-        accessibilityRole="switch"
-        accessibilityLabel="Badge"
-        accessibilityState={{ checked: draft.badgeEnabled }}
-        onPress={() => {
+    <>
+      <ListRow
+        variant="value"
+        title="Badge"
+        value={draft.badgeLabel ?? "Ingen"}
+        testID="confirm-badge"
+        onPress={() => setOpen(true)}
+      />
+      <CatalogPickerModal
+        visible={open}
+        title="Badge"
+        searchable={false}
+        searchPlaceholder=""
+        query=""
+        onQueryChange={() => undefined}
+        items={draft.seasonId ? [NO_BADGE, ...livePatches] : []}
+        selectedId={draft.badgeId ?? NO_BADGE.id}
+        loading={patchesLoading}
+        errorMessage={patchesError}
+        emptyMessage="Vælg en sæson for at se badges."
+        onSelect={(item) => {
           markConfirmBadgeEdited();
           mutate((current) =>
-            setDraftBadgeEnabled(current, current.activeDraftId, !draft.badgeEnabled),
+            item.id === NO_BADGE.id
+              ? setDraftBadgeEnabled(current, current.activeDraftId, false)
+              : setDraftBadge(current, current.activeDraftId, { id: item.id, label: item.label }),
           );
+          setOpen(false);
         }}
-        style={styles.badgeRow}
-      >
-        <View style={styles.badgeCopy}>
-          <Text style={[typography.label, { color: theme.contentPrimary }]}>Badge</Text>
-          <Text style={[typography.caption, { color: theme.contentMuted }]}>
-            Ærmemærke for liga eller turnering.
-          </Text>
-        </View>
-        <View
-          pointerEvents="none"
-          accessible={false}
-          importantForAccessibility="no-hide-descendants"
-        >
-          <SwitchControl
-            value={draft.badgeEnabled}
-            onValueChange={() => undefined}
-            accessibilityLabel="Badge"
-          />
-        </View>
-      </Pressable>
-      {draft.badgeEnabled ? (
-        !draft.seasonId ? (
-          <Text style={[typography.caption, { color: theme.contentMuted }]}>
-            Vælg en sæson for at se badges.
-          </Text>
-        ) : patchesError ? (
-          <Text style={[typography.caption, { color: theme.contentMuted }]}>{patchesError}</Text>
-        ) : livePatches.length > 0 ? (
-          <View style={styles.chipRow}>
-            {livePatches.map((item) => (
-              <Chip
-                key={item.id}
-                label={item.label}
-                selected={draft.badgeId === item.id}
-                accessibilityRole="radio"
-                onPress={() => {
-                  markConfirmBadgeEdited();
-                  mutate((current) =>
-                    setDraftBadge(current, current.activeDraftId, {
-                      id: item.id,
-                      label: item.label,
-                    }),
-                  );
-                }}
-              />
-            ))}
-          </View>
-        ) : patchesLoading ? null : (
-          <Text style={[typography.caption, { color: theme.contentMuted }]}>
-            Ingen badges for denne sæson.
-          </Text>
-        )
-      ) : null}
-    </View>
+        onDismiss={() => setOpen(false)}
+      />
+    </>
   );
 }
-
-const styles = StyleSheet.create({
-  section: {
-    gap: space.gapSm,
-  },
-  chipRow: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: space.gapSm,
-  },
-  badgeRow: {
-    minHeight: 44,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: space.gapMd,
-  },
-  badgeCopy: {
-    flex: 1,
-    gap: 2,
-  },
-});

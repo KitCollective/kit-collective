@@ -1,0 +1,120 @@
+---
+/**
+ * Waitlist sign-up. Posts `{ email, source }` as JSON to PUBLIC_WAITLIST_ENDPOINT. Without an
+ * endpoint the form still renders; in `astro dev` it pretends to succeed so the states can be
+ * seen, in a build it says the list is not open yet. The motion script wires the submit.
+ */
+type Props = { source: string; tone?: "chalk" | "straw"; align?: "start" | "center" };
+const { source, tone = "chalk", align = "start" } = Astro.props;
+const endpoint = import.meta.env.PUBLIC_WAITLIST_ENDPOINT ?? "";
+const inputId = `waitlist-${source}`;
+---
+
+<form
+  class:list={["waitlist", `waitlist--${align}`]}
+  action={endpoint || undefined}
+  method="post"
+  data-waitlist
+  data-endpoint={endpoint}
+  data-dev={import.meta.env.DEV ? "true" : undefined}
+  data-source={source}
+  novalidate
+>
+  <div class="waitlist__row">
+    <label class="visually-hidden" for={inputId}>Din e-mail</label>
+    <input
+      id={inputId}
+      class="waitlist__input"
+      type="email"
+      name="email"
+      autocomplete="email"
+      inputmode="email"
+      placeholder="Din e-mail"
+      required
+    />
+    <button class:list={["button", `button--${tone}`, "waitlist__button"]} type="submit">
+      Skriv mig op
+    </button>
+  </div>
+  <p class="small waitlist__status" role="status" aria-live="polite" data-waitlist-status>
+    Kommer til iPhone og Android. Vi skriver kun, når appen er klar.
+  </p>
+</form>
+
+<style>
+  .waitlist {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    width: 100%;
+    max-width: 460px;
+  }
+
+  .waitlist--center {
+    align-items: center;
+    margin-inline: auto;
+  }
+
+  .waitlist__row {
+    display: flex;
+    gap: 8px;
+    width: 100%;
+    padding: 5px;
+    border-radius: 999px;
+    background: rgb(242 242 239 / 7%);
+    box-shadow: inset 0 0 0 1px #3a3c41;
+    transition: box-shadow 200ms var(--ease-out);
+  }
+
+  .waitlist__row:focus-within {
+    box-shadow: inset 0 0 0 1px var(--color-straw);
+  }
+
+  .waitlist__input {
+    flex: 1;
+    min-width: 0;
+    height: 46px;
+    padding-inline: 18px;
+    border: 0;
+    background: transparent;
+    color: var(--color-chalk);
+    font: inherit;
+    font-size: 16px;
+  }
+
+  .waitlist__input::placeholder {
+    color: var(--color-concrete);
+  }
+
+  .waitlist__input:focus {
+    outline: none;
+  }
+
+  .waitlist__button {
+    height: 46px;
+    flex-shrink: 0;
+    border: 0;
+    cursor: pointer;
+  }
+
+  .waitlist__button:disabled {
+    opacity: 0.6;
+    cursor: default;
+  }
+
+  .waitlist--center .waitlist__status {
+    text-align: center;
+  }
+
+  .waitlist__status:global(.is-done) {
+    color: var(--color-straw);
+  }
+
+  .waitlist__status:global(.is-error) {
+    color: #f0a39b;
+  }
+
+  .waitlist:global(.is-done) .waitlist__row {
+    box-shadow: inset 0 0 0 1px var(--color-straw);
+  }
+</style>

@@ -8,9 +8,9 @@ import {
 } from "./kit-identity.js";
 
 /**
- * FkaKitParser — læser en Football Kit Archive kit-side (rå HTML og/eller Firecrawl-markdown) til en
- * kandidat i organisationsmodellen. Parseren er en ren funktion og versioneret: ændres reglerne,
- * hæves PARSER_VERSION, og et reparse-job kan køre den nye version hen over gemte raw_page-rækker.
+ * FkaKitParser — reads a Football Kit Archive kit page (raw HTML and/or Firecrawl markdown) into a
+ * candidate in the organization model. The parser is a pure function and versioned: when the rules
+ * change, PARSER_VERSION is bumped and a reparse job can run the new version over stored raw_page rows.
  */
 export const FKA_KIT_PARSER_NAME = "fka-kit";
 export const FKA_KIT_PARSER_VERSION = 1;
@@ -29,12 +29,12 @@ export type FkaKitCandidate = {
   teamName: string | null;
   fkaTeamId: string | null;
   fkaTeamSlug: string | null;
-  /** Kanonisk sæsonlabel ("2010/11") — fra URL'en, krydstjekket mod sidens tabel. */
+  /** Canonical season label ("2010/11") — from the URL, cross-checked against the page's table. */
   seasonLabel: string | null;
   pageSeasonRaw: string | null;
   pageSeasonLabel: string | null;
   identity: KitIdentity | null;
-  /** Rå variant fra slug'en (fx "1-v2"). */
+  /** Raw variant from the slug (e.g. "1-v2"). */
   variant: string | null;
   pageTypeLabel: string | null;
   pageType: KitType | null;
@@ -130,7 +130,7 @@ function absolute(href: string | null): string | null {
   return href;
 }
 
-/** Faktatabellen fra rå HTML: <tr><td>Nøgle</td><td>værdi</td></tr>. */
+/** The fact table from raw HTML: <tr><td>Key</td><td>value</td></tr>. */
 function htmlFacts(html: string): Map<string, FkaFact> {
   const facts = new Map<string, FkaFact>();
   const rowRe = /<tr[^>]*>\s*<td[^>]*>([\s\S]*?)<\/td>\s*<td[^>]*>([\s\S]*?)<\/td>\s*<\/tr>/gi;
@@ -159,7 +159,7 @@ function stripMarkdown(text: string): string {
     .trim();
 }
 
-/** Faktatabellen fra Firecrawl-markdown: "| Nøgle | værdi |" eller "**Nøgle:** værdi". */
+/** The fact table from Firecrawl markdown: "| Key | value |" or "**Key:** value". */
 function markdownFacts(markdown: string): Map<string, FkaFact> {
   const facts = new Map<string, FkaFact>();
   for (const rawLine of markdown.split(/\r?\n/)) {
@@ -200,7 +200,7 @@ function markdownFacts(markdown: string): Map<string, FkaFact> {
   return facts;
 }
 
-/** FKA-ID'er i links: hold t123, producent b45, konkurrence l254 (sidste segment). */
+/** FKA ids in links: team t123, manufacturer b45, competition l254 (last segment). */
 function fkaRefFromHref(href: string | null, prefix: "t" | "b" | "l"): string | null {
   if (!href) {
     return null;
@@ -280,8 +280,8 @@ export function hexFromColorNames(colorNames: string | null): {
 }
 
 /**
- * Sæsonen i sidens tabel er ofte kort ("10-11"). Vi bruger URL'ens fire-cifrede sæson til at
- * vælge århundrede; uden den gætter vi ikke.
+ * The season in the page's table is often short ("10-11"). We use the URL's four-digit season to
+ * pick the century; without it we do not guess.
  */
 export function pageSeasonLabel(raw: string | null, urlSeasonLabel: string | null): string | null {
   if (!raw) {
@@ -308,7 +308,7 @@ function isChallengePage(html: string | null, markdown: string | null): boolean 
   );
 }
 
-/** FKA's miniaturer hedder enten …-small/navn.jpg eller …-small.jpg. */
+/** FKA's thumbnails are named either …-small/name.jpg or …-small.jpg. */
 const SMALL_THUMBNAIL = /-small[./]/i;
 
 function htmlImages(html: string): { primary: string | null; all: string[] } {
@@ -340,12 +340,12 @@ function htmlImages(html: string): { primary: string | null; all: string[] } {
 
 function markdownImages(markdown: string): string[] {
   const urls: string[] = [];
-  // Kun selve kitsiden: alt fra en "Related/Similar/More kits"-overskrift er andre kits.
+  // The kit page itself only: everything from a "Related/Similar/More kits" heading on is other kits.
   const related = markdown.search(/^#{1,6}\s*(?:related|similar|more|other|you may also)\b/im);
   const main = related >= 0 ? markdown.slice(0, related) : markdown;
-  // Kitsidens egne billeder: hovedbilledet (fuld størrelse) og ekstra-billeder som
-  // [![](…-small/…)](fuld-størrelse). Miniaturer i "andre kits"-gitre linker til kit-sider og
-  // er ikke med, fordi deres link ikke peger på CDN'et.
+  // The kit page's own images: the main image (full size) and extra images as
+  // [![](…-small/…)](full-size). Thumbnails in "other kits" grids link to kit pages and are
+  // left out, because their link does not point at the CDN.
   const own =
     /!\[[^\]]*\]\((https:\/\/(?:cdn\.footballkitarchive\.com|www\.footballkitarchive\.com\/cdn)\/[^)\s]+)\)(?:\]\((https:\/\/(?:cdn\.footballkitarchive\.com|www\.footballkitarchive\.com\/cdn)\/[^)\s]+)\))?/g;
   for (const match of main.matchAll(own)) {
@@ -441,7 +441,7 @@ export function parseFkaKitPage(input: {
     };
   }
 
-  // HTML er mest præcis; markdown udfylder det, HTML mangler.
+  // HTML is the most precise; markdown fills in what HTML lacks.
   const facts = new Map<string, FkaFact>();
   for (const [key, fact] of markdown ? markdownFacts(markdown) : []) {
     facts.set(key, fact);

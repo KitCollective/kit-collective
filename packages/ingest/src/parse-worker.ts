@@ -66,9 +66,9 @@ async function loadContext(db: Queryable, item: ClaimedParseItem) {
 }
 
 /**
- * Behandler ét item: hent råindhold → FkaKitParser → parse_result → KitValidator →
- * KitPromoter. Promotion og item-status skrives i én transaktion; fejler noget, rulles alt tilbage,
- * og siden havner i fejllisten med en årsagskode (karantæne), klar til genkørsel.
+ * Processes one item: load raw content → FkaKitParser → parse_result → KitValidator →
+ * KitPromoter. Promotion and item status are written in one transaction; if anything fails, all of it
+ * is rolled back and the page lands in the issue list with a reason code (quarantine), ready to rerun.
  */
 export async function processParseItem(
   deps: ParseWorkerDeps,
@@ -86,7 +86,7 @@ export async function processParseItem(
     rawPageId: item.rawPageId,
   };
 
-  // revalidate genbruger kandidaten fra den aktuelle parser-version, hvis den findes.
+  // revalidate reuses the candidate from the current parser version, if there is one.
   let candidate: FkaKitCandidate | null = null;
   let parseResultId: string | null = null;
   if (item.jobMode === "revalidate") {
@@ -195,7 +195,7 @@ export async function processParseItem(
         sourceUrlId: item.sourceUrlId,
         rawPageId: item.rawPageId,
       });
-      // Gamle fejl for siden lukkes, før nye advarsler skrives.
+      // Old issues for the page are closed before new warnings are written.
       await resolveOpenIssuesForUrl(
         tx,
         item.sourceUrlId,
@@ -253,8 +253,8 @@ export async function processParseBatch(
 }
 
 /**
- * Afslutter jobs uden åbne items: completed, eller failed hvis intet lykkedes.
- * Sender job.completed / job.failed som webhook.
+ * Finishes jobs with no open items: completed, or failed if nothing succeeded.
+ * Sends job.completed / job.failed as a webhook.
  */
 export async function finalizeJobs(
   db: Queryable,

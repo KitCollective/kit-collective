@@ -127,7 +127,7 @@ describe("Bid mails (05, 06, 07) are sent by the bid actions /v1", () => {
         seasonId: fixture.seasonId,
         type: "home",
         size: "m",
-        condition: "used",
+        condition: 7,
         photos: [{ role: "front", source: "gallery", contentBase64: JPEG_BASE64 }],
       },
     });

@@ -1,7 +1,7 @@
 import type { Queryable } from "./db.js";
 import { canonicalSeasonLabel } from "./kit-identity.js";
 
-/** Navn på en organisation fra catalog_label (en, ellers mul, ellers da). */
+/** An organization's name from catalog_label (en, else mul, else da). */
 const ORG_NAME_SQL = `(
   SELECT cl.text FROM catalog_label cl
   WHERE cl.entity_id = o.id AND cl.kind = 'label'
@@ -14,7 +14,7 @@ export type ClubOverviewFilter = {
   competitionId?: string;
   seasonFrom?: string;
   seasonTo?: string;
-  /** missing = har URL'er, der ikke er valideret; failed = har fejlede/blokerede; complete = alt linket. */
+  /** missing = has URLs that are not validated; failed = has failed/blocked ones; complete = all linked. */
   status?: "missing" | "failed" | "complete";
   kind?: "club" | "national_team";
   limit?: number;
@@ -41,8 +41,8 @@ function seasonParam(value: string | undefined): string | null {
 }
 
 /**
- * Overblik pr. organisation: kits i masterdata, forventede URL'er (matchede kit-URL'er),
- * hentede, validerede (linket til kit), fejlede, senest hentet og sæsoner uden validerede kits.
+ * Overview per organization: kits in master data, expected URLs (matched kit URLs),
+ * fetched, validated (linked to a kit), failed, last fetched and seasons without validated kits.
  */
 export async function clubsOverview(
   db: Queryable,
@@ -139,7 +139,7 @@ export async function clubsOverview(
   }));
 }
 
-/** Samme tal for én organisation, opdelt pr. sæson. Null hvis organisationen ikke findes. */
+/** The same numbers for one organization, split per season. Null if the organization does not exist. */
 export async function clubDetail(
   db: Queryable,
   organizationId: string,
@@ -224,8 +224,8 @@ export async function issueSummary(db: Queryable): Promise<Record<string, unknow
 }
 
 /**
- * Markerer en fejl som løst. Med mapping (fx manuel klub-mapping) skrives en external_ref, så
- * næste genkørsel kan mappe automatisk.
+ * Marks an issue as resolved. With a mapping (e.g. a manual club mapping) an external_ref is written,
+ * so that the next rerun can map automatically.
  */
 export async function resolveIssue(
   db: Queryable,

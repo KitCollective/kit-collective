@@ -1,11 +1,11 @@
 /**
- * Minimal Firecrawl v1-klient til batch-scrape. Kun almindelig tilstand (proxy "basic"):
- * stealth, enhanced og auto er bevidst ikke mulige, og der sendes aldrig cookies eller egne headere
- * til målsiden. Nøglen læses kun af worker-processen og logges aldrig.
+ * Minimal Firecrawl v1 client for batch scrape. Plain mode only (proxy "basic"):
+ * stealth, enhanced and auto are deliberately impossible, and no cookies or custom headers are ever
+ * sent to the target site. The key is read only by the worker process and is never logged.
  */
 
 export const FIRECRAWL_DEFAULT_BASE_URL = "https://api.firecrawl.dev";
-/** Den eneste tilladte proxy-tilstand. */
+/** The only allowed proxy mode. */
 export const FIRECRAWL_PROXY_MODE = "basic" as const;
 
 export type FetchLike = (
@@ -14,7 +14,7 @@ export type FetchLike = (
 ) => Promise<{ status: number; ok: boolean; json(): Promise<unknown>; text(): Promise<string> }>;
 
 export type FirecrawlDocument = {
-  /** Den URL, vi bad om (metadata.sourceURL), normaliseret med afsluttende skråstreg. */
+  /** The URL we asked for (metadata.sourceURL), normalized with a trailing slash. */
   sourceUrl: string;
   statusCode: number | null;
   rawHtml: string | null;
@@ -22,7 +22,7 @@ export type FirecrawlDocument = {
   title: string | null;
   scrapeId: string | null;
   error: string | null;
-  /** Credits for netop denne side, hvis Firecrawl oplyser det pr. dokument. */
+  /** Credits for this page alone, if Firecrawl reports them per document. */
   creditsUsed: number | null;
 };
 
@@ -49,12 +49,12 @@ export type FirecrawlClientOptions = {
   apiKey: string;
   baseUrl?: string;
   fetch?: FetchLike;
-  /** Pause mellem statusforespørgsler (ms); fordobles op til maxPollIntervalMs. */
+  /** Pause between status requests (ms); doubles up to maxPollIntervalMs. */
   pollIntervalMs?: number;
   maxPollIntervalMs?: number;
-  /** Opgiv en batch efter så lang tid (ms). */
+  /** Give up on a batch after this long (ms). */
   batchTimeoutMs?: number;
-  /** Mindste afstand mellem to kald til Firecrawl (ms) — global rate limit. */
+  /** Minimum gap between two calls to Firecrawl (ms) — global rate limit. */
   minRequestIntervalMs?: number;
   sleep?: (ms: number) => Promise<void>;
   now?: () => number;
@@ -76,11 +76,11 @@ function normalizeUrl(url: string): string {
 }
 
 function asRecord(value: unknown): Record<string, unknown> {
-  // SAFETY: typeof "object" og ikke null er tjekket; felterne læses derefter enkeltvis med type-tjek.
+  // SAFETY: typeof "object" and non-null are checked; the fields are then read one by one with type checks.
   return value && typeof value === "object" ? (value as Record<string, unknown>) : {};
 }
 
-/** Global fetch tilpasset FetchLike uden type-cast. */
+/** Global fetch adapted to FetchLike without a type cast. */
 export const defaultFetch: FetchLike = (input, init) => fetch(input, init);
 
 function asString(value: unknown): string | null {
@@ -91,7 +91,7 @@ function asNumber(value: unknown): number | null {
   return typeof value === "number" && Number.isFinite(value) ? value : null;
 }
 
-/** Afviser alt andet end "basic" — også hvis nogen senere forsøger at sende en anden værdi ind. */
+/** Rejects anything but "basic" — also if someone later tries to pass in another value. */
 export function assertBasicProxy(proxy: unknown): asserts proxy is typeof FIRECRAWL_PROXY_MODE {
   if (proxy !== FIRECRAWL_PROXY_MODE) {
     throw new Error(`Firecrawl proxy mode "${String(proxy)}" is not allowed; only "basic".`);
@@ -154,7 +154,7 @@ export class FirecrawlClient {
         detail = "";
       }
       const retryAfter = response.status === 429 ? 60 : null;
-      // Fejlbeskeden indeholder aldrig nøglen eller headere.
+      // The error message never contains the key or headers.
       throw new FirecrawlApiError(
         `Firecrawl ${method} ${new URL(url).pathname} failed with ${response.status}${detail ? `: ${detail}` : ""}`,
         response.status,
@@ -164,7 +164,7 @@ export class FirecrawlClient {
     return response.json();
   }
 
-  /** Starter en batch og venter, til den er færdig. Henter alle sider af resultatet (next). */
+  /** Starts a batch and waits until it is done. Fetches every page of the result (next). */
   async batchScrape(urls: string[]): Promise<FirecrawlBatchResult> {
     if (urls.length === 0) {
       return { batchId: "", status: "completed", creditsUsed: 0, documents: [], invalidUrls: [] };

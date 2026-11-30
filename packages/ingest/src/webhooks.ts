@@ -6,8 +6,8 @@ export type WebhookEvent = "job.completed" | "job.failed" | "job.blocked";
 export const MAX_WEBHOOK_ATTEMPTS = 8;
 
 /**
- * Lægger en webhook i kø for et job (højst én pr. job og event). Callback-URL'en er jobbets egen
- * eller INGEST_WEBHOOK_URL. Uden nogen URL sendes intet.
+ * Queues a webhook for a job (at most one per job and event). The callback URL is the job's own
+ * or INGEST_WEBHOOK_URL. Without any URL nothing is sent.
  */
 export async function enqueueWebhook(
   db: Queryable,
@@ -53,7 +53,7 @@ export async function enqueueWebhook(
   return (result.rowCount ?? 0) > 0;
 }
 
-/** Sender ventende webhooks, signeret med INGEST_WEBHOOK_SECRET. Eksponentiel backoff ved fejl. */
+/** Sends pending webhooks, signed with INGEST_WEBHOOK_SECRET. Exponential backoff on failure. */
 export async function deliverPendingWebhooks(
   db: Queryable,
   options: { secret: string; fetch?: FetchLike; nowSeconds?: () => number; limit?: number },

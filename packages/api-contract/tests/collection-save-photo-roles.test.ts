@@ -9,7 +9,7 @@ const baseSaveBody = {
   seasonId: "22222222-2222-2222-2222-222222222222",
   type: "home" as const,
   size: "m" as const,
-  condition: "used" as const,
+  condition: 7 as const,
 };
 
 describe("collection save photo roles", () => {

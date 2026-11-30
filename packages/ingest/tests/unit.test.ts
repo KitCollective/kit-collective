@@ -314,7 +314,7 @@ describe("FkaKitParser", () => {
     expect(images[0]).toBe(
       "https://www.footballkitarchive.com/cdn/2025/09/24/o6VMNsluxNw7BQ4/odense-boldklub-2025-26-away-kit.jpg",
     );
-    // Fuld størrelse (ikke -small), og kun denne sides egne billeder.
+    // Full size (not -small), and only this page's own images.
     expect(images.length).toBeLessThanOrEqual(6);
     for (const url of images) {
       expect(url).not.toMatch(/-small[./]/);
@@ -349,7 +349,7 @@ describe("FkaKitParser", () => {
       ["Scottish Premier League", "l3001"],
       ["Scottish Cup", "l3002"],
     ]);
-    // Logo og "-small"-thumbnails er ikke kitbilleder.
+    // Logos and "-small" thumbnails are not kit images.
     expect(kit.extraImageUrls).toEqual([]);
   });
 

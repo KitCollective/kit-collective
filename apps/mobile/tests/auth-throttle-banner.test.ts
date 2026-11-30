@@ -48,7 +48,7 @@ describe("Expo Auth throttle Banner chrome", () => {
     const doorFaces = readFileSync(join(__dirname, "../src/first-session/door-faces.tsx"), "utf8");
     const identityApi = readFileSync(join(apiDir, "identity.ts"), "utf8");
 
-    expect(doorFaces).toContain("AuthThrottleBanner");
+    expect(doorFaces).toContain("<Banner title={AUTH_THROTTLE_BANNER_MESSAGE}");
     expect(doorSheet).toContain("showThrottleBanner");
 
     expect(firstSession).toContain("resolveAuthErrorFeedback");

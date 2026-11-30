@@ -35,9 +35,9 @@ type MatchRow = {
 };
 
 /**
- * Sætter URL'ens aktuelle mapping. Ændres organisation, sæson, kit eller status, gemmes den gamle
- * mapping i source_url_match_history først — en ommapping sletter aldrig historikken.
- * Forventningsfelterne (expected_*) bevares, hvis de ikke angives.
+ * Sets the URL's current mapping. If organization, season, kit or status changes, the old mapping
+ * is saved in source_url_match_history first — a remap never deletes the history.
+ * The expectation fields (expected_*) are kept if they are not given.
  */
 export async function upsertSourceUrlMatch(
   db: Queryable,

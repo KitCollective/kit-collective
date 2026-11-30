@@ -1,9 +1,9 @@
 import { createHash } from "node:crypto";
 
 /**
- * ImageFetcher — henter ét kitbillede direkte fra FKA's eget CDN (ikke via Firecrawl, så ingen
- * credits). Høfligt: identificerende User-Agent med kontakt, ingen cookies, ingen omgåelse af
- * challenges. 403/429/5xx og HTML-svar giver en fejl, som kalderen registrerer og går videre fra.
+ * ImageFetcher — fetches one kit image directly from FKA's own CDN (not via Firecrawl, so no
+ * credits). Polite: identifying User-Agent with a contact, no cookies, no circumvention of
+ * challenges. 403/429/5xx and HTML responses give an error that the caller records and moves on from.
  */
 
 export const MAX_IMAGE_BYTES = 15 * 1024 * 1024;
@@ -46,7 +46,7 @@ export type FetchedImage = {
   height: number | null;
 };
 
-/** Kun FKA's egne billedadresser hentes. */
+/** Only FKA's own image addresses are fetched. */
 export function isAllowedImageUrl(url: string): boolean {
   try {
     const parsed = new URL(url);
@@ -63,7 +63,7 @@ export function isAllowedImageUrl(url: string): boolean {
   }
 }
 
-/** Bredde og højde fra filhovedet (PNG, JPEG, GIF, WebP) uden afhængigheder. */
+/** Width and height from the file header (PNG, JPEG, GIF, WebP) without dependencies. */
 export function imageDimensions(
   bytes: Uint8Array,
   contentType: string,
@@ -118,7 +118,7 @@ export function imageDimensions(
 
 export type ImageFetcherOptions = {
   fetch?: ImageFetchLike;
-  /** Identificerende User-Agent med kontakt, fx "KitCollectiveBot/1.0 (+mailto:…)". */
+  /** Identifying User-Agent with a contact, e.g. "KitCollectiveBot/1.0 (+mailto:…)". */
   userAgent: string;
   timeoutMs?: number;
   maxBytes?: number;
@@ -169,7 +169,7 @@ export class ImageFetcher {
       (response.headers.get("content-type") ?? "").split(";")[0]?.trim().toLowerCase() ?? "";
     const ext = ALLOWED_TYPES[contentType];
     if (!ext) {
-      // Typisk en HTML-challenge eller fejlside: aldrig forsøg at komme udenom.
+      // Typically an HTML challenge or error page: never try to get around it.
       throw new ImageFetchError(
         `Unexpected content-type "${contentType || "none"}"`,
         "invalid",

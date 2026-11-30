@@ -344,6 +344,7 @@ export {
   collectionShowcaseJerseySchema,
   collectionShowcaseJerseysSchema,
 } from "./collection/showcase.js";
+export { type CollectionStoryPatch, collectionStoryPatchSchema } from "./collection/story.js";
 export {
   type CollectionJerseyUpdate,
   type CollectionJerseyUpdateResponse,
@@ -435,6 +436,12 @@ export {
   authEventSchema,
   authEventsSchema,
 } from "./identity/auth-events.js";
+export {
+  type IdentityBlockedCollector,
+  type IdentityBlockedCollectors,
+  identityBlockedCollectorSchema,
+  identityBlockedCollectorsSchema,
+} from "./identity/blocks.js";
 export {
   IDENTITY_CODE_LENGTH,
   type IdentityCodeAccepted,
@@ -528,17 +535,28 @@ export {
   identitySocialLoginSchema,
 } from "./identity/social.js";
 export {
+  WAITLIST_SIGNUP_CAP,
+  WAITLIST_SOURCE_PATTERN,
+  type WaitlistSignupRequest,
+  waitlistSignupRequestSchema,
+} from "./waitlist/signup.js";
+export {
   WISHLIST_MATCH_CAP,
+  WISHLIST_PREVIEW_CAP,
   type WishlistEntries,
   type WishlistEntry,
   type WishlistEntryIdParam,
   type WishlistEntryWrite,
   type WishlistMatch,
+  type WishlistMatchPreview,
+  type WishlistMatchPreviewQuery,
   type WishlistUnseenCount,
   wishlistEntriesSchema,
   wishlistEntryIdParamSchema,
   wishlistEntrySchema,
   wishlistEntryWriteSchema,
+  wishlistMatchPreviewQuerySchema,
+  wishlistMatchPreviewSchema,
   wishlistMatchSchema,
   wishlistUnseenCountSchema,
 } from "./wishlist/entries.js";

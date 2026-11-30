@@ -65,7 +65,7 @@ function fillDraftForSave(
     seasonId = UUID_B,
     kitType = "home",
     size = "m",
-    condition = "used",
+    condition = 7,
   }: {
     clubId?: string;
     seasonId?: string;
@@ -402,7 +402,7 @@ describe("canSave", () => {
     const withSize = selectDraftSize(withKitType, draftId, "m");
     expect(canSave(getDraft(withSize, draftId))).toBe(false);
 
-    const complete = selectDraftCondition(withSize, draftId, "used");
+    const complete = selectDraftCondition(withSize, draftId, 7);
     expect(canSave(getDraft(complete, draftId))).toBe(true);
   });
 

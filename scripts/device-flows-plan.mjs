@@ -5,7 +5,11 @@
  * Usage: node scripts/device-flows-plan.mjs --base <ref> [--github-output <file>]
  * Prints the flow names. An app source file selects the flows of the screens that import it
  * (lib/mobile-screens.mjs). Anything the app is built from that cannot be traced to a screen
- * selects every flow. The nightly run is the full set and the safety net.
+ * selects every flow. The nightly run is the safety net: every flow but the weekly ones, and on
+ * Sundays all of them.
+ *
+ * Also: --nightly prints the flows of a weekday night; --shards "<names>" prints, as JSON, one
+ * space-separated list per runner (no names means every flow).
  */
 import { appendFileSync, readdirSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -46,6 +50,51 @@ const ADD_JERSEY = [
 ];
 
 /**
+ * Variants of add-jersey that differ in the identity block only. Their states are covered by
+ * apps/mobile/tests/confirm-identity-block.test.ts, so a weekday night leaves them out; a change to
+ * the capture screens or Vision still selects them.
+ */
+export const WEEKLY_ONLY = ADD_JERSEY.slice(1);
+
+/** Seconds a flow takes on the hosted Simulator (nightly runs, November 2026). */
+const FLOW_SECONDS = {
+  "add-jersey": 220,
+  "add-jersey-low-confidence": 170,
+  "add-jersey-vision-failure": 280,
+  "add-jersey-vision-off": 130,
+  collection: 90,
+  "first-session": 80,
+  inbox: 180,
+  "search-bid": 140,
+  "wishlist-paywall": 75,
+};
+const MAX_RUNNERS = 3;
+/** A runner costs several minutes before its first flow: fewer flows than this share one. */
+const SECONDS_PER_RUNNER = 240;
+
+/**
+ * Flow lists for the runners, longest flow first onto the lightest runner. A flow without a
+ * measured time still lands in exactly one list.
+ * @param {string[]} flows
+ * @returns {string[][]}
+ */
+export function shardFlows(flows) {
+  const seconds = (flow) => FLOW_SECONDS[flow] ?? 150;
+  const total = flows.reduce((sum, flow) => sum + seconds(flow), 0);
+  const count = Math.max(
+    1,
+    Math.min(MAX_RUNNERS, flows.length, Math.floor(total / SECONDS_PER_RUNNER)),
+  );
+  const shards = Array.from({ length: count }, () => ({ seconds: 0, flows: [] }));
+  for (const flow of [...flows].sort((a, b) => seconds(b) - seconds(a) || a.localeCompare(b))) {
+    const lightest = shards.reduce((best, shard) => (shard.seconds < best.seconds ? shard : best));
+    lightest.seconds += seconds(flow);
+    lightest.flows.push(flow);
+  }
+  return shards.map((shard) => shard.flows);
+}
+
+/**
  * Routes under apps/mobile/app and the flows that show them; first match wins. `null` is every
  * flow (the shell every screen sits in). An empty list is a screen no regression flow shows.
  */
@@ -57,7 +106,7 @@ export const ROUTE_FLOWS = [
   { routes: ["(tabs)/inbox/**"], flows: ["inbox", "search-bid"] },
   { routes: ["(tabs)/search/**"], flows: ["search-bid"] },
   { routes: ["(tabs)/wishlist/**"], flows: ["wishlist-paywall"] },
-  { routes: ["(tabs)/profile/**", "+not-found.tsx", "+native-intent.tsx"], flows: [] },
+  { routes: ["(tabs)/profile/**", "wish.tsx", "+not-found.tsx", "+native-intent.tsx"], flows: [] },
 ];
 
 /** API areas whose screens are known; any other API source selects every flow. */
@@ -147,6 +196,20 @@ export function regressionFlows(root) {
 function main(argv) {
   const root = join(dirname(fileURLToPath(import.meta.url)), "..");
   const value = (flag) => (argv.includes(flag) ? argv[argv.indexOf(flag) + 1] : undefined);
+  if (argv.includes("--nightly")) {
+    console.log(
+      regressionFlows(root)
+        .filter((flow) => !WEEKLY_ONLY.includes(flow))
+        .join(" "),
+    );
+    return;
+  }
+  if (argv.includes("--shards")) {
+    const named = (value("--shards") ?? "").split(" ").filter(Boolean);
+    const flows = named.length > 0 ? named : regressionFlows(root);
+    console.log(JSON.stringify(shardFlows(flows).map((list) => list.join(" "))));
+    return;
+  }
   const base = value("--base");
   if (!base) {
     throw new Error("pass --base <ref>");

@@ -16,7 +16,7 @@ export type CreateJobRequest = {
   scope: JobScope;
   mode: JobMode;
   dryRun?: boolean;
-  /** Hent også URL'er, der allerede er hentet (kun mode fetch). */
+  /** Also fetch URLs that have already been fetched (mode fetch only). */
   refetch?: boolean;
   maxCredits?: number | null;
   callbackUrl?: string | null;
@@ -46,7 +46,7 @@ export class JobRequestError extends Error {
   }
 }
 
-/** Basic-tilstand koster 1 credit pr. side hos Firecrawl. */
+/** Basic mode costs 1 credit per page at Firecrawl. */
 export const CREDITS_PER_PAGE = 1;
 export const MAX_URLS_PER_REQUEST = 5000;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -63,9 +63,9 @@ function seasonBounds(from?: string, to?: string): { from: string | null; to: st
   return { from: f ?? null, to: t ?? null };
 }
 
-/** Validerer og normaliserer et scope fra API'et. */
+/** Validates and normalizes a scope from the API. */
 export function parseJobScope(input: unknown): JobScope {
-  // SAFETY: typeof "object" er tjekket; hvert felt valideres enkeltvis nedenfor.
+  // SAFETY: typeof "object" is checked; each field is validated on its own below.
   const raw = (input && typeof input === "object" ? input : {}) as Record<string, unknown>;
   const kind = raw.kind;
   const orgIds = Array.isArray(raw.orgIds)
@@ -130,7 +130,7 @@ export function parseJobScope(input: unknown): JobScope {
   }
 }
 
-/** Opløser scope til source_url-id'er. Ukendte enkelt-URL'er registreres. */
+/** Resolves a scope to source_url ids. Unknown single URLs are registered. */
 async function resolveScopeUrlIds(
   db: Queryable,
   scope: JobScope,
@@ -169,7 +169,7 @@ async function resolveScopeUrlIds(
   return { ids: result.rows.map((row) => row.id), unknownUrls: [] };
 }
 
-/** Opretter et job (eller beregner omfang og pris ved dry_run). */
+/** Creates a job (or, on dry_run, computes its size and cost). */
 export async function createIngestJob(
   source: ConnectionSource,
   request: CreateJobRequest,
@@ -212,7 +212,7 @@ export async function createIngestJob(
       unknownUrls,
     };
     if (request.dryRun) {
-      // Dry run må ikke efterlade spor — heller ikke registrerede enkelt-URL'er.
+      // A dry run must leave no trace — not even registered single URLs.
       throw new DryRunRollback(summary);
     }
     if (eligible.length === 0) {
@@ -263,7 +263,7 @@ class DryRunRollback extends Error {
 
 export type JobControlAction = "pause" | "resume" | "cancel" | "retry";
 
-/** Pause/genoptag/stop/genkør. Returnerer jobbets nye status eller null, hvis jobbet ikke findes. */
+/** Pause/resume/cancel/retry. Returns the job's new status, or null if the job does not exist. */
 export async function controlIngestJob(
   source: ConnectionSource,
   jobId: string,
@@ -283,7 +283,7 @@ export async function controlIngestJob(
       if (terminal.includes(job.status)) {
         throw new JobRequestError(`Job is ${job.status}`, "job_not_active");
       }
-      // Workeren tjekker status før hver batch, så en igangværende batch får lov at afslutte.
+      // The worker checks the status before each batch, so a batch in flight is allowed to finish.
       await tx.query(
         `UPDATE ingest_job SET status = 'paused', paused_at = now(), status_reason = 'paused_by_admin',
                 updated_at = now() WHERE id = $1`,
@@ -318,8 +318,8 @@ export async function controlIngestJob(
       );
       return { status: "cancelled" };
     }
-    // retry: kun fejlede og karantænesatte items. Har siden allerede et råindhold, genparses den
-    // uden ny hentning (ingen credits).
+    // retry: failed and quarantined (and cancelled) items only. If the page already has raw content,
+    // it is reparsed without a new fetch (no credits).
     const requeued = await tx.query(
       `UPDATE ingest_job_item SET
          status = CASE WHEN raw_page_id IS NOT NULL THEN 'fetched'::ingest_item_status
@@ -334,7 +334,7 @@ export async function controlIngestJob(
               blocked_count = 0, updated_at = now() WHERE id = $1`,
       [jobId],
     );
-    // Billeder, der ikke kunne hentes, får nye forsøg.
+    // Images that could not be fetched get new attempts.
     await retryFailedImages(tx, jobId);
     return { status: "queued", requeued: requeued.rowCount ?? 0 };
   });

@@ -299,106 +299,141 @@
     {
       "idx": 42,
       "version": "7",
-      "when": 1789280000000,
-      "tag": "0042_organization_model",
+      "when": 1789300000000,
+      "tag": "0042_catalog_mark_collector_visibility",
       "breakpoints": true
     },
     {
       "idx": 43,
       "version": "7",
-      "when": 1789360000000,
-      "tag": "0043_kit_identity",
+      "when": 1789310000000,
+      "tag": "0043_waitlist_signup",
       "breakpoints": true
     },
     {
       "idx": 44,
       "version": "7",
-      "when": 1789440000000,
-      "tag": "0044_ingest_registry",
+      "when": 1789320000000,
+      "tag": "0044_catalog_mark_league_visibility",
       "breakpoints": true
     },
     {
       "idx": 45,
       "version": "7",
-      "when": 1789520000000,
-      "tag": "0045_kit_image_fetch",
+      "when": 1789330000000,
+      "tag": "0045_jersey_condition_scale",
       "breakpoints": true
     },
     {
       "idx": 46,
       "version": "7",
-      "when": 1789600000000,
-      "tag": "0046_ingest_fka_mappings",
+      "when": 1789340000000,
+      "tag": "0046_signed_jersey",
       "breakpoints": true
     },
     {
       "idx": 47,
       "version": "7",
-      "when": 1789680000000,
-      "tag": "0047_ingest_fka_mappings",
+      "when": 1789350000000,
+      "tag": "0047_organization_model",
       "breakpoints": true
     },
     {
       "idx": 48,
       "version": "7",
-      "when": 1789760000000,
-      "tag": "0048_ingest_fka_mappings",
+      "when": 1789360000000,
+      "tag": "0048_kit_identity",
       "breakpoints": true
     },
     {
       "idx": 49,
       "version": "7",
-      "when": 1789840000000,
-      "tag": "0049_ingest_fka_mappings",
+      "when": 1789370000000,
+      "tag": "0049_ingest_registry",
       "breakpoints": true
     },
     {
       "idx": 50,
       "version": "7",
-      "when": 1789920000000,
-      "tag": "0050_ingest_fka_mappings",
+      "when": 1789380000000,
+      "tag": "0050_kit_image_fetch",
       "breakpoints": true
     },
     {
       "idx": 51,
       "version": "7",
-      "when": 1790000000000,
+      "when": 1789390000000,
       "tag": "0051_ingest_fka_mappings",
       "breakpoints": true
     },
     {
       "idx": 52,
       "version": "7",
-      "when": 1790080000000,
+      "when": 1789400000000,
       "tag": "0052_ingest_fka_mappings",
       "breakpoints": true
     },
     {
       "idx": 53,
       "version": "7",
-      "when": 1790160000000,
+      "when": 1789410000000,
       "tag": "0053_ingest_fka_mappings",
       "breakpoints": true
     },
     {
       "idx": 54,
       "version": "7",
-      "when": 1790240000000,
+      "when": 1789420000000,
       "tag": "0054_ingest_fka_mappings",
       "breakpoints": true
     },
     {
       "idx": 55,
       "version": "7",
-      "when": 1790320000000,
+      "when": 1789430000000,
       "tag": "0055_ingest_fka_mappings",
       "breakpoints": true
     },
     {
       "idx": 56,
       "version": "7",
-      "when": 1790400000000,
+      "when": 1789440000000,
       "tag": "0056_ingest_fka_mappings",
+      "breakpoints": true
+    },
+    {
+      "idx": 57,
+      "version": "7",
+      "when": 1789450000000,
+      "tag": "0057_ingest_fka_mappings",
+      "breakpoints": true
+    },
+    {
+      "idx": 58,
+      "version": "7",
+      "when": 1789460000000,
+      "tag": "0058_ingest_fka_mappings",
+      "breakpoints": true
+    },
+    {
+      "idx": 59,
+      "version": "7",
+      "when": 1789470000000,
+      "tag": "0059_ingest_fka_mappings",
+      "breakpoints": true
+    },
+    {
+      "idx": 60,
+      "version": "7",
+      "when": 1789480000000,
+      "tag": "0060_ingest_fka_mappings",
+      "breakpoints": true
+    },
+    {
+      "idx": 61,
+      "version": "7",
+      "when": 1789490000000,
+      "tag": "0061_ingest_fka_mappings",
       "breakpoints": true
     }
   ]

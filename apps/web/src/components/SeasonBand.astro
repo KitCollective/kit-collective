@@ -1,0 +1,45 @@
+---
+const seasons = ["1992", "98/99", "2006", "11/12", "15/16", "18/19", "22/23", "24/25"];
+---
+
+<div class="band" aria-hidden="true">
+  <div class="band__track">
+    {
+      [...seasons, ...seasons].map((season, index) => (
+        <span class:list={["poster", { outline: index % 2 === 1 }]}>{season}</span>
+      ))
+    }
+  </div>
+</div>
+
+<style>
+  .band {
+    background: var(--color-straw);
+    color: var(--color-night);
+    overflow: hidden;
+    padding-block: 14px;
+  }
+
+  .band__track {
+    display: flex;
+    gap: 40px;
+    width: max-content;
+    animation: band-scroll 40s linear infinite;
+  }
+
+  .band span {
+    font-size: clamp(64px, 7.2vw, 104px);
+    line-height: 1;
+  }
+
+  .outline {
+    color: transparent;
+    -webkit-text-stroke: 1.5px var(--color-night);
+  }
+
+  @keyframes band-scroll {
+    to {
+      transform: translateX(calc(-50% - 20px));
+    }
+  }
+</style>

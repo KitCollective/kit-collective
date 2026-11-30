@@ -194,7 +194,7 @@ describe("Admin collectors /v1", () => {
         catalogKitId: insertedKit!.id,
         type: "home",
         size: "m",
-        condition: "used",
+        condition: 7,
       })
       .returning({ id: userJersey.id });
 
@@ -417,7 +417,7 @@ describe("Admin collectors /v1", () => {
         seasonId: insertedSeason!.id,
         type: "home",
         size: "m",
-        condition: "used",
+        condition: 7,
       })
       .returning({ id: userJersey.id });
 
@@ -518,7 +518,7 @@ describe("Admin collectors /v1", () => {
         seasonId: insertedSeason!.id,
         type: "away",
         size: "l",
-        condition: "new",
+        condition: 10,
       })
       .returning({ id: userJersey.id });
 
@@ -647,7 +647,7 @@ describe("Admin collectors /v1", () => {
       seasonId: insertedSeason!.id,
       type: "home" as const,
       size: "m" as const,
-      condition: "used" as const,
+      condition: 7 as const,
     };
     const [pendingJersey, acceptedJersey, noBudJersey] = await db
       .insert(userJersey)
@@ -749,7 +749,7 @@ describe("Admin collectors /v1", () => {
         seasonId: insertedSeason!.id,
         type: "home",
         size: "m",
-        condition: "used",
+        condition: 7,
       })
       .returning({ id: userJersey.id });
     const jerseyId = insertedJersey!.id;

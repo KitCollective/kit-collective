@@ -1,8 +1,9 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { SEARCH_COPY } from "@/search/search-copy";
 
-const fieldPath = join(__dirname, "../src/components/search-field-discover.tsx");
+const fieldPath = join(__dirname, "../src/search/search-field.tsx");
 
 function readField() {
   return readFileSync(fieldPath, "utf8");
@@ -10,7 +11,7 @@ function readField() {
 
 // Vitest has no React Native renderer, so the field's chrome is pinned from its source
 // (the pattern of sheet-chrome.test.ts).
-describe("SearchFieldDiscover chrome", () => {
+describe("Søg field chrome", () => {
   it("renders Back (Tilbage) instead of the search icon while the field is in focus or holds a query", () => {
     const field = readField();
 
@@ -23,32 +24,32 @@ describe("SearchFieldDiscover chrome", () => {
     // In focus or holding a query the leading slot is Back with an accessible name; at rest and
     // empty it is the search icon.
     expect(field).toMatch(
-      /showBack \? \(\s*<IconButton\s+testID="search-back"\s+name="Tilbage"\s+icon="arrow-back"/,
+      /active \? \(\s*<IconButton\s+testID="search-back"\s+icon="chevron-back"\s+label=\{SEARCH_COPY\.back\}/,
     );
-    expect(field).toContain("const showBack = focused || Boolean(value)");
-    expect(field).toContain('<Ionicons name="search"');
-    expect(field.indexOf('name="Tilbage"')).toBeLessThan(field.indexOf('<Ionicons name="search"'));
+    expect(field).toContain("const active = focused || Boolean(value)");
+    expect(field).toContain('<Icon name="search"');
+    expect(field.indexOf('testID="search-back"')).toBeLessThan(
+      field.indexOf('<Icon name="search"'),
+    );
+    expect(SEARCH_COPY.back).toBe("Tilbage");
   });
 
-  it("Back blurs the field, clears it and calls the optional onBack", () => {
+  it("Back blurs the field and clears it", () => {
     const field = readField();
 
-    expect(field).toContain("onBack?: () => void");
     expect(field).toContain("inputRef.current?.blur()");
-    expect(field).toContain("onClear?.()");
-    expect(field).toContain("onBack?.()");
+    expect(field).toContain("onClear()");
     expect(field).toContain("ref={inputRef}");
   });
 
   it("keeps clear on the right and the input testID", () => {
     const field = readField();
 
-    expect(field).toContain('accessibilityLabel="Ryd søgning"');
-    expect(field).toContain("onPress={onClear}");
-    expect(field).toContain("testID={testID}");
+    expect(SEARCH_COPY.clear).toBe("Ryd søgning");
+    // The formatter may break the props over lines.
+    expect(field).toMatch(/label=\{SEARCH_COPY\.clear\}\s+onPress=\{onClear\}/);
+    expect(field).toContain('testID="search-input"');
     // Clear comes after the input, so it stays on the right.
-    expect(field.indexOf("<TextInput")).toBeLessThan(
-      field.indexOf('accessibilityLabel="Ryd søgning"'),
-    );
+    expect(field.indexOf("<TextInput")).toBeLessThan(field.indexOf('testID="search-clear"'));
   });
 });

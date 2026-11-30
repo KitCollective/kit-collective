@@ -1,10 +1,10 @@
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 
-/** Signatur-headere for både indgående API-kald og udgående webhooks. */
+/** Signature headers for both incoming API calls and outgoing webhooks. */
 export const SIGNATURE_HEADER = "x-kc-signature";
 export const TIMESTAMP_HEADER = "x-kc-timestamp";
 export const SIGNATURE_VERSION = "v1";
-/** Maksimal forskel mellem afsenderens tidsstempel og vores ur (sekunder). */
+/** Maximum difference between the sender's timestamp and our clock (seconds). */
 export const DEFAULT_TOLERANCE_SECONDS = 300;
 
 export function sha256Hex(input: string | Uint8Array): string {
@@ -12,8 +12,8 @@ export function sha256Hex(input: string | Uint8Array): string {
 }
 
 /**
- * Den kanoniske streng, der signeres for et indgående kald:
- * `<timestamp>.<METHOD>.<sti inkl. query>.<rå body>` (tom body for GET).
+ * The canonical string that is signed for an incoming call:
+ * `<timestamp>.<METHOD>.<path incl. query>.<raw body>` (empty body for GET).
  */
 export function canonicalRequestString(input: {
   timestamp: string;
@@ -45,7 +45,7 @@ export type SignatureCheck =
   | { ok: true }
   | { ok: false; reason: "missing" | "malformed" | "stale" | "mismatch" };
 
-/** Verificerer en signatur. Accepterer flere "v1=..." adskilt af komma (nøglerotation). */
+/** Verifies a signature. Accepts several "v1=..." separated by commas (key rotation). */
 export function verifySignature(input: {
   secret: string;
   payload: string;

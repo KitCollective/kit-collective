@@ -11,7 +11,7 @@ import { claimFetchBatch, FETCH_BATCH_SIZE } from "./queue.js";
 import { type RawStore, rawObjectKeys } from "./raw-store.js";
 import { enqueueWebhook } from "./webhooks.js";
 
-/** Pauser jobbet, hvis en batch giver flere end så mange 403-svar. */
+/** Pauses the job if a batch yields more than this many 403 responses. */
 export const BLOCKED_PER_BATCH_THRESHOLD = 3;
 export const MAX_FETCH_ATTEMPTS = 3;
 
@@ -39,7 +39,7 @@ export type FetchBatchOutcome = {
   rateLimited: number;
   creditsUsed: number;
   jobPausedReason: string | null;
-  /** Hvor længe workeren bør vente før næste batch (429/backoff). */
+  /** How long the worker should wait before the next batch (429/backoff). */
   backoffMs: number;
 };
 
@@ -58,7 +58,7 @@ function emptyOutcome(jobId: string | null = null): FetchBatchOutcome {
   };
 }
 
-/** Fordeler batchens credits på dokumenterne. Firecrawl oplyser normalt kun summen pr. batch. */
+/** Splits the batch's credits across the documents. Firecrawl usually reports only the sum per batch. */
 export function attributeCredits(result: FirecrawlBatchResult): Map<string, number> {
   const out = new Map<string, number>();
   const docs = result.documents;
@@ -120,9 +120,9 @@ async function releaseItems(
 }
 
 /**
- * FetchWorker — én batch: lås op til 25 URL'er fra ét job, kald Firecrawl (kun basic), gem rå HTML
- * og markdown i R2 og raw_page, log hvert forsøg i source_url_fetch, opdater credits pr. URL og pr.
- * job, og send siderne videre til parse-køen (status 'fetched').
+ * FetchWorker — one batch: lock up to 25 URLs from one job, call Firecrawl (basic only), store raw
+ * HTML and markdown in R2 and raw_page, log every attempt in source_url_fetch, update credits per URL
+ * and per job, and hand the pages on to the parse queue (status 'fetched').
  */
 export async function processFetchBatch(deps: FetchWorkerDeps): Promise<FetchBatchOutcome> {
   const log = deps.log ?? (() => undefined);
@@ -164,7 +164,7 @@ export async function processFetchBatch(deps: FetchWorkerDeps): Promise<FetchBat
         return outcome;
       }
     }
-    // Midlertidig fejl (5xx, timeout): prøv igen senere, op til MAX_FETCH_ATTEMPTS.
+    // Temporary error (5xx, timeout): retry later, up to MAX_FETCH_ATTEMPTS.
     const message = error instanceof Error ? error.message : String(error);
     const retry = claim.items.filter((item) => item.attempts < MAX_FETCH_ATTEMPTS).map((i) => i.id);
     const giveUp = claim.items.filter((item) => item.attempts >= MAX_FETCH_ATTEMPTS);
@@ -209,10 +209,10 @@ export async function processFetchBatch(deps: FetchWorkerDeps): Promise<FetchBat
     const html = doc.rawHtml?.trim() ? doc.rawHtml : null;
     const content = html ?? (doc.markdown?.trim() ? doc.markdown : null);
     if (status === 200 && content && !challenge) {
-      // Hash af HTML (eller markdown, hvis Firecrawl kun returnerede den).
+      // Hash of the HTML (or of the markdown if that is all Firecrawl returned).
       const sha = sha256Hex(content);
       const keys = rawObjectKeys("fka", sha);
-      // R2 først: indholdsadresseret og uforanderligt, så en genkørsel aldrig overskriver noget.
+      // R2 first: content-addressed and immutable, so a rerun never overwrites anything.
       if (html) {
         await deps.rawStore.put(keys.html, html, "text/html; charset=utf-8");
       }
@@ -262,7 +262,7 @@ export async function processFetchBatch(deps: FetchWorkerDeps): Promise<FetchBat
       continue;
     }
 
-    // Ikke-200 (eller challenge-side forklædt som 200).
+    // Non-200 (or a challenge page disguised as 200).
     let code: IssueCode;
     let itemStatus: "failed" | "pending";
     let urlStatus: "failed" | "blocked" | null;
@@ -341,7 +341,7 @@ export async function processFetchBatch(deps: FetchWorkerDeps): Promise<FetchBat
     }
   }
 
-  // URL'er, Firecrawl ikke returnerede (eller afviste som ugyldige).
+  // URLs Firecrawl did not return (or rejected as invalid).
   const missing = claim.items.filter((item) => !seen.has(item.id));
   for (const item of missing) {
     const giveUp = item.attempts >= MAX_FETCH_ATTEMPTS;

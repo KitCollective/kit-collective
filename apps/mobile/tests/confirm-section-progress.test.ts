@@ -43,7 +43,7 @@ describe("confirm hub Save rule", () => {
     const sized = selectDraftSize(session, id, "m");
     expect(getSaveBlockMessage(getActiveDraft(sized))).toBe("Vælg stand.");
 
-    const done = selectDraftCondition(sized, id, "used");
+    const done = selectDraftCondition(sized, id, 7);
     expect(confirmSaveEnabled({ draft: getActiveDraft(done), lowConfidencePending: false })).toBe(
       true,
     );
@@ -54,7 +54,7 @@ describe("confirm hub Save rule", () => {
     const { session, id } = identityFilled({ defaultSize: "m" });
     expect(getActiveDraft(session).sizeSelected).toBe(true);
     expect(getSaveBlockMessage(getActiveDraft(session))).toBe("Vælg stand.");
-    const done = selectDraftCondition(session, id, "new");
+    const done = selectDraftCondition(session, id, 10);
     expect(confirmSaveEnabled({ draft: getActiveDraft(done), lowConfidencePending: false })).toBe(
       true,
     );
@@ -70,7 +70,7 @@ describe("confirm hub Save rule", () => {
     expect(
       confirmSaveEnabled({ draft: getActiveDraft(withExtras), lowConfidencePending: false }),
     ).toBe(false);
-    const done = selectDraftCondition(withExtras, id, "used");
+    const done = selectDraftCondition(withExtras, id, 7);
     expect(confirmSaveEnabled({ draft: getActiveDraft(done), lowConfidencePending: false })).toBe(
       true,
     );

@@ -102,6 +102,7 @@ export function ClubPickerOverlay({
     <CatalogPickerModal
       visible={visible}
       title="Vælg klub eller landshold"
+      crests
       searchPlaceholder="Søg klub eller landshold"
       query={query}
       onQueryChange={setQuery}

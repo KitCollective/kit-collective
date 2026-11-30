@@ -74,7 +74,7 @@ async function insertBystander(db: Db): Promise<void> {
       seasonId: side!.seasonId,
       type: "home",
       size: "m",
-      condition: "used",
+      condition: 7,
     })
     .returning({ id: userJersey.id });
   await db.insert(userJerseyPhoto).values({
@@ -258,12 +258,12 @@ describe("device-flow test data", () => {
     expect(comp?.source).toBe("comp");
     expect(comp!.expires!.getTime()).toBeGreaterThan(Date.now());
 
-    // The peer has no live Entitlement and a spent trial, so the paywall Sheet shows.
+    // The peer never had Plus, so Ønsker shows what Plus does; a spent trial would read as lapsed.
     const [peerEntitlement] = await db
       .select()
       .from(entitlement)
       .where(eq(entitlement.userId, TEST_PEER_ID));
-    expect(peerEntitlement).toMatchObject({ source: null, trialUsed: true });
+    expect(peerEntitlement).toMatchObject({ source: null, trialUsed: false });
 
     // Buds wait unanswered on the Collector's jerseys: one bidder on the first jersey (KIT-286),
     // two different bidders on the second (KIT-287).
@@ -324,7 +324,7 @@ describe("device-flow test data", () => {
         seasonId: side!.seasonId,
         type: "home",
         size: "m",
-        condition: "used",
+        condition: 7,
       })
       .returning({ id: userJersey.id });
     await db.insert(userJerseyPhoto).values({

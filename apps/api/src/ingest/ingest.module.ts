@@ -5,7 +5,7 @@ import { IngestService } from "./ingest.service.js";
 import { IngestHmacGuard } from "./ingest-hmac.guard.js";
 import { INGEST_POOL, ingestPoolFrom } from "./ingest-pool.js";
 
-/** /v1/ingest — styring af FKA-ingest (jobs, overblik, fejlliste, budget). Workeren kører separat. */
+/** /v1/ingest — control of FKA ingest (jobs, overview, issue list, budget). The worker runs separately. */
 @Module({
   controllers: [IngestController],
   providers: [

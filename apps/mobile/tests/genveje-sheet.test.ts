@@ -46,7 +46,7 @@ const baseJersey = {
   catalogKitId: null,
   type: "home" as const,
   size: "m" as const,
-  condition: "used" as const,
+  condition: 7 as const,
   countryLabel: "Danmark",
   leagueLabel: "Superligaen",
   clubLabel: "F.C. København",

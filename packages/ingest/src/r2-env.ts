@@ -1,8 +1,8 @@
 import { readFileSync } from "node:fs";
 
 /**
- * Miljønøgler, der må læses fra en dedikeret R2-env-fil (fx ops/.env.r2 eller
- * den gitignore'de repo-.env). Ingen andre hemmeligheder trækkes med.
+ * Environment keys that may be read from a dedicated R2 env file (e.g. ops/.env.r2 or
+ * the gitignored repo .env). No other secrets are pulled along.
  */
 export const R2_ENV_KEYS = [
   "R2_ENDPOINT",
@@ -16,11 +16,11 @@ export const R2_ENV_KEYS = [
 
 export type R2EnvKey = (typeof R2_ENV_KEYS)[number];
 
-/** Development- og staging-buckets. Produktion kræver et eksplicit flag. */
+/** Development and staging buckets. Production requires an explicit flag. */
 export const INGEST_LANE_BUCKETS = ["kc-development", "kc-staging"] as const;
 export const INGEST_PRODUCTION_BUCKET = "kc-production";
 
-/** Læser KEY=VALUE-linjer; værdier logges aldrig. */
+/** Reads KEY=VALUE lines; values are never logged. */
 export function parseEnvFile(contents: string): Map<string, string> {
   const out = new Map<string, string>();
   for (const rawLine of contents.split(/\r?\n/)) {
@@ -49,10 +49,10 @@ export function parseEnvFile(contents: string): Map<string, string> {
 }
 
 /**
- * Læser R2_*- og INGEST_*_BUCKET-nøgler fra en env-fil ind i process.env.
- * `override` (standard true, når stien er sat bevidst) så en forkert nøglesæt
- * i process-miljøet ikke vinder over filen. Returnerer de nøgler, der blev sat
- * (aldrig værdierne).
+ * Reads R2_* and INGEST_*_BUCKET keys from an env file into process.env.
+ * `override` (default true, since the path is set on purpose) so that a wrong key set
+ * in the process environment does not win over the file. Returns the keys that were set
+ * (never the values).
  */
 export function applyR2EnvFile(
   path: string,
@@ -77,9 +77,9 @@ export function applyR2EnvFile(
 }
 
 /**
- * R2_ENDPOINT, eller https://<R2_ACCOUNT_ID>.r2.cloudflarestorage.com.
- * Værdien returneres til kalderen (S3-klienten); den må ikke logges, fordi
- * endpointet typisk indeholder account-id.
+ * R2_ENDPOINT, or https://<R2_ACCOUNT_ID>.r2.cloudflarestorage.com.
+ * The value is returned to the caller (the S3 client); it must not be logged, because
+ * the endpoint usually contains the account id.
  */
 export function r2EndpointFromEnv(env: NodeJS.ProcessEnv = process.env): string | null {
   if (env.R2_ENDPOINT) {
@@ -108,7 +108,7 @@ export function ingestBucketFromEnv(
   );
 }
 
-/** Afviser produktionsbucket medmindre INGEST_ALLOW_PRODUCTION_BUCKET=true. */
+/** Rejects the production bucket unless INGEST_ALLOW_PRODUCTION_BUCKET=true. */
 export function assertIngestBucket(
   name: string,
   label = "bucket",
@@ -131,7 +131,7 @@ export function assertIngestBucket(
   throw new Error(`${label} must be kc-development or kc-staging`);
 }
 
-/** Om R2 er fuldt konfigureret (endpoint + nøgler + lane-bucket). */
+/** Whether R2 is fully configured (endpoint + keys + lane bucket). */
 export function r2StoreConfigured(env: NodeJS.ProcessEnv = process.env): boolean {
   return Boolean(
     r2EndpointFromEnv(env) &&

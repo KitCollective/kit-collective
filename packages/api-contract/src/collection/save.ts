@@ -1,18 +1,18 @@
 import {
-  JERSEY_CONDITIONS,
   JERSEY_SIZES,
   KIT_TYPES,
   MAX_USER_JERSEY_PHOTOS,
-  PHOTO_ROLES,
   PHOTO_SOURCES,
+  USER_JERSEY_PHOTO_ROLES,
   validateJerseyPhotos,
 } from "@kit/domain";
 import { z } from "zod";
 import { catalogSideXorIssue } from "../catalog/side.js";
+import { jerseyConditionSchema } from "./condition.js";
 
 export const collectionSavePhotoSchema = z
   .object({
-    role: z.enum(PHOTO_ROLES),
+    role: z.enum(USER_JERSEY_PHOTO_ROLES),
     source: z.enum(PHOTO_SOURCES),
     contentBase64: z.string().min(1),
     label: z.string().optional(),
@@ -39,7 +39,7 @@ export const collectionSaveRequestSchema = z
     catalogKitId: z.string().uuid().nullable().optional(),
     type: z.enum(KIT_TYPES),
     size: z.enum(JERSEY_SIZES),
-    condition: z.enum(JERSEY_CONDITIONS),
+    condition: jerseyConditionSchema,
     photos: z.array(collectionSavePhotoSchema).min(1).max(MAX_USER_JERSEY_PHOTOS),
     playerId: z.string().uuid().optional(),
     patchIds: z.array(z.string().uuid()).max(1).optional(),
@@ -67,7 +67,7 @@ export const collectionSaveRequestSchema = z
 export const collectionJerseyPhotoSchema = z
   .object({
     id: z.string().uuid(),
-    role: z.enum(PHOTO_ROLES),
+    role: z.enum(USER_JERSEY_PHOTO_ROLES),
     source: z.enum(PHOTO_SOURCES),
     objectKey: z.string().min(1),
     photoUrl: z.string().min(1),
@@ -110,7 +110,7 @@ export const collectionJerseySchema = z
     catalogKitId: z.string().uuid().nullable(),
     type: z.enum(KIT_TYPES),
     size: z.enum(JERSEY_SIZES),
-    condition: z.enum(JERSEY_CONDITIONS),
+    condition: jerseyConditionSchema,
     countryLabel: z.string().min(1),
     leagueLabel: z.string().min(1).nullable(),
     clubLabel: z.string().min(1).nullable(),
@@ -124,6 +124,12 @@ export const collectionJerseySchema = z
     photos: z.array(collectionJerseyPhotoSchema).min(1).max(MAX_USER_JERSEY_PHOTOS),
     biddingEnabled: z.boolean(),
     private: z.boolean(),
+    // Owner only: another Collector never gets these two.
+    signed: z.boolean().optional(),
+    /** The story, saved in the UserJersey's notes. */
+    notes: z.string().nullable().optional(),
+    /** The Club or NationalTeam mark a Collector may see. Only on the owner's list. */
+    markUrl: z.string().min(1).optional(),
     unansweredBidCount: z.number().int().nonnegative().optional(),
     // Present on the owner's list whenever unansweredBidCount > 0 (KIT-287).
     /** Time of the latest unanswered Bud. */

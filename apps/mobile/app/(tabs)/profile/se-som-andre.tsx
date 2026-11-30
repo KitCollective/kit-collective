@@ -1,3 +1,105 @@
-// Se som andre: the Collector's own Peer Profil view, inside the Profil stack so the Profil tab
-// stays selected. The peer screen reads `handle` from the route params.
-export { default } from "../search/peer/[handle]";
+import { useRouter } from "expo-router";
+import { useCallback, useState } from "react";
+import { fetchCollectionJerseys, resolvePhotoUrl } from "@/api/collection";
+import { fetchCurrentUser } from "@/api/identity";
+import { useAuth } from "@/auth/AuthProvider";
+import { JerseyGrid, JerseyGridLoading } from "@/profile/jersey-grid";
+import { type OwnViewTab, ownProfileView } from "@/profile/own-view-model";
+import { PROFILE_COPY } from "@/profile/profile-copy";
+import { ProfileIdentity } from "@/profile/profile-identity";
+import { identityCaption } from "@/profile/profile-view-model";
+import { useLoaded } from "@/profile/use-loaded";
+import { useStableSafeAreaInsets } from "@/theme/use-stable-safe-area-insets";
+import { EmptyState, IconButton, Inline, Inset, Screen, Stack, Text, TextTabs } from "@/ui";
+
+/**
+ * Se som andre: the Peer Profil as others get it, without Rapportér, Blokér or Skriv besked, and
+ * with tiles that do not open: the foreign jersey route reads one's own jersey as not found.
+ */
+export default function SeeAsOthersScreen() {
+  const router = useRouter();
+  const insets = useStableSafeAreaInsets();
+  const { accessToken } = useAuth();
+  const [tab, setTab] = useState<OwnViewTab>("all");
+
+  const load = useCallback(async () => {
+    if (!accessToken) {
+      throw new Error("Signed out");
+    }
+    const [profile, collection] = await Promise.all([
+      fetchCurrentUser(accessToken),
+      fetchCollectionJerseys(accessToken),
+    ]);
+    return { profile, jerseys: collection.jerseys };
+  }, [accessToken]);
+  const { state, reload } = useLoaded(load);
+
+  const ready = state.status === "ready" ? state.value : null;
+  const view = ready ? ownProfileView(ready.jerseys, tab) : null;
+  const headers = accessToken ? { Authorization: `Bearer ${accessToken}` } : undefined;
+
+  return (
+    <Screen testID="profile-own-view">
+      <Inline>
+        <IconButton icon="chevron-back" label={PROFILE_COPY.back} onPress={() => router.back()} />
+      </Inline>
+      {state.status === "loading" ? <JerseyGridLoading /> : null}
+      {state.status === "error" ? (
+        <EmptyState
+          title={PROFILE_COPY.loadFailed}
+          action={{ label: PROFILE_COPY.retry, onPress: reload }}
+        />
+      ) : null}
+      {ready && view ? (
+        <JerseyGrid
+          bottomInset={insets.bottom}
+          header={
+            <Stack gap="md">
+              <ProfileIdentity
+                variant="title"
+                handle={ready.profile.handle}
+                caption={identityCaption({
+                  city: ready.profile.city,
+                  countryLabel: ready.profile.countryLabel,
+                  showCity: ready.profile.showCity,
+                  jerseyCount: ownProfileView(ready.jerseys, "all").tiles.length,
+                })}
+                avatarUrl={ready.profile.avatarUrl}
+                accessToken={accessToken}
+              />
+              {ready.profile.aboutMe ? (
+                <Inset x="lg">
+                  <Text variant="body">{ready.profile.aboutMe}</Text>
+                </Inset>
+              ) : null}
+              <TextTabs tabs={view.tabs} value={tab} onChange={setTab} />
+              {view.tiles.length === 0 ? (
+                <Inset x="lg">
+                  <Stack gap="sm">
+                    <Text variant="title">{PROFILE_COPY.ownEmptyTitle}</Text>
+                    <Text variant="body" color="contentSecondary">
+                      {PROFILE_COPY.ownEmptyBody}
+                    </Text>
+                  </Stack>
+                </Inset>
+              ) : null}
+            </Stack>
+          }
+          tiles={view.tiles.map((tile) => {
+            const photo = tile.jersey.photos[0];
+            return {
+              id: tile.id,
+              photo: photo ? { uri: resolvePhotoUrl(photo.photoUrl, "grid"), headers } : undefined,
+              club: tile.club,
+              crestUri: tile.markUrl ? resolvePhotoUrl(tile.markUrl) : undefined,
+              crestHeaders: headers,
+              season: tile.season,
+              detail: tile.detail,
+              testID: `own-view-${tile.id}`,
+            };
+          })}
+        />
+      ) : null}
+    </Screen>
+  );
+}

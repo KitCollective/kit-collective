@@ -267,7 +267,7 @@ async function saveJersey(
       seasonId: SEASON_ID,
       type: "home",
       size: "m",
-      condition: "used",
+      condition: 7,
       ...(options.visionJobId ? { visionJobId: options.visionJobId } : {}),
       photos: [{ role: "front", source: "gallery", contentBase64: JPEG_BASE64 }],
     },

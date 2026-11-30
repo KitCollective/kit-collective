@@ -331,6 +331,16 @@ export class CollectionController {
     return this.collectionService.patchPrivate(user.sub, jerseyId, body);
   }
 
+  @Patch("collection/jerseys/:jerseyId/story")
+  @UseGuards(JwtAuthGuard)
+  patchStory(
+    @CurrentUser() user: JwtPayload,
+    @Param("jerseyId") jerseyId: string,
+    @Body() body: unknown,
+  ) {
+    return this.collectionService.patchStory(user.sub, jerseyId, body);
+  }
+
   @Patch("collection/jerseys/:jerseyId")
   @UseGuards(JwtAuthGuard)
   updateJersey(
@@ -438,6 +448,19 @@ export class CollectionController {
     @Headers("accept-language") acceptLanguage?: string,
   ) {
     return this.collectionService.saveJersey(user.sub, body, resolveLocale(acceptLanguage));
+  }
+
+  @Get("collection/marks/:entityType/:entityId")
+  @UseGuards(JwtAuthGuard)
+  async getMark(
+    @Param("entityType") entityType: string,
+    @Param("entityId") entityId: string,
+    @Res() reply: FastifyReply,
+  ) {
+    const mark = await this.collectionService.getCollectorMarkBytes(entityType, entityId);
+    reply.header("Content-Type", mark.contentType);
+    reply.header("Cache-Control", "private, max-age=3600");
+    return reply.send(Buffer.from(mark.bytes));
   }
 
   @Get("collection/photos/:photoId")

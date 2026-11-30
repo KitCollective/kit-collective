@@ -1,11 +1,11 @@
 import type { Queryable } from "./db.js";
 
 /**
- * Årsagskoder i fejllisten (ingest_issue.code). Fejl (error) blokerer promotion til masterdata;
- * advarsler (warning) gemmes men blokerer ikke.
+ * Reason codes in the issue list (ingest_issue.code). Errors (error) block promotion to master data;
+ * warnings (warning) are stored but do not block.
  */
 export const ISSUE_CODES = {
-  // Import og registry
+  // Import and registry
   invalid_url: "URL could not be parsed as an FKA detail URL",
   csv_url_mismatch: "CSV fka_kit_id does not match the id in the URL",
   unknown_season: "Season label does not exist as canonical_season",
@@ -13,13 +13,13 @@ export const ISSUE_CODES = {
   csv_conflicting_match: "Same FKA id matched to different organizations",
   csv_type_mismatch: "CSV type differs from the type in the URL slug",
   csv_url_not_in_sitemap: "CSV URL is not in the sitemap registry",
-  // Legacy-migrering
+  // Legacy migration
   legacy_slug_unmapped: "Legacy FKA slug has no numeric FKA id in the registry",
   legacy_slug_ambiguous: "Legacy FKA slug matches several FKA ids",
   legacy_identity_collision: "Two legacy kits share one unique kit identity",
   legacy_source_conflict: "FKA id already linked to another kit",
   missing_club: "Club has no FKA kit URLs; proposals attached",
-  // Hentning
+  // Fetching
   http_403: "Source returned 403 (blocked)",
   http_404: "Source page not found",
   http_429: "Rate limited",
@@ -31,7 +31,7 @@ export const ISSUE_CODES = {
   not_a_kit_page: "Fetched page has no kit fact table",
   empty_page: "Fetched page is empty",
   raw_missing: "Raw page content missing from object storage",
-  // Validering
+  // Validation
   missing_field: "Required field missing",
   id_mismatch: "Kit id on page differs from the registry",
   season_mismatch: "Season on page differs from the URL",
@@ -45,7 +45,7 @@ export const ISSUE_CODES = {
   unmapped_competition: "Competition could not be mapped",
   unmapped_manufacturer: "Manufacturer could not be mapped",
   expected_variant_mismatch: "Variant differs from the CSV expectation",
-  // Billeder
+  // Images
   image_fetch_failed: "Kit image could not be downloaded to our own storage (retryable)",
   // Promotion
   promote_failed: "Transaction failed while writing master data",
@@ -75,7 +75,7 @@ export type IssueInput = {
   entityId?: string | null;
   field?: string | null;
   details?: Record<string, unknown> | null;
-  /** Standard: stage:code:subject:field — samme fejl på samme emne tælles op i stedet for at dubleres. */
+  /** Default: stage:code:subject:field — the same issue on the same subject is counted up, not duplicated. */
   fingerprint?: string;
 };
 
@@ -87,7 +87,7 @@ export function issueFingerprint(issue: IssueInput): string {
   return `${issue.stage}:${issue.code}:${subject}:${issue.field ?? "-"}`;
 }
 
-/** Skriver eller tæller en åben fejl op (unik på fingerprint blandt uløste). */
+/** Writes an open issue or counts it up (unique on fingerprint among unresolved ones). */
 export async function recordIssue(db: Queryable, issue: IssueInput): Promise<void> {
   await db.query(
     `INSERT INTO ingest_issue
@@ -120,7 +120,7 @@ export async function recordIssue(db: Queryable, issue: IssueInput): Promise<voi
   );
 }
 
-/** Lukker åbne fejl for en URL i de givne faser, når siden senere går igennem. */
+/** Closes open issues for a URL in the given stages when the page later goes through. */
 export async function resolveOpenIssuesForUrl(
   db: Queryable,
   sourceUrlId: string,

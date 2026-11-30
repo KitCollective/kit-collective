@@ -1,105 +1,87 @@
 import type { CollectionPeerJersey } from "@kit/api-contract";
-import { JERSEY_CONDITION_LABELS_DA, JERSEY_SIZE_LABELS_DA, KIT_TYPE_LABELS_DA } from "@kit/domain";
-import type { FactRowView, PlayerRowView } from "@/jersey-detail/jersey-detail-view-model";
+import { JERSEY_SIZE_LABELS_DA, KIT_TYPE_LABELS_DA } from "@kit/domain";
+import { CONDITION_OF_TEN, CONDITION_TITLE, conditionSpoken } from "@/jersey-detail/condition-copy";
+import { collectorCaption } from "./browse-view-model";
+import { peerProfileHref, sideMarkPath } from "./search-view-model";
 
 /**
  * View logic for the foreign UserJersey detail (docs/design-system.md → Foreign UserJersey
- * detail). Pure: no React, no react-native. The screen only renders what this module decides.
+ * detail, and Revision 2026-11-28). Pure: no React, no react-native.
  */
 
-const OPEN_FOR_BID_SUFFIX = " · Åben for bud";
-const PLAYER_CAPTION = "Spiller på ryggen";
-const OWNER_SECTION_CAPTION = "Ejer";
-
-export type ForeignPlayerRowView = Extract<PlayerRowView, { kind: "player" }>;
+export type ForeignFact = {
+  key: "size" | "condition" | "badge";
+  value: string;
+  caption: string;
+  /** Set as large print; words are set as a heading. */
+  print: boolean;
+  /** Only when the caption and value do not read well aloud in that order. */
+  accessibilityLabel?: string;
+};
 
 export type ForeignOwnerRowView = {
-  /** The `caption` over the row. */
-  sectionCaption: string;
   handle: string;
-  /** City per Vis by · n trøjer, or n trøjer without a city. */
+  /** City per Vis by, then the number of jerseys. */
   caption: string;
   /** Peer Profil of the owner. */
-  href: `/(tabs)/search/peer/${string}`;
+  href: string;
   accessibilityLabel: string;
 };
 
 export type ForeignJerseyView = {
-  /** The type, plus · Åben for bud when the jersey is. */
-  caption: string;
   title: string;
+  /** The type, then the player on the back. */
+  caption: string;
+  hasPlayer: boolean;
   season: string;
-  /** Null without a player. */
-  playerRow: ForeignPlayerRowView | null;
-  /** Størrelse, Stand and Badge; an unset fact is left out. */
-  factRows: FactRowView[];
+  crestPath: string;
+  /** An unset fact is left out; nothing here is a target. */
+  facts: ForeignFact[];
   owner: ForeignOwnerRowView;
 };
 
-function jerseyCountLabel(count: number): string {
-  return count === 1 ? "1 trøje" : `${count} trøjer`;
-}
-
-function playerRowFor(jersey: CollectionPeerJersey): ForeignPlayerRowView | null {
-  const name = jersey.playerLabel;
-  if (!name) {
-    return null;
-  }
-
-  const parsed = jersey.playerNumber ? Number.parseInt(jersey.playerNumber, 10) : Number.NaN;
-  const number = Number.isFinite(parsed) ? parsed : null;
-  return {
-    kind: "player",
-    name,
-    number,
-    caption: PLAYER_CAPTION,
-    accessibilityLabel:
-      number === null
-        ? `${PLAYER_CAPTION}, ${name}`
-        : `${PLAYER_CAPTION}, ${name}, nummer ${number}`,
-  };
-}
-
-function factRow(key: FactRowView["key"], label: string, value: string): FactRowView {
-  return { key, label, value, muted: false, accessibilityLabel: `${label}, ${value}` };
-}
-
-function factRowsFor(jersey: CollectionPeerJersey): FactRowView[] {
-  const rows: FactRowView[] = [];
+function factsFor(jersey: CollectionPeerJersey): ForeignFact[] {
+  const facts: ForeignFact[] = [];
   const size = JERSEY_SIZE_LABELS_DA[jersey.size];
   if (size) {
-    rows.push(factRow("size", "Størrelse", size));
+    facts.push({ key: "size", value: size, caption: "Størrelse", print: true });
   }
-  const condition = JERSEY_CONDITION_LABELS_DA[jersey.condition];
-  if (condition) {
-    rows.push(factRow("condition", "Stand", condition));
-  }
+  facts.push({
+    key: "condition",
+    value: String(jersey.condition),
+    caption: CONDITION_OF_TEN,
+    print: true,
+    accessibilityLabel: `${CONDITION_TITLE}, ${conditionSpoken(jersey.condition)}`,
+  });
   if (jersey.patches.length > 0) {
-    rows.push(factRow("badge", "Badge", jersey.patches.map((patch) => patch.label).join(", ")));
+    facts.push({
+      key: "badge",
+      value: jersey.patches.map((patch) => patch.label).join(", "),
+      caption: "Badge",
+      print: false,
+    });
   }
-  return rows;
-}
-
-function ownerRowFor(jersey: CollectionPeerJersey): ForeignOwnerRowView {
-  const count = jerseyCountLabel(jersey.ownerJerseyCount);
-  const caption = jersey.ownerCity ? `${jersey.ownerCity} · ${count}` : count;
-  return {
-    sectionCaption: OWNER_SECTION_CAPTION,
-    handle: jersey.ownerHandle,
-    caption,
-    href: `/(tabs)/search/peer/${jersey.ownerHandle}`,
-    accessibilityLabel: `${OWNER_SECTION_CAPTION}, ${jersey.ownerHandle}, ${caption}`,
-  };
+  return facts;
 }
 
 export function buildForeignJerseyView(jersey: CollectionPeerJersey): ForeignJerseyView {
-  const type = KIT_TYPE_LABELS_DA[jersey.type];
+  const player = jersey.playerLabel
+    ? [jersey.playerLabel, jersey.playerNumber].filter(Boolean).join(" ")
+    : null;
+  const ownerCaption = collectorCaption(jersey.ownerCity, jersey.ownerJerseyCount);
+
   return {
-    caption: jersey.biddingEnabled ? `${type}${OPEN_FOR_BID_SUFFIX}` : type,
     title: jersey.clubLabel,
+    caption: [KIT_TYPE_LABELS_DA[jersey.type], player].filter(Boolean).join(", "),
+    hasPlayer: player !== null,
     season: jersey.seasonLabel,
-    playerRow: playerRowFor(jersey),
-    factRows: factRowsFor(jersey),
-    owner: ownerRowFor(jersey),
+    crestPath: sideMarkPath(jersey),
+    facts: factsFor(jersey),
+    owner: {
+      handle: jersey.ownerHandle,
+      caption: ownerCaption,
+      href: peerProfileHref(jersey.ownerHandle),
+      accessibilityLabel: `Ejer, ${jersey.ownerHandle}, ${ownerCaption}`,
+    },
   };
 }

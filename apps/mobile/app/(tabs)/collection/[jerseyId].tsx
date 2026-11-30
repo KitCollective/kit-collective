@@ -1,16 +1,7 @@
 import type { CollectionJersey } from "@kit/api-contract";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import {
-  ActivityIndicator,
-  Platform,
-  ScrollView,
-  StyleSheet,
-  Text,
-  useWindowDimensions,
-  View,
-} from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Platform } from "react-native";
 import Toast from "react-native-toast-message";
 import { patchJerseyBidding, patchJerseyPrivate } from "@/api/bidding";
 import { fetchClubSeasons, fetchSeasonPatches, searchCatalogPlayers } from "@/api/catalog";
@@ -19,31 +10,32 @@ import {
   deleteUserJersey,
   fetchCollectionJerseys,
   resolvePhotoUrl,
+  updateJerseyStory,
   updateUserJersey,
 } from "@/api/collection";
 import { useAuth } from "@/auth/AuthProvider";
 import { expoGalleryPickerAdapter } from "@/capture/expoPickerAdapters";
 import { captureQualityForRole, readPreparedPhotoBase64 } from "@/capture/photoBytes";
 import { pickGalleryPhotos } from "@/capture/pickGalleryPhotos";
-import { Banner } from "@/components/catalog-ui";
 import { ClubPickerOverlay } from "@/components/club-picker-overlay";
 import { formatThreadTime } from "@/components/thread-row";
-import { Button, IconButton } from "@/components/ui";
-import {
-  JerseyBidRow,
-  JerseyFactRow,
-  JerseyPlayerRow,
-  JerseySwitchRow,
-  JerseyTitleBlock,
-} from "@/jersey-detail/jersey-detail-rows";
+import { FactsRow } from "@/jersey-detail/facts-row";
+import { JerseyBidRow } from "@/jersey-detail/jersey-bid-row";
+import { JerseyConditionSheet } from "@/jersey-detail/jersey-condition-sheet";
 import { JerseyDeleteConfirmSheet, JerseyMoreSheet } from "@/jersey-detail/jersey-detail-sheets";
 import {
   type BidRowTarget,
   buildJerseyDetailView,
   canAddJerseyPhoto,
+  JERSEY_BIDDING_ON_MESSAGE,
+  JERSEY_LOAD_ERROR,
   JERSEY_PHOTO_ADD_ERROR,
+  jerseyDeleteConfirmCopy,
+  jerseyPhotoChoices,
   jerseySettingsView,
+  type PhotoChoice,
   replaceJerseyInList,
+  SIGNED_LABEL,
 } from "@/jersey-detail/jersey-detail-view-model";
 import {
   applyJerseyEdit,
@@ -59,15 +51,28 @@ import {
   JerseyFactSheet,
   JerseySeasonSheet,
 } from "@/jersey-detail/jersey-edit-sheets";
-import { JerseyPhotoPager, JerseyThumbStrip } from "@/jersey-detail/jersey-photos";
+import { JerseyHeader } from "@/jersey-detail/jersey-header";
+import { JerseyPage } from "@/jersey-detail/jersey-page";
 import { JerseyPlayerPicker } from "@/jersey-detail/jersey-player-picker";
+import { JerseyStoryQuote, SignatureCloseUp } from "@/jersey-detail/jersey-story";
+import { JerseyStorySheet } from "@/jersey-detail/jersey-story-sheet";
 import { loadOwnJersey } from "@/jersey-detail/own-jersey-load";
+import { PhotoStrip } from "@/jersey-detail/photo-strip";
 import { readPlaceOverview, writePlaceOverview } from "@/navigation/place-overview-cache";
-import { useTypography } from "@/theme/brand-fonts";
-import { space } from "@/theme/tokens";
-import { useTheme } from "@/theme/use-theme";
+import {
+  Banner,
+  Divider,
+  DrillHeader,
+  EmptyState,
+  Inset,
+  ListRow,
+  Screen,
+  Skeleton,
+  Stack,
+  Text,
+} from "@/ui";
 
-type PendingMoreAction = "delete";
+type PendingMoreAction = PhotoChoice["role"] | "delete";
 
 type Named = { id: string; label: string };
 type Side = Named & { kind?: "club" | "national_team" };
@@ -77,6 +82,7 @@ type EditSurface =
   | { kind: "fact"; key: JerseyFactKey }
   | { kind: "season" }
   | { kind: "player" }
+  | { kind: "story" }
   | { kind: "club" }
   | {
       kind: "club-confirm";
@@ -87,17 +93,16 @@ type EditSurface =
     }
   | { kind: "club-season"; club: Side; seasons: Named[] };
 
-const PICKED_PHOTO_ROLE = "other";
+// A close-up is prepared like any free photo; its role is what the Collector chose.
+const PHOTO_PREPARE_ROLE = "other";
+const BACK_LABEL = "Tilbage";
+const MORE_LABEL = "Mere";
+const PAGE_LABEL = "Trøje";
 
 export default function JerseyDetailScreen() {
   const { jerseyId } = useLocalSearchParams<{ jerseyId: string }>();
   const router = useRouter();
-  const { width: screenWidth } = useWindowDimensions();
   const { accessToken } = useAuth();
-  const theme = useTheme();
-  const typography = useTypography();
-  const insets = useSafeAreaInsets();
-  const pagerRef = useRef<ScrollView>(null);
   const pendingMoreAction = useRef<PendingMoreAction | null>(null);
   // One edit at a time: two PATCHes of a whole-row update must never race.
   const busy = useRef(false);
@@ -110,13 +115,10 @@ export default function JerseyDetailScreen() {
   const [loading, setLoading] = useState(true);
   const [loadFailed, setLoadFailed] = useState(false);
   const [jersey, setJersey] = useState<CollectionJersey | null>(null);
-  // The owner's full list, createdAt desc (no shortcut filter): the ordinal n comes from it.
-  const [list, setList] = useState<CollectionJersey[]>([]);
   const [biddingEnabled, setBiddingEnabled] = useState(false);
   const [savingBidding, setSavingBidding] = useState(false);
   const [isPrivate, setIsPrivate] = useState(false);
   const [savingPrivate, setSavingPrivate] = useState(false);
-  const [photoIndex, setPhotoIndex] = useState(0);
   const [moreOpen, setMoreOpen] = useState(false);
   const [deleteSheetOpen, setDeleteSheetOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -124,30 +126,23 @@ export default function JerseyDetailScreen() {
   const [saving, setSaving] = useState(false);
   const [addingPhoto, setAddingPhoto] = useState(false);
   const [photoError, setPhotoError] = useState<string | null>(null);
-  // Set when a photo was just added: the pager jumps to the new (last) photo once it is rendered.
-  const jumpToNewPhoto = useRef(false);
+  const [savingSigned, setSavingSigned] = useState(false);
+  const [storyError, setStoryError] = useState<string | undefined>();
 
   const loadSeq = useRef(0);
 
   const load = useCallback(async () => {
     const seq = ++loadSeq.current;
     if (accessToken && jerseyId) {
-      let fetched: CollectionJersey[] = [];
-      const outcome = await loadOwnJersey(async () => {
-        const response = await fetchCollectionJerseys(accessToken);
-        fetched = response.jerseys;
-        return response;
-      }, jerseyId);
+      const outcome = await loadOwnJersey(() => fetchCollectionJerseys(accessToken), jerseyId);
       if (seq !== loadSeq.current) {
         return;
       }
       const found = outcome.kind === "found" ? outcome.jersey : null;
       setLoadFailed(outcome.kind === "error");
-      setList(fetched);
       setJersey(found);
       setBiddingEnabled(found?.biddingEnabled ?? false);
       setIsPrivate(found?.private ?? false);
-      setPhotoIndex(0);
     }
     setLoading(false);
   }, [accessToken, jerseyId]);
@@ -177,6 +172,9 @@ export default function JerseyDetailScreen() {
         biddingEnabled: nextValue,
       });
       setBiddingEnabled(updated.biddingEnabled);
+      if (updated.biddingEnabled) {
+        Toast.show({ type: "kitNeutral", position: "bottom", text1: JERSEY_BIDDING_ON_MESSAGE });
+      }
     } catch {
       setBiddingEnabled(!nextValue);
     } finally {
@@ -216,7 +214,48 @@ export default function JerseyDetailScreen() {
     });
   };
 
-  const handleAddPhoto = async () => {
+  const toggleSigned = async (nextValue: boolean) => {
+    if (!accessToken || !jersey) {
+      return;
+    }
+    const jerseyIdToSave = jersey.id;
+    setJersey((current) => (current ? { ...current, signed: nextValue } : current));
+    setSavingSigned(true);
+    try {
+      const updated = await updateJerseyStory(accessToken, jerseyIdToSave, { signed: nextValue });
+      setJersey(updated);
+      syncCollectionCache(updated);
+    } catch {
+      setJersey((current) => (current ? { ...current, signed: !nextValue } : current));
+      showEditFailed();
+    } finally {
+      setSavingSigned(false);
+    }
+  };
+
+  // The sheet stays open until the story is saved, so a failed save keeps what was typed.
+  const saveStory = (story: string) =>
+    exclusively(async () => {
+      if (!accessToken || !jersey) {
+        return;
+      }
+      setStoryError(undefined);
+      try {
+        const updated = await updateJerseyStory(accessToken, jersey.id, { notes: story });
+        setJersey(updated);
+        syncCollectionCache(updated);
+        closeSurface();
+      } catch {
+        setStoryError(JERSEY_EDIT_FAILURE_MESSAGE);
+      }
+    });
+
+  const openStory = () => {
+    setStoryError(undefined);
+    openSurface({ kind: "story" });
+  };
+
+  const handleAddPhoto = async (role: PhotoChoice["role"]) => {
     if (!accessToken || !jersey || addingPhoto) {
       return;
     }
@@ -224,7 +263,7 @@ export default function JerseyDetailScreen() {
     setPhotoError(null);
     try {
       const uris = await pickGalleryPhotos(
-        { quality: captureQualityForRole(PICKED_PHOTO_ROLE) },
+        { quality: captureQualityForRole(PHOTO_PREPARE_ROLE) },
         expoGalleryPickerAdapter,
       );
       const uri = uris?.[0];
@@ -233,15 +272,13 @@ export default function JerseyDetailScreen() {
       }
 
       setAddingPhoto(true);
-      const contentBase64 = await readPreparedPhotoBase64(uri, PICKED_PHOTO_ROLE, "display");
+      const contentBase64 = await readPreparedPhotoBase64(uri, PHOTO_PREPARE_ROLE, "display");
       const updated = await addUserJerseyPhoto(accessToken, jersey.id, {
-        role: PICKED_PHOTO_ROLE,
+        role,
         source: "gallery",
         contentBase64,
       });
-      jumpToNewPhoto.current = true;
       setJersey(updated);
-      setList((current) => replaceJerseyInList(current, updated));
       syncCollectionCache(updated);
     } catch {
       setPhotoError(JERSEY_PHOTO_ADD_ERROR);
@@ -290,6 +327,10 @@ export default function JerseyDetailScreen() {
     pendingMoreAction.current = null;
     if (next === "delete") {
       setDeleteSheetOpen(true);
+    }
+    // The system picker may only be shown once the sheet's Modal has left the screen.
+    else if (next) {
+      void handleAddPhoto(next);
     }
   };
 
@@ -364,7 +405,6 @@ export default function JerseyDetailScreen() {
     try {
       const updated = await updateUserJersey(accessToken, previous.id, outcome.body);
       setJersey(updated);
-      setList((current) => replaceJerseyInList(current, updated));
       syncCollectionCache(updated);
     } catch {
       setJersey(previous);
@@ -507,170 +547,183 @@ export default function JerseyDetailScreen() {
     router.push({ pathname: "/(tabs)/inbox", params: { jerseyId: target.jerseyId } });
   };
 
-  const selectPhoto = (index: number) => {
-    setPhotoIndex(index);
-    pagerRef.current?.scrollTo({ x: index * screenWidth, animated: true });
-  };
-
-  const photoCount = jersey?.photos.length ?? 0;
-  useEffect(() => {
-    if (!jumpToNewPhoto.current || photoCount === 0) {
-      return;
-    }
-    jumpToNewPhoto.current = false;
-    const lastIndex = photoCount - 1;
-    setPhotoIndex(lastIndex);
-    // After the frame that lays out the new page, so the offset is not clamped to the old width.
-    requestAnimationFrame(() => {
-      pagerRef.current?.scrollTo({ x: lastIndex * screenWidth, animated: true });
-    });
-  }, [photoCount, screenWidth]);
-
   const view = useMemo(
-    () => (jersey ? buildJerseyDetailView({ jersey, list, formatTime: formatThreadTime }) : null),
-    [jersey, list],
+    () => (jersey ? buildJerseyDetailView({ jersey, formatTime: formatThreadTime }) : null),
+    [jersey],
   );
   const settings = jerseySettingsView({ biddingEnabled, isPrivate, savingBidding, savingPrivate });
+  const photoHeaders = accessToken ? { Authorization: `Bearer ${accessToken}` } : undefined;
 
   if (loading) {
     return (
-      <View style={[styles.centered, { backgroundColor: theme.canvas }]}>
-        <ActivityIndicator color={theme.fillPrimary} />
-      </View>
+      <Screen testID="jersey-detail-loading">
+        <DrillHeader title={PAGE_LABEL} backLabel={BACK_LABEL} onBack={() => router.back()} />
+        <Skeleton shape="tile" />
+        <Inset all="lg">
+          <Stack gap="md">
+            <Skeleton shape="line" />
+            <Skeleton shape="line" />
+          </Stack>
+        </Inset>
+      </Screen>
     );
   }
 
   if (loadFailed) {
     return (
-      <View
-        testID="jersey-detail-load-error"
-        style={[
-          styles.errorScreen,
-          { backgroundColor: theme.canvas, paddingTop: insets.top + space.insetSm },
-        ]}
-      >
-        <IconButton
-          testID="jersey-detail-back"
-          name="Tilbage"
-          icon="arrow-back"
-          onPress={() => router.back()}
-        />
-        <View style={styles.loadError}>
-          <Banner
-            tone="danger"
-            message="Kunne ikke hente trøjen. Prøv igen."
-            action={
-              <Button
-                testID="jersey-detail-load-retry"
-                label="Prøv igen"
-                variant="tertiary"
-                onPress={retryLoad}
-              />
-            }
+      <Screen testID="jersey-detail-load-error">
+        <DrillHeader title={PAGE_LABEL} backLabel={BACK_LABEL} onBack={() => router.back()} />
+        <Inset y="xxl">
+          <EmptyState
+            title={JERSEY_LOAD_ERROR.title}
+            body={JERSEY_LOAD_ERROR.body}
+            action={{
+              label: JERSEY_LOAD_ERROR.retry,
+              onPress: retryLoad,
+              testID: "jersey-detail-load-retry",
+            }}
           />
-        </View>
-      </View>
+        </Inset>
+      </Screen>
     );
   }
 
   if (!jersey || !view) {
     return (
-      <View
-        testID="jersey-detail-not-found"
-        style={[styles.centered, { backgroundColor: theme.canvas }]}
-      >
-        <Text style={[typography.body, { color: theme.contentSecondary }]}>Trøjen findes ikke</Text>
-        <IconButton
-          testID="jersey-detail-back"
-          name="Tilbage"
-          icon="arrow-back"
-          onPress={() => router.back()}
-        />
-      </View>
+      <Screen testID="jersey-detail-not-found">
+        <DrillHeader title={PAGE_LABEL} backLabel={BACK_LABEL} onBack={() => router.back()} />
+        <Inset all="lg">
+          <Text variant="body" color="contentSecondary">
+            Trøjen findes ikke
+          </Text>
+        </Inset>
+      </Screen>
     );
   }
 
   const bidRow = view.bidRow;
+  const addPlayer = view.addPlayer;
+  const front = jersey.photos[0];
+  const heroPhotos = jersey.photos.map((photo, index) => ({
+    id: photo.id,
+    source: { uri: resolvePhotoUrl(photo.photoUrl, "lightbox"), headers: photoHeaders },
+    accessibilityLabel: `${view.header.title}, foto ${index + 1} af ${jersey.photos.length}`,
+  }));
+  const stripPhotos = view.stripPhotos.map((photo) => ({
+    id: photo.id,
+    source: { uri: resolvePhotoUrl(photo.photoUrl, "grid"), headers: photoHeaders },
+    accessibilityLabel: photo.accessibilityLabel,
+  }));
+  const openFact = (key: JerseyFactKey) => openSurface({ kind: "fact", key });
+  const openPlayer = () => openSurface({ kind: "player" });
 
   return (
-    <View testID="jersey-detail-own" style={[styles.root, { backgroundColor: theme.canvas }]}>
-      <ScrollView
-        contentContainerStyle={{ paddingBottom: insets.bottom + space.insetLg }}
-        showsVerticalScrollIndicator={false}
+    <Screen testID="jersey-detail-own" safeTop={false}>
+      <JerseyPage
+        title={view.pageTitle}
+        photos={heroPhotos}
+        backLabel={BACK_LABEL}
+        moreLabel={MORE_LABEL}
+        onBack={() => router.back()}
+        onMore={() => setMoreOpen(true)}
       >
-        <JerseyPhotoPager
-          pagerRef={pagerRef}
-          photos={jersey.photos}
-          photoUris={jersey.photos.map((photo) => resolvePhotoUrl(photo.photoUrl, "lightbox"))}
-          title={view.title}
-          accessToken={accessToken}
-          index={photoIndex}
-          onIndexChange={setPhotoIndex}
-          onBack={() => router.back()}
-          onMore={() => setMoreOpen(true)}
+        {addingPhoto ? <Banner title="Tilføjer foto …" /> : null}
+        {photoError ? <Banner variant="error" title={photoError} /> : null}
+        <JerseyHeader
+          header={view.header}
+          crestUri={view.header.markUrl ? resolvePhotoUrl(view.header.markUrl) : null}
+          crestHeaders={photoHeaders}
+          disabled={saving}
+          onClubPress={() => openSurface({ kind: "club" })}
+          onSeasonPress={() => openSurface({ kind: "season" })}
+          onTypePress={() => openFact("type")}
+          onPlayerPress={openPlayer}
         />
-        <JerseyThumbStrip
-          photos={jersey.photos}
-          accessToken={accessToken}
-          index={photoIndex}
-          onSelect={selectPhoto}
-          canAddPhoto={canAddJerseyPhoto(jersey.photos.length)}
-          addingPhoto={addingPhoto}
-          onAddPhoto={() => void handleAddPhoto()}
+        {view.story ? <JerseyStoryQuote story={view.story} onPress={openStory} /> : null}
+        {bidRow ? <JerseyBidRow row={bidRow} onPress={() => openBidTarget(bidRow.target)} /> : null}
+        {/* The bid row brings its own hairlines; without it the player row needs one on top. */}
+        {addPlayer && !bidRow ? (
+          <Inset x="lg">
+            <Divider />
+          </Inset>
+        ) : null}
+        {addPlayer ? (
+          <ListRow
+            variant="value"
+            title={addPlayer.title}
+            value={addPlayer.value}
+            onPress={openPlayer}
+            testID="jersey-detail-player-row"
+          />
+        ) : null}
+        {view.signature ? (
+          <SignatureCloseUp
+            signature={view.signature}
+            source={{
+              uri: resolvePhotoUrl(view.signature.photoUrl, "lightbox"),
+              headers: photoHeaders,
+            }}
+          />
+        ) : null}
+        {view.addSignature ? (
+          <ListRow
+            variant="value"
+            title={view.addSignature.title}
+            value={view.addSignature.value}
+            onPress={() => void handleAddPhoto("signature")}
+            testID="jersey-detail-add-signature"
+          />
+        ) : null}
+        <FactsRow facts={view.facts} disabled={saving} onPress={openFact} />
+        <PhotoStrip photos={stripPhotos} />
+        {view.addStory ? (
+          <ListRow
+            variant="value"
+            title={view.addStory.title}
+            value={view.addStory.value}
+            onPress={openStory}
+            testID="jersey-detail-add-story"
+          />
+        ) : null}
+        <ListRow
+          variant="switch"
+          title={SIGNED_LABEL}
+          on={jersey.signed ?? false}
+          disabled={savingSigned}
+          onChange={(value) => void toggleSigned(value)}
+          testID="jersey-detail-signed"
         />
+        <ListRow
+          variant="switch"
+          title={settings.bidding.label}
+          helper={settings.bidding.helper}
+          on={settings.bidding.checked}
+          disabled={settings.bidding.disabled}
+          onChange={(value) => void toggleBidding(value)}
+          testID="jersey-detail-bidding"
+        />
+        <ListRow
+          variant="switch"
+          title={settings.private.label}
+          helper={settings.private.helper}
+          on={settings.private.checked}
+          disabled={settings.private.disabled}
+          onChange={(value) => void togglePrivate(value)}
+          testID="jersey-detail-private"
+        />
+      </JerseyPage>
 
-        <View style={styles.column}>
-          {photoError ? <Banner tone="danger" message={photoError} /> : null}
-          <JerseyTitleBlock
-            caption={view.caption}
-            title={view.title}
-            season={view.season}
-            targets={view.titleTargets}
-            disabled={saving}
-            onClubPress={() => openSurface({ kind: "club" })}
-            onSeasonPress={() => openSurface({ kind: "season" })}
-          />
-
-          {bidRow ? (
-            <JerseyBidRow row={bidRow} onPress={() => openBidTarget(bidRow.target)} />
-          ) : null}
-
-          <JerseyPlayerRow
-            row={view.playerRow}
-            disabled={saving}
-            onPress={() => openSurface({ kind: "player" })}
-          />
-
-          <View>
-            {view.factRows.map((row, index) => (
-              <JerseyFactRow
-                key={row.key}
-                row={row}
-                hairline={index < view.factRows.length - 1}
-                disabled={saving}
-                onPress={() => openSurface({ kind: "fact", key: row.key })}
-              />
-            ))}
-          </View>
-
-          <View>
-            <JerseySwitchRow
-              row={settings.bidding}
-              onValueChange={(value) => void toggleBidding(value)}
-              testID="jersey-detail-bidding"
-            />
-            <JerseySwitchRow
-              row={settings.private}
-              onValueChange={(value) => void togglePrivate(value)}
-              testID="jersey-detail-private"
-            />
-          </View>
-        </View>
-      </ScrollView>
+      <JerseyConditionSheet
+        visible={surface?.kind === "fact" && surface.key === "condition"}
+        condition={jersey.condition}
+        onSelect={(value) => void submitEdit({ kind: "condition", value })}
+        onDismiss={closeSurface}
+        onModalHide={onSurfaceHidden}
+      />
 
       <JerseyFactSheet
-        visible={surface?.kind === "fact"}
-        factKey={surface?.kind === "fact" ? surface.key : null}
+        visible={surface?.kind === "fact" && surface.key !== "condition"}
+        factKey={surface?.kind === "fact" && surface.key !== "condition" ? surface.key : null}
         jersey={jersey}
         accessToken={accessToken}
         onSelect={(edit) => void submitEdit(edit)}
@@ -685,6 +738,16 @@ export default function JerseyDetailScreen() {
         currentSeasonId={jersey.seasonId}
         accessToken={accessToken}
         onSelect={chooseSeason}
+        onDismiss={closeSurface}
+        onModalHide={onSurfaceHidden}
+      />
+
+      <JerseyStorySheet
+        visible={surface?.kind === "story"}
+        story={jersey.notes}
+        saving={saving}
+        error={storyError}
+        onSave={(story) => void saveStory(story)}
         onDismiss={closeSurface}
         onModalHide={onSurfaceHidden}
       />
@@ -731,48 +794,32 @@ export default function JerseyDetailScreen() {
 
       <JerseyMoreSheet
         visible={moreOpen}
+        photoChoices={
+          canAddJerseyPhoto(jersey.photos.length) && !addingPhoto
+            ? jerseyPhotoChoices(jersey.signed ?? false)
+            : []
+        }
         onDismiss={() => {
           pendingMoreAction.current = null;
           setMoreOpen(false);
         }}
         onModalHide={runPendingMoreAction}
+        onAddPhoto={chooseMoreAction}
         onDelete={() => chooseMoreAction("delete")}
       />
 
       <JerseyDeleteConfirmSheet
         visible={deleteSheetOpen}
-        jersey={jersey}
-        accessToken={accessToken}
+        copy={jerseyDeleteConfirmCopy(jersey)}
+        photo={
+          front
+            ? { uri: resolvePhotoUrl(front.photoUrl, "grid"), headers: photoHeaders }
+            : undefined
+        }
         loading={deleting}
         onConfirm={() => void handleDelete()}
         onDismiss={() => setDeleteSheetOpen(false)}
       />
-    </View>
+    </Screen>
   );
 }
-
-const styles = StyleSheet.create({
-  root: {
-    flex: 1,
-  },
-  centered: {
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
-    gap: space.gapMd,
-  },
-  errorScreen: {
-    flex: 1,
-    alignItems: "flex-start",
-    gap: space.gapMd,
-    paddingHorizontal: space.insetMd,
-  },
-  loadError: {
-    alignSelf: "stretch",
-  },
-  column: {
-    paddingHorizontal: space.insetMd,
-    paddingTop: space.insetMd,
-    gap: space.gapLg,
-  },
-});

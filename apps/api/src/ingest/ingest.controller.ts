@@ -26,7 +26,7 @@ function send(reply: FastifyReply, result: IdempotentResult): unknown {
   return result.body;
 }
 
-/** Admin/maskine-API til masterdata-ingest. Alle kald er HMAC-signerede. */
+/** Admin/machine API for master-data ingest. All calls are HMAC-signed. */
 @Controller("ingest")
 @UseGuards(IngestHmacGuard)
 export class IngestController {

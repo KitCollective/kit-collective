@@ -1,7 +1,7 @@
 import type { Queryable } from "./db.js";
 import type { FkaUrlFacts } from "./fka-url.js";
 
-/** Registrerer én URL i source_url (idempotent). Returnerer id. */
+/** Registers one URL in source_url (idempotent). Returns the id. */
 export async function upsertSourceUrl(
   db: Queryable,
   facts: FkaUrlFacts,

@@ -80,7 +80,7 @@ describe("resolveWishlistPage", () => {
     expect(resolveWishlistPage("none-trial-available")).toBe("sell");
     expect(resolveWishlistPage("none-trial-used")).toBe("sell");
     expect(resolveWishlistPage("live")).toBe("list");
-    expect(resolveWishlistPage("lapsed")).toBe("list");
+    expect(resolveWishlistPage("lapsed")).toBe("lapsed");
   });
 });
 
@@ -118,33 +118,29 @@ describe("resolveSellPage", () => {
 
 describe("resolvePaywallBody", () => {
   it("names the two benefits and no internal names", () => {
-    expect(PAYWALL_BENEFITS).toEqual(["Besked ved match", "Ubegrænset fotogenkendelse"]);
+    expect(PAYWALL_BENEFITS).toEqual([
+      "Besked, når en trøje, du ønsker, dukker op",
+      "Ubegrænset fotogenkendelse",
+    ]);
   });
 
-  it("shows the three-line timeline, the price line and Start gratis prøve while the trial is unused", () => {
-    const body = resolvePaywallBody("none-trial-available", TRIAL_3, "29,00 kr.");
-    expect(body).toEqual({
+  it("sells the unused trial with the headline, one sentence, the price line and its length", () => {
+    expect(resolvePaywallBody("none-trial-available", TRIAL_3, "29,00 kr.")).toEqual({
       kind: "trial",
-      timeline: [
-        { label: "I dag", text: "3 dage gratis" },
-        { label: "Dag 2", text: "Påmindelse" },
-        { label: "Dag 3", text: "Prøven slutter" },
-      ],
+      headline: "Din trøje dukker op.\nDu får besked.",
+      pitch: "KitCollective+ holder øje med dine ønsker og genkender dine fotos uden grænse.",
       priceLine: "Derefter 29,00 kr./md. Intet trækkes automatisk.",
-      buttonLabel: "Start gratis prøve",
+      buttonLabel: "Prøv gratis i 3 dage",
     });
   });
 
-  it("drops the reminder when the trial is one day, as the reminder day is today", () => {
+  it("says one day in the singular", () => {
     const body = resolvePaywallBody(
       "none-trial-available",
       { trialEnabled: true, trialDays: 1 },
       null,
     );
-    expect(body.kind === "trial" && body.timeline).toEqual([
-      { label: "I dag", text: "1 dag gratis" },
-      { label: "Dag 1", text: "Prøven slutter" },
-    ]);
+    expect(body.kind === "trial" && body.buttonLabel).toBe("Prøv gratis i 1 dag");
   });
 
   it("has no price line, never an ellipsis, while the price has not loaded", () => {

@@ -4,9 +4,9 @@ import { type ImageStore, kitImageObjectKey } from "./image-store.js";
 import { recordIssue } from "./issues.js";
 
 /**
- * ingest.image — henter de kitbilleder, promoteren har lagt som URL-rækker (kit_image uden
- * object_key). Et billede, der fejler, blokerer aldrig kittet: det får en image_fetch_failed-fejl og
- * kan forsøges igen (retryFailedImages). Højst MAX_IMAGE_ATTEMPTS forsøg ad gangen, med backoff.
+ * ingest.image — fetches the kit images the promoter stored as URL rows (kit_image without
+ * object_key). A failing image never blocks the kit: it gets an image_fetch_failed issue and can be
+ * retried (retryFailedImages). At most MAX_IMAGE_ATTEMPTS attempts per round, with backoff.
  */
 export const MAX_IMAGE_ATTEMPTS = 3;
 
@@ -15,7 +15,7 @@ export type ImageWorkerDeps = {
   fetcher: ImageFetcher;
   store: ImageStore;
   batchSize?: number;
-  /** Pause mellem to billeder (ms) — høflighed over for FKA's CDN. */
+  /** Pause between two images (ms) — politeness towards FKA's CDN. */
   delayMs?: number;
   sleep?: (ms: number) => Promise<void>;
   log?: (event: string, data: Record<string, unknown>) => void;
@@ -129,7 +129,7 @@ export async function processImageBatch(deps: ImageWorkerDeps): Promise<ImageBat
         },
       });
       deps.log?.("image.failed", { imageId: item.id, kind: known?.kind ?? "unknown" });
-      // 429: stop batchen og lad backoff tage over; 403: fortsæt (andre billeder kan være fine).
+      // 429: stop the batch and let backoff take over; 403: continue (other images may be fine).
       if (known?.kind === "rate_limited") {
         outcome.stoppedEarly = true;
         break;
@@ -142,7 +142,7 @@ export async function processImageBatch(deps: ImageWorkerDeps): Promise<ImageBat
   return outcome;
 }
 
-/** Nulstiller forsøgene for billeder uden fil, så de hentes igen (alle, eller kun for ét job). */
+/** Resets the attempts for images without a file so they are fetched again (all, or one job's only). */
 export async function retryFailedImages(db: Queryable, jobId?: string): Promise<number> {
   const result = await db.query(
     `UPDATE kit_image ki SET fetch_attempts = 0, last_attempt_at = NULL

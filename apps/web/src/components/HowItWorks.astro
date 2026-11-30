@@ -1,0 +1,577 @@
+---
+import { Image } from "astro:assets";
+import type { ImageMetadata } from "astro";
+import Phone from "./Phone.astro";
+
+/**
+ * Pinned scroll story for bulk add: 16 photos are picked (step 1), grouped into seven piles
+ * (step 2) and hung up as seven jerseys in Samling (step 3). Every photo is one element with
+ * three positions, so the same thumbnail visibly travels between the states.
+ */
+const tileImages = import.meta.glob<{ default: ImageMetadata }>("../assets/landing/tiles/*.png", {
+  eager: true,
+});
+const photo = (n: number) => {
+  const found = tileImages[`../assets/landing/tiles/${String(n).padStart(2, "0")}.png`];
+  if (!found) throw new Error(`missing tile ${n}`);
+  return found.default;
+};
+
+type Pile = { name: string; detail: string; season: string; unsure?: boolean; photos: number[] };
+const piles: Pile[] = [
+  { name: "Arsenal", detail: "Hjemme, Henry 12", season: "11/12", photos: [1, 2] },
+  { name: "Danmark", detail: "Ude, Bendtner 11", season: "2008", photos: [3, 4] },
+  { name: "Argentina", detail: "Hjemme, Messi 19", season: "2006", photos: [5, 6, 7] },
+  {
+    name: "Toulouse",
+    detail: "Hjemme, Nicolaisen 2",
+    season: "Tjek",
+    unsure: true,
+    photos: [8, 9, 10],
+  },
+  { name: "Italien", detail: "Hjemme, Pirlo 21", season: "2006", photos: [11, 12] },
+  { name: "Juventus", detail: "Ude, Dybala 21", season: "15/16", photos: [13, 14] },
+  { name: "Paris SG", detail: "Ude, Neymar Jr 10", season: "18/19", photos: [15, 16] },
+];
+
+const GRID_TOP = 236;
+const ROW_TOP = 176;
+const ROW_HEIGHT = 84;
+const SHELF_TOP = 170;
+
+const tiles = piles.flatMap((pile, group) =>
+  pile.photos.map((n, k) => {
+    const index = n - 1;
+    const col = group % 2;
+    const row = Math.floor(group / 2);
+    return {
+      n,
+      style: [
+        // Step 1: the camera roll grid.
+        `--x1:${(index % 4) * 98}px`,
+        `--y1:${GRID_TOP + Math.floor(index / 4) * 114}px`,
+        "--w1:96px",
+        "--h1:112px",
+        // Step 2: a small fanned pile at the start of its row.
+        `--x2:${20 + k * 12}px`,
+        `--y2:${ROW_TOP + group * ROW_HEIGHT + 6 - k * 3}px`,
+        "--w2:54px",
+        "--h2:64px",
+        `--r2:${(k - 1) * 5}deg`,
+        // Step 3: the front becomes the jersey tile in Samling, the rest tuck in behind it.
+        `--x3:${16 + col * 183}px`,
+        `--y3:${SHELF_TOP + row * 262}px`,
+        "--w3:175px",
+        "--h3:219px",
+        `--o3:${k === 0 ? 1 : 0}`,
+        `--i:${index}`,
+      ].join(";"),
+    };
+  }),
+);
+
+const steps = [
+  {
+    title: "Vælg alt på én gang",
+    body: "Forsider, rygge og mærker fra kamerarullen. Rækkefølgen er ligegyldig.",
+  },
+  {
+    title: "Bunkerne dannes",
+    body: "Appen finder de billeder, der hører til samme trøje, og foreslår klub, sæson og type. Du retter kun dem, den er i tvivl om.",
+  },
+  {
+    title: "Hængt op",
+    body: "Hver bunke bliver til en trøje i din samling. Seksten billeder, syv trøjer, ét tryk.",
+  },
+];
+---
+
+<section class="story" id="saadan" data-story>
+  <div class="story__stage" data-step="1">
+    <div class="story__light" aria-hidden="true"></div>
+
+    <div class="story__progress" aria-hidden="true">
+      <p class="story__eyebrow">Sådan virker det</p>
+      <ol>
+        {steps.map((_, i) => <li data-progress={i + 1}><span>0{i + 1}</span></li>)}
+      </ol>
+    </div>
+
+    <div class="story__copy">
+      {
+        steps.map((step, i) => (
+          <div class="story__step" data-copy={i + 1}>
+            <p class="story__count">0{i + 1} / 03</p>
+            <h2 class="poster story__title">{step.title}</h2>
+            <p class="body">{step.body}</p>
+          </div>
+        ))
+      }
+    </div>
+
+    <Phone label="KitCollective sorterer seksten billeder til syv trøjer" class="story__phone">
+      <div class="screen">
+        <header class="screen__head" data-head="1">
+          <div class="screen__bar"><span>×</span><span>Kamera</span></div>
+          <p class="screen__title">Vælg alt på én gang</p>
+          <p class="screen__sub">Forsider, rygge og mærker. Rækkefølgen er ligegyldig.</p>
+        </header>
+        <header class="screen__head" data-head="2">
+          <div class="screen__bar"><span>‹</span><span></span></div>
+          <p class="screen__title">Bunkerne dannes</p>
+          <p class="screen__sub">16 billeder blev til 7 trøjer.</p>
+        </header>
+        <header class="screen__head" data-head="3">
+          <div class="screen__bar"><span></span><span>+</span></div>
+          <p class="screen__title">Samling <sup>7</sup></p>
+        </header>
+
+        {
+          piles.map((pile, group) => (
+            <div class="row" style={`--row-y:${ROW_TOP + group * ROW_HEIGHT}px;--g:${group}`}>
+              <span class="row__name">{pile.name}</span>
+              <span class="row__detail">{pile.detail}</span>
+              <span class:list={["row__season", { unsure: pile.unsure }]}>{pile.season}</span>
+            </div>
+          ))
+        }
+
+        {
+          piles.map((pile, group) => (
+            <div
+              class="shelf-label"
+              style={`--sx:${16 + (group % 2) * 183}px;--sy:${SHELF_TOP + Math.floor(group / 2) * 262 + 225}px;--g:${group}`}
+            >
+              <span>{pile.name}</span>
+              <span>{pile.unsure ? "" : pile.season}</span>
+            </div>
+          ))
+        }
+
+        {
+          tiles.map((tile) => (
+            <div class="tile" style={tile.style}>
+              <Image src={photo(tile.n)} alt="" widths={[200, 400]} sizes="175px" loading="lazy" />
+              <span class="tile__check" aria-hidden="true" />
+            </div>
+          ))
+        }
+
+        <div class="screen__cta" data-head="1">Sortér 16 billeder</div>
+        <div class="screen__cta" data-head="2">Hæng 7 trøjer op</div>
+      </div>
+    </Phone>
+  </div>
+</section>
+
+<style>
+  .story {
+    position: relative;
+    height: 340vh;
+  }
+
+  .story__stage {
+    position: sticky;
+    top: 0;
+    height: 100svh;
+    min-height: 720px;
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+    gap: 64px;
+    padding-inline: var(--page-inset);
+    overflow: hidden;
+  }
+
+  .story__light {
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(
+      ellipse 340px 520px at 50% 55%,
+      rgb(235 217 106 / 16%) 0%,
+      transparent 70%
+    );
+    pointer-events: none;
+  }
+
+  .story__progress {
+    justify-self: start;
+    display: flex;
+    flex-direction: column;
+    gap: 28px;
+  }
+
+  .story__eyebrow,
+  .story__count {
+    font-weight: 600;
+    font-size: 13px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--color-straw);
+  }
+
+  .story__progress ol {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+  }
+
+  .story__progress li {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    font-family: var(--font-poster);
+    font-weight: 800;
+    font-size: 28px;
+    color: #4a4c52;
+    transition: color 400ms var(--ease-out);
+  }
+
+  .story__progress li::before {
+    content: "";
+    width: 48px;
+    height: 2px;
+    background: currentcolor;
+    transform-origin: left;
+    transform: scaleX(0.4);
+    transition: transform 600ms var(--ease-out);
+  }
+
+  [data-step="1"] [data-progress="1"],
+  [data-step="2"] [data-progress="2"],
+  [data-step="3"] [data-progress="3"] {
+    color: var(--color-chalk);
+  }
+
+  [data-step="1"] [data-progress="1"]::before,
+  [data-step="2"] [data-progress="2"]::before,
+  [data-step="3"] [data-progress="3"]::before {
+    transform: none;
+    background: var(--color-straw);
+  }
+
+  .story__copy {
+    position: relative;
+    height: 360px;
+    max-width: 420px;
+  }
+
+  .story__step {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+    opacity: 0;
+    transform: translateY(16px);
+    transition:
+      opacity 500ms var(--ease-out),
+      transform 700ms var(--ease-out);
+    pointer-events: none;
+  }
+
+  [data-step="1"] [data-copy="1"],
+  [data-step="2"] [data-copy="2"],
+  [data-step="3"] [data-copy="3"] {
+    opacity: 1;
+    transform: none;
+  }
+
+  .story__title {
+    font-size: clamp(56px, 5.6vw, 84px);
+  }
+
+  .story__stage :global(.story__phone) {
+    --phone-width: min(412px, calc((100svh - 80px) * 412 / 866));
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .story__progress {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .story__copy {
+    grid-column: 3;
+    grid-row: 1;
+    justify-self: end;
+    width: 100%;
+  }
+
+  /* Phone screen, drawn at 390x844. */
+  .screen {
+    position: absolute;
+    inset: 0;
+  }
+
+  .screen__head {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 54px;
+    padding-inline: 16px;
+    transition: opacity 400ms var(--ease-out);
+    opacity: 0;
+  }
+
+  [data-step="1"] [data-head="1"],
+  [data-step="2"] [data-head="2"],
+  [data-step="3"] [data-head="3"] {
+    opacity: 1;
+  }
+
+  .screen__bar {
+    display: flex;
+    justify-content: space-between;
+    height: 32px;
+    align-items: center;
+    font-family: var(--font-name);
+    font-weight: 700;
+    font-size: 15px;
+  }
+
+  .screen__bar span:first-child {
+    font-size: 24px;
+    font-weight: 400;
+  }
+
+  .screen__title {
+    margin-top: 10px;
+    font-family: var(--font-poster);
+    font-weight: 800;
+    font-size: 42px;
+    line-height: 44px;
+    text-transform: uppercase;
+  }
+
+  .screen__title sup {
+    font-size: 20px;
+    vertical-align: top;
+  }
+
+  .screen__sub {
+    margin-top: 4px;
+    font-size: 13px;
+    color: #5e5e5e;
+  }
+
+  .tile {
+    position: absolute;
+    left: 0;
+    top: 0;
+    z-index: 2;
+    width: var(--w);
+    height: var(--h);
+    transform: translate(var(--x), var(--y)) rotate(var(--r, 0deg));
+    opacity: var(--o, 1);
+    border-radius: var(--radius, 0px);
+    overflow: hidden;
+    box-shadow: var(--shadow, none);
+    transition:
+      transform 900ms var(--ease-out),
+      width 900ms var(--ease-out),
+      height 900ms var(--ease-out),
+      opacity 500ms var(--ease-out),
+      border-radius 900ms var(--ease-out);
+    transition-delay: calc(var(--i) * 22ms);
+    --x: var(--x1);
+    --y: var(--y1);
+    --w: var(--w1);
+    --h: var(--h1);
+  }
+
+  .tile img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  [data-step="2"] .tile {
+    --x: var(--x2);
+    --y: var(--y2);
+    --w: var(--w2);
+    --h: var(--h2);
+    --r: var(--r2);
+    --radius: 6px;
+    --shadow: 0 2px 6px rgb(0 0 0 / 25%);
+  }
+
+  [data-step="3"] .tile {
+    --x: var(--x3);
+    --y: var(--y3);
+    --w: var(--w3);
+    --h: var(--h3);
+    --o: var(--o3);
+    --radius: 12px;
+  }
+
+  .tile__check {
+    position: absolute;
+    right: 6px;
+    top: 6px;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: #ffffff
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M6 10.5l2.5 2.5L14 7.5' fill='none' stroke='%231b1c1f' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
+      center / 20px no-repeat;
+    box-shadow: 0 0 0 1.5px #1b1c1f;
+    transition: opacity 300ms var(--ease-out);
+  }
+
+  [data-step="2"] .tile__check,
+  [data-step="3"] .tile__check {
+    opacity: 0;
+  }
+
+  .row {
+    position: absolute;
+    left: 112px;
+    right: 16px;
+    top: var(--row-y);
+    height: 72px;
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-content: center;
+    column-gap: 8px;
+    border-bottom: 1px solid #e8e8e8;
+    opacity: 0;
+    transform: translateX(12px);
+    transition:
+      opacity 400ms var(--ease-out),
+      transform 600ms var(--ease-out);
+  }
+
+  [data-step="2"] .row {
+    opacity: 1;
+    transform: none;
+    transition-delay: calc(300ms + var(--g) * 60ms);
+  }
+
+  .row__name {
+    font-family: var(--font-name);
+    font-weight: 700;
+    font-size: 16px;
+  }
+
+  .row__detail {
+    grid-column: 1;
+    font-size: 13px;
+    color: #5e5e5e;
+  }
+
+  .row__season {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    align-self: center;
+    font-family: var(--font-poster);
+    font-weight: 800;
+    font-size: 26px;
+  }
+
+  .row__season.unsure {
+    font-family: var(--font-body);
+    font-weight: 600;
+    font-size: 13px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: #ebd96a;
+  }
+
+  .shelf-label {
+    position: absolute;
+    left: var(--sx);
+    top: var(--sy);
+    width: 175px;
+    display: flex;
+    justify-content: space-between;
+    font-family: var(--font-name);
+    font-weight: 700;
+    font-size: 14px;
+    opacity: 0;
+    transition: opacity 400ms var(--ease-out);
+  }
+
+  .shelf-label span:last-child {
+    font-family: var(--font-poster);
+    font-weight: 800;
+    font-size: 18px;
+  }
+
+  [data-step="3"] .shelf-label {
+    opacity: 1;
+    transition-delay: calc(500ms + var(--g) * 60ms);
+  }
+
+  .screen__cta {
+    position: absolute;
+    left: 16px;
+    right: 16px;
+    bottom: 34px;
+    z-index: 3;
+    height: 52px;
+    border-radius: 14px;
+    background: #1b1c1f;
+    color: #ffffff;
+    display: grid;
+    place-items: center;
+    font-weight: 600;
+    font-size: 16px;
+    opacity: 0;
+    transition: opacity 400ms var(--ease-out);
+  }
+
+  [data-step="1"] .screen__cta[data-head="1"],
+  [data-step="2"] .screen__cta[data-head="2"] {
+    opacity: 1;
+  }
+
+  @media (max-width: 900px) {
+    .story {
+      height: 300vh;
+    }
+
+    .story__stage {
+      grid-template-columns: 1fr;
+      grid-template-rows: auto 1fr;
+      align-items: start;
+      justify-items: center;
+      gap: 20px;
+      padding-top: 40px;
+    }
+
+    .story__progress {
+      display: none;
+    }
+
+    .story__copy {
+      grid-column: 1;
+      grid-row: 1;
+      width: 100%;
+      max-width: none;
+      height: 200px;
+    }
+
+    .story__title {
+      font-size: 52px;
+    }
+
+    .story__stage :global(.story__phone) {
+      --phone-width: min(330px, calc((100svh - 300px) * 412 / 866));
+      grid-column: 1;
+      grid-row: 2;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .tile,
+    .row,
+    .story__step {
+      transition-duration: 1ms;
+    }
+  }
+</style>

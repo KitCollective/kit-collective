@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import { checkMobileWishlistUiEvidence } from "../src/testing/wishlist-ui-evidence";
 
 const logicFixture = `
-  export function resolveWishlistEmptyBody() { return "Tilføj en ønskerække med klub, sæson eller type."; }
   export function resolveWishlistEmptyTitle() {}
   export function resolveWishlistSheetTitle() {}
   export function canSaveWishlistEntry() {}
@@ -13,9 +12,9 @@ const logicFixture = `
 `;
 
 const testFixture = `
-  import { resolveWishlistEmptyBody, resolveWishlistSheetTitle, canSaveWishlistEntry,
+  import { resolveWishlistSheetTitle, canSaveWishlistEntry,
     hasWishlistCriterion, manageRowAccessibilityLabel } from "../src/components/wishlist-sheet-logic";
-  Ønske Ny ønskerække resolveWishlistEmptyBody
+  Ønske Nyt ønske Rediger ønske
 `;
 
 describe("checkMobileWishlistUiEvidence", () => {
@@ -24,23 +23,24 @@ describe("checkMobileWishlistUiEvidence", () => {
     expect(violations).toEqual([]);
   });
 
-  it("fails when EmptyState body is empty", () => {
+  it("fails when the empty state gets a body line the lock does not list", () => {
     const violations = checkMobileWishlistUiEvidence({
-      sheetSource:
-        'body="" SeasonPickerOverlay ClubPickerOverlay borderSubtle wishlist-sheet-logic',
-      logicExists: true,
-      testExists: true,
-      logicSource: logicFixture,
-      testSource: testFixture,
+      sheetSource: '<EmptyState title="Ingen ønsker endnu" body="Tilføj et ønske." />',
     });
 
-    expect(violations.some((v) => v.includes("resolveWishlistEmptyBody"))).toBe(true);
+    expect(violations.some((v) => v.includes("takes no body line"))).toBe(true);
+  });
+
+  it("fails when the wish form picks without the picker overlays", () => {
+    const violations = checkMobileWishlistUiEvidence({ formSource: "wishlist-sheet-logic" });
+
+    expect(violations.some((v) => v.includes("SeasonPickerOverlay"))).toBe(true);
+    expect(violations.some((v) => v.includes("ClubPickerOverlay"))).toBe(true);
   });
 
   it("fails when writeToValues mints dummy identity fields", () => {
     const violations = checkMobileWishlistUiEvidence({
-      sheetSource:
-        "resolveWishlistEmptyBody() SeasonPickerOverlay FacetPickerOverlay borderSubtle wishlist-sheet-logic",
+      sheetSource: "SeasonPickerOverlay FacetPickerOverlay borderSubtle wishlist-sheet-logic",
       logicExists: true,
       testExists: true,
       logicSource: logicFixture,

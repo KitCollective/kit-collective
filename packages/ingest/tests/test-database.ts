@@ -3,10 +3,10 @@ import { fileURLToPath } from "node:url";
 import { resetDatabase } from "@kit/db";
 import { Pool } from "pg";
 
-// Samme engangsdatabase som @kit/db i CI (turbo kører pakkerne efter hinanden).
+// Same throwaway database as @kit/db in CI (turbo runs the packages one after another).
 const DEFAULT_URL = "postgresql://kit:kit@localhost:5432/kit_test";
 
-/** Kun en lokal/engangs-testdatabase — aldrig den delte DATABASE_URL. */
+/** Only a local/throwaway test database — never the shared DATABASE_URL. */
 export function ingestTestDatabaseUrl(): string {
   const url =
     process.env.KIT_INGEST_TEST_DATABASE_URL ?? process.env.KIT_DB_TEST_DATABASE_URL ?? DEFAULT_URL;

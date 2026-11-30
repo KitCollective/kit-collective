@@ -3,7 +3,7 @@ import type { DbToken } from "../db/db.module.js";
 
 export const INGEST_POOL = Symbol("INGEST_POOL");
 
-/** Ingest-pakken arbejder direkte med pg-poolen bag Drizzle (transaktioner pr. side/job). */
+/** The ingest package works directly with the pg pool behind Drizzle (transactions per page/job). */
 export function ingestPoolFrom(db: DbToken): ConnectionSource {
   return db.$client;
 }

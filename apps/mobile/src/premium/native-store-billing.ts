@@ -1,11 +1,12 @@
 import type { IapPlatform } from "@kit/api-contract";
 import { Platform } from "react-native";
 import type { Purchase } from "react-native-iap";
-import type {
-  StoreBillingClient,
-  StoreProductPrice,
-  StorePurchaseResult,
-} from "./store-billing.js";
+import {
+  purchaseFailure,
+  type StoreBillingClient,
+  type StoreProductPrice,
+  type StorePurchaseResult,
+} from "./store-billing";
 
 type IapModule = typeof import("react-native-iap");
 
@@ -78,7 +79,7 @@ export class NativeStoreBillingClient implements StoreBillingClient {
         return;
       }
 
-      pending.reject(new Error(error.message));
+      pending.reject(purchaseFailure(error));
       this.pending = null;
     });
   }
@@ -90,6 +91,8 @@ export class NativeStoreBillingClient implements StoreBillingClient {
     return (products ?? []).map((product) => ({
       productId: product.id,
       localizedPrice: product.displayPrice,
+      amount: product.price ?? undefined,
+      currency: product.currency,
     }));
   }
 
@@ -102,7 +105,7 @@ export class NativeStoreBillingClient implements StoreBillingClient {
       const request = { apple: { sku: productId }, google: { skus: [productId] } };
       void iap.requestPurchase({ request, type: PRODUCT_TYPE }).catch((error: unknown) => {
         this.pending = null;
-        reject(error instanceof Error ? error : new Error("Purchase failed"));
+        reject(error instanceof Error ? purchaseFailure(error) : new Error("Purchase failed"));
       });
     });
   }

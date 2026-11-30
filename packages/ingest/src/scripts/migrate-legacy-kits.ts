@@ -7,13 +7,13 @@ import { upsertSourceUrlMatch } from "../source-url-match.js";
 import { createScriptPool, hasFlag, printJson } from "./cli.js";
 
 /**
- * Datamigrering af de eksisterende kits ind i organisationsmodellen (kræver migration 0042-0044
- * og at import-sitemap har kørt):
- *   1. Hvert kit får organization_season_id + unik identitet (type, gk_slot, variant_slug, ordinal).
- *   2. De gamle FKA-referencer (external_id system 'fkapi': numerisk, "slug/id" eller ren slug)
- *      mappes til numeriske FKA-ID'er via source_url og skrives som kit_source-rækker.
- *   3. Klubber uden FKA-URL'er markeres i fejllisten (missing_club) med forslag fra slug_team.
- * Intet slettes. Alt kører i én transaktion; --dry-run ruller tilbage.
+ * Data migration of the existing kits into the organization model (requires migrations 0042-0044
+ * and that import-sitemap has run):
+ *   1. Each kit gets organization_season_id + unique identity (type, gk_slot, variant_slug, ordinal).
+ *   2. The legacy FKA references (external_id system 'fkapi': numeric, "slug/id" or bare slug)
+ *      are mapped to numeric FKA ids through source_url and written as kit_source rows.
+ *   3. Clubs without FKA URLs are flagged in the issue list (missing_club) with proposals from slug_team.
+ * Nothing is deleted. Everything runs in one transaction; --dry-run rolls back.
  *
  *   DATABASE_URL=... node dist/scripts/migrate-legacy-kits.js [--dry-run]
  */
@@ -49,7 +49,7 @@ async function counts(client: PoolClient): Promise<Record<string, number>> {
   return row ?? {};
 }
 
-/** 1. Organisationssæson og identitet for hvert kit. */
+/** 1. Organization season and identity for each kit. */
 async function assignIdentities(client: PoolClient): Promise<Record<string, number>> {
   const kits = (
     await client.query<LegacyKit>(
@@ -129,9 +129,9 @@ type Resolution =
   | { ok: false; code: "legacy_slug_unmapped" | "legacy_slug_ambiguous"; candidates: string[] };
 
 /**
- * Prøver kittets nye FKA-holdslug (den slug_team, organisationens CSV-matchede URL'er bruger) i
- * stedet for den gamle: "aalborg-2010-11-away-kit" → "aalborg-boldspilklub-2010-11-away-kit".
- * Kun et entydigt hit accepteres.
+ * Tries the kit's new FKA team slug (the slug_team used by the organization's CSV-matched URLs)
+ * instead of the old one: "aalborg-2010-11-away-kit" → "aalborg-boldspilklub-2010-11-away-kit".
+ * Only an unambiguous hit is accepted.
  */
 async function renamedTeamStem(
   client: PoolClient,
@@ -158,7 +158,7 @@ async function renamedTeamStem(
     : null;
 }
 
-/** Samme sæson og samme ord efter holdnavnet, uanset rækkefølge (gk-champion ≈ champion-gk). */
+/** Same season and same words after the team name, in any order (gk-champion ≈ champion-gk). */
 function sameSeasonAndTokens(slugStem: string, legacyRest: string): boolean {
   const rest = slugStem.match(/-((?:18|19|20)\d{2}(?:-\d{2})?-.+)$/)?.[1];
   if (!rest) {
@@ -192,8 +192,8 @@ async function resolveLegacyRef(
         method: numeric ? "numeric_id" : "slug_with_id",
       };
     }
-    // FKA har omdøbt holdets slug (aalborg → aalborg-boldspilklub): ID'et findes, og sæson + type
-    // efter holdnavnet er identiske.
+    // FKA has renamed the team's slug (aalborg → aalborg-boldspilklub): the id exists, and the season
+    // + type after the team name are identical.
     const legacyRest = slashed?.[1]?.match(/-((?:18|19|20)\d{2}(?:-\d{2})?-.+)$/)?.[1];
     if (row && legacyRest && sameSeasonAndTokens(row.slug_stem, legacyRest)) {
       return {
@@ -224,7 +224,7 @@ async function resolveLegacyRef(
         return { ok: true, ...renamed, method: "slug_stem_renamed_team" };
       }
     }
-    // Flere sider med samme slug (fx to udebanetrøjer): brug kittets identitet via CSV-matchet.
+    // Several pages with the same slug (e.g. two away kits): use the kit's identity through the CSV match.
     const byIdentity = await client.query<{ id: string; external_id: string }>(
       `SELECT su.id, su.external_id
        FROM kit k
@@ -254,14 +254,14 @@ async function resolveLegacyRef(
   return { ok: false, code: "legacy_slug_unmapped", candidates: [] };
 }
 
-/** 2. Gamle FKA-referencer → numeriske FKA-ID'er og kit_source. */
+/** 2. Legacy FKA references → numeric FKA ids and kit_source. */
 async function mapLegacyRefs(client: PoolClient): Promise<Record<string, unknown>> {
   const refs = (
     await client.query<LegacyRef>(
       `SELECT e.entity_id AS kit_id, e.value FROM external_id e
        JOIN kit k ON k.id = e.entity_id
        WHERE e.system = 'fkapi' AND e.entity_type = 'kit'
-       -- Referencer med ID først: de lærer holdets nye FKA-slug, som rene slugs derefter bruger.
+       -- References with an id first: they teach the team's new FKA slug, which bare slugs then use.
        ORDER BY (e.value ~ '\\d+/?$') DESC, e.value`,
     )
   ).rows;
@@ -286,7 +286,7 @@ async function mapLegacyRefs(client: PoolClient): Promise<Record<string, unknown
       } else {
         unmapped += 1;
       }
-      // Proveniensen bevares, selv om ID'et ikke kunne findes.
+      // The provenance is kept even though the id could not be found.
       await client.query(
         `INSERT INTO kit_source (kit_id, source, external_id, legacy_ref)
          VALUES ($1, 'fkapi', NULL, $2) ON CONFLICT DO NOTHING`,
@@ -436,7 +436,7 @@ function similarity(a: Set<string>, b: Set<string>): number {
   return shared / (a.size + b.size - shared || 1);
 }
 
-/** 3. Klubber uden FKA-URL'er: markér med forslag fra slug_team. */
+/** 3. Clubs without FKA URLs: flag them with proposals from slug_team. */
 async function flagMissingClubs(client: PoolClient): Promise<Record<string, unknown>> {
   const missing = (
     await client.query<{ id: string; names: string[] | null; country: string; kind: string }>(

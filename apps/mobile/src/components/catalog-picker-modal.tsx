@@ -1,13 +1,10 @@
 import { Fragment, type ReactNode } from "react";
-import { ActivityIndicator, Modal, ScrollView, StyleSheet, Text, View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { ActivityIndicator, Modal, ScrollView } from "react-native";
+import { captureScrollStyle } from "@/capture/capture-style";
 import type { CatalogPickerRow } from "@/catalog/catalogPickerRow";
-import { Banner, ListRow, SearchField } from "@/components/catalog-ui";
-import { IconButton } from "@/components/ui";
-import { useTypography } from "@/theme/brand-fonts";
-import { space } from "@/theme/tokens";
+import { useKitTheme } from "@/kit-theme";
 import { useReduceMotion } from "@/theme/use-reduce-motion";
-import { useTheme } from "@/theme/use-theme";
+import { Banner, ChoiceRow, Crest, DrillHeader, Inset, Screen, SearchField, Text } from "@/ui";
 
 type CatalogPickerModalProps = {
   visible: boolean;
@@ -22,25 +19,29 @@ type CatalogPickerModalProps = {
   noticeMessage?: string | null;
   emptyMessage?: string;
   searchable?: boolean;
+  /** Rows lead with a crest, for clubs and national teams. */
+  crests?: boolean;
   onSelect: (item: CatalogPickerRow) => void;
   onDismiss: () => void;
   /**
-   * Replaces the default List row, e.g. to lead with a Number emblem. The picker still owns the
+   * Replaces the default row, e.g. to lead with a Number emblem. The picker still owns the
    * selection: call `onPress` to select the row.
    */
   renderRow?: (
     item: CatalogPickerRow,
     row: { selected: boolean; onPress: () => void },
   ) => ReactNode;
-  /** Sits above the rows, under the search, e.g. a way to remove the current choice. */
+  /** Stays put above the rows, e.g. the club a season belongs to. */
+  header?: ReactNode;
+  /** Scrolls with the rows, above the first, e.g. a way to remove the current choice. */
   listHeader?: ReactNode;
   /** iOS: fires once the Modal has left the screen, so the next surface can be presented. */
   onModalHide?: () => void;
 };
 
 /**
- * Full-screen catalog picker used for club, season, and player.
- * Luk (X) sits top-left with the title beside it — not a Sheet.
+ * Full-screen catalog picker used for club, season, player and badge (boards Tilføj · Vælg klub
+ * eller landshold and Vælg sæson). Luk (X) sits top-left with the title beside it: not a Sheet.
  */
 export function CatalogPickerModal({
   visible,
@@ -55,16 +56,17 @@ export function CatalogPickerModal({
   noticeMessage = null,
   emptyMessage = "Ingen resultater.",
   searchable = true,
+  crests = false,
   onSelect,
   onDismiss,
   renderRow,
+  header,
   listHeader,
   onModalHide,
 }: CatalogPickerModalProps) {
-  const theme = useTheme();
-  const typography = useTypography();
-  const insets = useSafeAreaInsets();
+  const theme = useKitTheme();
   const reduceMotion = useReduceMotion();
+  const scroll = captureScrollStyle(theme);
 
   return (
     <Modal
@@ -74,99 +76,69 @@ export function CatalogPickerModal({
       onRequestClose={onDismiss}
       onDismiss={onModalHide}
     >
-      <View
-        style={[
-          styles.container,
-          {
-            backgroundColor: theme.canvas,
-            paddingTop: insets.top,
-            paddingBottom: insets.bottom,
-          },
-        ]}
-      >
-        <View style={styles.header}>
-          <IconButton name="Luk" icon="close" onPress={onDismiss} />
-          <Text style={[typography.title, styles.title, { color: theme.contentPrimary }]}>
-            {title}
-          </Text>
-        </View>
+      <Screen safeBottom avoidKeyboard>
+        <DrillHeader title={title} backIcon="close" backLabel="Luk" onBack={onDismiss} />
 
-        <View style={styles.body}>
-          {searchable ? (
-            <SearchField
-              variant="catalog"
-              accessibilityLabel={searchPlaceholder}
-              placeholder={searchPlaceholder}
-              value={query}
-              onChangeText={onQueryChange}
-              onClear={() => onQueryChange("")}
-            />
-          ) : null}
+        {searchable ? (
+          <SearchField
+            placeholder={searchPlaceholder}
+            clearLabel="Ryd søgning"
+            value={query}
+            onChangeText={onQueryChange}
+          />
+        ) : null}
 
-          {noticeMessage ? <Banner tone="info" message={noticeMessage} /> : null}
+        {header}
 
-          {errorMessage ? (
-            <Text style={[typography.body, { color: theme.danger }]}>{errorMessage}</Text>
-          ) : null}
+        {noticeMessage ? <Banner title={noticeMessage} /> : null}
 
-          {loading ? (
-            <ActivityIndicator color={theme.fillPrimary} style={styles.loader} />
-          ) : (
-            <ScrollView keyboardShouldPersistTaps="handled">
-              {listHeader}
-              {items.length === 0 ? (
-                <Text style={[typography.caption, { color: theme.contentMuted }]}>
+        {errorMessage ? (
+          <Inset all="lg">
+            <Text variant="body" color="danger">
+              {errorMessage}
+            </Text>
+          </Inset>
+        ) : null}
+
+        {loading ? (
+          <Inset all="lg">
+            <ActivityIndicator color={theme.color.contentPrimary} />
+          </Inset>
+        ) : (
+          <ScrollView style={scroll.fill} keyboardShouldPersistTaps="handled">
+            {listHeader}
+            {items.length === 0 ? (
+              <Inset all="lg">
+                <Text variant="caption" color="contentSecondary">
                   {emptyMessage}
                 </Text>
-              ) : (
-                items.map((item) =>
-                  renderRow ? (
+              </Inset>
+            ) : (
+              items.map((item) => {
+                const selected = selectedId === item.id;
+                if (renderRow) {
+                  return (
                     <Fragment key={item.id}>
-                      {renderRow(item, {
-                        selected: selectedId === item.id,
-                        onPress: () => onSelect(item),
-                      })}
+                      {renderRow(item, { selected, onPress: () => onSelect(item) })}
                     </Fragment>
-                  ) : (
-                    <ListRow
-                      key={item.id}
-                      title={item.label}
-                      meta={item.meta}
-                      testID={`catalog-picker-row-${item.label}`}
-                      selected={selectedId === item.id}
-                      onPress={() => onSelect(item)}
-                    />
-                  ),
-                )
-              )}
-            </ScrollView>
-          )}
-        </View>
-      </View>
+                  );
+                }
+                return (
+                  <ChoiceRow
+                    key={item.id}
+                    title={item.label}
+                    helper={item.meta ?? (item.kind === "national_team" ? "Landshold" : null)}
+                    leading={crests ? <Crest name={item.label} size="md" /> : null}
+                    testID={`catalog-picker-row-${item.label}`}
+                    selected={selected}
+                    onPress={() => onSelect(item)}
+                  />
+                );
+              })
+            )}
+          </ScrollView>
+        )}
+      </Screen>
     </Modal>
   );
 }
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
-  header: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: space.gapSm,
-    paddingHorizontal: space.insetMd,
-    paddingBottom: space.insetMd,
-  },
-  title: {
-    flex: 1,
-  },
-  body: {
-    flex: 1,
-    paddingHorizontal: space.insetLg,
-    gap: space.gapMd,
-  },
-  loader: {
-    marginTop: space.insetMd,
-  },
-});

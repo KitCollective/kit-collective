@@ -5,7 +5,6 @@ import type {
   IdentitySession,
   Offer,
 } from "@kit/api-contract";
-import { OFFER_PRODUCT_IDS } from "@kit/domain";
 import {
   createContext,
   type ReactNode,
@@ -16,6 +15,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { Platform } from "react-native";
 import { fetchBillingOffer, startNestTrial } from "@/api/billing";
 import {
   fetchCookieConsent,
@@ -24,16 +24,24 @@ import {
   loginSocial,
   verifySignInCode,
 } from "@/api/identity";
+import { sessionFromLaunchArguments } from "@/auth/e2e-session";
 import { requestNativeIdToken } from "@/auth/native-id-token";
+import { restoreSession } from "@/auth/restore-session";
 import { clearSession, loadSession, saveSession } from "@/auth/session";
-import { PaywallSheet } from "@/components/paywall-sheet";
 import { loadAnalysisIfConsented } from "@/consent/analysis-loader";
+import { createPaywallRunner, type PaywallActivity } from "@/premium/paywall-activity";
 import {
   loadPaywallOfferState,
   type PaywallOfferState,
   purchasePaywallProduct,
   restorePaywallPurchases,
 } from "@/premium/paywall-offer";
+import { PaywallSheet } from "@/premium/paywall-sheet";
+import {
+  buildPaywallSheetView,
+  isStorePriceLoading,
+  type PaywallPlanId,
+} from "@/premium/paywall-view-model";
 import {
   type PlusAccessState,
   resolvePaywallBody,
@@ -49,6 +57,9 @@ type AuthContextValue = {
   accessToken: string | null;
   entitlement: Entitlement | null;
   isLoading: boolean;
+  /** A session is stored, but the API could not confirm it at launch. */
+  restoreFailed: boolean;
+  retryRestore: () => void;
   signInSocial: (provider: IdentityLinkedProvider) => Promise<void>;
   /** Signs in (or registers) with the six-digit code mailed to the address. */
   signInWithCode: (email: string, code: string) => Promise<void>;
@@ -64,6 +75,8 @@ type AuthContextValue = {
     offer: TrialTerms | null;
     /** The monthly store price, `null` until the store answers. */
     monthPrice: string | null;
+    /** False once the store has answered, with or without a price. */
+    priceLoading: boolean;
     /** Loads Offer and the store prices, for a screen that shows them before any tap. */
     loadTerms: () => void;
     openPaywall: () => Promise<void>;
@@ -89,50 +102,53 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<IdentitySession | null>(null);
   const [user, setUser] = useState<IdentityMe | null>(null);
   const [paywallOpen, setPaywallOpen] = useState(false);
-  const [paywallBusy, setPaywallBusy] = useState(false);
-  const [paywallOffer, setPaywallOffer] = useState<PaywallOfferState>({
-    iapAvailable: false,
-    webUnavailableMessage: null,
-    monthPrice: null,
-    yearPrice: null,
-  });
-  const [paywallError, setPaywallError] = useState<string | null>(null);
+  const [paywallActivity, setPaywallActivity] = useState<PaywallActivity>({ status: "idle" });
+  const [runPaywallAction] = useState(() => createPaywallRunner(setPaywallActivity));
+  const [selectedPlan, setSelectedPlan] = useState<PaywallPlanId>("year");
+  // Null until the store has answered.
+  const [paywallOffer, setPaywallOffer] = useState<PaywallOfferState | null>(null);
+  const [storeFailed, setStoreFailed] = useState(false);
   const [billingOffer, setBillingOffer] = useState<Offer | null>(null);
   const offerRequest = useRef<Promise<Offer | null> | null>(null);
   const [isLoading, setIsLoading] = useState(true);
-  const appearance = useAppearanceOptional();
+  const [restoreFailed, setRestoreFailed] = useState(false);
+  const [restoreAttempt, setRestoreAttempt] = useState(0);
+  // The setter is stable; the context object is not, and must not restore the session again.
+  const setAppearance = useAppearanceOptional()?.setAppearance;
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: restoreAttempt is the retry trigger, not a value read.
   useEffect(() => {
     let active = true;
 
     async function bootstrap() {
-      const stored = await loadSession();
-      if (!stored) {
-        if (active) {
-          setIsLoading(false);
-        }
+      const restored = await restoreSession({
+        // A Device flow can ask for a session at launch (e2e-session.ts); null in every other build.
+        readSession: async () => (await loadSession()) ?? (await sessionFromLaunchArguments()),
+        fetchUser: fetchCurrentUser,
+        deleteSession: clearSession,
+      });
+      if (!active) {
+        return;
+      }
+      if (restored.status !== "signed-in") {
+        setRestoreFailed(restored.status === "unreachable");
+        setIsLoading(false);
         return;
       }
 
+      const { session: stored, user: profile } = restored;
+      setSession(stored);
+      setUser(profile);
       try {
-        const profile = await hydrateUser(stored);
-        if (active) {
-          setSession(stored);
-          setUser(profile);
-        }
         await hydrateConsent(stored.accessToken);
-        if (appearance) {
+        if (setAppearance) {
           const prefs = await fetchPrefs(stored.accessToken);
           if (active) {
-            appearance.setAppearance(prefs.appearance);
+            setAppearance(prefs.appearance);
           }
         }
       } catch {
-        await clearSession();
-        if (active) {
-          setSession(null);
-          setUser(null);
-        }
+        // The Collector is signed in; without prefs the app keeps the system appearance.
       } finally {
         if (active) {
           setIsLoading(false);
@@ -145,21 +161,29 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => {
       active = false;
     };
-  }, [appearance]);
+  }, [setAppearance, restoreAttempt]);
+
+  const retryRestore = useCallback(() => {
+    setRestoreFailed(false);
+    setIsLoading(true);
+    setRestoreAttempt((attempt) => attempt + 1);
+  }, []);
 
   const applySession = useCallback(
     async (next: IdentitySession) => {
       const profile = await hydrateUser(next);
       await saveSession(next);
+      // A fresh sign-in replaces a session the launch could not confirm.
+      setRestoreFailed(false);
       setSession(next);
       setUser(profile);
       await hydrateConsent(next.accessToken);
-      if (appearance) {
+      if (setAppearance) {
         const prefs = await fetchPrefs(next.accessToken);
-        appearance.setAppearance(prefs.appearance);
+        setAppearance(prefs.appearance);
       }
     },
-    [appearance],
+    [setAppearance],
   );
 
   const signInSocial = useCallback(
@@ -199,7 +223,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const closePaywall = useCallback(() => {
     setPaywallOpen(false);
-    setPaywallError(null);
+    // A purchase still in progress stays so, and keeps a second one out.
+    setPaywallActivity((activity) => (activity.status === "busy" ? activity : { status: "idle" }));
   }, []);
 
   // A new session starts without the last Collector's Offer.
@@ -227,15 +252,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [accessToken]);
 
   const loadStorePrices = useCallback(async () => {
+    setStoreFailed(false);
     try {
       setPaywallOffer(await loadPaywallOfferState());
     } catch {
-      setPaywallOffer({
-        iapAvailable: false,
-        webUnavailableMessage: null,
-        monthPrice: null,
-        yearPrice: null,
-      });
+      setPaywallOffer(null);
+      setStoreFailed(true);
     }
   }, []);
 
@@ -247,13 +269,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   /** Offer decides the body (trial or buy), so it is read before the Sheet shows. Prices follow. */
   const openPaywall = useCallback(async () => {
     await loadBillingOffer();
+    setSelectedPlan("year");
     setPaywallOpen(true);
     await loadStorePrices();
   }, [loadBillingOffer, loadStorePrices]);
 
+  /** Whether Plus is on now; the sheet closes when it is. */
   const refreshEntitlementAfterPurchase = useCallback(async () => {
     if (!session) {
-      return;
+      return false;
     }
 
     const profile = await fetchCurrentUser(session.accessToken);
@@ -261,70 +285,52 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (profile.entitlement.live) {
       setPaywallOpen(false);
     }
+    return profile.entitlement.live;
   }, [session]);
 
-  const handleBuyMonth = useCallback(async () => {
-    if (!session) {
-      return;
-    }
+  const handleBuy = useCallback(
+    async (productId: string) => {
+      if (!session) {
+        return;
+      }
 
-    setPaywallBusy(true);
-    try {
-      await purchasePaywallProduct(session.accessToken, OFFER_PRODUCT_IDS.month);
-      await refreshEntitlementAfterPurchase();
-    } finally {
-      setPaywallBusy(false);
-    }
-  }, [session, refreshEntitlementAfterPurchase]);
-
-  const handleBuyYear = useCallback(async () => {
-    if (!session) {
-      return;
-    }
-
-    setPaywallBusy(true);
-    try {
-      await purchasePaywallProduct(session.accessToken, OFFER_PRODUCT_IDS.year);
-      await refreshEntitlementAfterPurchase();
-    } finally {
-      setPaywallBusy(false);
-    }
-  }, [session, refreshEntitlementAfterPurchase]);
+      await runPaywallAction("purchase", async () => {
+        await purchasePaywallProduct(session.accessToken, productId);
+        return refreshEntitlementAfterPurchase();
+      });
+    },
+    [session, runPaywallAction, refreshEntitlementAfterPurchase],
+  );
 
   const handleRestorePurchases = useCallback(async () => {
     if (!session) {
       return;
     }
 
-    setPaywallBusy(true);
-    try {
+    await runPaywallAction("restore", async () => {
       await restorePaywallPurchases(session.accessToken);
-      await refreshEntitlementAfterPurchase();
-    } finally {
-      setPaywallBusy(false);
-    }
-  }, [session, refreshEntitlementAfterPurchase]);
+      return refreshEntitlementAfterPurchase();
+    });
+  }, [session, runPaywallAction, refreshEntitlementAfterPurchase]);
 
   const handleStartTrial = useCallback(async () => {
     if (!session) {
       return;
     }
 
-    setPaywallBusy(true);
-    setPaywallError(null);
-    const result = await startTrialFromPaywall({
-      startTrial: () => startNestTrial(session.accessToken),
-      refreshProfile: () => fetchCurrentUser(session.accessToken),
-    });
-    setPaywallBusy(false);
-
-    if (result.status === "started") {
+    await runPaywallAction("trial", async () => {
+      const result = await startTrialFromPaywall({
+        startTrial: () => startNestTrial(session.accessToken),
+        refreshProfile: () => fetchCurrentUser(session.accessToken),
+      });
+      if (result.status !== "started") {
+        return false;
+      }
       setUser(result.profile);
       setPaywallOpen(false);
-      return;
-    }
-    setPaywallError(result.message);
-  }, [session]);
+      return true;
+    });
+  }, [session, runPaywallAction]);
 
   const accessState: PlusAccessState = user
     ? resolvePlusAccessState(user.entitlement, billingOffer)
@@ -345,6 +351,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       accessToken: session?.accessToken ?? null,
       entitlement: user?.entitlement ?? null,
       isLoading,
+      restoreFailed,
+      retryRestore,
       signInSocial,
       signInWithCode,
       signOut,
@@ -355,7 +363,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       plus: {
         accessState,
         offer: billingOffer,
-        monthPrice: paywallOffer.monthPrice,
+        monthPrice: paywallOffer?.monthPrice ?? null,
+        priceLoading: isStorePriceLoading(paywallOffer, storeFailed),
         loadTerms,
         openPaywall,
       },
@@ -364,6 +373,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       user,
       session,
       isLoading,
+      restoreFailed,
+      retryRestore,
       signInSocial,
       signInWithCode,
       signOut,
@@ -373,7 +384,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       closePaywall,
       accessState,
       billingOffer,
-      paywallOffer.monthPrice,
+      paywallOffer,
+      storeFailed,
       loadTerms,
     ],
   );
@@ -383,26 +395,33 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       {children}
       <PaywallSheet
         visible={paywallOpen}
+        view={buildPaywallSheetView({
+          body: resolvePaywallBody(accessState, billingOffer, paywallOffer?.monthPrice ?? null),
+          offer: paywallOffer,
+          storeFailed,
+          selected: selectedPlan,
+          activity: paywallActivity,
+          platform: Platform.OS,
+        })}
         onDismiss={closePaywall}
-        iapAvailable={paywallOffer.iapAvailable}
-        webUnavailableMessage={paywallOffer.webUnavailableMessage}
-        monthPrice={paywallOffer.monthPrice}
-        yearPrice={paywallOffer.yearPrice}
-        body={resolvePaywallBody(accessState, billingOffer, paywallOffer.monthPrice)}
-        error={paywallError}
+        onSelectPlan={(plan) => {
+          setSelectedPlan(plan);
+          // A failure belongs to the plan it happened to.
+          setPaywallActivity({ status: "idle" });
+        }}
         onStartTrial={() => {
           void handleStartTrial();
         }}
-        onBuyMonth={() => {
-          void handleBuyMonth();
+        onBuy={(productId) => {
+          void handleBuy(productId);
         }}
-        onBuyYear={() => {
-          void handleBuyYear();
+        onReloadStore={() => {
+          setPaywallOffer(null);
+          void loadStorePrices();
         }}
         onRestore={() => {
           void handleRestorePurchases();
         }}
-        busy={paywallBusy}
       />
     </AuthContext.Provider>
   );

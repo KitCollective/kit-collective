@@ -34,7 +34,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export type IdempotentResult = { statusCode: number; body: unknown; replayed: boolean };
 
 function asRecord(value: unknown): Record<string, unknown> {
-  // SAFETY: typeof "object", ikke null og ikke et array er tjekket; felterne valideres enkeltvis.
+  // SAFETY: typeof "object", non-null and non-array are checked; the fields are validated one by one.
   return value && typeof value === "object" && !Array.isArray(value)
     ? (value as Record<string, unknown>)
     : {};
@@ -78,8 +78,8 @@ export class IngestService {
   constructor(@Inject(INGEST_POOL) private readonly pool: ConnectionSource) {}
 
   /**
-   * Idempotency-Key: samme nøgle + rute + krop giver det gemte svar igen; samme nøgle med en anden
-   * krop afvises (422). Første svar gemmes, efter handlingen er lykkedes.
+   * Idempotency-Key: the same key + route + body returns the stored response again; the same key with
+   * another body is rejected (422). The first response is stored after the action has succeeded.
    */
   async idempotent(
     key: string | undefined,

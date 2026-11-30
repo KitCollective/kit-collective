@@ -1,12 +1,16 @@
 import {
   WISHLIST_MATCH_CAP,
+  WISHLIST_PREVIEW_CAP,
   type WishlistEntries,
   type WishlistEntry,
   type WishlistEntryWrite,
+  type WishlistMatchPreview,
   type WishlistUnseenCount,
   wishlistEntriesSchema,
   wishlistEntrySchema,
   wishlistEntryWriteSchema,
+  wishlistMatchPreviewQuerySchema,
+  wishlistMatchPreviewSchema,
   wishlistUnseenCountSchema,
 } from "@kit/api-contract";
 import type { Db } from "@kit/db";
@@ -107,6 +111,21 @@ export class WishlistService {
     return wishlistUnseenCountSchema.parse({
       unseenCount: await this.matchService.countUnseenForOwner(userId),
     });
+  }
+
+  async previewMatches(userId: string, rawBody: unknown): Promise<WishlistMatchPreview> {
+    const query = wishlistMatchPreviewQuerySchema.safeParse(rawBody);
+    if (!query.success) {
+      throw new BadRequestException(query.error.flatten());
+    }
+
+    return wishlistMatchPreviewSchema.parse(
+      await this.matchService.previewMatches(
+        userId,
+        this.writeToValues(query.data),
+        WISHLIST_PREVIEW_CAP,
+      ),
+    );
   }
 
   async createEntry(userId: string, rawBody: unknown, locale: LabelLocale): Promise<WishlistEntry> {

@@ -13,21 +13,6 @@ const PROFILE_SCREEN_EXPORTS = [
     danish: "CookieIndstillingerScreen",
   },
   {
-    file: "email-notifikationer.tsx",
-    english: "EmailNotificationsScreen",
-    danish: "EmailNotifikationerScreen",
-  },
-  {
-    file: "push-notifikationer.tsx",
-    english: "PushNotificationsScreen",
-    danish: "PushNotifikationerScreen",
-  },
-  {
-    file: "moerk-tilstand.tsx",
-    english: "DarkModeScreen",
-    danish: "MoerkTilstandScreen",
-  },
-  {
     file: "favoritter.tsx",
     english: "FavoritesScreen",
     danish: "FavoritterScreen",
@@ -53,11 +38,10 @@ describe("profile screen identifiers (KIT-131)", () => {
     expect(source).toMatch(/ShortcutsSheetMode/);
   });
 
-  it("imports ShortcutsSheet in collection home", () => {
+  it("no longer mounts the shortcut sheet in collection home", () => {
     const source = readFileSync(collectionIndexPath, "utf8");
 
-    expect(source).toMatch(/import \{ ShortcutsSheet \} from "@\/components\/genveje-sheet"/);
-    expect(source).toMatch(/<ShortcutsSheet/);
+    expect(source).not.toContain("ShortcutsSheet");
     expect(source).not.toMatch(/\bGenvejeSheet\b/);
   });
 });

@@ -1,15 +1,15 @@
 import type { Queryable } from "./db.js";
 
 /**
- * Postgres-køen. De to logiske køer er item-statusser i ingest_job_item:
- *   ingest.fetch = status 'pending'  (jobs i mode fetch)
- *   ingest.parse = status 'fetched'  (alle modes; reparse/revalidate starter her)
- * Items låses med FOR UPDATE SKIP LOCKED, så flere workers kan køre side om side.
+ * The Postgres queue. The two logical queues are item statuses in ingest_job_item:
+ *   ingest.fetch = status 'pending'  (jobs in mode fetch)
+ *   ingest.parse = status 'fetched'  (all modes; reparse/revalidate start here)
+ * Items are locked with FOR UPDATE SKIP LOCKED, so several workers can run side by side.
  */
 export const FETCH_QUEUE = "ingest.fetch";
 export const PARSE_QUEUE = "ingest.parse";
 export const FETCH_BATCH_SIZE = 25;
-/** Items låst længere end dette regnes for forladte (worker døde) og frigives. */
+/** Items locked longer than this count as abandoned (the worker died) and are released. */
 export const STALE_LOCK_MINUTES = 15;
 
 export type ClaimedFetchItem = {
@@ -26,7 +26,7 @@ export type FetchClaim = {
   items: ClaimedFetchItem[];
 };
 
-/** Finder det ældste aktive fetch-job med ventende items og låser op til `size` af dem. */
+/** Finds the oldest active fetch job with pending items and locks up to `size` of them. */
 export async function claimFetchBatch(
   db: Queryable,
   workerId: string,
@@ -144,7 +144,7 @@ export async function claimParseBatch(
   }));
 }
 
-/** Frigiver items, som en død worker efterlod låst. */
+/** Releases items that a dead worker left locked. */
 export async function releaseStaleLocks(db: Queryable): Promise<number> {
   const result = await db.query(
     `UPDATE ingest_job_item SET

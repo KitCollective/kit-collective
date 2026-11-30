@@ -17,7 +17,7 @@ const IMG = "https://www.footballkitarchive.com/cdn/2025/01/12/ICT1011AwayFull.j
 const IMG2 = "https://cdn.footballkitarchive.com/2025/01/12/extra.png";
 const UA = "KitCollectiveBot/1.0 (+mailto:test@example.test)";
 
-/** Minimal PNG: signatur + IHDR for 120x80. */
+/** Minimal PNG: signature + IHDR for the given size. */
 function png(width: number, height: number): Uint8Array {
   const bytes = new Uint8Array(33);
   bytes.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a], 0);
@@ -174,7 +174,7 @@ describe("ingest.image worker (local test database, mocked HTTP and R2)", () => 
        VALUES ($1, '2010/11', '2010-07-01', '2011-06-30', 'split_year') RETURNING id`,
       [league.rows[0]?.id],
     );
-    // To kits med hver sin FKA-side og billed-URL.
+    // Two kits, each with its own FKA page and image URL.
     for (const [n, fkaId] of [
       [1, "343176"],
       [2, "343177"],
@@ -250,7 +250,7 @@ describe("ingest.image worker (local test database, mocked HTTP and R2)", () => 
       stage: "image",
     });
     expect(issue.rows[0].details).toMatchObject({ kind: "blocked", httpStatus: 403 });
-    // Kittet findes stadig.
+    // The kit still exists.
     expect((await pool.query("SELECT 1 FROM kit WHERE id = $1", [kitIds[1]])).rowCount).toBe(1);
   });
 
@@ -261,7 +261,7 @@ describe("ingest.image worker (local test database, mocked HTTP and R2)", () => 
       userAgent: UA,
       fetch: async () => response(200, jpeg(), "image/jpeg"),
     });
-    // Backoff: forsøget er lige talt; flyt tidsstemplet, som tiden ville gøre.
+    // Backoff: the attempt was just counted; move the timestamp as time would.
     await pool.query(
       "UPDATE kit_image SET last_attempt_at = now() - interval '1 hour' WHERE object_key IS NULL",
     );

@@ -534,7 +534,7 @@ describe("Vision Matcher jersey cap", () => {
         seasonId: SEASON_ID,
         type: "home",
         size: "m",
-        condition: "used",
+        condition: 7,
         photos: [{ role: "front", source: "gallery", contentBase64: JPEG_BASE64 }],
       },
     });
@@ -561,7 +561,7 @@ describe("Vision Matcher jersey cap", () => {
         seasonId: SEASON_ID,
         type: "home",
         size: "m",
-        condition: "used",
+        condition: 7,
         photos: [{ role: "front", source: "gallery", contentBase64: JPEG_BASE64 }],
       },
     });

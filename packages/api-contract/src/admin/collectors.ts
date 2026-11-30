@@ -1,6 +1,7 @@
-import { JERSEY_CONDITIONS, JERSEY_SIZES, KIT_TYPES, PHOTO_ROLES } from "@kit/domain";
+import { JERSEY_SIZES, KIT_TYPES, USER_JERSEY_PHOTO_ROLES } from "@kit/domain";
 import { z } from "zod";
 import { entitlementSchema } from "../billing/entitlement.js";
+import { jerseyConditionSchema } from "../collection/condition.js";
 import { identityRoleSchema } from "../identity/session.js";
 
 export const adminCollectorQuerySchema = z
@@ -117,7 +118,7 @@ export const adminTakeDownRequestSchema = z
 export const adminCollectorJerseyPhotoSchema = z
   .object({
     id: z.string().uuid(),
-    role: z.enum(PHOTO_ROLES),
+    role: z.enum(USER_JERSEY_PHOTO_ROLES),
     photoPath: z.string().min(1),
   })
   .strict();
@@ -131,7 +132,7 @@ export const adminCollectorJerseyDrillSchema = z
     seasonLabel: z.string().min(1),
     type: z.enum(KIT_TYPES),
     size: z.enum(JERSEY_SIZES),
-    condition: z.enum(JERSEY_CONDITIONS),
+    condition: jerseyConditionSchema,
     photos: z.array(adminCollectorJerseyPhotoSchema),
   })
   .strict();

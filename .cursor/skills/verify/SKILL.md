@@ -23,6 +23,8 @@ Every issue's worktree has its own Postgres, started when the worktree was made 
 - Load it before API or database tests: `set -a; . .factory/db.env; set +a`. That sets `API_TEST_DATABASE_URL` and `DATABASE_URL` to `kit_api_test`, an empty database the API tests migrate and reset themselves.
 - `MIRROR_DATABASE_URL` is `kit_mirror`, a fresh copy of development's data. Use it to prove a migration and to look at realistic data. Never point tests at it: they reset their database.
 - A migration: `bash scripts/factory-db.sh migrate` applies the branch's migrations to `kit_mirror`, and `bash scripts/factory-db.sh report` lists the schema and row changes. A migration that fails on an object that already exists means development has drifted from the migrations: report it, do not work around it.
+- `migrate` also reports success when it skips a migration, which happens when development's log holds a newer row. Check in `kit_mirror` that the change really landed; if it did not, that is drift too.
+- Never migrate development, push a schema to it (`drizzle-kit push`) or run DDL on it (ADR-0071).
 - No `db.env` in the worktree's `.factory` folder: run `bash scripts/factory-db.sh up` yourself. Without a mirror connection it still makes `kit_api_test`.
 
 ## Per area

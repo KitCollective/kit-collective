@@ -1,0 +1,105 @@
+import { useState } from "react";
+import { TextInput, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { JerseyReferenceRow } from "@/inbox/jersey-reference-row";
+import { messageComposerStyle } from "@/inbox/message-composer-style";
+import type { JerseyReference } from "@/inbox/thread-view-model";
+import { useKitTheme } from "@/kit-theme";
+import { useKitFontsEnabled } from "@/theme/brand-fonts";
+import { Icon, IconButton, Pressable, Text } from "@/ui";
+
+type MessageComposerProps = {
+  value: string;
+  onChangeText: (text: string) => void;
+  replyTo?: string;
+  onDismissReply?: () => void;
+  /** The jersey the thread was opened from; shown above the field until dismissed. */
+  reference?: JerseyReference | null;
+  /** The reference thumb, already resolved to a full URL. */
+  referenceThumbUri?: string | null;
+  referenceImageHeaders?: Record<string, string>;
+  onDismissReference?: () => void;
+  onAttach: () => void;
+  onSend: () => void;
+  disabledSend: boolean;
+  pendingImage?: boolean;
+};
+
+export function MessageComposer({
+  value,
+  onChangeText,
+  replyTo,
+  onDismissReply,
+  reference = null,
+  referenceThumbUri = null,
+  referenceImageHeaders,
+  onDismissReference,
+  onAttach,
+  onSend,
+  disabledSend,
+  pendingImage = false,
+}: MessageComposerProps) {
+  const theme = useKitTheme();
+  const fontsEnabled = useKitFontsEnabled();
+  const insets = useSafeAreaInsets();
+  const [focused, setFocused] = useState(false);
+  const style = messageComposerStyle(theme, { focused, canSend: !disabledSend });
+
+  return (
+    <View style={[style.container, { paddingBottom: Math.max(insets.bottom, style.minBottom) }]}>
+      {reference ? (
+        <JerseyReferenceRow
+          testID="composer-jersey-reference"
+          caption={reference.caption}
+          label={reference.label}
+          thumbUri={referenceThumbUri}
+          imageHeaders={referenceImageHeaders}
+          dismissName={reference.dismissName}
+          onDismiss={onDismissReference}
+          accessibilityLabel={reference.accessibilityLabel}
+        />
+      ) : null}
+      {replyTo ? (
+        <View style={style.replyRow}>
+          <View style={style.replyText}>
+            <Text variant="caption" color="contentSecondary" numberOfLines={1}>
+              {replyTo}
+            </Text>
+          </View>
+          <IconButton icon="close" label="Luk svar" onPress={() => onDismissReply?.()} />
+        </View>
+      ) : null}
+      <View style={style.row}>
+        <IconButton icon="image-outline" label="Tilføj billede" onPress={onAttach} />
+        <TextInput
+          testID="composer-input"
+          accessibilityLabel="Besked"
+          placeholder="Skriv en besked"
+          placeholderTextColor={style.placeholderColor}
+          value={value}
+          onChangeText={onChangeText}
+          onFocus={() => setFocused(true)}
+          onBlur={() => setFocused(false)}
+          multiline
+          style={[style.input, !fontsEnabled && { fontFamily: undefined }]}
+        />
+        <Pressable
+          testID="composer-send"
+          accessibilityLabel="Send"
+          accessibilityState={{ disabled: disabledSend }}
+          disabled={disabledSend}
+          onPress={onSend}
+        >
+          <View style={style.send}>
+            <Icon name="arrow-up" color={style.sendIconColor} />
+          </View>
+        </Pressable>
+      </View>
+      {pendingImage ? (
+        <Text variant="caption" color="contentSecondary">
+          Billede klar til afsendelse
+        </Text>
+      ) : null}
+    </View>
+  );
+}

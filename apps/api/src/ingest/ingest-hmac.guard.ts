@@ -19,7 +19,7 @@ function headerValue(value: string | string[] | undefined): string | undefined {
   return Array.isArray(value) ? value[0] : value;
 }
 
-/** Den byte-præcise krop, klienten signerede. main.ts slår rawBody til; ellers bruges JSON-formen. */
+/** The byte-exact body the client signed. main.ts turns rawBody on; otherwise the JSON form is used. */
 export function signedBody(request: RawRequest): string {
   if (request.rawBody !== undefined) {
     return typeof request.rawBody === "string" ? request.rawBody : request.rawBody.toString("utf8");
@@ -31,9 +31,9 @@ export function signedBody(request: RawRequest): string {
 }
 
 /**
- * Maskine-til-maskine-adgang til /v1/ingest: HMAC-SHA256 over
- * "<timestamp>.<METHOD>.<sti med query>.<krop>" i X-KC-Signature ("v1=<hex>") og X-KC-Timestamp
- * (unix-sekunder, ±300 s). Hemmeligheden kommer fra INGEST_HMAC_SECRET; uden den er API'et lukket.
+ * Machine-to-machine access to /v1/ingest: HMAC-SHA256 over
+ * "<timestamp>.<METHOD>.<path with query>.<body>" in X-KC-Signature ("v1=<hex>") and X-KC-Timestamp
+ * (unix seconds, ±300 s). The secret comes from INGEST_HMAC_SECRET; without it the API is closed.
  */
 @Injectable()
 export class IngestHmacGuard implements CanActivate {

@@ -65,6 +65,19 @@ export type HonourSubjectType = (typeof HONOUR_SUBJECT_TYPES)[number];
 export const CATALOG_MARK_ENTITY_TYPES = ["club", "league", "honour", "national_team"] as const;
 export type CatalogMarkEntityType = (typeof CATALOG_MARK_ENTITY_TYPES)[number];
 
+/** Marks Collectors may see (ADR-0068, ADR-0069). Honour trophies stay admin-only. */
+export const COLLECTOR_MARK_ENTITY_TYPES = ["club", "national_team", "league"] as const;
+export type CollectorMarkEntityType = (typeof COLLECTOR_MARK_ENTITY_TYPES)[number];
+
+export function isCollectorMarkEntityType(value: string): value is CollectorMarkEntityType {
+  return COLLECTOR_MARK_ENTITY_TYPES.some((type) => type === value);
+}
+
+/** Visibility a newly stored catalog mark starts with. */
+export function catalogMarkVisibility(entityType: CatalogMarkEntityType): KitPhotoVisibility {
+  return isCollectorMarkEntityType(entityType) ? "public" : "admin_only";
+}
+
 export {
   compareSquadOrder,
   SQUAD_POSITION_GROUPS,
@@ -79,20 +92,31 @@ export type UserRole = (typeof USER_ROLES)[number];
 export const JERSEY_SIZES = ["xs", "s", "m", "l", "xl", "xxl"] as const;
 export type JerseySize = (typeof JERSEY_SIZES)[number];
 
-/** Closed set for UserJersey.condition — stored value, not free text. */
-export const JERSEY_CONDITIONS = ["new", "used", "worn"] as const;
+/** UserJersey.condition is a whole number: 1 is worn out, 10 is as new. */
+export const JERSEY_CONDITIONS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] as const;
 export type JerseyCondition = (typeof JERSEY_CONDITIONS)[number];
+export const JERSEY_CONDITION_MIN = 1;
+export const JERSEY_CONDITION_MAX = 10;
+
+export function isJerseyCondition(value: unknown): value is JerseyCondition {
+  return JERSEY_CONDITIONS.some((condition) => condition === value);
+}
 
 export {
+  DETAIL_PHOTO_ROLES,
+  type DetailPhotoRole,
   isUniversalPhotoRole,
   type JerseyPhotoInput,
   type JerseyPhotoValidationError,
+  MAX_USER_JERSEY_NOTES_LENGTH,
   MAX_USER_JERSEY_PHOTOS,
   PHOTO_ROLE_LABELS_DA,
   PHOTO_ROLES,
   type PhotoRole,
   UNIVERSAL_PHOTO_ROLES,
   type UniversalPhotoRole,
+  USER_JERSEY_PHOTO_ROLES,
+  type UserJerseyPhotoRole,
   validateJerseyPhotos,
 } from "./photo-roles.js";
 
@@ -189,13 +213,6 @@ export const JERSEY_SIZE_LABELS_DA: Record<JerseySize, string> = {
   l: "L",
   xl: "XL",
   xxl: "XXL",
-};
-
-/** Danish chip labels for jersey condition (UI only). */
-export const JERSEY_CONDITION_LABELS_DA: Record<JerseyCondition, string> = {
-  new: "Ny",
-  used: "Brugt",
-  worn: "Slidt",
 };
 
 export {

@@ -1,6 +1,6 @@
 # Runbook: ingest-worker (FKA master-data ingest)
 
-Decision record: [ADR-0068](../adr/0068-fka-master-data-ingest-runs-on-a-postgres-queue.md).
+Decision record: [ADR-0072](../adr/0072-fka-master-data-ingest-runs-on-a-postgres-queue.md).
 
 ## What runs where
 

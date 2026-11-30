@@ -1,5 +1,5 @@
 # ingest-worker (Coolify application). Build context: monorepo root.
-# Én langtlevende proces: fetch-kø (Firecrawl, proxy basic), parse-kø, job-afslutning og webhooks.
+# One long-lived process: fetch queue (Firecrawl, proxy basic), parse queue, job finalization and webhooks.
 
 FROM node:22-bookworm-slim AS base
 WORKDIR /app

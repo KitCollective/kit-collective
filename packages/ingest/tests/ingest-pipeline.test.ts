@@ -28,7 +28,7 @@ const markdown = readFileSync(
   "utf8",
 );
 
-/** Testhjælper: værdien skal findes. */
+/** Test helper: the value must exist. */
 function must<T>(value: T | null | undefined, what = "value"): T {
   if (value === null || value === undefined) {
     throw new Error(`Expected ${what}`);
@@ -198,7 +198,7 @@ describe("ingest pipeline (local test database, mocked Firecrawl)", () => {
     expect(codes).toContain("not_a_kit_page");
 
     const view = await getIngestJob(pool, must(job.id));
-    // Firecrawl tæller hver returneret side (også 404/429); den manglende URL koster intet.
+    // Firecrawl counts every returned page (404/429 too); the missing URL costs nothing.
     expect(view?.creditsUsed).toBe(4);
   });
 
@@ -221,7 +221,7 @@ describe("ingest pipeline (local test database, mocked Firecrawl)", () => {
       callbackUrl: WEBHOOK_URL,
     });
     const scraper = new FakeScraper((urls) => urls.map((url) => doc(url, 403)));
-    // Tidligere job har stadig ventende retries; kør til det blokerede job er behandlet.
+    // The earlier job still has pending retries; run until the blocked job has been processed.
     let outcome = await processFetchBatch({ db: pool, scraper, rawStore, workerId: "test" });
     for (let i = 0; i < 3 && outcome.jobId !== job.id; i += 1) {
       await pool.query("UPDATE ingest_job_item SET next_attempt_at = NULL");

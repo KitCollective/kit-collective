@@ -3,7 +3,7 @@ import type { KitIdentity } from "./kit-identity.js";
 import { slugify } from "./kit-identity.js";
 import type { KitResolver } from "./kit-validator.js";
 
-/** KitResolver mod Postgres. Holder små opslagstabeller i hukommelsen pr. instans. */
+/** KitResolver against Postgres. Keeps small lookup tables in memory per instance. */
 export class PgKitResolver implements KitResolver {
   private manufacturerSlugs: Map<string, string | null> | null = null;
   private readonly seasonCache = new Map<string, string | null>();
@@ -91,7 +91,7 @@ export class PgKitResolver implements KitResolver {
       for (const row of labels.rows) {
         const slug = slugify(row.text);
         const existing = map.get(slug);
-        // To producenter med samme navn: tvetydigt, så ingen automatisk mapping.
+        // Two manufacturers with the same name: ambiguous, so no automatic mapping.
         map.set(slug, existing !== undefined && existing !== row.entity_id ? null : row.entity_id);
       }
       this.manufacturerSlugs = map;

@@ -15,7 +15,7 @@ export type PromoteResult = {
   kitId: string;
   created: boolean;
   organizationSeasonId: string;
-  /** Konflikter med værdier fra andre kilder (ikke overskrevet). */
+  /** Conflicts with values from other sources (not overwritten). */
   conflicts: ValidationFinding[];
 };
 
@@ -70,7 +70,7 @@ function candidateValues(input: PromoteInput): Record<MergedField, string | null
   };
 }
 
-/** Finder (eller opretter) den gamle season-række, kit.season_id stadig kræver. */
+/** Finds (or creates) the legacy season row that kit.season_id still requires. */
 async function legacySeasonId(
   db: Queryable,
   organizationId: string,
@@ -107,12 +107,12 @@ async function legacySeasonId(
 }
 
 /**
- * KitPromoter — skriver én valideret side ind i masterdata. Skal kaldes inde i en transaktion
- * (ParseWorker åbner én pr. side), så enten lander alt — organisationssæson, kit, billeder,
- * konkurrencer, sponsor, kit_source og URL-mapping — eller intet.
+ * KitPromoter — writes one validated page into master data. Must be called inside a transaction
+ * (ParseWorker opens one per page), so that either everything lands — organization season, kit,
+ * images, competitions, sponsor, kit_source and URL mapping — or nothing does.
  *
- * Har kittet data fra en anden kilde end FKA, udfyldes kun tomme felter; afvigende værdier
- * overskrives ikke men returneres som konflikter.
+ * If the kit has data from a source other than FKA, only empty fields are filled in; differing values
+ * are not overwritten but returned as conflicts.
  */
 export async function promoteKit(db: Queryable, input: PromoteInput): Promise<PromoteResult> {
   const { candidate, resolved } = input;
@@ -261,8 +261,8 @@ export async function promoteKit(db: Queryable, input: PromoteInput): Promise<Pr
     created = true;
   }
 
-  // Billeder: URL-rækker uden fil; ingest.image-trinnet henter dem til R2 og udfylder object_key.
-  // Rettigheder står på 'unresolved' / 'admin_only' til de er afklaret.
+  // Images: URL rows without a file; the ingest.image step fetches them into R2 and fills object_key.
+  // Rights stay 'unresolved' / 'admin_only' until they are settled.
   if (candidate.imageUrl) {
     await db.query(
       `INSERT INTO kit_image (kit_id, role, sort_order, source_image_url, source_url_id)
@@ -325,7 +325,7 @@ export async function promoteKit(db: Queryable, input: PromoteInput): Promise<Pr
     throw new Error(`FKA ${candidate.fkaKitId} is already linked to kit ${source.rows[0]?.kit_id}`);
   }
 
-  // Lær holdets FKA-ID, så senere sider uden CSV-match kan mappes.
+  // Learn the team's FKA id so that later pages without a CSV match can be mapped.
   if (candidate.fkaTeamId) {
     await db.query(
       `INSERT INTO external_ref (source, entity_kind, external_id, internal_id)

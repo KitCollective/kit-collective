@@ -3,14 +3,14 @@ import { assertIngestBucket, r2EndpointFromEnv } from "./r2-env.js";
 
 export { r2EndpointFromEnv } from "./r2-env.js";
 
-/** Lager til kitbilleder (binære). Nøglen indeholder sha256, så intet overskrives. */
+/** Storage for kit images (binary). The key contains the sha256, so nothing is overwritten. */
 export interface ImageStore {
-  /** Returnerer true, hvis objektet blev skrevet, false hvis det allerede fandtes. */
+  /** Returns true if the object was written, false if it already existed. */
   put(key: string, body: Uint8Array, contentType: string): Promise<boolean>;
   exists(key: string): Promise<boolean>;
 }
 
-/** R2-nøgle: kits/fka/{fka_kit_id}/{sha256}.{ext} */
+/** R2 key: kits/fka/{fka_kit_id}/{sha256}.{ext} */
 export function kitImageObjectKey(fkaKitId: string, sha256: string, ext: string): string {
   return `kits/fka/${fkaKitId}/${sha256}.${ext}`;
 }
@@ -32,8 +32,8 @@ export class MemoryImageStore implements ImageStore {
 }
 
 /**
- * Billeder lægges i laneens egen bucket: INGEST_IMAGE_BUCKET, ellers R2_BUCKET
- * (development = kc-development). Aldrig i en anden lanes bucket.
+ * Images go into the lane's own bucket: INGEST_IMAGE_BUCKET, else R2_BUCKET
+ * (development = kc-development). Never into another lane's bucket.
  */
 export class R2ImageStore implements ImageStore {
   private readonly client: S3Client;

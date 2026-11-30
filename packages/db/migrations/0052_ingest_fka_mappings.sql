@@ -1,186 +1,268 @@
--- Ret resterende leftover-data så kataloget er korrekt (development).
--- Additiv ift. mapping; landrettelser og kind-opdateringer er idempotente.
--- Beerschot AC (-2013) TM 566 = germinal-beerschot-antwerpen (1999-2011) + beerschot-ac
---   (2011-13, samme klub, kun én slug kan gemmes — største arkiv vælges).
--- Beerschot VA TM 41274 = k-beerschot-va (kfco-beerschot-wilrijk er samme klub 2013-19).
--- KSC Lokeren (-2020) TM 498 = ksc-lokeren-ov (arkiv slutter 2019-20). ksc-lokeren 2025+
---   og ksc-lokeren-temse er efterfølgeren og mappes ikke hertil.
--- Red Star TM 1154 = red-star-paris (øvrige red-star-* er samme klub i ældre FKA-navne).
--- US Palermo TM 458 = unione-sportiva-citta-di-palermo (største arkiv; palermo-fc er
---   senere FKA-slug for samme TM-entitet). ssd-athletic-club-palermo er en anden klub.
--- Varese 1910 TM 4361 = as-varese (1978-2018); citta-di-varese / varese-fc er efterfølgere.
--- Lorca FC TM 34559 = cf-lorca (ikke lorca-deportiva).
--- Celta Fortuna TM 8733 er reserve (farm) til Celta de Vigo TM 940.
--- Real Sociedad B sættes kind=farm, men har ingen FKA-slug i sitemap.
+-- Manual FKA mapping approved for development (competitions, manufacturers and unmapped teams).
+-- Additive and idempotent. No rows are deleted. Reuses the existing Superligaen, 1. Division
+-- and Premier League. Super cups are created as kind=cup (the enum has no super cup).
 --
--- Down (uddrag): gendan country_id og fka_team_slug manuelt fra backup 0052.
+-- Down (excerpt):
+--   DELETE FROM "external_ref" WHERE source = 'fka' AND entity_kind = 'competition'
+--     AND external_id IN ('l83','l605','l224','l871','l76','l85','l110','l2517','l92337','l7166','l274','l116048','l78','l46492','l60','l106','l33831','l297','l82473','l116351','l14560','l116389');
+--   DELETE FROM "external_ref" WHERE source = 'fka' AND entity_kind = 'manufacturer'
+--     AND external_id IN ('b692','b721','b281','b173','b2654');
+--   DELETE FROM "external_ref" WHERE source = 'fka' AND entity_kind = 'organization'
+--     AND external_id IN ('t66','t317','t125','t199');
+--   DELETE FROM "catalog_label" WHERE entity_type = 'manufacturer' AND entity_id IN (
+--     '3d113bd4-ff2b-472b-91ef-112b29ef4994','56bf08e3-7103-4a21-b798-740daf10eec7',
+--     '9af5bfd5-e36a-4ead-976f-bcf7a960a832','8da43b77-d15c-4bb5-8a48-bd7044fee502',
+--     '3ece8c62-ceff-4146-afff-ed29d7eb0ebd');
+--   DELETE FROM "manufacturer" WHERE id IN (
+--     '3d113bd4-ff2b-472b-91ef-112b29ef4994','56bf08e3-7103-4a21-b798-740daf10eec7',
+--     '9af5bfd5-e36a-4ead-976f-bcf7a960a832','8da43b77-d15c-4bb5-8a48-bd7044fee502',
+--     '3ece8c62-ceff-4146-afff-ed29d7eb0ebd');
+--   DELETE FROM "competition" WHERE slug IN (
+--     'cup-es-copa-del-rey','cup-it-coppa-italia','cup-de-dfb-pokal','cup-gb-fa-cup','cup-gb-efl-cup',
+--     'cup-gb-fa-community-shield','cup-es-supercopa','cup-it-supercoppa','cup-de-franz-beckenbauer-supercup',
+--     'cup-fr-coupe-de-france','cup-fr-trophee-des-champions','continental-uefa-champions-league',
+--     'continental-uefa-europa-league','continental-uefa-conference-league','continental-uefa-super-cup',
+--     'continental-fifa-intercontinental-cup','nt-uefa-nations-league-a','nt-uefa-nations-league-finals',
+--     'league-fr-regional-1-nouvelle-aquitaine-groupe-b');
 
--- 1) Ret forkert land på organisation og club
-UPDATE "organization" SET "country_id" = '78f545c0-b676-4d9f-bfb4-4f9ad035dedc'
-WHERE "id" = '32ca40ab-acf6-4212-ba4b-9d08d849a9bc'
-  AND "country_id" IS DISTINCT FROM '78f545c0-b676-4d9f-bfb4-4f9ad035dedc';
+-- 1) Existing leagues
+INSERT INTO "external_ref" ("source", "entity_kind", "external_id", "internal_id")
+SELECT 'fka', 'competition', 'l83', c."id" FROM "competition" c WHERE c."slug" = 'league-dk1'
+ON CONFLICT ("source", "entity_kind", "external_id") DO UPDATE SET "internal_id" = EXCLUDED."internal_id";
 --> statement-breakpoint
-UPDATE "club" SET "country_id" = '78f545c0-b676-4d9f-bfb4-4f9ad035dedc'
-WHERE "id" = '32ca40ab-acf6-4212-ba4b-9d08d849a9bc'
-  AND "country_id" IS DISTINCT FROM '78f545c0-b676-4d9f-bfb4-4f9ad035dedc';
+INSERT INTO "external_ref" ("source", "entity_kind", "external_id", "internal_id")
+SELECT 'fka', 'competition', 'l605', c."id" FROM "competition" c WHERE c."slug" = 'league-dk2'
+ON CONFLICT ("source", "entity_kind", "external_id") DO UPDATE SET "internal_id" = EXCLUDED."internal_id";
 --> statement-breakpoint
-UPDATE "organization" SET "country_id" = '78f545c0-b676-4d9f-bfb4-4f9ad035dedc'
-WHERE "id" = '74a46484-4efa-4cd2-a081-db80239b0cd7'
-  AND "country_id" IS DISTINCT FROM '78f545c0-b676-4d9f-bfb4-4f9ad035dedc';
---> statement-breakpoint
-UPDATE "club" SET "country_id" = '78f545c0-b676-4d9f-bfb4-4f9ad035dedc'
-WHERE "id" = '74a46484-4efa-4cd2-a081-db80239b0cd7'
-  AND "country_id" IS DISTINCT FROM '78f545c0-b676-4d9f-bfb4-4f9ad035dedc';
---> statement-breakpoint
-UPDATE "organization" SET "country_id" = '78f545c0-b676-4d9f-bfb4-4f9ad035dedc'
-WHERE "id" = 'ec0a9c22-ea5d-48f0-aceb-d077d3c5e9c0'
-  AND "country_id" IS DISTINCT FROM '78f545c0-b676-4d9f-bfb4-4f9ad035dedc';
---> statement-breakpoint
-UPDATE "club" SET "country_id" = '78f545c0-b676-4d9f-bfb4-4f9ad035dedc'
-WHERE "id" = 'ec0a9c22-ea5d-48f0-aceb-d077d3c5e9c0'
-  AND "country_id" IS DISTINCT FROM '78f545c0-b676-4d9f-bfb4-4f9ad035dedc';
---> statement-breakpoint
-UPDATE "organization" SET "country_id" = 'f779cd9b-93eb-49ad-a4c3-429bd642c8f2'
-WHERE "id" = '836fc5a7-36f0-4b7a-b012-0afb9965f80a'
-  AND "country_id" IS DISTINCT FROM 'f779cd9b-93eb-49ad-a4c3-429bd642c8f2';
---> statement-breakpoint
-UPDATE "club" SET "country_id" = 'f779cd9b-93eb-49ad-a4c3-429bd642c8f2'
-WHERE "id" = '836fc5a7-36f0-4b7a-b012-0afb9965f80a'
-  AND "country_id" IS DISTINCT FROM 'f779cd9b-93eb-49ad-a4c3-429bd642c8f2';
---> statement-breakpoint
-UPDATE "organization" SET "country_id" = 'f779cd9b-93eb-49ad-a4c3-429bd642c8f2'
-WHERE "id" = '2631efd7-96d6-4bcd-b742-0986fcfc7f7e'
-  AND "country_id" IS DISTINCT FROM 'f779cd9b-93eb-49ad-a4c3-429bd642c8f2';
---> statement-breakpoint
-UPDATE "club" SET "country_id" = 'f779cd9b-93eb-49ad-a4c3-429bd642c8f2'
-WHERE "id" = '2631efd7-96d6-4bcd-b742-0986fcfc7f7e'
-  AND "country_id" IS DISTINCT FROM 'f779cd9b-93eb-49ad-a4c3-429bd642c8f2';
+INSERT INTO "external_ref" ("source", "entity_kind", "external_id", "internal_id")
+SELECT 'fka', 'competition', 'l224', c."id" FROM "competition" c WHERE c."slug" = 'league-gb1'
+ON CONFLICT ("source", "entity_kind", "external_id") DO UPDATE SET "internal_id" = EXCLUDED."internal_id";
 --> statement-breakpoint
 
--- 2) club.kind (dissolved / farm) hvor historien er verificeret via TM + FKA-år
-UPDATE "club" SET "kind" = 'dissolved'
-WHERE "id" = '32ca40ab-acf6-4212-ba4b-9d08d849a9bc'
-  AND "kind" IS DISTINCT FROM 'dissolved';
+-- 2) New national cups and super cups (kind=cup)
+INSERT INTO "competition" ("kind", "slug", "name", "country_id")
+SELECT 'cup', 'cup-es-copa-del-rey', 'Copa del Rey', c."id" FROM "country" c WHERE c."iso3166" = 'ES'
+ON CONFLICT ("slug") DO NOTHING;
 --> statement-breakpoint
-UPDATE "club" SET "kind" = 'farm'
-WHERE "id" = '263f949d-b735-4dd6-945f-7f76617e4049'
-  AND "kind" IS DISTINCT FROM 'farm';
+INSERT INTO "external_ref" ("source", "entity_kind", "external_id", "internal_id")
+SELECT 'fka', 'competition', 'l871', c."id" FROM "competition" c WHERE c."slug" = 'cup-es-copa-del-rey'
+ON CONFLICT ("source", "entity_kind", "external_id") DO UPDATE SET "internal_id" = EXCLUDED."internal_id";
 --> statement-breakpoint
-UPDATE "club" SET "kind" = 'dissolved'
-WHERE "id" = '15c8201a-c963-47c3-8ebe-3c49fd891c90'
-  AND "kind" IS DISTINCT FROM 'dissolved';
+INSERT INTO "competition" ("kind", "slug", "name", "country_id")
+SELECT 'cup', 'cup-it-coppa-italia', 'Coppa Italia', c."id" FROM "country" c WHERE c."iso3166" = 'IT'
+ON CONFLICT ("slug") DO NOTHING;
 --> statement-breakpoint
-UPDATE "club" SET "kind" = 'dissolved'
-WHERE "id" = '105f8bd3-cd29-405b-8aa9-bd91fbd5d08e'
-  AND "kind" IS DISTINCT FROM 'dissolved';
+INSERT INTO "external_ref" ("source", "entity_kind", "external_id", "internal_id")
+SELECT 'fka', 'competition', 'l76', c."id" FROM "competition" c WHERE c."slug" = 'cup-it-coppa-italia'
+ON CONFLICT ("source", "entity_kind", "external_id") DO UPDATE SET "internal_id" = EXCLUDED."internal_id";
 --> statement-breakpoint
-UPDATE "club" SET "kind" = 'dissolved'
-WHERE "id" = 'b81dfdeb-ed90-4e0d-81f9-6b4a6f1ff917'
-  AND "kind" IS DISTINCT FROM 'dissolved';
+INSERT INTO "competition" ("kind", "slug", "name", "country_id")
+SELECT 'cup', 'cup-de-dfb-pokal', 'DFB-Pokal', c."id" FROM "country" c WHERE c."iso3166" = 'DE'
+ON CONFLICT ("slug") DO NOTHING;
 --> statement-breakpoint
-UPDATE "club" SET "kind" = 'farm'
-WHERE "id" = '98b2aaf8-0eba-4cf8-b1bd-e7060fcb7ece'
-  AND "kind" IS DISTINCT FROM 'farm';
+INSERT INTO "external_ref" ("source", "entity_kind", "external_id", "internal_id")
+SELECT 'fka', 'competition', 'l85', c."id" FROM "competition" c WHERE c."slug" = 'cup-de-dfb-pokal'
+ON CONFLICT ("source", "entity_kind", "external_id") DO UPDATE SET "internal_id" = EXCLUDED."internal_id";
 --> statement-breakpoint
-
--- 3) FKA-slugs på eksisterende organisationer
-UPDATE "club_profile"
-SET "fka_team_slug" = 'ca-bastia'
-WHERE "organization_id" = '32ca40ab-acf6-4212-ba4b-9d08d849a9bc'
-  AND "fka_team_slug" IS NULL;
+INSERT INTO "competition" ("kind", "slug", "name", "country_id")
+SELECT 'cup', 'cup-gb-fa-cup', 'FA Cup', c."id" FROM "country" c WHERE c."iso3166" = 'GB'
+ON CONFLICT ("slug") DO NOTHING;
 --> statement-breakpoint
-UPDATE "club_profile"
-SET "fka_team_slug" = 'cs-sedan'
-WHERE "organization_id" = '74a46484-4efa-4cd2-a081-db80239b0cd7'
-  AND "fka_team_slug" IS NULL;
+INSERT INTO "external_ref" ("source", "entity_kind", "external_id", "internal_id")
+SELECT 'fka', 'competition', 'l110', c."id" FROM "competition" c WHERE c."slug" = 'cup-gb-fa-cup'
+ON CONFLICT ("source", "entity_kind", "external_id") DO UPDATE SET "internal_id" = EXCLUDED."internal_id";
 --> statement-breakpoint
-UPDATE "club_profile"
-SET "fka_team_slug" = 'fc-bourg-peronnas'
-WHERE "organization_id" = 'ec0a9c22-ea5d-48f0-aceb-d077d3c5e9c0'
-  AND "fka_team_slug" IS NULL;
+INSERT INTO "competition" ("kind", "slug", "name", "country_id")
+SELECT 'cup', 'cup-gb-efl-cup', 'EFL Cup', c."id" FROM "country" c WHERE c."iso3166" = 'GB'
+ON CONFLICT ("slug") DO NOTHING;
 --> statement-breakpoint
-UPDATE "club_profile"
-SET "fka_team_slug" = 'deportivo-de-la-coruna'
-WHERE "organization_id" = '836fc5a7-36f0-4b7a-b012-0afb9965f80a'
-  AND "fka_team_slug" IS NULL;
+INSERT INTO "external_ref" ("source", "entity_kind", "external_id", "internal_id")
+SELECT 'fka', 'competition', 'l2517', c."id" FROM "competition" c WHERE c."slug" = 'cup-gb-efl-cup'
+ON CONFLICT ("source", "entity_kind", "external_id") DO UPDATE SET "internal_id" = EXCLUDED."internal_id";
 --> statement-breakpoint
-UPDATE "club_profile"
-SET "fka_team_slug" = 'real-sporting-de-gijon'
-WHERE "organization_id" = '2631efd7-96d6-4bcd-b742-0986fcfc7f7e'
-  AND "fka_team_slug" IS NULL;
+INSERT INTO "competition" ("kind", "slug", "name", "country_id")
+SELECT 'cup', 'cup-gb-fa-community-shield', 'FA Community Shield', c."id" FROM "country" c WHERE c."iso3166" = 'GB'
+ON CONFLICT ("slug") DO NOTHING;
 --> statement-breakpoint
-UPDATE "club_profile"
-SET "fka_team_slug" = 'ucam'
-WHERE "organization_id" = '4e9de18e-8991-49fc-bf8a-0c10c7be64b4'
-  AND "fka_team_slug" IS NULL;
+INSERT INTO "external_ref" ("source", "entity_kind", "external_id", "internal_id")
+SELECT 'fka', 'competition', 'l92337', c."id" FROM "competition" c WHERE c."slug" = 'cup-gb-fa-community-shield'
+ON CONFLICT ("source", "entity_kind", "external_id") DO UPDATE SET "internal_id" = EXCLUDED."internal_id";
 --> statement-breakpoint
-UPDATE "club_profile"
-SET "fka_team_slug" = 'rc-celta-de-vigo-fortuna'
-WHERE "organization_id" = '263f949d-b735-4dd6-945f-7f76617e4049'
-  AND "fka_team_slug" IS NULL;
+INSERT INTO "competition" ("kind", "slug", "name", "country_id")
+SELECT 'cup', 'cup-es-supercopa', 'Supercopa de España', c."id" FROM "country" c WHERE c."iso3166" = 'ES'
+ON CONFLICT ("slug") DO NOTHING;
 --> statement-breakpoint
-UPDATE "club_profile"
-SET "fka_team_slug" = 'rc-celta-de-vigo'
-WHERE "organization_id" = 'fa5f4d71-e58b-4e66-a0f6-395d838f49e0'
-  AND "fka_team_slug" IS NULL;
+INSERT INTO "external_ref" ("source", "entity_kind", "external_id", "internal_id")
+SELECT 'fka', 'competition', 'l7166', c."id" FROM "competition" c WHERE c."slug" = 'cup-es-supercopa'
+ON CONFLICT ("source", "entity_kind", "external_id") DO UPDATE SET "internal_id" = EXCLUDED."internal_id";
 --> statement-breakpoint
-UPDATE "club_profile"
-SET "fka_team_slug" = 'germinal-beerschot-antwerpen'
-WHERE "organization_id" = '15c8201a-c963-47c3-8ebe-3c49fd891c90'
-  AND "fka_team_slug" IS NULL;
+INSERT INTO "competition" ("kind", "slug", "name", "country_id")
+SELECT 'cup', 'cup-it-supercoppa', 'Supercoppa Italiana', c."id" FROM "country" c WHERE c."iso3166" = 'IT'
+ON CONFLICT ("slug") DO NOTHING;
 --> statement-breakpoint
-UPDATE "club_profile"
-SET "fka_team_slug" = 'k-beerschot-va'
-WHERE "organization_id" = '3c07545b-1e88-42ba-822a-df4dad76110f'
-  AND "fka_team_slug" IS NULL;
+INSERT INTO "external_ref" ("source", "entity_kind", "external_id", "internal_id")
+SELECT 'fka', 'competition', 'l274', c."id" FROM "competition" c WHERE c."slug" = 'cup-it-supercoppa'
+ON CONFLICT ("source", "entity_kind", "external_id") DO UPDATE SET "internal_id" = EXCLUDED."internal_id";
 --> statement-breakpoint
-UPDATE "club_profile"
-SET "fka_team_slug" = 'ksc-lokeren-ov'
-WHERE "organization_id" = '105f8bd3-cd29-405b-8aa9-bd91fbd5d08e'
-  AND "fka_team_slug" IS NULL;
+INSERT INTO "competition" ("kind", "slug", "name", "country_id")
+SELECT 'cup', 'cup-de-franz-beckenbauer-supercup', 'Franz-Beckenbauer-Supercup', c."id" FROM "country" c WHERE c."iso3166" = 'DE'
+ON CONFLICT ("slug") DO NOTHING;
 --> statement-breakpoint
-UPDATE "club_profile"
-SET "fka_team_slug" = 'red-star-paris'
-WHERE "organization_id" = '5cff2e7d-3feb-4635-8419-d88e05e91295'
-  AND "fka_team_slug" IS NULL;
+INSERT INTO "external_ref" ("source", "entity_kind", "external_id", "internal_id")
+SELECT 'fka', 'competition', 'l116048', c."id" FROM "competition" c WHERE c."slug" = 'cup-de-franz-beckenbauer-supercup'
+ON CONFLICT ("source", "entity_kind", "external_id") DO UPDATE SET "internal_id" = EXCLUDED."internal_id";
 --> statement-breakpoint
-UPDATE "club_profile"
-SET "fka_team_slug" = 'cf-lorca'
-WHERE "organization_id" = '7404189f-b995-45bd-83bb-b632cfc3f0b2'
-  AND "fka_team_slug" IS NULL;
+INSERT INTO "competition" ("kind", "slug", "name", "country_id")
+SELECT 'cup', 'cup-fr-coupe-de-france', 'Coupe de France', c."id" FROM "country" c WHERE c."iso3166" = 'FR'
+ON CONFLICT ("slug") DO NOTHING;
 --> statement-breakpoint
-UPDATE "club_profile"
-SET "fka_team_slug" = 'unione-sportiva-citta-di-palermo'
-WHERE "organization_id" = '83b21fec-d55b-4344-938d-1ece464be9e2'
-  AND "fka_team_slug" IS NULL;
+INSERT INTO "external_ref" ("source", "entity_kind", "external_id", "internal_id")
+SELECT 'fka', 'competition', 'l78', c."id" FROM "competition" c WHERE c."slug" = 'cup-fr-coupe-de-france'
+ON CONFLICT ("source", "entity_kind", "external_id") DO UPDATE SET "internal_id" = EXCLUDED."internal_id";
 --> statement-breakpoint
-UPDATE "club_profile"
-SET "fka_team_slug" = 'nuovo-pordenone'
-WHERE "organization_id" = 'f285856b-e4b8-44e8-8ca1-b9f81d91f2c1'
-  AND "fka_team_slug" IS NULL;
+INSERT INTO "competition" ("kind", "slug", "name", "country_id")
+SELECT 'cup', 'cup-fr-trophee-des-champions', 'Trophée des Champions', c."id" FROM "country" c WHERE c."iso3166" = 'FR'
+ON CONFLICT ("slug") DO NOTHING;
 --> statement-breakpoint
-UPDATE "club_profile"
-SET "fka_team_slug" = 'as-varese'
-WHERE "organization_id" = 'b81dfdeb-ed90-4e0d-81f9-6b4a6f1ff917'
-  AND "fka_team_slug" IS NULL;
+INSERT INTO "external_ref" ("source", "entity_kind", "external_id", "internal_id")
+SELECT 'fka', 'competition', 'l46492', c."id" FROM "competition" c WHERE c."slug" = 'cup-fr-trophee-des-champions'
+ON CONFLICT ("source", "entity_kind", "external_id") DO UPDATE SET "internal_id" = EXCLUDED."internal_id";
 --> statement-breakpoint
 
--- 4) Katalog-aliasser
+-- 3) Continental club tournaments (no country code)
+INSERT INTO "competition" ("kind", "slug", "name", "country_id")
+VALUES ('continental_club', 'continental-uefa-champions-league', 'UEFA Champions League', NULL)
+ON CONFLICT ("slug") DO NOTHING;
+--> statement-breakpoint
+INSERT INTO "external_ref" ("source", "entity_kind", "external_id", "internal_id")
+SELECT 'fka', 'competition', 'l60', c."id" FROM "competition" c WHERE c."slug" = 'continental-uefa-champions-league'
+ON CONFLICT ("source", "entity_kind", "external_id") DO UPDATE SET "internal_id" = EXCLUDED."internal_id";
+--> statement-breakpoint
+INSERT INTO "competition" ("kind", "slug", "name", "country_id")
+VALUES ('continental_club', 'continental-uefa-europa-league', 'UEFA Europa League', NULL)
+ON CONFLICT ("slug") DO NOTHING;
+--> statement-breakpoint
+INSERT INTO "external_ref" ("source", "entity_kind", "external_id", "internal_id")
+SELECT 'fka', 'competition', 'l106', c."id" FROM "competition" c WHERE c."slug" = 'continental-uefa-europa-league'
+ON CONFLICT ("source", "entity_kind", "external_id") DO UPDATE SET "internal_id" = EXCLUDED."internal_id";
+--> statement-breakpoint
+INSERT INTO "competition" ("kind", "slug", "name", "country_id")
+VALUES ('continental_club', 'continental-uefa-conference-league', 'UEFA Conference League', NULL)
+ON CONFLICT ("slug") DO NOTHING;
+--> statement-breakpoint
+INSERT INTO "external_ref" ("source", "entity_kind", "external_id", "internal_id")
+SELECT 'fka', 'competition', 'l33831', c."id" FROM "competition" c WHERE c."slug" = 'continental-uefa-conference-league'
+ON CONFLICT ("source", "entity_kind", "external_id") DO UPDATE SET "internal_id" = EXCLUDED."internal_id";
+--> statement-breakpoint
+INSERT INTO "competition" ("kind", "slug", "name", "country_id")
+VALUES ('continental_club', 'continental-uefa-super-cup', 'UEFA Super Cup', NULL)
+ON CONFLICT ("slug") DO NOTHING;
+--> statement-breakpoint
+INSERT INTO "external_ref" ("source", "entity_kind", "external_id", "internal_id")
+SELECT 'fka', 'competition', 'l297', c."id" FROM "competition" c WHERE c."slug" = 'continental-uefa-super-cup'
+ON CONFLICT ("source", "entity_kind", "external_id") DO UPDATE SET "internal_id" = EXCLUDED."internal_id";
+--> statement-breakpoint
+INSERT INTO "competition" ("kind", "slug", "name", "country_id")
+VALUES ('continental_club', 'continental-fifa-intercontinental-cup', 'FIFA Intercontinental Cup', NULL)
+ON CONFLICT ("slug") DO NOTHING;
+--> statement-breakpoint
+INSERT INTO "external_ref" ("source", "entity_kind", "external_id", "internal_id")
+SELECT 'fka', 'competition', 'l82473', c."id" FROM "competition" c WHERE c."slug" = 'continental-fifa-intercontinental-cup'
+ON CONFLICT ("source", "entity_kind", "external_id") DO UPDATE SET "internal_id" = EXCLUDED."internal_id";
+--> statement-breakpoint
+
+-- 4) National team tournaments
+INSERT INTO "competition" ("kind", "slug", "name", "country_id")
+VALUES ('national_team_tournament', 'nt-uefa-nations-league-a', 'UEFA Nations League A', NULL)
+ON CONFLICT ("slug") DO NOTHING;
+--> statement-breakpoint
+INSERT INTO "external_ref" ("source", "entity_kind", "external_id", "internal_id")
+SELECT 'fka', 'competition', 'l116351', c."id" FROM "competition" c WHERE c."slug" = 'nt-uefa-nations-league-a'
+ON CONFLICT ("source", "entity_kind", "external_id") DO UPDATE SET "internal_id" = EXCLUDED."internal_id";
+--> statement-breakpoint
+INSERT INTO "competition" ("kind", "slug", "name", "country_id")
+VALUES ('national_team_tournament', 'nt-uefa-nations-league-finals', 'UEFA Nations League Finals', NULL)
+ON CONFLICT ("slug") DO NOTHING;
+--> statement-breakpoint
+INSERT INTO "external_ref" ("source", "entity_kind", "external_id", "internal_id")
+SELECT 'fka', 'competition', 'l14560', c."id" FROM "competition" c WHERE c."slug" = 'nt-uefa-nations-league-finals'
+ON CONFLICT ("source", "entity_kind", "external_id") DO UPDATE SET "internal_id" = EXCLUDED."internal_id";
+--> statement-breakpoint
+
+-- 5) Other open FKA competition from the run (Bordeaux-related regional division)
+INSERT INTO "competition" ("kind", "slug", "name", "country_id")
+SELECT 'league', 'league-fr-regional-1-nouvelle-aquitaine-groupe-b', 'Régional 1 - Nouvelle-Aquitaine - Groupe B', c."id"
+FROM "country" c WHERE c."iso3166" = 'FR'
+ON CONFLICT ("slug") DO NOTHING;
+--> statement-breakpoint
+INSERT INTO "external_ref" ("source", "entity_kind", "external_id", "internal_id")
+SELECT 'fka', 'competition', 'l116389', c."id"
+FROM "competition" c WHERE c."slug" = 'league-fr-regional-1-nouvelle-aquitaine-groupe-b'
+ON CONFLICT ("source", "entity_kind", "external_id") DO UPDATE SET "internal_id" = EXCLUDED."internal_id";
+--> statement-breakpoint
+
+-- 6) Manufacturers (new brands, no existing ones to alias onto)
+INSERT INTO "manufacturer" ("id") VALUES
+  ('3d113bd4-ff2b-472b-91ef-112b29ef4994'),
+  ('56bf08e3-7103-4a21-b798-740daf10eec7'),
+  ('9af5bfd5-e36a-4ead-976f-bcf7a960a832'),
+  ('8da43b77-d15c-4bb5-8a48-bd7044fee502'),
+  ('3ece8c62-ceff-4146-afff-ed29d7eb0ebd')
+ON CONFLICT ("id") DO NOTHING;
+--> statement-breakpoint
 INSERT INTO "catalog_label" ("entity_type", "entity_id", "locale", "kind", "text", "source") VALUES
-  ('club', '32ca40ab-acf6-4212-ba4b-9d08d849a9bc', 'en', 'alias', 'CA Bastia', 'admin'),
-  ('club', '74a46484-4efa-4cd2-a081-db80239b0cd7', 'en', 'alias', 'CS Sedan-Ardennes', 'admin'),
-  ('club', 'ec0a9c22-ea5d-48f0-aceb-d077d3c5e9c0', 'en', 'alias', 'FC Bourg-Péronnas', 'admin'),
-  ('club', '836fc5a7-36f0-4b7a-b012-0afb9965f80a', 'en', 'alias', 'Deportivo de La Coruña', 'admin'),
-  ('club', '2631efd7-96d6-4bcd-b742-0986fcfc7f7e', 'en', 'alias', 'Real Sporting de Gijón', 'admin'),
-  ('club', '4e9de18e-8991-49fc-bf8a-0c10c7be64b4', 'en', 'alias', 'UCAM Murcia', 'admin'),
-  ('club', '263f949d-b735-4dd6-945f-7f76617e4049', 'en', 'alias', 'Celta Fortuna', 'admin'),
-  ('club', 'fa5f4d71-e58b-4e66-a0f6-395d838f49e0', 'en', 'alias', 'Celta de Vigo', 'admin'),
-  ('club', '15c8201a-c963-47c3-8ebe-3c49fd891c90', 'en', 'alias', 'Germinal Beerschot', 'admin'),
-  ('club', '3c07545b-1e88-42ba-822a-df4dad76110f', 'en', 'alias', 'Beerschot VA', 'admin'),
-  ('club', '105f8bd3-cd29-405b-8aa9-bd91fbd5d08e', 'en', 'alias', 'KSC Lokeren', 'admin'),
-  ('club', '5cff2e7d-3feb-4635-8419-d88e05e91295', 'en', 'alias', 'Red Star FC', 'admin'),
-  ('club', '7404189f-b995-45bd-83bb-b632cfc3f0b2', 'en', 'alias', 'Lorca FC', 'admin'),
-  ('club', '83b21fec-d55b-4344-938d-1ece464be9e2', 'en', 'alias', 'US Città di Palermo', 'admin'),
-  ('club', 'f285856b-e4b8-44e8-8ca1-b9f81d91f2c1', 'en', 'alias', 'Pordenone Calcio', 'admin'),
-  ('club', 'b81dfdeb-ed90-4e0d-81f9-6b4a6f1ff917', 'en', 'alias', 'AS Varese', 'admin')
+  ('manufacturer', '3d113bd4-ff2b-472b-91ef-112b29ef4994', 'mul', 'label', 'Mizuno', 'admin'),
+  ('manufacturer', '56bf08e3-7103-4a21-b798-740daf10eec7', 'mul', 'label', 'New Balance', 'admin'),
+  ('manufacturer', '9af5bfd5-e36a-4ead-976f-bcf7a960a832', 'mul', 'label', 'EA7', 'admin'),
+  ('manufacturer', '8da43b77-d15c-4bb5-8a48-bd7044fee502', 'mul', 'label', 'Castore', 'admin'),
+  ('manufacturer', '3ece8c62-ceff-4146-afff-ed29d7eb0ebd', 'mul', 'label', 'Air Jordan', 'admin')
+ON CONFLICT ("entity_type", "entity_id", "locale") WHERE "kind" = 'label' DO NOTHING;
+--> statement-breakpoint
+INSERT INTO "external_ref" ("source", "entity_kind", "external_id", "internal_id") VALUES
+  ('fka', 'manufacturer', 'b692', '3d113bd4-ff2b-472b-91ef-112b29ef4994'),
+  ('fka', 'manufacturer', 'b721', '56bf08e3-7103-4a21-b798-740daf10eec7'),
+  ('fka', 'manufacturer', 'b281', '9af5bfd5-e36a-4ead-976f-bcf7a960a832'),
+  ('fka', 'manufacturer', 'b173', '8da43b77-d15c-4bb5-8a48-bd7044fee502'),
+  ('fka', 'manufacturer', 'b2654', '3ece8c62-ceff-4146-afff-ed29d7eb0ebd')
+ON CONFLICT ("source", "entity_kind", "external_id") DO UPDATE SET "internal_id" = EXCLUDED."internal_id";
+--> statement-breakpoint
+
+-- 7) Teams: map to existing organizations (AaB was already mapped)
+UPDATE "club_profile"
+SET "fka_team_slug" = 'athletic-club', "fka_team_id" = 't66'
+WHERE "organization_id" = '5615dcda-598a-4c55-891f-859f600719b1'
+  AND "fka_team_slug" IS NULL;
+--> statement-breakpoint
+UPDATE "club_profile"
+SET "fka_team_slug" = 'lille-losc', "fka_team_id" = 't317'
+WHERE "organization_id" = '6dce4e1c-e4b9-4f03-9a5f-ecb14d3e6754'
+  AND "fka_team_slug" IS NULL;
+--> statement-breakpoint
+UPDATE "club_profile"
+SET "fka_team_slug" = 'fc-girondins-de-bordeaux', "fka_team_id" = 't125'
+WHERE "organization_id" = '1a45f20d-86be-48a0-8b8d-d2687e9df1bd'
+  AND "fka_team_slug" IS NULL;
+--> statement-breakpoint
+UPDATE "national_team_profile"
+SET "fka_team_slug" = 'denmark', "fka_team_id" = 't199'
+WHERE "organization_id" = '8c2b43ed-9deb-4c11-9af0-21d8429938b7'
+  AND "fka_team_slug" IS NULL;
+--> statement-breakpoint
+INSERT INTO "external_ref" ("source", "entity_kind", "external_id", "internal_id") VALUES
+  ('fka', 'organization', 't66', '5615dcda-598a-4c55-891f-859f600719b1'),
+  ('fka', 'organization', 't317', '6dce4e1c-e4b9-4f03-9a5f-ecb14d3e6754'),
+  ('fka', 'organization', 't125', '1a45f20d-86be-48a0-8b8d-d2687e9df1bd'),
+  ('fka', 'organization', 't199', '8c2b43ed-9deb-4c11-9af0-21d8429938b7')
+ON CONFLICT ("source", "entity_kind", "external_id") DO UPDATE SET "internal_id" = EXCLUDED."internal_id";
+--> statement-breakpoint
+-- Only for organizations that exist: on a fresh database these ids are absent.
+INSERT INTO "catalog_label" ("entity_type", "entity_id", "locale", "kind", "text", "source")
+SELECT v."entity_type"::"catalog_entity_type", v."entity_id"::uuid, v."locale"::"label_locale",
+       v."kind"::"label_kind", v."text", v."source"::"label_source"
+FROM (VALUES
+  ('club', '5615dcda-598a-4c55-891f-859f600719b1', 'en', 'alias', 'Athletic Club', 'admin'),
+  ('club', '6dce4e1c-e4b9-4f03-9a5f-ecb14d3e6754', 'en', 'alias', 'Lille LOSC', 'admin'),
+  ('club', '1a45f20d-86be-48a0-8b8d-d2687e9df1bd', 'en', 'alias', 'FC Girondins de Bordeaux', 'admin')
+) AS v("entity_type", "entity_id", "locale", "kind", "text", "source")
+WHERE EXISTS (SELECT 1 FROM "organization" o WHERE o."id" = v."entity_id"::uuid)
 ON CONFLICT ("entity_type", "entity_id", "locale", "text") WHERE "kind" = 'alias' DO NOTHING;

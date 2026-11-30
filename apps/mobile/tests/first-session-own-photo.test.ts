@@ -74,49 +74,27 @@ describe("own-photo road chrome", () => {
     expect(host).toContain("FirstSessionChooserScreen");
   });
 
-  it("the analysing screen shows the photo on the shared 4:5 stage with the demo rows and no seconds", () => {
+  it("the analysing screen runs real Vision on the shared analysis view, with no seconds", () => {
     const analysing = read("analysing-screen.tsx");
-    const stage = read("vision-stage.tsx");
-    const demo = read("demo-screen.tsx");
+    const view = read("analysis-view.tsx");
 
-    expect(analysing).toContain("stageRectFor");
-    expect(analysing).toContain("VisionRow");
-    expect(analysing).toContain("StageOverlays");
-    expect(analysing).toContain("DEMO_ROW_LABELS");
+    expect(analysing).toContain("AnalysisView");
     expect(analysing).toContain('testID="analysing-stage"');
     expect(analysing).toContain("classifyVisionJob");
     expect(analysing).toContain("fetchUnsignedVisionJob");
-    expect(analysing).not.toContain("demoSecondsLabel");
-    expect(analysing).not.toContain("progressTrack");
-    // The demo and the own-photo road draw the same stage, not two copies.
-    expect(stage).toContain("5 / 4");
-    expect(demo).toContain("stageRectFor");
-    expect(demo).toContain("VisionRow");
-    expect(demo).toContain("StageOverlays");
-  });
-
-  it("Reduce Motion omits the scan line and still resolves the rows", () => {
-    const analysing = read("analysing-screen.tsx");
-
-    expect(analysing).toContain("motionGate");
-    expect(analysing).toContain("showsScanLine={!reduceMotion}");
     expect(analysing).toContain("visionResolvedRows");
+    expect(view).toContain("DEMO_ROW_LABELS");
+    expect(view).not.toContain("demoSecondsLabel");
+    expect(view).not.toContain("StyleSheet");
   });
 
-  it("the failure screen keeps the photo and offers Udfyld selv and Prøv et andet foto", () => {
-    const copy = read("vision-failed-copy.ts");
+  it("the failure screen keeps the photo and offers both ways out", () => {
     const screen = read("vision-failed-screen.tsx");
     const host = readFileSync(join(__dirname, "../app/(first-session)/index.tsx"), "utf8");
 
-    expect(copy).toContain('VISION_FAILED_FILL_SELF_LABEL = "Udfyld selv"');
-    expect(copy).toContain('VISION_FAILED_TRY_ANOTHER_LABEL = "Prøv et andet foto"');
-    expect(copy).toContain("Vision kunne ikke genkende trøjen");
-    expect(screen).toContain('testID="vision-failed-fill-self"');
-    expect(screen).toContain('testID="vision-failed-try-another"');
+    expect(screen).toContain('testID="vision-failed-stage"');
+    expect(screen).toContain('actionTestIdPrefix="vision-failed"');
     expect(screen).toContain("loadPersistedCaptureSession");
-    // Danger token on border and text only.
-    expect(screen).toContain("color.danger");
-    expect(screen).not.toMatch(/backgroundColor:\s*color\.danger/);
     expect(host).toContain("VisionFailedScreen");
     expect(host).toContain('type: "tryAnotherPhoto"');
   });
