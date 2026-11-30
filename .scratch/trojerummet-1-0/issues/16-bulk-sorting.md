@@ -19,11 +19,20 @@ All of today's photos preselected, piles forming, and a condition question while
 
 ## State 2026-11-30
 
-**Open**: Bulk 1 is not built. Whether it uses an own picker or the system picker is the user's decision and has been asked. The app uses the system picker without photo access today, which cannot preselect today's photos. An own picker needs `expo-media-library` (a new native module and build) and full photo access.
+**Picker (decided by Nicklas, 2026-11-30)**: an own picker on iOS, the system picker on Android. A no, or "only some photos", also gets the system picker.
+
+**Built (Bulk 1), not yet seen on a device**: "Vælg fotos" with I dag, Seneste and Albums, everything from today preselected, "Kamera", and a count on the action. It replaces the system Photos picker only behind "Fotos" on the upload path. `expo-media-library` is excluded from Android, so no new Android permission. Chosen photos are copied to JPEG files; one that cannot be fetched is deselected and named, never dropped silently. The first acceptance criterion has behavior tests and is left unchecked until the screen has run in a native build.
+
+**Open**: the native build. It needs `expo-media-library` compiled in, and `build-local.sh` stops below 12 GB free (9.6 GB were free).
+
+**iOS permission text, to approve**: "KitCollective viser dine fotos, så du kan vælge flere billeder af dine trøjer på én gang." It replaces "KitCollective bruger dit galleri til at tilføje trøjer.", which message photos also showed. `PHPhotoLibraryPreventAutomaticLimitedAccessAlert` is set.
 
 **Built (Bulk 2)**: the sorting place inside the bulk overview. Title, count and progress bar, a pile per jersey, the pile still being read, and "Hvilken stand er de fleste i?". The answer is preselected on every jersey from these photos, including piles that form later, and is stored with the session. A condition the Collector chose on one jersey stays.
 
 **Choices not drawn or written down, to confirm**:
+- The own picker also opens for a single jersey, so today's photos are preselected there too.
+- The action reads "Sortér n fotos" from four photos, "Brug n foto(s)" for one to three and "Vælg fotos" with none.
+- Albums is a list of names; "Alle albums" leads back. "Ingen fotos fra i dag" and the line for photos that cannot be fetched are new copy.
 - The place stays up after sorting until the question is answered or skipped. Lifting a finger after sorting has ended moves on; "Færdig" does the same for a screen reader.
 - "Sortér selv i stedet" is kept while sorting. "Start med *trøje*" is gone, as the board has no primary button.
 - The board's line "Du kan lukke appen. Vi giver besked, når bunkerne er klar." is left out: no push exists (ticket 19) and grouping is applied by the open app.
