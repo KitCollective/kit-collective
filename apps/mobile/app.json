@@ -42,6 +42,7 @@
         }
       ],
       "expo-splash-screen",
+      "expo-notifications",
       "expo-sqlite",
       "expo-font",
       "@react-native-google-signin/google-signin"

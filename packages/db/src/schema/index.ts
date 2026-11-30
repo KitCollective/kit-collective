@@ -514,6 +514,33 @@ export const user = pgTable(
   ],
 );
 
+/** One installed app that can be reached by push; the token moves with whoever signs in. */
+export const pushDevice = pgTable(
+  "push_device",
+  {
+    token: text("token").primaryKey(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    platform: text("platform", { enum: ["ios", "android"] }).notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [index("push_device_user_id_idx").on(table.userId)],
+);
+
+/** A capture session that has had its "sorting is done" push, so it never gets a second. */
+export const sortingNotice = pgTable(
+  "sorting_notice",
+  {
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    sessionId: uuid("session_id").notNull(),
+    sentAt: timestamp("sent_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [primaryKey({ columns: [table.userId, table.sessionId] })],
+);
+
 /** One row per Collector once they change a switch; no row means the defaults in api-contract. */
 export const notificationPreference = pgTable("notification_preference", {
   userId: uuid("user_id")
@@ -880,6 +907,7 @@ export const visionLog = pgTable("vision_log", {
   visionRaw: text("vision_raw"),
   confidences: text("confidences"),
   groupingResult: text("grouping_result"),
+  resultReadAt: timestamp("result_read_at", { withTimezone: true }),
   latencyMs: integer("latency_ms"),
   model: text("model"),
   userAction: visionUserActionEnum("user_action"),

@@ -24,6 +24,7 @@ import type { KitType, LabelKind, LabelLocale } from "@kit/domain";
 import { Inject, Injectable, Logger } from "@nestjs/common";
 import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { DB } from "../db/db.module.js";
+import { SortingNoticeService } from "../notify/push/sorting-notice.service.js";
 import type {
   VisionAdapter,
   VisionGroupingPhotoInput,
@@ -76,6 +77,7 @@ export class VisionService {
   constructor(
     @Inject(DB) private readonly db: Db,
     @Inject(VISION_ADAPTER) private readonly adapter: VisionAdapter,
+    private readonly sortingNotice: SortingNoticeService,
   ) {}
 
   async createJob(
@@ -196,6 +198,13 @@ export class VisionService {
           updatedAt: new Date(),
         })
         .where(eq(visionLog.id, payload.jobId));
+      if (status === "ready" && payload.sessionId) {
+        this.sortingNotice.sortingFinished({
+          jobId: payload.jobId,
+          userId: payload.userId,
+          sessionId: payload.sessionId,
+        });
+      }
     } catch {
       // Fail open — grouping must not block Save.
     }
@@ -284,6 +293,9 @@ export class VisionService {
           kind: row.kind,
         };
       }
+
+      // The app has the piles now, so it is not told about them again.
+      await this.sortingNotice.resultRead(row.id);
 
       const confidences = parseConfidences(row.confidences);
       const overall = confidences?.overall ?? 0;

@@ -5,6 +5,7 @@ import { type SortingView, sortingCloseLabel } from "@/capture/sortingPiles";
 import { conditionSpoken } from "@/jersey-detail/condition";
 import { useKitTheme } from "@/kit-theme";
 import { copy } from "@/locales";
+import { useSortingNotice } from "@/notify/use-sorting-notice";
 import {
   Button,
   ConditionScale,
@@ -23,6 +24,8 @@ import {
 type SortingScreenProps = {
   view: SortingView;
   analyzing: boolean;
+  /** Vision has the photos, so the app can be closed. */
+  accepted: boolean;
   condition: JerseyCondition | null;
   questionClosed: boolean;
   onCondition: (condition: JerseyCondition) => void;
@@ -36,6 +39,7 @@ type SortingScreenProps = {
 export function SortingScreen({
   view,
   analyzing,
+  accepted,
   condition,
   questionClosed,
   onCondition,
@@ -46,6 +50,7 @@ export function SortingScreen({
   const theme = useKitTheme();
   const scroll = captureScrollStyle(theme);
   const closeLabel = sortingCloseLabel({ analyzing, condition });
+  const { notice, turnOn } = useSortingNotice();
 
   return (
     <Screen testID="capture-sorting" safeBottom={questionClosed}>
@@ -76,6 +81,11 @@ export function SortingScreen({
               label={copy.capture.sorting.progressLabel}
             />
           </Stack>
+          {analyzing && accepted && notice === "on" ? (
+            <Text variant="caption" color="contentSecondary" testID="sorting-can-close">
+              {copy.capture.sorting.canClose}
+            </Text>
+          ) : null}
         </Stack>
       </Inset>
       <ScrollView style={scroll.fill} contentContainerStyle={scroll.content}>
@@ -94,6 +104,14 @@ export function SortingScreen({
           {view.waitingUri ? <PileRowWaiting photoUri={view.waitingUri} /> : null}
         </Inset>
       </ScrollView>
+      {analyzing && notice === "offer" ? (
+        <Button
+          variant="text"
+          label={copy.capture.sorting.askForNotice}
+          testID="sorting-ask-notice"
+          onPress={turnOn}
+        />
+      ) : null}
       {analyzing ? (
         <Button
           variant="text"

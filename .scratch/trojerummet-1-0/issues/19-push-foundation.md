@@ -12,3 +12,20 @@ Device registration and a push sender (none found in the code). Milestone 4 (dec
 - [ ] A device registers and unregisters on log out.
 - [ ] Sorting done sends one push when the app is closed.
 - [ ] A Collector who has push off gets none.
+
+## State 2026-11-30
+
+**Built**: `PUT`/`DELETE /v1/notify/push-devices`, a push sender (recording by default, Expo with `PUSH_ADAPTER=expo`), and one "Bunkerne er klar" push per capture session when no app has read the finished grouping within 10 s. The app registers while signed in, drops the device on log out, shows "Du kan lukke appen. Vi giver besked, når bunkerne er klar." once Vision has the photos, and otherwise offers "Giv mig besked, når bunkerne er klar". A closed app fetches the run it started instead of asking Vision again; the session is parked so Samling shows the way back. Migration `0062_push_delivery`.
+
+**Proven in tests only** (the boxes stay unticked until a push has reached a phone): registration and removal, one push per session, none when the result was read, none with push off.
+
+**Waiting for Nicklas**:
+- When the system prompt may come. `CONTEXT.md` (Match-push prompt) says on the first saved wish only; the offer on the sorting screen asks earlier. Either that entry changes or the offer goes.
+- Push text, and whether a yes also turns on the profile's push switch (off by default).
+- Keys: an Apple push key in EAS; a Firebase project for Android (`GOOGLE_SERVICES_JSON` at build time, FCM v1 key in EAS). `PUSH_ADAPTER=expo` in the lanes that should send.
+
+**Gaps**: Expo delivery receipts are not read (only ticket errors remove a token). The 10 s wait is a timer in the API process, so a restart inside it drops that notice. "Sortér selv i stedet" does not cancel the server's notice (an open app shows nothing).
+
+**Outside the write-scope**: `app/_layout.tsx`, `app/(capture)/overview.tsx`, `app.json`, `.env.example`, `apps/api/src/vision/vision.service.ts`, lockfile.
+
+**Not seen**: no native build (`expo-notifications` needs one; 11 GB free), so no simulator, device, system prompt, delivered push, tap or killed-app run. The web export fails to bundle on `expo-sqlite`'s `wa-sqlite.wasm`; not checked on the base commit.

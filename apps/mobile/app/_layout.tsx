@@ -21,6 +21,7 @@ import { toastConfig } from "@/components/toast-config";
 import { LoadingScreen } from "@/first-session/splash-loading";
 import { KitThemeProvider } from "@/kit-theme";
 import { MailLinkGate } from "@/links/mail-link-gate";
+import { NotificationGate } from "@/notify/notification-gate";
 import { StickySizeBinding } from "@/prefs/sticky-size-binding";
 import { AppearanceProvider } from "@/theme/appearance";
 import { BrandFontsProvider } from "@/theme/brand-fonts";
@@ -81,6 +82,7 @@ export default function RootLayout() {
             <AuthProvider>
               <StickySizeBinding />
               <MailLinkGate />
+              <NotificationGate />
               <CaptureChooserProvider>
                 <Stack screenOptions={{ headerShown: false }}>
                   <Stack.Screen name="index" />

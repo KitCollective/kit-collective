@@ -185,6 +185,7 @@ export default function CaptureOverviewScreen() {
       <SortingScreen
         view={sortingView(state, { analyzing })}
         analyzing={analyzing}
+        accepted={grouping.accepted}
         condition={state.sortingCondition ?? null}
         questionClosed={questionClosed}
         onCondition={(condition) => mutate((current) => answerSortingCondition(current, condition))}
