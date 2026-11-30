@@ -528,17 +528,17 @@ export const pushDevice = pgTable(
   (table) => [index("push_device_user_id_idx").on(table.userId)],
 );
 
-/** A capture session that has had its "sorting is done" push, so it never gets a second. */
-export const sortingNotice = pgTable(
-  "sorting_notice",
+/** A push a Collector has had, by what it was about, so they never get it twice. */
+export const pushNotice = pgTable(
+  "push_notice",
   {
     userId: uuid("user_id")
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
-    sessionId: uuid("session_id").notNull(),
+    dedupeKey: text("dedupe_key").notNull(),
     sentAt: timestamp("sent_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (table) => [primaryKey({ columns: [table.userId, table.sessionId] })],
+  (table) => [primaryKey({ columns: [table.userId, table.dedupeKey] })],
 );
 
 /** One row per Collector once they change a switch; no row means the defaults in api-contract. */

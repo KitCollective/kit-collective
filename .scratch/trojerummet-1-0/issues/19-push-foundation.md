@@ -28,3 +28,5 @@ Device registration and a push sender (none found in the code). Milestone 4 (dec
 **Outside the write-scope**: `app/_layout.tsx`, `app/(capture)/overview.tsx`, `app.json`, `.env.example`, `apps/api/src/vision/vision.service.ts`, lockfile.
 
 **Not seen**: no native build (`expo-notifications` needs one; 11 GB free), so no simulator, device, system prompt, delivered push, tap or killed-app run. The web export fails to bundle on `expo-sqlite`'s `wa-sqlite.wasm`; not checked on the base commit.
+
+**Later the same day**: every push now goes through one gate and is mapped in `docs/push-notifications.md`, which also covers the push half of tickets 26 and 29. Real delivery waits until the app is otherwise ready (Nicklas). Words for the other kinds are proposed and cannot leave through a real sender.

@@ -9,6 +9,8 @@ type Ticket = { status?: string; details?: { error?: string } };
 
 /** Delivery through Expo's push service, which holds the Apple and Google keys. */
 export class ExpoPushSender implements PushSender {
+  readonly reachesPhones = true;
+
   constructor(
     private readonly accessToken: string | undefined = process.env.EXPO_ACCESS_TOKEN,
     private readonly request: typeof fetch = fetch,

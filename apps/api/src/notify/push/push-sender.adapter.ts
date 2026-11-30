@@ -10,5 +10,7 @@ export type PushSendResult = {
 };
 
 export interface PushSender {
+  /** False for a fake: only a real sender is held back from unapproved copy. */
+  readonly reachesPhones: boolean;
   send(messages: PushMessage[]): Promise<PushSendResult>;
 }

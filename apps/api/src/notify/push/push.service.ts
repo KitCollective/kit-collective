@@ -41,6 +41,10 @@ export class PushService {
     return rows.map((row) => row.token);
   }
 
+  get reachesPhones(): boolean {
+    return this.sender.reachesPhones;
+  }
+
   async deliver(tokens: string[], content: PushContent): Promise<void> {
     const { unregistered } = await this.sender.send(tokens.map((to) => ({ to, ...content })));
     if (unregistered.length > 0) {

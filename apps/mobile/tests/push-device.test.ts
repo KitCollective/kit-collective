@@ -125,11 +125,32 @@ describe("this phone as a push destination", () => {
 });
 
 describe("a tapped notification", () => {
-  it("opens the sorting it is about, and nothing for data it does not know", () => {
-    const sessionId = "a0000000-0000-4000-8000-000000000001";
+  const id = "a0000000-0000-4000-8000-000000000001";
 
-    expect(tappedTarget({ type: "sorting-done", sessionId })).toEqual({ sessionId });
-    expect(tappedTarget({ type: "something-else", sessionId })).toBeNull();
+  it("opens the sorting it is about, and nothing for data it does not know", () => {
+    expect(tappedTarget({ type: "sorting-done", sessionId: id })).toEqual({
+      kind: "sorting",
+      sessionId: id,
+    });
+    expect(tappedTarget({ type: "something-else", sessionId: id })).toBeNull();
     expect(tappedTarget(undefined)).toBeNull();
+  });
+
+  it.each([
+    [
+      { type: "conversation", conversationId: id, messageId: id },
+      ["/(tabs)/inbox/[conversationId]"],
+    ],
+    [{ type: "jersey", jerseyId: id }, ["/(tabs)/search/[jerseyId]"]],
+    [
+      { type: "send-bid", jerseyId: id },
+      ["/(tabs)/search/[jerseyId]", "/(tabs)/search/send-bid/[jerseyId]"],
+    ],
+  ])("opens the screens of %o", (data, paths) => {
+    const target = tappedTarget(data);
+
+    expect(target?.kind === "screens" ? target.hrefs.map((href) => href.pathname) : []).toEqual(
+      paths,
+    );
   });
 });

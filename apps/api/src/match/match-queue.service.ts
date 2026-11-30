@@ -10,7 +10,7 @@ export class MatchQueueService {
     @Optional() @InjectQueue(MATCH_QUEUE_NAME) private readonly queue?: Queue<MatchJobPayload>,
   ) {}
 
-  enqueueFromSave(savedUserJerseyId: string, saverUserId: string): void {
+  enqueueForJersey(savedUserJerseyId: string, saverUserId: string): void {
     const payload: MatchJobPayload = { savedUserJerseyId, saverUserId };
     if (this.queue) {
       void this.queue.add("match", payload, {

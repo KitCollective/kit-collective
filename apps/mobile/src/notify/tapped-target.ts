@@ -1,7 +1,41 @@
 import { pushDataSchema } from "@kit/api-contract";
+import { type MailLinkHref, mailLinkStack } from "@/links/mail-link";
 
-/** Where a tapped notification leads, or null when its data names nothing this app opens. */
-export function tappedTarget(data: unknown): { sessionId: string } | null {
+export type TappedTarget =
+  | { kind: "sorting"; sessionId: string }
+  | { kind: "screens"; hrefs: MailLinkHref[] };
+
+/**
+ * Where a tapped notification leads, or null when its data names nothing this app opens. A push
+ * opens the same screens as the mail button about the same thing.
+ */
+export function tappedTarget(data: unknown): TappedTarget | null {
   const parsed = pushDataSchema.safeParse(data);
-  return parsed.success ? { sessionId: parsed.data.sessionId } : null;
+  if (!parsed.success) {
+    return null;
+  }
+  const push = parsed.data;
+  switch (push.type) {
+    case "sorting-done":
+      return { kind: "sorting", sessionId: push.sessionId };
+    case "conversation":
+      return {
+        kind: "screens",
+        hrefs: mailLinkStack({
+          kind: "conversation",
+          conversationId: push.conversationId,
+          ...(push.messageId ? { messageId: push.messageId } : {}),
+        }),
+      };
+    case "jersey":
+      return {
+        kind: "screens",
+        hrefs: mailLinkStack({ kind: "foreign-jersey", jerseyId: push.jerseyId }),
+      };
+    case "send-bid":
+      return {
+        kind: "screens",
+        hrefs: mailLinkStack({ kind: "send-bid", jerseyId: push.jerseyId }),
+      };
+  }
 }

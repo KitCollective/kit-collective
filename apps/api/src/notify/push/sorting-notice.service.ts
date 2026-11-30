@@ -1,9 +1,8 @@
-import { type Db, sortingNotice, visionLog } from "@kit/db";
+import { type Db, visionLog } from "@kit/db";
 import { Inject, Injectable, Logger, type OnModuleDestroy } from "@nestjs/common";
 import { eq } from "drizzle-orm";
 import { DB } from "../../db/db.module.js";
-import { composeSortingDonePush } from "../kinds/push-sorting-done.js";
-import { PushService } from "./push.service.js";
+import { PushGate } from "./push-gate.service.js";
 
 /**
  * How long an open app has to fetch the finished result before it counts as closed. The app polls
@@ -24,7 +23,7 @@ export class SortingNoticeService implements OnModuleDestroy {
 
   constructor(
     @Inject(DB) private readonly db: Db,
-    private readonly pushService: PushService,
+    private readonly pushGate: PushGate,
   ) {}
 
   sortingFinished(sorting: FinishedSorting): void {
@@ -61,22 +60,8 @@ export class SortingNoticeService implements OnModuleDestroy {
       if (!job || job.resultReadAt) {
         return;
       }
-      const tokens = await this.pushService.reachableTokens(userId);
-      if (tokens.length === 0) {
-        return;
-      }
-      // The insert is the claim: a second run of the same session finds it taken.
-      const claimed = await this.db
-        .insert(sortingNotice)
-        .values({ userId, sessionId })
-        .onConflictDoNothing()
-        .returning({ sessionId: sortingNotice.sessionId });
-      if (claimed.length === 0) {
-        return;
-      }
-      await this.pushService.deliver(tokens, composeSortingDonePush(sessionId));
+      await this.pushGate.send({ kind: "sorting-done", recipientId: userId, sessionId });
     } catch (error) {
-      // Error name only: no token reaches the log.
       const name = error instanceof Error ? error.name : "unknown error";
       this.logger.warn(`Sorting notice was not sent (${name}).`);
     }

@@ -16,9 +16,16 @@ export const pushDeviceUnregisterSchema = z.object({ token: pushTokenSchema }).s
 
 export type PushDeviceUnregister = z.infer<typeof pushDeviceUnregisterSchema>;
 
-/** What a tapped notification carries, so the app can open the right place. */
+const id = z.string().uuid();
+
+/** What a tapped notification carries: the place it opens (docs/push-notifications.md). */
 export const pushDataSchema = z.discriminatedUnion("type", [
-  z.object({ type: z.literal("sorting-done"), sessionId: z.string().uuid() }).strict(),
+  z.object({ type: z.literal("sorting-done"), sessionId: id }).strict(),
+  z
+    .object({ type: z.literal("conversation"), conversationId: id, messageId: id.optional() })
+    .strict(),
+  z.object({ type: z.literal("jersey"), jerseyId: id }).strict(),
+  z.object({ type: z.literal("send-bid"), jerseyId: id }).strict(),
 ]);
 
 export type PushData = z.infer<typeof pushDataSchema>;
