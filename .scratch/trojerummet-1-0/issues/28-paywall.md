@@ -22,7 +22,7 @@ write-scope: apps/mobile/src/premium/**, apps/mobile/src/ui/**
 
 ## State 2026-11-30
 
-Ticked on tests only (view model, activity guard, source wiring). **No screen has been seen**: no simulator, no native build, no device flow, and no purchase of any kind was made.
+Ticked on tests only (view model, activity guard, source wiring). **No screen was seen while building**: no simulator, no native build, no device flow, and no purchase of any kind was made.
 
 Not seen: the trial sheet, buy with each plan, loading, store unavailable, web, in progress, failed, restore, cancel in the store's sheet, drag to dismiss over the scrolling content, the close button's place beside the title, small screens, dark, large text, VoiceOver, Android.
 
@@ -31,7 +31,6 @@ Not seen: the trial sheet, buy with each plan, loading, store unavailable, web, 
 - Set 349 kr. a year and 39 kr. a month on `com.kitcollective.premium.year` and `.month` in App Store Connect and Play Console. Nothing was configured, and the app only shows what the store returns.
 - Approve the renewal text (not drawn): "Fornyes automatisk for <price> om året, indtil du opsiger. Betales med din Apple-konto, når du bekræfter. Opsig senest 24 timer før perioden udløber under Abonnementer i App Store." (Play has its own ending.)
 - Vilkår and Privatliv still open nothing: no URL is decided. Both stores require working links before review.
-- The paywall ratchet still demands the old two-button dock and fails until `ticket28-paywall-ratchet.patch` (session's shared notes folder, not applied) is approved. `src/components/paywall-sheet.tsx` is a re-export kept only so that ratchet cannot pass unread; the patch removes it.
 
 ## Where the build differs from the boards, and choices to confirm
 
@@ -45,6 +44,15 @@ Not seen: the trial sheet, buy with each plan, loading, store unavailable, web, 
 ## Outside the write-scope
 
 `src/auth/AuthProvider.tsx` (it owns the paywall's state), and `tests/paywall-sheet.test.ts` and `tests/plus-view-model.test.ts`, whose assertions described the old sheet and copy.
+
+## Seen on the simulator 2026-11-30
+
+Reported by the coordinating session, with a store that never gives a price:
+
+- Ønsker without Plus kept a grey skeleton bar under its button. Fixed: the bar shows only until the store answers or fails, then the line is empty. The fix itself has not been seen.
+- The paywall says "Prisen kan ikke hentes lige nu" while "Start gratis prøve" stays enabled. Unchanged, for the user to decide: the trial takes no payment, so it was built not to wait for the store.
+
+The user applied the paywall ratchet patch on 2026-11-30; the re-export at the old paywall path is gone.
 
 ## Gaps
 

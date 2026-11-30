@@ -7,6 +7,8 @@ import { wishlistSellPageStyle } from "./wishlist-sell-page-style";
 
 type WishlistSellPageProps = {
   sell: SellPage;
+  /** True while the store has not answered; without it a missing price leaves the line empty. */
+  priceLoading: boolean;
   onPressPlus: () => void;
 };
 
@@ -24,7 +26,7 @@ const EXAMPLE = {
  * Ønsker for a Collector without Plus: it says what the feature does, shows one example Wish and
  * one button. Nothing opens or starts by itself (docs/design-system.md → Ønsker, Without Plus).
  */
-export function WishlistSellPage({ sell, onPressPlus }: WishlistSellPageProps) {
+export function WishlistSellPage({ sell, priceLoading, onPressPlus }: WishlistSellPageProps) {
   const style = wishlistSellPageStyle(useKitTheme());
   const insets = useStableSafeAreaInsets();
 
@@ -82,11 +84,11 @@ export function WishlistSellPage({ sell, onPressPlus }: WishlistSellPageProps) {
             <Text variant="caption" color="contentSecondary">
               {sell.caption}
             </Text>
-          ) : (
+          ) : priceLoading ? (
             <View style={style.captionSkeleton}>
               <Skeleton shape="line" />
             </View>
-          )}
+          ) : null}
         </View>
       </View>
     </Screen>

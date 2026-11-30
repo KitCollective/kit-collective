@@ -1,7 +1,11 @@
 import { OFFER_PRODUCT_IDS } from "@kit/domain";
 import { describe, expect, it } from "vitest";
 import type { PaywallOfferState } from "../src/premium/paywall-offer";
-import { buildPaywallSheetView, type PaywallSheetInput } from "../src/premium/paywall-view-model";
+import {
+  buildPaywallSheetView,
+  isStorePriceLoading,
+  type PaywallSheetInput,
+} from "../src/premium/paywall-view-model";
 
 const offer: PaywallOfferState = {
   iapAvailable: true,
@@ -147,6 +151,16 @@ describe("price loading and store unavailable", () => {
 
   it("holds the trial's price line while the price loads", () => {
     expect(view({ body: { ...trialBody, priceLine: null }, offer: null }).note).toBeNull();
+  });
+});
+
+describe("isStorePriceLoading", () => {
+  it("is true only until the store has answered or failed", () => {
+    expect(isStorePriceLoading(null, false)).toBe(true);
+    expect(isStorePriceLoading(null, true)).toBe(false);
+    expect(isStorePriceLoading(offer, false)).toBe(false);
+    // An answer without a price is still an answer: nothing more is coming.
+    expect(isStorePriceLoading({ ...offer, monthPrice: null }, false)).toBe(false);
   });
 });
 

@@ -37,7 +37,11 @@ import {
   restorePaywallPurchases,
 } from "@/premium/paywall-offer";
 import { PaywallSheet } from "@/premium/paywall-sheet";
-import { buildPaywallSheetView, type PaywallPlanId } from "@/premium/paywall-view-model";
+import {
+  buildPaywallSheetView,
+  isStorePriceLoading,
+  type PaywallPlanId,
+} from "@/premium/paywall-view-model";
 import {
   type PlusAccessState,
   resolvePaywallBody,
@@ -71,6 +75,8 @@ type AuthContextValue = {
     offer: TrialTerms | null;
     /** The monthly store price, `null` until the store answers. */
     monthPrice: string | null;
+    /** False once the store has answered, with or without a price. */
+    priceLoading: boolean;
     /** Loads Offer and the store prices, for a screen that shows them before any tap. */
     loadTerms: () => void;
     openPaywall: () => Promise<void>;
@@ -358,6 +364,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         accessState,
         offer: billingOffer,
         monthPrice: paywallOffer?.monthPrice ?? null,
+        priceLoading: isStorePriceLoading(paywallOffer, storeFailed),
         loadTerms,
         openPaywall,
       },
@@ -377,7 +384,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       closePaywall,
       accessState,
       billingOffer,
-      paywallOffer?.monthPrice,
+      paywallOffer,
+      storeFailed,
       loadTerms,
     ],
   );

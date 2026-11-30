@@ -165,6 +165,7 @@ export function WishlistScreen() {
     return (
       <WishlistSellPage
         sell={resolveSellPage(plus.accessState, plus.offer, plus.monthPrice)}
+        priceLoading={plus.priceLoading}
         onPressPlus={() => void plus.openPaywall()}
       />
     );

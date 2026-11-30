@@ -138,6 +138,11 @@ function storeStatus(offer: PaywallOfferState | null, failed: boolean): PaywallS
   return offer.monthPrice || offer.yearPrice ? "ready" : "unavailable";
 }
 
+/** False once the store has answered or failed, so no placeholder waits for it forever. */
+export function isStorePriceLoading(offer: PaywallOfferState | null, failed: boolean): boolean {
+  return offer === null && !failed;
+}
+
 /** What the stores require beside an auto-renewing subscription. */
 function renewalTerms(plan: PaywallPlanId, price: string, platform: string): string {
   const android = platform === "android";
