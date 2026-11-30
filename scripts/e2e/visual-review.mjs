@@ -10,8 +10,8 @@
  *                     steps: [{ id, label, after, before }], videos: { after?, before? }, dropped: [...] }
  *   after/<step>.png, before/<step>.png, after/failure.png, before/failure.png, after.mp4, before.mp4
  *
- * Paths in the manifest are relative to the folder. A reader (the software factory's `visual-review`
- * gate check) needs nothing else: no Maestro names, no flow text.
+ * Paths in the manifest are relative to the folder. A reader needs nothing else: no Maestro names,
+ * no flow text.
  *
  * Usage: node scripts/e2e/visual-review.mjs --flow kit-509 --after <dir> --before <dir> --out <dir>
  *          --head <sha> --base <sha> --run-url <url> --after-status passed|failed
@@ -24,7 +24,7 @@ import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { findArtifacts } from "./artifacts.mjs";
 
-/** Paperclip's default attachment cap (PAPERCLIP_ATTACHMENT_MAX_BYTES): a bigger file is left out. */
+/** The largest file the artifact carries: a bigger one is left out. */
 export const MAX_FILE_BYTES = 10 * 1024 * 1024;
 const STATUSES = new Set(["passed", "failed", "skipped"]);
 
