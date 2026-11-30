@@ -47,7 +47,7 @@ function Camera({ onPicture }: { onPicture: (uri: string) => Promise<void> }) {
     await onPicture(photo.uri);
   };
 
-  const selectPhoto = async () => {
+  const pickFromLibrary = async () => {
     await Haptics.selectionAsync();
     const result = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: "images",
@@ -67,7 +67,7 @@ function Camera({ onPicture }: { onPicture: (uri: string) => Promise<void> }) {
           <TouchableOpacity onPress={takePhoto} style={{ width: 64, height: 64, borderRadius: 99, backgroundColor: "white" }} />
         </GlassView>
         <View style={{ flexDirection: "row", justifyContent: "space-around", paddingHorizontal: 8 }}>
-          <GlassButton onPress={selectPhoto} icon="photo" />
+          <GlassButton onPress={pickFromLibrary} icon="photo" />
           <GlassButton onPress={() => setType(t => t === "back" ? "front" : "back")} icon="arrow.triangle.2.circlepath" />
         </View>
       </View>
