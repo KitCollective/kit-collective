@@ -1,0 +1,51 @@
+# Picks the one fixture photo through the app's own picker (iOS), from the source sheet. The
+# simulator's library holds the fixture photo, newest first, among the iOS sample photos. On a
+# simulator created today the fixture is from today, so it is chosen already; on an older one the
+# picker opens on Seneste with nothing chosen, and the first cell is the fixture.
+# The access dialog shows only when the launch did not grant the library; its button is system
+# text, so English and Danish are both matched.
+appId: app.kitcollective.mobile
+---
+- tapOn: Fotos
+# A slow hosted simulator can swallow the tap on "Fotos" while the source sheet is still coming in,
+# leaving the sheet up. "Filer" is only on that sheet, so a repeat tap cannot land elsewhere.
+- repeat:
+    while:
+      visible: Filer
+    times: 2
+    commands:
+      - runFlow: settle.yaml
+      - runFlow:
+          when:
+            visible: Filer
+          commands:
+            - tapOn:
+                text: Fotos
+                optional: true
+- extendedWaitUntil:
+    visible: "Allow Full Access|Tillad fuld adgang"
+    timeout: 5000
+    optional: true
+- runFlow:
+    when:
+      visible: "Allow Full Access|Tillad fuld adgang"
+    commands:
+      - tapOn: "Allow Full Access|Tillad fuld adgang"
+# A cell is on screen once the library has been read, on whichever tab the picker opened.
+- extendedWaitUntil:
+    visible:
+      id: pick-photo-0
+    timeout: 60000
+- waitForAnimationToEnd:
+    timeout: 5000
+- runFlow:
+    when:
+      visible: "Vælg fotos"
+    commands:
+      - tapOn:
+          id: pick-photo-0
+- extendedWaitUntil:
+    visible: "Brug 1 foto"
+    timeout: 10000
+- tapOn:
+    id: pick-confirm

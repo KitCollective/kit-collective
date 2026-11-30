@@ -178,58 +178,27 @@ export function plural(count: number, one: string, many: string): string {
 }
 
 /**
- * Title of the overview. While Vision runs: **Sorterer 16 fotos**. When it found jerseys:
+ * Title of the overview. When Vision found jerseys:
  * **6 trøjer fundet**. When it found none (it did not answer, or nothing grouped): **16 fotos er
  * gemt** (Revision 2026-10-09, item 6), never "0 trøjer fundet".
  */
-export function overviewTitle(input: {
-  analyzing: boolean;
-  totalPhotos: number;
-  jerseyCount: number;
-}): string {
-  if (input.analyzing) {
-    return `Sorterer ${plural(input.totalPhotos, "foto", "fotos")}`;
-  }
+export function overviewTitle(input: { totalPhotos: number; jerseyCount: number }): string {
   if (input.jerseyCount === 0) {
     return `${plural(input.totalPhotos, "foto", "fotos")} er gemt`;
   }
   return `${plural(input.jerseyCount, "trøje", "trøjer")} fundet`;
 }
 
-/** `mono` line under the title. `null` while Vision runs: the lock gives it no line there. */
+/** `mono` line under the title. */
 export function overviewCaption(input: {
-  analyzing: boolean;
   failed: boolean;
   totalPhotos: number;
   jerseyCount: number;
-}): string | null {
-  if (input.analyzing) {
-    return null;
-  }
+}): string {
   if (input.jerseyCount === 0) {
     return input.failed ? "Vision svarede ikke" : plural(input.totalPhotos, "foto", "fotos");
   }
   return `${plural(input.totalPhotos, "foto", "fotos")} · sorteret`;
-}
-
-/** Share of the photos that already sit on a jersey. */
-export function overviewProgress(input: { totalPhotos: number; unboundCount: number }): number {
-  if (input.totalPhotos <= 0) {
-    return 0;
-  }
-  const placed = Math.max(0, input.totalPhotos - input.unboundCount);
-  return Math.min(1, placed / input.totalPhotos);
-}
-
-const SKELETON_ROWS_MAX = 3;
-const PHOTOS_PER_PENDING_ROW = 3;
-
-/** Rows still to land while Vision runs. A guess from the pile, since Vision gives no count. */
-export function pendingSkeletonRows(input: { analyzing: boolean; unboundCount: number }): number {
-  if (!input.analyzing || input.unboundCount <= 0) {
-    return 0;
-  }
-  return Math.min(SKELETON_ROWS_MAX, Math.ceil(input.unboundCount / PHOTOS_PER_PENDING_ROW));
 }
 
 const THUMBS_MAX = 3;
@@ -351,21 +320,10 @@ export type OverviewDockModel = {
 };
 
 export function overviewDock(input: {
-  analyzing: boolean;
   /** Vision did not answer and nothing was found. */
   failed: boolean;
   unsavedCount: number;
-  firstTitle: string | null;
 }): OverviewDockModel {
-  if (input.analyzing) {
-    return {
-      primary: {
-        label: `Start med ${input.firstTitle ?? "første trøje"}`,
-        disabled: input.unsavedCount === 0,
-      },
-      tertiary: "Sortér selv i stedet",
-    };
-  }
   if (input.failed && input.unsavedCount === 0) {
     return {
       primary: { label: "Prøv Vision igen", disabled: false },

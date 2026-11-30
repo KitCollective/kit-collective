@@ -1,12 +1,21 @@
 import type { Theme } from "@/kit-theme/theme";
 
-export function conditionScaleStyle(theme: Theme) {
+export type ConditionScaleSurface = "canvas" | "panel";
+
+export function conditionScaleStyle(
+  theme: Theme,
+  { surface = "canvas" }: { surface?: ConditionScaleSurface } = {},
+) {
+  // On a grey panel the row is white and the chosen cell grey, so both still read.
+  const onPanel = surface === "panel";
+  const raised = theme.scheme === "dark" ? theme.color.fillTertiary : theme.color.surface;
+
   return {
     track: {
       flexDirection: "row" as const,
       padding: theme.space.xs,
       borderRadius: theme.radius.lg,
-      backgroundColor: theme.color.fillSecondary,
+      backgroundColor: onPanel ? theme.color.surface : theme.color.fillSecondary,
     },
     cell: {
       flex: 1,
@@ -21,7 +30,7 @@ export function conditionScaleStyle(theme: Theme) {
       bottom: theme.space.xs,
       left: theme.space.xs,
       borderRadius: theme.radius.md,
-      backgroundColor: theme.scheme === "dark" ? theme.color.fillTertiary : theme.color.surface,
+      backgroundColor: onPanel ? theme.color.fillTertiary : raised,
       ...theme.elevation.selected,
     },
     ends: {
