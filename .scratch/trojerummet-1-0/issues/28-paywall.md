@@ -59,3 +59,12 @@ The user applied the paywall ratchet patch on 2026-11-30; the re-export at the o
 - Shared `Sheet`: no close button or print title, no scroll handoff to the drag, no way to hold it open.
 - Shared `Button`: loading hides the label.
 - Not changed, found while reading: the Android purchase request sends no subscription offer token, which Play Billing needs.
+
+## Sales page for the unused trial 2026-11-30
+
+Chosen by Nicklas: proposal A with the movement of proposal B (Paper page 20), on a drawn rail with no photo.
+
+- The trial shows a rail where a drawn jersey lands once, the headline, one sentence, the price line and "Prøv gratis i N dage". The three-line timeline, including the day-2 reminder line, and the benefit list are gone from the trial. The buy body is unchanged.
+- Seen on the simulator (light, iOS 27, no store price) with the `wishlist-paywall` flow, including the recording of the landing.
+- Not seen: with a price, dark, small screens, large text, reduce motion, VoiceOver, Android.
+- A photo later needs an exception to the rule that jersey photos come from the API.
