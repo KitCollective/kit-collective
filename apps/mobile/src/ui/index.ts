@@ -1,6 +1,9 @@
 export { AmountField, type AmountFieldProps } from "./amount-field";
+export { ApplyToAllDock, type ApplyToAllDockProps } from "./apply-to-all-dock";
 export { Avatar, type AvatarProps } from "./avatar";
 export { Banner, type BannerProps } from "./banner";
+export { BulkGrid } from "./bulk-grid";
+export { BulkTile, type BulkTileProps } from "./bulk-tile";
 export { Button, type ButtonProps } from "./button";
 export { ChoiceRow, type ChoiceRowProps } from "./choice-row";
 export { CodeField, type CodeFieldProps } from "./code-field";
@@ -17,7 +20,9 @@ export { Divider, Inline, Inset, Screen, Stack } from "./layout";
 export type { Align, Justify, SpaceToken } from "./layout-style";
 export { ListRow, type ListRowProps } from "./list-row";
 export { Lockup } from "./lockup";
+export { MoveTarget, type MoveTargetProps, NewPileTarget } from "./move-target";
 export { PhotoStage, type PhotoStageProps } from "./photo-stage";
+export { PhotoThumb, type PhotoThumbProps } from "./photo-thumb";
 export { PickCell, type PickCellProps } from "./pick-cell";
 export { PileRow, type PileRowProps, PileRowWaiting } from "./pile-row";
 export { Pressable, type PressableProps } from "./pressable";
@@ -30,6 +35,7 @@ export {
   type ScreenHeaderProps,
 } from "./screen-header";
 export { SearchField, type SearchFieldProps } from "./search-field";
+export { SeasonChoice, type SeasonChoiceProps } from "./season-choice";
 export { SegmentedControl, type SegmentedControlProps } from "./segmented-control";
 export { Sheet, type SheetProps } from "./sheet";
 export { Skeleton } from "./skeleton";

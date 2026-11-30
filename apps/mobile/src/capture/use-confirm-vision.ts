@@ -12,8 +12,13 @@ import {
   setDraftCatalogSide,
   setDraftPlayer,
   setDraftSeason,
+  updateDraft,
 } from "@/capture/captureSession";
-import type { CaptureJerseyDraft, CaptureSessionMutator } from "@/capture/captureSessionTypes";
+import type {
+  CaptureJerseyDraft,
+  CaptureSessionMutator,
+  DraftIdentityRead,
+} from "@/capture/captureSessionTypes";
 import {
   confirmManualEditMask,
   resetConfirmManualEdits,
@@ -24,6 +29,7 @@ import {
   identityQueueFingerprint,
   identityRunKey,
   identitySettledSnapshot,
+  isIdentityReadNeeded,
   nextQueuedIdentityDraft,
   raceWithTimeout,
   remainingIdentityBudget,
@@ -31,13 +37,19 @@ import {
   shouldSyncIdentityChrome,
 } from "@/capture/identityDraftQueue";
 import {
+  EMPTY_IDENTITY_DRAFT_STATE,
   type IdentityDraftState,
   type IdentityDraftStates,
-  identityStateFor,
+  identityStateFromDraft,
   landIdentityResult,
   patchIdentityState,
   resetIdentityState,
 } from "@/capture/identityDraftState";
+import {
+  claimIdentityRead,
+  isIdentityReadClaimed,
+  subscribeIdentityReads,
+} from "@/capture/identityReadLedger";
 import { buildIdentitySuggestRequest } from "@/capture/identitySuggestRequest";
 import { isNetworkFailure } from "@/capture/offline";
 import { waitingPrepareCalls } from "@/capture/photoPrepare";
@@ -186,7 +198,27 @@ type UseConfirmVisionOptions = {
   setJobId: (jobId: string | null) => void;
   setSelectedSeasonLabel: (label: string | null) => void;
   onPremiumRequired?: () => Promise<boolean>;
+  /** Jerseys this screen leaves alone, such as ones the Collector has already named. */
+  skipDraft?: (draft: CaptureJerseyDraft) => boolean;
+  /** A read finished, here or on another screen: the saved session may have changed. */
+  onReadSaved?: () => void;
 };
+
+/** Saves on the jersey what its read left to settle, so the next screen does not read again. */
+function saveIdentityRead(
+  mutate: CaptureSessionMutator,
+  draftId: string,
+  patch: Partial<DraftIdentityRead>,
+): void {
+  mutate((current) =>
+    updateDraft(current, draftId, (draft) => {
+      const read: DraftIdentityRead | undefined = patch.key
+        ? { jobId: null, ...EMPTY_IDENTITY_DRAFT_STATE, ...patch, key: patch.key }
+        : draft.identityRead && { ...draft.identityRead, ...patch };
+      return read ? { ...draft, identityRead: read } : draft;
+    }),
+  );
+}
 
 /**
  * Keeps optional Vision work behind one interface. It owns job start/poll/apply state;
@@ -202,11 +234,16 @@ export function useConfirmVision({
   setJobId,
   setSelectedSeasonLabel,
   onPremiumRequired,
+  skipDraft,
+  onReadSaved,
 }: UseConfirmVisionOptions) {
   const [polling, setPolling] = useState(false);
   const draftRef = useRef(draft);
   draftRef.current = draft;
-  setConfirmManualEditsDraft(draft?.id ?? null);
+  // The overview watches no single jersey, and must not take the visible one from Confirm.
+  if (draft) {
+    setConfirmManualEditsDraft(draft.id);
+  }
   // Everything Vision left pending belongs to one jersey. Switching tabs, or another jersey's
   // read starting or landing, must not touch it.
   const [identityStates, setIdentityStates] = useState<IdentityDraftStates>({});
@@ -216,10 +253,8 @@ export function useConfirmVision({
   const resetIdentity = useCallback((draftId: string) => {
     setIdentityStates((current) => resetIdentityState(current, draftId));
   }, []);
-  const { suggestion, applied, catalogMiss, catalogMissHint } = identityStateFor(
-    identityStates,
-    draft?.id ?? null,
-  );
+  const { suggestion, applied, catalogMiss, catalogMissHint } =
+    (draft ? identityStates[draft.id] : undefined) ?? identityStateFromDraft(draft);
   const appliedJobId = useRef<string | null>(null);
   const snapshotsByDraftRef = useRef(new Map<string, IdentityFieldSnapshot>());
   const startedIdentityKeysRef = useRef(new Set<string>());
@@ -238,9 +273,46 @@ export function useConfirmVision({
   const [offlineDraftIds, setOfflineDraftIds] = useState<ReadonlySet<string>>(() => new Set());
   /** Bumped by a retry, so the queue runs again for photos that have not changed. */
   const [retryCount, setRetryCount] = useState(0);
+  /** Run keys that finished here, found or not. A jersey whose photos change gets a new key. */
+  const [settledKeys, setSettledKeys] = useState<ReadonlySet<string>>(() => new Set());
+  const skipDraftRef = useRef(skipDraft);
+  skipDraftRef.current = skipDraft;
+  const onReadSavedRef = useRef(onReadSaved);
+  onReadSavedRef.current = onReadSaved;
+  /** No token means paused: nothing new is read, also not by a loop already running. */
+  const activeRef = useRef(false);
+  activeRef.current = Boolean(accessToken);
+  /** Bumped when another screen's read ends, so a jersey that was left to it is looked at. */
+  const [elsewhereCount, setElsewhereCount] = useState(0);
+  const ownReadsRef = useRef(new Set<string>());
+
+  useEffect(
+    () =>
+      subscribeIdentityReads((key) => {
+        onReadSavedRef.current?.();
+        // Our own reads are followed by our own loop.
+        if (!ownReadsRef.current.has(key)) {
+          setElsewhereCount((count) => count + 1);
+        }
+      }),
+    [],
+  );
+
+  /** The next jersey this screen may read now. */
+  const nextDraft = useCallback(
+    () =>
+      nextQueuedIdentityDraft(
+        sessionDraftsRef.current.filter(
+          (entry) =>
+            !skipDraftRef.current?.(entry) && !isIdentityReadClaimed(identityRunKey(entry)),
+        ),
+        startedIdentityKeysRef.current,
+      ),
+    [],
+  );
 
   const applySuggestions = useCallback(
-    async (job: VisionJobResponse, targetDraftId?: string) => {
+    async (job: VisionJobResponse, targetDraftId?: string, readKey?: string) => {
       if (job.status !== "ready" || !sessionId) {
         return;
       }
@@ -261,17 +333,24 @@ export function useConfirmVision({
       };
       snapshotsByDraftRef.current.set(currentDraftId, snapshot);
 
+      let landed: Partial<IdentityDraftState> = {};
       await landIdentityResult({
         job,
         targetDraftId: currentDraftId,
         activeDraftId: () => draftRef.current?.id ?? null,
         accessToken,
         mutate,
-        patchIdentity,
+        patchIdentity: (id, patch) => {
+          landed = { ...landed, ...patch };
+          patchIdentity(id, patch);
+        },
         setSelectedSeasonLabel,
         fetchSeasons: fetchClubSeasons,
         manualEdits: () => confirmManualEditMask(currentDraftId),
       });
+      if (readKey) {
+        saveIdentityRead(mutate, currentDraftId, { ...landed, key: readKey, jobId: job.jobId });
+      }
     },
     [accessToken, mutate, sessionId, patchIdentity, setSelectedSeasonLabel],
   );
@@ -294,12 +373,17 @@ export function useConfirmVision({
 
   useEffect(() => {
     // A retry is a new queue even though the photos have not changed.
-    const attempt = queueFingerprint ? `${retryCount}|${queueFingerprint}` : "";
+    const attempt = queueFingerprint ? `${retryCount}.${elsewhereCount}|${queueFingerprint}` : "";
     const previousFingerprint = prevQueueFingerprintRef.current;
     prevQueueFingerprintRef.current = attempt;
 
+    if (!accessToken) {
+      // Paused: the same queue is looked at again once there is a token.
+      prevQueueFingerprintRef.current = null;
+      return;
+    }
+
     if (
-      !accessToken ||
       !shouldAttemptIdentityQueue({
         hasAccessToken: true,
         queueFingerprint: attempt,
@@ -329,14 +413,16 @@ export function useConfirmVision({
     };
 
     const runQueuedDraft = async () => {
-      const next = nextQueuedIdentityDraft(
-        sessionDraftsRef.current,
-        startedIdentityKeysRef.current,
-      );
+      const next = nextDraft();
       if (!next) {
         return false;
       }
       const key = identityRunKey(next);
+      const release = claimIdentityRead(key);
+      if (!release) {
+        return false;
+      }
+      ownReadsRef.current.add(key);
       startedIdentityKeysRef.current.add(key);
       snapshotsByDraftRef.current.delete(next.id);
       setInFlightDraftId(next.id);
@@ -369,12 +455,15 @@ export function useConfirmVision({
               setPolling(true);
             }
           },
-          applyReady: (job) => applySuggestionsRef.current(job, next.id),
+          applyReady: (job) => applySuggestionsRef.current(job, next.id, key),
           settleIdle,
           onOffline: () => setOfflineDraftIds((current) => new Set(current).add(next.id)),
           log: defaultIdentityRunLog,
         });
       } finally {
+        release();
+        ownReadsRef.current.delete(key);
+        setSettledKeys((current) => new Set(current).add(key));
         setSettledDraftIds((current) => new Set(current).add(next.id));
         setInFlightDraftId((current) => (current === next.id ? null : current));
         if (syncChrome()) {
@@ -398,7 +487,7 @@ export function useConfirmVision({
           await new Promise((resolve) => setTimeout(resolve, VISION_IDENTITY_DEBOUNCE_MS));
         }
         try {
-          while (!identityUnmountedRef.current) {
+          while (!identityUnmountedRef.current && activeRef.current) {
             const ran = await runQueuedDraft();
             if (ran) {
               continue;
@@ -413,10 +502,8 @@ export function useConfirmVision({
           identityLoopActiveRef.current = false;
           if (
             !identityUnmountedRef.current &&
-            (identityKickAgainRef.current ||
-              Boolean(
-                nextQueuedIdentityDraft(sessionDraftsRef.current, startedIdentityKeysRef.current),
-              ))
+            activeRef.current &&
+            (identityKickAgainRef.current || Boolean(nextDraft()))
           ) {
             identityKickAgainRef.current = false;
             launchIdentityLoop(false);
@@ -428,6 +515,8 @@ export function useConfirmVision({
     launchIdentityLoop(true);
   }, [
     accessToken,
+    elsewhereCount,
+    nextDraft,
     onPremiumRequired,
     queueFingerprint,
     resetIdentity,
@@ -546,12 +635,9 @@ export function useConfirmVision({
         // Season list is a Data drill convenience — Brug already wrote the draft.
       }
     }
-    patchIdentity(ownerDraftId, {
-      suggestion: null,
-      applied: true,
-      catalogMiss: false,
-      catalogMissHint: null,
-    });
+    const used = { suggestion: null, applied: true, catalogMiss: false, catalogMissHint: null };
+    patchIdentity(ownerDraftId, { ...identityStateFromDraft(draftRef.current), ...used });
+    saveIdentityRead(mutate, ownerDraftId, used);
   }, [accessToken, mutate, patchIdentity, setSelectedSeasonLabel, suggestion]);
 
   const retryOffline = () => {
@@ -585,11 +671,18 @@ export function useConfirmVision({
     analyzing: polling,
     /** Vision, not the collector, filled the active jersey's facts. */
     filledByVision: applied,
-    settledDraftIds,
+    /** Also the jerseys whose read was saved by an earlier visit or another screen. */
+    settledDraftIds: new Set([
+      ...settledDraftIds,
+      ...sessionDrafts.filter((entry) => !isIdentityReadNeeded(entry)).map((entry) => entry.id),
+    ]),
+    settledKeys,
     applySuggestion,
     dismissSuggestion: () => {
-      if (draftRef.current) {
-        patchIdentity(draftRef.current.id, { suggestion: null });
+      const current = draftRef.current;
+      if (current) {
+        patchIdentity(current.id, { ...identityStateFromDraft(current), suggestion: null });
+        saveIdentityRead(mutate, current.id, { suggestion: null });
       }
     },
   };
