@@ -70,7 +70,7 @@ describe("foreign jersey dock: Skriv til <handle> (KIT-298 AC 1, 2)", () => {
 describe("Peer Profil: Skriv besked (KIT-298 AC 3)", () => {
   it("holds one primary Button under the identity block, not on the collector's own profile", () => {
     const source = peerScreen();
-    const identity = source.indexOf("<PeerIdentityCard");
+    const identity = source.indexOf("<PageIdentity");
     const button = source.indexOf('label="Skriv besked"');
 
     expect(button).toBeGreaterThan(identity);

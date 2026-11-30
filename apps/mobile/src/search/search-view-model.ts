@@ -4,7 +4,7 @@ import type {
   CollectionDiscoverTypeahead,
   CollectionJersey,
 } from "@kit/api-contract";
-import { JERSEY_SIZE_LABELS_DA, KIT_TYPE_LABELS_DA } from "@kit/domain";
+import { KIT_TYPE_LABELS_DA } from "@kit/domain";
 
 /**
  * Pure Søg view-model (docs/design-system.md → Søg home and typeahead, and Revision
@@ -22,9 +22,7 @@ export type SearchTile = {
   club: string;
   season: string;
   /** The tile's one second line. */
-  detail: string;
-  /** Not on the tile of a shelf; the Kit page lists it. */
-  size: string;
+  detail?: string;
   crestPath: string;
   photo: CollectionDiscoverJersey["photos"][number] | null;
 };
@@ -73,7 +71,6 @@ export function buildSearchTile(jersey: CollectionDiscoverJersey): SearchTile {
     club: jersey.clubLabel,
     season: jersey.seasonLabel,
     detail: KIT_TYPE_LABELS_DA[jersey.type],
-    size: JERSEY_SIZE_LABELS_DA[jersey.size],
     crestPath: sideMarkPath(jersey),
     photo: jersey.photos[0] ?? null,
   };
@@ -257,7 +254,7 @@ function hitInitials(name: string): string {
   return name.trim().slice(0, 2).toUpperCase();
 }
 
-function jerseyCountLabel(count: number): string {
+export function jerseyCountLabel(count: number): string {
   return count === 1 ? "1 trøje" : `${count} trøjer`;
 }
 

@@ -1,5 +1,5 @@
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { CatalogDrillScreen } from "@/components/catalog-drill-screen";
+import { CatalogDrillScreen } from "@/search/catalog-drill-screen";
 import { space } from "@/theme/tokens";
 
 export default function SearchPlayerDrillScreen() {

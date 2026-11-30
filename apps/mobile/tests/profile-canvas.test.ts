@@ -62,7 +62,9 @@ describe("Se som andre on the Peer Profil screen (KIT-520 AC 5)", () => {
 
   it("hides More and its Sheet on one's own view", () => {
     expect(peer).toContain("isOwnView");
-    expect(peer).toMatch(/isOwnView \? undefined : \(\s*<IconButton\s+name="Flere handlinger"/);
-    expect(peer).toMatch(/isOwnView \? null : \(\s*<Sheet/);
+    expect(peer).toMatch(
+      /!profile \|\| isOwnView\s*\? undefined\s*: \{\s*icon: "ellipsis-horizontal",\s*label: "Flere handlinger"/,
+    );
+    expect(peer).toMatch(/profile && !isOwnView \? \(\s*<ModerationSheet/);
   });
 });

@@ -144,7 +144,6 @@ describe("buildSearchHome", () => {
       club: "FC København",
       season: "2023/24",
       detail: "Hjemme",
-      size: "M",
       crestPath: `/v1/collection/marks/club/${CLUB_ID}`,
       photo: fullHome().openForBid?.[0]?.photos[0],
     });
@@ -249,7 +248,7 @@ function scrambledTypeahead(): CollectionDiscoverTypeahead {
       { clubId: CLUB_ID, clubLabel: "FC København", jerseyCount: 2 },
       { clubId: OTHER_CLUB_ID, clubLabel: "Brøndby IF", jerseyCount: 7 },
     ],
-    jerseys: [discoverJersey({ size: "xl" })],
+    jerseys: [discoverJersey()],
   };
 }
 
@@ -385,7 +384,7 @@ describe("buildSearchTypeahead", () => {
 
     expect(jerseyCount).toBe(1);
     expect(tiles).toHaveLength(1);
-    expect(tiles[0]).toMatchObject({ club: "FC København", season: "2023/24", size: "XL" });
+    expect(tiles[0]).toMatchObject({ club: "FC København", season: "2023/24" });
     expect(tiles[0]?.href).toBe(`/(tabs)/search/${JERSEY_ID}`);
   });
 

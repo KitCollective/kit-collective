@@ -9,7 +9,7 @@ const nationalTeamRoutePath = join(
 );
 const clubRoutePath = join(__dirname, "../app/(tabs)/search/club/[clubId].tsx");
 const searchIndexPath = join(__dirname, "../app/(tabs)/search/index.tsx");
-const catalogDrillPath = join(__dirname, "../src/components/catalog-drill-screen.tsx");
+const catalogDrillPath = join(__dirname, "../src/search/catalog-drill-screen.tsx");
 const biddingPath = join(__dirname, "../src/api/bidding.ts");
 
 const BOTTOM_PADDING_DECL = /const bottomPadding =[\s\S]*?;/;
