@@ -23,9 +23,11 @@ These screens work today in the old look; restyle them with `WishMatch` and `Wis
 
 ## State 2026-11-30
 
-Ticked on tests only (view model and recipes). **No screen has been seen**: no simulator, no native build, and no device flow has run.
+Ticked on tests only (view model and recipes). No device flow has run.
 
-Not seen: Ønsker with found and searching wishes, with several found wishes, empty, without Plus, Plus expired, loading, More, the delete confirm, Nyt ønske and Rediger ønske, the club and season pickers opened from the new form, Send bud from a found wish and the way back, dark, large text, VoiceOver, Android.
+Seen on the iOS 27 simulator (2026-11-30, local API, a cached native binary with this branch's JavaScript swapped in): Nyt ønske with the match count at none, one and two, set by size and type only. The list was seen with one searching wish.
+
+Not seen (apart from the above): Ønsker with found and searching wishes, with several found wishes, empty, without Plus, Plus expired, loading, More, the delete confirm, Nyt ønske and Rediger ønske, the club and season pickers opened from the new form, Send bud from a found wish and the way back, dark, large text, VoiceOver, Android.
 
 The user applied the ratchet patch for `tests/wishlist-ui-evidence.test.ts` on 2026-11-30: it now looks for the hairline in the row recipe (`src/wishlist/wish-row-style.ts`).
 
