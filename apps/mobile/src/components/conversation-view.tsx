@@ -111,7 +111,8 @@ export function ConversationView({
   const followsNewest = useRef(true);
   const showNewest = () => {
     if (followsNewest.current) {
-      listRef.current?.scrollToEnd({ animated: false });
+      // Next frame: asked for during the layout pass, the native list drops the scroll.
+      requestAnimationFrame(() => listRef.current?.scrollToEnd({ animated: false }));
     }
   };
   const readScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) => {

@@ -59,6 +59,11 @@ describe("the thread list", () => {
     expect(view).toContain("onLayout={showNewest}");
   });
 
+  // Asked for in the same pass as the layout, the scroll is dropped on the device.
+  it("waits for the next frame before scrolling to the end", () => {
+    expect(view).toMatch(/requestAnimationFrame\(\(\) => listRef\.current\?\.scrollToEnd/);
+  });
+
   it("goes to the end again after the Collector sends", () => {
     expect(view).toMatch(/if \(result\.sent\) \{\s*followsNewest\.current = true;/);
   });
