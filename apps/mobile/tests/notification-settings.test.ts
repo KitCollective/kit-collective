@@ -106,6 +106,15 @@ describe("moving a push switch", () => {
     expect(result).toEqual({ push: "blocked", prefs: null });
   });
 
+  it("fails out loud when the phone could not be registered", async () => {
+    const { ports, saved } = phone("none", "off");
+
+    await expect(
+      changePushSwitch({ topic: "bids", on: true, push: "off" }, ports),
+    ).rejects.toThrow();
+    expect(saved).toEqual([]);
+  });
+
   it("does not ask again once push is on", async () => {
     const { ports, saved, prompts } = phone("on");
 

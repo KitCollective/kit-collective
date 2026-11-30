@@ -103,14 +103,19 @@ export type NotificationPorts = {
 
 /**
  * One push switch moved. The first one turned on asks the phone for permission, and nothing is
- * saved without it; the Collector's other choices then show again.
+ * saved without it; the Collector's other choices then show again. A yes that still leaves the
+ * phone unregistered throws, so the switch does not just fall back without a word.
  */
 export async function changePushSwitch(
   { topic, on, push }: { topic: PushTopic; on: boolean; push: PushState },
   ports: NotificationPorts,
 ): Promise<{ push: PushState; prefs: NotificationPrefs | null }> {
   if (on && push === "off" && (await ports.turnPushOn()) !== "on") {
-    return { push: await ports.pushState(), prefs: null };
+    const state = await ports.pushState();
+    if (state === "off") {
+      throw new Error("push could not be turned on");
+    }
+    return { push: state, prefs: null };
   }
   const prefs = await ports.save({ push: { [topic]: on } });
   return { push: on ? "on" : push, prefs };
