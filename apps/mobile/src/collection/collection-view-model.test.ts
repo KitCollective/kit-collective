@@ -27,7 +27,7 @@ function jersey(overrides: Partial<CollectionJersey> = {}): CollectionJersey {
     catalogKitId: null,
     type: "home",
     size: "m",
-    condition: "used",
+    condition: 7,
     countryLabel: "Danmark",
     leagueLabel: null,
     clubLabel: "Brøndby IF",

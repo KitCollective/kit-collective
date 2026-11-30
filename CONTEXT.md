@@ -150,6 +150,10 @@ _Avoid_: shirt as catalog, jersey for the catalog row
 A collector’s owned instance of a Kit, with photos and personal fields. Points at a Club **or** a NationalTeam (siblings — exactly one), plus season. Not a Club row with `kind: national`.
 _Avoid_: Kit (for a copy), collection item; stuffing a national side into `clubId`
 
+**Condition** (Stand):
+How worn a UserJersey is, as the Collector judges it: a whole number 1–10, where 1 is worn out and 10 is as new. Required at Save, never pre-selected and never set by Vision. Shown as "8" with "Stand af 10", or "stand 8" in a line of text. Stored values from before 2026-11-30 became new 10, used 7, worn 4.
+_Avoid_: new / used / worn as stored values; star ratings; grade; half points
+
 **UserJerseyPhoto**:
 One photo on a UserJersey. Four universal roles (`front` | `back` | `left` | `right` — Forside /
 Bagside / Venstre / Højre) plus many `other` (Andet) with an optional free Beskrivelse. At most ten

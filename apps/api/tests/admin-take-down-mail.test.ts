@@ -171,7 +171,7 @@ describe("Admin take-down: jersey taken down mail (12)", () => {
           seasonId: fixture.seasonId,
           type: "away",
           size: "m",
-          condition: "used",
+          condition: 7,
         })
         .returning({ id: userJersey.id }),
     );

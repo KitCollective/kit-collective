@@ -1,5 +1,4 @@
 import {
-  JERSEY_CONDITIONS,
   JERSEY_SIZES,
   KIT_TYPES,
   MAX_USER_JERSEY_PHOTOS,
@@ -9,6 +8,7 @@ import {
 } from "@kit/domain";
 import { z } from "zod";
 import { catalogSideXorIssue } from "../catalog/side.js";
+import { jerseyConditionSchema } from "./condition.js";
 
 export const collectionSavePhotoSchema = z
   .object({
@@ -39,7 +39,7 @@ export const collectionSaveRequestSchema = z
     catalogKitId: z.string().uuid().nullable().optional(),
     type: z.enum(KIT_TYPES),
     size: z.enum(JERSEY_SIZES),
-    condition: z.enum(JERSEY_CONDITIONS),
+    condition: jerseyConditionSchema,
     photos: z.array(collectionSavePhotoSchema).min(1).max(MAX_USER_JERSEY_PHOTOS),
     playerId: z.string().uuid().optional(),
     patchIds: z.array(z.string().uuid()).max(1).optional(),
@@ -110,7 +110,7 @@ export const collectionJerseySchema = z
     catalogKitId: z.string().uuid().nullable(),
     type: z.enum(KIT_TYPES),
     size: z.enum(JERSEY_SIZES),
-    condition: z.enum(JERSEY_CONDITIONS),
+    condition: jerseyConditionSchema,
     countryLabel: z.string().min(1),
     leagueLabel: z.string().min(1).nullable(),
     clubLabel: z.string().min(1).nullable(),

@@ -74,7 +74,7 @@ async function insertBystander(db: Db): Promise<void> {
       seasonId: side!.seasonId,
       type: "home",
       size: "m",
-      condition: "used",
+      condition: 7,
     })
     .returning({ id: userJersey.id });
   await db.insert(userJerseyPhoto).values({
@@ -324,7 +324,7 @@ describe("device-flow test data", () => {
         seasonId: side!.seasonId,
         type: "home",
         size: "m",
-        condition: "used",
+        condition: 7,
       })
       .returning({ id: userJersey.id });
     await db.insert(userJerseyPhoto).values({

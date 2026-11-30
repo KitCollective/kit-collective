@@ -132,7 +132,7 @@ async function saveJerseyForUser(
       seasonId: fixture.seasonId,
       type: "home",
       size: "m",
-      condition: "used",
+      condition: 7,
       photos: [{ role: "front", source: "gallery", contentBase64: JPEG_BASE64 }],
     },
   });
@@ -245,7 +245,7 @@ describe("Collection showcase /v1", () => {
         seasonId: "22222222-2222-4222-8222-222222222222",
         type: "home",
         size: "m",
-        condition: "used",
+        condition: 7,
         photos: [{ role: "front", source: "gallery", contentBase64: JPEG_BASE64 }],
       },
     });

@@ -1,7 +1,8 @@
 import type { CollectionJersey, CollectionJerseyUpdate } from "@kit/api-contract";
 import type { JerseyCondition, JerseySize, KitType } from "@kit/domain";
-import { JERSEY_CONDITION_LABELS_DA, JERSEY_SIZE_LABELS_DA, KIT_TYPE_LABELS_DA } from "@kit/domain";
+import { JERSEY_SIZE_LABELS_DA, KIT_TYPE_LABELS_DA } from "@kit/domain";
 import { jerseyTitle } from "@/jersey-detail/jersey-detail-view-model";
+import { CONDITION_TITLE, conditionSpoken } from "./condition-copy";
 
 /**
  * The pure edit rules of an own UserJersey (docs/design-system.md -> Own UserJersey detail).
@@ -266,7 +267,7 @@ export type JerseyFactSheetCopy = {
 const FACT_TITLES: Record<JerseyFactKey, string> = {
   type: "Type",
   size: "Størrelse",
-  condition: "Stand",
+  condition: CONDITION_TITLE,
   badge: "Badge",
 };
 
@@ -279,7 +280,7 @@ export function jerseyFactCurrentValue(key: JerseyFactKey, jersey: CollectionJer
     case "size":
       return JERSEY_SIZE_LABELS_DA[jersey.size];
     case "condition":
-      return JERSEY_CONDITION_LABELS_DA[jersey.condition];
+      return conditionSpoken(jersey.condition);
     case "badge":
       return patchesOf(jersey)[0]?.label ?? NO_BADGE_LABEL;
     default: {
