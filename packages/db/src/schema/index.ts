@@ -502,6 +502,7 @@ export const user = pgTable(
     privacyPersonalised: boolean("privacy_personalised").notNull().default(true),
     privacyRecentlySeen: boolean("privacy_recently_seen").notNull().default(true),
     privacyFavoriteNotifications: boolean("privacy_favorite_notifications").notNull().default(true),
+    newJerseysPrivate: boolean("new_jerseys_private").notNull().default(false),
     cookieAnalysis: boolean("cookie_analysis").notNull().default(false),
     cookieMarketing: boolean("cookie_marketing").notNull().default(false),
     role: userRoleEnum("role").notNull().default("user"),
@@ -940,6 +941,24 @@ export const userJerseyFavorite = pgTable(
       table.userJerseyId,
     ),
   ],
+);
+
+/**
+ * Another Collector's UserJersey this Collector has opened, once per jersey. Written only while
+ * "user"."privacy_recently_seen" is on, and emptied when it is turned off.
+ */
+export const userJerseyView = pgTable(
+  "user_jersey_view",
+  {
+    collectorId: uuid("collector_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    userJerseyId: uuid("user_jersey_id")
+      .notNull()
+      .references(() => userJersey.id, { onDelete: "cascade" }),
+    viewedAt: timestamp("viewed_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [primaryKey({ columns: [table.collectorId, table.userJerseyId] })],
 );
 
 export const collectionShortcut = pgTable("collection_shortcut", {

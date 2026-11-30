@@ -98,6 +98,10 @@ export const collectionDiscoverHomeSchema = z
       )
       .optional(),
     openForBid: z.array(collectionDiscoverJerseySchema).optional(),
+    /** `false` when the requester has turned off suggestions from their own collection. */
+    personalised: z.boolean().optional(),
+    /** Jerseys the requester has opened, latest first. Absent while nothing is remembered. */
+    recentlySeen: z.array(collectionDiscoverJerseySchema).optional(),
     collectors: z
       .array(
         collectionDiscoverHomeCollectorSchema.extend({

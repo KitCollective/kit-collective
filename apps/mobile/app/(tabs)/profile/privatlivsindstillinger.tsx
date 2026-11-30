@@ -1,88 +1,64 @@
+import type { IdentityPrefs } from "@kit/api-contract";
 import { useRouter } from "expo-router";
-import { ActivityIndicator, ScrollView, StyleSheet, View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useAuth } from "@/auth/AuthProvider";
-import {
-  DrillHeader,
-  ListNavigateRow,
-  ListSwitchRow,
-  ProfileFlatSection,
-  ProfileRowDivider,
-} from "@/components/profile-ui";
+import Toast from "react-native-toast-message";
 import { copy } from "@/locales";
+import { forgetPlaceOverview } from "@/navigation/place-overview-cache";
 import { useIdentityPrefs } from "@/prefs/use-identity-prefs";
-import { space } from "@/theme/tokens";
-import { useTheme } from "@/theme/use-theme";
+import { ProfileScroll } from "@/profile/profile-scroll";
+import { useStableSafeAreaInsets } from "@/theme/use-stable-safe-area-insets";
+import { DrillHeader, ListRow, Screen } from "@/ui";
 
-export default function PrivacySettingsScreen() {
-  const theme = useTheme();
-  const insets = useSafeAreaInsets();
+export default function PrivacyChoicesScreen() {
   const router = useRouter();
-  const { accessToken } = useAuth();
-  const { prefs, loading, patchPrefs } = useIdentityPrefs();
+  const insets = useStableSafeAreaInsets();
+  const { prefs, patchPrefs } = useIdentityPrefs();
+  const text = copy.settings.privacyScreen;
 
-  const toggle = (
-    field: "privacyPersonalised" | "privacyRecentlySeen" | "privacyFavoriteNotifications",
-    value: boolean,
-  ) => {
-    if (!accessToken || !prefs) {
-      return;
+  async function change(update: Partial<IdentityPrefs>) {
+    try {
+      await patchPrefs(update);
+      // Søg's kept copy still holds what the switch just changed.
+      forgetPlaceOverview("search");
+    } catch {
+      Toast.show({ type: "kitError", position: "bottom", text1: copy.profile.changeFailed });
     }
-    void patchPrefs({ [field]: value });
-  };
+  }
 
   return (
-    <View style={[styles.container, { backgroundColor: theme.canvas }]}>
-      <View style={{ paddingTop: insets.top }}>
-        <DrillHeader title={copy.settings.privacyScreen.title} onBack={() => router.back()} />
-      </View>
-      {loading || !prefs ? (
-        <ActivityIndicator style={styles.loader} color={theme.fillPrimary} />
-      ) : (
-        <ScrollView contentContainerStyle={styles.content}>
-          <ProfileFlatSection>
-            <ListSwitchRow
-              title={copy.settings.privacyScreen.personalised}
-              helper={copy.settings.privacyScreen.personalisedHelper}
-              value={prefs.privacyPersonalised}
-              onValueChange={(value) => toggle("privacyPersonalised", value)}
+    <Screen testID="profile-privacy-choices">
+      <DrillHeader title={text.title} backLabel={copy.profile.back} onBack={() => router.back()} />
+      <ProfileScroll bottomInset={insets.bottom}>
+        {prefs ? (
+          <>
+            <ListRow
+              variant="switch"
+              title={text.personalised}
+              helper={text.personalisedHelper}
+              on={prefs.privacyPersonalised}
+              onChange={(value) => void change({ privacyPersonalised: value })}
+              testID="privacy-personalised"
             />
-            <ProfileRowDivider />
-            <ListSwitchRow
-              title={copy.settings.privacyScreen.recentlySeen}
-              helper={copy.settings.privacyScreen.recentlySeenHelper}
-              value={prefs.privacyRecentlySeen}
-              onValueChange={(value) => toggle("privacyRecentlySeen", value)}
+            <ListRow
+              variant="switch"
+              title={text.recentlySeen}
+              helper={text.recentlySeenHelper}
+              on={prefs.privacyRecentlySeen}
+              onChange={(value) => void change({ privacyRecentlySeen: value })}
+              testID="privacy-recently-seen"
             />
-            <ProfileRowDivider />
-            <ListSwitchRow
-              title={copy.settings.privacyScreen.favoriteNotifications}
-              helper={copy.settings.privacyScreen.favoriteNotificationsHelper}
-              value={prefs.privacyFavoriteNotifications}
-              onValueChange={(value) => toggle("privacyFavoriteNotifications", value)}
-            />
-            <ProfileRowDivider />
-            <ListNavigateRow
-              title={copy.settings.privacyScreen.accountData}
-              icon="download-outline"
-              onPress={() => router.push("/(tabs)/profile/administrer-kontodata")}
-            />
-          </ProfileFlatSection>
-        </ScrollView>
-      )}
-    </View>
+          </>
+        ) : null}
+        <ListRow
+          variant="link"
+          title={text.notifications}
+          onPress={() => router.push("/(tabs)/profile/notifications")}
+        />
+        <ListRow
+          variant="link"
+          title={copy.settings.dataConsent}
+          onPress={() => router.push("/(tabs)/profile/data-consent")}
+        />
+      </ProfileScroll>
+    </Screen>
   );
 }
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    paddingHorizontal: space.insetMd,
-  },
-  content: {
-    paddingBottom: space.insetLg,
-  },
-  loader: {
-    marginTop: space.insetLg,
-  },
-});

@@ -3,8 +3,8 @@ import type {
   CollectionDiscoverTypeahead,
   CollectionJersey,
 } from "@kit/api-contract";
-import { useLocalSearchParams, useRouter } from "expo-router";
-import { Fragment, useEffect, useState } from "react";
+import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
+import { Fragment, useCallback, useEffect, useState } from "react";
 import { fetchDiscoverHome, fetchDiscoverTypeahead } from "@/api/bidding";
 import { fetchCollectionJerseys } from "@/api/collection";
 import { useAuth } from "@/auth/AuthProvider";
@@ -69,6 +69,9 @@ function SearchHome() {
       setLoading(false);
     }
   }, [cachedSearch, query]);
+
+  // Back from a jersey or from Privatlivsvalg: what was seen, or may be shown, has changed.
+  useFocusEffect(useCallback(() => setAttempt((previous) => previous + 1), []));
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: `attempt` asks for another go.
   useEffect(() => {
@@ -221,6 +224,16 @@ function SearchHome() {
                       testID: "search-see-all",
                       onPress: () => router.push(shelf.seeAllHref),
                     }}
+                  >
+                    <JerseyGrid tiles={shelf.tiles} accessToken={accessToken} onOpen={open} />
+                  </SearchSection>
+                );
+              case "recently-seen":
+                return (
+                  <SearchSection
+                    key={shelf.kind}
+                    title={copy.search.recentlySeen}
+                    testID="magazine-shelf-recently-seen"
                   >
                     <JerseyGrid tiles={shelf.tiles} accessToken={accessToken} onOpen={open} />
                   </SearchSection>

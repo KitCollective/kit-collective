@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 
 const uiPath = join(__dirname, "../src/components/ui.tsx");
 const confirmPath = join(__dirname, "../app/(capture)/confirm.tsx");
-const cookiePath = join(__dirname, "../app/(tabs)/profile/cookie-indstillinger.tsx");
+const consentPath = join(__dirname, "../app/(tabs)/profile/data-consent.tsx");
 
 describe("Button dock chrome", () => {
   it("adds a fade variant alongside the default border dock", () => {
@@ -35,11 +35,11 @@ describe("Button dock chrome", () => {
     expect(confirm).toContain("disabled={!saveEnabled}");
   });
 
-  it("keeps cookie-indstillinger on the border dock", () => {
-    const cookies = readFileSync(cookiePath, "utf8");
+  it("keeps the Data og samtykke actions docked below the list, without a fade", () => {
+    const consent = readFileSync(consentPath, "utf8");
 
-    expect(cookies).toContain("ButtonDock");
-    expect(cookies).not.toContain('variant="fade"');
+    expect(consent).toContain("<DockedBody");
+    expect(consent).not.toContain('variant="fade"');
   });
 
   it("renders fade with reduce-motion-aware blur and a continuous canvas gradient", () => {

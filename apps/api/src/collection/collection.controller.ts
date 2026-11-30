@@ -1,4 +1,4 @@
-import { collectionPhotoVariantQuerySchema } from "@kit/api-contract";
+import { collectionExportFormatSchema, collectionPhotoVariantQuerySchema } from "@kit/api-contract";
 import type { LabelLocale } from "@kit/domain";
 import {
   BadRequestException,
@@ -448,6 +448,29 @@ export class CollectionController {
     @Headers("accept-language") acceptLanguage?: string,
   ) {
     return this.collectionService.saveJersey(user.sub, body, resolveLocale(acceptLanguage));
+  }
+
+  @Get("collection/export")
+  @UseGuards(JwtAuthGuard)
+  async exportCollection(
+    @CurrentUser() user: JwtPayload,
+    @Query("format") formatRaw: string | undefined,
+    @Res() reply: FastifyReply,
+    @Headers("accept-language") acceptLanguage?: string,
+  ) {
+    const format = collectionExportFormatSchema.safeParse(formatRaw);
+    if (!format.success) {
+      throw new BadRequestException("Invalid export format");
+    }
+    const file = await this.collectionService.exportCollection(
+      user.sub,
+      format.data,
+      resolveLocale(acceptLanguage),
+    );
+    reply.header("Content-Type", file.contentType);
+    reply.header("Content-Disposition", `attachment; filename="${file.fileName}"`);
+    reply.header("Cache-Control", "private, no-store");
+    return reply.send(file.bytes);
   }
 
   @Get("collection/marks/:entityType/:entityId")
