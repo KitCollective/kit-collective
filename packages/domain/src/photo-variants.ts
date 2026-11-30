@@ -63,12 +63,19 @@ export function variantObjectKey(prefix: string, variant: CollectorPhotoVariant)
   return `${prefix}${variant}.jpg`;
 }
 
+/** A free photo or a detail close-up is kept sharper than the four sides. */
+const CLOSE_UP_ROLES: readonly string[] = ["other", "signature", "neck_label", "badge"];
+
 export function maxSavePhotoBytesForRole(role: string): number {
-  return role === "other" ? MAX_SAVE_PHOTO_BYTES_OTHER : MAX_SAVE_PHOTO_BYTES_UNIVERSAL;
+  return CLOSE_UP_ROLES.includes(role)
+    ? MAX_SAVE_PHOTO_BYTES_OTHER
+    : MAX_SAVE_PHOTO_BYTES_UNIVERSAL;
 }
 
 export function maxOriginalPhotoBytesForRole(role: string): number {
-  return role === "other" ? MAX_ORIGINAL_PHOTO_BYTES_OTHER : MAX_ORIGINAL_PHOTO_BYTES_UNIVERSAL;
+  return CLOSE_UP_ROLES.includes(role)
+    ? MAX_ORIGINAL_PHOTO_BYTES_OTHER
+    : MAX_ORIGINAL_PHOTO_BYTES_UNIVERSAL;
 }
 
 export function isCollectorPhotoVariant(value: string): value is CollectorPhotoVariant {
@@ -114,7 +121,7 @@ export const LIGHTBOX_MAX_EDGE_UNIVERSAL = 1600;
 export const LIGHTBOX_MAX_EDGE_OTHER = 2400;
 
 export function lightboxMaxEdgeForRole(role: string): number {
-  return role === "other" ? LIGHTBOX_MAX_EDGE_OTHER : LIGHTBOX_MAX_EDGE_UNIVERSAL;
+  return CLOSE_UP_ROLES.includes(role) ? LIGHTBOX_MAX_EDGE_OTHER : LIGHTBOX_MAX_EDGE_UNIVERSAL;
 }
 
 export function originalObjectKey(prefix: string): string {

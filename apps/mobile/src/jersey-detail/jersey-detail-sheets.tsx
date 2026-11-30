@@ -1,23 +1,26 @@
 import type { ImageSourcePropType } from "react-native";
-import type { JerseyDeleteConfirmCopy } from "@/jersey-detail/jersey-detail-view-model";
+import type {
+  JerseyDeleteConfirmCopy,
+  PhotoChoice,
+} from "@/jersey-detail/jersey-detail-view-model";
 import { Button, Inline, JerseyPhoto, ListRow, Sheet, Stack, Text } from "@/ui";
 
 const DISMISS_LABEL = "Luk";
 
 type MoreSheetProps = {
   visible: boolean;
-  /** False at the photo cap. */
-  canAddPhoto: boolean;
-  onAddPhoto: () => void;
+  /** What a photo can be added of; empty at the photo cap. */
+  photoChoices: readonly PhotoChoice[];
+  onAddPhoto: (role: PhotoChoice["role"]) => void;
   onDelete: () => void;
   onDismiss: () => void;
   onModalHide: () => void;
 };
 
-/** More: add a photo, or delete the jersey. Every fact is changed where it is shown. */
+/** More: add a photo or a close-up, or delete the jersey. Facts are changed where they show. */
 export function JerseyMoreSheet({
   visible,
-  canAddPhoto,
+  photoChoices,
   onAddPhoto,
   onDelete,
   onDismiss,
@@ -32,15 +35,20 @@ export function JerseyMoreSheet({
       onModalHide={onModalHide}
     >
       <Stack>
-        {canAddPhoto ? (
-          // The drawing says "Tilføj eller skift fotos"; there is no way to swap a photo yet.
+        {/* The drawing says "Tilføj eller skift fotos"; there is no way to swap a photo yet. */}
+        {photoChoices.map((choice) => (
           <ListRow
+            key={choice.role}
             variant="link"
-            title="Tilføj foto"
-            onPress={onAddPhoto}
-            testID="jersey-detail-add-photo"
+            title={choice.title}
+            onPress={() => onAddPhoto(choice.role)}
+            testID={
+              choice.role === "other"
+                ? "jersey-detail-add-photo"
+                : `jersey-detail-add-photo-${choice.role}`
+            }
           />
-        ) : null}
+        ))}
         <ListRow
           variant="destructive"
           title="Slet trøjen"

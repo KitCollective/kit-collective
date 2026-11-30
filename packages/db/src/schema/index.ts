@@ -21,9 +21,9 @@ import {
   LABEL_SOURCES,
   NATIONAL_TEAM_GENDERS,
   OCR_STATUSES,
-  PHOTO_ROLES,
   PHOTO_SOURCES,
   PREFERRED_FOOT,
+  USER_JERSEY_PHOTO_ROLES,
   USER_LOCALES,
   USER_ROLES,
   VISION_EVAL_CLASSES,
@@ -87,7 +87,7 @@ export const identityLinkedProviderEnum = pgEnum(
 export const userLocaleEnum = pgEnum("user_locale", USER_LOCALES);
 export const appearanceModeEnum = pgEnum("appearance_mode", APPEARANCE_MODES);
 export const jerseySizeEnum = pgEnum("jersey_size", JERSEY_SIZES);
-export const photoRoleEnum = pgEnum("photo_role", PHOTO_ROLES);
+export const photoRoleEnum = pgEnum("photo_role", USER_JERSEY_PHOTO_ROLES);
 export const photoSourceEnum = pgEnum("photo_source", PHOTO_SOURCES);
 export const ocrStatusEnum = pgEnum("ocr_status", OCR_STATUSES);
 export const authenticityEnum = pgEnum("authenticity", AUTHENTICITY_VALUES);
@@ -656,7 +656,9 @@ export const userJersey = pgTable(
     /** Whole number 1–10: 1 is worn out, 10 is as new. */
     condition: smallint("condition").$type<JerseyCondition>().notNull(),
     authenticity: authenticityEnum("authenticity").notNull().default("unknown"),
+    /** The Collector's own story about this UserJersey. */
     notes: text("notes"),
+    signed: boolean("signed").notNull().default(false),
     draftId: uuid("draft_id"),
     biddingEnabled: boolean("bidding_enabled").notNull().default(false),
     private: boolean("private").notNull().default(false),

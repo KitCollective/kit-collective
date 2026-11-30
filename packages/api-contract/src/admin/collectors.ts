@@ -1,4 +1,4 @@
-import { JERSEY_SIZES, KIT_TYPES, PHOTO_ROLES } from "@kit/domain";
+import { JERSEY_SIZES, KIT_TYPES, USER_JERSEY_PHOTO_ROLES } from "@kit/domain";
 import { z } from "zod";
 import { entitlementSchema } from "../billing/entitlement.js";
 import { jerseyConditionSchema } from "../collection/condition.js";
@@ -118,7 +118,7 @@ export const adminTakeDownRequestSchema = z
 export const adminCollectorJerseyPhotoSchema = z
   .object({
     id: z.string().uuid(),
-    role: z.enum(PHOTO_ROLES),
+    role: z.enum(USER_JERSEY_PHOTO_ROLES),
     photoPath: z.string().min(1),
   })
   .strict();

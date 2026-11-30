@@ -51,6 +51,7 @@ import {
   collectionSendMessageRequestSchema,
   collectionSendMessageResponseSchema,
   collectionShowcaseJerseysSchema,
+  collectionStoryPatchSchema,
 } from "@kit/api-contract";
 import type { Db } from "@kit/db";
 import {
@@ -322,6 +323,8 @@ export class CollectionService {
         seasonLabel: season.label,
         biddingEnabled: userJersey.biddingEnabled,
         private: userJersey.private,
+        signed: userJersey.signed,
+        notes: userJersey.notes,
       })
       .from(userJersey)
       .innerJoin(season, eq(userJersey.seasonId, season.id))
@@ -450,6 +453,8 @@ export class CollectionService {
         photos,
         biddingEnabled: row.biddingEnabled,
         private: row.private,
+        signed: row.signed,
+        notes: row.notes,
         ...(markUrl ? { markUrl } : {}),
         unansweredBidCount: bidSummary?.count ?? 0,
         ...(bidSummary
@@ -1390,6 +1395,31 @@ export class CollectionService {
       .update(userJersey)
       .set({ private: body.private, biddingEnabled, updatedAt: new Date() })
       .where(eq(userJersey.id, jerseyId));
+
+    return { jersey: await this.loadOwnJerseyOrThrow(userId, jerseyId) };
+  }
+
+  /** The signed flag and the story. A field left out of the body stays as it is. */
+  async patchStory(userId: string, jerseyId: string, rawBody: unknown) {
+    const parsed = collectionStoryPatchSchema.safeParse(rawBody);
+    if (!parsed.success) {
+      throw new BadRequestException(parsed.error.flatten());
+    }
+    const body = parsed.data;
+
+    const updated = await this.db
+      .update(userJersey)
+      .set({
+        ...(body.signed === undefined ? {} : { signed: body.signed }),
+        ...(body.notes === undefined ? {} : { notes: body.notes || null }),
+        updatedAt: new Date(),
+      })
+      .where(and(eq(userJersey.id, jerseyId), eq(userJersey.userId, userId)))
+      .returning({ id: userJersey.id });
+
+    if (updated.length === 0) {
+      throw new NotFoundException("UserJersey not found");
+    }
 
     return { jersey: await this.loadOwnJerseyOrThrow(userId, jerseyId) };
   }

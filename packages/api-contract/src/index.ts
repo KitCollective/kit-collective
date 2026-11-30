@@ -344,6 +344,7 @@ export {
   collectionShowcaseJerseySchema,
   collectionShowcaseJerseysSchema,
 } from "./collection/showcase.js";
+export { type CollectionStoryPatch, collectionStoryPatchSchema } from "./collection/story.js";
 export {
   type CollectionJerseyUpdate,
   type CollectionJerseyUpdateResponse,

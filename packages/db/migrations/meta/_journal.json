@@ -323,6 +323,13 @@
       "when": 1789330000000,
       "tag": "0045_jersey_condition_scale",
       "breakpoints": true
+    },
+    {
+      "idx": 46,
+      "version": "7",
+      "when": 1789340000000,
+      "tag": "0046_signed_jersey",
+      "breakpoints": true
     }
   ]
 }

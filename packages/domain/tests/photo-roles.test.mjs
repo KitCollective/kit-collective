@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  isUniversalPhotoRole,
   MAX_USER_JERSEY_PHOTOS,
   PHOTO_ROLES,
   UNIVERSAL_PHOTO_ROLES,
@@ -49,4 +50,20 @@ test("validateJerseyPhotos accepts two other photos", () => {
 
 test("validateJerseyPhotos rejects label on a universal role", () => {
   assert.equal(validateJerseyPhotos([{ role: "front", label: "oops" }]), "label_on_universal_role");
+});
+
+test("a jersey may hold close-ups of the signature, neck label and badge, more than one each", () => {
+  const roles = ["signature", "neck_label", "badge"];
+  assert.equal(validateJerseyPhotos([{ role: "front" }, ...roles.map((role) => ({ role }))]), null);
+  for (const role of roles) {
+    assert.equal(isUniversalPhotoRole(role), false, role);
+    assert.equal(validateJerseyPhotos([{ role }, { role }]), null, role);
+  }
+});
+
+test("a detail close-up takes no label of its own", () => {
+  assert.equal(
+    validateJerseyPhotos([{ role: "signature", label: "oops" }]),
+    "label_on_universal_role",
+  );
 });

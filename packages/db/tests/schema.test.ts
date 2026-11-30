@@ -430,7 +430,7 @@ describe("stamdata schema", () => {
     ).rejects.toThrow();
   });
 
-  it("adds photo role enum values front | back | left | right | other", async () => {
+  it("has the photo role values of the four sides, other and the three close-ups", async () => {
     const { rows: enumRows } = await pool.query<{ enumlabel: string }>(
       `SELECT e.enumlabel
        FROM pg_enum e
@@ -444,6 +444,9 @@ describe("stamdata schema", () => {
       "left",
       "right",
       "other",
+      "signature",
+      "neck_label",
+      "badge",
     ]);
 
     const { rows: indexRows } = await pool.query<{ indexname: string }>(
