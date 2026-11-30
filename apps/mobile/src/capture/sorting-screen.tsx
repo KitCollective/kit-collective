@@ -62,10 +62,12 @@ export function SortingScreen({
       </Inline>
       <Inset x="lg">
         <Stack gap="sm">
-          <Text variant="screenTitle" accessibilityRole="header">
-            {view.title}
-          </Text>
-          <Inline justify="end">
+          <Inline align="end" gap="md">
+            <Stack fill>
+              <Text variant="screenTitle" accessibilityRole="header">
+                {view.title}
+              </Text>
+            </Stack>
             <Text variant="caption" color="contentSecondary">
               {view.counter}
             </Text>
