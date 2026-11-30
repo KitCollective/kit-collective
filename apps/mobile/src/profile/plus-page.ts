@@ -1,6 +1,5 @@
 import type { Entitlement } from "@kit/api-contract";
-import { MONTH_NAMES } from "./profile-copy";
-import { PLUS_COPY } from "./settings-copy";
+import { copy } from "@/locales";
 
 const STORE_URLS = {
   iap_apple: "https://apps.apple.com/account/subscriptions",
@@ -21,12 +20,16 @@ export type PlusPage = {
 
 function dayAndMonth(iso: string): string {
   const date = new Date(iso);
-  return `${date.getDate()}. ${MONTH_NAMES[date.getMonth()]}`;
+  return copy.premium.page.dayAndMonth(date.getDate(), copy.profile.months[date.getMonth()] ?? "");
 }
 
-const withYear = (iso: string) => `${dayAndMonth(iso)} ${new Date(iso).getFullYear()}`;
+const withYear = (iso: string) =>
+  copy.premium.page.withYear(dayAndMonth(iso), new Date(iso).getFullYear());
 
-const choosePlan: PlusPrimary = { kind: "choose-plan", label: PLUS_COPY.choosePlan };
+const choosePlan = (): PlusPrimary => ({
+  kind: "choose-plan",
+  label: copy.premium.page.choosePlan,
+});
 
 /** The KitCollective+ page for an Entitlement. `wishCount` is null when it is not known. */
 export function plusPage(
@@ -39,31 +42,37 @@ export function plusPage(
   if (entitlement?.live) {
     const live = {
       wishes: wishCount === null ? "" : String(wishCount),
-      recognition: PLUS_COPY.unlimited,
+      recognition: copy.premium.page.unlimited,
     };
     if (source === "trial") {
       return {
         ...live,
-        title: PLUS_COPY.trial,
-        sentence: expires ? PLUS_COPY.trialEnds(dayAndMonth(expires)) : null,
-        primary: choosePlan,
+        title: copy.premium.page.trial,
+        sentence: expires ? copy.premium.page.trialEnds(dayAndMonth(expires)) : null,
+        primary: choosePlan(),
       };
     }
     const store = source === "iap_apple" || source === "iap_google" ? source : null;
     return {
       ...live,
-      title: PLUS_COPY.paid,
-      sentence: store && expires ? PLUS_COPY.renews(withYear(expires)) : null,
-      primary: store ? { kind: "manage", label: PLUS_COPY.manage, url: STORE_URLS[store] } : null,
+      title: copy.premium.name,
+      sentence: store && expires ? copy.premium.page.renews(withYear(expires)) : null,
+      primary: store
+        ? { kind: "manage", label: copy.premium.page.manage, url: STORE_URLS[store] }
+        : null,
     };
   }
 
   const had = Boolean(entitlement?.trialUsed || source || expires);
   return {
-    title: had ? PLUS_COPY.lapsed : PLUS_COPY.paid,
-    sentence: had ? (expires ? PLUS_COPY.ended(dayAndMonth(expires)) : PLUS_COPY.wishesKept) : null,
-    wishes: had ? PLUS_COPY.paused : PLUS_COPY.inactive,
-    recognition: PLUS_COPY.limited,
-    primary: choosePlan,
+    title: had ? copy.premium.page.lapsed : copy.premium.name,
+    sentence: had
+      ? expires
+        ? copy.premium.page.ended(dayAndMonth(expires))
+        : copy.premium.page.wishesKept
+      : null,
+    wishes: had ? copy.premium.page.paused : copy.premium.page.inactive,
+    recognition: copy.premium.page.limited,
+    primary: choosePlan(),
   };
 }

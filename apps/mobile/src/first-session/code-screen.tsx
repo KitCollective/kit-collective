@@ -1,12 +1,5 @@
-import { AUTH_THROTTLE_BANNER_MESSAGE } from "@/auth/identity-auth-error";
-import {
-  CODE_BACK_LABEL,
-  CODE_CELL_COUNT,
-  CODE_WRONG_EMAIL_LABEL,
-  codeProgressLabel,
-  codeTitle,
-} from "@/first-session/code-copy";
-import { type CodeStepStatus, codeStepState } from "@/first-session/code-entry";
+import { CODE_CELL_COUNT, type CodeStepStatus, codeStepState } from "@/first-session/code-entry";
+import { copy } from "@/locales";
 import { Banner, Button, CodeField, IconButton, Inline, Inset, Screen, Stack, Text } from "@/ui";
 
 export type CodeScreenStatus = CodeStepStatus;
@@ -52,16 +45,16 @@ export function CodeScreen({
           <Stack gap="lg">
             <Stack gap="sm" align="start">
               <Text variant="title" accessibilityRole="header" testID="code-title">
-                {codeTitle(email)}
+                {copy.firstSession.code.title(CODE_CELL_COUNT, email)}
               </Text>
               <Button
-                label={CODE_WRONG_EMAIL_LABEL}
+                label={copy.firstSession.code.wrongEmail}
                 testID="code-wrong-email"
                 variant="link"
                 onPress={onWrongEmail}
               />
             </Stack>
-            {showThrottleBanner ? <Banner title={AUTH_THROTTLE_BANNER_MESSAGE} /> : null}
+            {showThrottleBanner ? <Banner title={copy.auth.throttleBanner} /> : null}
             <Stack gap="sm">
               <CodeField
                 // A new code remounts the field, so the keyboard comes back with it.
@@ -69,7 +62,7 @@ export function CodeScreen({
                 value={code}
                 onChangeValue={onChangeCode}
                 length={CODE_CELL_COUNT}
-                label={codeProgressLabel(code.length)}
+                label={copy.firstSession.code.progress(code.length, CODE_CELL_COUNT)}
                 autoFocus={!expired}
                 editable={!expired}
                 error={status === "wrong"}
@@ -102,7 +95,7 @@ export function CodeScreen({
         <Inline>
           <IconButton
             icon="chevron-back"
-            label={CODE_BACK_LABEL}
+            label={copy.firstSession.code.back}
             onPress={onBack}
             testID="code-back"
           />

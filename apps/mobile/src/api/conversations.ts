@@ -11,6 +11,7 @@ import {
   collectionReportConversationResponseSchema,
   collectionSendMessageResponseSchema,
 } from "@kit/api-contract";
+import { copy } from "@/locales";
 import { getApiBaseUrl } from "./config";
 
 async function requestJson(path: string, init: RequestInit = {}): Promise<Response> {
@@ -44,7 +45,7 @@ export async function fetchConversations(accessToken: string): Promise<Collectio
   });
 
   if (!response.ok) {
-    throw new ConversationsFetchError("Kunne ikke hente indbakke", response.status);
+    throw new ConversationsFetchError(copy.api.conversations.inbox, response.status);
   }
 
   return collectionConversationsSchema.parse(await response.json());
@@ -62,7 +63,7 @@ export async function fetchConversation(
   });
 
   if (!response.ok) {
-    throw new ConversationsFetchError("Kunne ikke hente samtale", response.status);
+    throw new ConversationsFetchError(copy.api.conversations.thread, response.status);
   }
 
   return collectionConversationDetailSchema.parse(await response.json());
@@ -83,7 +84,7 @@ export async function sendConversationMessage(
   });
 
   if (!response.ok) {
-    throw new ConversationsFetchError("Kunne ikke sende besked", response.status);
+    throw new ConversationsFetchError(copy.api.conversations.send, response.status);
   }
 
   return collectionSendMessageResponseSchema.parse(await response.json());
@@ -108,7 +109,7 @@ export async function sendPeerMessage(
   });
 
   if (!response.ok) {
-    throw new ConversationsFetchError("Kunne ikke sende besked", response.status);
+    throw new ConversationsFetchError(copy.api.conversations.send, response.status);
   }
 
   return collectionSendMessageResponseSchema.parse(await response.json());
@@ -127,7 +128,7 @@ export async function fetchPeerConversation(
   });
 
   if (!response.ok) {
-    throw new ConversationsFetchError("Kunne ikke hente samtale", response.status);
+    throw new ConversationsFetchError(copy.api.conversations.thread, response.status);
   }
 
   return collectionConversationPeerSchema.parse(await response.json());
@@ -152,7 +153,7 @@ export async function fetchConversationPeer(
   });
 
   if (!response.ok) {
-    throw new ConversationsFetchError("Kunne ikke hente profil", response.status);
+    throw new ConversationsFetchError(copy.api.conversations.profile, response.status);
   }
 
   return collectionConversationPeerSchema.parse(await response.json());
@@ -173,7 +174,7 @@ export async function reportConversation(
   });
 
   if (!response.ok) {
-    throw new ConversationsFetchError("Kunne ikke rapportere", response.status);
+    throw new ConversationsFetchError(copy.api.conversations.report, response.status);
   }
 
   collectionReportConversationResponseSchema.parse(await response.json());
@@ -192,7 +193,7 @@ export async function blockConversation(
   });
 
   if (!response.ok) {
-    throw new ConversationsFetchError("Kunne ikke blokere", response.status);
+    throw new ConversationsFetchError(copy.api.conversations.block, response.status);
   }
 
   collectionBlockConversationResponseSchema.parse(await response.json());
@@ -208,6 +209,6 @@ export async function hideConversation(accessToken: string, conversationId: stri
   });
 
   if (!response.ok) {
-    throw new ConversationsFetchError("Kunne ikke slette samtale", response.status);
+    throw new ConversationsFetchError(copy.api.conversations.remove, response.status);
   }
 }

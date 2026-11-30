@@ -1,4 +1,5 @@
 import { KIT_TYPE_LABELS_DA } from "@kit/domain";
+import { copy } from "@/locales";
 import { appendSavedDraft, canSave, removeDraft, setActiveDraft } from "./captureSession";
 import type {
   CaptureBranch,
@@ -48,9 +49,6 @@ export type OverviewRow = {
   thumbUri: string | null;
 };
 
-/** The only trailing words the lock has: Tjek, Str. og stand, Gemt (Capture session, item 3). */
-const STATUS_INCOMPLETE = "Str. og stand";
-
 const STATUS_RANK: Record<OverviewRowStatus, number> = {
   check: 0,
   incomplete: 1,
@@ -65,10 +63,6 @@ export function draftOverviewStatus(
     return "check";
   }
   return canSave(draft) ? "ready" : "incomplete";
-}
-
-function photoCountLabel(count: number): string {
-  return count === 1 ? "1 foto" : `${count} fotos`;
 }
 
 function draftThumb(draft: CaptureJerseyDraft): string | null {
@@ -87,9 +81,15 @@ function draftRow(draft: CaptureJerseyDraft, position: number): OverviewRow {
     kind: "draft",
     draftId: draft.id,
     status,
-    statusLabel: status === "check" ? "Tjek" : status === "incomplete" ? STATUS_INCOMPLETE : null,
-    title: draft.clubLabel ?? draft.nationalTeamLabel ?? `Trøje ${position}`,
-    meta: joinMeta([draft.seasonLabel, kit]) || photoCountLabel(draft.photos.length),
+    // The only trailing words the lock has: check, incomplete, saved (Capture session, item 3).
+    statusLabel:
+      status === "check"
+        ? copy.capture.overview.statusCheck
+        : status === "incomplete"
+          ? copy.capture.overview.statusIncomplete
+          : null,
+    title: draft.clubLabel ?? draft.nationalTeamLabel ?? copy.capture.common.jerseyNumber(position),
+    meta: joinMeta([draft.seasonLabel, kit]) || copy.capture.common.photoCount(draft.photos.length),
     thumbUri: draftThumb(draft),
   };
 }
@@ -100,8 +100,8 @@ function savedRow(saved: CaptureSavedDraft, position: number): OverviewRow {
     kind: "saved",
     draftId: saved.draftId,
     status: "saved",
-    statusLabel: "Gemt",
-    title: saved.clubLabel ?? `Trøje ${position}`,
+    statusLabel: copy.capture.overview.statusSaved,
+    title: saved.clubLabel ?? copy.capture.common.jerseyNumber(position),
     meta: joinMeta([saved.seasonLabel, kit]),
     thumbUri: saved.thumbUri,
   };
@@ -173,10 +173,6 @@ export function completeOverviewDraft(
   return nextId ? setActiveDraft(next, nextId) : next;
 }
 
-export function plural(count: number, one: string, many: string): string {
-  return count === 1 ? `1 ${one}` : `${count} ${many}`;
-}
-
 /**
  * Title of the overview. When Vision found jerseys:
  * **6 trøjer fundet**. When it found none (it did not answer, or nothing grouped): **16 fotos er
@@ -184,9 +180,9 @@ export function plural(count: number, one: string, many: string): string {
  */
 export function overviewTitle(input: { totalPhotos: number; jerseyCount: number }): string {
   if (input.jerseyCount === 0) {
-    return `${plural(input.totalPhotos, "foto", "fotos")} er gemt`;
+    return copy.capture.overview.titleSaved(input.totalPhotos);
   }
-  return `${plural(input.jerseyCount, "trøje", "trøjer")} fundet`;
+  return copy.capture.overview.titleFound(input.jerseyCount);
 }
 
 /** `mono` line under the title. */
@@ -196,9 +192,11 @@ export function overviewCaption(input: {
   jerseyCount: number;
 }): string {
   if (input.jerseyCount === 0) {
-    return input.failed ? "Vision svarede ikke" : plural(input.totalPhotos, "foto", "fotos");
+    return input.failed
+      ? copy.capture.overview.visionNoAnswer
+      : copy.capture.common.photoCount(input.totalPhotos);
   }
-  return `${plural(input.totalPhotos, "foto", "fotos")} · sorteret`;
+  return copy.capture.overview.captionSorted(input.totalPhotos);
 }
 
 const THUMBS_MAX = 3;
@@ -206,7 +204,7 @@ const THUMBS_MAX = 3;
 export type InboxRowModel = {
   count: number;
   label: string;
-  pill: "Sortér";
+  pill: string;
   thumbUris: string[];
 };
 
@@ -218,8 +216,8 @@ export function inboxRow(state: CaptureSessionState): InboxRowModel | null {
   }
   return {
     count,
-    label: `${plural(count, "foto", "fotos")} uden trøje`,
-    pill: "Sortér",
+    label: copy.capture.common.photosWithoutJersey(count),
+    pill: copy.capture.overview.sort,
     thumbUris: state.unboundUris.slice(0, THUMBS_MAX),
   };
 }
@@ -227,8 +225,8 @@ export function inboxRow(state: CaptureSessionState): InboxRowModel | null {
 export type UploadFailureRowModel = {
   count: number;
   title: string;
-  caption: "De ligger stadig på telefonen";
-  pill: "Prøv igen";
+  caption: string;
+  pill: string;
   thumbUris: string[];
 };
 
@@ -245,9 +243,9 @@ export function uploadFailureRow(
   }
   return {
     count,
-    title: `${plural(count, "foto", "fotos")} blev ikke uploadet`,
-    caption: "De ligger stadig på telefonen",
-    pill: "Prøv igen",
+    title: copy.capture.overview.uploadFailedTitle(count),
+    caption: copy.capture.overview.uploadFailedCaption,
+    pill: copy.capture.overview.uploadRetry,
     thumbUris: thumbUris.slice(0, THUMBS_MAX),
   };
 }
@@ -326,20 +324,23 @@ export function overviewDock(input: {
 }): OverviewDockModel {
   if (input.failed && input.unsavedCount === 0) {
     return {
-      primary: { label: "Prøv Vision igen", disabled: false },
-      tertiary: "Sortér selv",
+      primary: { label: copy.capture.overview.retryVision, disabled: false },
+      tertiary: copy.capture.overview.sortYourself,
     };
   }
   if (input.unsavedCount === 0) {
     // Every jersey is saved. "Se samlingen" is the label the Saved sheet already locks (item 8).
-    return { primary: { label: "Se samlingen", disabled: false }, tertiary: null };
+    return {
+      primary: { label: copy.capture.overview.seeCollection, disabled: false },
+      tertiary: null,
+    };
   }
   return {
     primary: {
-      label: `Gennemgå ${plural(input.unsavedCount, "trøje", "trøjer")}`,
+      label: copy.capture.overview.review(input.unsavedCount),
       disabled: false,
     },
-    tertiary: "Gør resten færdig senere",
+    tertiary: copy.capture.overview.finishLater,
   };
 }
 
@@ -356,7 +357,7 @@ export type ParkedRowModel = {
   sessionId: string;
   title: string;
   caption: string;
-  pill: "Fortsæt";
+  pill: string;
   thumbUris: string[];
 };
 
@@ -370,13 +371,9 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 function ageCaption(parkedAt: number, now: number): string {
   const days = Math.round((dayStart(now) - dayStart(parkedAt)) / DAY_MS);
   if (days <= 0) {
-    return "Fra i dag";
+    return copy.capture.parked.today;
   }
-  return days === 1 ? "Fra i går" : `Fra ${days} dage siden`;
-}
-
-function looseLabel(count: number): string {
-  return count === 1 ? "1 løst foto" : `${count} løse fotos`;
+  return days === 1 ? copy.capture.parked.yesterday : copy.capture.parked.daysAgo(days);
 }
 
 /** Samling's one parked row. `null` unless the session is parked and still has something to do. */
@@ -394,9 +391,9 @@ export function parkedRow(state: CaptureSessionState, now: number): ParkedRowMod
   if (missing.length === 0) {
     return {
       sessionId: state.sessionId,
-      title: `${plural(loose, "foto", "fotos")} uden trøje`,
+      title: copy.capture.common.photosWithoutJersey(loose),
       caption: age,
-      pill: "Fortsæt",
+      pill: copy.capture.parked.continue,
       thumbUris: state.unboundUris.slice(0, THUMBS_MAX),
     };
   }
@@ -407,9 +404,9 @@ export function parkedRow(state: CaptureSessionState, now: number): ParkedRowMod
     .slice(0, THUMBS_MAX);
   return {
     sessionId: state.sessionId,
-    title: `${plural(missing.length, "trøje", "trøjer")} mangler`,
-    caption: joinMeta([age, loose > 0 ? looseLabel(loose) : null]),
-    pill: "Fortsæt",
+    title: copy.capture.parked.missingTitle(missing.length),
+    caption: joinMeta([age, loose > 0 ? copy.capture.parked.loosePhotos(loose) : null]),
+    pill: copy.capture.parked.continue,
     thumbUris: thumbs,
   };
 }

@@ -1,10 +1,9 @@
 import { useEffect, useState } from "react";
 import { logoutSession, revokeAllSessions } from "@/api/identity";
 import { useAuth } from "@/auth/AuthProvider";
+import { copy } from "@/locales";
 import { Button, Sheet, Text } from "@/ui";
 import { type LogOutScope, logOut } from "./log-out";
-import { PROFILE_COPY } from "./profile-copy";
-import { SETTINGS_COPY } from "./settings-copy";
 
 export function LogOutSheet({ visible, onDismiss }: { visible: boolean; onDismiss: () => void }) {
   const { accessToken, signOut } = useAuth();
@@ -34,20 +33,20 @@ export function LogOutSheet({ visible, onDismiss }: { visible: boolean; onDismis
     <Sheet
       visible={visible}
       variant="confirm"
-      title={SETTINGS_COPY.logOutTitle}
-      sentence={SETTINGS_COPY.logOutSentence}
-      dismissLabel={PROFILE_COPY.close}
+      title={copy.settings.logOutTitle}
+      sentence={copy.settings.logOutSentence}
+      dismissLabel={copy.profile.close}
       onDismiss={onDismiss}
       testID="log-out-sheet"
     >
       {failed ? (
         <Text variant="caption" color="danger" accessibilityRole="alert">
-          {SETTINGS_COPY.logOutEverywhereFailed}
+          {copy.settings.logOutEverywhereFailed}
         </Text>
       ) : null}
       <Button
         variant="destructive"
-        label={SETTINGS_COPY.logOut}
+        label={copy.settings.logOut}
         onPress={() => void leave("here")}
         loading={busy === "here"}
         disabled={busy === "everywhere"}
@@ -55,13 +54,13 @@ export function LogOutSheet({ visible, onDismiss }: { visible: boolean; onDismis
       />
       <Button
         variant="secondary"
-        label={SETTINGS_COPY.logOutEverywhere}
+        label={copy.settings.logOutEverywhere}
         onPress={() => void leave("everywhere")}
         loading={busy === "everywhere"}
         disabled={busy === "here"}
         testID="log-out-everywhere"
       />
-      <Button variant="text" label={SETTINGS_COPY.cancel} onPress={onDismiss} />
+      <Button variant="text" label={copy.settings.cancel} onPress={onDismiss} />
     </Sheet>
   );
 }

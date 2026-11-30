@@ -1,12 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
 import { searchCatalogPlayers } from "@/api/catalog";
 import type { CatalogPickerRow } from "@/catalog/catalogPickerRow";
-import {
-  CATALOG_SEARCH_ERROR_MESSAGE,
-  pickerRowSquadNumber,
-  resolvePlayerPickerRows,
-} from "@/catalog/liveCatalogPicker";
+import { pickerRowSquadNumber, resolvePlayerPickerRows } from "@/catalog/liveCatalogPicker";
 import { CatalogPickerModal } from "@/components/catalog-picker-modal";
+import { copy } from "@/locales";
 
 type PlayerPickerOverlayProps = {
   visible: boolean;
@@ -72,7 +69,7 @@ export function PlayerPickerOverlay({
           liveFailed: true,
         });
         setItems(resolved.items);
-        setErrorMessage(resolved.errorMessage ?? CATALOG_SEARCH_ERROR_MESSAGE);
+        setErrorMessage(resolved.errorMessage ?? copy.catalog.searchFailed);
       } finally {
         setLoading(false);
       }
@@ -98,8 +95,8 @@ export function PlayerPickerOverlay({
   return (
     <CatalogPickerModal
       visible={visible}
-      title="Vælg spiller"
-      searchPlaceholder="Søg spiller eller nummer"
+      title={copy.catalog.player.title}
+      searchPlaceholder={copy.catalog.player.search}
       query={query}
       onQueryChange={setQuery}
       items={items}
@@ -108,10 +105,10 @@ export function PlayerPickerOverlay({
       errorMessage={errorMessage}
       emptyMessage={
         !accessToken
-          ? "Log ind for at søge i kataloget."
+          ? copy.catalog.signedOut
           : clubId
-            ? "Ingen spillere matcher."
-            : "Vælg en klub for at se spillere."
+            ? copy.catalog.player.noMatches
+            : copy.catalog.player.chooseClub
       }
       onSelect={(item) => {
         onSelect({

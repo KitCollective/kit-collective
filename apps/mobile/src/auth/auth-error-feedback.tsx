@@ -1,9 +1,6 @@
-import {
-  AUTH_THROTTLE_BANNER_MESSAGE,
-  IdentityAuthError,
-  isIdentityAuthThrottleError,
-} from "@/auth/identity-auth-error";
+import { IdentityAuthError, isIdentityAuthThrottleError } from "@/auth/identity-auth-error";
 import { Banner } from "@/components/catalog-ui";
+import { copy } from "@/locales";
 
 export type AuthErrorFeedback = {
   fieldError: string | null;
@@ -24,5 +21,5 @@ export function resolveAuthErrorFeedback(
 }
 
 export function AuthThrottleBanner() {
-  return <Banner tone="warning" message={AUTH_THROTTLE_BANNER_MESSAGE} />;
+  return <Banner tone="warning" message={copy.auth.throttleBanner} />;
 }

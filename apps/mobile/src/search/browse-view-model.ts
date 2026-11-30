@@ -1,5 +1,6 @@
 import type { CollectionDiscoverCatalogDrill, CollectionDiscoverJersey } from "@kit/api-contract";
 import { KIT_TYPE_LABELS_DA } from "@kit/domain";
+import { copy } from "@/locales";
 import {
   buildSearchTile,
   jerseyCountLabel,
@@ -90,10 +91,7 @@ export function kitWishOffer(
   const first = drill.jerseys[0];
 
   return {
-    body:
-      owners === 0
-        ? "Ingen samlere har den endnu."
-        : `${owners} ${owners === 1 ? "samler" : "samlere"} har den.`,
+    body: copy.search.wishOffer.owners(owners),
     facets: first
       ? {
           ...(first.clubId
@@ -121,8 +119,10 @@ export function collectorTabs(
   const open = openIds ? jerseys.filter((jersey) => openIds.has(jersey.id)) : null;
 
   return {
-    all: { label: `Alle ${jerseys.length}`, jerseys },
-    openForBid: open ? { label: `Åbne for bud ${open.length}`, jerseys: open } : null,
+    all: { label: copy.search.collectorTabs.all(jerseys.length), jerseys },
+    openForBid: open
+      ? { label: copy.search.collectorTabs.openForBid(open.length), jerseys: open }
+      : null,
   };
 }
 
@@ -130,15 +130,13 @@ export type ModerationAction = "report" | "block";
 
 /** What Rapportér and Blokér say before they act. */
 export function moderationConfirm(action: ModerationAction, handle: string) {
-  return action === "report"
-    ? {
-        title: `Rapportér ${handle}?`,
-        consequence: "KitCollective får besked.",
-        confirmLabel: "Rapportér",
-      }
-    : {
-        title: `Blokér ${handle}?`,
-        consequence: "I ser ikke længere hinandens trøjer, og jeres samtale skjules.",
-        confirmLabel: "Blokér",
-      };
+  const words =
+    action === "report"
+      ? copy.search.moderation.reportConfirm
+      : copy.search.moderation.blockConfirm;
+  return {
+    title: words.title(handle),
+    consequence: words.consequence,
+    confirmLabel: words.confirmLabel,
+  };
 }

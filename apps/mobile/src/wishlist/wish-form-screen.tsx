@@ -23,10 +23,10 @@ import {
   resolveWishlistSheetTitle,
   seedCriteriaForEdit,
   upsertWishlistEntry,
-  WISH_FORM_SAVE_LABEL,
   type WishlistCriteria,
   wishlistSideId,
 } from "@/components/wishlist-sheet-logic";
+import { copy } from "@/locales";
 import { readPlaceOverview, writePlaceOverview } from "@/navigation/place-overview-cache";
 import { resolveWishlistPage } from "@/premium/plus-view-model";
 import { DrillHeader, Screen } from "@/ui";
@@ -209,7 +209,7 @@ export function WishFormScreen({ entryId }: { entryId: string | null }) {
     <Screen>
       <DrillHeader
         title={resolveWishlistSheetTitle(entryId ? "edit" : "create")}
-        backLabel="Tilbage"
+        backLabel={copy.wishlist.form.back}
         onBack={leave}
       />
       <WishFormBody>
@@ -230,16 +230,16 @@ export function WishFormScreen({ entryId }: { entryId: string | null }) {
                 onPress={() => void openSeasonPicker()}
               />
             </WishPickerRows>
-            <WishField label="Type">
+            <WishField label={copy.wishlist.form.type}>
               <WishChoices
-                label="Type"
+                label={copy.wishlist.form.type}
                 options={buildWishTypeOptions(criteria.type)}
                 onSelect={(type) => setCriteria((current) => ({ ...current, type }))}
               />
             </WishField>
-            <WishField label="Størrelse">
+            <WishField label={copy.wishlist.form.size}>
               <WishChoices
-                label="Størrelse"
+                label={copy.wishlist.form.size}
                 grow
                 options={buildWishSizeOptions(criteria.size)}
                 onSelect={(size) => setCriteria((current) => ({ ...current, size }))}
@@ -250,7 +250,7 @@ export function WishFormScreen({ entryId }: { entryId: string | null }) {
       </WishFormBody>
 
       <WishSaveDock
-        label={WISH_FORM_SAVE_LABEL}
+        label={copy.wishlist.save}
         loading={saving}
         disabled={seeding || !canSaveWishlistEntry(criteria, saving)}
         onSave={() => void handleSave()}

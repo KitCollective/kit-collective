@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { SEARCH_COPY } from "@/search/search-copy";
+import { copy } from "@/locales";
 
 const fieldPath = join(__dirname, "../src/search/search-field.tsx");
 
@@ -24,14 +24,14 @@ describe("Søg field chrome", () => {
     // In focus or holding a query the leading slot is Back with an accessible name; at rest and
     // empty it is the search icon.
     expect(field).toMatch(
-      /active \? \(\s*<IconButton\s+testID="search-back"\s+icon="chevron-back"\s+label=\{SEARCH_COPY\.back\}/,
+      /active \? \(\s*<IconButton\s+testID="search-back"\s+icon="chevron-back"\s+label=\{copy\.search\.back\}/,
     );
     expect(field).toContain("const active = focused || Boolean(value)");
     expect(field).toContain('<Icon name="search"');
     expect(field.indexOf('testID="search-back"')).toBeLessThan(
       field.indexOf('<Icon name="search"'),
     );
-    expect(SEARCH_COPY.back).toBe("Tilbage");
+    expect(copy.search.back).toBe("Tilbage");
   });
 
   it("Back blurs the field and clears it", () => {
@@ -45,9 +45,9 @@ describe("Søg field chrome", () => {
   it("keeps clear on the right and the input testID", () => {
     const field = readField();
 
-    expect(SEARCH_COPY.clear).toBe("Ryd søgning");
+    expect(copy.search.clear).toBe("Ryd søgning");
     // The formatter may break the props over lines.
-    expect(field).toMatch(/label=\{SEARCH_COPY\.clear\}\s+onPress=\{onClear\}/);
+    expect(field).toMatch(/label=\{copy\.search\.clear\}\s+onPress=\{onClear\}/);
     expect(field).toContain('testID="search-input"');
     // Clear comes after the input, so it stays on the right.
     expect(field.indexOf("<TextInput")).toBeLessThan(field.indexOf('testID="search-clear"'));

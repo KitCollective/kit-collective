@@ -13,6 +13,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Chip } from "@/components/chip";
 import { Button, ButtonDock } from "@/components/ui";
+import { copy } from "@/locales";
 import { useTypography } from "@/theme/brand-fonts";
 import { radius, space, withAlpha } from "@/theme/tokens";
 import { useTheme } from "@/theme/use-theme";
@@ -63,7 +64,7 @@ export function PhotoLightbox({
         <View style={styles.header}>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Luk"
+            accessibilityLabel={copy.capture.common.close}
             onPress={onDismiss}
             style={({ pressed }) => [
               styles.chromeButton,
@@ -92,13 +93,15 @@ export function PhotoLightbox({
                 borderColor: theme.borderSubtle,
               },
             ]}
-            accessibilityLabel={`${roleLabel} foto`}
+            accessibilityLabel={copy.capture.lightbox.imageLabel(roleLabel)}
             accessibilityIgnoresInvertColors
           />
           <Text style={[typography.label, { color: theme.contentPrimary }]}>{roleLabel}</Text>
 
           <View style={styles.roleRow}>
-            <Text style={[typography.caption, { color: theme.contentMuted }]}>Skift rolle</Text>
+            <Text style={[typography.caption, { color: theme.contentMuted }]}>
+              {copy.capture.lightbox.changeRole}
+            </Text>
             <View style={styles.chipRow}>
               {PHOTO_ROLES.map((candidate) => (
                 <Chip
@@ -118,10 +121,12 @@ export function PhotoLightbox({
 
           {role === "other" ? (
             <View style={styles.roleRow}>
-              <Text style={[typography.caption, { color: theme.contentMuted }]}>Beskrivelse</Text>
+              <Text style={[typography.caption, { color: theme.contentMuted }]}>
+                {copy.capture.lightbox.description}
+              </Text>
               <TextInput
-                accessibilityLabel="Beskrivelse"
-                placeholder="f.eks. Vaskemærke"
+                accessibilityLabel={copy.capture.lightbox.description}
+                placeholder={copy.capture.lightbox.descriptionPlaceholder}
                 placeholderTextColor={theme.contentMuted}
                 value={label}
                 onChangeText={onChangeLabel}
@@ -149,8 +154,18 @@ export function PhotoLightbox({
         </View>
 
         <ButtonDock>
-          <Button label="Erstat" variant="secondary" width="fill" onPress={onReplace} />
-          <Button label="Slet" variant="destructive" width="fill" onPress={onDelete} />
+          <Button
+            label={copy.capture.lightbox.replace}
+            variant="secondary"
+            width="fill"
+            onPress={onReplace}
+          />
+          <Button
+            label={copy.capture.lightbox.delete}
+            variant="destructive"
+            width="fill"
+            onPress={onDelete}
+          />
         </ButtonDock>
       </View>
     </Modal>

@@ -2,6 +2,7 @@ import type { IdentityPrefs } from "@kit/api-contract";
 import { useCallback, useEffect, useState } from "react";
 import { fetchPrefs, updatePrefs } from "@/api/identity";
 import { useAuth } from "@/auth/AuthProvider";
+import { copy } from "@/locales";
 import { useAppearance } from "@/theme/appearance";
 
 export function useIdentityPrefs() {
@@ -25,7 +26,7 @@ export function useIdentityPrefs() {
       setPrefs(next);
       setAppearance(next.appearance);
     } catch {
-      setError("Kunne ikke hente indstillinger");
+      setError(copy.prefs.loadFailed);
     } finally {
       setLoading(false);
     }

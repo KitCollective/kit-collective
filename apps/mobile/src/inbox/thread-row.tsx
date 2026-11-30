@@ -2,6 +2,7 @@ import { View } from "react-native";
 import type { InboxRow } from "@/inbox/inbox-view-model";
 import { threadRowStyle } from "@/inbox/thread-row-style";
 import { useKitTheme } from "@/kit-theme";
+import { copy } from "@/locales";
 import { Avatar, JerseyPhoto, Pressable, Text } from "@/ui";
 
 export type ThreadRowProps = {
@@ -49,7 +50,7 @@ export function ThreadRow({
           ) : (
             <Avatar
               name={row.initial}
-              label={`Billede af ${row.handle}`}
+              label={copy.inbox.photoOf(row.handle)}
               uri={avatarUri}
               headers={imageHeaders}
             />

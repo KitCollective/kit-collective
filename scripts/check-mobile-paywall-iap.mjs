@@ -6,6 +6,7 @@
 import { existsSync, readFileSync } from "node:fs";
 
 const PAYWALL_SHEET_PATH = "apps/mobile/src/premium/paywall-sheet.tsx";
+const PREMIUM_LOCALE_PATH = "apps/mobile/src/locales/da/premium.ts";
 const MOBILE_PACKAGE_PATH = "apps/mobile/package.json";
 const NATIVE_STORE_BILLING_PATH = "apps/mobile/src/premium/native-store-billing.ts";
 const STORE_BILLING_CLIENT_PATH = "apps/mobile/src/premium/store-billing-client.ts";
@@ -14,6 +15,7 @@ const AMBIENT_IAP_STUB_PATH = "apps/mobile/src/premium/react-native-iap.d.ts";
 /**
  * @param {{
  *   paywallSource?: string,
+ *   premiumLocaleSource?: string,
  *   mobilePackageJson?: string,
  *   nativeStoreBillingSource?: string,
  *   storeBillingClientSource?: string,
@@ -28,6 +30,8 @@ export function checkMobilePaywallIap(overrides = {}) {
   }
 
   const paywallSource = overrides.paywallSource ?? readFileSync(PAYWALL_SHEET_PATH, "utf8");
+  const premiumLocaleSource =
+    overrides.premiumLocaleSource ?? readFileSync(PREMIUM_LOCALE_PATH, "utf8");
   const mobilePackageJson =
     overrides.mobilePackageJson ??
     (existsSync(MOBILE_PACKAGE_PATH) ? readFileSync(MOBILE_PACKAGE_PATH, "utf8") : "");
@@ -73,14 +77,31 @@ export function checkMobilePaywallIap(overrides = {}) {
     );
   }
 
+  if (/\d+([.,]\d+)?\s*kr/i.test(premiumLocaleSource)) {
+    violations.push(
+      `${PREMIUM_LOCALE_PATH}: display price must come from the store SDK, not hardcoded kroner`,
+    );
+  }
+
   const primaryButtons = paywallSource.match(/variant="primary"/g)?.length ?? 0;
   if (primaryButtons !== 1) {
     violations.push(`${PAYWALL_SHEET_PATH}: the paywall has exactly one primary Button`);
   }
 
-  for (const label of ["Gendan køb", "Vilkår", "Privatliv"]) {
-    if (!new RegExp(`variant="text"\\s+label="${label}"`).test(paywallSource)) {
+  for (const [key, label] of [
+    ["restore", "Gendan køb"],
+    ["terms", "Vilkår"],
+    ["privacy", "Privatliv"],
+  ]) {
+    if (
+      !new RegExp(`variant="text"\\s+label=\\{copy\\.premium\\.sheet\\.${key}\\}`).test(
+        paywallSource,
+      )
+    ) {
       violations.push(`${PAYWALL_SHEET_PATH}: "${label}" must be a Button variant="text"`);
+    }
+    if (!premiumLocaleSource.includes(`${key}: "${label}",`)) {
+      violations.push(`${PREMIUM_LOCALE_PATH}: sheet.${key} must read "${label}"`);
     }
   }
 

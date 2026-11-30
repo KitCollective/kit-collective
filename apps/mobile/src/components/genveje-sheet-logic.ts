@@ -1,4 +1,5 @@
 import type { CatalogPickerItem, CollectionJersey, CollectionShortcut } from "@kit/api-contract";
+import { copy } from "@/locales";
 
 export type ShortcutsSheetMode = "list" | "form";
 export type GenvejeFacetKind = "country" | "league" | "club" | "player";
@@ -19,11 +20,8 @@ const EMPTY_FACETS: GenvejeFacets = {
 
 /** Locked Sheet titles from docs/design-system.md Collection shortcuts. */
 export function resolveGenvejeSheetTitle(mode: ShortcutsSheetMode): string {
-  return mode === "list" ? "Genveje" : "Ny genvej";
+  return mode === "list" ? copy.shortcuts.listTitle : copy.shortcuts.createTitle;
 }
-
-export const GENVEJE_AND_HELPER_COPY =
-  "Valgte felter kombineres med OG — en trøje skal matche alle valgte felter.";
 
 export function emptyGenvejeFacets(): GenvejeFacets {
   return { ...EMPTY_FACETS };
@@ -93,10 +91,7 @@ function facetLabel(
     return label;
   }
 
-  const prefix =
-    kind === "country" ? "Land" : kind === "league" ? "Liga" : kind === "club" ? "Klub" : "Spiller";
-
-  return `${prefix} ${id.slice(0, 8)}`;
+  return copy.shortcuts.unnamedFacet(copy.shortcuts.fieldLabels[kind], id.slice(0, 8));
 }
 
 /** Seeds facet pickers when editing an existing genvej. */
@@ -167,54 +162,15 @@ export function shouldFallbackToAlleOnFetchError(
 }
 
 export function resolveFacetPickerTitle(kind: GenvejeFacetKind): string {
-  switch (kind) {
-    case "country":
-      return "Vælg land";
-    case "league":
-      return "Vælg liga";
-    case "club":
-      return "Vælg klub";
-    case "player":
-      return "Vælg spiller";
-    default: {
-      const neverKind: never = kind;
-      return neverKind;
-    }
-  }
+  return copy.shortcuts.pickerTitles[kind];
 }
 
 export function resolveFacetSearchPlaceholder(kind: GenvejeFacetKind): string {
-  switch (kind) {
-    case "country":
-      return "Søg land";
-    case "league":
-      return "Søg liga";
-    case "club":
-      return "Søg klub";
-    case "player":
-      return "Søg spiller";
-    default: {
-      const neverKind: never = kind;
-      return neverKind;
-    }
-  }
+  return copy.shortcuts.searchPlaceholders[kind];
 }
 
 export function resolveFacetFieldLabel(kind: GenvejeFacetKind): string {
-  switch (kind) {
-    case "country":
-      return "Land";
-    case "league":
-      return "Liga";
-    case "club":
-      return "Klub";
-    case "player":
-      return "Spiller";
-    default: {
-      const neverKind: never = kind;
-      return neverKind;
-    }
-  }
+  return copy.shortcuts.fieldLabels[kind];
 }
 
 type FacetFrequency = {

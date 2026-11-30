@@ -3,9 +3,9 @@ import { useCallback, useState } from "react";
 import { fetchCollectionJerseys, resolvePhotoUrl } from "@/api/collection";
 import { fetchCurrentUser } from "@/api/identity";
 import { useAuth } from "@/auth/AuthProvider";
+import { copy } from "@/locales";
 import { JerseyGrid, JerseyGridLoading } from "@/profile/jersey-grid";
 import { type OwnViewTab, ownProfileView } from "@/profile/own-view-model";
-import { PROFILE_COPY } from "@/profile/profile-copy";
 import { ProfileIdentity } from "@/profile/profile-identity";
 import { identityCaption } from "@/profile/profile-view-model";
 import { useLoaded } from "@/profile/use-loaded";
@@ -41,13 +41,13 @@ export default function SeeAsOthersScreen() {
   return (
     <Screen testID="profile-own-view">
       <Inline>
-        <IconButton icon="chevron-back" label={PROFILE_COPY.back} onPress={() => router.back()} />
+        <IconButton icon="chevron-back" label={copy.profile.back} onPress={() => router.back()} />
       </Inline>
       {state.status === "loading" ? <JerseyGridLoading /> : null}
       {state.status === "error" ? (
         <EmptyState
-          title={PROFILE_COPY.loadFailed}
-          action={{ label: PROFILE_COPY.retry, onPress: reload }}
+          title={copy.profile.loadFailed}
+          action={{ label: copy.profile.retry, onPress: reload }}
         />
       ) : null}
       {ready && view ? (
@@ -76,9 +76,9 @@ export default function SeeAsOthersScreen() {
               {view.tiles.length === 0 ? (
                 <Inset x="lg">
                   <Stack gap="sm">
-                    <Text variant="title">{PROFILE_COPY.ownEmptyTitle}</Text>
+                    <Text variant="title">{copy.profile.ownEmptyTitle}</Text>
                     <Text variant="body" color="contentSecondary">
-                      {PROFILE_COPY.ownEmptyBody}
+                      {copy.profile.ownEmptyBody}
                     </Text>
                   </Stack>
                 </Inset>

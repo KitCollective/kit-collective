@@ -12,7 +12,6 @@ import { CollectionLoading } from "@/collection/collection-loading";
 import { isUnreachable, retryWhileOffline } from "@/collection/collection-offline";
 import {
   buildCollectionView,
-  COLLECTION_VIEW_LABELS_DA,
   type CollectionSort,
   type CollectionView,
   crestFilters,
@@ -31,12 +30,10 @@ import { DraftResumeRow } from "@/collection/draft-resume-row";
 import { FilteredEmpty } from "@/collection/filtered-empty";
 import { FirstArrivalSlot } from "@/collection/first-arrival-slot";
 import { JerseyRail } from "@/collection/jersey-rail";
-import { SAMLING_EMPTY, SAMLING_ERROR, SAMLING_OFFLINE } from "@/collection/samling-copy";
 import { ViewSortSheet } from "@/collection/view-sort-sheet";
 import { CollectionHeader } from "@/components/collection-header";
 import { tabBarContentInset } from "@/components/tab-bar-metrics";
-import { FIRST_ARRIVAL_NOTE, FIRST_ARRIVAL_SLOT_LABEL } from "@/first-session/first-arrival-copy";
-import { RESULT_COLLECTION_BUD_CAPTION } from "@/first-session/jersey-details-copy";
+import { copy } from "@/locales";
 import { registerPlaceHome, useIsPlaceHomeLive } from "@/navigation/place-homes";
 import { readPlaceOverview, writePlaceOverview } from "@/navigation/place-overview-cache";
 import { PlacePagerScreen } from "@/navigation/place-pager-screen";
@@ -253,7 +250,7 @@ function CollectionHome() {
   const resultCaption = showResultCollectionCaption ? (
     <Inset x="lg" y="sm">
       <Text variant="body" color="contentSecondary">
-        {RESULT_COLLECTION_BUD_CAPTION}
+        {copy.firstSession.resultCollection.budCaption}
       </Text>
     </Inset>
   ) : null;
@@ -279,9 +276,13 @@ function CollectionHome() {
         <Inset y="xxl">
           <EmptyState
             testID="collection-error"
-            title={SAMLING_ERROR.title}
-            body={SAMLING_ERROR.body}
-            action={{ label: SAMLING_ERROR.retry, onPress: retry, testID: "collection-retry" }}
+            title={copy.collection.error.title}
+            body={copy.collection.error.body}
+            action={{
+              label: copy.collection.error.retry,
+              onPress: retry,
+              testID: "collection-retry",
+            }}
           />
         </Inset>
       </Screen>
@@ -297,23 +298,23 @@ function CollectionHome() {
         {isFirstArrival ? (
           <FirstArrivalSlot
             testID="collection-first-slot"
-            label={FIRST_ARRIVAL_SLOT_LABEL}
-            note={FIRST_ARRIVAL_NOTE}
+            label={copy.firstSession.firstArrival.slot}
+            note={copy.firstSession.firstArrival.note}
             onPress={() => void startCapture()}
           />
         ) : (
           <Inset y="xxl">
             <EmptyState
               testID="collection-empty"
-              title={SAMLING_EMPTY.title}
-              body={SAMLING_EMPTY.body}
+              title={copy.collection.empty.title}
+              body={copy.collection.empty.body}
               action={{
-                label: SAMLING_EMPTY.camera,
+                label: copy.collection.empty.camera,
                 onPress: () => void startCaptureFrom("camera"),
                 testID: "collection-empty-camera",
               }}
               secondary={{
-                label: SAMLING_EMPTY.gallery,
+                label: copy.collection.empty.gallery,
                 onPress: () => void startCaptureFrom("gallery"),
                 testID: "collection-empty-gallery",
               }}
@@ -336,8 +337,8 @@ function CollectionHome() {
         <Banner
           testID="collection-offline"
           variant="offline"
-          title={SAMLING_OFFLINE.title}
-          message={SAMLING_OFFLINE.message}
+          title={copy.collection.offline.title}
+          message={copy.collection.offline.message}
         />
       ) : null}
       {resultCaption}
@@ -369,7 +370,7 @@ function CollectionHome() {
           />
           {prefs.view === "all" ? null : (
             <ActiveViewChip
-              label={COLLECTION_VIEW_LABELS_DA[prefs.view]}
+              label={copy.collection.views[prefs.view]}
               onClear={() => selectView("all")}
             />
           )}

@@ -15,6 +15,7 @@ import {
   firstSessionBackdrop,
   reduceFirstSession,
 } from "../src/first-session/session";
+import { copy } from "../src/locales";
 
 describe("First session launch", () => {
   it("unsigned launch place is welcome", () => {
@@ -655,10 +656,7 @@ describe("First session jersey details and first Save", () => {
       join(__dirname, "../src/first-session/jersey-details-screen.tsx"),
       "utf8",
     );
-    const copy = readFileSync(
-      join(__dirname, "../src/first-session/jersey-details-copy.ts"),
-      "utf8",
-    );
+    const locale = readFileSync(join(__dirname, "../src/locales/da/first-session.ts"), "utf8");
     const collection = readFileSync(join(__dirname, "../app/(tabs)/collection/index.tsx"), "utf8");
     const collectionHeader = readFileSync(
       join(__dirname, "../src/components/collection-header.tsx"),
@@ -668,20 +666,24 @@ describe("First session jersey details and first Save", () => {
     expect(host).toContain("JerseyDetailsScreen");
     expect(host).toContain('place === "jersey-details"');
     expect(host).toContain("saveJersey");
-    expect(details).toContain("JERSEY_DETAILS_TITLE");
-    expect(details).toContain("JERSEY_DETAILS_PRIMARY_SAVE");
-    expect(copy).toContain("Trøjens detaljer");
-    expect(copy).toMatch(/JERSEY_DETAILS_PRIMARY_SAVE = "Gem"/);
-    expect(copy).not.toContain("Gem i samlingen");
+    expect(details).toContain("copy.firstSession.jerseyDetails.title");
+    expect(details).toMatch(/copy\.firstSession\.jerseyDetails\.save\b/);
+    expect(details).toContain("copy.firstSession.jerseyDetails.saveAndNext");
+    expect(copy.firstSession.jerseyDetails.title).toBe("Trøjens detaljer");
+    expect(copy.firstSession.jerseyDetails.save).toBe("Gem");
+    expect(copy.firstSession.jerseyDetails.saveAndNext).toBe("Gem og næste");
+    expect(locale).not.toContain("Gem i samlingen");
     expect(details).toContain("saveUserJersey");
     expect(details).toContain("canSave");
     expect(details).toContain("shouldGateFirstSessionSave");
     expect(details).toContain("requestPremiumAccess");
-    expect(`${details}\n${copy}`).not.toContain("Gem senere");
+    expect(`${details}\n${locale}`).not.toContain("Gem senere");
     expect(details).not.toContain("Analyserer foto");
     expect(details).toContain("visionSkeleton");
-    expect(copy).toContain("RESULT_COLLECTION_BUD_CAPTION");
-    expect(collection).toContain("RESULT_COLLECTION_BUD_CAPTION");
+    expect(copy.firstSession.resultCollection.budCaption).toBe(
+      "Bud kan lande i Indbakke i baggrunden.",
+    );
+    expect(collection).toContain("copy.firstSession.resultCollection.budCaption");
     expect(collectionHeader).not.toContain("lockup");
     expect(collectionHeader).not.toContain("kitcollective-lockup");
   });
@@ -701,8 +703,11 @@ describe("First session jersey details and first Save", () => {
     expect(collectionScreen).toContain("captureChooser.open()");
     // The header capture button is ordinary chrome, never first-session/loading chrome.
     const header = readFileSync(join(__dirname, "../src/components/collection-header.tsx"), "utf8");
-    expect(header).toContain('label: "Tilføj trøje"');
+    expect(header).toContain("label: copy.collection.header.add");
+    const headerCopy = readFileSync(join(__dirname, "../src/locales/da/collection.ts"), "utf8");
+    expect(headerCopy).toContain('add: "Tilføj trøje"');
     expect(header).not.toContain("first-session");
     expect(header).not.toContain("Læser trøjen");
+    expect(headerCopy).not.toContain("Læser trøjen");
   });
 });

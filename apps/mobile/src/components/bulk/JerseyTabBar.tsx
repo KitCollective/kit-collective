@@ -10,6 +10,7 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 import type { CaptureJerseyDraft } from "@/capture/captureSessionTypes";
+import { copy } from "@/locales";
 import { useTypography } from "@/theme/brand-fonts";
 import { motion, radius, space, type } from "@/theme/tokens";
 import { useReduceMotion } from "@/theme/use-reduce-motion";
@@ -124,7 +125,7 @@ export function JerseyTabBar({
                 <Pressable
                   accessibilityRole="tab"
                   accessibilityState={{ selected }}
-                  accessibilityLabel={`Trøje ${jerseyNumber}, ${photoCount} fotos`}
+                  accessibilityLabel={copy.capture.jerseyTabs.tabLabel(jerseyNumber, photoCount)}
                   onPress={() => onSelectDraft(draft.id)}
                   style={({ pressed }) => [
                     styles.tab,
@@ -183,7 +184,7 @@ export function JerseyTabBar({
         <Animated.View key="add-jersey" layout={reduceMotion ? undefined : stripLayout()}>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Tilføj trøje"
+            accessibilityLabel={copy.capture.common.addJersey}
             testID="jersey-index-add"
             onPress={onAddJersey}
             style={({ pressed }) => [

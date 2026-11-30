@@ -9,6 +9,7 @@ import { ConversationStatus } from "@/inbox/conversation-chrome";
 import { useInboxChrome } from "@/inbox/inbox-chrome";
 import { NewThreadView } from "@/inbox/new-thread-view";
 import { type JerseyReference, jerseyReference } from "@/inbox/thread-view-model";
+import { copy } from "@/locales";
 import { writePlaceOverview } from "@/navigation/place-overview-cache";
 
 type Loaded = { peer: CollectionConversationPeer; reference: JerseyReference | null };
@@ -81,7 +82,7 @@ export default function PeerThreadScreen() {
   if (failed || !peerId || !loaded) {
     return (
       <ConversationStatus
-        message={failed || !peerId ? "Samtalen kunne ikke hentes." : null}
+        message={failed || !peerId ? copy.inbox.conversation.loadFailed : null}
         onBack={() => router.back()}
       />
     );

@@ -26,6 +26,7 @@ import { ClubPickerOverlay } from "@/components/club-picker-overlay";
 import { PlayerPickerOverlay } from "@/components/player-picker-overlay";
 import { SeasonPickerOverlay } from "@/components/season-picker-overlay";
 import { useKitTheme } from "@/kit-theme";
+import { copy } from "@/locales";
 import { Button, ChoiceRow, Crest, DrillHeader, Inset, Screen, Text } from "@/ui";
 
 type DataPickerKind = "club" | "season" | "player";
@@ -76,7 +77,7 @@ export function ConfirmDataScreen() {
           return;
         }
         setLiveSeasons([]);
-        setSeasonsError("Kunne ikke hente sæsoner.");
+        setSeasonsError(copy.capture.data.seasonsFailed);
       })
       .finally(() => {
         if (!cancelled) {
@@ -100,10 +101,14 @@ export function ConfirmDataScreen() {
 
   return (
     <Screen safeBottom>
-      <DrillHeader title="Data" backLabel="Tilbage" onBack={() => router.back()} />
+      <DrillHeader
+        title={copy.capture.data.title}
+        backLabel={copy.capture.common.back}
+        onBack={() => router.back()}
+      />
       <ScrollView style={scroll.fill} keyboardShouldPersistTaps="handled">
         <ChoiceRow
-          title={sideLabel ?? "Vælg klub eller landshold"}
+          title={sideLabel ?? copy.capture.data.chooseSide}
           leading={sideLabel ? <Crest name={sideLabel} size="md" /> : null}
           opens
           onPress={() => setOpenPicker("club")}
@@ -111,19 +116,19 @@ export function ConfirmDataScreen() {
         {sideId ? (
           <>
             <ChoiceRow
-              title={seasonValue ?? "Vælg sæson"}
+              title={seasonValue ?? copy.capture.data.chooseSeason}
               print={Boolean(seasonValue)}
               opens
               onPress={() => setOpenPicker("season")}
             />
             <ChoiceRow
-              title={draft.playerName || "Vælg spiller"}
+              title={draft.playerName || copy.capture.data.choosePlayer}
               helper={
                 draft.playerName
                   ? draft.playerNumber
-                    ? `Nr. ${draft.playerNumber}`
+                    ? copy.capture.data.playerNumber(draft.playerNumber)
                     : null
-                  : "Valgfrit"
+                  : copy.capture.data.optional
               }
               opens
               onPress={() => setOpenPicker("player")}
@@ -133,7 +138,7 @@ export function ConfirmDataScreen() {
 
         <Inset all="lg">
           <Text variant="heading" accessibilityRole="header">
-            Type
+            {copy.capture.data.type}
           </Text>
         </Inset>
         {KIT_TYPES.map((value) => (
@@ -150,7 +155,7 @@ export function ConfirmDataScreen() {
       </ScrollView>
 
       <Inset x="lg">
-        <Button label="Gem" onPress={handleCommitDrill} />
+        <Button label={copy.capture.common.save} onPress={handleCommitDrill} />
       </Inset>
 
       <ClubPickerOverlay

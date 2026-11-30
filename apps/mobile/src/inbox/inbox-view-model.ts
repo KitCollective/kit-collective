@@ -4,6 +4,7 @@ import type {
   CollectionConversations,
   CollectionWaitingBid,
 } from "@kit/api-contract";
+import { copy } from "@/locales";
 
 /**
  * Pure Indbakke view-model (docs/design-system.md → Inbox and Thread row, Revision 2026-10-10):
@@ -55,46 +56,43 @@ export type InboxViewModel = {
   empty: boolean;
 };
 
-export const WAITING_TITLE = "Venter på dit svar";
-export const CONVERSATIONS_TITLE = "Samtaler";
-
 function latestSnippet(latest: CollectionConversationLatest): string {
   switch (latest.kind) {
     case "text":
-      return latest.text === "" ? "Ny besked" : latest.text;
+      return latest.text === "" ? copy.inbox.row.newMessage : latest.text;
     case "image":
-      return "Billede";
+      return copy.inbox.row.image;
     case "bid": {
-      const amount = `${latest.amountDkk} kr`;
+      const amount = copy.inbox.amount(latest.amountDkk);
       if (latest.role === "outgoing") {
         switch (latest.status) {
           case "pending":
-            return `Dit bud på ${amount} · Afventer svar`;
+            return copy.inbox.row.outgoingPending(amount);
           case "accepted":
-            return `Bud accepteret · ${amount}`;
+            return copy.inbox.row.outgoingAccepted(amount);
           case "declined":
-            return `Bud afvist · ${amount}`;
+            return copy.inbox.row.outgoingDeclined(amount);
         }
       }
       switch (latest.status) {
         case "pending":
-          return `Bud på ${amount} · Afventer dit svar`;
+          return copy.inbox.row.incomingPending(amount);
         case "accepted":
-          return `Du accepterede buddet · ${amount}`;
+          return copy.inbox.row.incomingAccepted(amount);
         case "declined":
-          return `Du afviste buddet · ${amount}`;
+          return copy.inbox.row.incomingDeclined(amount);
       }
     }
   }
 }
 
 function accessibilityLabel(parts: string[], unread: boolean): string {
-  return [...parts, ...(unread ? ["ulæst"] : [])].join(", ");
+  return [...parts, ...(unread ? [copy.inbox.row.unread] : [])].join(", ");
 }
 
 function waitingRow(bid: CollectionWaitingBid, formatTime: (iso: string) => string): InboxRow {
   const jerseyLine = `${bid.jersey.clubLabel} ${bid.jersey.seasonLabel} · ${bid.jersey.type}`;
-  const snippet = `Bud på ${bid.amountDkk} kr`;
+  const snippet = copy.inbox.row.bidOn(bid.amountDkk);
   const timeLabel = formatTime(bid.createdAt);
 
   return {
@@ -104,7 +102,7 @@ function waitingRow(bid: CollectionWaitingBid, formatTime: (iso: string) => stri
     messageId: bid.messageId,
     handle: bid.bidderHandle,
     snippet,
-    amountLabel: `${bid.amountDkk} kr`,
+    amountLabel: copy.inbox.amount(bid.amountDkk),
     jerseyLine,
     timeLabel,
     // Venter på dit svar holds actions, not messages: unread belongs to the Conversation.
@@ -155,7 +153,7 @@ export function buildInbox(
     response.waiting.length === 0
       ? null
       : {
-          title: WAITING_TITLE,
+          title: copy.inbox.sections.waiting,
           count: String(response.waiting.length),
           rows: response.waiting.map((bid) => waitingRow(bid, formatTime)),
         };
@@ -163,7 +161,7 @@ export function buildInbox(
   return {
     waiting,
     conversations: {
-      title: CONVERSATIONS_TITLE,
+      title: copy.inbox.sections.conversations,
       count: null,
       rows: response.conversations.map((conversation) => personRow(conversation, formatTime)),
     },

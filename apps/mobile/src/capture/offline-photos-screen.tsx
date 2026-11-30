@@ -2,6 +2,7 @@ import { Image, ScrollView, View } from "react-native";
 import { captureScrollStyle, offlineGridStyle } from "@/capture/capture-style";
 import { offlinePhotosCopy } from "@/capture/offline";
 import { useKitTheme } from "@/kit-theme";
+import { copy } from "@/locales";
 import { Button, IconButton, Inline, Inset, Screen, Stack, Text } from "@/ui";
 
 type OfflinePhotosScreenProps = {
@@ -19,23 +20,28 @@ export function OfflinePhotosScreen({
   onClose,
 }: OfflinePhotosScreenProps) {
   const theme = useKitTheme();
-  const copy = offlinePhotosCopy(uris.length);
+  const text = offlinePhotosCopy(uris.length);
   const scroll = captureScrollStyle(theme);
   const grid = offlineGridStyle(theme);
 
   return (
     <Screen testID="capture-offline" safeBottom>
       <Inline>
-        <IconButton icon="close" label="Luk" testID="confirm-close" onPress={onClose} />
+        <IconButton
+          icon="close"
+          label={copy.capture.common.close}
+          testID="confirm-close"
+          onPress={onClose}
+        />
       </Inline>
       <ScrollView style={scroll.fill} contentContainerStyle={scroll.content}>
         <Inset x="lg">
           <Stack gap="sm">
             <Text variant="screenTitle" accessibilityRole="header">
-              {copy.title}
+              {text.title}
             </Text>
             <Text variant="body" color="contentSecondary">
-              {copy.body}
+              {text.body}
             </Text>
           </Stack>
         </Inset>
@@ -49,9 +55,9 @@ export function OfflinePhotosScreen({
       </ScrollView>
       <Inset x="lg">
         <Stack gap="sm">
-          <Button label={copy.retry} onPress={onRetry} testID="capture-offline-retry" />
+          <Button label={text.retry} onPress={onRetry} testID="capture-offline-retry" />
           <Button
-            label={copy.manual}
+            label={text.manual}
             variant="secondary"
             onPress={onFillIn}
             testID="capture-offline-manual"

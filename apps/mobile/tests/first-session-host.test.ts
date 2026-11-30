@@ -1,14 +1,16 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { copy } from "@/locales";
 
 const mobileRoot = join(__dirname, "..");
 const doorPath = join(mobileRoot, "src/first-session/door.tsx");
 const doorSheetPath = join(mobileRoot, "src/first-session/door-sheet.tsx");
 const doorFacesPath = join(mobileRoot, "src/first-session/door-faces.tsx");
-const doorCopyPath = join(mobileRoot, "src/first-session/door-copy.ts");
+const doorEmailPath = join(mobileRoot, "src/first-session/door-email.ts");
 const hostPath = join(mobileRoot, "app/(first-session)/index.tsx");
 const indexPath = join(mobileRoot, "app/index.tsx");
+const localePath = join(mobileRoot, "src/locales/da/first-session.ts");
 
 function walkSourceFiles(dir: string): string[] {
   const files: string[] = [];
@@ -49,32 +51,43 @@ describe("First session host chrome", () => {
   });
 
   it("welcome copy carries one start, the account line and no splash caption", () => {
-    const copy = readFileSync(join(mobileRoot, "src/first-session/welcome-copy.ts"), "utf8");
-    const doorCopy = readFileSync(doorCopyPath, "utf8");
+    const locale = readFileSync(localePath, "utf8");
+    const welcomeScreen = readFileSync(
+      join(mobileRoot, "src/first-session/welcome-screen.tsx"),
+      "utf8",
+    );
+    const demoScreen = readFileSync(join(mobileRoot, "src/first-session/demo-screen.tsx"), "utf8");
 
-    expect(copy).toContain('WELCOME_START_LABEL = "Kom i gang"');
-    expect(copy).toContain('WELCOME_HAVE_ACCOUNT_LABEL = "Jeg har allerede en konto"');
-    expect(copy).toContain('DEMO_START_LABEL = "Kom i gang"');
-    expect(copy).toContain('DEMO_ANOTHER_LABEL = "Prøv en anden trøje"');
-    expect(doorCopy).not.toContain("Tryk for at fortsætte");
+    expect(copy.firstSession.welcome.start).toBe("Kom i gang");
+    expect(copy.firstSession.welcome.haveAccount).toBe("Jeg har allerede en konto");
+    expect(copy.firstSession.demo.start).toBe("Kom i gang");
+    expect(copy.firstSession.demo.another).toBe("Prøv en anden trøje");
+    expect(welcomeScreen).toContain("copy.firstSession.welcome.start");
+    expect(welcomeScreen).toContain("copy.firstSession.welcome.haveAccount");
+    expect(demoScreen).toContain("copy.firstSession.demo.start");
+    expect(demoScreen).toContain("copy.firstSession.demo.another");
+    expect(locale).not.toContain("Tryk for at fortsætte");
     // "Login" replaces "Log ind" as the general term in door copy.
-    expect(doorCopy).not.toContain("Log ind");
+    expect(locale).not.toContain("Log ind");
   });
 
   it("door copy is locked, Apple is hidden, and banned first-session chrome is absent", () => {
     const door = readFileSync(doorPath, "utf8");
     const doorSheet = readFileSync(doorSheetPath, "utf8");
     const doorFaces = readFileSync(doorFacesPath, "utf8");
-    const copy = readFileSync(doorCopyPath, "utf8");
+    const doorEmail = readFileSync(doorEmailPath, "utf8");
+    const locale = readFileSync(localePath, "utf8");
     const host = readFileSync(hostPath, "utf8");
-    const chrome = `${door}\n${doorSheet}\n${doorFaces}\n${copy}\n${host}`;
+    const chrome = `${door}\n${doorSheet}\n${doorFaces}\n${doorEmail}\n${locale}\n${host}`;
 
     // One Kom i gang sheet: e-mail + Fortsæt, divider, equal secondary social buttons.
-    expect(copy).toContain('DOOR_TITLE = "Kom i gang"');
-    expect(copy).toContain('DOOR_SUBMIT_LABEL = "Fortsæt"');
-    expect(copy).toContain("eller");
+    expect(copy.firstSession.door.title).toBe("Kom i gang");
+    expect(copy.firstSession.door.submit).toBe("Fortsæt");
+    expect(copy.firstSession.door.divider).toBe("eller");
     expect(doorSheet).toContain('testID: "door-close"');
-    expect(doorSheet).toContain("title={DOOR_TITLE}");
+    expect(doorSheet).toContain("title={copy.firstSession.door.title}");
+    expect(doorFaces).toContain("label={copy.firstSession.door.submit}");
+    expect(doorFaces).toContain("label={copy.firstSession.door.divider}");
     for (const testId of ["door-email", "door-submit"]) {
       expect(doorFaces).toContain(testId);
     }

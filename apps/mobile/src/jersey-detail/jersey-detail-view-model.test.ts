@@ -5,12 +5,12 @@ import {
   buildJerseyDetailView,
   canAddJerseyPhoto,
   isNewStory,
-  JERSEY_PHOTO_ADD_ERROR,
   jerseyDeleteConfirmCopy,
   jerseyPhotoChoices,
   jerseySettingsView,
   replaceJerseyInList,
 } from "@/jersey-detail/jersey-detail-view-model";
+import { copy } from "@/locales";
 
 let counter = 0;
 
@@ -407,7 +407,7 @@ describe("adding a photo", () => {
   });
 
   it("has a short Danish failure message", () => {
-    expect(JERSEY_PHOTO_ADD_ERROR).toBe("Fotoet kunne ikke tilføjes. Prøv igen.");
+    expect(copy.jerseyDetail.photoAddError).toBe("Fotoet kunne ikke tilføjes. Prøv igen.");
   });
 });
 

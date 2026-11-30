@@ -13,10 +13,8 @@ import {
 } from "@/capture/upload-capture-presentation";
 import { runUploadCapture, startUploadCaptureWhenPresented } from "@/capture/uploadCaptureSession";
 import { useCaptureLanding } from "@/capture/use-capture-landing";
+import { copy } from "@/locales";
 import { readReduceMotion } from "@/theme/use-reduce-motion";
-
-const PICKING_CAPTION = "Åbner dine billeder …";
-const BUILDING_CAPTION = "Forbereder trøjen …";
 
 /** The app's own picker, up until it hands back the chosen photos or null for none. */
 type OwnPickerRequest = { library: PhotoLibrary; done: (uris: string[] | null) => void };
@@ -40,7 +38,7 @@ export default function CaptureLoadingRoute() {
   }>();
   // Read once so the effect below runs exactly once (params identity changes per render).
   const [prefilledClub] = useState(() => readPrefilledClub(params));
-  const [caption, setCaption] = useState(PICKING_CAPTION);
+  const [caption, setCaption] = useState(copy.capture.loading.picking);
   const startedRef = useRef(false);
   const [ownPicker, setOwnPicker] = useState<OwnPickerRequest | null>(null);
 
@@ -81,7 +79,7 @@ export default function CaptureLoadingRoute() {
           onSourceChosen,
           onBuildStart: () => {
             if (active) {
-              setCaption(BUILDING_CAPTION);
+              setCaption(copy.capture.loading.building);
             }
           },
         }),

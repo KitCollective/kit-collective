@@ -2,13 +2,7 @@ import { KIT_TYPE_LABELS_DA } from "@kit/domain";
 import { EXAMPLE_JERSEYS } from "@/first-session/demo";
 import { examplePhoto } from "@/first-session/example-photos";
 import type { DemoExampleId } from "@/first-session/session";
-import {
-  exampleTileLabel,
-  WELCOME_BODY,
-  WELCOME_HAVE_ACCOUNT_LABEL,
-  WELCOME_HEADLINE_LINES,
-  WELCOME_START_LABEL,
-} from "@/first-session/welcome-copy";
+import { copy } from "@/locales";
 import { Button, ExampleRail, Inset, Lockup, Screen, Stack, Text } from "@/ui";
 
 type WelcomeScreenProps = {
@@ -27,14 +21,14 @@ export function WelcomeScreen({ onStartDemo, onStart, onHaveAccount }: WelcomeSc
           <Stack gap="md" align="start">
             <Lockup />
             <Stack>
-              {WELCOME_HEADLINE_LINES.map((line) => (
+              {copy.firstSession.welcome.headlineLines.map((line) => (
                 <Text key={line} variant="heroTitle" accessibilityRole="header">
                   {line}
                 </Text>
               ))}
             </Stack>
             <Text variant="body" color="contentSecondary">
-              {WELCOME_BODY}
+              {copy.firstSession.welcome.body}
             </Text>
           </Stack>
         </Inset>
@@ -42,8 +36,8 @@ export function WelcomeScreen({ onStartDemo, onStart, onHaveAccount }: WelcomeSc
           items={EXAMPLE_JERSEYS.map((jersey) => ({
             id: jersey.id,
             source: examplePhoto(jersey.id),
-            label: exampleTileLabel(
-              jersey.clubLabel,
+            label: copy.firstSession.welcome.exampleTile(
+              copy.firstSession.demo.club,
               jersey.seasonLabel,
               KIT_TYPE_LABELS_DA[jersey.type],
             ),
@@ -59,9 +53,13 @@ export function WelcomeScreen({ onStartDemo, onStart, onHaveAccount }: WelcomeSc
       </Stack>
       <Inset x="lg">
         <Stack gap="sm">
-          <Button label={WELCOME_START_LABEL} testID="welcome-start" onPress={onStart} />
           <Button
-            label={WELCOME_HAVE_ACCOUNT_LABEL}
+            label={copy.firstSession.welcome.start}
+            testID="welcome-start"
+            onPress={onStart}
+          />
+          <Button
+            label={copy.firstSession.welcome.haveAccount}
             testID="welcome-have-account"
             variant="text"
             onPress={onHaveAccount}

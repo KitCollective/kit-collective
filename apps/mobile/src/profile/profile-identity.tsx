@@ -1,8 +1,8 @@
 import { View } from "react-native";
 import { resolveAvatarUrl } from "@/api/identity";
 import { useKitTheme } from "@/kit-theme";
+import { copy } from "@/locales";
 import { Avatar, Text } from "@/ui";
-import { PROFILE_COPY } from "./profile-copy";
 import { profileStyle } from "./profile-style";
 
 /** Avatar, Handle and the city and count line. */
@@ -26,7 +26,7 @@ export function ProfileIdentity({
     <View style={style.identity}>
       <Avatar
         name={handle}
-        label={PROFILE_COPY.avatar}
+        label={copy.profile.avatar}
         uri={resolveAvatarUrl(avatarUrl)}
         headers={accessToken ? { Authorization: `Bearer ${accessToken}` } : undefined}
         size="lg"

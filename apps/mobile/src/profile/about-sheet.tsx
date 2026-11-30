@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { View } from "react-native";
 import { updateProfile } from "@/api/identity";
 import { useKitTheme } from "@/kit-theme";
+import { copy } from "@/locales";
 import { Button, Sheet, Text, TextField } from "@/ui";
 import {
   ABOUT_MAX_LENGTH,
@@ -12,7 +13,6 @@ import {
   typeEdit,
 } from "./field-edit";
 import { KeyboardSpacer } from "./keyboard-spacer";
-import { PROFILE_COPY } from "./profile-copy";
 import { profileStyle } from "./profile-style";
 
 export function AboutSheet({
@@ -55,13 +55,13 @@ export function AboutSheet({
   return (
     <Sheet
       visible={visible}
-      title={PROFILE_COPY.about}
-      dismissLabel={PROFILE_COPY.close}
+      title={copy.profile.about}
+      dismissLabel={copy.profile.close}
       onDismiss={onDismiss}
       testID="about-sheet"
     >
       <TextField
-        label={PROFILE_COPY.about}
+        label={copy.profile.about}
         value={edit.value}
         onChangeText={(value) => setEdit(typeEdit(edit, value))}
         multiline
@@ -74,7 +74,7 @@ export function AboutSheet({
       <View style={style.fieldFooter}>
         <Button
           variant="text"
-          label={PROFILE_COPY.clear}
+          label={copy.profile.clear}
           onPress={() => setEdit(openEdit(""))}
           testID="about-clear"
         />

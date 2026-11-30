@@ -1,8 +1,8 @@
 import { JERSEY_SIZE_LABELS_DA, JERSEY_SIZES, type JerseySize } from "@kit/domain";
 import { selectDraftCondition, selectDraftSize } from "@/capture/captureSession";
 import type { CaptureJerseyDraft, CaptureSessionMutator } from "@/capture/captureSessionTypes";
-import { CONDITION_HINT, CONDITION_TITLE } from "@/jersey-detail/condition-copy";
 import { JerseyConditionScale } from "@/jersey-detail/jersey-condition-scale";
+import { copy } from "@/locales";
 import { Inline, Inset, SegmentedControl, Stack, Text } from "@/ui";
 
 type ConfirmSizeConditionProps = {
@@ -25,11 +25,11 @@ export function ConfirmSizeCondition({
     <Inset x="lg">
       <Stack gap="lg">
         <Stack gap="sm">
-          <Text variant="headingSm">Størrelse</Text>
+          <Text variant="headingSm">{copy.capture.details.size}</Text>
           <SegmentedControl<JerseySize | "">
             kind="number"
             grow
-            label="Størrelse"
+            label={copy.capture.details.size}
             options={JERSEY_SIZES.map((value) => ({
               value,
               label: JERSEY_SIZE_LABELS_DA[value],
@@ -46,10 +46,10 @@ export function ConfirmSizeCondition({
 
         <Stack gap="sm">
           <Inline gap="sm" justify="between" align="baseline" wrap>
-            <Text variant="headingSm">{CONDITION_TITLE}</Text>
+            <Text variant="headingSm">{copy.jerseyDetail.condition.title}</Text>
             {showHint ? (
               <Text variant="caption" color="contentSecondary">
-                {CONDITION_HINT}
+                {copy.jerseyDetail.condition.hint}
               </Text>
             ) : null}
           </Inline>

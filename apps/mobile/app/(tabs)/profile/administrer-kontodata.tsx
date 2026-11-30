@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { fetchAccountExport } from "@/api/identity";
 import { useAuth } from "@/auth/AuthProvider";
 import { DrillHeader } from "@/components/profile-ui";
+import { copy } from "@/locales";
 import { useTypography } from "@/theme/brand-fonts";
 import { space } from "@/theme/tokens";
 import { useTheme } from "@/theme/use-theme";
@@ -36,7 +37,7 @@ export default function AdministrerKontodataScreen() {
         }
       } catch {
         if (active) {
-          setError("Kunne ikke hente dine kontodata.");
+          setError(copy.settings.accountData.loadFailed);
         }
       } finally {
         if (active) {
@@ -55,7 +56,7 @@ export default function AdministrerKontodataScreen() {
   return (
     <View style={[styles.container, { backgroundColor: theme.canvas }]}>
       <View style={{ paddingTop: insets.top }}>
-        <DrillHeader title="Administrer kontodata" onBack={() => router.back()} />
+        <DrillHeader title={copy.settings.accountData.title} onBack={() => router.back()} />
       </View>
       {loading ? (
         <ActivityIndicator style={styles.loader} color={theme.fillPrimary} />
@@ -64,13 +65,13 @@ export default function AdministrerKontodataScreen() {
       ) : exportData ? (
         <ScrollView contentContainerStyle={styles.content}>
           <Text style={[typography.body, { color: theme.contentPrimary }]}>
-            Her er en kopi af dine profiloplysninger og trøje-id’er.
+            {copy.settings.accountData.intro}
           </Text>
           <Text style={[typography.mono, { color: theme.contentSecondary }]}>
             {exportData.handle} · {exportData.email}
           </Text>
           <Text style={[typography.caption, { color: theme.contentSecondary }]}>
-            {exportData.userJerseyIds.length} trøjer i din samling
+            {copy.settings.accountData.jerseysInCollection(exportData.userJerseyIds.length)}
           </Text>
         </ScrollView>
       ) : null}

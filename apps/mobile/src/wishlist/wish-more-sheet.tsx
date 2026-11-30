@@ -1,8 +1,9 @@
 import { View } from "react-native";
 import { useKitTheme } from "@/kit-theme";
+import { copy } from "@/locales";
 import { ListRow, Sheet } from "@/ui";
 import { wishSheetsStyle } from "./wish-sheets-style";
-import { WISH_MORE, type WishRowView } from "./wishlist-view-model";
+import type { WishRowView } from "./wishlist-view-model";
 
 type WishMoreSheetProps = {
   visible: boolean;
@@ -27,9 +28,9 @@ export function WishMoreSheet({
   return (
     <Sheet
       visible={visible}
-      title={wish?.title ?? WISH_MORE.name}
+      title={wish?.title ?? copy.wishlist.more.name}
       sentence={wish ? [wish.season, wish.detail].filter(Boolean).join(", ") : undefined}
-      dismissLabel="Luk"
+      dismissLabel={copy.wishlist.close}
       onDismiss={onDismiss}
       onModalHide={onModalHide}
       testID="wishlist-more-sheet"
@@ -37,13 +38,13 @@ export function WishMoreSheet({
       <View style={style.rows}>
         <ListRow
           variant="link"
-          title={WISH_MORE.editLabel}
+          title={copy.wishlist.more.editLabel}
           onPress={onEdit}
           testID="wishlist-more-edit"
         />
         <ListRow
           variant="destructive"
-          title={WISH_MORE.deleteLabel}
+          title={copy.wishlist.more.deleteLabel}
           onPress={onDelete}
           testID="wishlist-more-delete"
         />

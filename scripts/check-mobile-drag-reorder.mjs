@@ -6,6 +6,7 @@
 import { existsSync, readFileSync } from "node:fs";
 
 const genvejeSheetPath = "apps/mobile/src/components/genveje-sheet.tsx";
+const shortcutsLocalePath = "apps/mobile/src/locales/da/shortcuts.ts";
 
 function extractPanOnUpdateBodies(source) {
   const bodies = [];
@@ -103,8 +104,12 @@ export function checkMobileDragReorder(overrides = {}) {
     }
   }
 
-  if (!sheetSource.includes('accessibilityLabel="Flyt"')) {
-    violations.push(`${genvejeSheetPath}: manage drag-handle must be named Flyt`);
+  const localeSource = overrides.localeSource ?? readFileSync(shortcutsLocalePath, "utf8");
+  if (!sheetSource.includes("accessibilityLabel={copy.shortcuts.drag}")) {
+    violations.push(`${genvejeSheetPath}: manage drag-handle must be named by copy.shortcuts.drag`);
+  }
+  if (!/^\s*drag: "Flyt",$/m.test(localeSource)) {
+    violations.push(`${shortcutsLocalePath}: manage drag-handle must be named Flyt`);
   }
 
   if (hasUnconditionalRnBridgeInOnUpdate(sheetSource)) {

@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { tabBarContentInset } from "../src/components/tab-bar-metrics";
+import { copy } from "../src/locales";
 import { sendBidDockBottomPadding } from "../src/search/send-bid-layout";
 import { space } from "../src/theme/tokens";
 
@@ -69,7 +70,8 @@ describe("send bid screen chrome (KIT-270)", () => {
 
     // The shared field takes no input accessory, so the control sits in the header.
     expect(source).toMatch(/keyboardVisible\s*\? \{[\s\S]*?testID: "bid-keyboard-done"/);
-    expect(source).toContain('label: "Færdig"');
+    expect(source).toContain("label: copy.search.bid.keyboardDone");
+    expect(copy.search.bid.keyboardDone).toBe("Færdig");
     expect(source).toContain("onPress: Keyboard.dismiss");
     expect(source).toContain("<SearchScroll dismissKeyboardOnDrag>");
   });
@@ -119,6 +121,7 @@ describe("send bid screen chrome (KIT-270)", () => {
 
     expect(source).not.toContain("latestBidAmountDkk");
     expect(source).not.toContain("Seneste bud");
+    expect(JSON.stringify(copy.search)).not.toContain("Seneste bud");
   });
 
   it("remembers the sent-bid Toast only when back lands on this jersey's detail (KIT-291)", () => {
@@ -129,7 +132,8 @@ describe("send bid screen chrome (KIT-270)", () => {
   });
 
   it("uses the shared drill header for Back and the title", () => {
-    expect(readScreen()).toMatch(/<DrillHeader\s+title="Send bud"/);
+    expect(readScreen()).toMatch(/<DrillHeader\s+title=\{copy\.search\.bid\.send\}/);
+    expect(copy.search.bid.send).toBe("Send bud");
   });
 
   it("keeps the documented test ids", () => {

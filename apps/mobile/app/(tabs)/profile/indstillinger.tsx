@@ -4,6 +4,8 @@ import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useState } from "react";
 import Toast from "react-native-toast-message";
 import { useAuth } from "@/auth/AuthProvider";
+import { copy } from "@/locales";
+import { OFFERED_LANGUAGES } from "@/prefs/offered-languages";
 import { useIdentityPrefs } from "@/prefs/use-identity-prefs";
 import { birthdayLabel } from "@/profile/birthday";
 import { BirthdaySheet } from "@/profile/birthday-sheet";
@@ -11,15 +13,8 @@ import { fetchBlockedCollectors } from "@/profile/blocks-api";
 import { ChoiceSheet } from "@/profile/choice-sheet";
 import { DeleteAccountSheet } from "@/profile/delete-account-sheet";
 import { LogOutSheet } from "@/profile/log-out-sheet";
-import { PROFILE_COPY } from "@/profile/profile-copy";
 import { ProfileScroll } from "@/profile/profile-scroll";
 import { Footnote, Gap, SectionHeading } from "@/profile/section";
-import {
-  APPEARANCE_NAMES,
-  LANGUAGE_NAMES,
-  OFFERED_LANGUAGES,
-  SETTINGS_COPY,
-} from "@/profile/settings-copy";
 import { loginMethods, maskEmail } from "@/profile/settings-view-model";
 import { useLoaded } from "@/profile/use-loaded";
 import { useStableSafeAreaInsets } from "@/theme/use-stable-safe-area-insets";
@@ -53,7 +48,7 @@ export default function SettingsScreen() {
     try {
       await patchPrefs(update);
     } catch {
-      Toast.show({ type: "kitError", position: "bottom", text1: PROFILE_COPY.changeFailed });
+      Toast.show({ type: "kitError", position: "bottom", text1: copy.profile.changeFailed });
     }
   }
 
@@ -62,96 +57,96 @@ export default function SettingsScreen() {
   return (
     <Screen testID="profile-settings-screen">
       <DrillHeader
-        title={SETTINGS_COPY.title}
-        backLabel={PROFILE_COPY.back}
+        title={copy.settings.title}
+        backLabel={copy.profile.back}
         onBack={() => router.back()}
       />
       {user && accessToken ? (
         <ProfileScroll bottomInset={insets.bottom}>
-          <SectionHeading title={SETTINGS_COPY.account} />
+          <SectionHeading title={copy.settings.account} />
           <ListRow
             variant="value"
-            title={SETTINGS_COPY.email}
+            title={copy.settings.email}
             value={maskEmail(user.email)}
             onPress={() => router.push("/(tabs)/profile/skift-email")}
             testID="settings-email"
           />
           <ListRow
             variant="status"
-            title={SETTINGS_COPY.loginWith}
+            title={copy.settings.loginWith}
             status={loginMethods(user.linkedAccounts)}
           />
 
-          <SectionHeading title={SETTINGS_COPY.aboutYou} />
+          <SectionHeading title={copy.settings.aboutYou} />
           <ListRow
             variant="value"
-            title={SETTINGS_COPY.birthday}
-            value={birthdayLabel(user.birthday) ?? PROFILE_COPY.add}
+            title={copy.settings.birthday}
+            value={birthdayLabel(user.birthday) ?? copy.profile.add}
             onPress={() => setOpen("birthday")}
             testID="settings-birthday"
           />
-          <Footnote>{SETTINGS_COPY.privateFact}</Footnote>
+          <Footnote>{copy.settings.privateFact}</Footnote>
 
-          <SectionHeading title={SETTINGS_COPY.app} />
+          <SectionHeading title={copy.settings.app} />
           <ListRow
             variant="link"
-            title={SETTINGS_COPY.notifications}
+            title={copy.settings.notifications}
             onPress={() => router.push("/(tabs)/profile/notifications")}
             testID="settings-notifications"
           />
           <ListRow
             variant="value"
-            title={SETTINGS_COPY.language}
-            value={prefs ? LANGUAGE_NAMES[prefs.locale] : ""}
+            title={copy.settings.language}
+            value={prefs ? copy.settings.languageNames[prefs.locale] : ""}
             onPress={() => setOpen("language")}
             testID="settings-language"
           />
           <ListRow
             variant="value"
-            title={SETTINGS_COPY.appearance}
-            value={prefs ? APPEARANCE_NAMES[prefs.appearance] : ""}
+            title={copy.settings.appearance}
+            value={prefs ? copy.settings.appearanceNames[prefs.appearance] : ""}
             onPress={() => setOpen("appearance")}
             testID="settings-appearance"
           />
 
-          <SectionHeading title={SETTINGS_COPY.privacy} />
+          <SectionHeading title={copy.settings.privacy} />
           <ListRow
             variant="link"
-            title={SETTINGS_COPY.privacyChoices}
+            title={copy.settings.privacyChoices}
             onPress={() => router.push("/(tabs)/profile/privatlivsindstillinger")}
           />
           <ListRow
             variant="value"
-            title={SETTINGS_COPY.blocked}
+            title={copy.settings.blocked}
             value={blocked.status === "ready" ? String(blocked.value) : ""}
             onPress={() => router.push("/(tabs)/profile/blocked")}
             testID="settings-blocked"
           />
           <ListRow
             variant="link"
-            title={SETTINGS_COPY.cookies}
+            title={copy.settings.cookies}
             onPress={() => router.push("/(tabs)/profile/cookie-indstillinger")}
           />
           <ListRow
             variant="link"
-            title={SETTINGS_COPY.myData}
+            title={copy.settings.myData}
             onPress={() => router.push("/(tabs)/profile/administrer-kontodata")}
           />
 
           <Gap />
           <ListRow
             variant="link"
-            title={SETTINGS_COPY.logOut}
+            title={copy.settings.logOut}
             onPress={() => setOpen("log-out")}
             testID="settings-log-out"
           />
           <ListRow
             variant="destructive"
-            title={SETTINGS_COPY.deleteAccount}
+            title={copy.settings.deleteAccount}
             onPress={() => setOpen("delete")}
             testID="settings-delete-account"
           />
-          {version ? <Footnote>{SETTINGS_COPY.version(version)}</Footnote> : null}
+          {version ? <Footnote>{copy.settings.version(version)}</Footnote> : null}
 
           <BirthdaySheet
             visible={open === "birthday"}
@@ -165,8 +160,11 @@ export default function SettingsScreen() {
           />
           <ChoiceSheet
             visible={open === "language"}
-            title={SETTINGS_COPY.language}
-            options={OFFERED_LANGUAGES.map((value) => ({ value, label: LANGUAGE_NAMES[value] }))}
+            title={copy.settings.language}
+            options={OFFERED_LANGUAGES.map((value) => ({
+              value,
+              label: copy.settings.languageNames[value],
+            }))}
             value={prefs?.locale ?? null}
             onChoose={(locale) => void change({ locale })}
             onDismiss={close}
@@ -174,8 +172,11 @@ export default function SettingsScreen() {
           />
           <ChoiceSheet
             visible={open === "appearance"}
-            title={SETTINGS_COPY.appearance}
-            options={APPEARANCE_MODES.map((value) => ({ value, label: APPEARANCE_NAMES[value] }))}
+            title={copy.settings.appearance}
+            options={APPEARANCE_MODES.map((value) => ({
+              value,
+              label: copy.settings.appearanceNames[value],
+            }))}
             value={prefs?.appearance ?? null}
             onChoose={(appearance) => void change({ appearance })}
             onDismiss={close}

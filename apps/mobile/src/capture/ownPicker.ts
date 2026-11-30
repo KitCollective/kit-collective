@@ -2,7 +2,8 @@
  * The app's own photo picker (board Bulk 1): which picker opens, what is chosen when it does,
  * and how the chosen photos leave it. Pure; the library is handed in.
  */
-import { inBatches, plural } from "./captureOverview";
+import { copy } from "@/locales";
+import { inBatches } from "./captureOverview";
 import type { LibraryPhoto, PhotoLibrary } from "./photoLibraryTypes";
 
 export type PickerTab = "today" | "recent" | "albums";
@@ -41,10 +42,9 @@ export function togglePicked(picked: string[], id: string): string[] {
 
 export function pickButtonLabel(count: number): string {
   if (count === 0) {
-    return "Vælg fotos";
+    return copy.capture.pick.choose;
   }
-  const photos = plural(count, "foto", "fotos");
-  return count >= SORTED_FROM ? `Sortér ${photos}` : `Brug ${photos}`;
+  return count >= SORTED_FROM ? copy.capture.pick.sort(count) : copy.capture.pick.use(count);
 }
 
 /**

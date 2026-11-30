@@ -1,10 +1,7 @@
 import type { CollectionJersey } from "@kit/api-contract";
 import { describe, expect, it } from "vitest";
-import {
-  groupForRail,
-  RAIL_GROUPING_LABELS_DA,
-  RAIL_GROUPINGS,
-} from "@/collection/rail-view-model";
+import { groupForRail, RAIL_GROUPINGS } from "@/collection/rail-view-model";
+import { copy } from "@/locales";
 
 let counter = 0;
 
@@ -58,7 +55,7 @@ const shape = (by: Parameters<typeof groupForRail>[1]) =>
 
 describe("rail groupings", () => {
   it("offers team, decade and league", () => {
-    expect(RAIL_GROUPINGS.map((by) => RAIL_GROUPING_LABELS_DA[by])).toEqual([
+    expect(RAIL_GROUPINGS.map((by) => copy.collection.railGroupings[by])).toEqual([
       "Hold",
       "Årti",
       "Liga",

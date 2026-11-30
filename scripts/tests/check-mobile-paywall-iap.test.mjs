@@ -1,12 +1,13 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 import { checkMobilePaywallIap } from "../check-mobile-paywall-iap.mjs";
 
 const compliantPaywall = `
 <Button variant="primary" />
-<Button variant="text" label="Gendan køb" />
-<Button variant="text" label="Vilkår" />
-<Button variant="text" label="Privatliv" />
+<Button variant="text" label={copy.premium.sheet.restore} />
+<Button variant="text" label={copy.premium.sheet.terms} />
+<Button variant="text" label={copy.premium.sheet.privacy} />
 {view.renewal}
 `;
 
@@ -68,8 +69,32 @@ describe("checkMobilePaywallIap", () => {
     });
 
   it("fails when Restore is not a text link", () => {
-    const source = compliantPaywall.replace('variant="text" label="Gendan', 'label="Gendan');
+    const source = compliantPaywall.replace(
+      'variant="text" label={copy.premium.sheet.restore',
+      "label={copy.premium.sheet.restore",
+    );
     assert.ok(violationsFor(source).some((line) => line.includes("Gendan køb")));
+  });
+
+  const violationsForLocale = (edit) =>
+    checkMobilePaywallIap({
+      paywallSource: compliantPaywall,
+      premiumLocaleSource: edit(readFileSync("apps/mobile/src/locales/da/premium.ts", "utf8")),
+      mobilePackageJson: compliantMobilePackage,
+      nativeStoreBillingSource: compliantNativeStoreBilling,
+      storeBillingClientSource: compliantStoreClient,
+    });
+
+  it("fails when the locale file no longer holds a link's text", () => {
+    const violations = violationsForLocale((s) =>
+      s.replace('terms: "Vilkår",', 'terms: "Regler",'),
+    );
+    assert.ok(violations.some((line) => line.includes("Vilkår")));
+  });
+
+  it("fails when hardcoded kroner appears in the paywall's text", () => {
+    const violations = violationsForLocale((s) => `${s}\n"29 kr."`);
+    assert.ok(violations.some((line) => line.includes("hardcoded")));
   });
 
   it("fails when a second buy button appears", () => {

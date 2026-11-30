@@ -6,6 +6,7 @@ import { resolvePhotoUrl } from "@/api/collection";
 import { deleteWishlistEntry, fetchWishlistEntries } from "@/api/wishlist";
 import { useAuth } from "@/auth/AuthProvider";
 import { tabBarContentInset } from "@/components/tab-bar-metrics";
+import { copy } from "@/locales";
 import { useIsPlaceHomeLive } from "@/navigation/place-homes";
 import { readPlaceOverview, writePlaceOverview } from "@/navigation/place-overview-cache";
 import { usePlaceOverview } from "@/navigation/use-place-overview";
@@ -185,7 +186,7 @@ export function WishlistScreen() {
           canAdd
             ? {
                 icon: "add",
-                label: "Tilføj ønske",
+                label: copy.wishlist.add,
                 testID: "wishlist-add",
                 onPress: () => void openForm(),
               }

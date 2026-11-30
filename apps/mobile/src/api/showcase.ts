@@ -1,4 +1,5 @@
 import { type CollectionShowcaseJerseys, collectionShowcaseJerseysSchema } from "@kit/api-contract";
+import { copy } from "@/locales";
 import { getApiBaseUrl } from "./config";
 
 async function requestJson(path: string, init: RequestInit = {}): Promise<Response> {
@@ -17,7 +18,7 @@ export async function fetchShowcaseJerseys(): Promise<CollectionShowcaseJerseys>
   const response = await requestJson("/v1/collection/showcase/jerseys");
 
   if (!response.ok) {
-    throw new Error("Kunne ikke hente showcase");
+    throw new Error(copy.api.showcase.load);
   }
 
   return collectionShowcaseJerseysSchema.parse(await response.json());

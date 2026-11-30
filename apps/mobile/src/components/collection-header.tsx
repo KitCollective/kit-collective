@@ -1,7 +1,8 @@
 import { View } from "react-native";
 import { collectionHeaderStyle } from "@/collection/collection-header-style";
-import type { CollectionLayout } from "@/collection/collection-view-prefs";
+import { COLLECTION_LAYOUTS, type CollectionLayout } from "@/collection/collection-view-prefs";
 import { useKitTheme } from "@/kit-theme";
+import { copy } from "@/locales";
 import { IconButton, ScreenHeader, SegmentedControl } from "@/ui";
 
 type CollectionHeaderProps = {
@@ -14,11 +15,6 @@ type CollectionHeaderProps = {
   onLayoutChange?: (layout: CollectionLayout) => void;
 };
 
-const LAYOUT_OPTIONS = [
-  { value: "grid", label: "Gitter", testID: "collection-layout-grid" },
-  { value: "rail", label: "Stativ", testID: "collection-layout-rail" },
-] as const;
-
 export function CollectionHeader({
   count,
   onAddPress,
@@ -27,13 +23,25 @@ export function CollectionHeader({
 }: CollectionHeaderProps) {
   const style = collectionHeaderStyle(useKitTheme());
   const action = onAddPress
-    ? { icon: "add" as const, label: "Tilføj trøje", testID: "collection-add", onPress: onAddPress }
+    ? {
+        icon: "add" as const,
+        label: copy.collection.header.add,
+        testID: "collection-add",
+        onPress: onAddPress,
+      }
     : undefined;
+  const layoutOptions = COLLECTION_LAYOUTS.map((value) => ({
+    value,
+    label: copy.collection.layouts[value],
+    testID: `collection-layout-${value}`,
+  }));
   const title = (
     <ScreenHeader
-      title="Samling"
+      title={copy.collection.header.title}
       count={count}
-      accessibilityLabel={count ? `Samling, ${count} trøjer` : "Samling"}
+      accessibilityLabel={
+        count ? copy.collection.header.titleWithCount(count) : copy.collection.header.title
+      }
       action={onLayoutChange ? undefined : action}
     />
   );
@@ -48,8 +56,8 @@ export function CollectionHeader({
       <View style={style.title}>{title}</View>
       <View style={style.controls}>
         <SegmentedControl
-          label="Vis samlingen som"
-          options={LAYOUT_OPTIONS}
+          label={copy.collection.header.layoutSwitch}
+          options={layoutOptions}
           value={layout}
           onChange={onLayoutChange}
         />

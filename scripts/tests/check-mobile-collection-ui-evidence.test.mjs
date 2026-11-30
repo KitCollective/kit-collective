@@ -6,7 +6,7 @@ describe("checkMobileCollectionUiEvidence", () => {
   it("passes when genveje sheet, logic, and tests are wired", () => {
     const sheetSource = `
       import { resolveGenvejeSheetTitle } from "@/components/genveje-sheet-logic";
-      accessibilityLabel="Flyt"
+      accessibilityLabel={copy.shortcuts.drag}
     `;
     const logicSource = `
       export function resolveGenvejeSheetTitle() {}
@@ -26,6 +26,7 @@ describe("checkMobileCollectionUiEvidence", () => {
 
     const violations = checkMobileCollectionUiEvidence({
       sheetSource,
+      localeSource: 'drag: "Flyt",',
       logicExists: true,
       testExists: true,
       logicSource,
@@ -46,5 +47,16 @@ describe("checkMobileCollectionUiEvidence", () => {
     });
 
     assert.ok(violations.some((v) => v.includes("Flyt")));
+  });
+
+  it("fails when the locale no longer names the drag handle Flyt", () => {
+    const violations = checkMobileCollectionUiEvidence({
+      sheetSource: "genveje-sheet-logic accessibilityLabel={copy.shortcuts.drag}",
+      localeSource: 'drag: "Træk",',
+      logicExists: false,
+      testExists: false,
+    });
+
+    assert.ok(violations.some((v) => v.includes("copy.shortcuts.drag must be Flyt")));
   });
 });

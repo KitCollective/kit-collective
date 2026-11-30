@@ -5,6 +5,7 @@ import { GestureDetector, GestureHandlerRootView } from "react-native-gesture-ha
 import Animated from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useSheetDismiss } from "@/components/use-sheet-dismiss";
+import { copy } from "@/locales";
 import { useTypography } from "@/theme/brand-fonts";
 import { radius, space, withAlpha } from "@/theme/tokens";
 import { useReduceMotion } from "@/theme/use-reduce-motion";
@@ -21,7 +22,7 @@ function SheetChromeButton({ mode, onPress }: { mode: SheetChromeMode; onPress: 
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={isBack ? "Tilbage" : "Luk"}
+      accessibilityLabel={isBack ? copy.ui.sheet.back : copy.ui.sheet.close}
       onPress={onPress}
       style={({ pressed }) => [
         styles.sheetChromeButton,
@@ -122,7 +123,7 @@ export function Sheet({
         <Pressable
           style={StyleSheet.absoluteFill}
           onPress={requestDismiss}
-          accessibilityLabel="Luk"
+          accessibilityLabel={copy.ui.sheet.close}
         >
           <Animated.View
             pointerEvents="none"

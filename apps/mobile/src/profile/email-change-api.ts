@@ -1,6 +1,7 @@
 import { type IdentityMe, identityCodeAcceptedSchema, identityMeSchema } from "@kit/api-contract";
 import { getApiBaseUrl } from "@/api/config";
 import { identityAuthErrorFromResponse } from "@/auth/identity-auth-error";
+import { copy } from "@/locales";
 
 async function postJson(path: string, accessToken: string, body: unknown): Promise<Response> {
   return fetch(`${getApiBaseUrl()}${path}`, {
@@ -19,7 +20,7 @@ export async function requestEmailChangeCode(accessToken: string, email: string)
 
   if (!response.ok) {
     throw identityAuthErrorFromResponse(response, {
-      fallbackMessage: "Kunne ikke sende koden",
+      fallbackMessage: copy.settings.emailChange.sendFailed,
     });
   }
 
@@ -36,7 +37,7 @@ export async function confirmEmailChange(
 
   if (!response.ok) {
     throw identityAuthErrorFromResponse(response, {
-      fallbackMessage: "Kunne ikke bekræfte koden",
+      fallbackMessage: copy.settings.emailChange.confirmFailed,
     });
   }
 

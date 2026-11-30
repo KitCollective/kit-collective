@@ -2,6 +2,7 @@ import { Ionicons } from "@expo/vector-icons";
 import type { ComponentProps } from "react";
 import { Image, Pressable, StyleSheet, Text, View } from "react-native";
 import Animated, { Easing, FadeOut, LinearTransition } from "react-native-reanimated";
+import { copy } from "@/locales";
 import { useTypography } from "@/theme/brand-fonts";
 import { motion, radius, space } from "@/theme/tokens";
 import { useReduceMotion } from "@/theme/use-reduce-motion";
@@ -47,8 +48,8 @@ function UnboundPhotoThumb({
     <Animated.View style={styles.thumbWrap} exiting={exiting} layout={layout}>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={`Uredigeret foto ${index + 1} af ${total}`}
-        accessibilityHint={`Tilføjer fotoet til ${activeTabLabel}.`}
+        accessibilityLabel={copy.capture.sandbox.photoLabel(index + 1, total)}
+        accessibilityHint={copy.capture.sandbox.photoHint(activeTabLabel)}
         onPress={() => onPressPhoto(uri)}
         style={({ pressed }) => [pressed && styles.pressed]}
       >
@@ -66,7 +67,7 @@ function UnboundPhotoThumb({
       </Pressable>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={`Fjern foto ${index + 1} fra sandkassen`}
+        accessibilityLabel={copy.capture.sandbox.discardLabel(index + 1)}
         onPress={() => onDiscardPhoto(uri)}
         style={({ pressed }) => [styles.discardHit, pressed && styles.pressed]}
       >
@@ -104,7 +105,7 @@ export function UnboundPhotosRow({
       nestedScrollEnabled
       showsHorizontalScrollIndicator={false}
       accessibilityRole="list"
-      accessibilityLabel={`Uredigerede fotos, ${uris.length} stk.`}
+      accessibilityLabel={copy.capture.sandbox.listLabel(uris.length)}
       contentContainerStyle={styles.strip}
     >
       {uris.map((uri, index) => (
@@ -125,8 +126,8 @@ export function UnboundPhotosRow({
         <Animated.View layout={layout}>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Upload fotos"
-            accessibilityHint="Åbner vælger til fotos eller filer"
+            accessibilityLabel={copy.capture.sandbox.uploadLabel}
+            accessibilityHint={copy.capture.sandbox.uploadHint}
             onPress={onUpload}
             style={({ pressed }) => [
               styles.uploadTile,
@@ -137,7 +138,9 @@ export function UnboundPhotosRow({
               pressed && styles.pressed,
             ]}
           >
-            <Text style={[typography.caption, { color: theme.contentSecondary }]}>Upload</Text>
+            <Text style={[typography.caption, { color: theme.contentSecondary }]}>
+              {copy.capture.sandbox.upload}
+            </Text>
           </Pressable>
         </Animated.View>
       ) : null}

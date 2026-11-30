@@ -6,6 +6,7 @@ const inboxIndexPath = join(__dirname, "../app/(tabs)/inbox/index.tsx");
 const tabLayoutPath = join(__dirname, "../app/(tabs)/_layout.tsx");
 const conversationViewPath = join(__dirname, "../src/components/conversation-view.tsx");
 const messageComposerPath = join(__dirname, "../src/inbox/message-composer.tsx");
+const localePath = join(__dirname, "../src/locales/da/inbox.ts");
 
 describe("inbox conversation chrome (KIT-118)", () => {
   it("does not auto-select the first conversation on wide load", () => {
@@ -79,10 +80,14 @@ describe("inbox conversation chrome (KIT-118)", () => {
   it("offers Find trøjer to Søg and Åbn for bud to Samling in the empty Indbakke (KIT-296)", () => {
     const inboxSource = readFileSync(inboxIndexPath, "utf8");
 
-    expect(inboxSource).toMatch(/title="Ingen samtaler endnu"/);
-    expect(inboxSource).toMatch(/action=\{\{\s+label: "Find trøjer"/);
+    const locale = readFileSync(localePath, "utf8");
+    expect(locale).toContain('title: "Ingen samtaler endnu"');
+    expect(locale).toContain('find: "Find trøjer"');
+    expect(locale).toContain('openForBid: "Åbn for bud"');
+    expect(inboxSource).toMatch(/title=\{copy\.inbox\.empty\.title\}/);
+    expect(inboxSource).toMatch(/action=\{\{\s+label: copy\.inbox\.empty\.find,/);
     expect(inboxSource).toMatch(/router\.navigate\(PLACE_HREFS\.search\)/);
-    expect(inboxSource).toMatch(/secondary=\{\{\s+label: "Åbn for bud"/);
+    expect(inboxSource).toMatch(/secondary=\{\{\s+label: copy\.inbox\.empty\.openForBid,/);
     expect(inboxSource).toMatch(/router\.navigate\(PLACE_HREFS\.collection\)/);
   });
 

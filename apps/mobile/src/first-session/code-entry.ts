@@ -1,20 +1,14 @@
 import { IdentityAuthError } from "@/auth/identity-auth-error";
-import {
-  CODE_EXPIRED_MESSAGE,
-  CODE_RESEND_EXPIRED_LABEL,
-  CODE_WRONG_MESSAGE,
-  resendLabel,
-} from "@/first-session/code-copy";
+import { copy } from "@/locales";
 
 /** Digits in the e-mail sign-in code. Mirrors `IDENTITY_CODE_LENGTH` in the API contract. */
 export const CODE_LENGTH = 6;
 
+/** Boxes on the code screen: one per digit. */
+export const CODE_CELL_COUNT = CODE_LENGTH;
+
 /** Seconds Send igen stays disabled after a code was sent. Not set by the design lock: flagged on KIT-275. */
 export const RESEND_COUNTDOWN_SECONDS = 30;
-
-/** Shown when a code could not be requested or checked for a reason that is not the code itself. */
-export const CODE_REQUEST_FAILED = "Kunne ikke sende koden. Prøv igen.";
-export const CODE_VERIFY_FAILED = "Kunne ikke tjekke koden. Prøv igen.";
 
 /** Digits only, at most six: handles paste, autofill with spaces and a hardware keyboard. */
 export function sanitizeCode(raw: string): string {
@@ -47,6 +41,17 @@ export function codeFailureFromError(error: unknown): CodeFailure {
   return "failed";
 }
 
+/** "Send igen om 0:42" while the countdown runs, "Send igen" once it is done. */
+export function resendLabel(seconds: number): string {
+  if (seconds <= 0) {
+    return copy.firstSession.code.resend;
+  }
+  const whole = Math.ceil(seconds);
+  const minutes = Math.floor(whole / 60);
+  const rest = String(whole % 60).padStart(2, "0");
+  return copy.firstSession.code.resendIn(`${minutes}:${rest}`);
+}
+
 /** One tick of the Send igen countdown. */
 export function nextCountdown(seconds: number): number {
   return Math.max(0, seconds - 1);
@@ -64,13 +69,13 @@ export type CodeStepState = {
 export function codeStepState(status: CodeStepStatus, resendSeconds: number): CodeStepState {
   if (status === "expired") {
     return {
-      error: CODE_EXPIRED_MESSAGE,
+      error: copy.firstSession.code.expired,
       editable: false,
-      resend: { label: CODE_RESEND_EXPIRED_LABEL, disabled: false, primary: true },
+      resend: { label: copy.firstSession.code.resendExpired, disabled: false, primary: true },
     };
   }
   return {
-    error: status === "wrong" ? CODE_WRONG_MESSAGE : null,
+    error: status === "wrong" ? copy.firstSession.code.wrong : null,
     editable: status !== "verifying",
     resend: {
       label: resendLabel(resendSeconds),

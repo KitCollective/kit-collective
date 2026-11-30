@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { copy } from "../src/locales";
 
 const profileDir = join(__dirname, "../app/(tabs)/profile");
 const identityApiPath = join(__dirname, "../src/api/identity.ts");
@@ -14,6 +15,7 @@ describe("Profil Auth events (KIT-177, trimmed by Trøjerummet ticket 31)", () =
     const identityApi = readFileSync(identityApiPath, "utf8");
 
     expect(settings).not.toContain("Login-historik");
+    expect(JSON.stringify(copy.settings)).not.toContain("Login-historik");
     expect(settings).not.toContain("fetchAuthEvents");
     expect(settings).toContain("<LogOutSheet");
     expect(sheet).toContain("revokeAllSessions");

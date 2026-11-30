@@ -2,9 +2,9 @@ import { useRouter } from "expo-router";
 import { useCallback } from "react";
 import { fetchDiscoverJerseys } from "@/api/bidding";
 import { useAuth } from "@/auth/AuthProvider";
+import { copy } from "@/locales";
 import { DrillHeader, Screen } from "@/ui";
 import { JerseyGrid } from "./jersey-grid";
-import { SEARCH_COPY } from "./search-copy";
 import { SearchScroll } from "./search-section";
 import { SearchFailureBanner, SearchLoading, SearchNotice } from "./search-states";
 import { buildSearchTile, searchBodyState } from "./search-view-model";
@@ -24,8 +24,8 @@ export function OpenForBidScreen({ bottomInset }: { bottomInset: number }) {
   return (
     <Screen testID="open-for-bid-list">
       <DrillHeader
-        title={SEARCH_COPY.openForBid}
-        backLabel={SEARCH_COPY.back}
+        title={copy.search.openForBid}
+        backLabel={copy.search.back}
         onBack={() => router.back()}
       />
       {state === "loading" ? (
@@ -33,7 +33,7 @@ export function OpenForBidScreen({ bottomInset }: { bottomInset: number }) {
       ) : state === "offline" || state === "error" ? (
         <SearchFailureBanner failure={state} onRetry={reload} />
       ) : state === "empty" ? (
-        <SearchNotice title={SEARCH_COPY.noOpenForBidTitle} body={SEARCH_COPY.noOpenForBidBody} />
+        <SearchNotice title={copy.search.noOpenForBidTitle} body={copy.search.noOpenForBidBody} />
       ) : (
         <SearchScroll bottomInset={bottomInset}>
           <JerseyGrid

@@ -3,6 +3,7 @@ import {
   catalogClubSeasonsResponseSchema,
   catalogFacetSearchResponseSchema,
 } from "@kit/api-contract";
+import { copy } from "@/locales";
 import { getApiBaseUrl } from "./config";
 
 async function authGet(path: string, accessToken: string): Promise<Response> {
@@ -18,7 +19,7 @@ export async function searchCatalogClubs(accessToken: string, query: string, loc
   const response = await authGet(`/v1/catalog/clubs/search?${params}`, accessToken);
 
   if (!response.ok) {
-    throw new Error("Kunne ikke søge i kataloget");
+    throw new Error(copy.api.catalog.search);
   }
 
   return catalogClubSearchResponseSchema.parse(await response.json());
@@ -29,7 +30,7 @@ export async function searchCatalogCountries(accessToken: string, query: string,
   const response = await authGet(`/v1/catalog/countries/search?${params}`, accessToken);
 
   if (!response.ok) {
-    throw new Error("Kunne ikke søge i kataloget");
+    throw new Error(copy.api.catalog.search);
   }
 
   return catalogFacetSearchResponseSchema.parse(await response.json());
@@ -40,7 +41,7 @@ export async function searchCatalogLeagues(accessToken: string, query: string, l
   const response = await authGet(`/v1/catalog/leagues/search?${params}`, accessToken);
 
   if (!response.ok) {
-    throw new Error("Kunne ikke søge i kataloget");
+    throw new Error(copy.api.catalog.search);
   }
 
   return catalogFacetSearchResponseSchema.parse(await response.json());
@@ -66,7 +67,7 @@ export async function searchCatalogPlayers(
   const response = await authGet(`/v1/catalog/players/search?${params}`, accessToken);
 
   if (!response.ok) {
-    throw new Error("Kunne ikke søge i kataloget");
+    throw new Error(copy.api.catalog.search);
   }
 
   return catalogFacetSearchResponseSchema.parse(await response.json());
@@ -76,7 +77,7 @@ export async function fetchClubSeasons(accessToken: string, clubId: string) {
   const response = await authGet(`/v1/catalog/clubs/${clubId}/seasons`, accessToken);
 
   if (!response.ok) {
-    throw new Error("Kunne ikke hente sæsoner");
+    throw new Error(copy.api.catalog.seasons);
   }
 
   return catalogClubSeasonsResponseSchema.parse(await response.json());
@@ -86,7 +87,7 @@ export async function fetchSeasonPatches(accessToken: string, seasonId: string) 
   const response = await authGet(`/v1/catalog/seasons/${seasonId}/patches`, accessToken);
 
   if (!response.ok) {
-    throw new Error("Kunne ikke hente badges");
+    throw new Error(copy.api.catalog.badges);
   }
 
   return catalogFacetSearchResponseSchema.parse(await response.json());

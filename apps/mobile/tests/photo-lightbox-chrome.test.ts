@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { copy } from "../src/locales";
 
 const lightboxPath = join(__dirname, "../src/components/photo-lightbox.tsx");
 const confirmPath = join(__dirname, "../app/(capture)/confirm.tsx");
@@ -12,14 +13,18 @@ describe("Photo lightbox chrome", () => {
     const source = readFileSync(lightboxPath, "utf8");
 
     expect(source).toContain("previewHeight = (previewWidth * 5) / 4");
-    expect(source).toContain('accessibilityLabel="Luk"');
+    expect(source).toContain("accessibilityLabel={copy.capture.common.close}");
+    expect(copy.capture.common.close).toBe("Luk");
     expect(source).toContain('name="close"');
     expect(source).toContain("ButtonDock");
-    expect(source).toContain('label="Erstat"');
+    expect(source).toContain("label={copy.capture.lightbox.replace}");
+    expect(copy.capture.lightbox.replace).toBe("Erstat");
     expect(source).toContain('variant="secondary"');
-    expect(source).toContain('label="Slet"');
+    expect(source).toContain("label={copy.capture.lightbox.delete}");
+    expect(copy.capture.lightbox.delete).toBe("Slet");
     expect(source).toContain('variant="destructive"');
-    expect(source).toContain("Skift rolle");
+    expect(source).toContain("copy.capture.lightbox.changeRole");
+    expect(copy.capture.lightbox.changeRole).toBe("Skift rolle");
     expect(source).toContain("PHOTO_ROLES");
   });
 
@@ -27,9 +32,11 @@ describe("Photo lightbox chrome", () => {
     const source = readFileSync(lightboxPath, "utf8");
 
     expect(source).toContain("PHOTO_ROLE_LABELS_DA");
-    expect(source).toContain("Beskrivelse");
+    expect(source).toContain("copy.capture.lightbox.description");
+    expect(copy.capture.lightbox.description).toBe("Beskrivelse");
     expect(source).toContain("Vaskemærke");
     expect(source).not.toContain("Mærke");
+    expect(JSON.stringify(copy.capture.lightbox)).not.toContain("Mærke");
   });
 });
 
@@ -57,7 +64,8 @@ describe("Confirm photo slot behaviour", () => {
 
     expect(source).toContain("confirm-strip");
     expect(source).toContain('"add"');
-    expect(source).toContain("Tilføj foto");
+    expect(source).toContain("copy.capture.photoSlot.add");
+    expect(copy.capture.photoSlot.add).toBe("Tilføj foto");
     expect(source).toContain("photoSlotHeight");
     expect(source).toContain("(width * 5) / 4");
     expect(viewer).toContain('labelPlacement="overlay"');

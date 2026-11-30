@@ -15,6 +15,7 @@ import {
   resolveFacetSearchPlaceholder,
 } from "@/components/genveje-sheet-logic";
 import { IconButton } from "@/components/ui";
+import { copy } from "@/locales";
 import { useTypography } from "@/theme/brand-fonts";
 import { space } from "@/theme/tokens";
 import { useReduceMotion } from "@/theme/use-reduce-motion";
@@ -132,11 +133,11 @@ export function FacetPickerOverlay({
         ]}
       >
         <View style={styles.header}>
-          <IconButton name="Tilbage" icon="arrow-back" onPress={onDismiss} />
+          <IconButton name={copy.catalog.facet.back} icon="arrow-back" onPress={onDismiss} />
           <Text style={[typography.title, { color: theme.contentPrimary, flex: 1 }]}>
             {resolveFacetPickerTitle(facetKind)}
           </Text>
-          <IconButton name="Luk" icon="close" onPress={onDismiss} />
+          <IconButton name={copy.catalog.facet.close} icon="close" onPress={onDismiss} />
         </View>
 
         <View style={styles.body}>
@@ -151,12 +152,14 @@ export function FacetPickerOverlay({
 
           {searchError ? (
             <Text style={[typography.body, { color: theme.danger }]}>
-              Kunne ikke søge i kataloget. Prøv igen.
+              {copy.catalog.facet.searchFailed}
             </Text>
           ) : null}
 
           {showMostUsed ? (
-            <Text style={[typography.caption, { color: theme.contentMuted }]}>Mest brugte</Text>
+            <Text style={[typography.caption, { color: theme.contentMuted }]}>
+              {copy.catalog.facet.mostUsed}
+            </Text>
           ) : null}
 
           {searching ? (

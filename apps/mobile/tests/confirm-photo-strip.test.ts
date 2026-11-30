@@ -7,12 +7,9 @@ import {
   getActiveDraft,
   switchSingleToBulkBind,
 } from "../src/capture/captureSession";
-import {
-  CONFIRM_ADD_PHOTO_LABEL,
-  confirmJerseyIndexPlacement,
-  confirmPhotoStrip,
-} from "../src/capture/confirmPhotoStrip";
+import { confirmJerseyIndexPlacement, confirmPhotoStrip } from "../src/capture/confirmPhotoStrip";
 import { createScanLineLedger } from "../src/capture/scanLineLedger";
+import { copy } from "../src/locales";
 
 const URIS = Array.from({ length: 12 }, (_, i) => `file:///photos/${i}.jpg`);
 const uriAt = (index: number): string => URIS[index] ?? "";
@@ -25,7 +22,10 @@ describe("confirmPhotoStrip", () => {
     );
     expect(strip.roles).toEqual(["front", "left", "other"]);
     expect(strip.showAddTile).toBe(true);
-    expect(CONFIRM_ADD_PHOTO_LABEL).toBe("Foto");
+    expect(copy.capture.photos.addTile).toBe("Foto");
+    expect(
+      readFileSync(join(__dirname, "../src/components/confirm-photo-viewer.tsx"), "utf8"),
+    ).toContain("{copy.capture.photos.addTile}");
   });
 
   it("has no empty role slots for an empty jersey, only the add tile", () => {

@@ -5,6 +5,7 @@ import { groupSeasonsByDecade, initialDecade } from "@/capture/seasonDecades";
 import type { CatalogPickerRow } from "@/catalog/catalogPickerRow";
 import { resolveSeasonPickerRows } from "@/catalog/liveCatalogPicker";
 import { CatalogPickerModal } from "@/components/catalog-picker-modal";
+import { copy } from "@/locales";
 import { ChoiceRow, Crest, Inline, Inset, Text, TextTabs } from "@/ui";
 
 type SeasonPickerOverlayProps = {
@@ -48,7 +49,7 @@ export function SeasonPickerOverlay({
   return (
     <CatalogPickerModal
       visible={visible}
-      title="Vælg sæson"
+      title={copy.catalog.season.title}
       searchable={false}
       searchPlaceholder=""
       query=""
@@ -57,7 +58,7 @@ export function SeasonPickerOverlay({
       selectedId={selectedId}
       loading={loading}
       errorMessage={errorMessage}
-      emptyMessage="Ingen sæsoner for denne klub."
+      emptyMessage={copy.catalog.season.empty}
       header={
         <>
           {sideName ? (

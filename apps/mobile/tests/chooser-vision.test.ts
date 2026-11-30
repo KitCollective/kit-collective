@@ -7,13 +7,13 @@ import {
   groupingJobFingerprint,
 } from "../src/capture/captureSession";
 import {
-  CHOOSER_VISION_COPY,
   formatRenewalDate,
   resolveChooserVision,
   resolveVisionEnabled,
 } from "../src/capture/chooserVision";
 import { resolveIdentityBlock } from "../src/capture/confirmIdentityBlock";
 import { visionRequestToken } from "../src/capture/identitySuggestRequest";
+import { copy } from "../src/locales";
 
 const free = (remaining: number, renewsAt: string | null = null): VisionMatcherUsage => ({
   used: 10 - remaining,
@@ -67,9 +67,9 @@ describe("Chooser Vision row", () => {
     expect(row.switchDisabled).toBe(true);
     expect(row.quotaLine).toBe("Brugt op · fornyes 14. nov");
     expect(row.quotaTone).toBe("danger");
-    expect(row.helper).toBe(CHOOSER_VISION_COPY.helperUpgrade);
+    expect(row.helper).toBe(copy.capture.chooser.helperUpgrade);
     expect(row.helperIsLink).toBe(true);
-    expect(row.caption).toBe(CHOOSER_VISION_COPY.captionOff);
+    expect(row.caption).toBe(copy.capture.chooser.captionOff);
   });
 
   it("at zero without a renewal date still says the allowance is spent", () => {

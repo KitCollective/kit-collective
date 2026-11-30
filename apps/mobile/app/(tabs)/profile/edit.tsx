@@ -6,8 +6,8 @@ import Toast from "react-native-toast-message";
 import { resolveAvatarUrl, updateProfile, uploadAvatar } from "@/api/identity";
 import { useAuth } from "@/auth/AuthProvider";
 import { useKitTheme } from "@/kit-theme";
+import { copy } from "@/locales";
 import { AboutSheet } from "@/profile/about-sheet";
-import { PROFILE_COPY } from "@/profile/profile-copy";
 import { ProfileScroll } from "@/profile/profile-scroll";
 import { profileStyle } from "@/profile/profile-style";
 import { editProfileRows } from "@/profile/profile-view-model";
@@ -54,7 +54,7 @@ export default function EditProfileScreen() {
       await uploadAvatar(token, base64);
       await refreshUser();
     } catch {
-      showFailure(PROFILE_COPY.photoFailed);
+      showFailure(copy.profile.photoFailed);
     }
   }
 
@@ -64,7 +64,7 @@ export default function EditProfileScreen() {
       await updateProfile(token, { showCity });
       await refreshUser();
     } catch {
-      showFailure(PROFILE_COPY.changeFailed);
+      showFailure(copy.profile.changeFailed);
     } finally {
       setPendingShowCity(null);
     }
@@ -75,8 +75,8 @@ export default function EditProfileScreen() {
   return (
     <Screen testID="profile-edit">
       <DrillHeader
-        title={PROFILE_COPY.editProfile}
-        backLabel={PROFILE_COPY.back}
+        title={copy.profile.editProfile}
+        backLabel={copy.profile.back}
         onBack={() => router.back()}
       />
       {user && rows && accessToken ? (
@@ -84,43 +84,43 @@ export default function EditProfileScreen() {
           <View style={style.avatarBlock}>
             <Avatar
               name={user.handle}
-              label={PROFILE_COPY.avatar}
+              label={copy.profile.avatar}
               uri={resolveAvatarUrl(user.avatarUrl)}
               headers={{ Authorization: `Bearer ${accessToken}` }}
               size="lg"
             />
             <Button
               variant="text"
-              label={PROFILE_COPY.changePhoto}
+              label={copy.profile.changePhoto}
               onPress={() => void changePhoto(accessToken)}
               testID="profile-change-photo"
             />
           </View>
           <ListRow
             variant="value"
-            title={PROFILE_COPY.username}
+            title={copy.profile.username}
             value={rows.handle}
             onPress={() => setOpen("username")}
             testID="profile-username-row"
           />
           <ListRow
             variant="value"
-            title={PROFILE_COPY.about}
+            title={copy.profile.about}
             value={rows.about}
             onPress={() => setOpen("about")}
             testID="profile-about-row"
           />
           <ListRow
             variant="value"
-            title={PROFILE_COPY.city}
+            title={copy.profile.city}
             value={rows.city}
             onPress={() => router.push("/(tabs)/profile/min-lokation")}
             testID="profile-city-row"
           />
           <ListRow
             variant="switch"
-            title={PROFILE_COPY.showCity}
-            helper={PROFILE_COPY.showCityHelper}
+            title={copy.profile.showCity}
+            helper={copy.profile.showCityHelper}
             on={pendingShowCity ?? user.showCity}
             disabled={pendingShowCity !== null}
             onChange={(value) => void changeShowCity(accessToken, value)}

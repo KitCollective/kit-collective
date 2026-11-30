@@ -1,5 +1,6 @@
 import { Linking, ScrollView, View } from "react-native";
 import { useKitTheme } from "@/kit-theme";
+import { copy } from "@/locales";
 import { PaywallPlanRow } from "@/premium/paywall-plan-row";
 import { PaywallRail } from "@/premium/paywall-rail";
 import { paywallSheetStyle } from "@/premium/paywall-sheet-style";
@@ -53,14 +54,19 @@ export function PaywallSheet({
   return (
     <Sheet
       visible={visible}
-      title="KitCollective+"
+      title={copy.premium.name}
       titleHidden={view.pitch !== null}
-      dismissLabel="Luk"
+      dismissLabel={copy.premium.sheet.close}
       onDismiss={onDismiss}
       testID="paywall-sheet"
     >
       <View style={view.pitch ? style.closeAlone : style.close}>
-        <IconButton icon="close" label="Luk" onPress={onDismiss} testID="paywall-close" />
+        <IconButton
+          icon="close"
+          label={copy.premium.sheet.close}
+          onPress={onDismiss}
+          testID="paywall-close"
+        />
       </View>
       {view.pitch ? <PaywallRail /> : null}
       <ScrollView style={style.scroll} contentContainerStyle={style.content}>
@@ -149,20 +155,20 @@ export function PaywallSheet({
         <View style={style.links}>
           <Button
             variant="text"
-            label="Gendan køb"
+            label={copy.premium.sheet.restore}
             disabled={view.restoreDisabled}
             testID="paywall-restore"
             onPress={onRestore}
           />
           <Button
             variant="text"
-            label="Vilkår"
+            label={copy.premium.sheet.terms}
             disabled={busy}
             onPress={() => openLegalUrl(PAYWALL_LEGAL_URLS.terms)}
           />
           <Button
             variant="text"
-            label="Privatliv"
+            label={copy.premium.sheet.privacy}
             disabled={busy}
             onPress={() => openLegalUrl(PAYWALL_LEGAL_URLS.privacy)}
           />

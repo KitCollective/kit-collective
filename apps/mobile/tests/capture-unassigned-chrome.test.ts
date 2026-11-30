@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { copy } from "../src/locales";
 
 const read = (path: string): string => readFileSync(join(__dirname, path), "utf8");
 
@@ -41,15 +42,18 @@ describe("photos without a jersey wiring", () => {
     );
     expect(screen).toContain("bindUnboundPhotosToDraft(current, selection, draftId)");
     expect(screen).toContain("discardUnboundPhotos(current, selection)");
-    expect(screen).toContain("JERSEY_PHOTO_CAP_HELPER_DA");
+    expect(screen).toContain("copy.capture.photos.capHelper");
+    expect(copy.capture.photos.capHelper).toBe("Du kan højst have 10 fotos på én trøje.");
   });
 
   it("opens the picker as a form Sheet with one tertiary Annuller, and Slet in the existing confirm Sheet", () => {
     expect(screen).not.toContain("hideChrome");
-    expect(screen).toContain('label="Annuller"');
+    expect(screen).toContain("label={copy.capture.common.cancel}");
+    expect(copy.capture.common.cancel).toBe("Annuller");
     expect(screen).toContain('variant="tertiary"');
     expect(screen).toContain("<ConfirmSheet");
     expect(screen).not.toContain("Forslag");
+    expect(Object.values(copy.capture.unassigned).map(String).join("\n")).not.toContain("Forslag");
   });
 
   it("leaves through one guarded dismissTo: chevron, Android back and empty grid to the overview, a lost session to Samling", () => {

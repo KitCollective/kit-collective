@@ -12,12 +12,12 @@ import {
 import { useAuth } from "@/auth/AuthProvider";
 import { peerThreadHref } from "@/inbox/thread-view-model";
 import { useKitTheme } from "@/kit-theme";
+import { copy } from "@/locales";
 import { collectorCaption, collectorTabs, drillTiles } from "@/search/browse-view-model";
 import { sitsAboveForeignJersey } from "@/search/foreign-jersey-route";
 import { JerseyGrid } from "@/search/jersey-grid";
 import { ModerationSheet } from "@/search/moderation-sheet";
 import { PageBlock, PageIdentity, PageTabs } from "@/search/page-identity";
-import { SEARCH_COPY } from "@/search/search-copy";
 import { SearchScroll } from "@/search/search-section";
 import { SearchFailureBanner, SearchLoading, SearchNotice } from "@/search/search-states";
 import { useSearchLoad } from "@/search/use-search-load";
@@ -89,14 +89,14 @@ export default function PeerProfileScreen() {
     <Screen testID="peer-profile">
       <DrillHeader
         title=""
-        backLabel={SEARCH_COPY.back}
+        backLabel={copy.search.back}
         onBack={() => router.back()}
         action={
           !profile || isOwnView
             ? undefined
             : {
                 icon: "ellipsis-horizontal",
-                label: "Flere handlinger",
+                label: copy.search.peer.moreActions,
                 onPress: () => setMoreOpen(true),
                 testID: "peer-profile-more",
               }
@@ -108,10 +108,10 @@ export default function PeerProfileScreen() {
         <SearchFailureBanner
           failure={failure}
           onRetry={reload}
-          title="Profilen kunne ikke hentes"
+          title={copy.search.peer.failedTitle}
         />
       ) : !profile ? (
-        <SearchNotice title="Ikke fundet" body="Profilen findes ikke." />
+        <SearchNotice title={copy.search.notFoundTitle} body={copy.search.peer.notFoundBody} />
       ) : (
         <SearchScroll bottomInset={Math.max(insets.bottom, theme.space.lg)}>
           <PageIdentity
@@ -140,7 +140,7 @@ export default function PeerProfileScreen() {
           {isOwnView ? null : (
             <PageBlock>
               <Button
-                label="Skriv besked"
+                label={copy.search.peer.writeMessage}
                 testID="peer-profile-write"
                 variant="primary"
                 onPress={handleWriteMessage}
@@ -161,11 +161,9 @@ export default function PeerProfileScreen() {
           ) : null}
           {shown.jerseys.length === 0 ? (
             <SearchNotice
-              title="Ingen trøjer endnu"
+              title={copy.search.peer.noJerseysTitle}
               body={
-                tab === "open"
-                  ? "Samleren har ingen trøjer åbne for bud."
-                  : "Samleren har ingen synlige trøjer."
+                tab === "open" ? copy.search.peer.noOpenForBidBody : copy.search.peer.noVisibleBody
               }
             />
           ) : (

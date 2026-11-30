@@ -1,8 +1,7 @@
+import { copy } from "@/locales";
 import type { StoreBillingClient } from "./store-billing.js";
 
 type PlatformOs = "ios" | "android" | "web" | "windows" | "macos";
-
-const WEB_UNAVAILABLE_MESSAGE = "Køb er kun tilgængelig i iOS- og Android-appen.";
 
 class WebStoreBillingClient implements StoreBillingClient {
   readonly iapAvailable = false;
@@ -12,11 +11,11 @@ class WebStoreBillingClient implements StoreBillingClient {
   }
 
   async purchaseProduct(): Promise<never> {
-    throw new Error(WEB_UNAVAILABLE_MESSAGE);
+    throw new Error(getWebIapUnavailableMessage());
   }
 
   async restorePurchases(): Promise<null> {
-    throw new Error(WEB_UNAVAILABLE_MESSAGE);
+    throw new Error(getWebIapUnavailableMessage());
   }
 }
 
@@ -42,7 +41,7 @@ function resolvePlatformOs(): PlatformOs {
 }
 
 export function getWebIapUnavailableMessage(): string {
-  return WEB_UNAVAILABLE_MESSAGE;
+  return copy.premium.errors.webUnavailable;
 }
 
 export function createStoreBillingClient(): StoreBillingClient {

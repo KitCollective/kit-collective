@@ -1,24 +1,16 @@
 import { describe, expect, it } from "vitest";
-import {
-  DOOR_DIVIDER_LABEL,
-  DOOR_EMAIL_INVALID,
-  DOOR_PROVIDER_LABEL,
-  DOOR_SUBMIT_LABEL,
-  DOOR_TERMS_LINE,
-  DOOR_TITLE,
-  isValidEmail,
-  socialCancelledMessage,
-} from "../src/first-session/door-copy";
+import { isValidEmail, socialCancelledMessage } from "../src/first-session/door-email";
+import { copy } from "../src/locales";
 
 describe("first-session door copy", () => {
   it("locks the single Kom i gang sheet copy", () => {
-    expect(DOOR_TITLE).toBe("Kom i gang");
-    expect(DOOR_SUBMIT_LABEL).toBe("Fortsæt");
-    expect(DOOR_DIVIDER_LABEL).toBe("eller");
-    expect(DOOR_PROVIDER_LABEL).toEqual({ google: "Google", facebook: "Facebook" });
-    expect(DOOR_TERMS_LINE).toContain("vilkårene");
-    expect(DOOR_TERMS_LINE).toContain("privatlivspolitikken");
-    expect(DOOR_EMAIL_INVALID).toBe("Skriv en gyldig e-mail");
+    expect(copy.firstSession.door.title).toBe("Kom i gang");
+    expect(copy.firstSession.door.submit).toBe("Fortsæt");
+    expect(copy.firstSession.door.divider).toBe("eller");
+    expect(copy.firstSession.door.providers).toEqual({ google: "Google", facebook: "Facebook" });
+    expect(copy.firstSession.door.terms).toContain("vilkårene");
+    expect(copy.firstSession.door.terms).toContain("privatlivspolitikken");
+    expect(copy.firstSession.door.emailInvalid).toBe("Skriv en gyldig e-mail");
   });
 
   it("names the provider in the cancelled-login toast", () => {

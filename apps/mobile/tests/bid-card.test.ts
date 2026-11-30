@@ -5,6 +5,7 @@ import { bidCardAmountTypography } from "../src/components/bid-card-amount";
 
 const bidCardPath = join(__dirname, "../src/inbox/bid-card.tsx");
 const conversationViewPath = join(__dirname, "../src/components/conversation-view.tsx");
+const localePath = join(__dirname, "../src/locales/da/inbox.ts");
 
 describe("bidCardAmountTypography", () => {
   it("uses mono 20px with 24 line-height per design lock", () => {
@@ -25,9 +26,13 @@ describe("BidCard (Revision 2026-10-10, KIT-297)", () => {
     expect(source).toMatch(/\{incomingPending \? \(/);
     expect(view).toMatch(/const incomingPending = item\.card\.actions === "answer"/);
     expect(source).toMatch(/accessibilityLabel=\{spokenName\}/);
-    expect(source).toMatch(/label="Accepter"/);
-    expect(source).toMatch(/label="Afvis"/);
-    expect(source).toMatch(/label="Send nyt bud"/);
+    expect(source).toMatch(/label=\{copy\.inbox\.bidCard\.accept\}/);
+    expect(source).toMatch(/label=\{copy\.inbox\.bidCard\.decline\}/);
+    expect(source).toMatch(/label=\{copy\.inbox\.bidCard\.sendNewBid\}/);
+    const locale = readFileSync(localePath, "utf8");
+    expect(locale).toContain('accept: "Accepter"');
+    expect(locale).toContain('decline: "Afvis"');
+    expect(locale).toContain('sendNewBid: "Send nyt bud"');
     expect(source).toMatch(/spokenName=\{card\.accessibility\.accept\}/);
     expect(source).toMatch(/spokenName=\{card\.accessibility\.decline\}/);
     expect(source).toMatch(/spokenName=\{card\.accessibility\.sendNewBid\}/);
@@ -44,7 +49,12 @@ describe("BidCard (Revision 2026-10-10, KIT-297)", () => {
     const source = readFileSync(bidCardPath, "utf8");
 
     expect(source).not.toMatch(/bidCardAmountTypography/);
-    expect(source).toMatch(/<Text variant="numberXl">\{`\$\{card\.amount\} kr`\}<\/Text>/);
+    expect(source).toMatch(
+      /<Text variant="numberXl">\{copy\.inbox\.amount\(card\.amount\)\}<\/Text>/,
+    );
+    expect(readFileSync(localePath, "utf8")).toMatch(
+      /amount: \(amount: number \| string\) => `\$\{amount\} kr`/,
+    );
   });
 
   it("leads with the jersey photo, aligned by the view-model", () => {

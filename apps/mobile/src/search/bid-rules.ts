@@ -3,6 +3,8 @@
  * No React, no react-native.
  */
 
+import { copy } from "@/locales";
+
 /** A bid this Collector has waiting on the jersey. */
 export type MyPendingBid = { amountDkk: number; conversationId: string };
 
@@ -41,7 +43,9 @@ export function normalizeBidAmountInput(text: string): string {
 /** Button label: carries the whole-kroner amount, or plain "Send bud" without one. */
 export function sendBidButtonLabel(amountText: string): string {
   const amount = Number.parseInt(amountText, 10);
-  return Number.isInteger(amount) && amount >= 1 ? `Send bud på ${amount} kr` : "Send bud";
+  return Number.isInteger(amount) && amount >= 1
+    ? copy.search.bid.sendAmount(amount)
+    : copy.search.bid.send;
 }
 
 /** The Send bud button: the amount on the label, disabled until the amount is above zero. */
@@ -60,13 +64,13 @@ export function ownBidRowCopy(amountDkk: number): {
   status: string;
   accessibilityLabel: string;
 } {
-  const title = "Dit bud";
-  const amount = `${amountDkk} kr`;
-  const status = "Afventer svar";
+  const title = copy.search.bid.yourBid;
+  const amount = copy.search.bid.amount(amountDkk);
+  const status = copy.search.bid.awaitingReply;
   return { title, amount, status, accessibilityLabel: `${title}, ${amount}, ${status}` };
 }
 
 /** The Toast shown once on the foreign detail after a bid was sent. */
 export function bidSentToastMessage(handle: string): string {
-  return `Dit bud er sendt til ${handle}`;
+  return copy.search.bid.sentTo(handle);
 }

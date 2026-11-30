@@ -2,6 +2,7 @@ import { ActivityIndicator, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { conversationViewStyle } from "@/inbox/conversation-view-style";
 import { useKitTheme } from "@/kit-theme";
+import { copy } from "@/locales";
 import { Avatar, IconButton, Text } from "@/ui";
 
 type ConversationHeaderProps = {
@@ -21,7 +22,7 @@ export function ConversationHeader({ handle, onBack, onMore }: ConversationHeade
       testID="conversation-header"
       style={[style.header, { paddingTop: insets.top + style.headerTop }]}
     >
-      <IconButton icon="chevron-back" label="Tilbage" onPress={onBack} />
+      <IconButton icon="chevron-back" label={copy.inbox.chrome.back} onPress={onBack} />
       <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
         <Avatar name={handle} label={handle} size="sm" />
       </View>
@@ -33,7 +34,7 @@ export function ConversationHeader({ handle, onBack, onMore }: ConversationHeade
       {onMore ? (
         <IconButton
           testID="conversation-more"
-          label="Mere"
+          label={copy.inbox.chrome.more}
           icon="ellipsis-horizontal"
           onPress={onMore}
         />
@@ -60,7 +61,7 @@ export function ConversationStatus({
           <Text variant="body" color="contentSecondary" align="center">
             {message}
           </Text>
-          <IconButton icon="chevron-back" label="Tilbage" onPress={onBack} />
+          <IconButton icon="chevron-back" label={copy.inbox.chrome.back} onPress={onBack} />
         </>
       ) : (
         <ActivityIndicator color={style.spinnerColor} />

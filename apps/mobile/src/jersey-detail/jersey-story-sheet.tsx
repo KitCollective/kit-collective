@@ -1,11 +1,8 @@
 import { MAX_USER_JERSEY_NOTES_LENGTH } from "@kit/domain";
 import { useEffect, useState } from "react";
+import { copy } from "@/locales";
 import { Button, Sheet, TextField } from "@/ui";
-import { isNewStory, STORY_LABEL } from "./jersey-detail-view-model";
-
-const DISMISS_LABEL = "Luk";
-const SAVE_LABEL = "Gem";
-const PLACEHOLDER = "Hvor har du den fra?";
+import { isNewStory } from "./jersey-detail-view-model";
 
 export type JerseyStorySheetProps = {
   visible: boolean;
@@ -40,16 +37,16 @@ export function JerseyStorySheet({
   return (
     <Sheet
       visible={visible}
-      title={STORY_LABEL}
-      dismissLabel={DISMISS_LABEL}
-      close={{ label: DISMISS_LABEL, testID: "jersey-detail-story-close" }}
+      title={copy.jerseyDetail.story.title}
+      dismissLabel={copy.jerseyDetail.story.close}
+      close={{ label: copy.jerseyDetail.story.close, testID: "jersey-detail-story-close" }}
       avoidKeyboard
       onDismiss={onDismiss}
       onModalHide={onModalHide}
     >
       <TextField
-        label={STORY_LABEL}
-        placeholder={PLACEHOLDER}
+        label={copy.jerseyDetail.story.title}
+        placeholder={copy.jerseyDetail.story.placeholder}
         value={typed}
         onChangeText={setTyped}
         maxLength={MAX_USER_JERSEY_NOTES_LENGTH}
@@ -60,7 +57,7 @@ export function JerseyStorySheet({
       />
       <Button
         variant="primary"
-        label={SAVE_LABEL}
+        label={copy.jerseyDetail.story.save}
         loading={saving}
         disabled={!isNewStory(story, typed)}
         onPress={() => onSave(typed)}

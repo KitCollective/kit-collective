@@ -1,7 +1,7 @@
 import type { Entitlement } from "@kit/api-contract";
 import { describe, expect, it } from "vitest";
+import { copy } from "../src/locales";
 import {
-  PAYWALL_BENEFITS,
   resolvePaywallBody,
   resolvePlusAccessState,
   resolveSellPage,
@@ -118,7 +118,7 @@ describe("resolveSellPage", () => {
 
 describe("resolvePaywallBody", () => {
   it("names the two benefits and no internal names", () => {
-    expect(PAYWALL_BENEFITS).toEqual([
+    expect(copy.premium.benefits).toEqual([
       "Besked, når en trøje, du ønsker, dukker op",
       "Ubegrænset fotogenkendelse",
     ]);
@@ -157,13 +157,13 @@ describe("resolvePaywallBody", () => {
   });
 
   it("never uses an internal name in the copy", () => {
-    const copy = JSON.stringify([
-      PAYWALL_BENEFITS,
+    const text = JSON.stringify([
+      copy.premium,
       resolvePaywallBody("none-trial-available", TRIAL_3, "29,00 kr."),
       resolveSellPage("none-trial-available", TRIAL_3, "29,00 kr."),
     ]);
-    expect(copy).not.toContain("Vision Matcher");
-    expect(copy).not.toContain("Plus er");
-    expect(copy).not.toContain("…");
+    expect(text).not.toContain("Vision Matcher");
+    expect(text).not.toContain("Plus er");
+    expect(text).not.toContain("…");
   });
 });

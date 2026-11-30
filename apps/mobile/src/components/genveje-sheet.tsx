@@ -31,12 +31,12 @@ import {
   canSaveGenvej,
   deriveMostUsedFacets,
   emptyGenvejeFacets,
-  GENVEJE_AND_HELPER_COPY,
   type GenvejeFacetKind,
   type GenvejeFacets,
   manageRowAccessibilityLabel,
   reorderShortcutIds,
   resolveFacetFieldLabel,
+  resolveFacetPickerTitle,
   resolveGenvejeSheetTitle,
   type ShortcutsSheetMode,
   seedFacetsForEdit,
@@ -44,6 +44,7 @@ import {
   shouldResetToAlleAfterGem,
 } from "@/components/genveje-sheet-logic";
 import { Button, IconButton } from "@/components/ui";
+import { copy } from "@/locales";
 import { useTypography } from "@/theme/brand-fonts";
 import { space } from "@/theme/tokens";
 import { useTheme } from "@/theme/use-theme";
@@ -328,12 +329,17 @@ export function ShortcutsSheet({
                 })}
               </ScrollView>
             )}
-            <Button label="Tilføj" variant="primary" width="fill" onPress={openCreateForm} />
+            <Button
+              label={copy.shortcuts.add}
+              variant="primary"
+              width="fill"
+              onPress={openCreateForm}
+            />
           </View>
         ) : (
           <View style={styles.formBody}>
             <Text style={[typography.body, { color: theme.contentSecondary }]}>
-              {GENVEJE_AND_HELPER_COPY}
+              {copy.shortcuts.andHelper}
             </Text>
 
             {FACET_FIELDS.map((facetKind) => (
@@ -343,7 +349,7 @@ export function ShortcutsSheet({
                 </Text>
                 <SelectField
                   value={facets[facetKind]?.label ?? null}
-                  placeholder={`Vælg ${resolveFacetFieldLabel(facetKind).toLowerCase()}`}
+                  placeholder={resolveFacetPickerTitle(facetKind)}
                   onPress={() => setOpenFacetPicker(facetKind)}
                 />
               </View>
@@ -351,7 +357,7 @@ export function ShortcutsSheet({
 
             <View style={styles.field}>
               <Text style={[typography.label, { color: theme.contentPrimary }]}>
-                Navn (valgfrit)
+                {copy.shortcuts.nameLabel}
               </Text>
               <TextInput
                 style={[
@@ -363,7 +369,7 @@ export function ShortcutsSheet({
                     backgroundColor: theme.surface,
                   },
                 ]}
-                placeholder="Eget navn"
+                placeholder={copy.shortcuts.namePlaceholder}
                 placeholderTextColor={theme.contentMuted}
                 value={customName}
                 onChangeText={setCustomName}
@@ -371,7 +377,7 @@ export function ShortcutsSheet({
             </View>
 
             <Button
-              label="Gem"
+              label={copy.shortcuts.save}
               variant="primary"
               width="fill"
               loading={saving}
@@ -476,8 +482,8 @@ function ShortcutManageRow({
           {shortcut.matchCount}
         </Text>
       </View>
-      <IconButton name="Rediger" icon="create-outline" onPress={onEdit} />
-      <IconButton name="Slet" icon="trash-outline" onPress={onDelete} />
+      <IconButton name={copy.shortcuts.edit} icon="create-outline" onPress={onEdit} />
+      <IconButton name={copy.shortcuts.remove} icon="trash-outline" onPress={onDelete} />
     </Animated.View>
   );
 }
@@ -534,10 +540,10 @@ function ShortcutDragHandle({
       <View
         style={styles.dragHandle}
         accessible
-        accessibilityLabel="Flyt"
+        accessibilityLabel={copy.shortcuts.drag}
         accessibilityActions={[
-          { name: "increment", label: "Flyt ned" },
-          { name: "decrement", label: "Flyt op" },
+          { name: "increment", label: copy.shortcuts.moveDown },
+          { name: "decrement", label: copy.shortcuts.moveUp },
         ]}
         onAccessibilityAction={handleAccessibilityAction}
       >

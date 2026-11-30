@@ -1,5 +1,6 @@
 import type { VisionSuggestions } from "@kit/api-contract";
 import { KIT_TYPE_LABELS_DA } from "@kit/domain";
+import { copy } from "@/locales";
 import { canSave } from "./captureSession";
 import type { CaptureJerseyDraft } from "./captureSessionTypes";
 
@@ -8,22 +9,6 @@ import type { CaptureJerseyDraft } from "./captureSessionTypes";
  * items 2 to 4). It replaces the Data card, its donut and the green Vision banner.
  * Pure view-model: the component only draws what this returns.
  */
-export const CONFIRM_IDENTITY_COPY = {
-  found: "Fundet af Vision",
-  reading: "Vision læser trøjen",
-  unsure: "Vision er ikke sikker",
-  visionOff: "Vision er slået fra",
-  unreached: "Du er offline",
-  visionUsedUp: "Vision er brugt op denne måned",
-  notFound: "Vision fandt ikke trøjen",
-  emptyHeadline: "Vælg klub og sæson",
-  seasonAndType: "Vælg sæson og type",
-  open: "Ret",
-  choose: "Vælg",
-  useSuggestion: "Brug forslaget",
-  chooseMyself: "Vælg selv",
-  seasonOr: "eller",
-} as const;
 
 export type IdentityBlockKind = "resolved" | "in-flight" | "low-confidence" | "empty";
 export type IdentityPillTone = "primary" | "secondary";
@@ -119,12 +104,12 @@ function speak(model: Omit<IdentityBlockModel, "accessibilityLabel">): string {
 /** Why there is nothing to show, most specific first. */
 function emptyLabel({ unreached, visionUsedUp, visionOn }: IdentityBlockInput): string {
   if (visionUsedUp) {
-    return CONFIRM_IDENTITY_COPY.visionUsedUp;
+    return copy.capture.identity.visionUsedUp;
   }
   if (!visionOn) {
-    return CONFIRM_IDENTITY_COPY.visionOff;
+    return copy.capture.identity.visionOff;
   }
-  return unreached ? CONFIRM_IDENTITY_COPY.unreached : CONFIRM_IDENTITY_COPY.notFound;
+  return unreached ? copy.capture.identity.unreached : copy.capture.identity.notFound;
 }
 
 export function resolveIdentityBlock(input: IdentityBlockInput): IdentityBlockModel {
@@ -139,7 +124,7 @@ export function resolveIdentityBlock(input: IdentityBlockInput): IdentityBlockMo
   if (input.inFlight) {
     base = {
       kind: "in-flight",
-      label: CONFIRM_IDENTITY_COPY.reading,
+      label: copy.capture.identity.reading,
       labelTone: "secondary",
       headline: side ?? "",
       headlineTone: "primary",
@@ -159,14 +144,14 @@ export function resolveIdentityBlock(input: IdentityBlockInput): IdentityBlockMo
     const guessSeason = guess.seasonLabel ?? season;
     const seasonText =
       guessSeason && input.seasonAlternative
-        ? `${guessSeason} ${CONFIRM_IDENTITY_COPY.seasonOr} ${input.seasonAlternative}`
+        ? copy.capture.identity.seasonChoice(guessSeason, input.seasonAlternative)
         : guessSeason;
     const guessType = guess.type ? KIT_TYPE_LABELS_DA[guess.type] : type;
     base = {
       kind: "low-confidence",
-      label: CONFIRM_IDENTITY_COPY.unsure,
+      label: copy.capture.identity.unsure,
       labelTone: "secondary",
-      headline: guessSide ? `${guessSide}?` : CONFIRM_IDENTITY_COPY.emptyHeadline,
+      headline: guessSide ? `${guessSide}?` : copy.capture.identity.emptyHeadline,
       headlineTone: "muted",
       // Two possible seasons are a sentence, not a printed figure.
       season: input.seasonAlternative ? null : guessSeason,
@@ -174,21 +159,21 @@ export function resolveIdentityBlock(input: IdentityBlockInput): IdentityBlockMo
       facts: [],
       pill: null,
       actions: [
-        { label: CONFIRM_IDENTITY_COPY.useSuggestion, tone: "primary", action: "apply-suggestion" },
-        { label: CONFIRM_IDENTITY_COPY.chooseMyself, tone: "secondary", action: "choose-myself" },
+        { label: copy.capture.identity.useSuggestion, tone: "primary", action: "apply-suggestion" },
+        { label: copy.capture.identity.chooseMyself, tone: "secondary", action: "choose-myself" },
       ],
     };
   } else if (side) {
     base = {
       kind: "resolved",
-      label: input.filledByVision ? CONFIRM_IDENTITY_COPY.found : null,
+      label: input.filledByVision ? copy.capture.identity.found : null,
       labelTone: "success",
       headline: side,
       headlineTone: "primary",
       season,
-      detail: joinDetail([type, player]) || (season ? "" : CONFIRM_IDENTITY_COPY.seasonAndType),
+      detail: joinDetail([type, player]) || (season ? "" : copy.capture.identity.seasonAndType),
       facts: [],
-      pill: { label: CONFIRM_IDENTITY_COPY.open, tone: "secondary", action: "open-data" },
+      pill: { label: copy.capture.identity.open, tone: "secondary", action: "open-data" },
       actions: [],
     };
   } else {
@@ -196,12 +181,12 @@ export function resolveIdentityBlock(input: IdentityBlockInput): IdentityBlockMo
       kind: "empty",
       label: emptyLabel(input),
       labelTone: "secondary",
-      headline: CONFIRM_IDENTITY_COPY.emptyHeadline,
+      headline: copy.capture.identity.emptyHeadline,
       headlineTone: "muted",
       season: null,
       detail: "",
       facts: [],
-      pill: { label: CONFIRM_IDENTITY_COPY.choose, tone: "primary", action: "open-data" },
+      pill: { label: copy.capture.identity.choose, tone: "primary", action: "open-data" },
       actions: [],
     };
   }

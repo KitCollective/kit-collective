@@ -1,11 +1,10 @@
 import type { IdentityPrefs } from "@kit/api-contract";
 import { useRouter } from "expo-router";
 import Toast from "react-native-toast-message";
+import { copy } from "@/locales";
 import { useIdentityPrefs } from "@/prefs/use-identity-prefs";
-import { PROFILE_COPY } from "@/profile/profile-copy";
 import { ProfileScroll } from "@/profile/profile-scroll";
 import { SectionHeading } from "@/profile/section";
-import { NOTIFICATION_COPY, SETTINGS_COPY } from "@/profile/settings-copy";
 import { useStableSafeAreaInsets } from "@/theme/use-stable-safe-area-insets";
 import { DrillHeader, ListRow, Screen } from "@/ui";
 
@@ -21,7 +20,7 @@ export default function NotificationsScreen() {
     try {
       await patchPrefs(update);
     } catch {
-      Toast.show({ type: "kitError", position: "bottom", text1: PROFILE_COPY.changeFailed });
+      Toast.show({ type: "kitError", position: "bottom", text1: copy.profile.changeFailed });
     }
   }
 
@@ -41,25 +40,33 @@ export default function NotificationsScreen() {
   return (
     <Screen testID="profile-notifications">
       <DrillHeader
-        title={SETTINGS_COPY.notifications}
-        backLabel={PROFILE_COPY.back}
+        title={copy.settings.notifications}
+        backLabel={copy.profile.back}
         onBack={() => router.back()}
       />
       <ProfileScroll bottomInset={insets.bottom}>
-        <SectionHeading title={NOTIFICATION_COPY.pushSection} />
-        {row("pushEnabled", NOTIFICATION_COPY.pushEnabled)}
+        <SectionHeading title={copy.settings.notificationList.pushSection} />
+        {row("pushEnabled", copy.settings.notificationList.pushEnabled)}
         {row(
           "pushHighPriority",
-          NOTIFICATION_COPY.pushHighPriority,
-          NOTIFICATION_COPY.pushHighPriorityHelper,
+          copy.settings.notificationList.pushHighPriority,
+          copy.settings.notificationList.pushHighPriorityHelper,
         )}
-        {row("pushOther", NOTIFICATION_COPY.pushOther, NOTIFICATION_COPY.pushOtherHelper)}
-        <SectionHeading title={NOTIFICATION_COPY.mailSection} />
-        {row("emailNews", NOTIFICATION_COPY.mailNews, NOTIFICATION_COPY.mailNewsHelper)}
+        {row(
+          "pushOther",
+          copy.settings.notificationList.pushOther,
+          copy.settings.notificationList.pushOtherHelper,
+        )}
+        <SectionHeading title={copy.settings.notificationList.mailSection} />
+        {row(
+          "emailNews",
+          copy.settings.notificationList.mailNews,
+          copy.settings.notificationList.mailNewsHelper,
+        )}
         {row(
           "emailHighPriority",
-          NOTIFICATION_COPY.mailHighPriority,
-          NOTIFICATION_COPY.mailHighPriorityHelper,
+          copy.settings.notificationList.mailHighPriority,
+          copy.settings.notificationList.mailHighPriorityHelper,
         )}
       </ProfileScroll>
     </Screen>

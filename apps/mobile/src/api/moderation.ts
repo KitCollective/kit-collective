@@ -3,6 +3,7 @@ import {
   collectionReportPeerRequestSchema,
   collectionReportPeerResponseSchema,
 } from "@kit/api-contract";
+import { copy } from "@/locales";
 import { getApiBaseUrl } from "./config";
 
 async function requestJson(path: string, init: RequestInit = {}): Promise<Response> {
@@ -43,7 +44,7 @@ export async function reportPeer(
   });
 
   if (!response.ok) {
-    throw new ModerationFetchError("Kunne ikke rapportere", response.status);
+    throw new ModerationFetchError(copy.api.moderation.report, response.status);
   }
 
   collectionReportPeerResponseSchema.parse(await response.json());
@@ -59,7 +60,7 @@ export async function blockPeer(accessToken: string, peerId: string): Promise<vo
   });
 
   if (!response.ok) {
-    throw new ModerationFetchError("Kunne ikke blokere", response.status);
+    throw new ModerationFetchError(copy.api.moderation.block, response.status);
   }
 
   collectionBlockPeerResponseSchema.parse(await response.json());

@@ -1,9 +1,9 @@
 import { useRef, useState } from "react";
 import { TextInput, type TextInputProps, View } from "react-native";
 import { useKitTheme } from "@/kit-theme";
+import { copy } from "@/locales";
 import { useKitFontsEnabled } from "@/theme/brand-fonts";
 import { Icon, IconButton } from "@/ui";
-import { SEARCH_COPY } from "./search-copy";
 import { searchFieldStyle } from "./search-field-style";
 
 type SearchFieldProps = Pick<TextInputProps, "onFocus" | "onBlur"> & {
@@ -30,7 +30,7 @@ export function SearchField({ value, onChangeText, onClear, onFocus, onBlur }: S
         <IconButton
           testID="search-back"
           icon="chevron-back"
-          label={SEARCH_COPY.back}
+          label={copy.search.back}
           onPress={() => {
             inputRef.current?.blur();
             onClear();
@@ -45,9 +45,9 @@ export function SearchField({ value, onChangeText, onClear, onFocus, onBlur }: S
         style={[style.input, !fontsEnabled && { fontFamily: undefined }]}
         value={value}
         onChangeText={onChangeText}
-        placeholder={SEARCH_COPY.placeholder}
+        placeholder={copy.search.placeholder}
         placeholderTextColor={style.placeholderColor}
-        accessibilityLabel={SEARCH_COPY.title}
+        accessibilityLabel={copy.search.title}
         autoCorrect={false}
         autoCapitalize="none"
         returnKeyType="search"
@@ -64,7 +64,7 @@ export function SearchField({ value, onChangeText, onClear, onFocus, onBlur }: S
         <IconButton
           testID="search-clear"
           icon="close"
-          label={SEARCH_COPY.clear}
+          label={copy.search.clear}
           onPress={onClear}
         />
       ) : null}

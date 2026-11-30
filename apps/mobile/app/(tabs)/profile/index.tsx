@@ -6,12 +6,12 @@ import { fetchFavorites } from "@/api/favorites";
 import { useAuth } from "@/auth/AuthProvider";
 import { tabBarContentInset } from "@/components/tab-bar-metrics";
 import { useKitTheme } from "@/kit-theme";
+import { copy } from "@/locales";
 import { registerPlaceHome, useIsPlaceHomeLive } from "@/navigation/place-homes";
 import { writePlaceOverview } from "@/navigation/place-overview-cache";
 import { PlacePagerScreen } from "@/navigation/place-pager-screen";
 import { usePlaceOverview } from "@/navigation/use-place-overview";
 import { FrontStrip } from "@/profile/front-strip";
-import { PROFILE_COPY } from "@/profile/profile-copy";
 import { ProfileIdentity } from "@/profile/profile-identity";
 import { ProfileScroll } from "@/profile/profile-scroll";
 import { profileStyle } from "@/profile/profile-style";
@@ -87,10 +87,10 @@ function ProfileHome() {
   return (
     <Screen testID="profile-home">
       <ScreenHeader
-        title={PROFILE_COPY.title}
+        title={copy.profile.title}
         action={{
           icon: "settings-outline",
-          label: PROFILE_COPY.settings,
+          label: copy.profile.settings,
           onPress: () => router.push("/(tabs)/profile/indstillinger"),
           testID: "profile-settings",
         }}
@@ -114,14 +114,14 @@ function ProfileHome() {
           <View style={style.twoButtons}>
             <View style={style.half}>
               <Button
-                label={PROFILE_COPY.editProfile}
+                label={copy.profile.editProfile}
                 variant="secondary"
                 onPress={() => router.push("/(tabs)/profile/edit")}
               />
             </View>
             <View style={style.half}>
               <Button
-                label={PROFILE_COPY.seeAsOthers}
+                label={copy.profile.seeAsOthers}
                 variant="secondary"
                 disabled={!user}
                 onPress={() => router.push("/(tabs)/profile/se-som-andre")}

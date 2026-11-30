@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import type { CollectionJersey } from "@kit/api-contract";
 import { describe, expect, it } from "vitest";
 import {
@@ -5,7 +7,6 @@ import {
   canSaveGenvej,
   deriveMostUsedFacets,
   emptyGenvejeFacets,
-  GENVEJE_AND_HELPER_COPY,
   manageRowAccessibilityLabel,
   reorderShortcutIds,
   resolveGenvejeSheetTitle,
@@ -15,7 +16,9 @@ import {
   shouldResetShortcutAfterDelete,
   shouldResetToAlleAfterGem,
 } from "../src/components/genveje-sheet-logic";
+import { copy } from "../src/locales";
 
+const sheetPath = join(__dirname, "../src/components/genveje-sheet.tsx");
 const UUID = "550e8400-e29b-41d4-a716-446655440000";
 const UUID_B = "550e8400-e29b-41d4-a716-446655440001";
 const UUID_C = "550e8400-e29b-41d4-a716-446655440002";
@@ -78,9 +81,25 @@ describe("resolveGenvejeSheetTitle", () => {
   });
 });
 
-describe("GENVEJE_AND_HELPER_COPY", () => {
+describe("genveje form helper", () => {
   it("states that facets combine with AND", () => {
-    expect(GENVEJE_AND_HELPER_COPY).toMatch(/OG/i);
+    expect(copy.shortcuts.andHelper).toBe(
+      "Valgte felter kombineres med OG — en trøje skal matche alle valgte felter.",
+    );
+    expect(readFileSync(sheetPath, "utf8")).toContain("{copy.shortcuts.andHelper}");
+  });
+});
+
+describe("genveje drag handle", () => {
+  it("is named Flyt, with Flyt ned and Flyt op actions", () => {
+    const sheet = readFileSync(sheetPath, "utf8");
+
+    expect(sheet).toContain("accessibilityLabel={copy.shortcuts.drag}");
+    expect(sheet).toContain("label: copy.shortcuts.moveDown");
+    expect(sheet).toContain("label: copy.shortcuts.moveUp");
+    expect(copy.shortcuts.drag).toBe("Flyt");
+    expect(copy.shortcuts.moveDown).toBe("Flyt ned");
+    expect(copy.shortcuts.moveUp).toBe("Flyt op");
   });
 });
 

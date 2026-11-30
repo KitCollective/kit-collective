@@ -1,5 +1,6 @@
 import type { Entitlement, IapRestoreRequest, IapVerifyRequest } from "@kit/api-contract";
 import { OFFER_PRODUCT_IDS } from "@kit/domain";
+import { copy } from "@/locales";
 import { mapProductPricesById, PAYWALL_PRODUCT_IDS } from "@/premium/store-billing";
 import {
   createStoreBillingClient,
@@ -41,8 +42,6 @@ export type PaywallOfferState = {
   yearAmount?: number;
   currency?: string;
 };
-
-export const NO_PURCHASE_TO_RESTORE_MESSAGE = "Ingen tidligere køb fundet";
 
 export async function loadPaywallOfferState(): Promise<PaywallOfferState> {
   const client = createStoreBillingClient();
@@ -87,7 +86,7 @@ export async function restorePaywallPurchases(accessToken: string): Promise<Enti
   const client = createStoreBillingClient();
   const restored = await client.restorePurchases();
   if (!restored) {
-    throw new Error(NO_PURCHASE_TO_RESTORE_MESSAGE);
+    throw new Error(copy.premium.errors.noPreviousPurchase);
   }
 
   return billingApi().restoreIapPurchases(accessToken, {

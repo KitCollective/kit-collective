@@ -2,6 +2,7 @@ import { View } from "react-native";
 import { conversationMoreSheetsStyle } from "@/inbox/conversation-more-sheets-style";
 import type { ConversationConfirmCopy, ConversationMore } from "@/inbox/thread-view-model";
 import { useKitTheme } from "@/kit-theme";
+import { copy as appCopy } from "@/locales";
 import { Avatar, Button, Icon, ListRow, Pressable, Sheet, Text } from "@/ui";
 
 type ConversationMoreSheetProps = {
@@ -32,8 +33,8 @@ export function ConversationMoreSheet({
   return (
     <Sheet
       visible={visible}
-      title="Mere"
-      dismissLabel="Luk"
+      title={appCopy.inbox.more.title}
+      dismissLabel={appCopy.inbox.more.close}
       onDismiss={onDismiss}
       onModalHide={onModalHide}
       testID="conversation-more-sheet"
@@ -105,7 +106,7 @@ export function ConversationConfirmSheet({
       variant="confirm"
       title={copy.title}
       sentence={copy.consequence}
-      dismissLabel="Luk"
+      dismissLabel={appCopy.inbox.more.close}
       onDismiss={onDismiss}
     >
       <Button
@@ -115,7 +116,7 @@ export function ConversationConfirmSheet({
         testID="conversation-confirm-submit"
         onPress={onConfirm}
       />
-      <Button variant="text" label="Annuller" onPress={onDismiss} />
+      <Button variant="text" label={appCopy.inbox.more.cancel} onPress={onDismiss} />
     </Sheet>
   );
 }

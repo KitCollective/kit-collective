@@ -1,6 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import type { ReactNode } from "react";
 import { Pressable, StyleSheet, Text, TextInput, type TextInputProps, View } from "react-native";
+import { copy } from "@/locales";
 import { useTypography } from "@/theme/brand-fonts";
 import type { ThemeColors } from "@/theme/tokens";
 import { radius, space } from "@/theme/tokens";
@@ -81,7 +82,7 @@ export function SearchField({ variant, value, onClear, style, ...props }: Search
       {value && onClear ? (
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Ryd søgning"
+          accessibilityLabel={copy.catalog.picker.clearSearch}
           onPress={onClear}
           style={styles.clearButton}
         >
@@ -116,7 +117,7 @@ export function SelectField({ value, placeholder, onPress, disabled }: SelectFie
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={isEmpty ? `${placeholder} ikke valgt` : displayValue}
+      accessibilityLabel={isEmpty ? copy.catalog.picker.notSelected(placeholder) : displayValue}
       accessibilityState={{ disabled: disabled ?? false }}
       disabled={disabled}
       onPress={onPress}

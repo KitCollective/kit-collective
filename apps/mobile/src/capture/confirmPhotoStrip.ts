@@ -1,8 +1,5 @@
 import { PHOTO_ROLES, type PhotoRole } from "@kit/domain";
-import { JERSEY_PHOTO_CAP_HELPER_DA } from "./captureSession";
-
-/** Caption of the one narrow add tile (design lock: Confirm and Save, Revision 2026-10-09). */
-export const CONFIRM_ADD_PHOTO_LABEL = "Foto";
+import { copy } from "@/locales";
 
 export type ConfirmPhotoStrip = {
   /** Filled roles only, in role order. No empty role slots, no Upload tile. */
@@ -19,7 +16,7 @@ export function confirmPhotoStrip(
   return {
     roles: PHOTO_ROLES.filter((role) => Boolean(photoUris[role])),
     showAddTile: !atCap,
-    capHelper: atCap ? JERSEY_PHOTO_CAP_HELPER_DA : null,
+    capHelper: atCap ? copy.capture.photos.capHelper : null,
   };
 }
 

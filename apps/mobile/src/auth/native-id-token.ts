@@ -1,9 +1,10 @@
 import type { IdentityLinkedProvider } from "@kit/api-contract";
+import { copy } from "@/locales";
 
 function requiredPublicEnv(name: string): string {
   const value = process.env[name]?.trim();
   if (!value) {
-    throw new Error("Social login er ikke konfigureret");
+    throw new Error(copy.auth.social.notConfigured);
   }
   return value;
 }
@@ -17,7 +18,7 @@ async function requestGoogleNativeIdToken(): Promise<string> {
   await GoogleSignin.hasPlayServices();
   const result = await GoogleSignin.signIn();
   if (result.type !== "success" || !result.data.idToken) {
-    throw new Error("Kunne ikke logge ind");
+    throw new Error(copy.auth.social.failed);
   }
   return result.data.idToken;
 }
@@ -30,12 +31,12 @@ async function requestFacebookNativeIdToken(): Promise<string> {
   LoginManager.setLoginBehavior("native_only");
   const login = await LoginManager.logInWithPermissions(["public_profile", "email"], "limited");
   if (login.isCancelled) {
-    throw new Error("Kunne ikke logge ind");
+    throw new Error(copy.auth.social.failed);
   }
   const limited = await AuthenticationToken.getAuthenticationTokenIOS();
   const token = limited?.authenticationToken;
   if (!token) {
-    throw new Error("Kunne ikke logge ind");
+    throw new Error(copy.auth.social.failed);
   }
   return token;
 }

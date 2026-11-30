@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   COOKIE_ACTIONS,
@@ -7,6 +9,7 @@ import {
   shouldAskCookies,
 } from "@/first-session/cookie-step";
 import { collectionHref, createFirstSession, reduceFirstSession } from "@/first-session/session";
+import { copy } from "@/locales";
 
 function memoryStore(): CookieStore {
   const values = new Map<string, string>();
@@ -23,8 +26,12 @@ describe("cookie step choices", () => {
     const accept = COOKIE_ACTIONS.find((action) => action.choice === "accept");
     const refuse = COOKIE_ACTIONS.find((action) => action.choice === "essential");
 
-    expect(accept?.label).toBe("Acceptér alle");
-    expect(refuse?.label).toBe("Kun nødvendige");
+    expect(copy.firstSession.cookies.actions).toEqual({
+      accept: "Acceptér alle",
+      essential: "Kun nødvendige",
+    });
+    const sheet = readFileSync(join(__dirname, "../src/first-session/cookie-sheet.tsx"), "utf8");
+    expect(sheet).toContain("label={copy.firstSession.cookies.actions[action.choice]}");
     expect(accept?.variant).toBe(refuse?.variant);
   });
 

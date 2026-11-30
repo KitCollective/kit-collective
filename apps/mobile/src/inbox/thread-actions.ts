@@ -1,4 +1,5 @@
 import type { CollectionConversationDetail } from "@kit/api-contract";
+import { copy } from "@/locales";
 
 /**
  * What happens to the thread when the Collector acts in it, kept apart from the screen so it
@@ -8,9 +9,6 @@ import type { CollectionConversationDetail } from "@kit/api-contract";
 type BidStatus = NonNullable<CollectionConversationDetail["messages"][number]["bidStatus"]>;
 
 export type BidDecision = "accept" | "decline";
-
-export const MESSAGE_SEND_FAILURE = "Beskeden kunne ikke sendes.";
-export const BID_ANSWER_FAILURE = "Buddet kunne ikke opdateres.";
 
 export function withBidStatus(
   detail: CollectionConversationDetail,
@@ -51,6 +49,6 @@ export async function sendMessage(send: () => Promise<unknown>): Promise<SendRes
     await send();
     return { sent: true, error: null };
   } catch {
-    return { sent: false, error: MESSAGE_SEND_FAILURE };
+    return { sent: false, error: copy.inbox.conversation.sendFailure };
   }
 }

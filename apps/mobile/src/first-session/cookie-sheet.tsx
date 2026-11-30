@@ -3,21 +3,8 @@ import { useEffect, useRef, useState } from "react";
 import { fetchCookieConsent, updateCookieConsent } from "@/api/identity";
 import { useAuth } from "@/auth/AuthProvider";
 import { loadAnalysisIfConsented } from "@/consent/analysis-loader";
-import {
-  COOKIE_ACTIONS,
-  COOKIE_ANALYSIS_HELPER,
-  COOKIE_ANALYSIS_LABEL,
-  COOKIE_CONFIRM_LABEL,
-  COOKIE_DISMISS_LABEL,
-  COOKIE_MARKETING_HELPER,
-  COOKIE_MARKETING_LABEL,
-  COOKIE_NECESSARY_LABEL,
-  COOKIE_NECESSARY_STATUS,
-  COOKIE_SAVE_FAILED,
-  COOKIE_TITLE,
-  type CookieChoice,
-  consentFor,
-} from "@/first-session/cookie-step";
+import { COOKIE_ACTIONS, type CookieChoice, consentFor } from "@/first-session/cookie-step";
+import { copy } from "@/locales";
 import { Banner, Button, ListRow, Sheet, Stack } from "@/ui";
 
 type CookieSheetProps = {
@@ -82,23 +69,23 @@ export function CookieSheet({ visible, onAnswered, onDismiss }: CookieSheetProps
   return (
     <Sheet
       visible={visible}
-      title={COOKIE_TITLE}
+      title={copy.firstSession.cookies.title}
       onDismiss={onDismiss}
-      dismissLabel={COOKIE_DISMISS_LABEL}
+      dismissLabel={copy.firstSession.cookies.dismiss}
       testID="cookie-sheet"
     >
       <Stack>
         <ListRow
           flush
           variant="status"
-          title={COOKIE_NECESSARY_LABEL}
-          status={COOKIE_NECESSARY_STATUS}
+          title={copy.firstSession.cookies.necessary}
+          status={copy.firstSession.cookies.necessaryStatus}
         />
         <ListRow
           flush
           variant="switch"
-          title={COOKIE_ANALYSIS_LABEL}
-          helper={COOKIE_ANALYSIS_HELPER}
+          title={copy.firstSession.cookies.analysis}
+          helper={copy.firstSession.cookies.analysisHelper}
           testID="cookie-analysis"
           on={switches.analysis}
           onChange={(analysis) => change({ analysis })}
@@ -106,19 +93,25 @@ export function CookieSheet({ visible, onAnswered, onDismiss }: CookieSheetProps
         <ListRow
           flush
           variant="switch"
-          title={COOKIE_MARKETING_LABEL}
-          helper={COOKIE_MARKETING_HELPER}
+          title={copy.firstSession.cookies.marketing}
+          helper={copy.firstSession.cookies.marketingHelper}
           testID="cookie-marketing"
           on={switches.marketing}
           onChange={(marketing) => change({ marketing })}
         />
       </Stack>
-      {failed ? <Banner variant="error" title={COOKIE_SAVE_FAILED} testID="cookie-failed" /> : null}
+      {failed ? (
+        <Banner
+          variant="error"
+          title={copy.firstSession.cookies.saveFailed}
+          testID="cookie-failed"
+        />
+      ) : null}
       <Stack gap="sm">
         {COOKIE_ACTIONS.map((action) => (
           <Button
             key={action.choice}
-            label={action.label}
+            label={copy.firstSession.cookies.actions[action.choice]}
             testID={`cookie-${action.choice}`}
             variant={action.variant}
             loading={saving === action.choice}
@@ -129,7 +122,7 @@ export function CookieSheet({ visible, onAnswered, onDismiss }: CookieSheetProps
           />
         ))}
         <Button
-          label={COOKIE_CONFIRM_LABEL}
+          label={copy.firstSession.cookies.confirm}
           testID="cookie-confirm"
           variant="text"
           loading={saving === "confirm"}

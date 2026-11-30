@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { copy } from "../src/locales";
 
 // Wiring that has no seam below the screen: which background a route paints and which controls it
 // mounts. The behaviour (Plus status, caption, rows) is tested in profile-view-model.test.ts.
@@ -35,16 +36,20 @@ describe("Profil home (KIT-520)", () => {
   const home = readFileSync(join(profileDir, "index.tsx"), "utf8");
 
   it("opens Indstillinger from the header action, not from a row", () => {
-    expect(home).toContain("label: PROFILE_COPY.settings");
-    expect(home).not.toContain("title={PROFILE_COPY.settings}");
+    expect(home).toContain("label: copy.profile.settings");
+    expect(home).not.toContain("title={copy.profile.settings}");
     expect(home).not.toContain("Cookie-indstillinger");
+    expect(home).not.toContain("copy.settings.cookie");
+    expect(copy.profile.settings).toBe("Indstillinger");
     expect(home).not.toContain("cookie-indstillinger");
   });
 
   it("holds Rediger profil and Se som andre as secondary Buttons", () => {
     expect(home.match(/variant="secondary"/g)).toHaveLength(2);
-    expect(home).toContain("label={PROFILE_COPY.editProfile}");
-    expect(home).toContain("label={PROFILE_COPY.seeAsOthers}");
+    expect(copy.profile.editProfile).toBe("Rediger profil");
+    expect(copy.profile.seeAsOthers).toBe("Se som andre");
+    expect(home).toContain("label={copy.profile.editProfile}");
+    expect(home).toContain("label={copy.profile.seeAsOthers}");
   });
 });
 
@@ -52,7 +57,8 @@ describe("Indstillinger keeps Cookies reachable (KIT-520)", () => {
   // Home lost its Cookie row, so this is the one way to withdraw consent in the app.
   it("opens Cookie-indstillinger from a Cookies row", () => {
     const settings = readFileSync(join(profileDir, "indstillinger.tsx"), "utf8");
-    expect(settings).toContain("title={SETTINGS_COPY.cookies}");
+    expect(settings).toContain("title={copy.settings.cookies}");
+    expect(copy.settings.cookies).toBe("Cookies");
     expect(settings).toContain('router.push("/(tabs)/profile/cookie-indstillinger")');
   });
 });
@@ -63,8 +69,9 @@ describe("Se som andre on the Peer Profil screen (KIT-520 AC 5)", () => {
   it("hides More and its Sheet on one's own view", () => {
     expect(peer).toContain("isOwnView");
     expect(peer).toMatch(
-      /!profile \|\| isOwnView\s*\? undefined\s*: \{\s*icon: "ellipsis-horizontal",\s*label: "Flere handlinger"/,
+      /!profile \|\| isOwnView\s*\? undefined\s*: \{\s*icon: "ellipsis-horizontal",\s*label: copy\.search\.peer\.moreActions/,
     );
+    expect(copy.search.peer.moreActions).toBe("Flere handlinger");
     expect(peer).toMatch(/profile && !isOwnView \? \(\s*<ModerationSheet/);
   });
 });

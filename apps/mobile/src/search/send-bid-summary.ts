@@ -1,6 +1,6 @@
 import type { CollectionPeerJersey } from "@kit/api-contract";
 import { JERSEY_SIZE_LABELS_DA, KIT_TYPE_LABELS_DA } from "@kit/domain";
-import { conditionInList } from "@/jersey-detail/condition-copy";
+import { copy } from "@/locales";
 
 export type SendBidSummary = {
   title: string;
@@ -34,10 +34,10 @@ export function buildSendBidSummary(
     season: jersey.seasonLabel,
     facts: [
       player ?? KIT_TYPE_LABELS_DA[jersey.type],
-      `str. ${JERSEY_SIZE_LABELS_DA[jersey.size]}`,
-      conditionInList(jersey.condition),
+      copy.search.bid.size(JERSEY_SIZE_LABELS_DA[jersey.size]),
+      copy.jerseyDetail.condition.inList(jersey.condition),
     ].join(", "),
-    byline: `Fra ${jersey.ownerHandle}`,
+    byline: copy.search.bid.from(jersey.ownerHandle),
   };
 }
 
@@ -51,5 +51,5 @@ export function sendBidNotice({
 }): { text: string; failed: boolean } {
   return error
     ? { text: error, failed: true }
-    : { text: `${ownerHandle} får dit bud i Indbakke. Det er ikke et køb.`, failed: false };
+    : { text: copy.search.bid.delivery(ownerHandle), failed: false };
 }

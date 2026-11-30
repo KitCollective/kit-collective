@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { buildTheme } from "@/kit-theme/theme";
 import { ownBidRowStyle } from "@/search/foreign-jersey-style";
+import { copy } from "../src/locales";
 
 const root = join(__dirname, "..");
 
@@ -25,6 +26,7 @@ describe("foreign jersey detail screen chrome (KIT-290)", () => {
   it("drops the closed-bidding helper: a jersey that is not open for bid has no dock", () => {
     expect(screen()).not.toContain("BIDDING_CLOSED_HELPER");
     expect(screen()).not.toContain("Ejer har lukket for bud");
+    expect(JSON.stringify(copy.search)).not.toContain("Ejer har lukket for bud");
   });
 
   it("docks Send bud outside the scroll body, behind the dock state", () => {
@@ -106,6 +108,7 @@ describe("own bid row and sent-bid Toast chrome (KIT-291)", () => {
     expect(source).toContain("<ToastBody message=");
     expect(source).not.toContain('variant="error"');
     expect(source).not.toContain("Prøv igen");
+    expect(source).not.toMatch(/retry/);
   });
 });
 
@@ -114,8 +117,10 @@ describe("foreign jersey photos favorite (KIT-290)", () => {
     const source = read("src/search/foreign-jersey-photos.tsx");
     const favorite = source.indexOf('testID="jersey-detail-favorite"');
 
-    expect(source).toContain("Fjern favorit");
-    expect(source).toContain("Gem favorit");
+    expect(source).toContain("copy.search.jersey.removeFavorite");
+    expect(source).toContain("copy.search.jersey.saveFavorite");
+    expect(copy.search.jersey.removeFavorite).toBe("Fjern favorit");
+    expect(copy.search.jersey.saveFavorite).toBe("Gem favorit");
     expect(favorite).toBeGreaterThan(source.indexOf('testID="jersey-detail-back"'));
     expect(favorite).toBeLessThan(source.indexOf('testID="jersey-detail-more"'));
   });

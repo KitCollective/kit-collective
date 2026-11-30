@@ -24,6 +24,7 @@ import {
   identitySessionSchema,
 } from "@kit/api-contract";
 import { identityAuthErrorFromResponse } from "@/auth/identity-auth-error";
+import { copy } from "@/locales";
 import { getApiBaseUrl } from "./config";
 
 async function requestJson(path: string, init: RequestInit = {}): Promise<Response> {
@@ -47,7 +48,7 @@ export async function requestSignInCode(email: string): Promise<void> {
 
   if (!response.ok) {
     throw identityAuthErrorFromResponse(response, {
-      fallbackMessage: "Kunne ikke sende koden",
+      fallbackMessage: copy.api.identity.sendCode,
     });
   }
 
@@ -63,7 +64,7 @@ export async function verifySignInCode(email: string, code: string): Promise<Ide
 
   if (!response.ok) {
     throw identityAuthErrorFromResponse(response, {
-      fallbackMessage: "Kunne ikke bekræfte koden",
+      fallbackMessage: copy.api.identity.verifyCode,
     });
   }
 
@@ -85,7 +86,7 @@ export async function loginSocial(
 
   if (!response.ok) {
     throw identityAuthErrorFromResponse(response, {
-      fallbackMessage: "Kunne ikke logge ind",
+      fallbackMessage: copy.api.identity.login,
     });
   }
 
@@ -101,7 +102,7 @@ export async function fetchCurrentUser(accessToken: string): Promise<IdentityMe>
 
   if (!response.ok) {
     throw identityAuthErrorFromResponse(response, {
-      fallbackMessage: "Session udløbet",
+      fallbackMessage: copy.api.identity.sessionExpired,
     });
   }
 
@@ -122,7 +123,7 @@ export async function fetchHandleAvailability(
   );
 
   if (!response.ok) {
-    throw new Error("Kunne ikke tjekke brugernavn");
+    throw new Error(copy.api.identity.checkHandle);
   }
 
   return handleAvailabilityResponseSchema.parse(await response.json());
@@ -141,11 +142,11 @@ export async function updateProfile(
   });
 
   if (response.status === 409) {
-    throw new Error("Brugernavnet er optaget");
+    throw new Error(copy.api.identity.handleTaken);
   }
 
   if (!response.ok) {
-    throw new Error("Kunne ikke gemme profil");
+    throw new Error(copy.api.identity.saveProfile);
   }
 
   return identityMeSchema.parse(await response.json());
@@ -164,7 +165,7 @@ export async function uploadAvatar(
   });
 
   if (!response.ok) {
-    throw new Error("Kunne ikke uploade profilbillede");
+    throw new Error(copy.api.identity.uploadAvatar);
   }
 
   return identityMeSchema.parse(await response.json());
@@ -195,7 +196,7 @@ export async function updateAccount(
   });
 
   if (!response.ok) {
-    throw new Error("Kunne ikke gemme kontooplysninger");
+    throw new Error(copy.api.identity.saveAccount);
   }
 
   return identityMeSchema.parse(await response.json());
@@ -210,7 +211,7 @@ export async function deleteAccount(accessToken: string): Promise<void> {
   });
 
   if (!response.ok) {
-    throw new Error("Kunne ikke slette konto");
+    throw new Error(copy.api.identity.deleteAccount);
   }
 }
 
@@ -231,7 +232,7 @@ export async function fetchAuthEvents(accessToken: string): Promise<AuthEvents> 
   });
 
   if (!response.ok) {
-    throw new Error("Kunne ikke hente login-historik");
+    throw new Error(copy.api.identity.authEvents);
   }
 
   return authEventsSchema.parse(await response.json());
@@ -246,7 +247,7 @@ export async function revokeAllSessions(accessToken: string): Promise<void> {
   });
 
   if (!response.ok) {
-    throw new Error("Kunne ikke logge ud overalt");
+    throw new Error(copy.api.identity.revokeAll);
   }
 }
 
@@ -256,7 +257,7 @@ export async function fetchPrefs(accessToken: string): Promise<IdentityPrefs> {
   });
 
   if (!response.ok) {
-    throw new Error("Kunne ikke hente indstillinger");
+    throw new Error(copy.api.identity.prefs);
   }
 
   return identityPrefsSchema.parse(await response.json());
@@ -273,7 +274,7 @@ export async function updatePrefs(
   });
 
   if (!response.ok) {
-    throw new Error("Kunne ikke gemme indstillinger");
+    throw new Error(copy.api.identity.savePrefs);
   }
 
   return identityPrefsSchema.parse(await response.json());
@@ -285,7 +286,7 @@ export async function fetchCookieConsent(accessToken: string): Promise<CookieCon
   });
 
   if (!response.ok) {
-    throw new Error("Kunne ikke hente cookie-valg");
+    throw new Error(copy.api.identity.cookieConsent);
   }
 
   return cookieConsentSchema.parse(await response.json());
@@ -302,7 +303,7 @@ export async function updateCookieConsent(
   });
 
   if (!response.ok) {
-    throw new Error("Kunne ikke gemme cookie-valg");
+    throw new Error(copy.api.identity.saveCookieConsent);
   }
 
   return cookieConsentSchema.parse(await response.json());
@@ -314,7 +315,7 @@ export async function fetchAccountExport(accessToken: string): Promise<IdentityE
   });
 
   if (!response.ok) {
-    throw new Error("Kunne ikke hente kontodata");
+    throw new Error(copy.api.identity.accountExport);
   }
 
   return identityExportSchema.parse(await response.json());

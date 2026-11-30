@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { buildTheme } from "@/kit-theme/theme";
 import { searchDockStyle } from "@/search/search-dock-style";
+import { copy } from "../src/locales";
 
 const root = join(__dirname, "..");
 
@@ -37,6 +38,7 @@ describe("foreign jersey dock: Skriv til <handle> (KIT-298 AC 1, 2)", () => {
     expect(block).toContain("label={writeToPeerLabel(peerJersey.ownerHandle)}");
     expect(block).toContain('variant="secondary"');
     expect(block).not.toContain("Send bud");
+    expect(block).not.toContain("copy.search.bid.send");
     expect(block).not.toContain("<MessageDockRow");
   });
 
@@ -73,11 +75,12 @@ describe("Peer Profil: Skriv besked (KIT-298 AC 3)", () => {
   it("holds one primary Button under the identity block, not on the collector's own profile", () => {
     const source = peerScreen();
     const identity = source.indexOf("<PageIdentity");
-    const button = source.indexOf('label="Skriv besked"');
+    const button = source.indexOf("label={copy.search.peer.writeMessage}");
 
     expect(button).toBeGreaterThan(identity);
-    expect(source.match(/label="Skriv besked"/g)).toHaveLength(1);
-    expect(source).toMatch(/label="Skriv besked"[\s\S]*?variant="primary"/);
+    expect(source.match(/label=\{copy\.search\.peer\.writeMessage\}/g)).toHaveLength(1);
+    expect(source).toMatch(/label=\{copy\.search\.peer\.writeMessage\}[\s\S]*?variant="primary"/);
+    expect(copy.search.peer.writeMessage).toBe("Skriv besked");
     expect(source).toContain("user?.id === profile.id");
   });
 
@@ -146,8 +149,9 @@ describe("jersey reference in the composer (KIT-298 AC 6, 7)", () => {
     expect(composer.indexOf("<JerseyReferenceRow")).toBeGreaterThan(-1);
     expect(composer.indexOf("<JerseyReferenceRow")).toBeLessThan(composer.indexOf("{replyTo ?"));
     expect(composer.indexOf("<JerseyReferenceRow")).toBeLessThan(
-      composer.indexOf('accessibilityLabel="Besked"'),
+      composer.indexOf("accessibilityLabel={copy.inbox.composer.label}"),
     );
+    expect(read("src/locales/da/inbox.ts")).toContain('label: "Besked"');
     expect(row).toContain("style.referenceThumb");
     expect(row).toContain('variant="caption"');
     expect(row).toContain("<IconButton");

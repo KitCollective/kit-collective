@@ -15,7 +15,8 @@ describe("Samling on the Trøjerummet system", () => {
   it("puts the count and the capture action in the new header", () => {
     const header = read("src/components/collection-header.tsx");
     expect(header).toContain("<ScreenHeader");
-    expect(header).toContain('title="Samling"');
+    expect(header).toContain("title={copy.collection.header.title}");
+    expect(read("src/locales/da/collection.ts")).toContain('title: "Samling"');
     expect(header).toContain("count={count}");
     expect(header).toContain('testID: "collection-add"');
     expect(screen()).toContain("count={totalJerseyCount}");

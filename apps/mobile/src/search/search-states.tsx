@@ -1,8 +1,8 @@
 import { View } from "react-native";
 import { useKitTheme } from "@/kit-theme";
+import { copy } from "@/locales";
 import { Banner, Skeleton, Text } from "@/ui";
 import { jerseyGridStyle } from "./jersey-grid-style";
-import { SEARCH_COPY } from "./search-copy";
 import { searchSectionStyle } from "./search-section-style";
 import type { SearchFailure } from "./search-view-model";
 
@@ -16,7 +16,7 @@ export function SearchLoading() {
     <View
       testID="search-loading"
       accessible
-      accessibilityLabel={SEARCH_COPY.loading}
+      accessibilityLabel={copy.search.loading}
       style={style.body}
     >
       <View style={style.loadingLine}>
@@ -41,7 +41,7 @@ export function SearchLoading() {
 export function SearchFailureBanner({
   failure,
   onRetry,
-  title = SEARCH_COPY.errorTitle,
+  title = copy.search.errorTitle,
 }: {
   failure: SearchFailure;
   onRetry: () => void;
@@ -53,9 +53,9 @@ export function SearchFailureBanner({
     <Banner
       testID={`search-${failure}`}
       variant={failure}
-      title={offline ? SEARCH_COPY.offlineTitle : title}
-      message={offline ? SEARCH_COPY.offlineBody : undefined}
-      action={{ label: SEARCH_COPY.retry, onPress: onRetry, testID: "search-retry" }}
+      title={offline ? copy.search.offlineTitle : title}
+      message={offline ? copy.search.offlineBody : undefined}
+      action={{ label: copy.search.retry, onPress: onRetry, testID: "search-retry" }}
     />
   );
 }

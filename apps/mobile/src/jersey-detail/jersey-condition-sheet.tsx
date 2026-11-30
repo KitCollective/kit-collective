@@ -1,10 +1,8 @@
 import type { JerseyCondition } from "@kit/domain";
 import { useEffect, useState } from "react";
+import { copy } from "@/locales";
 import { Sheet } from "@/ui";
-import { CONDITION_HIGH_END, CONDITION_LOW_END, CONDITION_TITLE } from "./condition-copy";
 import { JerseyConditionScale } from "./jersey-condition-scale";
-
-const DISMISS_LABEL = "Luk stand";
 
 type JerseyConditionSheetProps = {
   visible: boolean;
@@ -44,8 +42,8 @@ export function JerseyConditionSheet({
   return (
     <Sheet
       visible={visible}
-      title={CONDITION_TITLE}
-      dismissLabel={DISMISS_LABEL}
+      title={copy.jerseyDetail.condition.title}
+      dismissLabel={copy.jerseyDetail.condition.dismissSheet}
       onDismiss={() => finish(chosen)}
       onModalHide={onModalHide}
       testID="jersey-detail-sheet-condition"
@@ -55,8 +53,8 @@ export function JerseyConditionSheet({
         value={chosen}
         onChange={setChosen}
         onRelease={finish}
-        lowEnd={CONDITION_LOW_END}
-        highEnd={CONDITION_HIGH_END}
+        lowEnd={copy.jerseyDetail.condition.lowEnd}
+        highEnd={copy.jerseyDetail.condition.highEnd}
       />
     </Sheet>
   );

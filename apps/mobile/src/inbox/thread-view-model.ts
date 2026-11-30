@@ -5,6 +5,7 @@ import type {
   CollectionSendMessageRequest,
 } from "@kit/api-contract";
 import { JERSEY_SIZE_LABELS_DA, KIT_TYPE_LABELS_DA } from "@kit/domain";
+import { copy } from "@/locales";
 
 /**
  * Pure thread view-model (docs/design-system.md → Conversation and Bid card, Revision
@@ -18,12 +19,6 @@ import { JERSEY_SIZE_LABELS_DA, KIT_TYPE_LABELS_DA } from "@kit/domain";
 
 type Message = CollectionConversationMessage;
 type MessageJersey = NonNullable<Message["jersey"]>;
-
-const JERSEY_UNAVAILABLE_LABEL = "Trøjen er ikke længere tilgængelig";
-const JERSEY_GONE_LINE = "Trøjen er gået til en anden samler.";
-const PENDING_LABEL = "Afventer svar";
-const REFERENCE_CAPTION = "Om trøjen";
-const REFERENCE_DISMISS_NAME = "Fjern trøjen";
 
 export type BidCardStatus =
   | { kind: "pending-sender"; label: string }
@@ -84,10 +79,10 @@ export function dayLabel(iso: string, now: Date = new Date()): string {
   const yesterday = new Date(now);
   yesterday.setDate(now.getDate() - 1);
   if (day.toDateString() === now.toDateString()) {
-    return "I dag";
+    return copy.inbox.thread.today;
   }
   if (day.toDateString() === yesterday.toDateString()) {
-    return "I går";
+    return copy.inbox.thread.yesterday;
   }
   return day.toLocaleDateString("da-DK", { day: "numeric", month: "long", year: "numeric" });
 }
@@ -98,7 +93,7 @@ function jerseyTitle(jersey: MessageJersey): string {
 
 function bubbleReference(jersey: MessageJersey): BubbleReference {
   return {
-    caption: REFERENCE_CAPTION,
+    caption: copy.inbox.thread.referenceCaption,
     label: jerseyTitle(jersey),
     thumbPath: jersey.userJerseyId ? jersey.thumbUrl : null,
   };
@@ -117,18 +112,20 @@ function bidCardJersey(jersey: MessageJersey, role: Message["role"]): BidCardJer
     meta: `${KIT_TYPE_LABELS_DA[jersey.type]} · ${JERSEY_SIZE_LABELS_DA[jersey.size]}`,
     thumbPath: id ? jersey.thumbUrl : null,
     href,
-    unavailableLabel: id ? null : JERSEY_UNAVAILABLE_LABEL,
+    unavailableLabel: id ? null : copy.inbox.thread.jerseyUnavailable,
   };
 }
 
 function bidStatus(message: Message): BidCardStatus | null {
   switch (message.bidStatus) {
     case "accepted":
-      return { kind: "accepted", label: "Accepteret" };
+      return { kind: "accepted", label: copy.inbox.bidCard.accepted };
     case "declined":
-      return { kind: "declined", label: "Afvist" };
+      return { kind: "declined", label: copy.inbox.bidCard.declined };
     default:
-      return message.role === "outgoing" ? { kind: "pending-sender", label: PENDING_LABEL } : null;
+      return message.role === "outgoing"
+        ? { kind: "pending-sender", label: copy.inbox.bidCard.pending }
+        : null;
   }
 }
 
@@ -138,7 +135,8 @@ export function bidCardState(message: Message, peerHandle: string): BidCardState
   const jersey = message.jersey ? bidCardJersey(message.jersey, message.role) : null;
   const status = bidStatus(message);
   const amount = String(message.bidAmountDkk ?? "");
-  const whoLine = incoming ? `${peerHandle} byder på din trøje` : "Du bød";
+  const words = copy.inbox.bidCard;
+  const whoLine = incoming ? words.bidsOnYours(peerHandle) : words.youBid;
 
   // The contract sets openForBid false once the jersey is gone or private.
   const openJerseyId = message.jersey?.openForBid ? message.jersey.userJerseyId : null;
@@ -147,11 +145,11 @@ export function bidCardState(message: Message, peerHandle: string): BidCardState
       ? `/(tabs)/search/send-bid/${openJerseyId}`
       : null;
 
-  const statusLabel = status?.label ?? PENDING_LABEL;
-  const jerseyName = jersey ? ` på ${jersey.title}` : "";
-  const amountPart = `${amount} kr`;
+  const statusLabel = status?.label ?? words.pending;
+  const jerseyName = jersey?.title ?? null;
+  const amountPart = copy.inbox.amount(amount);
   const cardParts = [
-    incoming ? whoLine : `${whoLine} til ${peerHandle}`,
+    incoming ? whoLine : words.youBidTo(whoLine, peerHandle),
     ...(jersey ? [jersey.title, jersey.meta] : []),
     ...(jersey?.unavailableLabel ? [jersey.unavailableLabel] : []),
     amountPart,
@@ -168,25 +166,25 @@ export function bidCardState(message: Message, peerHandle: string): BidCardState
     sendNewBidHref,
     accessibility: {
       card: cardParts.join(", "),
-      accept: `Accepter bud fra ${peerHandle}${jerseyName}, ${amountPart}, ${statusLabel}`,
-      decline: `Afvis bud fra ${peerHandle}${jerseyName}, ${amountPart}, ${statusLabel}`,
-      sendNewBid: `Send nyt bud til ${peerHandle}${jerseyName}, ${amountPart}, ${statusLabel}`,
-      jerseyRow: jersey?.href ? `Åbn trøjen ${jersey.title}, ${jersey.meta}` : null,
+      accept: words.acceptName(peerHandle, jerseyName, amountPart, statusLabel),
+      decline: words.declineName(peerHandle, jerseyName, amountPart, statusLabel),
+      sendNewBid: words.sendNewBidName(peerHandle, jerseyName, amountPart, statusLabel),
+      jerseyRow: jersey?.href ? words.openJersey(jersey.title, jersey.meta) : null,
     },
   };
 }
 
 /** The centred line for a system message, worded for the viewer's side; null when that side gets none. */
 function systemLineText(message: Message, peerHandle: string): string | null {
-  const amount = message.bidAmountDkk ? ` på ${message.bidAmountDkk} kr` : "";
+  const amount = message.bidAmountDkk ?? null;
   switch (message.systemReason) {
     case "bid_accepted":
       // The sender of a system line is the jersey's owner.
       return message.role === "outgoing"
-        ? `Du accepterede buddet${amount}. Aftal betaling og levering med ${peerHandle} her i tråden.`
-        : `${peerHandle} accepterede dit bud${amount}. Aftal betaling og levering med ${peerHandle} her i tråden.`;
+        ? copy.inbox.thread.acceptedByYou(amount, peerHandle)
+        : copy.inbox.thread.acceptedByPeer(peerHandle, amount);
     case "jersey_gone":
-      return message.role === "incoming" ? JERSEY_GONE_LINE : null;
+      return message.role === "incoming" ? copy.inbox.thread.jerseyGone : null;
     default:
       return null;
   }
@@ -258,16 +256,10 @@ export type ConversationMore = {
   reportedToast: string;
 };
 
-const MORE_CAPTION =
-  "Blokering skjuler samtalen for jer begge. Slet samtale fjerner den kun for dig — den anden kan stadig se tråden.";
-
-/** Banner text when Rapportér, Blokér, Slet samtale or loading the peer fails. */
-export const CONVERSATION_MORE_FAILURE = "Noget gik galt. Prøv igen.";
-
 /** City · n trøjer · Se profil; the city is dropped when the Collector shows none. */
 function peerProfileMeta(peer: CollectionConversationPeer): string {
-  const jerseys = peer.jerseyCount === 1 ? "1 trøje" : `${peer.jerseyCount} trøjer`;
-  return [peer.city, jerseys, "Se profil"].filter(Boolean).join(" · ");
+  const jerseys = copy.inbox.more.jerseyCount(peer.jerseyCount);
+  return [peer.city, jerseys, copy.inbox.more.seeProfile].filter(Boolean).join(" · ");
 }
 
 /**
@@ -276,6 +268,7 @@ function peerProfileMeta(peer: CollectionConversationPeer): string {
  */
 export function conversationMore(peer: CollectionConversationPeer): ConversationMore {
   const { handle } = peer;
+  const words = copy.inbox.more;
   return {
     profile: {
       handle,
@@ -283,29 +276,25 @@ export function conversationMore(peer: CollectionConversationPeer): Conversation
       href: `/(tabs)/search/peer/${handle}`,
     },
     rows: {
-      report: { title: "Rapportér" },
-      block: { title: `Blokér ${handle}` },
-      delete: { title: "Slet samtale" },
+      report: { title: words.report },
+      block: { title: words.block(handle) },
+      delete: { title: words.delete },
     },
-    caption: MORE_CAPTION,
+    caption: words.caption,
     confirm: {
       block: {
-        title: `Blokér ${handle}?`,
-        consequence: `Samtalen med ${handle} skjules for jer begge.`,
-        confirmLabel: "Blokér",
+        title: words.blockConfirm.title(handle),
+        consequence: words.blockConfirm.consequence(handle),
+        confirmLabel: words.blockConfirm.confirm,
       },
       delete: {
-        title: "Slet samtalen?",
-        consequence: `Samtalen fjernes kun for dig. ${handle} kan stadig se tråden.`,
-        confirmLabel: "Slet samtale",
+        title: words.deleteConfirm.title,
+        consequence: words.deleteConfirm.consequence(handle),
+        confirmLabel: words.deleteConfirm.confirm,
       },
     },
-    reportedToast: "Samtalen er rapporteret",
+    reportedToast: words.reported,
   };
-}
-
-function jerseyCountLabel(count: number): string {
-  return count === 1 ? "1 trøje" : `${count} trøjer`;
 }
 
 export type ThreadStart = {
@@ -326,7 +315,7 @@ export function threadStart(peer: CollectionConversationPeer): ThreadStart {
     handle: peer.handle,
     initial: headerInitial(peer.handle),
     avatarPath: peer.avatarUrl,
-    meta: [peer.city, jerseyCountLabel(peer.jerseyCount)].filter(Boolean).join(" · "),
+    meta: [peer.city, copy.inbox.more.jerseyCount(peer.jerseyCount)].filter(Boolean).join(" · "),
   };
 }
 
@@ -355,10 +344,10 @@ export function jerseyReference(jersey: {
   return {
     userJerseyId: jersey.id,
     thumbPath: jersey.photos[0]?.photoUrl ?? null,
-    caption: REFERENCE_CAPTION,
+    caption: copy.inbox.thread.referenceCaption,
     label,
-    dismissName: REFERENCE_DISMISS_NAME,
-    accessibilityLabel: `${REFERENCE_CAPTION}, ${label}`,
+    dismissName: copy.inbox.thread.referenceDismiss,
+    accessibilityLabel: `${copy.inbox.thread.referenceCaption}, ${label}`,
   };
 }
 
@@ -389,5 +378,5 @@ export function peerThreadHref(peerId: string, aboutJerseyId?: string): string {
 
 /** Name and label of the foreign jersey's dock control: Skriv til <handle>. */
 export function writeToPeerLabel(handle: string): string {
-  return `Skriv til ${handle}`;
+  return copy.inbox.thread.writeTo(handle);
 }

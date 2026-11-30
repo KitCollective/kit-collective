@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { buildSavedSheetModel, pickSavedFrontPhoto } from "../src/capture/confirmSheet";
+import { copy } from "../src/locales";
 
 const postSavePath = join(__dirname, "../src/components/post-save-sheet.tsx");
 const arsenal = { id: "club-arsenal", label: "Arsenal" };
@@ -64,6 +65,10 @@ describe("PostSaveSheet source", () => {
     expect(source).not.toContain("Samme klub");
     expect(source).not.toContain("Ny trøje");
     expect(source).not.toContain("Til samling");
+    const savedText = Object.values(copy.capture.saved).map(String).join("\n");
+    for (const gone of ["Samme klub", "Ny trøje", "Til samling"]) {
+      expect(savedText).not.toContain(gone);
+    }
     expect(source).toContain('variant="secondary"');
     expect(source).toContain('variant="text"');
   });

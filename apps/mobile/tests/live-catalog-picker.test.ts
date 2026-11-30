@@ -3,12 +3,12 @@ import { join } from "node:path";
 import { omitDevCatalogFixtureRows } from "@kit/api-contract";
 import { describe, expect, it } from "vitest";
 import {
-  CATALOG_SEARCH_ERROR_MESSAGE,
   pickerRowSquadNumber,
   resolveClubPickerRows,
   resolvePlayerPickerRows,
   resolveSeasonPickerRows,
 } from "../src/catalog/liveCatalogPicker";
+import { copy } from "../src/locales";
 
 const FIXTURE_FCK_ID = "11111111-1111-4111-8111-111111111111";
 const LIVE_CLUB_ID = "550e8400-e29b-41d4-a716-446655440000";
@@ -60,7 +60,7 @@ describe("live catalog picker isolation", () => {
       liveFailed: true,
     });
 
-    expect(resolved.errorMessage).toBe(CATALOG_SEARCH_ERROR_MESSAGE);
+    expect(resolved.errorMessage).toBe(copy.catalog.searchFailed);
     expect(resolved.items).toEqual([]);
   });
 
@@ -82,7 +82,7 @@ describe("live catalog picker isolation", () => {
       liveFailed: true,
     });
     expect(liveFail.items).toEqual([]);
-    expect(liveFail.errorMessage).toBe(CATALOG_SEARCH_ERROR_MESSAGE);
+    expect(liveFail.errorMessage).toBe(copy.catalog.searchFailed);
   });
 
   it("keeps live squad rows and strips fixture player IDs", () => {
@@ -138,11 +138,12 @@ describe("live catalog picker isolation", () => {
     expect(clubPicker).not.toContain("trimmed.length < 2");
     expect(clubPicker).not.toContain("dummyCatalog");
     expect(clubPicker).not.toContain("searchDummyClubs");
-    expect(clubPicker).toContain("CATALOG_SEARCH_ERROR_MESSAGE");
+    expect(clubPicker).toContain("copy.catalog.searchFailed");
+    expect(copy.catalog.searchFailed).toBe("Kunne ikke søge i kataloget.");
 
     expect(playerPicker).toContain("searchCatalogPlayers");
     expect(playerPicker).not.toContain("dummyCatalog");
-    expect(playerPicker).toContain("CATALOG_SEARCH_ERROR_MESSAGE");
+    expect(playerPicker).toContain("copy.catalog.searchFailed");
 
     expect(seasonPicker).toContain("resolveSeasonPickerRows");
     expect(seasonPicker).not.toContain("dummyCatalog");

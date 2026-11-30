@@ -23,10 +23,10 @@ import {
   type JerseyEdit,
   type JerseyFactKey,
   jerseyFactSheetCopy,
-  NO_BADGE_LABEL,
   seasonDecades,
   sortSeasonsNewestFirst,
 } from "@/jersey-detail/jersey-edit";
+import { copy } from "@/locales";
 import { useTypography } from "@/theme/brand-fonts";
 import { space } from "@/theme/tokens";
 import { useTheme } from "@/theme/use-theme";
@@ -69,7 +69,7 @@ export function JerseyFactSheet({
     lastKey.current = factKey;
   }
   const key = lastKey.current;
-  const copy = jerseyFactSheetCopy(key, jersey);
+  const sheet = jerseyFactSheetCopy(key, jersey);
 
   const [loadedPatches, setLoadedPatches] = useState<{
     seasonId: string;
@@ -97,7 +97,7 @@ export function JerseyFactSheet({
       .catch(() => {
         if (!cancelled) {
           setLoadedPatches(null);
-          setPatchesError("Kunne ikke hente badges.");
+          setPatchesError(copy.jerseyDetail.factSheet.badgesError);
         }
       })
       .finally(() => {
@@ -117,8 +117,8 @@ export function JerseyFactSheet({
   return (
     <Sheet
       visible={visible}
-      title={copy.title}
-      titleAccessibilityLabel={copy.accessibilityLabel}
+      title={sheet.title}
+      titleAccessibilityLabel={sheet.accessibilityLabel}
       onDismiss={onDismiss}
       onModalHide={onModalHide}
     >
@@ -147,7 +147,7 @@ export function JerseyFactSheet({
       ) : null}
       {key === "badge" && !patchesLoading && !patchesError && patches.length === 0 ? (
         <Text style={[typography.caption, { color: theme.contentMuted }]}>
-          Ingen badges for denne sæson.
+          {copy.jerseyDetail.factSheet.noBadges}
         </Text>
       ) : null}
     </Sheet>
@@ -179,7 +179,7 @@ function optionsFor(
       return [
         {
           key: "none",
-          label: NO_BADGE_LABEL,
+          label: copy.jerseyDetail.factSheet.noBadge,
           selected: currentId === null,
           edit: { kind: "badge", patch: null },
         },
@@ -258,7 +258,7 @@ export function JerseySeasonSheet({
       .catch(() => {
         if (!cancelled) {
           setLoaded(null);
-          setError("Kunne ikke hente sæsoner.");
+          setError(copy.jerseyDetail.seasonSheet.error);
         }
       })
       .finally(() => {
@@ -297,7 +297,9 @@ export function JerseySeasonSheet({
           <Pressable
             key={season.id}
             accessibilityRole="button"
-            accessibilityLabel={selected ? `${season.label}, nuværende sæson` : season.label}
+            accessibilityLabel={
+              selected ? copy.jerseyDetail.seasonSheet.current(season.label) : season.label
+            }
             accessibilityState={{ selected }}
             onLayout={(event: LayoutChangeEvent) => {
               rowTops.current.set(season.id, event.nativeEvent.layout.y);
@@ -337,7 +339,7 @@ export function JerseySeasonSheet({
           horizontal
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={styles.decades}
-          accessibilityLabel="Spring til årti"
+          accessibilityLabel={copy.jerseyDetail.seasonSheet.jumpToDecade}
         >
           {decades.map((decade) => (
             <Chip
@@ -353,7 +355,7 @@ export function JerseySeasonSheet({
       {error ? <Text style={[typography.caption, { color: theme.danger }]}>{error}</Text> : null}
       {!loading && !error && seasons.length === 0 ? (
         <Text style={[typography.caption, { color: theme.contentMuted }]}>
-          Ingen sæsoner for denne klub.
+          {copy.jerseyDetail.seasonSheet.empty}
         </Text>
       ) : null}
       {sheetScroll ? (

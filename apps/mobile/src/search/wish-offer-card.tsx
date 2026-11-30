@@ -1,5 +1,6 @@
 import { View } from "react-native";
 import { useKitTheme } from "@/kit-theme";
+import { copy } from "@/locales";
 import { Button, Text } from "@/ui";
 import { wishOfferCardStyle } from "./wish-offer-card-style";
 
@@ -11,13 +12,13 @@ export function WishOfferCard({ body, onWish }: { body: string; onWish: () => vo
     <View testID="kit-wish-offer" style={style.card}>
       <View style={style.copy}>
         <Text variant="heading" accessibilityRole="header">
-          Ingen åbne for bud
+          {copy.search.wishOffer.title}
         </Text>
         <Text variant="caption" color="contentSecondary">
           {body}
         </Text>
       </View>
-      <Button label="Ønsk denne" testID="kit-wish" onPress={onWish} />
+      <Button label={copy.search.wishOffer.action} testID="kit-wish" onPress={onWish} />
     </View>
   );
 }

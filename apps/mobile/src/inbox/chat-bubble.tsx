@@ -2,6 +2,7 @@ import type { CollectionConversationMessage } from "@kit/api-contract";
 import { Image, View } from "react-native";
 import { chatBubbleStyle } from "@/inbox/chat-bubble-style";
 import { useKitTheme } from "@/kit-theme";
+import { copy } from "@/locales";
 import { Text } from "@/ui";
 
 type ChatBubbleProps = {
@@ -18,19 +19,18 @@ export function ChatBubble({ message, imageHeaders }: ChatBubbleProps) {
   const outgoing = message.role === "outgoing";
   const style = chatBubbleStyle(useKitTheme(), { role: outgoing ? "outgoing" : "incoming" });
   const timeLabel = formatBubbleTime(message.createdAt);
-  const name = message.text ?? (message.imageUrl ? "Billede" : "Besked");
+  const words = copy.inbox.bubble;
+  const name = message.text ?? (message.imageUrl ? words.image : words.message);
+  const spoken = outgoing ? words.sent(name, timeLabel) : words.received(name, timeLabel);
 
   return (
-    <View
-      style={style.row}
-      accessibilityLabel={`${name}, ${timeLabel}, ${outgoing ? "sendt" : "modtaget"}`}
-    >
+    <View style={style.row} accessibilityLabel={spoken}>
       <View style={style.bubble}>
         {message.imageUrl ? (
           <Image
             source={{ uri: message.imageUrl, headers: imageHeaders }}
             style={style.image}
-            accessibilityLabel={message.text ?? "Billede"}
+            accessibilityLabel={message.text ?? words.image}
           />
         ) : null}
         {message.text ? (

@@ -1,11 +1,9 @@
 import { useState } from "react";
 import { Alert } from "react-native";
 import { blockPeer, reportPeer } from "@/api/moderation";
+import { copy } from "@/locales";
 import { Button, ListRow, Sheet } from "@/ui";
 import { type ModerationAction, moderationConfirm } from "./browse-view-model";
-
-const FAILURE = "Handlingen kunne ikke gennemføres.";
-const DONE = "Handlingen er gennemført.";
 
 /**
  * More on another Collector: Rapportér and Blokér, each asking first. One Sheet changes content,
@@ -48,10 +46,12 @@ export function ModerationSheet({
         ? reportPeer(accessToken, peerId, {})
         : blockPeer(accessToken, peerId));
       close();
-      Alert.alert(confirm.confirmLabel, DONE, [{ text: "OK", onPress: onDone }]);
+      Alert.alert(confirm.confirmLabel, copy.search.moderation.done, [
+        { text: copy.search.moderation.ok, onPress: onDone },
+      ]);
     } catch {
       close();
-      Alert.alert(confirm.confirmLabel, FAILURE);
+      Alert.alert(confirm.confirmLabel, copy.search.moderation.failure);
     } finally {
       setBusy(false);
     }
@@ -61,9 +61,9 @@ export function ModerationSheet({
     <Sheet
       visible={visible}
       variant={confirm ? "confirm" : "form"}
-      title={confirm?.title ?? "Mere"}
+      title={confirm?.title ?? copy.search.moderation.more}
       sentence={confirm?.consequence}
-      dismissLabel="Luk"
+      dismissLabel={copy.search.moderation.close}
       onDismiss={close}
       testID={`${testIDPrefix}-sheet`}
     >
@@ -76,19 +76,19 @@ export function ModerationSheet({
             testID={`${testIDPrefix}-confirm`}
             onPress={() => void act()}
           />
-          <Button variant="text" label="Annuller" onPress={close} />
+          <Button variant="text" label={copy.search.moderation.cancel} onPress={close} />
         </>
       ) : (
         <>
           <ListRow
             variant="link"
-            title="Rapportér"
+            title={copy.search.moderation.report}
             testID={`${testIDPrefix}-report`}
             onPress={() => setAsking("report")}
           />
           <ListRow
             variant="destructive"
-            title={`Blokér ${handle}`}
+            title={copy.search.moderation.block(handle)}
             testID={`${testIDPrefix}-block`}
             onPress={() => setAsking("block")}
           />

@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { CODE_EXPIRED_MESSAGE, CODE_WRONG_MESSAGE } from "@/first-session/code-copy";
 import { codeStepState } from "@/first-session/code-entry";
-import { DOOR_EMAIL_INVALID, emailError } from "@/first-session/door-copy";
+import { emailError } from "@/first-session/door-email";
 import { buildTheme } from "@/kit-theme/theme";
+import { copy } from "@/locales";
 import { codeFieldStyle } from "@/ui/code-field-style";
 
 const light = buildTheme({ scheme: "light", reduceMotion: false });
@@ -10,7 +10,7 @@ const light = buildTheme({ scheme: "light", reduceMotion: false });
 describe("code errors have a state", () => {
   it("a wrong code says so and offers resend at once", () => {
     expect(codeStepState("wrong", 0)).toEqual({
-      error: CODE_WRONG_MESSAGE,
+      error: copy.firstSession.code.wrong,
       editable: true,
       resend: { label: "Send igen", disabled: false, primary: false },
     });
@@ -18,7 +18,7 @@ describe("code errors have a state", () => {
 
   it("an expired code closes the boxes and makes a new code the primary action", () => {
     expect(codeStepState("expired", 0)).toEqual({
-      error: CODE_EXPIRED_MESSAGE,
+      error: copy.firstSession.code.expired,
       editable: false,
       resend: { label: "Send ny kode", disabled: false, primary: true },
     });
@@ -47,7 +47,7 @@ describe("code errors have a state", () => {
 
 describe("an invalid e-mail has a state", () => {
   it("names the problem and leaves a good address alone", () => {
-    expect(emailError("ikke-en-mail")).toBe(DOOR_EMAIL_INVALID);
+    expect(emailError("ikke-en-mail")).toBe(copy.firstSession.door.emailInvalid);
     expect(emailError("dig@eksempel.dk")).toBeNull();
   });
 });

@@ -5,6 +5,7 @@ import { JerseyReferenceRow } from "@/inbox/jersey-reference-row";
 import { messageComposerStyle } from "@/inbox/message-composer-style";
 import type { JerseyReference } from "@/inbox/thread-view-model";
 import { useKitTheme } from "@/kit-theme";
+import { copy } from "@/locales";
 import { useKitFontsEnabled } from "@/theme/brand-fonts";
 import { Icon, IconButton, Pressable, Text } from "@/ui";
 
@@ -66,15 +67,19 @@ export function MessageComposer({
               {replyTo}
             </Text>
           </View>
-          <IconButton icon="close" label="Luk svar" onPress={() => onDismissReply?.()} />
+          <IconButton
+            icon="close"
+            label={copy.inbox.composer.closeReply}
+            onPress={() => onDismissReply?.()}
+          />
         </View>
       ) : null}
       <View style={style.row}>
-        <IconButton icon="image-outline" label="Tilføj billede" onPress={onAttach} />
+        <IconButton icon="image-outline" label={copy.inbox.composer.addImage} onPress={onAttach} />
         <TextInput
           testID="composer-input"
-          accessibilityLabel="Besked"
-          placeholder="Skriv en besked"
+          accessibilityLabel={copy.inbox.composer.label}
+          placeholder={copy.inbox.composer.placeholder}
           placeholderTextColor={style.placeholderColor}
           value={value}
           onChangeText={onChangeText}
@@ -85,7 +90,7 @@ export function MessageComposer({
         />
         <Pressable
           testID="composer-send"
-          accessibilityLabel="Send"
+          accessibilityLabel={copy.inbox.composer.send}
           accessibilityState={{ disabled: disabledSend }}
           disabled={disabledSend}
           onPress={onSend}
@@ -97,7 +102,7 @@ export function MessageComposer({
       </View>
       {pendingImage ? (
         <Text variant="caption" color="contentSecondary">
-          Billede klar til afsendelse
+          {copy.inbox.composer.imageReady}
         </Text>
       ) : null}
     </View>

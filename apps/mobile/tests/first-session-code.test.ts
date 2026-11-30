@@ -3,23 +3,15 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { IdentityAuthError, identityAuthErrorFromResponse } from "../src/auth/identity-auth-error";
 import {
-  CODE_EXPIRED_MESSAGE,
-  CODE_RESEND_EXPIRED_LABEL,
-  CODE_RESEND_LABEL,
-  CODE_WRONG_EMAIL_LABEL,
-  CODE_WRONG_MESSAGE,
-  codeProgressLabel,
-  codeTitle,
-  resendLabel,
-} from "../src/first-session/code-copy";
-import {
   CODE_LENGTH,
   codeFailureFromError,
   isCompleteCode,
   nextCountdown,
   RESEND_COUNTDOWN_SECONDS,
+  resendLabel,
   sanitizeCode,
 } from "../src/first-session/code-entry";
+import { copy } from "../src/locales";
 
 const mobileRoot = join(__dirname, "..");
 const read = (file: string) => readFileSync(join(mobileRoot, file), "utf8");
@@ -66,25 +58,39 @@ describe("code entry", () => {
 
 describe("code copy", () => {
   it("puts the e-mail in the instruction and names the resend states", () => {
-    expect(codeTitle("dig@eksempel.dk")).toContain("dig@eksempel.dk");
-    expect(CODE_WRONG_EMAIL_LABEL).toBe("Forkert e-mail?");
-    expect(CODE_RESEND_LABEL).toBe("Send igen");
-    expect(CODE_RESEND_EXPIRED_LABEL).toBe("Send ny kode");
+    const text = copy.firstSession.code;
+    expect(text.title(6, "dig@eksempel.dk")).toBe(
+      "Indtast de 6 cifre, vi sendte til dig@eksempel.dk",
+    );
+    expect(text.wrongEmail).toBe("Forkert e-mail?");
+    expect(text.back).toBe("Tilbage");
+    expect(text.resend).toBe("Send igen");
+    expect(text.resendExpired).toBe("Send ny kode");
     expect(resendLabel(0)).toBe("Send igen");
     expect(resendLabel(30)).toBe("Send igen om 0:30");
-    expect(codeProgressLabel(3)).toBe("Kode, 3 af 6 cifre");
-    expect(CODE_WRONG_MESSAGE.length).toBeGreaterThan(0);
-    expect(CODE_EXPIRED_MESSAGE.length).toBeGreaterThan(0);
+    expect(text.progress(3, 6)).toBe("Kode, 3 af 6 cifre");
+    expect(text.wrong).toBe("Koden passer ikke. Prøv igen, eller få en ny.");
+    expect(text.expired).toBe("Koden er udløbet. Tryk på Send ny kode for at få en ny.");
+    expect(text.requestFailed).toBe("Kunne ikke sende koden. Prøv igen.");
+    expect(text.verifyFailed).toBe("Kunne ikke tjekke koden. Prøv igen.");
   });
 });
 
 describe("code screen chrome", () => {
   const screen = read("src/first-session/code-screen.tsx");
-  const copy = read("src/first-session/code-copy.ts");
+  const locale = read("src/locales/da/first-session.ts");
   const field = read("src/ui/code-field.tsx");
 
   it("has six boxes, one-time-code autofill and no submit button", () => {
     expect(screen).toContain("length={CODE_CELL_COUNT}");
+    for (const key of [
+      "title(CODE_CELL_COUNT, email)",
+      "wrongEmail",
+      "progress(code.length, CODE_CELL_COUNT)",
+      "back",
+    ]) {
+      expect(screen).toContain(`copy.firstSession.code.${key}`);
+    }
     expect(field).toContain('keyboardType="number-pad"');
     expect(field).toContain('textContentType="oneTimeCode"');
     expect(field).toContain('autoComplete="one-time-code"');
@@ -109,7 +115,7 @@ describe("code screen chrome", () => {
   });
 
   it("asks for no password anywhere", () => {
-    expect(`${screen}\n${copy}`).not.toMatch(/adgangskode|password/i);
+    expect(`${screen}\n${locale}`).not.toMatch(/adgangskode|password/i);
   });
 
   it("the placeholder is gone", () => {
@@ -129,6 +135,8 @@ describe("code step host wiring", () => {
   it("submits on the sixth digit, once, and lands through the reducer", () => {
     expect(host).toContain("isCompleteCode(next)");
     expect(host).toContain("codeInFlight");
+    expect(host).toContain("copy.firstSession.code.requestFailed");
+    expect(host).toContain("copy.firstSession.code.verifyFailed");
     expect(host).toContain("signInWithCode(email.trim(), value)");
     expect(host).toContain('dispatch({ type: "submitIdentity", method: "code", askCookies })');
   });

@@ -1,7 +1,6 @@
 import { type CatalogPickerItem, omitDevCatalogFixtureRows } from "@kit/api-contract";
 import type { CatalogPickerRow } from "@/catalog/catalogPickerRow";
-
-export const CATALOG_SEARCH_ERROR_MESSAGE = "Kunne ikke søge i kataloget.";
+import { copy } from "@/locales";
 
 export type LivePickerResult = {
   items: CatalogPickerRow[];
@@ -17,7 +16,7 @@ export function resolveClubPickerRows(input: {
     return { items: [], errorMessage: null };
   }
   if (input.liveFailed) {
-    return { items: [], errorMessage: CATALOG_SEARCH_ERROR_MESSAGE };
+    return { items: [], errorMessage: copy.catalog.searchFailed };
   }
   if (input.live) {
     return { items: omitDevCatalogFixtureRows(input.live), errorMessage: null };
@@ -34,7 +33,7 @@ export function resolvePlayerPickerRows(input: {
     return { items: [], errorMessage: null };
   }
   if (input.liveFailed) {
-    return { items: [], errorMessage: CATALOG_SEARCH_ERROR_MESSAGE };
+    return { items: [], errorMessage: copy.catalog.searchFailed };
   }
   if (input.live) {
     return { items: omitDevCatalogFixtureRows(input.live), errorMessage: null };

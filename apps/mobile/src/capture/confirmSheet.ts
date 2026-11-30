@@ -1,4 +1,5 @@
 import { KIT_TYPE_LABELS_DA, type KitType } from "@kit/domain";
+import { copy } from "@/locales";
 
 export type ConfirmSheetKind = "club" | "season" | "details";
 
@@ -55,12 +56,12 @@ export function buildSavedSheetModel(input: {
     .join(", ");
 
   return {
-    title: "Gemt",
+    title: copy.capture.saved.title,
     summary,
-    countLine: input.count !== null ? `Trøje nr. ${input.count} i din samling` : null,
-    nextLabel: "Tilføj næste trøje",
-    sameSideLabel: input.club ? `Endnu en ${input.club.label}` : null,
+    countLine: input.count !== null ? copy.capture.saved.countLine(input.count) : null,
+    nextLabel: copy.capture.saved.next,
+    sameSideLabel: input.club ? copy.capture.saved.sameSide(input.club.label) : null,
     sameSide: input.club ? { id: input.club.id, label: input.club.label } : null,
-    collectionLabel: "Se samlingen",
+    collectionLabel: copy.capture.saved.collection,
   };
 }

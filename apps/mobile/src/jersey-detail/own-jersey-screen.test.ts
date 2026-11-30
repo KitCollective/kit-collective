@@ -27,3 +27,9 @@ describe("own jersey screen wiring", () => {
     expect(screen).toContain('onDelete={() => chooseMoreAction("delete")}');
   });
 });
+
+describe("own jersey page text", () => {
+  it("shows the photo failure from the locale file", () => {
+    expect(screen).toContain("setPhotoError(copy.jerseyDetail.photoAddError)");
+  });
+});

@@ -1,5 +1,6 @@
+import { copy } from "@/locales";
 import { ConditionScale, type ConditionScaleProps } from "@/ui";
-import { CONDITION_HINT, CONDITION_TITLE, conditionSpoken } from "./condition-copy";
+import { conditionSpoken } from "./condition";
 
 type JerseyConditionScaleProps = Pick<
   ConditionScaleProps,
@@ -11,9 +12,9 @@ export function JerseyConditionScale(props: JerseyConditionScaleProps) {
   return (
     <ConditionScale
       {...props}
-      label={CONDITION_TITLE}
+      label={copy.jerseyDetail.condition.title}
       valueText={conditionSpoken(props.value)}
-      hint={CONDITION_HINT}
+      hint={copy.jerseyDetail.condition.hint}
     />
   );
 }

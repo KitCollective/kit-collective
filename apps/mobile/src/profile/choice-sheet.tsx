@@ -1,7 +1,7 @@
 import { View } from "react-native";
+import { copy } from "@/locales";
 import { Sheet } from "@/ui";
 import { ChoiceRow } from "./choice-row";
-import { PROFILE_COPY } from "./profile-copy";
 
 /** A sheet with one choice to make; picking closes it. */
 export function ChoiceSheet<T extends string>({
@@ -25,7 +25,7 @@ export function ChoiceSheet<T extends string>({
     <Sheet
       visible={visible}
       title={title}
-      dismissLabel={PROFILE_COPY.close}
+      dismissLabel={copy.profile.close}
       onDismiss={onDismiss}
       testID={testID}
     >
