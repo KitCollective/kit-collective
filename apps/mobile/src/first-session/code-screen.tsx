@@ -57,7 +57,7 @@ export function CodeScreen({
               <Button
                 label={CODE_WRONG_EMAIL_LABEL}
                 testID="code-wrong-email"
-                variant="text"
+                variant="link"
                 onPress={onWrongEmail}
               />
             </Stack>
