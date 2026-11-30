@@ -529,7 +529,10 @@ export const pushDevice = pgTable(
   (table) => [index("push_device_user_id_idx").on(table.userId)],
 );
 
-/** A push a Collector has had, by what it was about, so they never get it twice. */
+/**
+ * A push, or a mail keyed `mail:…`, that a Collector has had, by what it was about, so they never
+ * get it twice.
+ */
 export const pushNotice = pgTable(
   "push_notice",
   {

@@ -1,7 +1,15 @@
 import type { Db } from "@kit/db";
-import { club, kit, nationalTeam, nationalTeamSeason, season, teamSeason } from "@kit/db";
+import {
+  catalogLabel,
+  club,
+  kit,
+  nationalTeam,
+  nationalTeamSeason,
+  season,
+  teamSeason,
+} from "@kit/db";
 import { BadRequestException } from "@nestjs/common";
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 
 export type CatalogJerseySide =
   | {
@@ -154,4 +162,34 @@ export function discoverJerseySideFromLabels(
       ? (nationalTeamLabels.get(row.nationalTeamId) ?? null)
       : null,
   });
+}
+
+/** The name of each Club or NationalTeam in `locale`, else the language-neutral or English one. */
+export async function loadSideLabel(
+  db: Db,
+  row: { clubId: string | null; nationalTeamId: string | null },
+  locale: "da" | "en",
+): Promise<string | null> {
+  const entityId = row.clubId ?? row.nationalTeamId;
+  if (!entityId) {
+    return null;
+  }
+  const labels = await db
+    .select({ text: catalogLabel.text, locale: catalogLabel.locale })
+    .from(catalogLabel)
+    .where(
+      and(
+        eq(catalogLabel.entityType, row.clubId ? "club" : "national_team"),
+        eq(catalogLabel.entityId, entityId),
+        eq(catalogLabel.kind, "label"),
+        inArray(catalogLabel.locale, [locale, "mul", "en"]),
+      ),
+    );
+  for (const wanted of [locale, "mul", "en"]) {
+    const label = labels.find((candidate) => candidate.locale === wanted)?.text;
+    if (label) {
+      return label;
+    }
+  }
+  return null;
 }

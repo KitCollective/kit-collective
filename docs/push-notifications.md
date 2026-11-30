@@ -51,6 +51,8 @@ Not pushed for a wish: Matches found while the owner reads their own wishes, and
 
 Mail 08 (new message) goes only if the message is still unread 15 minutes later, and at most once per Conversation until it is opened. The wait is a row in `message_mail`, so a restart loses nothing; every API process looks for due rows and claims one before sending (`apps/api/src/notify/message-mail.service.ts`). `MESSAGE_MAIL_DELAY_MS` shortens the wait in tests.
 
+Mail 09 (wish match) goes once per jersey per Collector, claimed in `push_notice` as `mail:wish-match:…`, so a jersey that closes and opens again does not mail twice. With the switch off nothing is claimed.
+
 Mail for bids (05–07) and for messages (08) are two switches; stored choices were copied to both (migration 0064).
 
 ## Open questions
@@ -67,5 +69,5 @@ Mail for bids (05–07) and for messages (08) are two switches; stored choices w
 | --- | --- | --- |
 | 19 | Registration, sorting push, push off | A push seen on a phone |
 | 26 | Push for new bid, answer and message; bid mails and message mail 08, each behind its own switch, tested over HTTP | Approved words for the flagged mail gaps and pushes; a push seen on a phone |
-| 29 | Wish match push, once per jersey, and matching when bids open | Wish match mail 09, the grey-to-colour moment |
+| 29 | Wish match push and mail 09, once per jersey; matching when bids open; the grey-to-colour moment in the app | The moment seen on a phone; approved words |
 | 32 | Push topic switches already gate sends | The screen, favourite-opened switch, split mail switches, migration of current choices, "system push off" |

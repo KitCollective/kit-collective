@@ -1,14 +1,19 @@
-import { ScrollView, View } from "react-native";
+import { Image, ScrollView, View } from "react-native";
+import Animated, { cubicBezier } from "react-native-reanimated";
 import { useKitTheme } from "@/kit-theme";
 import { copy } from "@/locales";
 import { Button, Crest, IconButton, JerseyPhoto, Pressable, StatusPill, Text } from "@/ui";
-import { wishMatchStyle } from "./wish-match-style";
+import { foundMomentKey } from "./found-moment";
+import { useFoundMoment } from "./use-found-moment";
+import { foundMomentStyle, wishMatchStyle } from "./wish-match-style";
 import type { FoundWishView, WishMatchPhoto } from "./wishlist-view-model";
 
 type WishMatchProps = {
   wish: FoundWishView;
   /** Only the first found wish carries the screen's one dark action. */
   primary: boolean;
+  /** The Ønsker tab is the one on screen. */
+  onScreen: boolean;
   photoSource: (
     thumbUrl: string | null,
   ) => { uri: string; headers?: Record<string, string> } | null;
@@ -17,10 +22,29 @@ type WishMatchProps = {
   onMore: () => void;
 };
 
-export function WishMatch({ wish, primary, photoSource, onOpen, onBid, onMore }: WishMatchProps) {
-  const style = wishMatchStyle(useKitTheme());
-
+export function WishMatch({
+  wish,
+  primary,
+  onScreen,
+  photoSource,
+  onOpen,
+  onBid,
+  onMore,
+}: WishMatchProps) {
+  const theme = useKitTheme();
+  const style = wishMatchStyle(theme);
+  const { phase, onPhotoLoaded } = useFoundMoment(
+    foundMomentKey(wish.id, wish.match.jerseyId),
+    wish.isNewMatch,
+    onScreen,
+  );
+  const moment = foundMomentStyle(theme, { phase });
+  const transition = {
+    transitionDuration: moment.duration,
+    transitionTimingFunction: cubicBezier(...theme.motion.easing.out),
+  };
   const photo = (match: WishMatchPhoto) => photoSource(match.thumbUrl) ?? undefined;
+  const source = photo(wish.match);
 
   return (
     <View style={style.container} testID="wishlist-match">
@@ -29,7 +53,21 @@ export function WishMatch({ wish, primary, photoSource, onOpen, onBid, onMore }:
         onPress={() => onOpen(wish.match.route)}
       >
         <View style={style.photo}>
-          <JerseyPhoto variant="hero" source={photo(wish.match)}>
+          <JerseyPhoto variant="hero" source={source}>
+            {phase === "none" ? null : (
+              <>
+                {/* The same photo, unseen: it says when the moment has something to colour. */}
+                <Image
+                  source={source ?? {}}
+                  style={style.loadProbe}
+                  onLoadEnd={onPhotoLoaded}
+                  accessible={false}
+                />
+                <Animated.View
+                  style={{ ...moment.grey, ...transition, transitionProperty: "opacity" }}
+                />
+              </>
+            )}
             {wish.newLabel ? (
               <View style={style.pill}>
                 <StatusPill label={wish.newLabel} />
@@ -45,7 +83,14 @@ export function WishMatch({ wish, primary, photoSource, onOpen, onBid, onMore }:
           accessible
           accessibilityLabel={`${wish.accessibilityLabel}. ${wish.line}`}
         >
-          <Text variant="heading">{wish.title}</Text>
+          <View style={style.title}>
+            <Text variant="heading">{wish.title}</Text>
+            {phase === "none" ? null : (
+              <Animated.View
+                style={{ ...moment.underline, ...transition, transitionProperty: "transform" }}
+              />
+            )}
+          </View>
           <Text variant="caption" color="contentSecondary">
             {wish.line}
           </Text>

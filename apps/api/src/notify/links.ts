@@ -22,6 +22,8 @@ export const appLink = {
   /** The Conversation, scrolled to one Bud. */
   conversationAtBid: (conversationId: string, messageId: string) =>
     `${linkBase()}/c/${conversationId}/m/${messageId}`,
+  /** One UserJersey of another Collector. */
+  jersey: (userJerseyId: string) => `${linkBase()}/j/${userJerseyId}`,
   /** Send bud for one UserJersey. */
   sendBid: (userJerseyId: string) => `${linkBase()}/j/${userJerseyId}/bud`,
 };
