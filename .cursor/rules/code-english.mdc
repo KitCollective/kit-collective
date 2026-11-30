@@ -5,12 +5,12 @@ alwaysApply: true
 
 # Code language (English)
 
-Code identifiers, comments, and technical names are English. User-facing UI copy may stay Danish when the design lock says so.
+Code and code-related definitions are English (ADR-0070). User-facing product copy stays Danish.
 
 This is a factory rule for Pi implement, helpers, and checker — not Desktop-only. Recurring leak: Danish stems in symbols (`IndstillingerScreen`, `fødselsdag`, `adgangskode`) while collector chrome is correctly Danish.
 
-**English:** variable, function, class, type, file, and test names; comments in source; log/event names; GraphQL and HTTP field names we own; commit-facing identifiers.
+**English:** variable, function, class, type, file, folder, route and test names; test titles and testIDs; comments in source; log, event and screenshot step names; API paths and fields, database names and enum values; the domain terms in `CONTEXT.md`; the prose of living docs.
 
-**May stay Danish:** collector-facing labels, empty states, and accessibility names when `docs/design-system.md` or `CONTEXT.md` lock Danish-first copy. Shipped Expo route slugs (`indstillinger`, `kontoindstillinger`) are product URLs — do not mass-rename them. Admin chrome stays English (ADR-0019).
+**Stays Danish:** product copy a user sees in the app or in mail (labels, buttons, screen names, empty states, accessibility names) when `docs/design-system.md` or `CONTEXT.md` lock Danish-first copy. Quote it exactly, also in docs, tests and Maestro assertions. Admin chrome stays English (ADR-0019). Vendor words (`kader`, `erfolge`) keep the vendor's spelling.
 
-Do not translate customer-visible strings to English to satisfy this rule. Do not add new symbols whose names include Danish stems such as `indstillinger`, `fødselsdag`, `adgangskode`, or `kontoindstillinger`.
+Do not translate customer-visible strings to English to satisfy this rule. Do not add new symbols or files whose names include Danish stems such as `indstillinger`, `genvej`, `stamdata` or `samling`. Older Danish names are renamed by the effort in `.scratch/english-naming/`, not in passing.
