@@ -39,6 +39,7 @@ import {
   resetIdentityState,
 } from "@/capture/identityDraftState";
 import { buildIdentitySuggestRequest } from "@/capture/identitySuggestRequest";
+import { isNetworkFailure } from "@/capture/offline";
 import { waitingPrepareCalls } from "@/capture/photoPrepare";
 
 type IdentityFieldSnapshot = {
@@ -81,6 +82,8 @@ export type IdentityReadDeps = {
   onJobStarted: (jobId: string) => void;
   applyReady: (job: VisionJobResponse) => Promise<void>;
   settleIdle: () => void;
+  /** The read found no network: the API was never reached. */
+  onOffline?: () => void;
   log: IdentityRunLog;
   buildBudgetMs?: number;
   jobBudgetMs?: number;
@@ -107,6 +110,7 @@ export async function runIdentityRead({
   onJobStarted,
   applyReady,
   settleIdle,
+  onOffline,
   log,
   buildBudgetMs = IDENTITY_BUILD_BUDGET_MS,
   jobBudgetMs = VISION_TIMEOUT_MS,
@@ -165,6 +169,9 @@ export async function runIdentityRead({
     log.error(
       `${prefix} lost at ${stage} after ${Date.now() - stageStartedAt} ms: ${identityErrorCode(error)}${pendingJob}${openCalls}`,
     );
+    if ((stage === "start" || stage === "poll") && isNetworkFailure(error)) {
+      onOffline?.();
+    }
     settleIdle();
   }
 }
@@ -225,6 +232,10 @@ export function useConfirmVision({
   const [inFlightDraftId, setInFlightDraftId] = useState<string | null>(null);
   /** Jerseys whose identity read has finished, found or not. Drives "Vision fandt ikke trøjen". */
   const [settledDraftIds, setSettledDraftIds] = useState<ReadonlySet<string>>(() => new Set());
+  /** Jerseys whose read found no network, until the collector retries or fills them in. */
+  const [offlineDraftIds, setOfflineDraftIds] = useState<ReadonlySet<string>>(() => new Set());
+  /** Bumped by a retry, so the queue runs again for photos that have not changed. */
+  const [retryCount, setRetryCount] = useState(0);
 
   const applySuggestions = useCallback(
     async (job: VisionJobResponse, targetDraftId?: string) => {
@@ -280,14 +291,16 @@ export function useConfirmVision({
   }, []);
 
   useEffect(() => {
+    // A retry is a new queue even though the photos have not changed.
+    const attempt = queueFingerprint ? `${retryCount}|${queueFingerprint}` : "";
     const previousFingerprint = prevQueueFingerprintRef.current;
-    prevQueueFingerprintRef.current = queueFingerprint;
+    prevQueueFingerprintRef.current = attempt;
 
     if (
       !accessToken ||
       !shouldAttemptIdentityQueue({
         hasAccessToken: true,
-        queueFingerprint,
+        queueFingerprint: attempt,
         previousFingerprint,
       })
     ) {
@@ -356,6 +369,7 @@ export function useConfirmVision({
           },
           applyReady: (job) => applySuggestionsRef.current(job, next.id),
           settleIdle,
+          onOffline: () => setOfflineDraftIds((current) => new Set(current).add(next.id)),
           log: defaultIdentityRunLog,
         });
       } finally {
@@ -415,6 +429,7 @@ export function useConfirmVision({
     onPremiumRequired,
     queueFingerprint,
     resetIdentity,
+    retryCount,
     setJobId,
     setSelectedSeasonLabel,
   ]);
@@ -537,7 +552,31 @@ export function useConfirmVision({
     });
   }, [accessToken, mutate, patchIdentity, setSelectedSeasonLabel, suggestion]);
 
+  const forgetOffline = (id: string) => {
+    setOfflineDraftIds((current) => new Set([...current].filter((entry) => entry !== id)));
+  };
+
+  const retryOffline = () => {
+    const current = draftRef.current;
+    if (!current) {
+      return;
+    }
+    // The collector asked for this read again, so its run key is given back to the queue.
+    startedIdentityKeysRef.current.delete(identityRunKey(current));
+    setSettledDraftIds((ids) => new Set([...ids].filter((entry) => entry !== current.id)));
+    forgetOffline(current.id);
+    setRetryCount((count) => count + 1);
+  };
+
   return {
+    /** The active jersey's read found no network. */
+    offline: draftId !== null && offlineDraftIds.has(draftId),
+    retryOffline,
+    dismissOffline: () => {
+      if (draftRef.current) {
+        forgetOffline(draftRef.current.id);
+      }
+    },
     suggestion,
     catalogMiss,
     catalogMissHint,

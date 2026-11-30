@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { saveFailureMessage } from "../src/capture/saveFailureCopy";
 
 const saveFailurePath = join(__dirname, "../src/capture/saveFailureToast.ts");
 const toastConfigPath = join(__dirname, "../src/components/toast-config.tsx");
@@ -28,7 +29,8 @@ describe("save-failure toast calls the library API", () => {
     expect(source).toContain('from "react-native-toast-message"');
     expect(source).toContain("Toast.show");
     expect(source).toContain('type: "error"');
-    expect(source).toContain("Kunne ikke gemme trøjen");
+    expect(source).toContain("text1: saveFailureMessage(offline)");
+    expect(saveFailureMessage(false)).toBe("Kunne ikke gemme trøjen");
   });
 
   it("keeps the Prøv igen retry as fire-and-forget props (Save never waits)", () => {

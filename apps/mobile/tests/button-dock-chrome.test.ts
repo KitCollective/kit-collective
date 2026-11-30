@@ -17,12 +17,13 @@ describe("Button dock chrome", () => {
     expect(ui).toContain("BUTTON_DOCK_FADE_SCROLL_PADDING");
   });
 
-  it("uses fade on confirm with scroll padding for the overlay dock", () => {
+  it("keeps Gem in a plain footer on Confirm, below the scrolling column", () => {
     const confirm = readFileSync(confirmPath, "utf8");
 
-    expect(confirm).toContain('variant="fade"');
-    expect(confirm).toContain("BUTTON_DOCK_FADE_SCROLL_PADDING");
-    expect(confirm).toContain("fadeDockScrollPadding");
+    expect(confirm).not.toContain("ButtonDock");
+    expect(confirm.indexOf('testID="confirm-save"')).toBeGreaterThan(
+      confirm.indexOf("</ScrollView>"),
+    );
   });
 
   it("does not render Save-block helper text over Gem on the hub", () => {

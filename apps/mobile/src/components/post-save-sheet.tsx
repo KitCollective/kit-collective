@@ -1,15 +1,13 @@
 import type { CatalogPickerItem, CollectionJersey } from "@kit/api-contract";
 import { useRouter } from "expo-router";
-import { Image, StyleSheet, Text, View } from "react-native";
+import { View } from "react-native";
 import { resolvePhotoUrl } from "@/api/collection";
 import { useAuth } from "@/auth/AuthProvider";
 import { useCaptureChooser } from "@/capture/capture-chooser";
+import { savedSheetStyle } from "@/capture/capture-style";
 import { buildSavedSheetModel, pickSavedFrontPhoto } from "@/capture/confirmSheet";
-import { Sheet } from "@/components/catalog-ui";
-import { Button } from "@/components/ui";
-import { useTypography } from "@/theme/brand-fonts";
-import { radius, space } from "@/theme/tokens";
-import { useTheme } from "@/theme/use-theme";
+import { useKitTheme } from "@/kit-theme";
+import { Button, Inline, JerseyPhoto, Sheet, Stack, Text } from "@/ui";
 
 type PostSaveSheetProps = {
   visible: boolean;
@@ -21,8 +19,7 @@ type PostSaveSheetProps = {
   onDismiss: () => void;
 };
 
-const THUMB_WIDTH = space.insetLg * 3;
-
+/** Board Tilføj · Gemt: the jersey, the word, and three ways on. */
 export function PostSaveSheet({
   visible,
   savedClub,
@@ -32,8 +29,7 @@ export function PostSaveSheet({
   onDismiss,
 }: PostSaveSheetProps) {
   const router = useRouter();
-  const theme = useTheme();
-  const typography = useTypography();
+  const theme = useKitTheme();
   const captureChooser = useCaptureChooser();
   const { accessToken } = useAuth();
 
@@ -50,7 +46,7 @@ export function PostSaveSheet({
         uri: resolvePhotoUrl(frontPhoto.photoUrl, "grid"),
         headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : undefined,
       }
-    : null;
+    : undefined;
 
   const openChooser = (side?: { id: string; label: string } | null) => {
     // Close this Sheet and leave Confirm before presenting the Chooser: two
@@ -61,32 +57,32 @@ export function PostSaveSheet({
   };
 
   return (
-    <Sheet visible={visible} title={model.title} onDismiss={onDismiss}>
-      <View style={styles.content}>
-        <View style={styles.summaryRow}>
-          <View
-            style={[
-              styles.thumb,
-              { backgroundColor: theme.fillSecondary, borderColor: theme.borderSubtle },
-            ]}
-          >
-            {photoSource ? (
-              <Image source={photoSource} style={styles.thumbImage} resizeMode="cover" />
-            ) : null}
-          </View>
-          <View style={styles.summaryText}>
-            {model.summary ? (
-              <Text style={[typography.body, { color: theme.contentPrimary }]}>
-                {model.summary}
-              </Text>
-            ) : null}
+    <Sheet
+      visible={visible}
+      title={model.title}
+      titleHidden
+      onDismiss={onDismiss}
+      dismissLabel="Luk"
+    >
+      <Inline gap="lg">
+        <View style={savedSheetStyle(theme).thumb}>
+          <JerseyPhoto source={photoSource} />
+        </View>
+        <View style={savedSheetStyle(theme).text}>
+          <Stack gap="xs">
+            <Text variant="screenTitle" accessibilityRole="header">
+              {model.title}
+            </Text>
+            {model.summary ? <Text variant="body">{model.summary}</Text> : null}
             {model.countLine ? (
-              <Text style={[typography.mono, { color: theme.contentSecondary }]}>
+              <Text variant="caption" color="contentSecondary">
                 {model.countLine}
               </Text>
             ) : null}
-          </View>
+          </Stack>
         </View>
+      </Inline>
+      <Stack gap="sm">
         <Button label={model.nextLabel} onPress={() => openChooser()} testID="post-save-next" />
         {model.sameSideLabel ? (
           <Button
@@ -98,38 +94,11 @@ export function PostSaveSheet({
         ) : null}
         <Button
           label={model.collectionLabel}
-          variant="tertiary"
+          variant="text"
           onPress={onDismiss}
           testID="post-save-to-collection"
         />
-      </View>
+      </Stack>
     </Sheet>
   );
 }
-
-const styles = StyleSheet.create({
-  content: {
-    gap: space.gapSm,
-  },
-  summaryRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: space.gapLg,
-    marginBottom: space.gapSm,
-  },
-  thumb: {
-    width: THUMB_WIDTH,
-    aspectRatio: 4 / 5,
-    borderRadius: radius.sm,
-    borderWidth: StyleSheet.hairlineWidth,
-    overflow: "hidden",
-  },
-  thumbImage: {
-    width: "100%",
-    height: "100%",
-  },
-  summaryText: {
-    flex: 1,
-    gap: space.gapSm,
-  },
-});

@@ -1,14 +1,9 @@
-import { Ionicons } from "@expo/vector-icons";
-import type { ComponentProps } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable as NativePressable, View } from "react-native";
+import { sourceSheetStyle } from "@/capture/capture-style";
 import type { CaptureSource } from "@/capture/captureSourceFlow";
 import { CHOOSER_VISION_COPY, type ChooserVisionModel } from "@/capture/chooserVision";
-import { Sheet } from "@/components/catalog-ui";
-import { SwitchControl } from "@/components/profile-ui";
-import { Button } from "@/components/ui";
-import { useTypography } from "@/theme/brand-fonts";
-import { radius, space } from "@/theme/tokens";
-import { useTheme } from "@/theme/use-theme";
+import { useKitTheme } from "@/kit-theme";
+import { Button, Divider, Icon, type IconName, Inline, Sheet, Stack, Switch, Text } from "@/ui";
 
 type CaptureSourceSheetProps = {
   visible: boolean;
@@ -25,34 +20,19 @@ type SourceOption = {
   source: CaptureSource;
   title: string;
   helper: string;
-  icon: ComponentProps<typeof Ionicons>["name"];
+  icon: IconName;
 };
 
 const SOURCE_OPTIONS: readonly SourceOption[] = [
-  {
-    source: "camera",
-    title: "Tag billeder",
-    helper: "Kamera",
-    icon: "camera-outline",
-  },
-  {
-    source: "gallery",
-    title: "Vælg billeder",
-    helper: "Fotos eller filer",
-    icon: "images-outline",
-  },
+  { source: "camera", title: "Tag billeder", helper: "Kamera", icon: "camera-outline" },
+  { source: "gallery", title: "Vælg billeder", helper: "Fotos eller filer", icon: "image-outline" },
 ];
 
-/** Switch-off dimming. The lock names `opacity.disabled` but gives no value; matches the Profil switch. */
-const DISABLED_OPACITY = 0.4;
-
 /**
- * Capture chooser for the Samling capture button (docs/design-system.md → Patterns →
- * Capture session, Revision 2026-10-09). Two equal tiles, each a direct action: tapping one
- * commits the source and dismisses the Sheet. The Sheet never asks single versus bulk — the
- * photo count decides. Under a hairline the Vision row holds the per-device switch and, for
- * a free collector, the remaining allowance. The top-left Luk is omitted; a footer Annuller
- * cancels instead (swipe-down + scrim still dismiss too).
+ * Capture chooser for the Samling capture button (board Tilføj · Vælg kilde). Two equal tiles,
+ * each a direct action: tapping one commits the source and dismisses the Sheet. The Sheet never
+ * asks single versus bulk: the photo count decides. The Vision row holds the per-device switch
+ * and, for free collectors, the quota line.
  */
 export function CaptureSourceSheet({
   visible,
@@ -63,8 +43,8 @@ export function CaptureSourceSheet({
   onVisionChange,
   onOpenPaywall,
 }: CaptureSourceSheetProps) {
-  const theme = useTheme();
-  const typography = useTypography();
+  const theme = useKitTheme();
+  const style = sourceSheetStyle(theme);
 
   return (
     <Sheet
@@ -72,127 +52,74 @@ export function CaptureSourceSheet({
       title="Tilføj trøje"
       sentence={vision.caption}
       onDismiss={onDismiss}
+      dismissLabel="Luk"
       onModalHide={onModalHide}
-      hideChrome
     >
-      <View style={styles.tiles}>
+      <Inline gap="md" align="stretch">
         {SOURCE_OPTIONS.map((option) => (
-          <Pressable
+          <NativePressable
             key={option.source}
             accessibilityRole="button"
             accessibilityLabel={`${option.title}. ${option.helper}`}
             testID={`capture-source-${option.source}`}
             onPress={() => onConfirm(option.source)}
-            style={({ pressed }) => [
-              styles.tile,
-              { backgroundColor: pressed ? theme.borderSubtle : theme.fillSecondary },
-            ]}
+            style={style.tileSlot}
           >
-            <Ionicons name={option.icon} size={24} color={theme.contentPrimary} />
-            <View style={styles.tileText}>
-              <Text style={[typography.label, { color: theme.contentPrimary }]}>
-                {option.title}
-              </Text>
-              <Text style={[typography.caption, { color: theme.contentSecondary }]}>
-                {option.helper}
-              </Text>
-            </View>
-          </Pressable>
+            {({ pressed }) => (
+              <View style={sourceSheetStyle(theme, { pressed }).tile}>
+                <Icon name={option.icon} />
+                <Stack>
+                  <Text variant="label">{option.title}</Text>
+                  <Text variant="caption" color="contentSecondary">
+                    {option.helper}
+                  </Text>
+                </Stack>
+              </View>
+            )}
+          </NativePressable>
         ))}
-      </View>
-      <View
-        style={[styles.visionRow, { borderTopColor: theme.borderSubtle }]}
-        testID="capture-vision-row"
-      >
-        <Ionicons
-          name="sparkles-outline"
-          size={22}
-          color={theme.contentPrimary}
-          accessibilityElementsHidden
-          importantForAccessibility="no-hide-descendants"
-        />
-        <View style={styles.visionBody}>
-          <Text style={[typography.label, { color: theme.contentPrimary }]}>
-            {CHOOSER_VISION_COPY.label}
-          </Text>
-          {vision.helperIsLink ? (
-            <Pressable
-              accessibilityRole="link"
-              accessibilityLabel={vision.helper}
-              testID="capture-vision-upgrade"
-              onPress={onOpenPaywall}
-              style={styles.upgradeLink}
-            >
-              <Text
-                style={[
-                  typography.caption,
-                  { color: theme.contentPrimary, textDecorationLine: "underline" },
-                ]}
-              >
+      </Inline>
+
+      <Inline gap="md" justify="between" testID="capture-vision-row">
+        <View style={style.grow}>
+          <Stack>
+            <Text variant="label">{CHOOSER_VISION_COPY.label}</Text>
+            {vision.helperIsLink ? (
+              <Button
+                label={vision.helper}
+                variant="text"
+                testID="capture-vision-upgrade"
+                onPress={onOpenPaywall}
+              />
+            ) : (
+              <Text variant="caption" color="contentSecondary">
                 {vision.helper}
               </Text>
-            </Pressable>
-          ) : (
-            <Text style={[typography.caption, { color: theme.contentSecondary }]}>
-              {vision.helper}
-            </Text>
-          )}
-          {vision.quotaLine ? (
-            <Text
-              testID="capture-vision-quota"
-              style={[
-                typography.mono,
-                { color: vision.quotaTone === "danger" ? theme.danger : theme.contentSecondary },
-              ]}
-            >
-              {vision.quotaLine}
-            </Text>
-          ) : null}
+            )}
+            {vision.quotaLine ? (
+              <Text
+                variant="caption"
+                color={vision.quotaTone === "danger" ? "danger" : "contentSecondary"}
+                testID="capture-vision-quota"
+              >
+                {vision.quotaLine}
+              </Text>
+            ) : null}
+          </Stack>
         </View>
-        <View style={vision.switchDisabled ? { opacity: DISABLED_OPACITY } : undefined}>
-          <SwitchControl
-            value={vision.switchOn}
-            disabled={vision.switchDisabled}
-            onValueChange={onVisionChange}
-            accessibilityLabel={CHOOSER_VISION_COPY.label}
-            testID="capture-vision-switch"
-            hitSlop={6}
-          />
-        </View>
-      </View>
-      <Button label="Annuller" variant="tertiary" width="fill" onPress={onDismiss} />
+        <Switch
+          value={vision.switchOn}
+          disabled={vision.switchDisabled}
+          onChange={onVisionChange}
+          label={CHOOSER_VISION_COPY.label}
+          testID="capture-vision-switch"
+        />
+      </Inline>
+
+      <Stack>
+        <Divider />
+        <Button label="Annuller" variant="text" onPress={onDismiss} />
+      </Stack>
     </Sheet>
   );
 }
-
-const styles = StyleSheet.create({
-  tiles: {
-    flexDirection: "row",
-    gap: space.gapMd,
-  },
-  tile: {
-    flex: 1,
-    minHeight: 112,
-    borderRadius: radius.md,
-    padding: space.insetMd,
-    justifyContent: "space-between",
-  },
-  tileText: {
-    gap: 2,
-  },
-  visionRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: space.gapMd,
-    borderTopWidth: 1,
-    paddingTop: space.insetMd,
-  },
-  upgradeLink: {
-    minHeight: 44,
-    justifyContent: "center",
-  },
-  visionBody: {
-    flex: 1,
-    gap: 2,
-  },
-});

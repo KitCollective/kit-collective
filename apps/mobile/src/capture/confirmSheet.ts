@@ -42,20 +42,17 @@ export type SavedSheetModel = {
   collectionLabel: string;
 };
 
-/** Saved sheet content (design-system.md → Confirm and Save, Revision 2026-10-09, item 8). */
+/** Saved sheet content (board Tilføj · Gemt). */
 export function buildSavedSheetModel(input: {
   club: { id: string; label: string } | null;
   seasonLabel: string | null;
   kitType: KitType | null;
   count: number | null;
 }): SavedSheetModel {
-  const summary = [
-    input.club?.label,
-    input.seasonLabel,
-    input.kitType ? KIT_TYPE_LABELS_DA[input.kitType] : null,
-  ]
+  const side = [input.club?.label, input.seasonLabel].filter(Boolean).join(" ");
+  const summary = [side, input.kitType ? KIT_TYPE_LABELS_DA[input.kitType].toLowerCase() : null]
     .filter((part): part is string => Boolean(part))
-    .join(" · ");
+    .join(", ");
 
   return {
     title: "Gemt",

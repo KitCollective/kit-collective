@@ -45,16 +45,27 @@ export type DrillHeaderProps = {
   backLabel: string;
   action?: Pick<IconButtonProps, "icon" | "label" | "onPress" | "testID">;
   testID?: string;
+  /** A cross for a screen that is closed, a chevron for one that goes back. */
+  backIcon?: "chevron-back" | "close";
+  backTestID?: string;
 };
 
 /** The header of a screen drilled into: back, title, and at most one action. */
-export function DrillHeader({ title, onBack, backLabel, action, testID }: DrillHeaderProps) {
+export function DrillHeader({
+  title,
+  onBack,
+  backLabel,
+  action,
+  testID,
+  backIcon = "chevron-back",
+  backTestID,
+}: DrillHeaderProps) {
   const theme = useKitTheme();
   const style = screenHeaderStyle(theme);
 
   return (
     <View testID={testID} style={style.drill}>
-      <IconButton icon="chevron-back" label={backLabel} onPress={onBack} />
+      <IconButton icon={backIcon} label={backLabel} onPress={onBack} testID={backTestID} />
       <View style={style.drillTitle}>
         <Text variant="heading" accessibilityRole="header" numberOfLines={1}>
           {title}

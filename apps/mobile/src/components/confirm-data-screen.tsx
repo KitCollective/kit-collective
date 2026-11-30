@@ -2,10 +2,10 @@ import type { CatalogPickerItem } from "@kit/api-contract";
 import { KIT_TYPE_LABELS_DA, KIT_TYPES } from "@kit/domain";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useState } from "react";
-import { ScrollView, StyleSheet, Text, View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { ScrollView } from "react-native";
 import { fetchClubSeasons } from "@/api/catalog";
 import { useAuth } from "@/auth/AuthProvider";
+import { captureScrollStyle } from "@/capture/capture-style";
 import {
   catalogSideId,
   selectDraftKitType,
@@ -22,24 +22,17 @@ import {
 } from "@/capture/confirmManualEdits";
 import { useConfirmExit } from "@/capture/use-confirm-exit";
 import { useConfirmSave } from "@/capture/useConfirmSave";
-import { CatalogSelectRow } from "@/components/catalog-select-row";
-import { Chip } from "@/components/chip";
 import { ClubPickerOverlay } from "@/components/club-picker-overlay";
-import { ConfirmDrillHeader } from "@/components/confirm-drill-header";
 import { PlayerPickerOverlay } from "@/components/player-picker-overlay";
 import { SeasonPickerOverlay } from "@/components/season-picker-overlay";
-import { BUTTON_DOCK_FADE_SCROLL_PADDING, Button, ButtonDock } from "@/components/ui";
-import { useTypography } from "@/theme/brand-fonts";
-import { space } from "@/theme/tokens";
-import { useTheme } from "@/theme/use-theme";
+import { useKitTheme } from "@/kit-theme";
+import { Button, ChoiceRow, Crest, DrillHeader, Inset, Screen, Text } from "@/ui";
 
 type DataPickerKind = "club" | "season" | "player";
 
 export function ConfirmDataScreen() {
   const router = useRouter();
-  const theme = useTheme();
-  const typography = useTypography();
-  const insets = useSafeAreaInsets();
+  const theme = useKitTheme();
   const { sessionId, visionSideHint } = useLocalSearchParams<{
     sessionId: string;
     visionSideHint?: string;
@@ -100,70 +93,65 @@ export function ConfirmDataScreen() {
     return null;
   }
 
-  const fadeDockScrollPadding =
-    BUTTON_DOCK_FADE_SCROLL_PADDING + Math.max(insets.bottom, space.insetMd);
   const sideLabel = draft.clubLabel ?? draft.nationalTeamLabel;
   const seasonValue =
     draft.seasonLabel ?? liveSeasons.find((season) => season.id === draft.seasonId)?.label ?? null;
-  const playerMeta = draft.playerNumber ? `Nr. ${draft.playerNumber}` : null;
+  const scroll = captureScrollStyle(theme);
 
   return (
-    <View style={[styles.container, { backgroundColor: theme.canvas }]}>
-      <ConfirmDrillHeader title="Data" onBack={() => router.back()} />
-      <ScrollView
-        contentContainerStyle={[styles.scrollContent, { paddingBottom: fadeDockScrollPadding }]}
-        keyboardShouldPersistTaps="handled"
-      >
-        <View style={styles.section}>
-          <CatalogSelectRow
-            placeholder="Vælg klub eller landshold"
-            value={sideLabel}
-            onPress={() => setOpenPicker("club")}
-          />
-          {sideId ? (
-            <CatalogSelectRow
-              placeholder="Vælg sæson"
-              value={seasonValue}
+    <Screen safeBottom>
+      <DrillHeader title="Data" backLabel="Tilbage" onBack={() => router.back()} />
+      <ScrollView style={scroll.fill} keyboardShouldPersistTaps="handled">
+        <ChoiceRow
+          title={sideLabel ?? "Vælg klub eller landshold"}
+          leading={sideLabel ? <Crest name={sideLabel} size="md" /> : null}
+          opens
+          onPress={() => setOpenPicker("club")}
+        />
+        {sideId ? (
+          <>
+            <ChoiceRow
+              title={seasonValue ?? "Vælg sæson"}
+              print={Boolean(seasonValue)}
+              opens
               onPress={() => setOpenPicker("season")}
             />
-          ) : null}
-          {sideId ? (
-            <>
-              <CatalogSelectRow
-                placeholder="Vælg spiller"
-                value={draft.playerName || null}
-                meta={playerMeta}
-                onPress={() => setOpenPicker("player")}
-              />
-              <Text style={[typography.caption, { color: theme.contentMuted }]}>
-                Valgfrit. Spillernummer vises på den valgte række.
-              </Text>
-            </>
-          ) : null}
-        </View>
+            <ChoiceRow
+              title={draft.playerName || "Vælg spiller"}
+              helper={
+                draft.playerName
+                  ? draft.playerNumber
+                    ? `Nr. ${draft.playerNumber}`
+                    : null
+                  : "Valgfrit"
+              }
+              opens
+              onPress={() => setOpenPicker("player")}
+            />
+          </>
+        ) : null}
 
-        <View style={styles.section}>
-          <Text style={[typography.label, { color: theme.contentPrimary }]}>Type</Text>
-          <View style={styles.chipRow}>
-            {KIT_TYPES.map((value) => (
-              <Chip
-                key={value}
-                label={KIT_TYPE_LABELS_DA[value]}
-                selected={draft.kitTypeSelected && draft.kitType === value}
-                accessibilityRole="radio"
-                onPress={() => {
-                  markConfirmKitTypeEdited();
-                  mutate((current) => selectDraftKitType(current, current.activeDraftId, value));
-                }}
-              />
-            ))}
-          </View>
-        </View>
+        <Inset all="lg">
+          <Text variant="heading" accessibilityRole="header">
+            Type
+          </Text>
+        </Inset>
+        {KIT_TYPES.map((value) => (
+          <ChoiceRow
+            key={value}
+            title={KIT_TYPE_LABELS_DA[value]}
+            selected={draft.kitTypeSelected && draft.kitType === value}
+            onPress={() => {
+              markConfirmKitTypeEdited();
+              mutate((current) => selectDraftKitType(current, current.activeDraftId, value));
+            }}
+          />
+        ))}
       </ScrollView>
 
-      <ButtonDock variant="fade">
-        <Button label="Gem" variant="primary" width="fill" onPress={handleCommitDrill} />
-      </ButtonDock>
+      <Inset x="lg">
+        <Button label="Gem" onPress={handleCommitDrill} />
+      </Inset>
 
       <ClubPickerOverlay
         visible={openPicker === "club"}
@@ -183,6 +171,7 @@ export function ConfirmDataScreen() {
         visible={openPicker === "season"}
         seasons={liveSeasons}
         clubId={sideId}
+        sideName={sideLabel}
         selectedId={draft.seasonId}
         loading={seasonsLoading}
         errorMessage={seasonsError}
@@ -213,24 +202,6 @@ export function ConfirmDataScreen() {
         }}
         onDismiss={() => setOpenPicker(null)}
       />
-    </View>
+    </Screen>
   );
 }
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
-  scrollContent: {
-    padding: space.insetLg,
-    gap: space.gapLg,
-  },
-  section: {
-    gap: space.gapSm,
-  },
-  chipRow: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: space.gapSm,
-  },
-});

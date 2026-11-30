@@ -13,9 +13,9 @@ export const CONFIRM_IDENTITY_COPY = {
   reading: "Vision læser trøjen",
   unsure: "Vision er ikke sikker",
   visionOff: "Vision er slået fra",
+  visionUsedUp: "Vision er brugt op denne måned",
   notFound: "Vision fandt ikke trøjen",
   emptyHeadline: "Vælg klub og sæson",
-  emptyMono: "Klub · sæson · type",
   seasonAndType: "Vælg sæson og type",
   open: "Ret",
   choose: "Vælg",
@@ -32,6 +32,8 @@ export type IdentityBlockInput = {
   draft: CaptureJerseyDraft;
   /** Vision is available to this collector: signed in and quota left. */
   visionOn: boolean;
+  /** The free allowance for the month is spent, which is not the same as switched off. */
+  visionUsedUp?: boolean;
   /** An identity read is running for this jersey. */
   inFlight: boolean;
   /** Vision (not the collector) filled the facts. */
@@ -50,7 +52,10 @@ export type IdentityBlockModel = {
   labelTone: "success" | "secondary";
   headline: string;
   headlineTone: "primary" | "muted";
-  monoLine: string;
+  /** Printed large beside the club. Null while unknown. */
+  season: string | null;
+  /** The line under the club: kit type and player. */
+  detail: string;
   /** In flight: one entry per fact, `null` value renders a placeholder bar. */
   facts: Array<{ key: IdentityFactKey; value: string | null }>;
   /** Trailing pill that opens the Data drill (resolved, empty). */
@@ -90,16 +95,22 @@ function draftType(draft: CaptureJerseyDraft): string | null {
 }
 
 function draftPlayer(draft: CaptureJerseyDraft): string | null {
-  return draft.playerName.trim() ? draft.playerName.trim() : null;
+  const name = draft.playerName.trim();
+  if (!name) {
+    return null;
+  }
+  return draft.playerNumber ? `${name} ${draft.playerNumber}` : name;
 }
 
-function joinMono(parts: Array<string | null | undefined>): string {
-  return parts.filter((part): part is string => Boolean(part)).join(" · ");
+function joinDetail(parts: Array<string | null | undefined>): string {
+  return parts.filter((part): part is string => Boolean(part)).join(", ");
 }
 
 function speak(model: Omit<IdentityBlockModel, "accessibilityLabel">): string {
   const pills = [model.pill, ...model.actions].filter(Boolean).map((pill) => pill?.label);
-  return [model.label, model.headline, model.monoLine, ...pills].filter(Boolean).join(". ");
+  return [model.label, model.headline, model.season, model.detail, ...pills]
+    .filter(Boolean)
+    .join(". ");
 }
 
 export function resolveIdentityBlock(input: IdentityBlockInput): IdentityBlockModel {
@@ -118,7 +129,8 @@ export function resolveIdentityBlock(input: IdentityBlockInput): IdentityBlockMo
       labelTone: "secondary",
       headline: side ?? "",
       headlineTone: "primary",
-      monoLine: joinMono([season, type, player]),
+      season,
+      detail: joinDetail([type, player]),
       facts: [
         { key: "club", value: side },
         { key: "season", value: season },
@@ -142,7 +154,9 @@ export function resolveIdentityBlock(input: IdentityBlockInput): IdentityBlockMo
       labelTone: "secondary",
       headline: guessSide ? `${guessSide}?` : CONFIRM_IDENTITY_COPY.emptyHeadline,
       headlineTone: "muted",
-      monoLine: joinMono([seasonText, guessType]),
+      // Two possible seasons are a sentence, not a printed figure.
+      season: input.seasonAlternative ? null : guessSeason,
+      detail: joinDetail([input.seasonAlternative ? seasonText : null, guessType]),
       facts: [],
       pill: null,
       actions: [
@@ -157,7 +171,8 @@ export function resolveIdentityBlock(input: IdentityBlockInput): IdentityBlockMo
       labelTone: "success",
       headline: side,
       headlineTone: "primary",
-      monoLine: joinMono([season, type, player]) || CONFIRM_IDENTITY_COPY.seasonAndType,
+      season,
+      detail: joinDetail([type, player]) || (season ? "" : CONFIRM_IDENTITY_COPY.seasonAndType),
       facts: [],
       pill: { label: CONFIRM_IDENTITY_COPY.open, tone: "secondary", action: "open-data" },
       actions: [],
@@ -165,11 +180,16 @@ export function resolveIdentityBlock(input: IdentityBlockInput): IdentityBlockMo
   } else {
     base = {
       kind: "empty",
-      label: input.visionOn ? CONFIRM_IDENTITY_COPY.notFound : CONFIRM_IDENTITY_COPY.visionOff,
+      label: input.visionUsedUp
+        ? CONFIRM_IDENTITY_COPY.visionUsedUp
+        : input.visionOn
+          ? CONFIRM_IDENTITY_COPY.notFound
+          : CONFIRM_IDENTITY_COPY.visionOff,
       labelTone: "secondary",
       headline: CONFIRM_IDENTITY_COPY.emptyHeadline,
       headlineTone: "muted",
-      monoLine: CONFIRM_IDENTITY_COPY.emptyMono,
+      season: null,
+      detail: "",
       facts: [],
       pill: { label: CONFIRM_IDENTITY_COPY.choose, tone: "primary", action: "open-data" },
       actions: [],

@@ -1,24 +1,21 @@
-import { useLocalSearchParams, useRouter } from "expo-router";
-import { ScrollView, StyleSheet, View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { KIT_TYPE_LABELS_DA } from "@kit/domain";
+import { useLocalSearchParams } from "expo-router";
+import { ScrollView, View } from "react-native";
+import { captureScrollStyle, detailsSummaryStyle } from "@/capture/capture-style";
 import { setDraftNotes } from "@/capture/captureSession";
 import { useConfirmExit } from "@/capture/use-confirm-exit";
 import { useConfirmSave } from "@/capture/useConfirmSave";
 import { ConfirmBadgeSection } from "@/components/confirm-badge-section";
-import { ConfirmDrillHeader } from "@/components/confirm-drill-header";
-import { TextField } from "@/components/profile-ui";
-import { BUTTON_DOCK_FADE_SCROLL_PADDING, Button, ButtonDock } from "@/components/ui";
-import { space } from "@/theme/tokens";
-import { useTheme } from "@/theme/use-theme";
+import { ConfirmSizeCondition } from "@/components/confirm-size-condition";
+import { useKitTheme } from "@/kit-theme";
+import { Button, Inline, Inset, JerseyPhoto, Screen, Stack, Text, TextField } from "@/ui";
 
 /**
- * Detaljer drill: only the optional Badge and Noter. Size and condition moved to the hub
- * (design lock: Confirm and Save, Revision 2026-10-09, item 1).
+ * Board Tilføj · Detaljer: the jersey in one line, size and condition, then the optional Badge
+ * and Noter. Gem keeps the draft and goes back to Confirm.
  */
 export function ConfirmDetailsScreen() {
-  const router = useRouter();
-  const theme = useTheme();
-  const insets = useSafeAreaInsets();
+  const theme = useKitTheme();
   const { sessionId } = useLocalSearchParams<{
     sessionId: string;
   }>();
@@ -31,48 +28,69 @@ export function ConfirmDetailsScreen() {
     return null;
   }
 
-  const fadeDockScrollPadding =
-    BUTTON_DOCK_FADE_SCROLL_PADDING + Math.max(insets.bottom, space.insetMd);
+  const scroll = captureScrollStyle(theme);
+  const summary = detailsSummaryStyle(theme);
+  const front = draft.photos.find((photo) => (photo.role ?? "front") === "front");
+  const side = draft.clubLabel ?? draft.nationalTeamLabel;
+  const detail = [
+    draft.kitTypeSelected && draft.kitType ? KIT_TYPE_LABELS_DA[draft.kitType] : null,
+    [draft.playerName, draft.playerNumber].filter(Boolean).join(" ") || null,
+  ]
+    .filter(Boolean)
+    .join(", ");
 
   return (
-    <View style={[styles.container, { backgroundColor: theme.canvas }]}>
-      <ConfirmDrillHeader title="Detaljer" onBack={() => router.back()} />
+    <Screen safeBottom avoidKeyboard>
       <ScrollView
-        contentContainerStyle={[styles.scrollContent, { paddingBottom: fadeDockScrollPadding }]}
+        style={scroll.fill}
+        contentContainerStyle={scroll.content}
         keyboardShouldPersistTaps="handled"
       >
+        <Inset x="lg">
+          <Stack gap="md">
+            <Text variant="screenTitle" accessibilityRole="header">
+              Trøjens detaljer
+            </Text>
+            <Inline gap="md">
+              <View style={summary.thumb}>
+                <JerseyPhoto source={front ? { uri: front.uri } : undefined} variant="thumb" />
+              </View>
+              <View style={summary.text}>
+                <Text variant="heading">{side ?? "Vælg klub og sæson"}</Text>
+                {detail ? (
+                  <Text variant="caption" color="contentSecondary">
+                    {detail}
+                  </Text>
+                ) : null}
+              </View>
+              {draft.seasonLabel ? <Text variant="season">{draft.seasonLabel}</Text> : null}
+            </Inline>
+          </Stack>
+        </Inset>
+
+        <ConfirmSizeCondition draft={draft} mutate={mutate} showHint />
+
         <ConfirmBadgeSection draft={draft} mutate={mutate} />
 
-        <TextField
-          label="Noter"
-          meta="Valgfrit"
-          value={draft.notes}
-          onChangeText={(text) => {
-            mutate((current) => setDraftNotes(current, current.activeDraftId, text));
-          }}
-          multiline
-        />
+        <Inset x="lg">
+          <Stack gap="sm">
+            <Text variant="headingSm">Noter</Text>
+            <TextField
+              label="Noter"
+              placeholder="Fx hvor du har den fra"
+              value={draft.notes}
+              onChangeText={(text) => {
+                mutate((current) => setDraftNotes(current, current.activeDraftId, text));
+              }}
+              multiline
+            />
+          </Stack>
+        </Inset>
       </ScrollView>
 
-      <ButtonDock variant="fade">
-        <Button
-          label="Gem"
-          variant="primary"
-          width="fill"
-          onPress={handleCommitDrill}
-          testID="confirm-details-save"
-        />
-      </ButtonDock>
-    </View>
+      <Inset x="lg">
+        <Button label="Gem" onPress={handleCommitDrill} testID="confirm-details-save" />
+      </Inset>
+    </Screen>
   );
 }
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
-  scrollContent: {
-    padding: space.insetLg,
-    gap: space.gapLg,
-  },
-});
