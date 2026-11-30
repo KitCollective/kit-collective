@@ -25,7 +25,7 @@ export function ExportPaper({
       <View style={style.paper}>
         <View style={style.head}>
           <Text variant="seasonSm" numberOfLines={1}>
-            {handle}
+            {handle.toUpperCase()}
           </Text>
           <Text variant="caption" color="contentSecondary">
             {date}

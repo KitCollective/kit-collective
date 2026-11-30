@@ -1,4 +1,5 @@
 import type { CollectionExportFormat } from "@kit/api-contract";
+import { requireOptionalNativeModule } from "expo";
 import { File, Paths } from "expo-file-system";
 import { Platform } from "react-native";
 import { getApiBaseUrl } from "@/api/config";
@@ -13,7 +14,11 @@ export async function shareCollectionExport(
   accessToken: string,
   format: CollectionExportFormat,
 ): Promise<void> {
-  // Loaded on use: a binary built before the module was added still runs every other screen.
+  // A binary built before expo-sharing was added lacks its native half, and loading the package
+  // there is fatal even inside a try. Ask for the module first, then load on use.
+  if (!requireOptionalNativeModule("ExpoSharing")) {
+    throw new Error("This build cannot share files");
+  }
   const Sharing = await import("expo-sharing");
   const date = new Date().toISOString().slice(0, 10);
   const file = await File.downloadFileAsync(
