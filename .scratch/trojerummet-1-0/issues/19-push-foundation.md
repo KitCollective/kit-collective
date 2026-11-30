@@ -19,10 +19,9 @@ Device registration and a push sender (none found in the code). Milestone 4 (dec
 
 **Proven in tests only** (the boxes stay unticked until a push has reached a phone): registration and removal, one push per session, none when the result was read, none with push off.
 
-**Waiting for Nicklas**:
-- When the system prompt may come. `CONTEXT.md` (Match-push prompt) says on the first saved wish only; the offer on the sorting screen asks earlier. Either that entry changes or the offer goes.
-- Push text, and whether a yes also turns on the profile's push switch (off by default).
-- Keys: an Apple push key in EAS; a Firebase project for Android (`GOOGLE_SERVICES_JSON` at build time, FCM v1 key in EAS). `PUSH_ADAPTER=expo` in the lanes that should send.
+**Decided by Nicklas, 2026-11-30**: the system prompt may also come from the "Giv mig besked" button on the sorting screen, never by itself (`CONTEXT.md`, Sorting-done offer; the first-wish prompt stays). Push text "Bunkerne er klar" / "Dine fotos er sorteret. Se dem igennem." A yes turns the profile's push switch on.
+
+**Still needed for real delivery**: an Apple push key in EAS; a Firebase project for Android (`GOOGLE_SERVICES_JSON` at build time, FCM v1 key in EAS); `PUSH_ADAPTER=expo` in the lanes that should send.
 
 **Gaps**: Expo delivery receipts are not read (only ticket errors remove a token). The 10 s wait is a timer in the API process, so a restart inside it drops that notice. "Sortér selv i stedet" does not cancel the server's notice (an open app shows nothing).
 

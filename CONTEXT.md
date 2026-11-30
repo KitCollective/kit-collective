@@ -576,8 +576,12 @@ An Entitlement Staff writes from Admin with source `comp` and an expires date. S
 _Avoid_: granting paid Expo features via `User.role`; requiring sandbox IAP for every operator demo
 
 **Match-push prompt**:
-The OS push permission is asked when the collector saves their first Wishlist row. Not at register, not at first Wishlist tab open, not after the first Match. Profile Notify prefs remain the in-app switches.
+The OS push permission is asked when the collector saves their first Wishlist row. Not at register, not at first Wishlist tab open, not after the first Match. The one other ask is **Sorting-done offer**. Profile Notify prefs remain the in-app switches.
 _Avoid_: a launch push wall; asking only after a Match was already missed
+
+**Sorting-done offer**:
+While bulk photos sort, the sorting screen offers "Giv mig besked, når bunkerne er klar". The OS prompt comes only when the collector taps it, never by itself. A yes registers the phone and turns the profile push switch on. Decided 2026-11-30.
+_Avoid_: an automatic prompt when sorting starts; promising a push when none can be sent
 
 **Inbox** (UI: **Indbakke**):
 The collector messages place in tab slot 4 (envelope). One list: incoming Bid that wait for an answer first, then one row per Conversation (decided 2026-10-10; it replaces the separate messages and activity views). Not the Wishlist tab, not a general notification tray.
