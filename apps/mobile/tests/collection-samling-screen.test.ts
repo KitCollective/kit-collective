@@ -43,6 +43,26 @@ describe("Samling on the Trøjerummet system", () => {
   });
 });
 
+describe("Samling's draft and offline states", () => {
+  it("resumes a parked capture in every state that has a header", () => {
+    expect(screen().match(/<DraftResumeRow \/>/g)).toHaveLength(3);
+  });
+
+  it("says when there is no connection and keeps the jerseys on screen", () => {
+    expect(screen()).toContain('variant="offline"');
+    expect(screen()).toContain("setOffline(isUnreachable(error))");
+    expect(screen()).toContain("retryWhileOffline(");
+  });
+
+  it("tells an unanswered request apart by the name the API client gives its errors", () => {
+    expect(read("src/api/collection.ts")).toContain('this.name = "CollectionFetchError"');
+  });
+
+  it("loads with the crest bar's shape above the tiles", () => {
+    expect(read("src/collection/collection-loading.tsx")).toContain("<CrestSkeletonRow");
+  });
+});
+
 describe("Samling's crest filter", () => {
   it("replaces the shortcut chips and the facts block", () => {
     expect(screen()).toContain("<CrestFilterBar");

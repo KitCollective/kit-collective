@@ -1,6 +1,7 @@
 import type { CollectionJersey } from "@kit/api-contract";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { AppState } from "react-native";
 import { fetchCollectionJerseys } from "@/api/collection";
 import { useAuth } from "@/auth/AuthProvider";
 import { useCaptureChooser } from "@/capture/capture-chooser";
@@ -8,6 +9,7 @@ import { type CaptureSource, startCaptureFromSource } from "@/capture/captureSou
 import { ActiveViewChip } from "@/collection/active-view-chip";
 import { CollectionGrid } from "@/collection/collection-grid";
 import { CollectionLoading } from "@/collection/collection-loading";
+import { isUnreachable, retryWhileOffline } from "@/collection/collection-offline";
 import {
   buildCollectionView,
   COLLECTION_VIEW_LABELS_DA,
@@ -24,12 +26,12 @@ import {
   storeCollectionViewPrefs,
 } from "@/collection/collection-view-prefs";
 import { CrestFilterBar } from "@/collection/crest-filter-bar";
+import { DraftResumeRow } from "@/collection/draft-resume-row";
 import { FilteredEmpty } from "@/collection/filtered-empty";
 import { FirstArrivalSlot } from "@/collection/first-arrival-slot";
-import { SAMLING_EMPTY, SAMLING_ERROR } from "@/collection/samling-copy";
+import { SAMLING_EMPTY, SAMLING_ERROR, SAMLING_OFFLINE } from "@/collection/samling-copy";
 import { ViewSortSheet } from "@/collection/view-sort-sheet";
 import { CollectionHeader } from "@/components/collection-header";
-import { ParkedSessionRow } from "@/components/parked-session-row";
 import { tabBarContentInset } from "@/components/tab-bar-metrics";
 import { FIRST_ARRIVAL_NOTE, FIRST_ARRIVAL_SLOT_LABEL } from "@/first-session/first-arrival-copy";
 import { RESULT_COLLECTION_BUD_CAPTION } from "@/first-session/jersey-details-copy";
@@ -48,7 +50,7 @@ import {
 import { ProfilePrompt } from "@/profile-prompt/profile-prompt";
 import { securePromptStore } from "@/profile-prompt/secure-prompt-store";
 import { useStableSafeAreaInsets } from "@/theme/use-stable-safe-area-insets";
-import { EmptyState, Inset, Screen, Text } from "@/ui";
+import { Banner, EmptyState, Inset, Screen, Text } from "@/ui";
 
 export default function CollectionScreen() {
   return <PlacePagerScreen place="collection" />;
@@ -76,6 +78,7 @@ function CollectionHome() {
   const isLive = useIsPlaceHomeLive("collection");
   const [loading, setLoading] = useState(cachedCollection == null);
   const [loadFailed, setLoadFailed] = useState(false);
+  const [offline, setOffline] = useState(false);
   const [jerseys, setJerseys] = useState<CollectionJersey[]>(cachedCollection?.allJerseys ?? []);
   const totalJerseyCount = jerseys.length;
   const [teamKey, setTeamKey] = useState<string | null>(null);
@@ -114,8 +117,10 @@ function CollectionHome() {
       hasInitialLoadRef.current = true;
       setCollectionLoaded(true);
       setLoadFailed(false);
-    } catch {
+      setOffline(false);
+    } catch (error) {
       setLoadFailed(true);
+      setOffline(isUnreachable(error));
     } finally {
       setLoading(false);
     }
@@ -126,6 +131,13 @@ function CollectionHome() {
       void loadAll();
     }
   }, [accessToken, isLive, loadAll]);
+
+  useEffect(() => {
+    if (!offline || !isLive) {
+      return;
+    }
+    return retryWhileOffline(() => void loadAll(), AppState);
+  }, [offline, isLive, loadAll]);
 
   useEffect(() => {
     if (!userId) {
@@ -256,7 +268,7 @@ function CollectionHome() {
     return (
       <Screen>
         <CollectionHeader />
-        <ParkedSessionRow />
+        <DraftResumeRow />
         <Inset y="xxl">
           <EmptyState
             testID="collection-error"
@@ -273,7 +285,7 @@ function CollectionHome() {
     return (
       <Screen>
         <CollectionHeader onAddPress={isFirstArrival ? () => void startCapture() : undefined} />
-        <ParkedSessionRow />
+        <DraftResumeRow />
         {resultCaption}
         {isFirstArrival ? (
           <FirstArrivalSlot
@@ -308,6 +320,14 @@ function CollectionHome() {
   return (
     <Screen>
       <CollectionHeader count={totalJerseyCount} onAddPress={() => void startCapture()} />
+      {offline ? (
+        <Banner
+          testID="collection-offline"
+          variant="offline"
+          title={SAMLING_OFFLINE.title}
+          message={SAMLING_OFFLINE.message}
+        />
+      ) : null}
       {resultCaption}
       {shouldShowProfilePrompt({
         jerseyCount: totalJerseyCount,
@@ -318,7 +338,7 @@ function CollectionHome() {
           onDismiss={dismissPrompt}
         />
       ) : null}
-      <ParkedSessionRow />
+      <DraftResumeRow />
       <CrestFilterBar
         crests={crests}
         selected={collectionView.teamKey}

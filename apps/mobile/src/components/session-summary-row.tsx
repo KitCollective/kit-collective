@@ -18,9 +18,8 @@ type SessionSummaryRowProps = {
 };
 
 /**
- * The summary row both ends of a capture session share: the overview's inbox row (**4 fotos uden
- * trøje**, **Sortér**) and Samling's parked row (**3 trøjer mangler**, **Fortsæt**). `fill.secondary`,
- * `radius.md`, overlapping 4:5 thumbs, a `heading-sm` title, a `caption` line, a pill.
+ * The overview's inbox row (**4 fotos uden trøje**, **Sortér**): `fill.secondary`, `radius.md`,
+ * overlapping 4:5 thumbs, a `heading-sm` title, a `caption` line, a pill.
  */
 export function SessionSummaryRow({
   thumbUris,
