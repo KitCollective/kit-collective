@@ -588,7 +588,7 @@ The OS push permission is asked when the collector saves their first Wishlist ro
 _Avoid_: a launch push wall; asking only after a Match was already missed
 
 **Sorting-done offer**:
-While bulk photos sort, the sorting screen offers "Giv mig besked, når bunkerne er klar". The OS prompt comes only when the collector taps it, never by itself. A yes registers the phone and turns the profile push switch on. Decided 2026-11-30.
+While bulk photos sort, the sorting screen offers "Giv mig besked, når bunkerne er klar". The OS prompt comes only when the collector taps it, never by itself. A yes registers the phone and records the Collector's yes to push (`user.push_enabled`); the topic switches under **Notifikationer** decide what is sent. Decided 2026-11-30.
 _Avoid_: an automatic prompt when sorting starts; promising a push when none can be sent
 
 **Inbox** (UI: **Indbakke**):

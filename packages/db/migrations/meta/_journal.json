@@ -456,6 +456,13 @@
       "when": 1789600000000,
       "tag": "0064_message_mail",
       "breakpoints": true
+    },
+    {
+      "idx": 65,
+      "version": "7",
+      "when": 1789610000000,
+      "tag": "0065_notification_choices",
+      "breakpoints": true
     }
   ]
 }

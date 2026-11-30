@@ -14,6 +14,8 @@ const pushSwitchesSchema = z
     bids: z.boolean(),
     messages: z.boolean(),
     wishMatches: z.boolean(),
+    /** A jersey the Collector has as Favorit opens for bids. Push only. */
+    favoriteOpened: z.boolean(),
   })
   .strict();
 
@@ -46,5 +48,5 @@ export type NotificationPrefsUpdate = z.infer<typeof notificationPrefsUpdateSche
 /** What a Collector with no stored record has. */
 export const NOTIFICATION_PREFS_DEFAULTS: NotificationPrefs = {
   email: { bids: true, messages: true, wishMatches: true, news: false },
-  push: { bids: true, messages: true, wishMatches: true },
+  push: { bids: true, messages: true, wishMatches: true, favoriteOpened: true },
 };

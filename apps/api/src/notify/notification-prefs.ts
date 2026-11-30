@@ -25,7 +25,12 @@ export async function loadNotificationPrefs(db: Db, userId: string): Promise<Not
       wishMatches: row.emailWishMatches,
       news: row.emailNews,
     },
-    push: { bids: row.pushBids, messages: row.pushMessages, wishMatches: row.pushWishMatches },
+    push: {
+      bids: row.pushBids,
+      messages: row.pushMessages,
+      wishMatches: row.pushWishMatches,
+      favoriteOpened: row.pushFavoriteOpened,
+    },
   };
 }
 
@@ -48,6 +53,7 @@ export async function saveNotificationPrefs(
     pushBids: merged.push.bids,
     pushMessages: merged.push.messages,
     pushWishMatches: merged.push.wishMatches,
+    pushFavoriteOpened: merged.push.favoriteOpened,
     updatedAt: new Date(),
   };
 

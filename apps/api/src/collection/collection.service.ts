@@ -1415,9 +1415,36 @@ export class CollectionService {
     // A jersey that opens for bids may be what somebody wishes for; a private one is skipped there.
     if (body.biddingEnabled) {
       this.matchQueueService.enqueueForJersey(jerseyId, userId);
+      // Not awaited: a much-favourited jersey must not make its owner wait.
+      void this.pushFavoritersOfOpened(userId, jerseyId);
     }
 
     return { jersey: await this.loadOwnJerseyOrThrow(userId, jerseyId) };
+  }
+
+  /** Tells each Collector who has the jersey as Favorit. A private jersey never opens. */
+  private async pushFavoritersOfOpened(ownerId: string, jerseyId: string): Promise<void> {
+    await this.afterCommit(async () => {
+      const favoriters = await this.db
+        .select({ collectorId: userJerseyFavorite.collectorId })
+        .from(userJerseyFavorite)
+        .innerJoin(userJersey, eq(userJersey.id, userJerseyFavorite.userJerseyId))
+        .where(
+          and(
+            eq(userJerseyFavorite.userJerseyId, jerseyId),
+            eq(userJersey.biddingEnabled, true),
+            eq(userJersey.private, false),
+          ),
+        );
+      for (const { collectorId } of favoriters) {
+        await this.pushGate.send({
+          kind: "favorite-opened",
+          recipientId: collectorId,
+          actorId: ownerId,
+          jerseyId,
+        });
+      }
+    });
   }
 
   async patchPrivate(userId: string, jerseyId: string, rawBody: unknown) {

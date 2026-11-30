@@ -28,14 +28,16 @@ const NO_EMAIL_SWITCHES: NotificationPrefsUpdate = {
 // The kinds of the twelve mails in the e-mail lock, by number.
 const BIDS = ["bid-new", "bid-accepted", "bid-declined"] as const; // 05–07
 const MESSAGES = ["message-new"] as const; // 08
-const WISH_MATCHES = ["wish-match", "trial-ending", "plus-expired"] as const; // 09–11
+const WISH_MATCHES = ["wish-match"] as const; // 09
 const ALWAYS = [
   "code",
   "email-change-code",
   "email-changed",
   "account-deleted",
   "jersey-taken-down",
-] as const; // 01–04 and 12
+  "trial-ending",
+  "plus-expired",
+] as const; // 01–04 and 10–12
 
 describe("Notify decides whether a mail is sent to a Collector", () => {
   let db: ReturnType<typeof createDb>;
@@ -109,7 +111,7 @@ describe("Notify decides whether a mail is sent to a Collector", () => {
 
   it("ignores the push switches", async () => {
     await saveNotificationPrefs(db.db, userId, {
-      push: { bids: false, messages: false, wishMatches: false },
+      push: { bids: false, messages: false, wishMatches: false, favoriteOpened: true },
     });
 
     expect(await notify.shouldSend("bid-new", userId)).toBe(true);
@@ -119,7 +121,7 @@ describe("Notify decides whether a mail is sent to a Collector", () => {
   it.each(ALWAYS)("sends %s with every switch off", async (kind) => {
     await saveNotificationPrefs(db.db, userId, {
       ...NO_EMAIL_SWITCHES,
-      push: { bids: false, messages: false, wishMatches: false },
+      push: { bids: false, messages: false, wishMatches: false, favoriteOpened: true },
     });
 
     expect(await notify.shouldSend(kind, userId)).toBe(true);

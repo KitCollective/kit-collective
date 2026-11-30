@@ -8,7 +8,7 @@ import {
 describe("notificationPrefsSchema", () => {
   const sample = {
     email: { bids: false, messages: false, wishMatches: true, news: true },
-    push: { bids: true, messages: false, wishMatches: true },
+    push: { bids: true, messages: false, wishMatches: true, favoriteOpened: true },
   };
 
   it("round-trips prefs", () => {
@@ -24,7 +24,7 @@ describe("notificationPrefsSchema", () => {
   it("defaults: bids and messages on, wish matches on, news off, push on", () => {
     expect(NOTIFICATION_PREFS_DEFAULTS).toEqual({
       email: { bids: true, messages: true, wishMatches: true, news: false },
-      push: { bids: true, messages: true, wishMatches: true },
+      push: { bids: true, messages: true, wishMatches: true, favoriteOpened: true },
     });
   });
 });

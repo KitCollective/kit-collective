@@ -118,7 +118,7 @@ describe("Identity /v1 notification preferences", () => {
 
     expect(notificationPrefsSchema.parse(JSON.parse(second.body))).toEqual({
       email: { bids: false, messages: true, wishMatches: true, news: false },
-      push: { bids: true, messages: false, wishMatches: true },
+      push: { bids: true, messages: false, wishMatches: true, favoriteOpened: true },
     });
   });
 
@@ -128,7 +128,7 @@ describe("Identity /v1 notification preferences", () => {
 
     await patchPrefs(alice.accessToken, {
       email: { bids: false, messages: false, wishMatches: false, news: true },
-      push: { bids: false, messages: false, wishMatches: false },
+      push: { bids: false, messages: false, wishMatches: false, favoriteOpened: true },
     });
 
     const bobRead = notificationPrefsSchema.parse(
@@ -165,7 +165,7 @@ describe("Identity /v1 notification preferences", () => {
     const exported = identityExportSchema.parse(JSON.parse(response.body));
     expect(exported.notificationPrefs).toEqual({
       email: { bids: true, messages: true, wishMatches: true, news: true },
-      push: { bids: false, messages: true, wishMatches: true },
+      push: { bids: false, messages: true, wishMatches: true, favoriteOpened: true },
     });
   });
 

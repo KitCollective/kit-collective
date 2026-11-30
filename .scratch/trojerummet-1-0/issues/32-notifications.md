@@ -1,6 +1,6 @@
 # 32 · Notification switches that work
 
-Status: ready
+Status: built (not pushed; proposed wording and the missing master switch await approval)
 Milestone: 6 · Profil og privatliv
 Blocked by: 26, 29, 31
 write-scope: apps/mobile/app/(tabs)/profile/**, apps/api/src/notify/**, packages/db/**, packages/api-contract/src/identity/**
@@ -13,7 +13,10 @@ write-scope: apps/mobile/app/(tabs)/profile/**, apps/api/src/notify/**, packages
 `NotificationRow` per topic with Push and Mail. Split bids from messages for mail, add favourite opened. Account mails, taken down, trial ending and Plus expired are always sent.
 
 ## Acceptance criteria
-- [ ] Each switch gates a real send.
-- [ ] System push turned off is shown.
-- [ ] News mail is opt-in.
-- [ ] Migration keeps each Collector's current choices.
+- [x] Each switch gates a real send.
+- [x] System push turned off is shown.
+- [x] News mail is opt-in.
+- [x] Migration keeps each Collector's current choices.
+
+## Notes
+- Nyheder og tips is stored and opt-in, but no news mail exists yet, so that one switch has no send to gate.

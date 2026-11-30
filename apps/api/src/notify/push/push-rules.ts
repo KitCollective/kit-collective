@@ -90,4 +90,15 @@ export const PUSH_RULES: Rules = {
       data: { type: "jersey", jerseyId },
     }),
   },
+  "favorite-opened": {
+    topic: "favoriteOpened",
+    copyApproved: false,
+    // Once per jersey, however often it closes and opens again.
+    dedupeKey: ({ jerseyId }) => `favorite-opened:${jerseyId}`,
+    compose: ({ jerseyId }) => ({
+      title: "En favorit er åben for bud",
+      body: "Tryk for at se trøjen.",
+      data: { type: "jersey", jerseyId },
+    }),
+  },
 };

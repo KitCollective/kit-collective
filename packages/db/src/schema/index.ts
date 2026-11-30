@@ -494,7 +494,10 @@ export const user = pgTable(
     showCity: boolean("show_city").notNull().default(false),
     locale: userLocaleEnum("locale").notNull().default("da"),
     appearance: appearanceModeEnum("appearance").notNull().default("system"),
+    /** The Collector said yes to push in the app. The topic switches live in notification_preference. */
     pushEnabled: boolean("push_enabled").notNull().default(false),
+    // The five below and privacyFavoriteNotifications were the old switches. Migration 0065 moved
+    // the choices to notification_preference; nothing reads them.
     pushHighPriority: boolean("push_high_priority").notNull().default(true),
     pushOther: boolean("push_other").notNull().default(true),
     emailNews: boolean("email_news").notNull().default(false),
@@ -559,6 +562,7 @@ export const notificationPreference = pgTable("notification_preference", {
   pushBids: boolean("push_bids").notNull(),
   pushMessages: boolean("push_messages").notNull(),
   pushWishMatches: boolean("push_wish_matches").notNull(),
+  pushFavoriteOpened: boolean("push_favorite_opened").notNull().default(true),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
 

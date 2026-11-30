@@ -1,41 +1,29 @@
-import type { IdentityPrefs } from "@kit/api-contract";
 import { useRouter } from "expo-router";
+import { Linking, View } from "react-native";
 import Toast from "react-native-toast-message";
+import { useKitTheme } from "@/kit-theme";
 import { copy } from "@/locales";
-import { useIdentityPrefs } from "@/prefs/use-identity-prefs";
+import {
+  NotificationColumns,
+  NotificationRow,
+  PushBlockedNotice,
+} from "@/profile/notification-row";
+import { notificationStyle } from "@/profile/notification-style";
+import { buildNotificationSections } from "@/profile/notifications-view-model";
 import { ProfileScroll } from "@/profile/profile-scroll";
 import { SectionHeading } from "@/profile/section";
+import { useNotificationSettings } from "@/profile/use-notification-settings";
 import { useStableSafeAreaInsets } from "@/theme/use-stable-safe-area-insets";
-import { DrillHeader, ListRow, Screen } from "@/ui";
+import { Banner, DrillHeader, Screen, Text } from "@/ui";
 
-type Switch = "pushEnabled" | "pushHighPriority" | "pushOther" | "emailNews" | "emailHighPriority";
-
-/** The two old notification pages in one list. Ticket 32 replaces the switches. */
 export default function NotificationsScreen() {
   const router = useRouter();
   const insets = useStableSafeAreaInsets();
-  const { prefs, patchPrefs } = useIdentityPrefs();
-
-  async function change(update: Partial<IdentityPrefs>) {
-    try {
-      await patchPrefs(update);
-    } catch {
-      Toast.show({ type: "kitError", position: "bottom", text1: copy.profile.changeFailed });
-    }
-  }
-
-  const row = (field: Switch, title: string, helper?: string) =>
-    prefs ? (
-      <ListRow
-        variant="switch"
-        title={title}
-        helper={helper}
-        on={prefs[field]}
-        disabled={(field === "pushHighPriority" || field === "pushOther") && !prefs.pushEnabled}
-        onChange={(value) => void change({ [field]: value })}
-        testID={`notification-${field}`}
-      />
-    ) : null;
+  const style = notificationStyle(useKitTheme());
+  const words = copy.settings.notificationList;
+  const { prefs, push, failed, reload, changePush, changeMail } = useNotificationSettings(() =>
+    Toast.show({ type: "kitError", position: "bottom", text1: copy.profile.changeFailed }),
+  );
 
   return (
     <Screen testID="profile-notifications">
@@ -45,29 +33,40 @@ export default function NotificationsScreen() {
         onBack={() => router.back()}
       />
       <ProfileScroll bottomInset={insets.bottom}>
-        <SectionHeading title={copy.settings.notificationList.pushSection} />
-        {row("pushEnabled", copy.settings.notificationList.pushEnabled)}
-        {row(
-          "pushHighPriority",
-          copy.settings.notificationList.pushHighPriority,
-          copy.settings.notificationList.pushHighPriorityHelper,
-        )}
-        {row(
-          "pushOther",
-          copy.settings.notificationList.pushOther,
-          copy.settings.notificationList.pushOtherHelper,
-        )}
-        <SectionHeading title={copy.settings.notificationList.mailSection} />
-        {row(
-          "emailNews",
-          copy.settings.notificationList.mailNews,
-          copy.settings.notificationList.mailNewsHelper,
-        )}
-        {row(
-          "emailHighPriority",
-          copy.settings.notificationList.mailHighPriority,
-          copy.settings.notificationList.mailHighPriorityHelper,
-        )}
+        {failed ? (
+          <Banner
+            variant="error"
+            title={copy.prefs.loadFailed}
+            action={{ label: copy.profile.retry, onPress: () => void reload() }}
+          />
+        ) : null}
+        {prefs ? (
+          <>
+            {push === "blocked" ? (
+              <PushBlockedNotice onOpenSettings={() => void Linking.openSettings()} />
+            ) : null}
+            <NotificationColumns pushBlocked={push === "blocked"} />
+            {buildNotificationSections(prefs, push).map((section) => (
+              <View key={section.title}>
+                <SectionHeading title={section.title} />
+                {section.rows.map((row) => (
+                  <NotificationRow
+                    key={row.key}
+                    row={row}
+                    onPush={(on) => row.push && void changePush(row.push.topic, on)}
+                    onMail={(on) => row.mail && void changeMail(row.mail.topic, on)}
+                  />
+                ))}
+              </View>
+            ))}
+            <SectionHeading title={words.alwaysTitle} />
+            <View style={style.always}>
+              <Text variant="body" color="contentSecondary">
+                {words.always}
+              </Text>
+            </View>
+          </>
+        ) : null}
       </ProfileScroll>
     </Screen>
   );

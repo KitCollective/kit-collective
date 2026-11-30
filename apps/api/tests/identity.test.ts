@@ -1116,8 +1116,7 @@ describe("Identity /v1", () => {
     });
     expect(initial.statusCode).toBe(200);
     const defaults = identityPrefsSchema.parse(JSON.parse(initial.body));
-    expect(defaults.emailNews).toBe(false);
-    expect(defaults.emailHighPriority).toBe(true);
+    expect(defaults.pushEnabled).toBe(false);
 
     const patch = await app.inject({
       method: "PATCH",
@@ -1125,7 +1124,6 @@ describe("Identity /v1", () => {
       headers: { authorization: `Bearer ${session.accessToken}` },
       payload: {
         pushEnabled: true,
-        pushHighPriority: false,
         locale: "en",
         appearance: "dark",
         privacyPersonalised: false,
@@ -1135,7 +1133,6 @@ describe("Identity /v1", () => {
     const updated = identityPrefsSchema.parse(JSON.parse(patch.body));
     expect(updated).toMatchObject({
       pushEnabled: true,
-      pushHighPriority: false,
       locale: "en",
       appearance: "dark",
       privacyPersonalised: false,

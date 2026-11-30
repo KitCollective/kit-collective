@@ -308,6 +308,31 @@ describe("The push gate /v1", () => {
     ]);
   });
 
+  it("tells each Collector with the jersey as Favorit once when it opens, behind their switch", async () => {
+    const owner = await collector();
+    const jerseyId = await jersey(owner);
+    const [fan, quiet] = [await collector(), await collector()];
+    for (const who of [fan, quiet]) {
+      const added = await call(who, "POST", "/v1/collection/favorites", {
+        userJerseyId: jerseyId,
+      });
+      expect(added.statusCode).toBeLessThan(300);
+    }
+    const { db, pool } = createDb(DATABASE_URL);
+    await saveNotificationPrefs(db, quiet.id, { push: { favoriteOpened: false } });
+    await pool.end();
+
+    await openForBids(owner, jerseyId);
+    await vi.waitFor(() => expect(pushesTo(fan)).toHaveLength(1));
+    await openForBids(owner, jerseyId, false);
+    await openForBids(owner, jerseyId);
+    await new Promise((resolve) => setTimeout(resolve, 300));
+
+    expect(pushesTo(fan).map((push) => push.title)).toEqual(["En favorit er åben for bud"]);
+    expect(pushesTo(quiet)).toEqual([]);
+    expect(pushesTo(owner)).toEqual([]);
+  });
+
   it("keeps unapproved words away from a sender that reaches phones", async () => {
     const { owner, jerseyId } = await openJersey();
     Object.defineProperty(sender, "reachesPhones", { value: true, configurable: true });
