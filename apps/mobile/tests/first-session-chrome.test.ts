@@ -9,70 +9,25 @@ function readFirstSession(file: string) {
 }
 
 describe("first-session visual host chrome", () => {
-  it("paints welcome and demo on fill.primary with inverse tokens and the white lockup", () => {
-    const welcome = readFirstSession("welcome-screen.tsx");
-    const demo = readFirstSession("demo-screen.tsx");
-    const wall = readFirstSession("jersey-wall.tsx");
+  it("draws welcome and demo from the primitives, with no style sheet and no raw colour", () => {
+    for (const file of ["welcome-screen.tsx", "demo-screen.tsx"]) {
+      const source = readFirstSession(file);
 
-    expect(welcome).toContain("color.fillPrimary");
-    expect(welcome).toContain("kitcollective-lockup-white.svg");
-    expect(welcome).toContain("WELCOME_HEADLINE");
-    expect(welcome).toContain("typography.display");
-    expect(demo).toContain("color.fillPrimary");
-    expect(wall).toContain("color.scrim");
-    for (const source of [welcome, demo, wall]) {
-      expect(source).not.toContain("theme.canvas");
+      expect(source).toContain('from "@/ui"');
+      expect(source).not.toContain("StyleSheet");
       expect(source).not.toContain("prototype-first-run");
       expect(source).not.toContain("FloatingTabBar");
       expect(source).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
     }
   });
 
-  it("welcome offers three example tiles, a secondary own-photo action and a tertiary account action", () => {
-    const welcome = readFirstSession("welcome-screen.tsx");
-
-    expect(welcome).toContain("EXAMPLE_JERSEYS.map");
-    expect(welcome).toContain("onStartDemo(exampleId, origins)");
-    expect(welcome).toContain('variant="secondary"');
-    expect(welcome).toContain('variant="tertiary"');
-    expect(welcome).toContain("WELCOME_OWN_PHOTO_LABEL");
-    expect(welcome).toContain("WELCOME_HAVE_ACCOUNT_LABEL");
-    expect(welcome).not.toContain("Næste");
-  });
-
-  it("the wall, travel and Vision-at-work motion follow Brand moments and honour Reduce Motion", () => {
-    const wall = readFirstSession("jersey-wall.tsx");
-    const demo = readFirstSession("demo-screen.tsx");
-    const welcome = readFirstSession("welcome-screen.tsx");
+  it("keeps the Vision scan moment's timing and the demo off the network", () => {
     const moments = readFirstSession("brand-moments.ts");
 
-    expect(wall).toContain("reduceMotion");
-    expect(wall).toContain("withRepeat");
-    expect(wall).toContain("Easing.linear");
-    expect(wall).toContain("BRAND_MOMENTS.wall.tiltDeg");
-    expect(wall).toContain('index % 2 === 0 ? "up" : "down"');
-    expect(welcome).toContain("useReduceMotion");
-    expect(welcome).toContain("riseStaggerMs");
-    expect(demo).toContain("useReduceMotion");
-    expect(demo).toContain("withSpring");
-    expect(demo).toContain("timeline.showsScanLine");
-    expect(demo).toContain("scale:");
-    expect(moments).toContain("tiltDeg: 6");
-    expect(moments).toContain("riseMs: 520");
-    expect(moments).toContain("riseStaggerMs: 90");
-    expect(moments).toContain("travelMs: 420");
     expect(moments).toContain("scanPassMs: 900");
     expect(moments).toContain("rowRevealMs: 260");
-  });
-
-  it("the stage is 4:5 and the demo never touches the network", () => {
-    const demo = readFirstSession("demo-screen.tsx");
-    const data = readFirstSession("demo.ts");
-    const welcome = readFirstSession("welcome-screen.tsx");
-
-    expect(readFirstSession("vision-stage.tsx")).toContain("5 / 4");
-    expect(demo).toContain("stageRectFor");
-    for (const source of [demo, data, welcome]) {
+    for (const file of ["demo-screen.tsx", "demo.ts", "welcome-screen.tsx"]) {
+      const source = readFirstSession(file);
       expect(source).not.toMatch(/@\/api\//);
       expect(source).not.toMatch(/\bfetch\(|startUnsignedVisionSuggest|apiClient|axios/);
     }

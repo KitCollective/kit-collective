@@ -23,7 +23,7 @@ type FirstSessionChooserScreenProps = {
 };
 
 /**
- * Brug mit eget foto: the source sheet over the welcome screen (Tag billede,
+ * Kom i gang: the source sheet over the welcome screen (Tag billede,
  * Fotobibliotek, Filer). Up to three photos become one jersey. Cancelling a
  * picker or the camera brings the sheet back.
  */

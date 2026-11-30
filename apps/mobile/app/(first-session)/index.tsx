@@ -34,7 +34,7 @@ import {
 } from "@/first-session/session";
 import { useResendCountdown } from "@/first-session/use-resend-countdown";
 import { VisionFailedScreen } from "@/first-session/vision-failed-screen";
-import { type ExampleOrigins, WelcomeScreen } from "@/first-session/welcome-screen";
+import { WelcomeScreen } from "@/first-session/welcome-screen";
 import { LoadingScreen } from "../_layout";
 
 export default function FirstSessionHost() {
@@ -51,7 +51,6 @@ export default function FirstSessionHost() {
   const [emailError, setEmailError] = useState<string | null>(null);
   const [showThrottleBanner, setShowThrottleBanner] = useState(false);
   const [socialBusy, setSocialBusy] = useState<IdentityLinkedProvider | null>(null);
-  const [demoOrigins, setDemoOrigins] = useState<ExampleOrigins | null>(null);
   const [emailBusy, setEmailBusy] = useState(false);
   const [code, setCode] = useState("");
   const [codeStatus, setCodeStatus] = useState<CodeScreenStatus>("idle");
@@ -246,20 +245,14 @@ export default function FirstSessionHost() {
     <>
       {backdrop === "welcome" ? (
         <WelcomeScreen
-          onStartDemo={(exampleId, origins) => {
-            setDemoOrigins(origins);
-            dispatch({ type: "startDemo", exampleId });
-          }}
-          onOwnPhoto={() => {
-            dispatch({ type: "startAdd" });
-          }}
+          onStartDemo={(exampleId) => dispatch({ type: "startDemo", exampleId })}
+          onStart={() => dispatch({ type: "startAdd" })}
           onHaveAccount={() => openDoor()}
         />
       ) : null}
       {backdrop === "demo" && session.demoExampleId ? (
         <DemoScreen
           example={exampleById(session.demoExampleId)}
-          origins={demoOrigins}
           onStart={() => openDoor()}
           onTryAnother={() => {
             dispatch({ type: "demoTryAnother" });

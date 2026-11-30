@@ -21,8 +21,8 @@ export type FirstSessionIdentitySession = {
   emailVerified: boolean;
 };
 
-/** The three bundled example jerseys offered on the welcome screen. */
-export type DemoExampleId = "example-1" | "example-2" | "example-3";
+/** The bundled example jerseys on the welcome screen's rail. */
+export type DemoExampleId = "example-1" | "example-2" | "example-3" | "example-4" | "example-5";
 
 /** The screen a door sheet sits on top of. */
 export type DoorOver = "welcome" | "demo" | "analysing" | "vision-failed";
