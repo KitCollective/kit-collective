@@ -534,6 +534,12 @@ export {
   identitySocialLoginSchema,
 } from "./identity/social.js";
 export {
+  WAITLIST_SIGNUP_CAP,
+  WAITLIST_SOURCE_PATTERN,
+  type WaitlistSignupRequest,
+  waitlistSignupRequestSchema,
+} from "./waitlist/signup.js";
+export {
   WISHLIST_MATCH_CAP,
   type WishlistEntries,
   type WishlistEntry,
