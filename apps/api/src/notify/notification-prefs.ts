@@ -20,7 +20,8 @@ export async function loadNotificationPrefs(db: Db, userId: string): Promise<Not
 
   return {
     email: {
-      bidsAndMessages: row.emailBidsAndMessages,
+      bids: row.emailBids,
+      messages: row.emailMessages,
       wishMatches: row.emailWishMatches,
       news: row.emailNews,
     },
@@ -40,7 +41,8 @@ export async function saveNotificationPrefs(
     push: { ...current.push, ...update.push },
   };
   const values = {
-    emailBidsAndMessages: merged.email.bidsAndMessages,
+    emailBids: merged.email.bids,
+    emailMessages: merged.email.messages,
     emailWishMatches: merged.email.wishMatches,
     emailNews: merged.email.news,
     pushBids: merged.push.bids,

@@ -56,7 +56,7 @@ describe("identityExportSchema", () => {
       birthday: null,
       userJerseyIds: ["660e8400-e29b-41d4-a716-446655440001"],
       notificationPrefs: {
-        email: { bidsAndMessages: true, wishMatches: true, news: false },
+        email: { bids: true, messages: true, wishMatches: true, news: false },
         push: { bids: true, messages: true, wishMatches: true },
       },
     };

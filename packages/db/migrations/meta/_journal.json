@@ -449,6 +449,13 @@
       "when": 1789590000000,
       "tag": "0063_push_delivery",
       "breakpoints": true
+    },
+    {
+      "idx": 64,
+      "version": "7",
+      "when": 1789600000000,
+      "tag": "0064_message_mail",
+      "breakpoints": true
     }
   ]
 }

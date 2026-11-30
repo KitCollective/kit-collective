@@ -1,7 +1,7 @@
 import type { MailKind } from "./mail-event.js";
 
 /** `always` mails are never switched off; the others follow one e-mail switch of the Collector. */
-export type MailRule = "always" | "bidsAndMessages" | "wishMatches";
+export type MailRule = "always" | "bids" | "messages" | "wishMatches";
 
 /**
  * The twelve mails of the e-mail lock, and the legacy password-era kinds, each with its rule.
@@ -14,11 +14,12 @@ export const MAIL_PREFERENCE = {
   "email-changed": "always",
   "account-deleted": "always",
   "jersey-taken-down": "always",
-  // 05–08
-  "bid-new": "bidsAndMessages",
-  "bid-accepted": "bidsAndMessages",
-  "bid-declined": "bidsAndMessages",
-  "message-new": "bidsAndMessages",
+  // 05–07
+  "bid-new": "bids",
+  "bid-accepted": "bids",
+  "bid-declined": "bids",
+  // 08
+  "message-new": "messages",
   // 09–11
   "wish-match": "wishMatches",
   "trial-ending": "wishMatches",

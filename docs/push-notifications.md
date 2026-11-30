@@ -47,6 +47,12 @@ Not pushed for a wish: Matches found while the owner reads their own wishes, and
 | Bids declined by a take-down | Nothing tells the bidders today; not specified | none |
 | System lines in a Conversation | The bid push above already said it | none |
 
+## Mails that wait
+
+Mail 08 (new message) goes only if the message is still unread 15 minutes later, and at most once per Conversation until it is opened. The wait is a row in `message_mail`, so a restart loses nothing; every API process looks for due rows and claims one before sending (`apps/api/src/notify/message-mail.service.ts`). `MESSAGE_MAIL_DELAY_MS` shortens the wait in tests.
+
+Mail for bids (05–07) and for messages (08) are two switches; stored choices were copied to both (migration 0064).
+
 ## Open questions
 
 1. Approve or change the `proposed` words.
@@ -60,6 +66,6 @@ Not pushed for a wish: Matches found while the owner reads their own wishes, and
 | Ticket | Covered here | Left |
 | --- | --- | --- |
 | 19 | Registration, sorting push, push off | A push seen on a phone |
-| 26 | Push for new bid, answer and message, gated by the push switch, tested over HTTP | Message mail 08 (and its 15-minute unread rule), the mail switch split |
+| 26 | Push for new bid, answer and message; bid mails and message mail 08, each behind its own switch, tested over HTTP | Approved words for the flagged mail gaps and pushes; a push seen on a phone |
 | 29 | Wish match push, once per jersey, and matching when bids open | Wish match mail 09, the grey-to-colour moment |
 | 32 | Push topic switches already gate sends | The screen, favourite-opened switch, split mail switches, migration of current choices, "system push off" |

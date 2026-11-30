@@ -7,7 +7,7 @@ import {
 
 describe("notificationPrefsSchema", () => {
   const sample = {
-    email: { bidsAndMessages: false, wishMatches: true, news: true },
+    email: { bids: false, messages: false, wishMatches: true, news: true },
     push: { bids: true, messages: false, wishMatches: true },
   };
 
@@ -23,7 +23,7 @@ describe("notificationPrefsSchema", () => {
 
   it("defaults: bids and messages on, wish matches on, news off, push on", () => {
     expect(NOTIFICATION_PREFS_DEFAULTS).toEqual({
-      email: { bidsAndMessages: true, wishMatches: true, news: false },
+      email: { bids: true, messages: true, wishMatches: true, news: false },
       push: { bids: true, messages: true, wishMatches: true },
     });
   });

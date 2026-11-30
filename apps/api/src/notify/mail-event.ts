@@ -52,6 +52,14 @@ export type MailEvent =
         | { reason: "went-to-another" | "jersey-deleted" }
       );
     }
+  | {
+      kind: "message-new";
+      to: string;
+      data: {
+        senderHandle: string;
+        conversationId: string;
+      } & ({ content: "text"; text: string } | { content: "image" | "jersey"; text?: undefined });
+    }
   /** @deprecated Password-era mail, kept only while the admin app signs in through the API. */
   | { kind: "verify"; to: string; data: { url: string } }
   /** @deprecated Password-era mail, kept only while the admin app signs in through the API. */
@@ -61,8 +69,8 @@ export type MailKind = MailEvent["kind"];
 
 type DistributiveOmit<T, K extends string> = T extends unknown ? Omit<T, K> : never;
 
-/** The bid mails go to a Collector and are gated by blocks and their e-mail switch (05–07). */
+/** The mails about another Collector: gated by blocks and the recipient's e-mail switch. */
 export type CollectorMailEvent = DistributiveOmit<
-  Extract<MailEvent, { kind: "bid-new" | "bid-accepted" | "bid-declined" }>,
+  Extract<MailEvent, { kind: "bid-new" | "bid-accepted" | "bid-declined" | "message-new" }>,
   "to"
 >;

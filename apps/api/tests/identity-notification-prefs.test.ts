@@ -107,17 +107,17 @@ describe("Identity /v1 notification preferences", () => {
       JSON.parse((await getPrefs(session.accessToken)).body),
     );
     expect(read.email.news).toBe(true);
-    expect(read.email.bidsAndMessages).toBe(true);
+    expect(read.email.bids).toBe(true);
   });
 
   it("keeps an earlier change when a later update touches another switch", async () => {
     const session = await register("np-twice@example.com");
-    await patchPrefs(session.accessToken, { email: { bidsAndMessages: false } });
+    await patchPrefs(session.accessToken, { email: { bids: false } });
 
     const second = await patchPrefs(session.accessToken, { push: { messages: false } });
 
     expect(notificationPrefsSchema.parse(JSON.parse(second.body))).toEqual({
-      email: { bidsAndMessages: false, wishMatches: true, news: false },
+      email: { bids: false, messages: true, wishMatches: true, news: false },
       push: { bids: true, messages: false, wishMatches: true },
     });
   });
@@ -127,7 +127,7 @@ describe("Identity /v1 notification preferences", () => {
     const bob = await register("np-bob@example.com");
 
     await patchPrefs(alice.accessToken, {
-      email: { bidsAndMessages: false, wishMatches: false, news: true },
+      email: { bids: false, messages: false, wishMatches: false, news: true },
       push: { bids: false, messages: false, wishMatches: false },
     });
 
@@ -164,7 +164,7 @@ describe("Identity /v1 notification preferences", () => {
     expect(response.statusCode).toBe(200);
     const exported = identityExportSchema.parse(JSON.parse(response.body));
     expect(exported.notificationPrefs).toEqual({
-      email: { bidsAndMessages: true, wishMatches: true, news: true },
+      email: { bids: true, messages: true, wishMatches: true, news: true },
       push: { bids: false, messages: true, wishMatches: true },
     });
   });

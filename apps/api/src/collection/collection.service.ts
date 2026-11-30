@@ -105,6 +105,7 @@ import { requireBetterAuthUrl } from "../config/better-auth-env.js";
 import { DB } from "../db/db.module.js";
 import { MatchQueueService } from "../match/match-queue.service.js";
 import { ModerationService } from "../moderation/moderation.service.js";
+import { MessageMailService } from "../notify/message-mail.service.js";
 import { NotifyService } from "../notify/notify.service.js";
 import { PushGate } from "../notify/push/push-gate.service.js";
 import { VisionService } from "../vision/vision.service.js";
@@ -293,6 +294,7 @@ export class CollectionService {
     private readonly photoDerivativeQueueService: PhotoDerivativeQueueService,
     private readonly notifyService: NotifyService,
     private readonly pushGate: PushGate,
+    private readonly messageMail: MessageMailService,
   ) {}
 
   static objectStoreFactory(): ObjectStoreAdapter {
@@ -856,6 +858,7 @@ export class CollectionService {
           eq(conversationParticipant.userId, userId),
         ),
       );
+    await this.messageMail.conversationOpened(conversationId, userId);
 
     return collectionConversationDetailSchema.parse({
       id: conversationId,
@@ -1025,7 +1028,7 @@ export class CollectionService {
     }
 
     await this.touchConversation(this.db, conversationId);
-    await this.pushPeerOfMessage(userId, conversationId, insertedMessage.id);
+    await this.notifyPeerOfMessage(userId, conversationId, insertedMessage.id);
 
     return collectionSendMessageResponseSchema.parse({
       conversationId,
@@ -1033,8 +1036,8 @@ export class CollectionService {
     });
   }
 
-  /** A new ordinary message, to the other Collector of the Conversation. */
-  private async pushPeerOfMessage(senderId: string, conversationId: string, messageId: string) {
+  /** A new ordinary message, to the other Collector of the Conversation: push now, mail 08 later. */
+  private async notifyPeerOfMessage(senderId: string, conversationId: string, messageId: string) {
     await this.afterCommit(async () => {
       const [[pair], sender] = await Promise.all([
         this.db
@@ -1051,6 +1054,7 @@ export class CollectionService {
       if (!recipientId || !sender) {
         return;
       }
+      await this.messageMail.messageArrived({ conversationId, recipientId, messageId });
       await this.pushGate.send({
         kind: "message-new",
         recipientId,

@@ -352,11 +352,11 @@ describe("Bid mails (05, 06, 07) are sent by the bid actions /v1", () => {
     expect(recordedMails).toHaveLength(0);
   });
 
-  it("sends no mail to an owner who turned Bud og beskeder off", async () => {
+  it("sends no mail to an owner who turned mail for bids off", async () => {
     const { owner, jersey } = await openJersey("pref-owner");
     const { db, pool } = createDb(DATABASE_URL);
     const [row] = await db.select({ id: user.id }).from(user).where(eq(user.email, owner.email));
-    await saveNotificationPrefs(db, one(row).id, { email: { bidsAndMessages: false } });
+    await saveNotificationPrefs(db, one(row).id, { email: { bids: false } });
     await pool.end();
 
     const bidder = await register("bidder-pref-owner");
@@ -386,11 +386,11 @@ describe("Bid mails (05, 06, 07) are sent by the bid actions /v1", () => {
     expect(mailsTo(second.email)).toHaveLength(1);
   });
 
-  it("sends no mail to a bidder who turned Bud og beskeder off", async () => {
+  it("sends no mail to a bidder who turned mail for bids off", async () => {
     const { owner, first, secondBid } = await twoBidders("pref-bidder");
     const { db, pool } = createDb(DATABASE_URL);
     const [row] = await db.select({ id: user.id }).from(user).where(eq(user.email, first.email));
-    await saveNotificationPrefs(db, one(row).id, { email: { bidsAndMessages: false } });
+    await saveNotificationPrefs(db, one(row).id, { email: { bids: false } });
     await pool.end();
 
     expect((await respond(owner, secondBid, "accept")).statusCode).toBe(200);
