@@ -30,7 +30,6 @@ export function selectChecks(changed, checks) {
     suites: picked.map((suite) => suite.id),
     typecheck: has("typecheck"),
     factory: has("factory-scripts"),
-    optio: has("optio"),
     packages: filters.join(" "),
     api: has("api"),
     image: has("api-image"),

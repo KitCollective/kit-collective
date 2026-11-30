@@ -7,8 +7,8 @@
 #   bash ./scripts/factory-db.sh report   what the work did to kit_mirror: schema and row changes, as JSON
 #   bash ./scripts/factory-db.sh env      print the connection lines (also written to .factory/db.env)
 #
-# Paperclip runs `up` as the project's provision command when it creates an issue's worktree and
-# `down` as its teardown command when it closes it. Agents load the connections with
+# Run `up` when you create an issue's worktree and `down` before you remove it. Load the
+# connections with
 #   set -a; . .factory/db.env; set +a
 #
 # The copy of development is fresh, not daily: before each session the script asks development

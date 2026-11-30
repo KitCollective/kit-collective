@@ -9,7 +9,8 @@ Do not redraw them (`docs/design-system.md` → Transactional e-mail → Gaps).
 
 | File | Pixels (@2x) | From Paper |
 | --- | --- | --- |
-| `lockup-light.v1.png`, `lockup-dark.v1.png` | 289 × 56 | `Lys / 01` and `Mørk / 01` → Lockup, trimmed to the drawn mark and wordmark (the frame is full width in Paper) |
+| `lockup-light.v2.png`, `lockup-dark.v2.png` | 291 × 56 | Not from Paper: rendered on 2026-11-30 from `kitcollective-lockup-{black,white}.svg` (brand kit v2.0, see `docs/design-system.md` → Logo) |
+| `lockup-light.v1.png`, `lockup-dark.v1.png` | 289 × 56 | Retired brand kit v1.0 lockup. No new mail uses it; it stays served because mails already sent point at it |
 | `board-1-{light,dark}.v1.png` | 580 × 540 | `Lys / 05`, `Mørk / 05` → Taktiktavle (1 Angreb) |
 | `board-2-{light,dark}.v1.png` | 580 × 540 | `Lys / 01`, `Mørk / 01` → Taktiktavle (2 Midtbane) |
 | `board-3-{light,dark}.v1.png` | 580 × 540 | `Lys / 09`, `Mørk / 09` → Taktiktavle (3 Hjørnespark) |

@@ -46,7 +46,7 @@ test("coverage fails when the gate stops waiting for a job", () => {
   }
 });
 
-test("coverage fails when the factory tests, the contract or Optio leave the static job", () => {
+test("coverage fails when the factory tests or the contract leave the static job", () => {
   assert.ok(
     mutate("run-ratchets.mjs --factory", "run-ratchets.mjs").includes(
       `static runs ${STATIC_RUN_NEEDLES[0]}`,
@@ -57,19 +57,14 @@ test("coverage fails when the factory tests, the contract or Optio leave the sta
       `static runs ${STATIC_RUN_NEEDLES[1]}`,
     ),
   );
-  assert.ok(
-    mutate("run: pnpm test:optio", "run: pnpm omitted:optio").includes(
-      `static runs ${STATIC_RUN_NEEDLES[2]}`,
-    ),
-  );
 });
 
 test("coverage fails when a required step may fail quietly", () => {
   const missing = mutate(
-    "run: pnpm test:optio",
-    "continue-on-error: true\n        run: pnpm test:optio",
+    "run: node scripts/tests/check-signal-up-create-contract.mjs",
+    "continue-on-error: true\n        run: node scripts/tests/check-signal-up-create-contract.mjs",
   );
-  assert.ok(missing.includes(`continue-on-error: true on ${STATIC_RUN_NEEDLES[2]}`));
+  assert.ok(missing.includes(`continue-on-error: true on ${STATIC_RUN_NEEDLES[1]}`));
 });
 
 test("coverage fails when a trigger is dropped", () => {

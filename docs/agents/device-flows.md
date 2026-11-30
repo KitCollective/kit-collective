@@ -112,7 +112,7 @@ After the verdict, a slice run on a PR runs the head's slice flow once more on t
 | `failure.png` in the `after` or `before` folder | where that run stopped: on the head a bug in the PR, on the base the start of the new screens |
 | `after.mp4`, `before.mp4` | the recordings, cut to 720 wide H.264 without sound |
 
-A file over 10 MB (Paperclip's attachment cap) or an empty one is left out and named in `dropped`. The software factory's `visual-review` gate step reads the artifact for the PR head and puts the files on the Paperclip task, where the loop card shows them side by side for the visual approval.
+A file over 10 MB or an empty one is left out and named in `dropped`. No software factory reads the artifact since ADR-0073: whoever approves the change downloads it from the run.
 
 ### A flow from a run artifact
 

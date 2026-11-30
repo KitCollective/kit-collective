@@ -1,5 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024" role="img" aria-label="KitCollective app-ikon">
-
-<rect width="1024" height="1024" rx="230" ry="230" fill="#0A0A0A"></rect>
-<text x="512" y="660" text-anchor="middle" font-family="Archivo, 'Archivo Semi Expanded', 'Helvetica Neue', Arial, sans-serif" font-size="442" font-weight="700" letter-spacing="-30.9" fill="#FFFFFF">KC</text>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" role="img" aria-label="KitCollective"><rect width="1024" height="1024" fill="#1B1C1F"/><path transform="translate(202.0 189.6) scale(6.2)" d="M14 10H27.4A24 24 0 0 0 34 19.9V79.5C22 71 14 62 14 50Z M40 23.8A24 24 0 0 0 60 23.8V89.5C56.5 91.5 53 93 50 94C47 93 43.5 91.5 40 89.5Z M66 19.9A24 24 0 0 0 72.6 10H86V50C86 62 78 71 66 79.5Z" fill="#FFFFFF"/></svg>
