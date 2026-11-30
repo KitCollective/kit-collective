@@ -1,8 +1,8 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useState } from "react";
-import { ScrollView, View } from "react-native";
+import { ScrollView } from "react-native";
 import { useAuth } from "@/auth/AuthProvider";
-import { captureScrollStyle, detailsSummaryStyle } from "@/capture/capture-style";
+import { captureScrollStyle } from "@/capture/capture-style";
 import { addJerseyDraft, setActiveDraft, switchSingleToBulkBind } from "@/capture/captureSession";
 import { resolveVisionEnabled } from "@/capture/chooserVision";
 import {
@@ -21,7 +21,7 @@ import { useConfirmExit } from "@/capture/use-confirm-exit";
 import { useConfirmPhotos } from "@/capture/use-confirm-photos";
 import { useConfirmVision } from "@/capture/use-confirm-vision";
 import { useConfirmSave } from "@/capture/useConfirmSave";
-import { JerseyTabBar, jerseyTabBarWidth } from "@/components/bulk/JerseyTabBar";
+import { JerseyTabBar } from "@/components/bulk/JerseyTabBar";
 import { UnboundPhotosRow } from "@/components/bulk/UnboundPhotosRow";
 import { ConfirmIdentityBlock } from "@/components/confirm-identity-block";
 import { ConfirmPhotoViewer } from "@/components/confirm-photo-viewer";
@@ -170,6 +170,7 @@ export default function ConfirmScreen() {
     draft,
     visionOn,
     visionUsedUp: outOfQuota,
+    unreached: vision.unreached,
     inFlight: identityInFlight,
     filledByVision: vision.filledByVision,
     suggestion: identitySuggestion,
@@ -180,7 +181,6 @@ export default function ConfirmScreen() {
   const unboundUris = state?.unboundUris ?? [];
   const showSandbox = unboundUris.length > 0;
   const scroll = captureScrollStyle(theme);
-  const headerStyle = detailsSummaryStyle(theme);
 
   const jerseyIndex = state ? (
     <JerseyTabBar
@@ -188,26 +188,30 @@ export default function ConfirmScreen() {
       activeDraftId={state.activeDraftId}
       onSelectDraft={handleSelectDraft}
       onAddJersey={handleAddJersey}
-      showPhotoCount={indexPlacement === "row"}
+      showPhotoCount
     />
   ) : null;
 
   return (
     <Screen safeBottom>
-      <View style={headerStyle.header}>
-        <View style={headerStyle.headerTitle}>
-          <DrillHeader
-            title="Bekræft"
-            backIcon="close"
-            backLabel="Luk"
-            backTestID="confirm-close"
-            onBack={exitToCollection}
-          />
-        </View>
-        {indexPlacement === "header" ? (
-          <View style={{ width: jerseyTabBarWidth(1), flexShrink: 0 }}>{jerseyIndex}</View>
-        ) : null}
-      </View>
+      {/* One jersey needs no index: only the way to add the next one. */}
+      <DrillHeader
+        title="Bekræft"
+        backIcon="close"
+        backLabel="Luk"
+        backTestID="confirm-close"
+        onBack={exitToCollection}
+        action={
+          indexPlacement === "header"
+            ? {
+                icon: "add",
+                label: "Tilføj trøje",
+                testID: "jersey-index-add",
+                onPress: handleAddJersey,
+              }
+            : undefined
+        }
+      />
 
       <ScrollView
         style={scroll.fill}

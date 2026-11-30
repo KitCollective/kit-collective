@@ -13,6 +13,7 @@ export const CONFIRM_IDENTITY_COPY = {
   reading: "Vision læser trøjen",
   unsure: "Vision er ikke sikker",
   visionOff: "Vision er slået fra",
+  unreached: "Du er offline",
   visionUsedUp: "Vision er brugt op denne måned",
   notFound: "Vision fandt ikke trøjen",
   emptyHeadline: "Vælg klub og sæson",
@@ -34,6 +35,8 @@ export type IdentityBlockInput = {
   visionOn: boolean;
   /** The free allowance for the month is spent, which is not the same as switched off. */
   visionUsedUp?: boolean;
+  /** The read found no network, so Vision never saw the jersey. */
+  unreached?: boolean;
   /** An identity read is running for this jersey. */
   inFlight: boolean;
   /** Vision (not the collector) filled the facts. */
@@ -113,6 +116,17 @@ function speak(model: Omit<IdentityBlockModel, "accessibilityLabel">): string {
     .join(". ");
 }
 
+/** Why there is nothing to show, most specific first. */
+function emptyLabel({ unreached, visionUsedUp, visionOn }: IdentityBlockInput): string {
+  if (visionUsedUp) {
+    return CONFIRM_IDENTITY_COPY.visionUsedUp;
+  }
+  if (!visionOn) {
+    return CONFIRM_IDENTITY_COPY.visionOff;
+  }
+  return unreached ? CONFIRM_IDENTITY_COPY.unreached : CONFIRM_IDENTITY_COPY.notFound;
+}
+
 export function resolveIdentityBlock(input: IdentityBlockInput): IdentityBlockModel {
   const { draft } = input;
   const side = draftSide(draft);
@@ -180,11 +194,7 @@ export function resolveIdentityBlock(input: IdentityBlockInput): IdentityBlockMo
   } else {
     base = {
       kind: "empty",
-      label: input.visionUsedUp
-        ? CONFIRM_IDENTITY_COPY.visionUsedUp
-        : input.visionOn
-          ? CONFIRM_IDENTITY_COPY.notFound
-          : CONFIRM_IDENTITY_COPY.visionOff,
+      label: emptyLabel(input),
       labelTone: "secondary",
       headline: CONFIRM_IDENTITY_COPY.emptyHeadline,
       headlineTone: "muted",

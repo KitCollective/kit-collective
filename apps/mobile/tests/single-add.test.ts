@@ -39,6 +39,13 @@ describe("Confirm states that no board draws", () => {
     expect(model.pill?.action).toBe("open-data");
   });
 
+  it("does not claim Vision looked when it was never reached", () => {
+    const model = block({ unreached: true });
+
+    expect(model.label).toBe("Du er offline");
+    expect(model.pill?.action).toBe("open-data");
+  });
+
   it("says the quota is used up, not that Vision is switched off", () => {
     const model = block({ visionOn: false, visionUsedUp: true });
 

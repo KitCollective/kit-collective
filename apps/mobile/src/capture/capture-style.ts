@@ -103,7 +103,5 @@ export function detailsSummaryStyle(theme: Theme) {
   return {
     thumb: { width: theme.size.row },
     text: { flex: 1 },
-    header: { flexDirection: "row" as const, alignItems: "center" as const },
-    headerTitle: { flex: 1 },
   };
 }

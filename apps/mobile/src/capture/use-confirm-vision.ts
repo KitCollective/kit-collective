@@ -232,7 +232,9 @@ export function useConfirmVision({
   const [inFlightDraftId, setInFlightDraftId] = useState<string | null>(null);
   /** Jerseys whose identity read has finished, found or not. Drives "Vision fandt ikke trøjen". */
   const [settledDraftIds, setSettledDraftIds] = useState<ReadonlySet<string>>(() => new Set());
-  /** Jerseys whose read found no network, until the collector retries or fills them in. */
+  /** Jerseys whose offline screen the collector has left to fill in by hand. */
+  const [filledInDraftIds, setFilledInDraftIds] = useState<ReadonlySet<string>>(() => new Set());
+  /** Jerseys whose read found no network, until the collector retries. */
   const [offlineDraftIds, setOfflineDraftIds] = useState<ReadonlySet<string>>(() => new Set());
   /** Bumped by a retry, so the queue runs again for photos that have not changed. */
   const [retryCount, setRetryCount] = useState(0);
@@ -552,10 +554,6 @@ export function useConfirmVision({
     });
   }, [accessToken, mutate, patchIdentity, setSelectedSeasonLabel, suggestion]);
 
-  const forgetOffline = (id: string) => {
-    setOfflineDraftIds((current) => new Set([...current].filter((entry) => entry !== id)));
-  };
-
   const retryOffline = () => {
     const current = draftRef.current;
     if (!current) {
@@ -564,17 +562,20 @@ export function useConfirmVision({
     // The collector asked for this read again, so its run key is given back to the queue.
     startedIdentityKeysRef.current.delete(identityRunKey(current));
     setSettledDraftIds((ids) => new Set([...ids].filter((entry) => entry !== current.id)));
-    forgetOffline(current.id);
+    setOfflineDraftIds((ids) => new Set([...ids].filter((entry) => entry !== current.id)));
     setRetryCount((count) => count + 1);
   };
 
   return {
     /** The active jersey's read found no network. */
-    offline: draftId !== null && offlineDraftIds.has(draftId),
+    unreached: draftId !== null && offlineDraftIds.has(draftId),
+    /** Say so with the offline screen, until the collector chooses to fill the jersey in. */
+    offline: draftId !== null && offlineDraftIds.has(draftId) && !filledInDraftIds.has(draftId),
     retryOffline,
     dismissOffline: () => {
-      if (draftRef.current) {
-        forgetOffline(draftRef.current.id);
+      const id = draftRef.current?.id;
+      if (id) {
+        setFilledInDraftIds((current) => new Set(current).add(id));
       }
     },
     suggestion,
