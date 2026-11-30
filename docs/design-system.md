@@ -1261,13 +1261,13 @@ Søg is the **center** tab (slot 3 of five). Labels are shown. Selected vs unsel
 
 **Capture**: The center plus/CTA is gone. Capture is the **top-right header button on Samling** — Icon button `add`, accessible name “Tilføj trøje” — which opens the capture Chooser Sheet (Patterns → Capture session). Premium-gated with `requestPremiumAccess`, exactly as before.
 
-**Hide behavior**: The native bar **stays** on ordinary detail screens (Samtale, Detaljer, jersey Detaljer, every own-Profil drill). This is the native default and is intentional — we do **not** hide-on-drill, because `NativeTabs` hiding remounts the navigator and drops screen state. The bar is only absent where the route lives **outside** the tabs: the **capture flow** runs in its own `(capture)` group as a **full-screen modal** over the tabs (capture · confirm · post-Save) — not an iOS page sheet with Samling showing behind rounded corners — so capture has no tab bar.
+**Hide behavior** (revision 2026-11-29, decided by Nicklas; supersedes "the native bar stays on ordinary detail screens"): The Tab bar shows **only on the five root places**. Every screen below a root (Samtale, jersey Detaljer, Søg drills, every Profil subpage) hides it, with `NativeTabs hidden`. This revision wins over every older line and board that says or draws the bar on a drill. The earlier objection, that hiding remounts the navigator and drops screen state, must be checked on a simulator when the tab shell changes. Routes outside the tabs (capture, wish form) never had it.
 
 **Accessibility**: Native tab/tablist semantics come from the platform. Each tab carries a Danish label. The Indbakke badge conveys unread; row/card fill remains the non-color unread signal.
 
 **Composition**: `mobile` collector chrome only. Public Astro and `admin` do not use it. Screens still pad scroll content to clear the native bar via `tabBarContentInset(safeAreaBottom)`; `FlatList` auto-inset support is limited, so keep the explicit bottom inset.
 
-**Unsupported**: A custom floating capsule or a draggable / magnifying “well” (superseded — the OS owns the bar now). A center plus / FAB as a tab or inside the bar. Capture as a tab (`add` / `capture` trigger). Reordering Søg out of the center. Hiding the bar on ordinary detail drills via a remount hack. “Discovery” as the product name for slot 3 (label is Søg). A sixth tab (Android caps at five). Icon-only with no labels. Use on `admin` (Top tabs).
+**Unsupported**: A custom floating capsule or a draggable / magnifying “well” (superseded — the OS owns the bar now). A center plus / FAB as a tab or inside the bar. Capture as a tab (`add` / `capture` trigger). Reordering Søg out of the center. Showing the bar below a root place. “Discovery” as the product name for slot 3 (label is Søg). A sixth tab (Android caps at five). Icon-only with no labels. Use on `admin` (Top tabs).
 
 **Example** *(not a rule)*: On Indbakke, the envelope tab is selected with a Liquid Glass pill and a badge “2”; the other four sit muted. On Samling, the grid tab is selected and the capture button sits at the top-right of the header.
 

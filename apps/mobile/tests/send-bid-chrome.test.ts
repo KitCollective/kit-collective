@@ -100,13 +100,10 @@ describe("send bid screen chrome (KIT-270)", () => {
     expect(source).not.toMatch(/setAmount\(""\)/);
   });
 
-  it("drops the Tab bar inset when Send bud sits above the foreign detail on iOS", () => {
+  it("never adds a Tab bar inset: Send bud is below a root place", () => {
     const source = readScreen();
 
-    expect(source).toContain("sitsAboveForeignJersey");
-    expect(source).toContain(
-      "sendBidDockBottomPadding(keyboardVisible, insets.bottom, tabBarShown)",
-    );
+    expect(source).toContain("sendBidDockBottomPadding(keyboardVisible, insets.bottom, false)");
   });
 
   it("hands the sent bid to the detail for the Toast, then goes back", () => {

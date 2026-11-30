@@ -22,10 +22,7 @@ import { Banner } from "@/components/catalog-ui";
 import { Button, IconButton } from "@/components/ui";
 import { normalizeBidAmountInput, sendBidButton } from "@/search/bid-rules";
 import { rememberBidSent } from "@/search/bid-sent-handoff";
-import {
-  sitsAboveForeignJersey,
-  sitsDirectlyAboveForeignJerseyOf,
-} from "@/search/foreign-jersey-route";
+import { sitsDirectlyAboveForeignJerseyOf } from "@/search/foreign-jersey-route";
 import { sendBidDockBottomPadding } from "@/search/send-bid-layout";
 import { sendBidExit } from "@/search/send-bid-return";
 import { buildSendBidSummary } from "@/search/send-bid-summary";
@@ -108,22 +105,6 @@ export default function SendBidScreen() {
     const frame = requestAnimationFrame(() => amountInputRef.current?.focus());
     return () => cancelAnimationFrame(frame);
   }, [formReady]);
-
-  // Above the foreign detail on iOS the Tab bar is hidden (full-screen modal), so the dock adds no
-  // Tab bar inset. On Android the Material bar stays (Tab bar → Hide behavior).
-  const [tabBarShown] = useState(() => {
-    if (Platform.OS !== "ios") {
-      return true;
-    }
-    const state = navigation.getState();
-    if (!state) {
-      return true;
-    }
-    return !sitsAboveForeignJersey(
-      state.routes.map((candidate) => candidate.name),
-      state.index,
-    );
-  });
 
   // The detail of this jersey is what back returns to. From an Indbakke thread (Send nyt bud) it
   // is not, and the Toast must not wait for a later visit to the detail.
@@ -281,7 +262,7 @@ export default function SendBidScreen() {
         style={[
           styles.dock,
           {
-            paddingBottom: sendBidDockBottomPadding(keyboardVisible, insets.bottom, tabBarShown),
+            paddingBottom: sendBidDockBottomPadding(keyboardVisible, insets.bottom, false),
             borderTopColor: theme.borderSubtle,
             backgroundColor: theme.canvas,
           },

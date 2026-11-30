@@ -1,10 +1,11 @@
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { CatalogDrillScreen } from "@/components/catalog-drill-screen";
-import { tabBarContentInset } from "@/components/tab-bar-metrics";
+import { space } from "@/theme/tokens";
 
 export default function SearchNationalTeamDrillScreen() {
   const insets = useSafeAreaInsets();
-  const tabBarPadding = tabBarContentInset(insets.bottom);
+  // Below a root place: no Tab bar, only the home indicator to clear.
+  const bottomPadding = Math.max(insets.bottom, space.insetMd);
 
-  return <CatalogDrillScreen kind="national_team" contentPaddingBottom={tabBarPadding} />;
+  return <CatalogDrillScreen kind="national_team" contentPaddingBottom={bottomPadding} />;
 }

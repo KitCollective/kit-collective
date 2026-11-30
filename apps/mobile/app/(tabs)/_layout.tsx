@@ -1,4 +1,4 @@
-import { useFocusEffect } from "expo-router";
+import { useFocusEffect, useSegments } from "expo-router";
 import { NativeTabs } from "expo-router/unstable-native-tabs";
 import { useCallback, useEffect, useState } from "react";
 import { DynamicColorIOS, Platform } from "react-native";
@@ -15,6 +15,7 @@ import {
   resetPlaceOverviewPrefetch,
 } from "@/navigation/place-overview-prefetch";
 import { PlaceSwipeProvider } from "@/navigation/place-swipe-context";
+import { tabBarHidden } from "@/navigation/tab-bar-visibility";
 import { useAppearanceOptional } from "@/theme/appearance";
 import { getThemeColors, type ThemeColors } from "@/theme/tokens";
 import { WishlistBadgeProvider } from "@/wishlist/wishlist-badge";
@@ -27,6 +28,7 @@ import { WishlistBadgeProvider } from "@/wishlist/wishlist-badge";
 export default function TabsLayout() {
   const { accessToken } = useAuth();
   const appearance = useAppearanceOptional();
+  const segments: readonly string[] = useSegments();
   const [unreadCount, setUnreadCount] = useState(0);
   const [wishlistUnseenCount, setWishlistUnseenCount] = useState(0);
 
@@ -103,7 +105,11 @@ export default function TabsLayout() {
     <InboxChromeProvider refreshUnreadCount={refreshUnreadCount}>
       <WishlistBadgeProvider refreshUnseenCount={refreshWishlistUnseenCount}>
         <PlaceSwipeProvider>
-          <NativeTabs tintColor={tint} labelStyle={{ color: label }}>
+          <NativeTabs
+            hidden={tabBarHidden(segments)}
+            tintColor={tint}
+            labelStyle={{ color: label }}
+          >
             <NativeTabs.Trigger
               name="collection"
               disableAutomaticContentInsets

@@ -12,11 +12,11 @@ const searchIndexPath = join(__dirname, "../app/(tabs)/search/index.tsx");
 const catalogDrillPath = join(__dirname, "../src/components/catalog-drill-screen.tsx");
 const biddingPath = join(__dirname, "../src/api/bidding.ts");
 
-const TAB_BAR_PADDING_DECL = /const tabBarPadding =[\s\S]*?;/;
+const BOTTOM_PADDING_DECL = /const bottomPadding =[\s\S]*?;/;
 
-function tabBarPaddingDecl(source: string, file: string): string {
-  const match = source.match(TAB_BAR_PADDING_DECL)?.[0];
-  expect(match, `${file} must declare tabBarPadding`).toBeTruthy();
+function bottomPaddingDecl(source: string, file: string): string {
+  const match = source.match(BOTTOM_PADDING_DECL)?.[0];
+  expect(match, `${file} must declare bottomPadding`).toBeTruthy();
   return match ?? "";
 }
 
@@ -27,8 +27,8 @@ describe("Søg NationalTeam catalog drill", () => {
 
     expect(source).toMatch(/export default function SearchNationalTeamDrillScreen\(/);
     expect(source).toMatch(/kind="national_team"/);
-    expect(tabBarPaddingDecl(source, "national-team/[nationalTeamId].tsx")).toBe(
-      tabBarPaddingDecl(clubSource, "club/[clubId].tsx"),
+    expect(bottomPaddingDecl(source, "national-team/[nationalTeamId].tsx")).toBe(
+      bottomPaddingDecl(clubSource, "club/[clubId].tsx"),
     );
   });
 

@@ -1,7 +1,15 @@
 import type { CollectionConversationDetail, CollectionConversationPeer } from "@kit/api-contract";
 import { type Href, useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { FlatList, KeyboardAvoidingView, Platform, Pressable, View } from "react-native";
+import {
+  FlatList,
+  KeyboardAvoidingView,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
+  Platform,
+  Pressable,
+  View,
+} from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Toast from "react-native-toast-message";
 import { respondBid } from "@/api/bidding";
@@ -36,6 +44,7 @@ import {
   sendMessage,
   withBidStatus,
 } from "@/inbox/thread-actions";
+import { isNearEnd, opensAtNewest } from "@/inbox/thread-scroll";
 import {
   CONVERSATION_MORE_FAILURE,
   conversationMore,
@@ -98,6 +107,18 @@ export function ConversationView({
   // The thread scrolls to the focused message once per (conversation, message), not on every reload.
   const focusRequest = useRef<{ key: string; scrolled: boolean }>({ key: "", scrolled: false });
 
+  // True while the newest message should stay in view as rows are measured and arrive.
+  const followsNewest = useRef(true);
+  const showNewest = () => {
+    if (followsNewest.current) {
+      // Next frame: asked for during the layout pass, the native list drops the scroll.
+      requestAnimationFrame(() => listRef.current?.scrollToEnd({ animated: false }));
+    }
+  };
+  const readScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+    followsNewest.current = isNearEnd(event.nativeEvent);
+  };
+
   const imageHeaders = useMemo(
     () => (accessToken ? { Authorization: `Bearer ${accessToken}` } : undefined),
     [accessToken],
@@ -136,6 +157,9 @@ export function ConversationView({
     // A mounted view whose conversationId or focusMessageId prop changes starts over and scrolls to the new message.
     if (focusRequest.current.key !== key) {
       focusRequest.current = { key, scrolled: false };
+    }
+    if (items.length > 0 && !focusRequest.current.scrolled) {
+      followsNewest.current = opensAtNewest(items, focusMessageId);
     }
     const index = threadItemIndex(items, focusMessageId);
     if (index === null || focusRequest.current.scrolled) {
@@ -272,6 +296,7 @@ export function ConversationView({
       ),
     );
     if (result.sent) {
+      followsNewest.current = true;
       setDraft("");
       setPendingImageBase64(null);
       setReplyTo(null);
@@ -336,6 +361,10 @@ export function ConversationView({
       <FlatList
         ref={listRef}
         data={items}
+        onContentSizeChange={showNewest}
+        onLayout={showNewest}
+        onScrollEndDrag={readScroll}
+        onMomentumScrollEnd={readScroll}
         // Rows differ in height; when the target is not measured yet, jump near it and try again.
         onScrollToIndexFailed={({ index, averageItemLength }) => {
           listRef.current?.scrollToOffset({ offset: index * averageItemLength, animated: false });
