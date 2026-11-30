@@ -51,6 +51,7 @@ Rules:
 - **Screens** compose components and the layout primitives `Screen`, `Stack`, `Inline`, `Inset`. A screen has no style sheet of its own.
 - **Copy** comes from locale files, never from component defaults.
 - **Data-driven visuals** (crests, league logos, jersey photos) come from the API, never from bundled assets. Showing club and league logos to Collectors is decided (Nicklas, 2026-11-28).
+  - **Exception (2026-11-30, decided by Nicklas):** the example jerseys on the welcome rail and on the try-it result are bundled (`apps/mobile/assets/first-session/`). They are AI-generated and show no real club. The try-it result names a made-up club, "Eksempel FC", shows no crest and says "Eksempel, ikke gemt". Every other jersey photo comes from the API.
 - **Ratchet:** CI fails on a raw colour, a numeric style value or a `fontFamily` outside the theme module. Existing offenders are listed in a baseline that may only shrink.
 
 ### Trøjerummet 3: tokens
@@ -175,7 +176,7 @@ Screens follow page 20, row by row: start and add, collection, search and bid, i
 
 Changes from the current lock:
 - **Collection shortcuts** are removed; the crest filter bar is the only quick filter (2026-11-29).
-- **Welcome** follows page 20 (examples and "Brug mit eget foto") and replaces the first-session welcome (2026-11-29).
+- **Welcome** follows page 20 and replaces the first-session welcome (2026-11-29). **Flow** (2026-11-30, decided by Nicklas): "Kom i gang" starts with the Collector's own photo and its analysis, with the Kom i gang sheet after; a jersey on the rail opens the try-it result; "Jeg har allerede en konto" opens the sheet. The jersey wall and "Brug mit eget foto" are gone.
 - **Collection**: title with raised count; crest filter bar replaces shortcut chips and the facts block; Gitter/Stativ switch.
 - **Own jersey**: photo, `JerseyHeader`, bid row, `FactsRow`, `PhotoStrip`, switches. No player block, no label box.
 - **Bulk add**: select all → piles form while a condition question is offered → overview with "Samme for alle" → check only the uncertain → fix piles by tap-then-tap → hung up, with undo.

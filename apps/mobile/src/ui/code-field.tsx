@@ -10,6 +10,10 @@ export type CodeFieldProps = {
   label: string;
   length?: number;
   autoFocus?: boolean;
+  /** Marks every box in danger; the message is shown by the screen. */
+  error?: boolean;
+  /** False when the code can no longer be typed. */
+  editable?: boolean;
   testID?: string;
 };
 
@@ -19,10 +23,12 @@ export function CodeField({
   label,
   length = 6,
   autoFocus,
+  error = false,
+  editable = true,
   testID,
 }: CodeFieldProps) {
   const theme = useKitTheme();
-  const style = codeFieldStyle(theme);
+  const style = codeFieldStyle(theme, { error });
   const [focused, setFocused] = useState(false);
 
   return (
@@ -41,6 +47,7 @@ export function CodeField({
         testID={testID}
         value={value}
         onChangeText={(text) => onChangeValue(sanitizeCode(text, length))}
+        editable={editable}
         keyboardType="number-pad"
         textContentType="oneTimeCode"
         autoComplete="one-time-code"

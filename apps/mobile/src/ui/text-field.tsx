@@ -71,7 +71,11 @@ export function TextField({
       {message ? (
         <View style={style.status} accessibilityLiveRegion="polite">
           <Icon name={error ? "alert-circle" : "checkmark"} size="sm" color={tone} />
-          <Text variant="caption" color={tone}>
+          <Text
+            variant="caption"
+            color={tone}
+            testID={testID ? `${testID}-${error ? "error" : "confirmation"}` : undefined}
+          >
             {message}
           </Text>
         </View>

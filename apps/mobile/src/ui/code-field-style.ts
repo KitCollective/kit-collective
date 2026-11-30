@@ -1,6 +1,6 @@
 import type { Theme } from "@/kit-theme/theme";
 
-export function codeFieldStyle(theme: Theme) {
+export function codeFieldStyle(theme: Theme, { error = false }: { error?: boolean } = {}) {
   const cell = {
     flex: 1,
     minHeight: theme.size.button + theme.space.sm,
@@ -8,7 +8,7 @@ export function codeFieldStyle(theme: Theme) {
     justifyContent: "center" as const,
     borderRadius: theme.radius.md,
     borderWidth: theme.space.xxs,
-    borderColor: "transparent",
+    borderColor: error ? theme.color.danger : "transparent",
     backgroundColor: theme.color.fillSecondary,
   };
 
@@ -17,7 +17,7 @@ export function codeFieldStyle(theme: Theme) {
     cell,
     activeCell: {
       ...cell,
-      borderColor: theme.color.contentPrimary,
+      borderColor: error ? theme.color.danger : theme.color.contentPrimary,
       backgroundColor: theme.color.surface,
     },
     /** Covers the cells, invisible: it holds the keyboard, paste and one-time-code fill. */

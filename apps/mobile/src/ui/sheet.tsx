@@ -1,10 +1,18 @@
 import type { ReactNode } from "react";
-import { Modal, Pressable as NativePressable, StyleSheet, View } from "react-native";
+import {
+  KeyboardAvoidingView,
+  Modal,
+  Pressable as NativePressable,
+  Platform,
+  StyleSheet,
+  View,
+} from "react-native";
 import { GestureDetector, GestureHandlerRootView } from "react-native-gesture-handler";
 import Animated from "react-native-reanimated";
 import { useSheetDismiss } from "@/components/use-sheet-dismiss";
 import { useKitTheme } from "@/kit-theme";
 import { useStableSafeAreaInsets } from "@/theme/use-stable-safe-area-insets";
+import { IconButton } from "./icon-button";
 import { type SheetVariant, sheetStyle } from "./sheet-style";
 import { Text } from "./text";
 
@@ -21,6 +29,12 @@ export type SheetProps = {
   dismissLabel: string;
   /** Fires once the Modal has left the screen, before a system picker may be shown. */
   onModalHide?: () => void;
+  /** A cross beside the title, for a sheet with a text field. */
+  close?: { label: string; testID?: string };
+  /** Keeps the sheet above the keyboard and lets its content scroll when it runs out of room. */
+  avoidKeyboard?: boolean;
+  /** Drawn over the whole Modal, e.g. a toast host the root host cannot reach. */
+  overlay?: ReactNode;
   children: ReactNode;
   testID?: string;
 };
@@ -35,6 +49,9 @@ export function Sheet({
   onDismiss,
   dismissLabel,
   onModalHide,
+  close,
+  avoidKeyboard = false,
+  overlay,
   children,
   testID,
 }: SheetProps) {
@@ -42,6 +59,35 @@ export function Sheet({
   const insets = useStableSafeAreaInsets();
   const style = sheetStyle(theme, { variant });
   const drag = useSheetDismiss({ visible, onDismiss, reduceMotion: theme.motion.reduced });
+
+  const heading = titleHidden ? null : (
+    <Text variant="title" accessibilityRole="header">
+      {title}
+    </Text>
+  );
+  const content = (
+    <>
+      {close ? (
+        <View style={style.header}>
+          {heading}
+          <IconButton
+            icon="close"
+            label={close.label}
+            testID={close.testID}
+            onPress={drag.requestDismiss}
+          />
+        </View>
+      ) : (
+        heading
+      )}
+      {sentence ? (
+        <Text variant="body" color="contentSecondary">
+          {sentence}
+        </Text>
+      ) : null}
+      {children}
+    </>
+  );
 
   return (
     <Modal
@@ -66,7 +112,12 @@ export function Sheet({
             style={[StyleSheet.absoluteFill, style.scrim, drag.backdropStyle]}
           />
         </NativePressable>
-        <View style={style.stage} pointerEvents="box-none">
+        <KeyboardAvoidingView
+          behavior={avoidKeyboard && Platform.OS === "ios" ? "padding" : undefined}
+          enabled={avoidKeyboard}
+          style={style.stage}
+          pointerEvents="box-none"
+        >
           <GestureDetector gesture={drag.pan}>
             <Animated.View
               testID={testID}
@@ -77,25 +128,29 @@ export function Sheet({
               <View style={style.grabberArea} accessibilityElementsHidden>
                 <View style={style.grabber} />
               </View>
-              <View style={style.body}>
-                {titleHidden ? null : (
-                  <Text variant="title" accessibilityRole="header">
-                    {title}
-                  </Text>
-                )}
-                {sentence ? (
-                  <Text variant="body" color="contentSecondary">
-                    {sentence}
-                  </Text>
-                ) : null}
-                {children}
-              </View>
+              {avoidKeyboard ? (
+                <GestureDetector gesture={drag.scrollGesture}>
+                  <Animated.ScrollView
+                    bounces={false}
+                    scrollEventThrottle={16}
+                    onScroll={drag.scrollHandler}
+                    keyboardShouldPersistTaps="handled"
+                    style={styles.scroll}
+                    contentContainerStyle={style.body}
+                  >
+                    {content}
+                  </Animated.ScrollView>
+                </GestureDetector>
+              ) : (
+                <View style={style.body}>{content}</View>
+              )}
             </Animated.View>
           </GestureDetector>
-        </View>
+        </KeyboardAvoidingView>
+        {overlay}
       </GestureHandlerRootView>
     </Modal>
   );
 }
 
-const styles = StyleSheet.create({ root: { flex: 1 } });
+const styles = StyleSheet.create({ root: { flex: 1 }, scroll: { flexGrow: 0 } });

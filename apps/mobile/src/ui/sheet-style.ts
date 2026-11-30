@@ -23,6 +23,12 @@ export function sheetStyle(theme: Theme, { variant }: { variant: SheetVariant })
       borderRadius: theme.radius.pill,
       backgroundColor: theme.color.rail,
     },
+    header: {
+      flexDirection: "row" as const,
+      alignItems: "center" as const,
+      justifyContent: "space-between" as const,
+      gap: theme.space.md,
+    },
     body: {
       paddingHorizontal: theme.space.lg + theme.space.xs,
       gap: theme.space.md,

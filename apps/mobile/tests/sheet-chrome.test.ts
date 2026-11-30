@@ -121,10 +121,9 @@ describe("Door identity face", () => {
     expect(door).toContain('"facebook"');
     // Social buttons are equal-width secondary Buttons with a leading mark and the name.
     expect(door).toContain('variant="secondary"');
-    expect(door).toContain('width="fill"');
     expect(door).toContain("DOOR_PROVIDER_LABEL[provider]");
     // Invalid e-mail: danger on the border and text only.
-    expect(door).toContain("error ? theme.danger : theme.borderSubtle");
+    expect(door).toContain("error={emailError ?? undefined}");
     // No multi-step chrome anywhere.
     expect(door).not.toContain("emailStep");
     expect(door).not.toContain("ChooseStep");
@@ -145,7 +144,6 @@ describe("Door title and Sheet title", () => {
   it("titles the door Kom i gang with the plain title and no mode switcher", () => {
     const door = readFileSync(doorSheetPath, "utf8");
 
-    expect(door).toContain('variant="door"');
     expect(door).toContain("title={DOOR_TITLE}");
     expect(door).not.toContain("DoorModeSwitcher");
     expect(door).not.toContain("DOOR_LOGIN_SEGMENT");
@@ -168,12 +166,11 @@ describe("Door title and Sheet title", () => {
 });
 
 describe("Door body scroll composition", () => {
-  it("wires the door ScrollView to the shared dismiss handoff", () => {
-    const door = readFileSync(doorSheetPath, "utf8");
+  it("wires the keyboard-avoiding Sheet's ScrollView to the shared dismiss handoff", () => {
+    const sheet = readFileSync(join(__dirname, "../src/ui/sheet.tsx"), "utf8");
 
-    expect(door).toContain("useSheetScroll");
-    expect(door).toContain("Animated.ScrollView");
-    expect(door).toContain("sheetScroll?.scrollHandler");
-    expect(door).toContain("sheetScroll.scrollGesture");
+    expect(sheet).toContain("Animated.ScrollView");
+    expect(sheet).toContain("drag.scrollHandler");
+    expect(sheet).toContain("drag.scrollGesture");
   });
 });

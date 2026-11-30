@@ -5,7 +5,7 @@ export type ListRowTone = "neutral" | "danger";
 
 export function listRowStyle(
   theme: Theme,
-  { tone, twoLines }: { tone: ListRowTone; twoLines: boolean },
+  { tone, twoLines, flush = false }: { tone: ListRowTone; twoLines: boolean; flush?: boolean },
 ) {
   const titleColor: TextColor = tone === "danger" ? "danger" : "contentPrimary";
 
@@ -15,7 +15,7 @@ export function listRowStyle(
       alignItems: "center" as const,
       gap: theme.space.md,
       minHeight: twoLines ? theme.size.rowTall : theme.size.row,
-      marginHorizontal: theme.space.lg,
+      marginHorizontal: flush ? 0 : theme.space.lg,
       paddingVertical: theme.space.sm,
       borderBottomWidth: 1,
       borderBottomColor: theme.color.borderSubtle,
