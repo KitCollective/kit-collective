@@ -106,6 +106,7 @@ import { DB } from "../db/db.module.js";
 import { MatchQueueService } from "../match/match-queue.service.js";
 import { ModerationService } from "../moderation/moderation.service.js";
 import { NotifyService } from "../notify/notify.service.js";
+import { PushGate } from "../notify/push/push-gate.service.js";
 import { VisionService } from "../vision/vision.service.js";
 import { VisionQueueService } from "../vision/vision-queue.service.js";
 import {
@@ -291,6 +292,7 @@ export class CollectionService {
     private readonly moderationService: ModerationService,
     private readonly photoDerivativeQueueService: PhotoDerivativeQueueService,
     private readonly notifyService: NotifyService,
+    private readonly pushGate: PushGate,
   ) {}
 
   static objectStoreFactory(): ObjectStoreAdapter {
@@ -1023,10 +1025,40 @@ export class CollectionService {
     }
 
     await this.touchConversation(this.db, conversationId);
+    await this.pushPeerOfMessage(userId, conversationId, insertedMessage.id);
 
     return collectionSendMessageResponseSchema.parse({
       conversationId,
       messageId: insertedMessage.id,
+    });
+  }
+
+  /** A new ordinary message, to the other Collector of the Conversation. */
+  private async pushPeerOfMessage(senderId: string, conversationId: string, messageId: string) {
+    await this.afterCommit(async () => {
+      const [[pair], sender] = await Promise.all([
+        this.db
+          .select({
+            lower: conversation.lowerCollectorId,
+            upper: conversation.upperCollectorId,
+          })
+          .from(conversation)
+          .where(eq(conversation.id, conversationId))
+          .limit(1),
+        this.loadMailPerson(senderId),
+      ]);
+      const recipientId = pair?.lower === senderId ? pair.upper : pair?.lower;
+      if (!recipientId || !sender) {
+        return;
+      }
+      await this.pushGate.send({
+        kind: "message-new",
+        recipientId,
+        actorId: senderId,
+        actorHandle: sender.handle,
+        conversationId,
+        messageId,
+      });
     });
   }
 
@@ -1375,6 +1407,11 @@ export class CollectionService {
         updatedAt: new Date(),
       })
       .where(eq(userJersey.id, jerseyId));
+
+    // A jersey that opens for bids may be what somebody wishes for; a private one is skipped there.
+    if (body.biddingEnabled) {
+      this.matchQueueService.enqueueForJersey(jerseyId, userId);
+    }
 
     return { jersey: await this.loadOwnJerseyOrThrow(userId, jerseyId) };
   }
@@ -2783,21 +2820,23 @@ export class CollectionService {
       ownerId: userId,
       jersey,
       amountDkk,
-      answer: bidStatus === "accepted" ? { accepted: true, conversationId } : { accepted: false },
+      conversationId,
+      messageId,
+      accepted: bidStatus === "accepted",
     });
     await this.mailBidders(outcome.autoDeclined, userId, jersey, "went-to-another");
 
     return collectionRespondBidResponseSchema.parse({ bidStatus });
   }
 
-  /** Runs mail work after an action has committed. A mail never fails the action that caused it. */
+  /** Runs notification work after an action has committed. It never fails the action. */
   private async afterCommit(work: () => Promise<void>): Promise<void> {
     try {
       await work();
     } catch (error) {
-      // The error name alone: nothing of the mail or its people reaches the log.
+      // The error name alone: nothing of the notification or its people reaches the log.
       const name = error instanceof Error ? error.name : "unknown error";
-      this.logger.warn(`A bid mail was not prepared (${name}).`);
+      this.logger.warn(`A notification was not prepared (${name}).`);
     }
   }
 
@@ -2870,6 +2909,16 @@ export class CollectionService {
         },
         { recipientId: input.ownerId, peerId: input.bidderId },
       );
+      await this.pushGate.send({
+        kind: "bid-new",
+        recipientId: input.ownerId,
+        actorId: input.bidderId,
+        actorHandle: bidder.handle,
+        club: facts.club,
+        meta: facts.meta,
+        conversationId: input.conversationId,
+        messageId: input.messageId,
+      });
     });
   }
 
@@ -2879,7 +2928,9 @@ export class CollectionService {
     ownerId: string;
     jersey: BidMailJersey;
     amountDkk: number | null;
-    answer: { accepted: true; conversationId: string } | { accepted: false };
+    conversationId: string;
+    messageId: string;
+    accepted: boolean;
   }): Promise<void> {
     await this.afterCommit(async () => {
       if (input.amountDkk === null) {
@@ -2894,16 +2945,30 @@ export class CollectionService {
       }
       const common = { ...facts, amountDkk: input.amountDkk, ownerHandle: owner.handle };
       await this.notifyService.notifyCollector(
-        input.answer.accepted
+        input.accepted
           ? {
               kind: "bid-accepted",
-              data: { ...common, conversationId: input.answer.conversationId },
+              data: { ...common, conversationId: input.conversationId },
             }
           : {
               kind: "bid-declined",
               data: { ...common, reason: "declined", userJerseyId: input.jersey.id },
             },
         { recipientId: input.bidderId, peerId: input.ownerId },
+      );
+      const answered = {
+        recipientId: input.bidderId,
+        actorId: input.ownerId,
+        actorHandle: owner.handle,
+        club: facts.club,
+        meta: facts.meta,
+        conversationId: input.conversationId,
+        messageId: input.messageId,
+      };
+      await this.pushGate.send(
+        input.accepted
+          ? { ...answered, kind: "bid-accepted" }
+          : { ...answered, kind: "bid-declined", reason: "declined", jerseyId: input.jersey.id },
       );
     });
   }
@@ -2938,6 +3003,18 @@ export class CollectionService {
           },
           { recipientId: bud.senderId, peerId: ownerId },
         );
+        await this.pushGate.send({
+          kind: "bid-declined",
+          recipientId: bud.senderId,
+          actorId: ownerId,
+          actorHandle: owner.handle,
+          club: facts.club,
+          meta: facts.meta,
+          conversationId: bud.conversationId,
+          messageId: bud.messageId,
+          jerseyId: jersey.id,
+          reason,
+        });
       }
     });
   }
@@ -3101,7 +3178,7 @@ export class CollectionService {
       }
     }
 
-    this.matchQueueService.enqueueFromSave(jerseyId, userId);
+    this.matchQueueService.enqueueForJersey(jerseyId, userId);
 
     return collectionSaveResponseSchema.parse({
       jersey: await this.loadOwnJerseyOrThrow(userId, jerseyId),

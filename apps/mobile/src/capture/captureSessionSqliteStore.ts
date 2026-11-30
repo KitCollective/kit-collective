@@ -215,8 +215,8 @@ export function createSqliteCaptureSessionStore(sessionId: string): CaptureSessi
         ]);
         draftDb.runSync(`DELETE FROM capture_session_draft WHERE session_id = ?`, [sessionId]);
         draftDb.runSync(
-          `INSERT INTO capture_session (id, branch, active_draft_id, ordered_uris_json, photo_id_by_uri_json, overview, parked_at, grouping_settled_key, saved_drafts_json, updated_at, sorting_condition, shared_size)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          `INSERT INTO capture_session (id, branch, active_draft_id, ordered_uris_json, photo_id_by_uri_json, overview, parked_at, grouping_settled_key, saved_drafts_json, updated_at, sorting_condition, grouping_job_json, shared_size)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
            ON CONFLICT(id) DO UPDATE SET
              branch = excluded.branch,
              active_draft_id = excluded.active_draft_id,
@@ -228,6 +228,7 @@ export function createSqliteCaptureSessionStore(sessionId: string): CaptureSessi
              saved_drafts_json = excluded.saved_drafts_json,
              updated_at = excluded.updated_at,
              sorting_condition = excluded.sorting_condition,
+             grouping_job_json = excluded.grouping_job_json,
              shared_size = excluded.shared_size`,
           [
             sessionId,
@@ -243,6 +244,7 @@ export function createSqliteCaptureSessionStore(sessionId: string): CaptureSessi
               : null,
             Date.now(),
             state.sortingCondition ?? null,
+            state.groupingJob ? JSON.stringify(state.groupingJob) : null,
             state.sharedSize ?? null,
           ],
         );
@@ -328,9 +330,10 @@ export function createSqliteCaptureSessionStore(sessionId: string): CaptureSessi
         grouping_settled_key: string | null;
         saved_drafts_json: string | null;
         sorting_condition: number | null;
+        grouping_job_json: string | null;
         shared_size: string | null;
       }>(
-        `SELECT id, branch, active_draft_id, ordered_uris_json, photo_id_by_uri_json, overview, parked_at, grouping_settled_key, saved_drafts_json, sorting_condition, shared_size FROM capture_session WHERE id = ?`,
+        `SELECT id, branch, active_draft_id, ordered_uris_json, photo_id_by_uri_json, overview, parked_at, grouping_settled_key, saved_drafts_json, sorting_condition, grouping_job_json, shared_size FROM capture_session WHERE id = ?`,
         [sessionId],
       );
 
@@ -393,6 +396,7 @@ export function createSqliteCaptureSessionStore(sessionId: string): CaptureSessi
           ? { groupingSettledKey: sessionRow.grouping_settled_key }
           : {}),
         savedDrafts: readSavedDrafts(sessionRow.saved_drafts_json),
+        ...readGroupingJob(sessionRow.grouping_job_json),
         ...(isJerseyCondition(sessionRow.sorting_condition)
           ? { sortingCondition: sessionRow.sorting_condition }
           : {}),
@@ -406,6 +410,22 @@ export function createSqliteCaptureSessionStore(sessionId: string): CaptureSessi
       draftDb.runSync(`DELETE FROM capture_session WHERE id = ?`, [sessionId]);
     },
   };
+}
+
+/** This app wrote it; anything unreadable only means Vision is asked again. */
+function readGroupingJob(json: string | null): { groupingJob?: { id: string; key: string } } {
+  if (!json) {
+    return {};
+  }
+  try {
+    // SAFETY: both fields are checked as strings below before they are used.
+    const value = JSON.parse(json) as { id?: unknown; key?: unknown };
+    return typeof value.id === "string" && typeof value.key === "string"
+      ? { groupingJob: { id: value.id, key: value.key } }
+      : {};
+  } catch {
+    return {};
+  }
 }
 
 export function reloadSqliteCaptureSession(sessionId: string): CaptureSessionState | null {

@@ -99,6 +99,8 @@ export const capture = {
     counter: (placed: number, total: number) => `${placed} af ${total}`,
     skip: "Spring over",
     done: "Færdig",
+    canClose: "Du kan lukke appen. Vi giver besked, når bunkerne er klar.",
+    askForNotice: "Giv mig besked, når bunkerne er klar",
   },
   overview: {
     statusCheck: "Tjek",

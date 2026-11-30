@@ -1057,7 +1057,26 @@ export function groupingJobFingerprint(state: CaptureSessionState): string | nul
 
 /** A finished (or stopped) run: remember which photos it judged, so a reopen does not ask again. */
 export function markGroupingSettled(state: CaptureSessionState): CaptureSessionState {
-  return withState(state, { ...state, groupingSettledKey: sessionPhotoKeys(state).join(",") });
+  const { groupingJob: _done, ...rest } = state;
+  return withState(state, { ...rest, groupingSettledKey: sessionPhotoKeys(state).join(",") });
+}
+
+/** Vision took the run: keep its id until the run is settled. */
+export function rememberGroupingJob(
+  state: CaptureSessionState,
+  job: { id: string; key: string },
+): CaptureSessionState {
+  return withState(state, { ...state, groupingJob: job });
+}
+
+export function forgetGroupingJob(state: CaptureSessionState): CaptureSessionState {
+  const { groupingJob: _gone, ...rest } = state;
+  return withState(state, rest);
+}
+
+/** The run already under way for exactly these photos, if there is one. */
+export function resumableGroupingJob(state: CaptureSessionState, key: string): string | null {
+  return state.groupingJob?.key === key ? state.groupingJob.id : null;
 }
 
 export function groupingPriorGroups(state: CaptureSessionState): Array<{ photoIds: string[] }> {

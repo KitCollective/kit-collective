@@ -74,6 +74,8 @@ export type CaptureSessionState = {
   parkedAt?: number | null;
   /** Unbound-photo fingerprint of the last finished grouping run, so a reopen does not re-ask Vision. */
   groupingSettledKey?: string;
+  /** The run Vision is working on, so an app that was closed fetches it instead of asking again. */
+  groupingJob?: { id: string; key: string };
   /** Jerseys saved from the overview, kept for their Gemt rows. */
   savedDrafts?: CaptureSavedDraft[];
   drafts: CaptureJerseyDraft[];

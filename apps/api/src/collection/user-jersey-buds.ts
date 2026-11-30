@@ -5,12 +5,14 @@ import { and, eq, ne } from "drizzle-orm";
 /** A Bud declined without its owner answering it: who sent it, in which Conversation, for how much. */
 export type DeclinedBud = {
   conversationId: string;
+  messageId: string;
   senderId: string;
   bidAmountDkk: number | null;
 };
 
 const declinedBud = {
   conversationId: conversationMessage.conversationId,
+  messageId: conversationMessage.id,
   senderId: conversationMessage.senderId,
   bidAmountDkk: conversationMessage.bidAmountDkk,
 };

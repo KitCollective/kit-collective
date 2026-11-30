@@ -18,6 +18,7 @@ import { Inject, Injectable } from "@nestjs/common";
 import { and, asc, desc, eq, inArray, isNull, like, ne, or, sql } from "drizzle-orm";
 import { BillingService } from "../billing/billing.service.js";
 import { DB } from "../db/db.module.js";
+import { PushGate } from "../notify/push/push-gate.service.js";
 
 export const MATCH_QUEUE_NAME = "wishlist-match";
 
@@ -77,6 +78,7 @@ export class MatchService {
   constructor(
     @Inject(DB) private readonly db: Db,
     private readonly billingService: BillingService,
+    private readonly pushGate: PushGate,
   ) {}
 
   /**
@@ -263,7 +265,10 @@ export class MatchService {
     return row?.total ?? 0;
   }
 
-  /** Stores the Matches of a freshly saved jersey, so each has the time it was found. */
+  /**
+   * Stores the Matches of a freshly saved jersey, so each has the time it was found, and tells the
+   * Collector of each new one. Matches found while its owner reads their wishes are not pushed.
+   */
   async processSaveMatchJob(payload: MatchJobPayload): Promise<void> {
     const [savedJersey] = await this.db
       .select(jerseyColumns)
@@ -291,6 +296,7 @@ export class MatchService {
     const blockedPeers = await this.loadBlockedPeerIds(savedJersey.userId);
     const liveByOwner = new Map<string, boolean>();
     const missing: { wishlistEntryId: string; userJerseyId: string }[] = [];
+    const ownerOfEntry = new Map<string, string>();
 
     for (const wish of wishes) {
       if (
@@ -307,11 +313,28 @@ export class MatchService {
       }
       if (live) {
         missing.push({ wishlistEntryId: wish.id, userJerseyId: savedJersey.id });
+        ownerOfEntry.set(wish.id, wish.userId);
       }
     }
 
-    if (missing.length > 0) {
-      await this.db.insert(wishlistMatch).values(missing).onConflictDoNothing();
+    if (missing.length === 0) {
+      return;
+    }
+    const added = await this.db
+      .insert(wishlistMatch)
+      .values(missing)
+      .onConflictDoNothing()
+      .returning({ wishlistEntryId: wishlistMatch.wishlistEntryId });
+    for (const { wishlistEntryId } of added) {
+      const recipientId = ownerOfEntry.get(wishlistEntryId);
+      if (recipientId) {
+        await this.pushGate.send({
+          kind: "wish-match",
+          recipientId,
+          actorId: savedJersey.userId,
+          jerseyId: savedJersey.id,
+        });
+      }
     }
   }
 

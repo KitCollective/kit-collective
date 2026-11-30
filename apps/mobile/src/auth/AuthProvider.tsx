@@ -29,6 +29,7 @@ import { requestNativeIdToken } from "@/auth/native-id-token";
 import { restoreSession } from "@/auth/restore-session";
 import { clearSession, loadSession, saveSession } from "@/auth/session";
 import { loadAnalysisIfConsented } from "@/consent/analysis-loader";
+import { pushDevice } from "@/notify/push";
 import { createPaywallRunner, type PaywallActivity } from "@/premium/paywall-activity";
 import {
   loadPaywallOfferState,
@@ -204,6 +205,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   const signOut = useCallback(async () => {
+    // Before the session goes: only its owner can drop this phone.
+    await pushDevice.unregister((await loadSession())?.accessToken ?? null);
     await clearSession();
     resetAddSession();
     setSession(null);
