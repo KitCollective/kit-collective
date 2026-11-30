@@ -1,5 +1,4 @@
 {
-  "apps/mobile/app/(tabs)/search/index.tsx": 2,
   "apps/mobile/app/(tabs)/search/send-bid/[jerseyId].tsx": 7,
   "apps/mobile/src/capture/CaptureCameraSession.tsx": 1,
   "apps/mobile/src/collection/collection-chip.tsx": 1,
@@ -19,7 +18,6 @@
   "apps/mobile/src/components/photo-slot.tsx": 1,
   "apps/mobile/src/components/profile-ui.tsx": 20,
   "apps/mobile/src/components/screen-header.tsx": 1,
-  "apps/mobile/src/components/search-field-discover.tsx": 3,
   "apps/mobile/src/components/session-summary-row.tsx": 2,
   "apps/mobile/src/components/sheet.tsx": 4,
   "apps/mobile/src/components/shortcut-chip-row.tsx": 7,

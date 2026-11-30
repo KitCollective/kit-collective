@@ -1,0 +1,85 @@
+import { View } from "react-native";
+import { useKitTheme } from "@/kit-theme";
+import { Banner, Skeleton, Text } from "@/ui";
+import { jerseyGridStyle } from "./jersey-grid-style";
+import { SEARCH_COPY } from "./search-copy";
+import { searchSectionStyle } from "./search-section-style";
+import type { SearchFailure } from "./search-view-model";
+
+/** The shape of a page of tiles while it is on its way. Not drawn: tiles as in the grid. */
+export function SearchLoading() {
+  const theme = useKitTheme();
+  const style = searchSectionStyle(theme);
+  const grid = jerseyGridStyle(theme);
+
+  return (
+    <View
+      testID="search-loading"
+      accessible
+      accessibilityLabel={SEARCH_COPY.loading}
+      style={style.body}
+    >
+      <View style={style.loadingLine}>
+        <Skeleton shape="line" />
+      </View>
+      <View style={grid.grid}>
+        {["first", "second"].map((row) => (
+          <View key={row} style={grid.row}>
+            {["left", "right"].map((cell) => (
+              <View key={cell} style={grid.cell}>
+                <Skeleton shape="tile" />
+              </View>
+            ))}
+          </View>
+        ))}
+      </View>
+    </View>
+  );
+}
+
+/** Offline or a failed load, with one way to try again. */
+export function SearchFailureBanner({
+  failure,
+  onRetry,
+  title = SEARCH_COPY.errorTitle,
+}: {
+  failure: SearchFailure;
+  onRetry: () => void;
+  title?: string;
+}) {
+  const offline = failure === "offline";
+
+  return (
+    <Banner
+      testID={`search-${failure}`}
+      variant={failure}
+      title={offline ? SEARCH_COPY.offlineTitle : title}
+      message={offline ? SEARCH_COPY.offlineBody : undefined}
+      action={{ label: SEARCH_COPY.retry, onPress: onRetry, testID: "search-retry" }}
+    />
+  );
+}
+
+/** Words alone, where there is nothing to show. */
+export function SearchNotice({
+  title,
+  body,
+  testID,
+}: {
+  title: string;
+  body: string;
+  testID?: string;
+}) {
+  const style = searchSectionStyle(useKitTheme());
+
+  return (
+    <View testID={testID} style={style.notice}>
+      <Text variant="screenTitle" accessibilityRole="header">
+        {title}
+      </Text>
+      <Text variant="body" color="contentSecondary">
+        {body}
+      </Text>
+    </View>
+  );
+}

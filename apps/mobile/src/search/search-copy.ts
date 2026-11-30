@@ -1,0 +1,22 @@
+/** Søg's Danish copy, in one place until locale files exist. */
+export const SEARCH_COPY = {
+  title: "Søg",
+  placeholder: "Klub, spiller eller sæson",
+  back: "Tilbage",
+  clear: "Ryd søgning",
+  openForBid: "Åbne for bud",
+  seeAll: "Se alle",
+  collectors: "Samlere",
+  jerseys: "Trøjer",
+  loading: "Henter Søg",
+  retry: "Prøv igen",
+  offlineTitle: "Du er offline",
+  offlineBody: "Søg kræver forbindelse.",
+  errorTitle: "Søg kunne ikke hentes",
+  emptyTitle: "Ingen trøjer at browse",
+  emptyBody: "Når andre samlere gemmer synlige trøjer, vises de her.",
+  noResultsTitle: "Ingen resultater",
+  noResultsBody: "Prøv et andet klub-, landsholds-, kit-, spiller- eller samlernavn.",
+  noOpenForBidTitle: "Ingen trøjer åbne for bud",
+  noOpenForBidBody: "Når andre samlere åbner en trøje for bud, vises den her.",
+} as const;
