@@ -22,6 +22,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 import { AppModule } from "../dist/app.module.js";
 import { saveNotificationPrefs } from "../dist/notify/notification-prefs.js";
 import { PushGate } from "../dist/notify/push/push-gate.service.js";
+import { PUSH_RULES } from "../dist/notify/push/push-rules.js";
 import { PUSH_SENDER } from "../dist/notify/push/push-sender.adapter.js";
 import { RecordingPushSender } from "../dist/notify/push/recording-push.adapter.js";
 import { clearAuthThrottleHits } from "./helpers/auth-throttle.js";
@@ -335,10 +336,14 @@ describe("The push gate /v1", () => {
 
   it("keeps unapproved words away from a sender that reaches phones", async () => {
     const { owner, jerseyId } = await openJersey();
+    // Every kind's words are approved today, so the rule is shown on one marked as not yet.
+    const bidRule = PUSH_RULES["bid-new"];
+    bidRule.copyApproved = false;
     Object.defineProperty(sender, "reachesPhones", { value: true, configurable: true });
     try {
       await bid(await collector(), jerseyId);
-      expect(sender.sent).toEqual([]);
+      // The owner alone: a wisher from an earlier case may be told about this jersey meanwhile.
+      expect(pushesTo(owner)).toEqual([]);
 
       await app.get(PushGate).send({
         kind: "sorting-done",
@@ -348,6 +353,7 @@ describe("The push gate /v1", () => {
       expect(pushesTo(owner).map((push) => push.title)).toEqual(["Bunkerne er klar"]);
     } finally {
       Object.defineProperty(sender, "reachesPhones", { value: false, configurable: true });
+      bidRule.copyApproved = true;
     }
   });
 });

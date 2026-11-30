@@ -33,7 +33,7 @@ export const PUSH_RULES: Rules = {
   },
   "bid-new": {
     topic: "bids",
-    copyApproved: false,
+    copyApproved: true,
     dedupeKey: ({ messageId }) => `bid:${messageId}`,
     compose: (event) => ({
       title: "Nyt bud på din trøje",
@@ -43,7 +43,7 @@ export const PUSH_RULES: Rules = {
   },
   "bid-accepted": {
     topic: "bids",
-    copyApproved: false,
+    copyApproved: true,
     dedupeKey: ({ messageId }) => `bid-answer:${messageId}`,
     compose: (event) => ({
       title: "Dit bud er accepteret",
@@ -53,7 +53,7 @@ export const PUSH_RULES: Rules = {
   },
   "bid-declined": {
     topic: "bids",
-    copyApproved: false,
+    copyApproved: true,
     dedupeKey: ({ messageId }) => `bid-answer:${messageId}`,
     compose: (event) => ({
       title: "Dit bud er afvist",
@@ -70,7 +70,7 @@ export const PUSH_RULES: Rules = {
   },
   "message-new": {
     topic: "messages",
-    copyApproved: false,
+    copyApproved: true,
     dedupeKey: ({ messageId }) => `message:${messageId}`,
     compose: (event) => ({
       // The message itself stays off the lock screen.
@@ -81,7 +81,7 @@ export const PUSH_RULES: Rules = {
   },
   "wish-match": {
     topic: "wishMatches",
-    copyApproved: false,
+    copyApproved: true,
     // One per jersey, however many of the Collector's wishes it answers.
     dedupeKey: ({ jerseyId }) => `wish-match:${jerseyId}`,
     compose: ({ jerseyId }) => ({
@@ -92,7 +92,7 @@ export const PUSH_RULES: Rules = {
   },
   "favorite-opened": {
     topic: "favoriteOpened",
-    copyApproved: false,
+    copyApproved: true,
     // Once per jersey, however often it closes and opens again.
     dedupeKey: ({ jerseyId }) => `favorite-opened:${jerseyId}`,
     compose: ({ jerseyId }) => ({

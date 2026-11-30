@@ -122,6 +122,14 @@ describe("Notify, bid mails (05, 06, 07)", () => {
     expect(mail.html).toContain(`href="${url}"`);
   });
 
+  it("says in the footer of mails 05–07 which switch turns them off", () => {
+    for (const mail of [newBid(), accepted(), declined()]) {
+      expectShown(mail, [
+        "Du får denne mail, fordi mail om nye bud og svar er slået til. Slå fra under Notifikationer.",
+      ]);
+    }
+  });
+
   it("bid declined, went to another collector: the locked line and no button", () => {
     const mail = declined("went-to-another");
     expect(mail.subject).toBe("Dit bud er afvist");

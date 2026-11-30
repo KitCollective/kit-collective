@@ -1,6 +1,6 @@
 # 26 · Mail and push for bids and messages
 
-Status: built (not pushed; wording of flagged gaps awaits approval)
+Status: built (not pushed; wording approved 2026-11-30)
 Milestone: 4 · Søg, bud og indbakke
 Blocked by: 19
 write-scope: apps/api/src/notify/**, apps/api/src/**, packages/api-contract/src/**

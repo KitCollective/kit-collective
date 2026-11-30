@@ -315,6 +315,7 @@ describe("Wish match mail (09) /v1", () => {
     expect(mail?.text).toContain(`Ejer: ${owner.user.handle}`);
     expect(mail?.text).toContain("Status: Åben for bud");
     expect(mail?.text).toContain(`Se trøjen: https://app.test/j/${jersey.id}`);
+    expect(mail?.preheader).toBe("En trøje fra din ønskeliste.");
     expect(mail?.text).toContain("fordi du har et ønske på F.C. København");
     expect(mail?.html).toContain("https://api.test/v1/collection/showcase/photos/");
     expect(wishMails(owner.email)).toHaveLength(0);

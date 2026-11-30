@@ -8,6 +8,7 @@ import { Test } from "@nestjs/testing";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { AppModule } from "../dist/app.module.js";
+import { composeMail } from "../dist/notify/kinds/registry.js";
 import type { OutboundMail } from "../dist/notify/mailer.adapter.js";
 import { MAILER } from "../dist/notify/mailer.token.js";
 import { recordedMails, resetRecordedMails } from "../dist/notify/recording-mailer.adapter.js";
@@ -125,9 +126,26 @@ describe("The message mail (08) waits for a message to stay unread /v1", () => {
     const [mail, ...rest] = mailsTo(recipient.email);
     expect(rest).toHaveLength(0);
     expect(mail?.subject).toBe(`Ny besked fra ${sender.user.handle}`);
+    expect(mail?.preheader).toBe(`Fra ${sender.user.handle}.`);
+    expect(mail?.text).toContain(
+      "Du får denne mail, fordi mail om beskeder er slået til. Slå fra under Notifikationer.",
+    );
     expect(mail?.text).toContain("Har du den stadig?");
     expect(mail?.text).toContain(`Svar: https://app.test/c/${sent.conversationId}`);
     expect(mailsTo(sender.email)).toHaveLength(0);
+  });
+
+  it.each([
+    ["image", "frederik_kits har sendt et billede."],
+    ["jersey", "frederik_kits har sendt en trøje."],
+  ] as const)("says what was sent when a message of kind %s has no words", (content, line) => {
+    const mail = composeMail({
+      kind: "message-new",
+      to: "reader@example.com",
+      data: { senderHandle: "frederik_kits", conversationId: "c1", content },
+    });
+
+    expect(mail.text).toContain(line);
   });
 
   it("sends nothing when the message is opened in time", async () => {
