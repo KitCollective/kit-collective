@@ -13,21 +13,6 @@ const PROFILE_SCREEN_EXPORTS = [
     danish: "CookieIndstillingerScreen",
   },
   {
-    file: "email-notifikationer.tsx",
-    english: "EmailNotificationsScreen",
-    danish: "EmailNotifikationerScreen",
-  },
-  {
-    file: "push-notifikationer.tsx",
-    english: "PushNotificationsScreen",
-    danish: "PushNotifikationerScreen",
-  },
-  {
-    file: "moerk-tilstand.tsx",
-    english: "DarkModeScreen",
-    danish: "MoerkTilstandScreen",
-  },
-  {
     file: "favoritter.tsx",
     english: "FavoritesScreen",
     danish: "FavoritterScreen",

@@ -15,6 +15,7 @@ import {
   IDENTITY_LINKED_PROVIDERS,
   type IdentityAccountUpdate,
   type IdentityAvatarUpload,
+  type IdentityBlockedCollectors,
   type IdentityCodeAccepted,
   type IdentityExport,
   type IdentityLinkedAccount,
@@ -31,6 +32,8 @@ import {
   type IdentityVerifyResponse,
   identityAccountUpdateSchema,
   identityAvatarUploadSchema,
+  identityBlockedCollectorSchema,
+  identityBlockedCollectorsSchema,
   identityCodeAcceptedSchema,
   identityCodeRequestSchema,
   identityCodeVerifySchema,
@@ -67,6 +70,7 @@ import {
   country,
   identityProvider,
   jerseyDraft,
+  moderationBlock,
   notificationPreference,
   session,
   user,
@@ -839,6 +843,31 @@ export class IdentityService {
   async listCollectorAuthEvents(userId: string): Promise<AuthEvents> {
     await this.requireUser(userId);
     return this.listAuthEventsForUser(userId);
+  }
+
+  async listBlockedCollectors(userId: string): Promise<IdentityBlockedCollectors> {
+    const rows = await this.db
+      .select({ collectorId: user.id, handle: user.handle })
+      .from(moderationBlock)
+      .innerJoin(user, eq(user.id, moderationBlock.blockedId))
+      .where(eq(moderationBlock.blockerId, userId))
+      .orderBy(desc(moderationBlock.createdAt));
+
+    return identityBlockedCollectorsSchema.parse({ collectors: rows });
+  }
+
+  /** Lifts only the caller's own block. Lifting one that is not there is already done. */
+  async unblockCollector(userId: string, collectorId: string): Promise<void> {
+    const parsed = identityBlockedCollectorSchema.shape.collectorId.safeParse(collectorId);
+    if (!parsed.success) {
+      throw new BadRequestException("Invalid collector id");
+    }
+
+    await this.db
+      .delete(moderationBlock)
+      .where(
+        and(eq(moderationBlock.blockerId, userId), eq(moderationBlock.blockedId, parsed.data)),
+      );
   }
 
   async revokeAllSessions(userId: string): Promise<void> {

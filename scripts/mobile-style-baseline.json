@@ -1,7 +1,4 @@
 {
-  "apps/mobile/app/(tabs)/profile/edit.tsx": 2,
-  "apps/mobile/app/(tabs)/profile/index.tsx": 4,
-  "apps/mobile/app/(tabs)/profile/kontoindstillinger.tsx": 2,
   "apps/mobile/app/(tabs)/search/index.tsx": 2,
   "apps/mobile/app/(tabs)/search/send-bid/[jerseyId].tsx": 7,
   "apps/mobile/src/capture/CaptureCameraSession.tsx": 1,
