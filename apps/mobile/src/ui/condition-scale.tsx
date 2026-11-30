@@ -10,7 +10,7 @@ import Animated, {
 } from "react-native-reanimated";
 import { performHaptic, useKitTheme } from "@/kit-theme";
 import { conditionAtPosition, stepCondition } from "./condition-scale-math";
-import { conditionScaleStyle } from "./condition-scale-style";
+import { type ConditionScaleSurface, conditionScaleStyle } from "./condition-scale-style";
 import { Text } from "./text";
 
 /** How far a finger moves sideways before it is a drag, and up or down before it is a scroll. */
@@ -34,6 +34,8 @@ export type ConditionScaleProps = {
   lowEnd?: string;
   highEnd?: string;
   testID?: string;
+  /** What the row sits on. */
+  surface?: ConditionScaleSurface;
 };
 
 /**
@@ -50,9 +52,10 @@ export function ConditionScale({
   lowEnd,
   highEnd,
   testID,
+  surface,
 }: ConditionScaleProps) {
   const theme = useKitTheme();
-  const style = conditionScaleStyle(theme);
+  const style = conditionScaleStyle(theme, { surface });
   const [width, setWidth] = useState(0);
   const cellWidth = Math.max(width - theme.space.xs * 2, 0) / JERSEY_CONDITIONS.length;
 

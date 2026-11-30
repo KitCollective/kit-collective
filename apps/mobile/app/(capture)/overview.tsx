@@ -1,6 +1,6 @@
 import { useFocusEffect, useLocalSearchParams, useNavigation, useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { BackHandler, Image, ScrollView, StyleSheet, Text, View } from "react-native";
+import { BackHandler, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAuth } from "@/auth/AuthProvider";
 import {
@@ -8,16 +8,15 @@ import {
   inboxRow,
   overviewCaption,
   overviewDock,
-  overviewProgress,
   overviewRows,
   overviewTitle,
-  pendingSkeletonRows,
   pendingUploadFailures,
   unsavedDraftCount,
   uploadFailureRow,
 } from "@/capture/captureOverview";
 import {
   addJerseyDraft,
+  answerSortingCondition,
   markOverviewSession,
   setActiveDraft,
   switchSingleToBulkBind,
@@ -25,6 +24,8 @@ import {
 import { resolveVisionEnabled } from "@/capture/chooserVision";
 import { visionRequestToken } from "@/capture/identitySuggestRequest";
 import { leaveOverviewSession, unparkSessionById } from "@/capture/parkedSession";
+import { SortingScreen } from "@/capture/sorting-screen";
+import { sortingScreenShown, sortingView } from "@/capture/sortingPiles";
 import { useConfirmExit } from "@/capture/use-confirm-exit";
 import { useConfirmGrouping } from "@/capture/use-confirm-grouping";
 import { usePersistedCaptureSession } from "@/capture/usePersistedCaptureSession";
@@ -32,20 +33,15 @@ import {
   CaptureOverviewHeader,
   HEADER_FALLBACK_HEIGHT,
 } from "@/components/capture-overview-header";
-import { CaptureOverviewRow, CaptureOverviewSkeletonRow } from "@/components/capture-overview-row";
+import { CaptureOverviewRow } from "@/components/capture-overview-row";
 import { SessionSummaryRow } from "@/components/session-summary-row";
 import { BUTTON_DOCK_FADE_SCROLL_PADDING, Button, ButtonDock } from "@/components/ui";
 import { stickySize } from "@/prefs/stickySizeStore";
 import { useVisionSwitch } from "@/prefs/vision-switch-device";
-import { useTypography } from "@/theme/brand-fonts";
-import { radius, space } from "@/theme/tokens";
+import { space } from "@/theme/tokens";
 import { useReduceMotion } from "@/theme/use-reduce-motion";
 import { useTheme } from "@/theme/use-theme";
 
-const PROGRESS_HEIGHT = space.insetSm / 2;
-const PILE_THUMB_WIDTH = space.insetLg;
-const PILE_THUMB_HEIGHT = (PILE_THUMB_WIDTH * 5) / 4;
-const PILE_THUMBS_MAX = 8;
 /** The fade dock's own scroll clearance covers one button; the second one adds its height and gap. */
 const SECOND_DOCK_BUTTON = 44 + space.gapSm;
 
@@ -58,7 +54,6 @@ export default function CaptureOverviewScreen() {
   const router = useRouter();
   const navigation = useNavigation();
   const theme = useTheme();
-  const typography = useTypography();
   const reduceMotion = useReduceMotion();
   const insets = useSafeAreaInsets();
   const { sessionId } = useLocalSearchParams<{ sessionId: string }>();
@@ -69,6 +64,13 @@ export default function CaptureOverviewScreen() {
   const accessToken = visionRequestToken(sessionToken, visionEnabled);
   const { state, isSessionResolved, mutate, refresh } = usePersistedCaptureSession(sessionId);
   const grouping = useConfirmGrouping({ accessToken, sessionId, state, mutate, reduceMotion });
+  const [sortedHere, setSortedHere] = useState(false);
+  const [questionClosed, setQuestionClosed] = useState(false);
+  useEffect(() => {
+    if (grouping.analyzing) {
+      setSortedHere(true);
+    }
+  }, [grouping.analyzing]);
   const [headerHeight, setHeaderHeight] = useState(insets.top + HEADER_FALLBACK_HEIGHT);
 
   // Back from Confirm: pick up the jerseys saved there.
@@ -120,21 +122,16 @@ export default function CaptureOverviewScreen() {
   const analyzing = grouping.analyzing;
   const rows = overviewRows(state);
   const unsavedCount = unsavedDraftCount(state);
-  const unboundCount = state.unboundUris.length;
   const totalPhotos = state.orderedUris.length;
-  const skeletons = pendingSkeletonRows({ analyzing, unboundCount });
-  const inbox = analyzing ? null : inboxRow(state);
+  const inbox = inboxRow(state);
   // The failed photos are still in the pile; the upload failure takes the inbox slot and the
   // inbox row follows it.
   const failedUris = pendingUploadFailures(grouping.uploadFailed, state);
-  const uploadFailure = analyzing ? null : uploadFailureRow(failedUris.length, failedUris);
-  const firstUnsaved = rows.find((row) => row.kind === "draft") ?? null;
-  const visionFailed = grouping.failed && rows.length === 0 && !analyzing;
+  const uploadFailure = uploadFailureRow(failedUris.length, failedUris);
+  const visionFailed = grouping.failed && rows.length === 0;
   const dock = overviewDock({
-    analyzing,
     failed: visionFailed,
     unsavedCount,
-    firstTitle: firstUnsaved?.title ?? null,
   });
 
   const openConfirm = (draftId: string | null) => {
@@ -156,25 +153,47 @@ export default function CaptureOverviewScreen() {
       grouping.retry();
       return;
     }
-    if (!analyzing && unsavedCount === 0) {
+    if (unsavedCount === 0) {
       exitToCollection();
       return;
     }
     openConfirm(firstUnsavedDraftId(state));
   };
 
+  const handleSortByHand = () => {
+    grouping.stop();
+    setQuestionClosed(true);
+    openConfirm(firstUnsavedDraftId(state));
+  };
+
   const handleTertiary = () => {
-    if (analyzing) {
-      grouping.stop();
-      openConfirm(firstUnsavedDraftId(state));
-      return;
-    }
     if (visionFailed) {
       openConfirm(null);
       return;
     }
     exitToCollection();
   };
+
+  const sorting = sortingScreenShown({
+    analyzing,
+    sortedHere,
+    jerseyCount: rows.length,
+    questionClosed,
+  });
+  if (sorting) {
+    return (
+      <SortingScreen
+        view={sortingView(state, { analyzing })}
+        analyzing={analyzing}
+        condition={state.sortingCondition ?? null}
+        questionClosed={questionClosed}
+        onCondition={(condition) => mutate((current) => answerSortingCondition(current, condition))}
+        onCloseQuestion={() => setQuestionClosed(true)}
+        onSortByHand={handleSortByHand}
+        onClose={exitToCollection}
+      />
+    );
+  }
 
   const dockPadding =
     BUTTON_DOCK_FADE_SCROLL_PADDING +
@@ -190,47 +209,6 @@ export default function CaptureOverviewScreen() {
         ]}
         keyboardShouldPersistTaps="handled"
       >
-        {analyzing ? (
-          <View
-            testID="overview-progress"
-            accessibilityRole="progressbar"
-            accessibilityLabel="Sorterer fotos"
-            accessibilityValue={{
-              min: 0,
-              max: 100,
-              now: Math.round(overviewProgress({ totalPhotos, unboundCount }) * 100),
-            }}
-            style={styles.progressBlock}
-          >
-            <View style={[styles.progressTrack, { backgroundColor: theme.fillSecondary }]}>
-              <View
-                style={[
-                  styles.progressFill,
-                  {
-                    backgroundColor: theme.fillPrimary,
-                    width: `${overviewProgress({ totalPhotos, unboundCount }) * 100}%`,
-                  },
-                ]}
-              />
-            </View>
-            {unboundCount > 0 ? (
-              <View style={styles.pile}>
-                {state.unboundUris.slice(0, PILE_THUMBS_MAX).map((uri) => (
-                  <Image
-                    key={uri}
-                    source={{ uri }}
-                    accessibilityIgnoresInvertColors
-                    style={[styles.pileThumb, { backgroundColor: theme.fillSecondary }]}
-                  />
-                ))}
-                <Text style={[typography.monoSm, { color: theme.contentSecondary }]}>
-                  {unboundCount}
-                </Text>
-              </View>
-            ) : null}
-          </View>
-        ) : null}
-
         {uploadFailure ? (
           <SessionSummaryRow
             testID="overview-upload-failed"
@@ -262,20 +240,11 @@ export default function CaptureOverviewScreen() {
             onPress={() => openConfirm(row.draftId)}
           />
         ))}
-
-        {Array.from({ length: skeletons }, (_, index) => (
-          <CaptureOverviewSkeletonRow
-            // biome-ignore lint/suspicious/noArrayIndexKey: fixed-size placeholder rows
-            key={`skeleton-${index}`}
-            testID={`overview-skeleton-${index}`}
-          />
-        ))}
       </ScrollView>
 
       <CaptureOverviewHeader
-        title={overviewTitle({ analyzing, totalPhotos, jerseyCount: rows.length })}
+        title={overviewTitle({ totalPhotos, jerseyCount: rows.length })}
         caption={overviewCaption({
-          analyzing,
           failed: grouping.failed,
           totalPhotos,
           jerseyCount: rows.length,
@@ -315,27 +284,5 @@ const styles = StyleSheet.create({
     flexGrow: 1,
     paddingHorizontal: space.insetLg,
     gap: space.gapMd,
-  },
-  progressBlock: {
-    gap: space.gapMd,
-  },
-  progressTrack: {
-    height: PROGRESS_HEIGHT,
-    borderRadius: radius.pill,
-    overflow: "hidden",
-  },
-  progressFill: {
-    height: PROGRESS_HEIGHT,
-    borderRadius: radius.pill,
-  },
-  pile: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: space.gapSm / 2,
-  },
-  pileThumb: {
-    width: PILE_THUMB_WIDTH,
-    height: PILE_THUMB_HEIGHT,
-    borderRadius: radius.xs,
   },
 });

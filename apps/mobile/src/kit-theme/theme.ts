@@ -170,6 +170,8 @@ function motionFor(reduceMotion: boolean) {
     duration: { press: 120, quick: 180, base: 220, slow: 600 },
     spring,
     pressScale: reduceMotion ? 1 : 0.97,
+    /** Sorting: the crest fades in this long after its photo has arrived in the pile. */
+    crestAfter: 80,
     /** Skeleton loading pulse. Reduced motion holds it still. */
     pulse: { opacity: reduceMotion ? 1 : 0.5, duration: 900 },
     distance: reduceMotion

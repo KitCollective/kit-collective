@@ -24,10 +24,9 @@ describe("bulk overview wiring", () => {
   it("runs grouping on the overview and lists rows from the pure derivation", () => {
     expect(overview).toContain("useConfirmGrouping");
     expect(overview).toContain("overviewRows(state)");
-    expect(overview).toContain("pendingSkeletonRows");
-    expect(overview).toContain("CaptureOverviewSkeletonRow");
+    expect(overview).toContain("<SortingScreen");
     expect(overview).toContain("inboxRow(state)");
-    expect(overview).toContain('testID="overview-progress"');
+    expect(read("../src/capture/sorting-screen.tsx")).toContain('testID="overview-progress"');
     expect(overview).toContain('testID="overview-primary"');
     expect(overview).toContain('testID="overview-tertiary"');
   });
