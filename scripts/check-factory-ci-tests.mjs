@@ -2,7 +2,7 @@
 /**
  * CI ratchet (KIT-75): the one required GitHub check, `test`, must wait for every job that runs
  * checks, and the `static` job must run the ratchet runner (which finds every ratchet and script
- * test by name), the signal-up create contract and the Optio plugin checks, none of them allowed
+ * test by name) and the signal-up create contract, none of them allowed
  * to fail quietly. Pi harness tests moved to github.com/KitCollective/kit-pi-harness (2026-09-01).
  */
 import { readFileSync } from "node:fs";
@@ -19,8 +19,6 @@ export const GATED_JOBS = ["select", "static", "apps", "api", "image"];
 export const STATIC_RUN_NEEDLES = [
   "node scripts/run-ratchets.mjs --factory",
   "scripts/tests/check-signal-up-create-contract.mjs",
-  "--filter @kit/bb-plugin-optio typecheck",
-  "--filter @kit/bb-plugin-optio test",
 ];
 
 /**

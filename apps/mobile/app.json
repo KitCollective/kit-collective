@@ -4,23 +4,35 @@
     "slug": "kit-collective",
     "version": "1.0.0",
     "orientation": "portrait",
+    "icon": "./assets/brand/kitcollective-appicon-ios-light.png",
     "scheme": "kitcollective",
     "userInterfaceStyle": "automatic",
     "platforms": ["ios", "android", "web"],
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "app.kitcollective.mobile",
+      "icon": {
+        "light": "./assets/brand/kitcollective-appicon-ios-light.png",
+        "dark": "./assets/brand/kitcollective-appicon-ios-dark.png",
+        "tinted": "./assets/brand/kitcollective-appicon-ios-tinted.png"
+      },
       "infoPlist": {
         "NSPhotoLibraryUsageDescription": "KitCollective viser dine fotos, så du kan vælge flere billeder af dine trøjer på én gang.",
         "PHPhotoLibraryPreventAutomaticLimitedAccessAlert": true
       }
     },
     "android": {
-      "package": "app.kitcollective.mobile"
+      "package": "app.kitcollective.mobile",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/brand/kitcollective-appicon-android-foreground.png",
+        "monochromeImage": "./assets/brand/kitcollective-appicon-android-foreground.png",
+        "backgroundColor": "#1B1C1F"
+      }
     },
     "web": {
       "bundler": "metro",
-      "output": "static"
+      "output": "static",
+      "favicon": "./assets/brand/kitcollective-favicon.png"
     },
     "plugins": [
       "expo-router",
@@ -41,7 +53,17 @@
           "recordAudioAndroid": false
         }
       ],
-      "expo-splash-screen",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/brand/kitcollective-mark-black.png",
+          "backgroundColor": "#FFFFFF",
+          "dark": {
+            "image": "./assets/brand/kitcollective-mark-white.png",
+            "backgroundColor": "#121315"
+          }
+        }
+      ],
       "expo-notifications",
       "expo-sqlite",
       "expo-font",

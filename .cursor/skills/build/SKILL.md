@@ -42,7 +42,7 @@ No fast test can see the behavior (pure styling, copy, a native-only effect): sa
 ## C. Green
 
 - [ ] Write the smallest code that turns the red tests green. No abstraction, option or layer the issue does not need.
-- [ ] A file you need is outside `write-scope:`. The loop's scope policy adds it on its own when it is a test or fixture, or a source file, in a package the scope already touches (for example `apps/web` or `packages/api`), it is not a high-risk path (`.github`, `.cursor`, `.claude`, `scripts`, `paperclip`, migrations, Docker files), and no other live issue holds it, up to 8 files. Then change it and list it under **Scope additions** in the handoff, with why. Any other file: do not edit it. Hand off `blocked`, naming the file and why.
+- [ ] A file you need is outside `write-scope:`. The loop's scope policy adds it on its own when it is a test or fixture, or a source file, in a package the scope already touches (for example `apps/web` or `packages/api`), it is not a high-risk path (`.github`, `.cursor`, `.claude`, `scripts`, migrations, Docker files), and no other live issue holds it, up to 8 files. Then change it and list it under **Scope additions** in the handoff, with why. Any other file: do not edit it. Hand off `blocked`, naming the file and why.
 
 ## D. Prove
 

@@ -1,4 +1,6 @@
 ---
+import Shield from "./Shield.astro";
+
 const links = [
   { href: "#saadan", label: "Sådan virker det" },
   { href: "#vaeg", label: "Samlingen" },
@@ -9,7 +11,7 @@ const links = [
 
 <header class="nav">
   <a class="nav__brand" href="/" aria-label="KitCollective, forside">
-    <span class="nav__mark" aria-hidden="true">KC</span>
+    <span class="nav__mark" aria-hidden="true"><Shield /></span>
     <span class="nav__name">KitCollective</span>
   </a>
   <nav class="nav__links" aria-label="Sektioner">

@@ -83,7 +83,7 @@ test("documents run no package tests", () => {
 });
 
 test("each package suite names every workspace package it depends on", () => {
-  const roots = ["apps", "packages", "seed", "plugins"];
+  const roots = ["apps", "packages", "seed"];
   const manifests = new Map();
   for (const root of roots) {
     for (const dir of readdirSync(root)) {
@@ -108,7 +108,7 @@ test("each package suite names every workspace package it depends on", () => {
     return seen;
   };
   for (const [name, { dir, json }] of manifests) {
-    if (!json.scripts?.test || name === "@kit/bb-plugin-optio") {
+    if (!json.scripts?.test) {
       continue;
     }
     const suite = checks.suites.find((s) => s.package === name);
