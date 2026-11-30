@@ -9,8 +9,11 @@ export function SearchScroll({
   children,
   bottomInset = 0,
   testID,
+  dismissKeyboardOnDrag = false,
 }: {
   children: ReactNode;
+  /** For a screen whose keyboard has no way to close itself, such as a number pad. */
+  dismissKeyboardOnDrag?: boolean;
   /** Room for the native tab bar on the root place, or the home indicator below it. */
   bottomInset?: number;
   testID?: string;
@@ -21,6 +24,7 @@ export function SearchScroll({
     <ScrollView
       testID={testID}
       keyboardShouldPersistTaps="handled"
+      keyboardDismissMode={dismissKeyboardOnDrag ? "on-drag" : "none"}
       contentContainerStyle={[
         style.body,
         { paddingBottom: style.body.paddingBottom + bottomInset },

@@ -4,7 +4,7 @@
 #
 # The slice changes one screen, Send bud. The jersey photo and the "Seneste bud" line are gone,
 # the amount field takes focus on arrival, Send bud sits in a dock above the number pad, and
-# Færdig in the keyboard accessory dismisses the pad. The path to Send bud is the one of
+# Færdig dismisses the pad (in the header since Trøjerummet). The path to Send bud is the one of
 # regression/search-bid.yaml, with no screenshots and none of its old workarounds (no scroll,
 # no point tap).
 #
@@ -58,7 +58,7 @@ name: kit-270
 - assertVisible:
     id: bid-submit
 - takeScreenshot: kc__kit-270__01-open-with-pad
-# AC 3 and AC 1: Færdig in the keyboard accessory dismisses the pad; "Dit bud" and its amount
+# AC 3 and AC 1: Færdig in the header dismisses the pad; "Dit bud" and its amount
 # field then sit fully above the tab bar.
 - tapOn:
     id: bid-keyboard-done
