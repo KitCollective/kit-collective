@@ -184,13 +184,16 @@ function persist(state: CaptureSessionState): void {
   state.store?.save(state);
 }
 
-function withState(state: CaptureSessionState, next: CaptureSessionState): CaptureSessionState {
+export function withState(
+  state: CaptureSessionState,
+  next: CaptureSessionState,
+): CaptureSessionState {
   const persisted = { ...next, store: state.store };
   persist(persisted);
   return persisted;
 }
 
-function updateDraft(
+export function updateDraft(
   state: CaptureSessionState,
   draftId: string,
   updater: (draft: CaptureJerseyDraft) => CaptureJerseyDraft,
@@ -357,7 +360,8 @@ export function addJerseyDraft(
 ): CaptureSessionState {
   const draftId = createCaptureSessionId();
   const empty = createEmptyDraft(draftId, defaults);
-  const draft = state.sortingCondition ? withCondition(empty, state.sortingCondition) : empty;
+  const sized = state.sharedSize ? withSize(empty, state.sharedSize) : empty;
+  const draft = state.sortingCondition ? withCondition(sized, state.sortingCondition) : sized;
   return withState(state, {
     ...state,
     drafts: [...state.drafts, draft],
@@ -367,6 +371,31 @@ export function addJerseyDraft(
 
 function withCondition(draft: CaptureJerseyDraft, condition: JerseyCondition): CaptureJerseyDraft {
   return { ...draft, condition, conditionSelected: true };
+}
+
+function withSize(draft: CaptureJerseyDraft, size: JerseySize): CaptureJerseyDraft {
+  return { ...draft, size, sizeSelected: true };
+}
+
+/** Samme for alle: one size for every unsaved jersey, as the Collector's own answer. */
+export function applySharedSize(state: CaptureSessionState, size: JerseySize): CaptureSessionState {
+  return withState(state, {
+    ...state,
+    sharedSize: size,
+    drafts: state.drafts.map((draft) => withSize(draft, size)),
+  });
+}
+
+/** Samme for alle: one condition for every unsaved jersey, also one set by itself earlier. */
+export function applySharedCondition(
+  state: CaptureSessionState,
+  condition: JerseyCondition,
+): CaptureSessionState {
+  return withState(state, {
+    ...state,
+    sortingCondition: condition,
+    drafts: state.drafts.map((draft) => withCondition(draft, condition)),
+  });
 }
 
 /**

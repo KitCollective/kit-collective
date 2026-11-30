@@ -1,7 +1,8 @@
 import type { VisionFieldPreselect, VisionJobResponse } from "@kit/api-contract";
 import { applyIdentitySuggestion, suggestedCatalogSideId } from "@/capture/captureSession";
-import type { CaptureSessionMutator } from "@/capture/captureSessionTypes";
+import type { CaptureJerseyDraft, CaptureSessionMutator } from "@/capture/captureSessionTypes";
 import { resolveVisionCatalogMissHint } from "@/capture/catalogMissHint";
+import { isIdentityReadNeeded } from "@/capture/identityDraftQueue";
 import {
   buildSuggestOnlyVisionJob,
   type IdentityManualEditMask,
@@ -25,6 +26,18 @@ export const EMPTY_IDENTITY_DRAFT_STATE: IdentityDraftState = {
   catalogMiss: false,
   catalogMissHint: null,
 };
+
+/**
+ * What a read saved on its jersey says, for a screen that did not run it. A read of other photos
+ * than the jersey holds now says nothing.
+ */
+export function identityStateFromDraft(draft: CaptureJerseyDraft | null): IdentityDraftState {
+  if (!draft?.identityRead || isIdentityReadNeeded(draft)) {
+    return EMPTY_IDENTITY_DRAFT_STATE;
+  }
+  const { suggestion, applied, catalogMiss, catalogMissHint } = draft.identityRead;
+  return { suggestion, applied, catalogMiss, catalogMissHint };
+}
 
 /** The state of one jersey. A jersey Vision has not touched has the empty state. */
 export function identityStateFor(
