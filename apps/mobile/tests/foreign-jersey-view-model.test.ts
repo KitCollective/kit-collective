@@ -17,7 +17,7 @@ function peerJersey(overrides: Partial<CollectionPeerJersey> = {}): CollectionPe
     ownerInitial: "F",
     biddingEnabled: true,
     size: "m",
-    condition: "used",
+    condition: 7,
     playerLabel: null,
     playerNumber: null,
     patches: [],
@@ -56,10 +56,16 @@ describe("foreign jersey header", () => {
 });
 
 describe("foreign jersey facts", () => {
-  it("shows size as print and condition as words, and leaves Badge out without a badge", () => {
+  it("shows size and condition as print, and leaves Badge out without a badge", () => {
     expect(buildForeignJerseyView(peerJersey()).facts).toEqual([
       { key: "size", value: "M", caption: "Størrelse", print: true },
-      { key: "condition", value: "Brugt", caption: "Stand", print: false },
+      {
+        key: "condition",
+        value: "7",
+        caption: "Stand af 10",
+        print: true,
+        accessibilityLabel: "Stand, 7 af 10",
+      },
     ]);
   });
 

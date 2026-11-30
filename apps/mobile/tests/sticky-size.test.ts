@@ -92,7 +92,7 @@ describe("sticky size on new drafts", () => {
     const first = getActiveDraft(session).id;
     session = selectDraftSize(session, first, "xs");
     session = addJerseyDraft(session);
-    session = selectDraftCondition(session, getActiveDraft(session).id, "new");
+    session = selectDraftCondition(session, getActiveDraft(session).id, 10);
     const next = applyStickySizeToUnselected(session, "m");
     expect(next.drafts[0]?.size).toBe("xs");
     expect(next.drafts[1]?.size).toBe("m");

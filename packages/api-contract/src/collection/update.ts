@@ -1,6 +1,7 @@
-import { JERSEY_CONDITIONS, JERSEY_SIZES, KIT_TYPES } from "@kit/domain";
+import { JERSEY_SIZES, KIT_TYPES } from "@kit/domain";
 import { z } from "zod";
 import { catalogSideXorIssue } from "../catalog/side.js";
+import { jerseyConditionSchema } from "./condition.js";
 import { collectionJerseySchema } from "./save.js";
 
 export const collectionJerseyUpdateSchema = z
@@ -11,7 +12,7 @@ export const collectionJerseyUpdateSchema = z
     catalogKitId: z.string().uuid().nullable().optional(),
     type: z.enum(KIT_TYPES),
     size: z.enum(JERSEY_SIZES),
-    condition: z.enum(JERSEY_CONDITIONS),
+    condition: jerseyConditionSchema,
     playerId: z.string().uuid().nullable().optional(),
     patchIds: z.array(z.string().uuid()).max(1).optional(),
   })

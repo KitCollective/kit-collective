@@ -316,6 +316,13 @@
       "when": 1789320000000,
       "tag": "0044_catalog_mark_league_visibility",
       "breakpoints": true
+    },
+    {
+      "idx": 45,
+      "version": "7",
+      "when": 1789330000000,
+      "tag": "0045_jersey_condition_scale",
+      "breakpoints": true
     }
   ]
 }

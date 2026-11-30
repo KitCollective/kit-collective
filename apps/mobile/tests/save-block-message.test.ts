@@ -102,7 +102,7 @@ describe("getSaveBlockMessage", () => {
           sizeSelected: true,
           size: "m",
           conditionSelected: true,
-          condition: "used",
+          condition: 7,
         }),
       ),
     ).toBeNull();

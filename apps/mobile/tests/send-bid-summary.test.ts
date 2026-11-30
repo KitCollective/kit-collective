@@ -6,7 +6,7 @@ const jersey = {
   seasonLabel: "2023/24",
   type: "home",
   size: "m",
-  condition: "used",
+  condition: 7,
   playerLabel: null,
   playerNumber: null,
   ownerHandle: "freja_e2e",
@@ -17,7 +17,7 @@ describe("send bid jersey summary (KIT-291)", () => {
     expect(buildSendBidSummary(jersey)).toEqual({
       title: "OB",
       season: "2023/24",
-      facts: "Hjemme, str. M, brugt",
+      facts: "Hjemme, str. M, stand 7",
       byline: "Fra freja_e2e",
     });
   });
@@ -25,7 +25,7 @@ describe("send bid jersey summary (KIT-291)", () => {
   it("leads with the player and number when there is one", () => {
     const summary = buildSendBidSummary({ ...jersey, playerLabel: "Haaland", playerNumber: "9" });
 
-    expect(summary.facts).toBe("Haaland 9, str. M, brugt");
+    expect(summary.facts).toBe("Haaland 9, str. M, stand 7");
   });
 });
 

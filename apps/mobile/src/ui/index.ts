@@ -3,6 +3,7 @@ export { Avatar, type AvatarProps } from "./avatar";
 export { Banner, type BannerProps } from "./banner";
 export { Button, type ButtonProps } from "./button";
 export { CodeField, type CodeFieldProps } from "./code-field";
+export { ConditionScale, type ConditionScaleProps } from "./condition-scale";
 export { Crest, type CrestProps } from "./crest";
 export { EmptyState, type EmptyStateProps } from "./empty-state";
 export { ExampleRail, type ExampleRailProps } from "./example-rail";

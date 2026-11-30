@@ -130,7 +130,7 @@ name: kit-284
 - tapOn:
     id: detail-size-m
 - tapOn:
-    id: detail-condition-used
+    id: condition-scale
 - extendedWaitUntil:
     visible:
       id: confirm-save
@@ -148,7 +148,7 @@ name: kit-284
 - tapOn:
     id: detail-size-m
 - tapOn:
-    id: detail-condition-used
+    id: condition-scale
 - waitForAnimationToEnd:
     timeout: 5000
 - takeScreenshot: kc__kit-284__03-next-unsaved-draft

@@ -1,5 +1,6 @@
 import type { CollectionPeerJersey } from "@kit/api-contract";
-import { JERSEY_CONDITION_LABELS_DA, JERSEY_SIZE_LABELS_DA, KIT_TYPE_LABELS_DA } from "@kit/domain";
+import { JERSEY_SIZE_LABELS_DA, KIT_TYPE_LABELS_DA } from "@kit/domain";
+import { CONDITION_OF_TEN, CONDITION_TITLE, conditionSpoken } from "@/jersey-detail/condition-copy";
 import { collectorCaption } from "./browse-view-model";
 import { peerProfileHref, sideMarkPath } from "./search-view-model";
 
@@ -14,6 +15,8 @@ export type ForeignFact = {
   caption: string;
   /** Set as large print; words are set as a heading. */
   print: boolean;
+  /** Only when the caption and value do not read well aloud in that order. */
+  accessibilityLabel?: string;
 };
 
 export type ForeignOwnerRowView = {
@@ -43,10 +46,13 @@ function factsFor(jersey: CollectionPeerJersey): ForeignFact[] {
   if (size) {
     facts.push({ key: "size", value: size, caption: "Størrelse", print: true });
   }
-  const condition = JERSEY_CONDITION_LABELS_DA[jersey.condition];
-  if (condition) {
-    facts.push({ key: "condition", value: condition, caption: "Stand", print: false });
-  }
+  facts.push({
+    key: "condition",
+    value: String(jersey.condition),
+    caption: CONDITION_OF_TEN,
+    print: true,
+    accessibilityLabel: `${CONDITION_TITLE}, ${conditionSpoken(jersey.condition)}`,
+  });
   if (jersey.patches.length > 0) {
     facts.push({
       key: "badge",
