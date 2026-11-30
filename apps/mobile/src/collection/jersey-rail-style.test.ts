@@ -17,30 +17,38 @@ describe("forwardOrOpen", () => {
   });
 });
 
+function slice(layout: ReturnType<typeof railLayout>, index: number) {
+  const found = layout.slices[index];
+  if (!found) {
+    throw new Error(`no slice ${index}`);
+  }
+  return found;
+}
+
 describe("railLayout", () => {
   it("lines the slices up with an even gap", () => {
-    const { slices } = railLayout(light, 3, null);
-    const [first, second, third] = slices;
-    expect(second!.x - first!.x).toBe(third!.x - second!.x);
-    expect(second!.x).toBeGreaterThan(first!.x + first!.width);
-    expect(slices.every((slice) => !slice.isForward)).toBe(true);
+    const layout = railLayout(light, 3, null);
+    const [first, second, third] = [slice(layout, 0), slice(layout, 1), slice(layout, 2)];
+    expect(second.x - first.x).toBe(third.x - second.x);
+    expect(second.x).toBeGreaterThan(first.x + first.width);
+    expect(layout.slices.every((entry) => !entry.isForward)).toBe(true);
   });
 
   it("widens the forward jersey and makes the neighbours after it give way", () => {
     const rest = railLayout(light, 3, null);
     const forward = railLayout(light, 3, 1);
-    const extra = forward.slices[1]!.width - rest.slices[1]!.width;
+    const extra = slice(forward, 1).width - slice(rest, 1).width;
     expect(extra).toBeGreaterThan(0);
-    expect(forward.slices[0]!.x).toBe(rest.slices[0]!.x);
-    expect(forward.slices[1]!.x).toBe(rest.slices[1]!.x);
-    expect(forward.slices[2]!.x).toBe(rest.slices[2]!.x + extra);
+    expect(slice(forward, 0).x).toBe(slice(rest, 0).x);
+    expect(slice(forward, 1).x).toBe(slice(rest, 1).x);
+    expect(slice(forward, 2).x).toBe(slice(rest, 2).x + extra);
     expect(forward.width).toBe(rest.width + extra);
-    expect(forward.captionLeft).toBe(forward.slices[1]!.x);
+    expect(forward.captionLeft).toBe(slice(forward, 1).x);
   });
 
   it("raises the whole row to the forward jersey's 4:5 height", () => {
     const forward = railLayout(light, 3, 2);
-    expect(forward.height).toBe(forward.slices[2]!.width / light.size.tileAspect);
+    expect(forward.height).toBe(slice(forward, 2).width / light.size.tileAspect);
     expect(forward.height).toBeGreaterThan(railLayout(light, 3, null).height);
   });
 
