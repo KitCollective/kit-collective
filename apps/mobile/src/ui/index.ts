@@ -2,6 +2,7 @@ export { AmountField, type AmountFieldProps } from "./amount-field";
 export { Avatar, type AvatarProps } from "./avatar";
 export { Banner, type BannerProps } from "./banner";
 export { Button, type ButtonProps } from "./button";
+export { ChoiceRow, type ChoiceRowProps } from "./choice-row";
 export { CodeField, type CodeFieldProps } from "./code-field";
 export { ConditionScale, type ConditionScaleProps } from "./condition-scale";
 export { Crest, type CrestProps } from "./crest";
@@ -25,6 +26,7 @@ export {
   ScreenHeader,
   type ScreenHeaderProps,
 } from "./screen-header";
+export { SearchField, type SearchFieldProps } from "./search-field";
 export { SegmentedControl, type SegmentedControlProps } from "./segmented-control";
 export { Sheet, type SheetProps } from "./sheet";
 export { Skeleton } from "./skeleton";

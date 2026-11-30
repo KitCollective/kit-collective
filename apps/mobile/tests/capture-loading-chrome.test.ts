@@ -21,8 +21,8 @@ describe("Capture loading transition", () => {
     const screen = readFileSync(loadingScreenPath, "utf8");
 
     expect(screen).toContain("ActivityIndicator");
-    expect(screen).toContain("theme.canvas");
-    expect(screen).toContain("theme.contentPrimary");
+    expect(screen).toContain("loadingStyle(theme)");
+    expect(screen).toContain("theme.color.contentPrimary");
     // Composes locked tokens only — no raw color / fontSize.
     expect(screen).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
     expect(screen).not.toMatch(/fontSize:/);

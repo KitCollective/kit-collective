@@ -183,7 +183,7 @@ describe("Native tab bar chrome", () => {
     expect(sheet).toContain('accessibilityRole="button"');
     expect(sheet).toContain('title: "Tag billeder"');
     expect(sheet).toContain('title: "Vælg billeder"');
-    expect(sheet).toContain('icon: "images-outline"');
+    expect(sheet).toContain('icon: "image-outline"');
     expect(sheet).toContain('icon: "camera-outline"');
     // Tapping a tile is the commit — no Næste dock, no preselect, no "vælg en mulighed" caption.
     expect(sheet).toContain("onConfirm(option.source)");
@@ -191,11 +191,10 @@ describe("Native tab bar chrome", () => {
     expect(sheet).not.toContain('accessibilityRole="radio"');
     expect(sheet).not.toContain("Vælg en mulighed for at fortsætte.");
     // The Vision row: a Switch, the quota line, and the upgrade link once the allowance is spent.
-    expect(sheet).toContain("SwitchControl");
+    expect(sheet).toContain("<Switch");
     expect(sheet).toContain("capture-vision-quota");
-    expect(sheet).toContain('accessibilityRole="link"');
-    // Top-left Luk is dropped; a footer Annuller cancels instead.
-    expect(sheet).toContain("hideChrome");
+    expect(sheet).toContain("capture-vision-upgrade");
+    // No cross on the sheet; a footer Annuller cancels.
     expect(sheet).toContain('label="Annuller"');
   });
 

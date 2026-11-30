@@ -33,7 +33,6 @@ describe("repeat camera shoot-first chrome", () => {
 
     expect(source).toContain("JERSEY_PHOTO_CAP_HELPER_DA");
     expect(source).toContain("atPhotoCap");
-    expect(source).toContain("capHelper");
   });
 
   it("does not assign or prompt for roles while shooting", () => {

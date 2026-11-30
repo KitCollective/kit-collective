@@ -11,6 +11,7 @@ import type {
   CaptureJerseyDraft,
   CaptureSessionState,
 } from "@/capture/captureSessionTypes";
+import { isNetworkFailure } from "@/capture/offline";
 import { readPreparedPhotoBase64 } from "@/capture/photoBytes";
 import { getSaveBlockMessage } from "@/capture/saveBlockMessage";
 import { scheduleOriginalPhotoUploads } from "@/capture/uploadPhotoOriginal";
@@ -29,7 +30,8 @@ export type ConfirmSaveOutcome =
       seasonLabel: string | null;
       jersey: CollectionJersey;
     }
-  | { status: "error" };
+  /** `offline`: the request never reached the API. */
+  | { status: "error"; offline?: boolean };
 
 export async function saveConfirmJersey(input: {
   draft: CaptureJerseyDraft;
@@ -163,7 +165,7 @@ export async function saveConfirmJersey(input: {
       seasonLabel: savedSeasonLabel,
       jersey: response.jersey,
     };
-  } catch {
-    return { status: "error" };
+  } catch (error) {
+    return { status: "error", offline: isNetworkFailure(error) };
   }
 }
