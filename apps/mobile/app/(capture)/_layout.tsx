@@ -54,7 +54,7 @@ export default function CaptureFlowLayout() {
         ref-priority stack route save-failure toasts to this (topmost) surface. The
         bottomOffset clears the confirm Gem dock. docs/design-system.md → Toast.
       */}
-      <Toast config={toastConfig} position="bottom" bottomOffset={insets.bottom + 96} />
+      <Toast config={toastConfig} position="bottom" bottomOffset={insets.bottom + 112} />
     </>
   );
 }
