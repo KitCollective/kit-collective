@@ -27,7 +27,7 @@ Ticked on tests only (view model and recipes). **No screen has been seen**: no s
 
 Not seen: Ønsker with found and searching wishes, with several found wishes, empty, without Plus, Plus expired, loading, More, the delete confirm, Nyt ønske and Rediger ønske, the club and season pickers opened from the new form, Send bud from a found wish and the way back, dark, large text, VoiceOver, Android.
 
-One mobile test fails until a person applies a ratchet patch: `tests/wishlist-ui-evidence.test.ts` wants the word `borderSubtle` in the screen file, and the hairline now sits in the row recipe (`src/wishlist/wish-row-style.ts`). The patch is `ticket27-wishlist-evidence-ratchet.patch` in the session's shared notes folder, not applied.
+The user applied the ratchet patch for `tests/wishlist-ui-evidence.test.ts` on 2026-11-30: it now looks for the hairline in the row recipe (`src/wishlist/wish-row-style.ts`).
 
 The live match count has not landed on `development` (it sits on `factory/wishlist-match-row`, commit a264e4b2), so the form does not have it. That commit edits the old form and will conflict; its row belongs above Gem ønske, in `WishSaveDock`.
 
