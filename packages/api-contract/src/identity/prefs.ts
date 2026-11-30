@@ -11,6 +11,7 @@ export const identityPrefsSchema = z
     privacyPersonalised: z.boolean(),
     privacyRecentlySeen: z.boolean(),
     privacyFavoriteNotifications: z.boolean(),
+    newJerseysPrivate: z.boolean(),
     locale: z.enum(USER_LOCALES),
     appearance: z.enum(APPEARANCE_MODES),
   })

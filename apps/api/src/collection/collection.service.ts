@@ -12,6 +12,7 @@ import {
   type CollectionDiscoverTypeahead,
   type CollectionDiscoverTypeaheadKit,
   type CollectionDiscoverTypeaheadPlayer,
+  type CollectionExportFormat,
   type CollectionFavorites,
   type CollectionJersey,
   type CollectionJerseys,
@@ -95,8 +96,10 @@ import {
   InternalServerErrorException,
   Logger,
   NotFoundException,
+  UnauthorizedException,
 } from "@nestjs/common";
 import { and, asc, count, desc, eq, inArray, ne, notInArray, or, sql } from "drizzle-orm";
+import sharp from "sharp";
 import { BillingService } from "../billing/billing.service.js";
 import { requireBetterAuthUrl } from "../config/better-auth-env.js";
 import { DB } from "../db/db.module.js";
@@ -111,6 +114,7 @@ import {
   resolveCatalogJerseySide,
   uniqueNonNullIds,
 } from "./catalog-side.js";
+import { collectionCsv, collectionPdf } from "./collection-export.js";
 import { CollectionShortcutsService } from "./collection-shortcuts.service.js";
 import { collectorImageContentType } from "./image-content-type.js";
 import { createMemoryObjectStore, type ObjectStoreAdapter } from "./object-store.js";
@@ -118,6 +122,7 @@ import { PhotoDerivativeQueueService } from "./photo-derivative-queue.service.js
 import { derivativeKeysForPhoto, storeGpsStrippedOriginal } from "./photo-derivatives.js";
 import { gridObjectKeyForNewPhoto, resolveStoredPhotoBytes } from "./photo-variant-resolve.js";
 import { createR2ObjectStore } from "./r2-object-store.js";
+import { recentlySeenJerseyIds, rememberSeenJersey } from "./recently-seen.js";
 import { type DeclinedBud, declineOtherPendingBudsOnUserJersey } from "./user-jersey-buds.js";
 import { deleteUserJerseyRows } from "./user-jersey-delete.js";
 
@@ -1760,6 +1765,59 @@ export class CollectionService {
     return collectionShowcaseJerseysSchema.parse({ jerseys });
   }
 
+  /** The Clubs and NationalTeams the Collector has a UserJersey from. */
+  private async ownSideIds(userId: string): Promise<Set<string>> {
+    const rows = await this.db
+      .selectDistinct({ clubId: userJersey.clubId, nationalTeamId: userJersey.nationalTeamId })
+      .from(userJersey)
+      .where(eq(userJersey.userId, userId));
+    return new Set(rows.flatMap((row) => row.clubId ?? row.nationalTeamId ?? []));
+  }
+
+  /** The requester's own jerseys as a file. Built from the same list the app shows them in. */
+  async exportCollection(
+    userId: string,
+    format: CollectionExportFormat,
+    locale: LabelLocale = "da",
+  ): Promise<{ fileName: string; contentType: string; bytes: Buffer }> {
+    const [owner] = await this.db
+      .select({ handle: user.handle })
+      .from(user)
+      .where(eq(user.id, userId))
+      .limit(1);
+    if (!owner) {
+      throw new UnauthorizedException();
+    }
+    const { jerseys } = await this.listJerseys(userId, locale);
+    const createdAt = new Date();
+    const fileName = `kitcollective-${createdAt.toISOString().slice(0, 10)}.${format}`;
+
+    if (format === "csv") {
+      return { fileName, contentType: "text/csv; charset=utf-8", bytes: collectionCsv(jerseys) };
+    }
+
+    const thumbnail = async (jersey: CollectionJersey) => {
+      const photo = jersey.photos.find((item) => item.role === "front") ?? jersey.photos[0];
+      if (!photo) {
+        return null;
+      }
+      try {
+        const original = await this.getPhotoBytes(userId, photo.id);
+        return await sharp(original)
+          .rotate()
+          .resize(224, 280, { fit: "cover" })
+          .jpeg({ quality: 75 })
+          .toBuffer();
+      } catch (error) {
+        // One unreadable photo must not cost the Collector the whole list.
+        this.logger.warn(`Export: no photo for UserJersey ${jersey.id}: ${String(error)}`);
+        return null;
+      }
+    };
+    const bytes = await collectionPdf({ handle: owner.handle, createdAt, jerseys, thumbnail });
+    return { fileName, contentType: "application/pdf", bytes };
+  }
+
   async discoverHome(userId: string, locale: LabelLocale = "da"): Promise<CollectionDiscoverHome> {
     const blockedPeerIds = await this.moderationService.getBlockedPeerIds(userId);
     const rows = await this.db
@@ -1782,9 +1840,16 @@ export class CollectionService {
       .where(and(ne(userJersey.userId, userId), eq(userJersey.private, false)))
       .orderBy(desc(userJersey.updatedAt));
 
+    const [requester] = await this.db
+      .select({ personalised: user.privacyPersonalised })
+      .from(user)
+      .where(eq(user.id, userId))
+      .limit(1);
+    const personalised = requester?.personalised ?? true;
+
     const visibleRows = rows.filter((row) => !blockedPeerIds.has(row.ownerId));
     if (visibleRows.length === 0) {
-      return collectionDiscoverHomeSchema.parse({});
+      return collectionDiscoverHomeSchema.parse({ personalised });
     }
 
     const moreJerseys = await this.decorateDiscoverJerseys(visibleRows, locale);
@@ -1848,6 +1913,13 @@ export class CollectionService {
       }));
 
     const openForBid = moreJerseys.filter((jersey) => rowById.get(jersey.id)?.biddingEnabled);
+    if (personalised) {
+      // Suggestions from my collection: my own sides first, each group still newest first.
+      const mine = await this.ownSideIds(userId);
+      const isMine = (jersey: (typeof openForBid)[number]) =>
+        Number(mine.has(jersey.clubId ?? jersey.nationalTeamId ?? ""));
+      openForBid.sort((left, right) => isMine(right) - isMine(left));
+    }
 
     const collectors = [...collectorCopies.entries()].map(([ownerId, entry]) => ({
       handle: entry.row.ownerHandle,
@@ -1857,7 +1929,15 @@ export class CollectionService {
       openForBidCount: entry.openForBidCount,
     }));
 
+    const jerseyById = new Map(moreJerseys.map((jersey) => [jersey.id, jersey]));
+    // Only what is still visible: private and blocked copies are not in the map.
+    const recentlySeen = (await recentlySeenJerseyIds(this.db, userId)).flatMap(
+      (id) => jerseyById.get(id) ?? [],
+    );
+
     return collectionDiscoverHomeSchema.parse({
+      personalised,
+      ...(recentlySeen.length > 0 ? { recentlySeen } : {}),
       ...(clubs.length > 0 ? { clubs } : {}),
       ...(nationalTeams.length > 0 ? { nationalTeams } : {}),
       ...(openForBid.length > 0 ? { openForBid } : {}),
@@ -2340,6 +2420,8 @@ export class CollectionService {
           .limit(1),
       ]);
     const playerFields = playerFieldsByJersey.get(row.id);
+
+    await rememberSeenJersey(this.db, userId, row.id);
 
     return collectionPeerJerseySchema.parse({
       id: row.id,
@@ -2900,7 +2982,13 @@ export class CollectionService {
 
     try {
       await this.db.transaction(async (tx) => {
+        const [owner] = await tx
+          .select({ newJerseysPrivate: user.newJerseysPrivate })
+          .from(user)
+          .where(eq(user.id, userId));
+
         await tx.insert(userJersey).values({
+          private: owner?.newJerseysPrivate ?? false,
           id: jerseyId,
           userId,
           clubId: side.clubId,

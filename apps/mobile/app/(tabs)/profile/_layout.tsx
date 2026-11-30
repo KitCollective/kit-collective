@@ -26,8 +26,11 @@ export default function ProfileLayout() {
       <Stack.Screen name="blocked" />
       <Stack.Screen name="plus" />
       <Stack.Screen name="privatlivsindstillinger" />
-      <Stack.Screen name="administrer-kontodata" />
-      <Stack.Screen name="cookie-indstillinger" />
+      <Stack.Screen name="data-consent" />
+      <Stack.Screen name="my-data" />
+      <Stack.Screen name="export-collection" />
+      <Stack.Screen name="help" />
+      <Stack.Screen name="about" />
     </Stack>
   );
 }

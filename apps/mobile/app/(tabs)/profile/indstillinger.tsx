@@ -44,7 +44,11 @@ export default function SettingsScreen() {
     }, [refreshUser]),
   );
 
-  async function change(update: { locale?: UserLocale; appearance?: AppearanceMode }) {
+  async function change(update: {
+    locale?: UserLocale;
+    appearance?: AppearanceMode;
+    newJerseysPrivate?: boolean;
+  }) {
     try {
       await patchPrefs(update);
     } catch {
@@ -108,6 +112,18 @@ export default function SettingsScreen() {
             onPress={() => setOpen("appearance")}
             testID="settings-appearance"
           />
+          <ListRow
+            variant="link"
+            title={copy.settings.helpAndContact}
+            onPress={() => router.push("/(tabs)/profile/help")}
+            testID="settings-help"
+          />
+          <ListRow
+            variant="link"
+            title={copy.settings.aboutKit}
+            onPress={() => router.push("/(tabs)/profile/about")}
+            testID="settings-about"
+          />
 
           <SectionHeading title={copy.settings.privacy} />
           <ListRow
@@ -124,13 +140,23 @@ export default function SettingsScreen() {
           />
           <ListRow
             variant="link"
-            title={copy.settings.cookies}
-            onPress={() => router.push("/(tabs)/profile/cookie-indstillinger")}
+            title={copy.settings.dataConsent}
+            onPress={() => router.push("/(tabs)/profile/data-consent")}
+            testID="settings-data-consent"
+          />
+          <ListRow
+            variant="switch"
+            title={copy.settings.newJerseysPrivate}
+            on={prefs?.newJerseysPrivate ?? false}
+            disabled={!prefs}
+            onChange={(newJerseysPrivate) => void change({ newJerseysPrivate })}
+            testID="settings-new-jerseys-private"
           />
           <ListRow
             variant="link"
-            title={copy.settings.myData}
-            onPress={() => router.push("/(tabs)/profile/administrer-kontodata")}
+            title={copy.settings.exportCollection}
+            onPress={() => router.push("/(tabs)/profile/export-collection")}
+            testID="settings-export"
           />
 
           <Gap />

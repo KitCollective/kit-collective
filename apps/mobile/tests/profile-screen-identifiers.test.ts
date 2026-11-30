@@ -8,9 +8,9 @@ const collectionIndexPath = join(__dirname, "../app/(tabs)/collection/index.tsx"
 
 const PROFILE_SCREEN_EXPORTS = [
   {
-    file: "cookie-indstillinger.tsx",
-    english: "CookieSettingsScreen",
-    danish: "CookieIndstillingerScreen",
+    file: "data-consent.tsx",
+    english: "DataConsentScreen",
+    danish: "DataOgSamtykkeScreen",
   },
   {
     file: "favoritter.tsx",

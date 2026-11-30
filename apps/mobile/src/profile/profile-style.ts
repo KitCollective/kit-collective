@@ -17,6 +17,8 @@ export function profileStyle(theme: Theme) {
       paddingHorizontal: theme.space.lg,
     },
     half: { flex: 1 },
+    /** Two buttons of equal width inside a container that has its own side padding. */
+    pair: { flexDirection: "row" as const, gap: theme.space.sm },
     strip: { flexDirection: "row" as const, gap: theme.space.xxs },
     stripPhoto: { flex: 1 },
     avatarBlock: {
@@ -92,5 +94,58 @@ export function wheelStyle(theme: Theme) {
     column: { flex: 1 },
     columnContent: { paddingVertical: row * ((visibleRows - 1) / 2) },
     item: { height: row, alignItems: "center" as const, justifyContent: "center" as const },
+  };
+}
+
+/** Hent din samling: the preview of the list. */
+export function exportPaperStyle(theme: Theme) {
+  return {
+    table: { backgroundColor: theme.color.fillSecondary, padding: theme.space.lg },
+    paper: {
+      backgroundColor: theme.color.surface,
+      borderRadius: theme.radius.sm,
+      padding: theme.space.lg,
+      gap: theme.space.sm,
+    },
+    head: {
+      flexDirection: "row" as const,
+      alignItems: "flex-end" as const,
+      justifyContent: "space-between" as const,
+      gap: theme.space.sm,
+      paddingBottom: theme.space.sm,
+      borderBottomWidth: 2,
+      borderBottomColor: theme.color.contentPrimary,
+    },
+    row: {
+      flexDirection: "row" as const,
+      alignItems: "center" as const,
+      gap: theme.space.md,
+      paddingBottom: theme.space.sm,
+      borderBottomWidth: 1,
+      borderBottomColor: theme.color.borderSubtle,
+    },
+    photo: { width: theme.size.avatar.md },
+    main: { flex: 1 },
+    facts: { alignItems: "flex-end" as const },
+  };
+}
+
+/** Hjælp og kontakt: questions that unfold. */
+export function helpStyle(theme: Theme) {
+  return {
+    item: {
+      marginHorizontal: theme.space.lg,
+      borderBottomWidth: 1,
+      borderBottomColor: theme.color.borderSubtle,
+    },
+    question: {
+      flexDirection: "row" as const,
+      alignItems: "center" as const,
+      gap: theme.space.md,
+      minHeight: theme.size.row,
+      paddingVertical: theme.space.sm,
+    },
+    questionText: { flex: 1 },
+    answer: { paddingBottom: theme.space.lg },
   };
 }

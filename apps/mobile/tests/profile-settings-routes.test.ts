@@ -13,6 +13,9 @@ const REMOVED_PAGES = [
   "moerk-tilstand",
   "push-notifikationer",
   "email-notifikationer",
+  // Replaced by Data og samtykke and Mine data (ticket 33).
+  "cookie-indstillinger",
+  "administrer-kontodata",
 ];
 
 describe("Settings as one list (Trøjerummet ticket 31)", () => {

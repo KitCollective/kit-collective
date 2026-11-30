@@ -98,6 +98,7 @@ import { BillingService } from "../billing/billing.service.js";
 import { collectorImageContentType } from "../collection/image-content-type.js";
 import { createMemoryObjectStore, type ObjectStoreAdapter } from "../collection/object-store.js";
 import { createR2ObjectStore } from "../collection/r2-object-store.js";
+import { forgetSeenJerseys } from "../collection/recently-seen.js";
 import { requireBetterAuthSecret, requireBetterAuthUrl } from "../config/better-auth-env.js";
 import { identityCodeExpiryMinutes, identityCodeMaxAttempts } from "../config/identity-code-env.js";
 import { DB, type DbToken } from "../db/db.module.js";
@@ -154,6 +155,7 @@ const USER_PREFS_SELECT = {
   privacyPersonalised: user.privacyPersonalised,
   privacyRecentlySeen: user.privacyRecentlySeen,
   privacyFavoriteNotifications: user.privacyFavoriteNotifications,
+  newJerseysPrivate: user.newJerseysPrivate,
   locale: user.locale,
   appearance: user.appearance,
 } as const;
@@ -953,30 +955,43 @@ export class IdentityService {
   async updatePrefs(userId: string, rawBody: unknown): Promise<IdentityPrefs> {
     const body: IdentityPrefsUpdate = identityPrefsUpdateSchema.parse(rawBody);
 
-    const [updated] = await this.db
-      .update(user)
-      .set({
-        ...(body.pushEnabled !== undefined ? { pushEnabled: body.pushEnabled } : {}),
-        ...(body.pushHighPriority !== undefined ? { pushHighPriority: body.pushHighPriority } : {}),
-        ...(body.pushOther !== undefined ? { pushOther: body.pushOther } : {}),
-        ...(body.emailNews !== undefined ? { emailNews: body.emailNews } : {}),
-        ...(body.emailHighPriority !== undefined
-          ? { emailHighPriority: body.emailHighPriority }
-          : {}),
-        ...(body.privacyPersonalised !== undefined
-          ? { privacyPersonalised: body.privacyPersonalised }
-          : {}),
-        ...(body.privacyRecentlySeen !== undefined
-          ? { privacyRecentlySeen: body.privacyRecentlySeen }
-          : {}),
-        ...(body.privacyFavoriteNotifications !== undefined
-          ? { privacyFavoriteNotifications: body.privacyFavoriteNotifications }
-          : {}),
-        ...(body.locale !== undefined ? { locale: body.locale } : {}),
-        ...(body.appearance !== undefined ? { appearance: body.appearance } : {}),
-      })
-      .where(eq(user.id, userId))
-      .returning(USER_PREFS_SELECT);
+    const updated = await this.db.transaction(async (tx) => {
+      const [row] = await tx
+        .update(user)
+        .set({
+          ...(body.pushEnabled !== undefined ? { pushEnabled: body.pushEnabled } : {}),
+          ...(body.pushHighPriority !== undefined
+            ? { pushHighPriority: body.pushHighPriority }
+            : {}),
+          ...(body.pushOther !== undefined ? { pushOther: body.pushOther } : {}),
+          ...(body.emailNews !== undefined ? { emailNews: body.emailNews } : {}),
+          ...(body.emailHighPriority !== undefined
+            ? { emailHighPriority: body.emailHighPriority }
+            : {}),
+          ...(body.privacyPersonalised !== undefined
+            ? { privacyPersonalised: body.privacyPersonalised }
+            : {}),
+          ...(body.privacyRecentlySeen !== undefined
+            ? { privacyRecentlySeen: body.privacyRecentlySeen }
+            : {}),
+          ...(body.privacyFavoriteNotifications !== undefined
+            ? { privacyFavoriteNotifications: body.privacyFavoriteNotifications }
+            : {}),
+          ...(body.locale !== undefined ? { locale: body.locale } : {}),
+          ...(body.newJerseysPrivate !== undefined
+            ? { newJerseysPrivate: body.newJerseysPrivate }
+            : {}),
+          ...(body.appearance !== undefined ? { appearance: body.appearance } : {}),
+        })
+        .where(eq(user.id, userId))
+        .returning(USER_PREFS_SELECT);
+
+      // Off means off: the list goes in the same write as the switch.
+      if (body.privacyRecentlySeen === false) {
+        await forgetSeenJerseys(tx, userId);
+      }
+      return row;
+    });
 
     if (!updated) {
       throw new UnauthorizedException();
