@@ -37,6 +37,13 @@ describe("the jersey that lands on the paywall rail", () => {
     expect(rail).toContain('importantForAccessibility="no-hide-descendants"');
   });
 
+  // One Text would space its lines by the print face's tall line, far looser than the theme's.
+  it("sets each line of the headline on its own, read as one heading", () => {
+    const sheet = read("src/premium/paywall-sheet.tsx");
+    expect(sheet).toContain('view.pitch.headline.split("\\n").map');
+    expect(sheet).toMatch(/accessible\s+accessibilityRole="header"/);
+  });
+
   it("tops the trial sheet, which shows no title above it", () => {
     const sheet = read("src/premium/paywall-sheet.tsx");
     expect(sheet).toContain("<PaywallRail");

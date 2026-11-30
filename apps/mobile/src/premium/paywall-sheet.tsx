@@ -66,9 +66,17 @@ export function PaywallSheet({
       <ScrollView style={style.scroll} contentContainerStyle={style.content}>
         {view.pitch ? (
           <View style={style.pitch}>
-            <Text variant="screenTitle" accessibilityRole="header">
-              {view.pitch.headline}
-            </Text>
+            <View
+              accessible
+              accessibilityRole="header"
+              accessibilityLabel={view.pitch.headline.replace("\n", " ")}
+            >
+              {view.pitch.headline.split("\n").map((line) => (
+                <Text key={line} variant="screenTitle">
+                  {line}
+                </Text>
+              ))}
+            </View>
             <Text variant="body" color="contentSecondary">
               {view.pitch.text}
             </Text>
