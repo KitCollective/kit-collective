@@ -67,7 +67,7 @@ export function PickPhotosScreen({ library, onPicked, onCamera, onClose }: PickP
   const [today, setToday] = useState<LibraryPhoto[] | null>(null);
   const [picked, setPicked] = useState<string[]>([]);
   const [recent, setRecent] = useState<LibraryPhoto[]>([]);
-  const [albums, setAlbums] = useState<LibraryAlbum[]>([]);
+  const [albums, setAlbums] = useState<LibraryAlbum[] | null>(null);
   const [album, setAlbum] = useState<LibraryAlbum | null>(null);
   const [albumPhotos, setAlbumPhotos] = useState<LibraryPhoto[]>([]);
   const [exporting, setExporting] = useState(false);
@@ -124,7 +124,7 @@ export function PickPhotosScreen({ library, onPicked, onCamera, onClose }: PickP
       library
         .albums()
         .then(setAlbums)
-        .catch(() => undefined);
+        .catch(() => setAlbums([]));
     }
   }, [tab, recent.length, library, loadRecent]);
 
@@ -192,8 +192,17 @@ export function PickPhotosScreen({ library, onPicked, onCamera, onClose }: PickP
         <FlatList
           key="albums"
           style={scroll.fill}
-          data={albums}
+          data={albums ?? []}
           keyExtractor={(item) => item.id}
+          ListEmptyComponent={
+            albums !== null ? (
+              <Inset all="lg">
+                <Text variant="body" color="contentSecondary">
+                  Ingen albums
+                </Text>
+              </Inset>
+            ) : null
+          }
           renderItem={({ item, index }) => (
             <ListRow
               title={item.title}
