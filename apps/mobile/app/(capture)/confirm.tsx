@@ -53,6 +53,7 @@ export default function ConfirmScreen() {
     state,
     isSessionResolved,
     mutate,
+    refresh,
     draft,
     isBulk,
     saving,
@@ -83,6 +84,7 @@ export default function ConfirmScreen() {
     setJobId: setVisionJobId,
     setSelectedSeasonLabel,
     onPremiumRequired: requestPremiumAccess,
+    onReadSaved: refresh,
   });
   const photos = useConfirmPhotos({
     sessionId,

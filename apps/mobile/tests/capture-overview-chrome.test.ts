@@ -22,9 +22,9 @@ describe("bulk overview wiring", () => {
     );
   });
 
-  it("runs grouping on the overview and lists rows from the pure derivation", () => {
+  it("runs grouping on the overview and lists tiles from the pure derivation", () => {
     expect(overview).toContain("useConfirmGrouping");
-    expect(overview).toContain("overviewRows(state)");
+    expect(overview).toContain("bulkOverviewView(state, { readingIds })");
     expect(overview).toContain("<SortingScreen");
     expect(overview).toContain("inboxRow(state)");
     expect(read("../src/capture/sorting-screen.tsx")).toContain('testID="overview-progress"');
@@ -32,10 +32,19 @@ describe("bulk overview wiring", () => {
     expect(overview).toContain('testID="overview-tertiary"');
   });
 
-  it("opens Confirm for a tapped row and for the first unsaved draft", () => {
-    expect(overview).toContain("firstUnsavedDraftId(state)");
-    expect(overview).toContain("openConfirm(row.draftId)");
+  it("opens a tapped tile where its question is answered, else Confirm", () => {
+    expect(overview).toContain("openTile(tile)");
+    expect(overview).toContain('pathname: "/(capture)/check"');
+    expect(overview).toContain('pathname: "/(capture)/piles"');
     expect(overview).toContain('pathname: "/(capture)/confirm"');
+    expect(layout).toContain('name="check"');
+    expect(layout).toContain('name="piles"');
+  });
+
+  it("applies size and condition to the set and hangs it with one action", () => {
+    expect(overview).toContain("applySharedSize(current, value)");
+    expect(overview).toContain("applySharedCondition(current, value)");
+    expect(overview).toContain("onPress={() => void hangUp()}");
   });
 
   it("sends Luk, the tertiary button, Android back and any removal through one exit", () => {

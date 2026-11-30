@@ -1,5 +1,6 @@
 import type { VisionJobResponse } from "@kit/api-contract";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { AppState } from "react-native";
 import { fetchVisionGroupingJob, startVisionGroupingSuggest } from "@/api/vision-grouping";
 import {
   inBatches,
@@ -10,16 +11,21 @@ import {
 import {
   applyGroupingSuggestion,
   ensureSessionPhotoIds,
+  forgetGroupingJob,
   groupingJobFingerprint,
   groupingPriorGroups,
   markGroupingSettled,
+  rememberGroupingJob,
+  resumableGroupingJob,
 } from "@/capture/captureSession";
 import type { CaptureSessionMutator, CaptureSessionState } from "@/capture/captureSessionTypes";
 import {
   buildGroupingSuggestRequest,
   closeGroupingRun,
+  groupingPollTick,
   shouldBeginGroupingStart,
 } from "@/capture/groupingSuggestRequest";
+import { parkSessionById, unparkSessionById } from "@/capture/parkedSession";
 import { readPreparedPhotoBase64 } from "@/capture/photoBytes";
 import { stickySize } from "@/prefs/stickySizeStore";
 import { motion } from "@/theme/tokens";
@@ -197,6 +203,13 @@ export function useConfirmGrouping({
     setFailed(false);
     setAnalyzing(true);
 
+    const underWay = resumableGroupingJob(snapshot, jobKey);
+    if (underWay) {
+      appliedJobId.current = null;
+      setJobId(underWay);
+      return;
+    }
+
     const ensured = ensureSessionPhotoIds(snapshot);
     if (ensured !== snapshot) {
       snapshotRef.current = ensured;
@@ -225,7 +238,11 @@ export function useConfirmGrouping({
           startVisionGroupingSuggest(accessToken, request),
           GROUPING_START_TIMEOUT_MS,
         );
+        // Kept even when this screen has gone: the next visit fetches this run.
+        mutate((current) => rememberGroupingJob(current, { id: nextJobId, key: jobKey }));
         if (mountedRef.current) {
+          // The Collector may close the app now: Samling must show the way back if they do.
+          parkSessionById(sessionId);
           setJobId(nextJobId);
         }
       } catch {
@@ -242,10 +259,20 @@ export function useConfirmGrouping({
     }
 
     let cancelled = false;
-    const startedAt = Date.now();
+    let onScreenMs = 0;
 
     const poll = async () => {
-      if (Date.now() - startedAt >= GROUPING_TIMEOUT_MS) {
+      const tick = groupingPollTick({
+        appState: AppState.currentState,
+        onScreenMs,
+        timeoutMs: GROUPING_TIMEOUT_MS,
+      });
+      if (tick === "wait") {
+        return;
+      }
+      onScreenMs += GROUPING_POLL_INTERVAL_MS;
+      if (tick === "timeout") {
+        // The job id stays: a slow run is still fetched on the next visit.
         if (!cancelled) {
           applyGroupingClose("timeout", startedFingerprint.current);
           setJobId(null);
@@ -264,6 +291,11 @@ export function useConfirmGrouping({
         appliedJobId.current = job.jobId;
 
         const applied = await applyJob(job);
+        if (!applied) {
+          mutate(forgetGroupingJob);
+        } else if (sessionId && mountedRef.current) {
+          unparkSessionById(sessionId);
+        }
         if (!cancelled) {
           applyGroupingClose(applied ? "complete" : "error", startedFingerprint.current);
           setJobId(null);
@@ -283,7 +315,7 @@ export function useConfirmGrouping({
       cancelled = true;
       clearInterval(interval);
     };
-  }, [accessToken, applyGroupingClose, applyJob, analyzing, jobId]);
+  }, [accessToken, applyGroupingClose, applyJob, analyzing, jobId, mutate, sessionId]);
 
   /** Sortér selv i stedet: stop waiting for Vision. The photos stay without a jersey. */
   const stop = useCallback(() => {
@@ -297,8 +329,9 @@ export function useConfirmGrouping({
   const retry = useCallback(() => {
     appliedJobId.current = null;
     setFailed(false);
+    mutate(forgetGroupingJob);
     setAttempt((current) => current + 1);
-  }, []);
+  }, [mutate]);
 
   /** Prøv igen: prepare only the failed photos and send them as a follow-up run. */
   const retryUpload = useCallback(async () => {
@@ -388,5 +421,8 @@ export function useConfirmGrouping({
     };
   }, [accessToken, applyJob, followUpJobId]);
 
-  return { analyzing, failed, stop, retry, uploadFailed, retryUpload };
+  // Vision has the photos, so closing the app no longer stops the sorting.
+  const accepted = analyzing && jobId !== null;
+
+  return { analyzing, accepted, failed, stop, retry, uploadFailed, retryUpload };
 }

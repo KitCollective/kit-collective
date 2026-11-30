@@ -22,6 +22,10 @@ module.exports = ({ config }) => {
         },
     android: {
       ...config.android,
+      // Android push needs the Firebase file; a build without it simply gets no push token.
+      ...(process.env.GOOGLE_SERVICES_JSON
+        ? { googleServicesFile: process.env.GOOGLE_SERVICES_JSON }
+        : {}),
       intentFilters: [
         ...(config.android?.intentFilters ?? []),
         {

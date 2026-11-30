@@ -18,6 +18,7 @@ describe("identityPrefsSchema", () => {
     privacyPersonalised: true,
     privacyRecentlySeen: true,
     privacyFavoriteNotifications: true,
+    newJerseysPrivate: false,
     locale: "da" as const,
     appearance: "system" as const,
   };

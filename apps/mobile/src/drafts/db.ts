@@ -98,4 +98,7 @@ ensureColumn("capture_session", "parked_at", "INTEGER");
 ensureColumn("capture_session", "grouping_settled_key", "TEXT");
 ensureColumn("capture_session", "saved_drafts_json", "TEXT");
 ensureColumn("capture_session", "sorting_condition", "INTEGER");
+ensureColumn("capture_session", "grouping_job_json", "TEXT");
 ensureColumn("capture_session_draft", "needs_check", "INTEGER NOT NULL DEFAULT 0");
+ensureColumn("capture_session_draft", "identity_json", "TEXT");
+ensureColumn("capture_session", "shared_size", "TEXT");

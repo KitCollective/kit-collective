@@ -529,12 +529,20 @@ The collector's unique public name on Profile and in Inbox thread rows. Assigned
 _Avoid_: raw email as the thread-row name; a second login identifier; Google name as Handle; asking for a Handle before first session; success-green availability chrome
 
 **Private UserJersey**:
-Owner-set hide on one UserJersey. Default after Save is visible (not private). Setting private clears open for bids — the two never stay on together. When private, other collectors must not see it on Search, on a Peer profile grid, via foreign detail GET, or as a Match target. The owner still sees it on own Collection.
-_Avoid_: using biddingEnabled as privacy; soft-hide without a column; treating Take-down as privacy; private-by-default Save; private + open for bids at once
+Owner-set hide on one UserJersey. Default after Save is visible (not private), unless the Collector has turned on **New jerseys are private** in Settings (off by default); that applies to jerseys saved afterwards and changes none already saved. Setting private clears open for bids — the two never stay on together. When private, other collectors must not see it on Search, on a Peer profile grid, via foreign detail GET, or as a Match target. The owner still sees it on own Collection.
+_Avoid_: using biddingEnabled as privacy; soft-hide without a column; treating Take-down as privacy; private-by-default Save as the default for everyone; private + open for bids at once
 
 **Search** (UI: **Søg**):
 Compass tab (slot 2). Home is a magazine of shelves (clubs, open for bids, collectors, and more jerseys) over non-private foreign UserJerseys — not a single flat grid as the only chrome, and not Trøjer|Katalog|Samlere home tabs. Typeahead replaces or covers that magazine with hits for master data and Handles; choosing a hit opens a drill. Own-collection find stays on Collection and collection shortcuts. Browse, catalog drills, Peer profile, and Send bid stay free of Entitlement in this feature. Blocked peers' copies and profiles are omitted. Product name is Search — not Discovery.
 _Avoid_: Discovery as the place name; find-in-own-collection as Search's primary job; limiting Search to open-for-bids rows only; Trøjer|Katalog|Samlere as three equal home tabs; paywalling Search browse in this feature; showing a blocked peer in results; treating prototype A (grid-only) or B (mode tabs) as the locked home
+
+**Privacy choices** (UI: **Privatlivsvalg**):
+Two switches that change what Search does. **Suggestions from my collection** (on by default): Search shows the Collector's own sides as Dine hold and puts jerseys from those sides first among open for bids; off, neither is ordered by the Collector's jerseys. **Remember what I have seen** (on by default): other Collectors' jerseys the Collector opens are kept, the latest eight, and shown as Senest sete on Search; turning it off deletes the list in the same write and records nothing while off. A remembered jersey that is made private, deleted or belongs to a blocked peer is not shown.
+_Avoid_: a switch that only stores its value; keeping the list while off; showing a private jersey because it was once seen
+
+**Collection export** (UI: **Hent din samling**):
+The Collector's own UserJerseys as a file, PDF with one photo per jersey or a spreadsheet (CSV). It never holds another Collector's jersey. Not the account data shown on **Mine data**.
+_Avoid_: favorites or other Collectors' jerseys in the file; a public link to the file
 
 **Search catalog drill**:
 A master data landing under Search for Club, NationalTeam, Kit, or Player: identity chrome plus a grid of non-private UserJersey copies that match that grain. Kit means catalog shirt design (side · season · type), not one UserJersey. Kit drill lists only copies with `catalogKitId`. NationalTeam is a sibling of Club (identity + jersey grid) — not stuffed into the Club drill. League and Season are not own landings — typeahead may filter the jersey home. Not Admin. Not Astro. Not own Collection.
@@ -577,8 +585,12 @@ An Entitlement Staff writes from Admin with source `comp` and an expires date. S
 _Avoid_: granting paid Expo features via `User.role`; requiring sandbox IAP for every operator demo
 
 **Match-push prompt**:
-The OS push permission is asked when the collector saves their first Wishlist row. Not at register, not at first Wishlist tab open, not after the first Match. Profile Notify prefs remain the in-app switches.
+The OS push permission is asked when the collector saves their first Wishlist row. Not at register, not at first Wishlist tab open, not after the first Match. The one other ask is **Sorting-done offer**. Profile Notify prefs remain the in-app switches.
 _Avoid_: a launch push wall; asking only after a Match was already missed
+
+**Sorting-done offer**:
+While bulk photos sort, the sorting screen offers "Giv mig besked, når bunkerne er klar". The OS prompt comes only when the collector taps it, never by itself. A yes registers the phone and turns the profile push switch on. Decided 2026-11-30.
+_Avoid_: an automatic prompt when sorting starts; promising a push when none can be sent
 
 **Inbox** (UI: **Indbakke**):
 The collector messages place in tab slot 4 (envelope). One list: incoming Bid that wait for an answer first, then one row per Conversation (decided 2026-10-10; it replaces the separate messages and activity views). Not the Wishlist tab, not a general notification tray.

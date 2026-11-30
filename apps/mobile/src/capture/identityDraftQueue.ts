@@ -10,6 +10,11 @@ export function isDraftReadyForIdentityJob(draft: CaptureJerseyDraft): boolean {
   return draft.photos.length > 0;
 }
 
+/** A landed read for exactly these photos is not asked again. */
+export function isIdentityReadNeeded(draft: CaptureJerseyDraft): boolean {
+  return draft.identityRead?.key !== identityRunKey(draft);
+}
+
 /** Confirm tabs are `drafts` order — jersey 1, then 2, then 3. Skip drafts with no photos. */
 export function orderedIdentityDrafts(
   drafts: ReadonlyArray<CaptureJerseyDraft>,
@@ -31,7 +36,9 @@ export function nextQueuedIdentityDraft(
   drafts: ReadonlyArray<CaptureJerseyDraft>,
   startedKeys: ReadonlySet<string>,
 ): CaptureJerseyDraft | undefined {
-  return orderedIdentityDrafts(drafts).find((draft) => !startedKeys.has(identityRunKey(draft)));
+  return orderedIdentityDrafts(drafts).find(
+    (draft) => isIdentityReadNeeded(draft) && !startedKeys.has(identityRunKey(draft)),
+  );
 }
 
 export const IDENTITY_TIMEOUT_ERROR = "IDENTITY_TIMEOUT";

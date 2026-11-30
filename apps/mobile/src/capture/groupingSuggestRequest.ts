@@ -53,3 +53,19 @@ export function closeGroupingRun(reason: "timeout" | "error" | "skip" | "complet
 } {
   return { analyzing: false, failed: reason !== "complete" };
 }
+
+/**
+ * One tick of the job poll. Only time with the app on screen counts, so a Collector who closed it
+ * comes back to the piles rather than "Vision svarede ikke", and a hidden app never reads the
+ * result, which is what lets the API send "sorting is done".
+ */
+export function groupingPollTick(input: {
+  appState: string | null;
+  onScreenMs: number;
+  timeoutMs: number;
+}): "wait" | "timeout" | "fetch" {
+  if (input.appState === "background" || input.appState === "inactive") {
+    return "wait";
+  }
+  return input.onScreenMs >= input.timeoutMs ? "timeout" : "fetch";
+}

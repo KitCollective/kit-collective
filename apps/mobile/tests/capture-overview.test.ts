@@ -1,15 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
   completeOverviewDraft,
+  emptyOverview,
   firstUnsavedDraftId,
   inBatches,
   inboxRow,
   nextUnsavedDraftId,
-  overviewCaption,
-  overviewDock,
   overviewLeaveAction,
   overviewRows,
-  overviewTitle,
   parkedRow,
   pendingUploadFailures,
   retryUploadFailures,
@@ -180,21 +178,19 @@ describe("overview rows", () => {
 });
 
 describe("overview chrome", () => {
-  it("titles the result, with singular and plural", () => {
-    expect(overviewTitle({ totalPhotos: 16, jerseyCount: 6 })).toBe("6 trøjer fundet");
-    expect(overviewTitle({ totalPhotos: 5, jerseyCount: 1 })).toBe("1 trøje fundet");
-  });
-
-  it("captions the title with the photo count and the state", () => {
-    const base = { failed: false, totalPhotos: 16, jerseyCount: 6 };
-    expect(overviewCaption(base)).toBe("16 fotos · sorteret");
-  });
-
-  it("never says 0 trøjer fundet or sorteret when Vision found nothing", () => {
-    const none = { totalPhotos: 16, jerseyCount: 0 };
-    expect(overviewTitle(none)).toBe("16 fotos er gemt");
-    expect(overviewCaption({ ...none, failed: true })).toBe("Vision svarede ikke");
-    expect(overviewCaption({ ...none, failed: false })).toBe("16 fotos");
+  it("never says 0 trøjer fundet when there is no jersey to show", () => {
+    expect(emptyOverview({ failed: true, totalPhotos: 16 })).toEqual({
+      title: "16 fotos er gemt",
+      caption: "Vision svarede ikke",
+      primary: "Prøv Vision igen",
+      tertiary: "Sortér selv",
+    });
+    expect(emptyOverview({ failed: false, totalPhotos: 16 })).toEqual({
+      title: "16 fotos er gemt",
+      caption: "16 fotos",
+      primary: "Se samlingen",
+      tertiary: null,
+    });
   });
 
   it("shows the inbox row only when photos without a jersey exist", () => {
@@ -209,25 +205,6 @@ describe("overview chrome", () => {
       {},
     );
     expect(inboxRow(bound)).toBeNull();
-  });
-
-  it("offers Prøv Vision igen and Sortér selv when Vision did not answer", () => {
-    expect(overviewDock({ failed: true, unsavedCount: 0 })).toEqual({
-      primary: { label: "Prøv Vision igen", disabled: false },
-      tertiary: "Sortér selv",
-    });
-  });
-
-  it("labels the dock for jerseys left and for a finished session", () => {
-    expect(overviewDock({ failed: false, unsavedCount: 3 })).toEqual({
-      primary: { label: "Gennemgå 3 trøjer", disabled: false },
-      tertiary: "Gør resten færdig senere",
-    });
-    expect(overviewDock({ failed: false, unsavedCount: 1 }).primary.label).toBe("Gennemgå 1 trøje");
-    expect(overviewDock({ failed: false, unsavedCount: 0 })).toEqual({
-      primary: { label: "Se samlingen", disabled: false },
-      tertiary: null,
-    });
   });
 });
 
@@ -519,6 +496,6 @@ describe("Prøv igen on the upload failure row", () => {
 
 describe("Vision failed overview state", () => {
   it("words one saved photo in the singular", () => {
-    expect(overviewTitle({ totalPhotos: 1, jerseyCount: 0 })).toBe("1 foto er gemt");
+    expect(emptyOverview({ failed: true, totalPhotos: 1 }).title).toBe("1 foto er gemt");
   });
 });

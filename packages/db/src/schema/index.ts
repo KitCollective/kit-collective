@@ -502,6 +502,7 @@ export const user = pgTable(
     privacyPersonalised: boolean("privacy_personalised").notNull().default(true),
     privacyRecentlySeen: boolean("privacy_recently_seen").notNull().default(true),
     privacyFavoriteNotifications: boolean("privacy_favorite_notifications").notNull().default(true),
+    newJerseysPrivate: boolean("new_jerseys_private").notNull().default(false),
     cookieAnalysis: boolean("cookie_analysis").notNull().default(false),
     cookieMarketing: boolean("cookie_marketing").notNull().default(false),
     role: userRoleEnum("role").notNull().default("user"),
@@ -512,6 +513,33 @@ export const user = pgTable(
     uniqueIndex("user_email_unique").on(table.email),
     uniqueIndex("user_handle_unique").on(table.handle),
   ],
+);
+
+/** One installed app that can be reached by push; the token moves with whoever signs in. */
+export const pushDevice = pgTable(
+  "push_device",
+  {
+    token: text("token").primaryKey(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    platform: text("platform", { enum: ["ios", "android"] }).notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [index("push_device_user_id_idx").on(table.userId)],
+);
+
+/** A push a Collector has had, by what it was about, so they never get it twice. */
+export const pushNotice = pgTable(
+  "push_notice",
+  {
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    dedupeKey: text("dedupe_key").notNull(),
+    sentAt: timestamp("sent_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [primaryKey({ columns: [table.userId, table.dedupeKey] })],
 );
 
 /** One row per Collector once they change a switch; no row means the defaults in api-contract. */
@@ -880,6 +908,7 @@ export const visionLog = pgTable("vision_log", {
   visionRaw: text("vision_raw"),
   confidences: text("confidences"),
   groupingResult: text("grouping_result"),
+  resultReadAt: timestamp("result_read_at", { withTimezone: true }),
   latencyMs: integer("latency_ms"),
   model: text("model"),
   userAction: visionUserActionEnum("user_action"),
@@ -940,6 +969,24 @@ export const userJerseyFavorite = pgTable(
       table.userJerseyId,
     ),
   ],
+);
+
+/**
+ * Another Collector's UserJersey this Collector has opened, once per jersey. Written only while
+ * "user"."privacy_recently_seen" is on, and emptied when it is turned off.
+ */
+export const userJerseyView = pgTable(
+  "user_jersey_view",
+  {
+    collectorId: uuid("collector_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    userJerseyId: uuid("user_jersey_id")
+      .notNull()
+      .references(() => userJersey.id, { onDelete: "cascade" }),
+    viewedAt: timestamp("viewed_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [primaryKey({ columns: [table.collectorId, table.userJerseyId] })],
 );
 
 export const collectionShortcut = pgTable("collection_shortcut", {

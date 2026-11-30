@@ -12,6 +12,7 @@ import {
   type CollectionDiscoverTypeahead,
   type CollectionDiscoverTypeaheadKit,
   type CollectionDiscoverTypeaheadPlayer,
+  type CollectionExportFormat,
   type CollectionFavorites,
   type CollectionJersey,
   type CollectionJerseys,
@@ -95,14 +96,17 @@ import {
   InternalServerErrorException,
   Logger,
   NotFoundException,
+  UnauthorizedException,
 } from "@nestjs/common";
 import { and, asc, count, desc, eq, inArray, ne, notInArray, or, sql } from "drizzle-orm";
+import sharp from "sharp";
 import { BillingService } from "../billing/billing.service.js";
 import { requireBetterAuthUrl } from "../config/better-auth-env.js";
 import { DB } from "../db/db.module.js";
 import { MatchQueueService } from "../match/match-queue.service.js";
 import { ModerationService } from "../moderation/moderation.service.js";
 import { NotifyService } from "../notify/notify.service.js";
+import { PushGate } from "../notify/push/push-gate.service.js";
 import { VisionService } from "../vision/vision.service.js";
 import { VisionQueueService } from "../vision/vision-queue.service.js";
 import {
@@ -111,6 +115,7 @@ import {
   resolveCatalogJerseySide,
   uniqueNonNullIds,
 } from "./catalog-side.js";
+import { collectionCsv, collectionPdf } from "./collection-export.js";
 import { CollectionShortcutsService } from "./collection-shortcuts.service.js";
 import { collectorImageContentType } from "./image-content-type.js";
 import { createMemoryObjectStore, type ObjectStoreAdapter } from "./object-store.js";
@@ -118,6 +123,7 @@ import { PhotoDerivativeQueueService } from "./photo-derivative-queue.service.js
 import { derivativeKeysForPhoto, storeGpsStrippedOriginal } from "./photo-derivatives.js";
 import { gridObjectKeyForNewPhoto, resolveStoredPhotoBytes } from "./photo-variant-resolve.js";
 import { createR2ObjectStore } from "./r2-object-store.js";
+import { recentlySeenJerseyIds, rememberSeenJersey } from "./recently-seen.js";
 import { type DeclinedBud, declineOtherPendingBudsOnUserJersey } from "./user-jersey-buds.js";
 import { deleteUserJerseyRows } from "./user-jersey-delete.js";
 
@@ -286,6 +292,7 @@ export class CollectionService {
     private readonly moderationService: ModerationService,
     private readonly photoDerivativeQueueService: PhotoDerivativeQueueService,
     private readonly notifyService: NotifyService,
+    private readonly pushGate: PushGate,
   ) {}
 
   static objectStoreFactory(): ObjectStoreAdapter {
@@ -1018,10 +1025,40 @@ export class CollectionService {
     }
 
     await this.touchConversation(this.db, conversationId);
+    await this.pushPeerOfMessage(userId, conversationId, insertedMessage.id);
 
     return collectionSendMessageResponseSchema.parse({
       conversationId,
       messageId: insertedMessage.id,
+    });
+  }
+
+  /** A new ordinary message, to the other Collector of the Conversation. */
+  private async pushPeerOfMessage(senderId: string, conversationId: string, messageId: string) {
+    await this.afterCommit(async () => {
+      const [[pair], sender] = await Promise.all([
+        this.db
+          .select({
+            lower: conversation.lowerCollectorId,
+            upper: conversation.upperCollectorId,
+          })
+          .from(conversation)
+          .where(eq(conversation.id, conversationId))
+          .limit(1),
+        this.loadMailPerson(senderId),
+      ]);
+      const recipientId = pair?.lower === senderId ? pair.upper : pair?.lower;
+      if (!recipientId || !sender) {
+        return;
+      }
+      await this.pushGate.send({
+        kind: "message-new",
+        recipientId,
+        actorId: senderId,
+        actorHandle: sender.handle,
+        conversationId,
+        messageId,
+      });
     });
   }
 
@@ -1370,6 +1407,11 @@ export class CollectionService {
         updatedAt: new Date(),
       })
       .where(eq(userJersey.id, jerseyId));
+
+    // A jersey that opens for bids may be what somebody wishes for; a private one is skipped there.
+    if (body.biddingEnabled) {
+      this.matchQueueService.enqueueForJersey(jerseyId, userId);
+    }
 
     return { jersey: await this.loadOwnJerseyOrThrow(userId, jerseyId) };
   }
@@ -1760,6 +1802,59 @@ export class CollectionService {
     return collectionShowcaseJerseysSchema.parse({ jerseys });
   }
 
+  /** The Clubs and NationalTeams the Collector has a UserJersey from. */
+  private async ownSideIds(userId: string): Promise<Set<string>> {
+    const rows = await this.db
+      .selectDistinct({ clubId: userJersey.clubId, nationalTeamId: userJersey.nationalTeamId })
+      .from(userJersey)
+      .where(eq(userJersey.userId, userId));
+    return new Set(rows.flatMap((row) => row.clubId ?? row.nationalTeamId ?? []));
+  }
+
+  /** The requester's own jerseys as a file. Built from the same list the app shows them in. */
+  async exportCollection(
+    userId: string,
+    format: CollectionExportFormat,
+    locale: LabelLocale = "da",
+  ): Promise<{ fileName: string; contentType: string; bytes: Buffer }> {
+    const [owner] = await this.db
+      .select({ handle: user.handle })
+      .from(user)
+      .where(eq(user.id, userId))
+      .limit(1);
+    if (!owner) {
+      throw new UnauthorizedException();
+    }
+    const { jerseys } = await this.listJerseys(userId, locale);
+    const createdAt = new Date();
+    const fileName = `kitcollective-${createdAt.toISOString().slice(0, 10)}.${format}`;
+
+    if (format === "csv") {
+      return { fileName, contentType: "text/csv; charset=utf-8", bytes: collectionCsv(jerseys) };
+    }
+
+    const thumbnail = async (jersey: CollectionJersey) => {
+      const photo = jersey.photos.find((item) => item.role === "front") ?? jersey.photos[0];
+      if (!photo) {
+        return null;
+      }
+      try {
+        const original = await this.getPhotoBytes(userId, photo.id);
+        return await sharp(original)
+          .rotate()
+          .resize(224, 280, { fit: "cover" })
+          .jpeg({ quality: 75 })
+          .toBuffer();
+      } catch (error) {
+        // One unreadable photo must not cost the Collector the whole list.
+        this.logger.warn(`Export: no photo for UserJersey ${jersey.id}: ${String(error)}`);
+        return null;
+      }
+    };
+    const bytes = await collectionPdf({ handle: owner.handle, createdAt, jerseys, thumbnail });
+    return { fileName, contentType: "application/pdf", bytes };
+  }
+
   async discoverHome(userId: string, locale: LabelLocale = "da"): Promise<CollectionDiscoverHome> {
     const blockedPeerIds = await this.moderationService.getBlockedPeerIds(userId);
     const rows = await this.db
@@ -1782,9 +1877,16 @@ export class CollectionService {
       .where(and(ne(userJersey.userId, userId), eq(userJersey.private, false)))
       .orderBy(desc(userJersey.updatedAt));
 
+    const [requester] = await this.db
+      .select({ personalised: user.privacyPersonalised })
+      .from(user)
+      .where(eq(user.id, userId))
+      .limit(1);
+    const personalised = requester?.personalised ?? true;
+
     const visibleRows = rows.filter((row) => !blockedPeerIds.has(row.ownerId));
     if (visibleRows.length === 0) {
-      return collectionDiscoverHomeSchema.parse({});
+      return collectionDiscoverHomeSchema.parse({ personalised });
     }
 
     const moreJerseys = await this.decorateDiscoverJerseys(visibleRows, locale);
@@ -1848,6 +1950,13 @@ export class CollectionService {
       }));
 
     const openForBid = moreJerseys.filter((jersey) => rowById.get(jersey.id)?.biddingEnabled);
+    if (personalised) {
+      // Suggestions from my collection: my own sides first, each group still newest first.
+      const mine = await this.ownSideIds(userId);
+      const isMine = (jersey: (typeof openForBid)[number]) =>
+        Number(mine.has(jersey.clubId ?? jersey.nationalTeamId ?? ""));
+      openForBid.sort((left, right) => isMine(right) - isMine(left));
+    }
 
     const collectors = [...collectorCopies.entries()].map(([ownerId, entry]) => ({
       handle: entry.row.ownerHandle,
@@ -1857,7 +1966,15 @@ export class CollectionService {
       openForBidCount: entry.openForBidCount,
     }));
 
+    const jerseyById = new Map(moreJerseys.map((jersey) => [jersey.id, jersey]));
+    // Only what is still visible: private and blocked copies are not in the map.
+    const recentlySeen = (await recentlySeenJerseyIds(this.db, userId)).flatMap(
+      (id) => jerseyById.get(id) ?? [],
+    );
+
     return collectionDiscoverHomeSchema.parse({
+      personalised,
+      ...(recentlySeen.length > 0 ? { recentlySeen } : {}),
       ...(clubs.length > 0 ? { clubs } : {}),
       ...(nationalTeams.length > 0 ? { nationalTeams } : {}),
       ...(openForBid.length > 0 ? { openForBid } : {}),
@@ -2341,6 +2458,8 @@ export class CollectionService {
       ]);
     const playerFields = playerFieldsByJersey.get(row.id);
 
+    await rememberSeenJersey(this.db, userId, row.id);
+
     return collectionPeerJerseySchema.parse({
       id: row.id,
       ...side,
@@ -2701,21 +2820,23 @@ export class CollectionService {
       ownerId: userId,
       jersey,
       amountDkk,
-      answer: bidStatus === "accepted" ? { accepted: true, conversationId } : { accepted: false },
+      conversationId,
+      messageId,
+      accepted: bidStatus === "accepted",
     });
     await this.mailBidders(outcome.autoDeclined, userId, jersey, "went-to-another");
 
     return collectionRespondBidResponseSchema.parse({ bidStatus });
   }
 
-  /** Runs mail work after an action has committed. A mail never fails the action that caused it. */
+  /** Runs notification work after an action has committed. It never fails the action. */
   private async afterCommit(work: () => Promise<void>): Promise<void> {
     try {
       await work();
     } catch (error) {
-      // The error name alone: nothing of the mail or its people reaches the log.
+      // The error name alone: nothing of the notification or its people reaches the log.
       const name = error instanceof Error ? error.name : "unknown error";
-      this.logger.warn(`A bid mail was not prepared (${name}).`);
+      this.logger.warn(`A notification was not prepared (${name}).`);
     }
   }
 
@@ -2788,6 +2909,16 @@ export class CollectionService {
         },
         { recipientId: input.ownerId, peerId: input.bidderId },
       );
+      await this.pushGate.send({
+        kind: "bid-new",
+        recipientId: input.ownerId,
+        actorId: input.bidderId,
+        actorHandle: bidder.handle,
+        club: facts.club,
+        meta: facts.meta,
+        conversationId: input.conversationId,
+        messageId: input.messageId,
+      });
     });
   }
 
@@ -2797,7 +2928,9 @@ export class CollectionService {
     ownerId: string;
     jersey: BidMailJersey;
     amountDkk: number | null;
-    answer: { accepted: true; conversationId: string } | { accepted: false };
+    conversationId: string;
+    messageId: string;
+    accepted: boolean;
   }): Promise<void> {
     await this.afterCommit(async () => {
       if (input.amountDkk === null) {
@@ -2812,16 +2945,30 @@ export class CollectionService {
       }
       const common = { ...facts, amountDkk: input.amountDkk, ownerHandle: owner.handle };
       await this.notifyService.notifyCollector(
-        input.answer.accepted
+        input.accepted
           ? {
               kind: "bid-accepted",
-              data: { ...common, conversationId: input.answer.conversationId },
+              data: { ...common, conversationId: input.conversationId },
             }
           : {
               kind: "bid-declined",
               data: { ...common, reason: "declined", userJerseyId: input.jersey.id },
             },
         { recipientId: input.bidderId, peerId: input.ownerId },
+      );
+      const answered = {
+        recipientId: input.bidderId,
+        actorId: input.ownerId,
+        actorHandle: owner.handle,
+        club: facts.club,
+        meta: facts.meta,
+        conversationId: input.conversationId,
+        messageId: input.messageId,
+      };
+      await this.pushGate.send(
+        input.accepted
+          ? { ...answered, kind: "bid-accepted" }
+          : { ...answered, kind: "bid-declined", reason: "declined", jerseyId: input.jersey.id },
       );
     });
   }
@@ -2856,6 +3003,18 @@ export class CollectionService {
           },
           { recipientId: bud.senderId, peerId: ownerId },
         );
+        await this.pushGate.send({
+          kind: "bid-declined",
+          recipientId: bud.senderId,
+          actorId: ownerId,
+          actorHandle: owner.handle,
+          club: facts.club,
+          meta: facts.meta,
+          conversationId: bud.conversationId,
+          messageId: bud.messageId,
+          jerseyId: jersey.id,
+          reason,
+        });
       }
     });
   }
@@ -2900,7 +3059,13 @@ export class CollectionService {
 
     try {
       await this.db.transaction(async (tx) => {
+        const [owner] = await tx
+          .select({ newJerseysPrivate: user.newJerseysPrivate })
+          .from(user)
+          .where(eq(user.id, userId));
+
         await tx.insert(userJersey).values({
+          private: owner?.newJerseysPrivate ?? false,
           id: jerseyId,
           userId,
           clubId: side.clubId,
@@ -3013,7 +3178,7 @@ export class CollectionService {
       }
     }
 
-    this.matchQueueService.enqueueFromSave(jerseyId, userId);
+    this.matchQueueService.enqueueForJersey(jerseyId, userId);
 
     return collectionSaveResponseSchema.parse({
       jersey: await this.loadOwnJerseyOrThrow(userId, jerseyId),

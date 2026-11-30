@@ -1,4 +1,5 @@
 import type { Entitlement, Offer } from "@kit/api-contract";
+import { LEGAL_LINKS } from "@/links/legal-links";
 import { copy } from "@/locales";
 import { entitlementGateIsOff } from "@/premium/premium-access";
 
@@ -28,10 +29,7 @@ export type PaywallBody =
   | { kind: "buy" };
 
 /** TODO(KIT-523 signal-up): no Vilkår or Privatliv URL is decided yet; the links stay inert until it is. */
-export const PAYWALL_LEGAL_URLS: { terms: string | null; privacy: string | null } = {
-  terms: null,
-  privacy: null,
-};
+export const PAYWALL_LEGAL_URLS = LEGAL_LINKS;
 
 function trialIsOffered(offer: TrialTerms | null): offer is TrialTerms {
   return offer !== null && offer.trialEnabled && offer.trialDays > 0;

@@ -1,63 +1,72 @@
+import { JERSEY_SIZE_LABELS_DA, JERSEY_SIZES, type JerseySize } from "@kit/domain";
 import { useFocusEffect, useLocalSearchParams, useNavigation, useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { BackHandler, ScrollView, StyleSheet, View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { BackHandler, ScrollView } from "react-native";
 import { useAuth } from "@/auth/AuthProvider";
+import { type BulkTile as BulkTileModel, bulkOverviewView } from "@/capture/bulkOverview";
+import { captureScrollStyle } from "@/capture/capture-style";
 import {
+  emptyOverview,
   firstUnsavedDraftId,
   inboxRow,
-  overviewCaption,
-  overviewDock,
-  overviewRows,
-  overviewTitle,
   pendingUploadFailures,
-  unsavedDraftCount,
   uploadFailureRow,
 } from "@/capture/captureOverview";
 import {
   addJerseyDraft,
   answerSortingCondition,
+  applySharedCondition,
+  applySharedSize,
+  hasCatalogSide,
   markOverviewSession,
   setActiveDraft,
   switchSingleToBulkBind,
 } from "@/capture/captureSession";
 import { resolveVisionEnabled } from "@/capture/chooserVision";
+import { visionMatcherRemainingToOutOfQuota } from "@/capture/confirmVisionQuota";
+import { identityRunKey, isIdentityReadNeeded } from "@/capture/identityDraftQueue";
 import { visionRequestToken } from "@/capture/identitySuggestRequest";
 import { leaveOverviewSession, unparkSessionById } from "@/capture/parkedSession";
 import { SortingScreen } from "@/capture/sorting-screen";
 import { sortingScreenShown, sortingView } from "@/capture/sortingPiles";
 import { useConfirmExit } from "@/capture/use-confirm-exit";
 import { useConfirmGrouping } from "@/capture/use-confirm-grouping";
+import { useConfirmVision } from "@/capture/use-confirm-vision";
+import { useHangUp } from "@/capture/use-hang-up";
 import { usePersistedCaptureSession } from "@/capture/usePersistedCaptureSession";
-import {
-  CaptureOverviewHeader,
-  HEADER_FALLBACK_HEIGHT,
-} from "@/components/capture-overview-header";
-import { CaptureOverviewRow } from "@/components/capture-overview-row";
 import { SessionSummaryRow } from "@/components/session-summary-row";
-import { BUTTON_DOCK_FADE_SCROLL_PADDING, Button, ButtonDock } from "@/components/ui";
+import { JerseyConditionScale } from "@/jersey-detail/jersey-condition-scale";
+import { useKitTheme } from "@/kit-theme";
+import { copy } from "@/locales";
 import { stickySize } from "@/prefs/stickySizeStore";
 import { useVisionSwitch } from "@/prefs/vision-switch-device";
-import { space } from "@/theme/tokens";
 import { useReduceMotion } from "@/theme/use-reduce-motion";
-import { useTheme } from "@/theme/use-theme";
-
-/** The fade dock's own scroll clearance covers one button; the second one adds its height and gap. */
-const SECOND_DOCK_BUTTON = 44 + space.gapSm;
+import {
+  ApplyToAllDock,
+  BulkGrid,
+  BulkTile,
+  Button,
+  IconButton,
+  Inline,
+  Inset,
+  Screen,
+  SegmentedControl,
+  Stack,
+  Text,
+} from "@/ui";
 
 /**
- * The bulk overview (docs/design-system.md, Capture session, Revision 2026-10-09, items 3 and 4):
- * four or more photos with Vision on land here before Confirm. It fills up as grouping runs, then
- * lists the jerseys that need a check first and the saved ones last.
+ * The bulk overview (board Bulk 3): four or more photos with Vision on land here before Confirm.
+ * It shows the piles forming, then every jersey as a tile. Size and condition are given to all at
+ * once, and only the jerseys Vision could not settle ask for an answer.
  */
 export default function CaptureOverviewScreen() {
   const router = useRouter();
   const navigation = useNavigation();
-  const theme = useTheme();
+  const theme = useKitTheme();
   const reduceMotion = useReduceMotion();
-  const insets = useSafeAreaInsets();
   const { sessionId } = useLocalSearchParams<{ sessionId: string }>();
-  const { accessToken: sessionToken, entitlement } = useAuth();
+  const { accessToken: sessionToken, entitlement, requestPremiumAccess } = useAuth();
   const visionRemembered = useVisionSwitch();
   const visionEnabled = resolveVisionEnabled(visionRemembered, entitlement?.visionMatcher);
   // Vision off means no grouping request leaves the device.
@@ -71,12 +80,34 @@ export default function CaptureOverviewScreen() {
       setSortedHere(true);
     }
   }, [grouping.analyzing]);
-  const [headerHeight, setHeaderHeight] = useState(insets.top + HEADER_FALLBACK_HEIGHT);
+  const [focused, setFocused] = useState(true);
+  const { hanging, hangUp } = useHangUp({ sessionId, accessToken: sessionToken, mutate });
 
-  // Back from Confirm: pick up the jerseys saved there.
+  // Each jersey is read once the piles have stopped moving. Reading pauses while another screen
+  // of the flow is on top, which reads its own.
+  const visionOn =
+    Boolean(accessToken) && !visionMatcherRemainingToOutOfQuota(entitlement?.visionMatcher);
+  const vision = useConfirmVision({
+    accessToken: focused && !grouping.analyzing && visionOn ? accessToken : null,
+    sessionId,
+    draft: null,
+    sessionDrafts: state?.drafts ?? [],
+    mutate,
+    jobId: null,
+    setJobId: noop,
+    setSelectedSeasonLabel: noop,
+    onPremiumRequired: requestPremiumAccess,
+    // A jersey with a club or national team already has the Collector's or Vision's answer.
+    skipDraft: hasCatalogSide,
+    onReadSaved: refresh,
+  });
+
+  // Back from Confirm, Tjek or Ret bunker: pick up what changed there.
   useFocusEffect(
     useCallback(() => {
+      setFocused(true);
       refresh();
+      return () => setFocused(false);
     }, [refresh]),
   );
 
@@ -116,23 +147,31 @@ export default function CaptureOverviewScreen() {
   );
 
   if (!sessionId || !state) {
-    return <View style={[styles.container, { backgroundColor: theme.canvas }]} />;
+    return <Screen>{null}</Screen>;
   }
 
   const analyzing = grouping.analyzing;
-  const rows = overviewRows(state);
-  const unsavedCount = unsavedDraftCount(state);
+  const readingIds = new Set(
+    state.drafts
+      .filter(
+        (draft) =>
+          visionOn &&
+          !hasCatalogSide(draft) &&
+          isIdentityReadNeeded(draft) &&
+          !vision.settledKeys.has(identityRunKey(draft)),
+      )
+      .map((draft) => draft.id),
+  );
+  const view = bulkOverviewView(state, { readingIds });
   const totalPhotos = state.orderedUris.length;
   const inbox = inboxRow(state);
   // The failed photos are still in the pile; the upload failure takes the inbox slot and the
   // inbox row follows it.
   const failedUris = pendingUploadFailures(grouping.uploadFailed, state);
   const uploadFailure = uploadFailureRow(failedUris.length, failedUris);
-  const visionFailed = grouping.failed && rows.length === 0;
-  const dock = overviewDock({
-    failed: visionFailed,
-    unsavedCount,
-  });
+  const jerseyCount = view.tiles.length + (state.savedDrafts?.length ?? 0);
+  const visionFailed = grouping.failed && jerseyCount === 0;
+  const empty = emptyOverview({ failed: visionFailed, totalPhotos });
 
   const openConfirm = (draftId: string | null) => {
     mutate((current) => {
@@ -153,11 +192,7 @@ export default function CaptureOverviewScreen() {
       grouping.retry();
       return;
     }
-    if (unsavedCount === 0) {
-      exitToCollection();
-      return;
-    }
-    openConfirm(firstUnsavedDraftId(state));
+    exitToCollection();
   };
 
   const handleSortByHand = () => {
@@ -166,18 +201,26 @@ export default function CaptureOverviewScreen() {
     openConfirm(firstUnsavedDraftId(state));
   };
 
-  const handleTertiary = () => {
-    if (visionFailed) {
-      openConfirm(null);
-      return;
+  const openPiles = () => router.push({ pathname: "/(capture)/piles", params: { sessionId } });
+
+  const openCheck = (draftId: string) =>
+    router.push({ pathname: "/(capture)/check", params: { sessionId, draftId } });
+
+  /** A tile opens where its question is answered; one without a question opens Confirm. */
+  const openTile = ({ draftId, question }: Pick<BulkTileModel, "draftId" | "question">) => {
+    if (question === "piles") {
+      openPiles();
+    } else if (question === "season") {
+      openCheck(draftId);
+    } else {
+      openConfirm(draftId);
     }
-    exitToCollection();
   };
 
   const sorting = sortingScreenShown({
     analyzing,
     sortedHere,
-    jerseyCount: rows.length,
+    jerseyCount: view.tiles.length,
     questionClosed,
   });
   if (sorting) {
@@ -185,6 +228,7 @@ export default function CaptureOverviewScreen() {
       <SortingScreen
         view={sortingView(state, { analyzing })}
         analyzing={analyzing}
+        accepted={grouping.accepted}
         condition={state.sortingCondition ?? null}
         questionClosed={questionClosed}
         onCondition={(condition) => mutate((current) => answerSortingCondition(current, condition))}
@@ -195,94 +239,177 @@ export default function CaptureOverviewScreen() {
     );
   }
 
-  const dockPadding =
-    BUTTON_DOCK_FADE_SCROLL_PADDING +
-    Math.max(insets.bottom, space.insetMd) +
-    (dock.tertiary ? SECOND_DOCK_BUTTON : 0);
+  const scroll = captureScrollStyle(theme);
+  // With no tile left there is nothing to size or hang: say what happened and offer one way on.
+  const hasTiles = view.tiles.length > 0;
+  const title = hasTiles ? view.title : (view.hungLine ?? empty.title);
 
   return (
-    <View style={[styles.container, { backgroundColor: theme.canvas }]}>
-      <ScrollView
-        contentContainerStyle={[
-          styles.content,
-          { paddingTop: headerHeight + space.insetSm, paddingBottom: dockPadding },
-        ]}
-        keyboardShouldPersistTaps="handled"
-      >
-        {uploadFailure ? (
-          <SessionSummaryRow
-            testID="overview-upload-failed"
-            thumbUris={uploadFailure.thumbUris}
-            title={uploadFailure.title}
-            caption={uploadFailure.caption}
-            pillLabel={uploadFailure.pill}
-            onPress={() => void grouping.retryUpload()}
+    <Screen testID="capture-overview" safeBottom={!hasTiles}>
+      <Inline justify="between">
+        <IconButton
+          icon="close"
+          label={copy.capture.common.close}
+          testID="overview-close"
+          onPress={exitToCollection}
+        />
+        {hasTiles && !hanging ? (
+          <Button
+            variant="text"
+            label={copy.capture.bulk.fixPiles}
+            testID="overview-fix-piles"
+            onPress={openPiles}
           />
         ) : null}
+      </Inline>
+      <Inset x="lg" y="sm">
+        <Stack gap="xs">
+          <Text variant="screenTitle" accessibilityRole="header">
+            {title}
+          </Text>
+          {view.askingLine && view.firstAsking ? (
+            <Inline justify="between" gap="sm" wrap>
+              <Text variant="body">{view.askingLine}</Text>
+              <Button
+                variant="text"
+                label={copy.capture.bulk.checkNow}
+                testID="overview-check"
+                disabled={hanging}
+                onPress={() => view.firstAsking && openTile(view.firstAsking)}
+              />
+            </Inline>
+          ) : null}
+          {view.readingLine ? (
+            <Text variant="caption" color="contentSecondary" testID="overview-reading">
+              {view.readingLine}
+            </Text>
+          ) : null}
+          {hasTiles && view.hungLine ? (
+            <Text variant="caption" color="contentSecondary">
+              {view.hungLine}
+            </Text>
+          ) : null}
+          {!hasTiles && !view.hungLine ? (
+            <Text variant="caption" color="contentSecondary">
+              {empty.caption}
+            </Text>
+          ) : null}
+        </Stack>
+      </Inset>
 
-        {inbox ? (
-          <SessionSummaryRow
-            testID="overview-inbox"
-            thumbUris={inbox.thumbUris}
-            title={inbox.label}
-            pillLabel={inbox.pill}
-            onPress={() =>
-              router.push({ pathname: "/(capture)/unassigned", params: { sessionId } })
-            }
-          />
+      <ScrollView style={scroll.fill} contentContainerStyle={scroll.content}>
+        {uploadFailure || inbox ? (
+          <Inset x="lg">
+            <Stack gap="sm">
+              {uploadFailure ? (
+                <SessionSummaryRow
+                  testID="overview-upload-failed"
+                  thumbUris={uploadFailure.thumbUris}
+                  title={uploadFailure.title}
+                  caption={uploadFailure.caption}
+                  pillLabel={uploadFailure.pill}
+                  onPress={() => void grouping.retryUpload()}
+                />
+              ) : null}
+              {inbox ? (
+                <SessionSummaryRow
+                  testID="overview-inbox"
+                  thumbUris={inbox.thumbUris}
+                  title={inbox.label}
+                  pillLabel={inbox.pill}
+                  onPress={() =>
+                    router.push({ pathname: "/(capture)/unassigned", params: { sessionId } })
+                  }
+                />
+              ) : null}
+            </Stack>
+          </Inset>
         ) : null}
 
-        {rows.map((row, index) => (
-          <CaptureOverviewRow
-            key={`${row.kind}-${row.draftId}`}
-            row={row}
-            testID={`overview-row-${index}`}
-            onPress={() => openConfirm(row.draftId)}
-          />
-        ))}
+        <BulkGrid>
+          {view.tiles.map((tile, index) => (
+            <BulkTile
+              key={tile.draftId}
+              testID={`overview-tile-${index}`}
+              photoUri={tile.photoUri}
+              caption={tile.caption}
+              crestName={tile.crestName}
+              pill={tile.pill}
+              reading={tile.reading}
+              label={tile.accessibilityLabel}
+              onPress={() => {
+                if (!hanging) {
+                  openTile(tile);
+                }
+              }}
+            />
+          ))}
+        </BulkGrid>
       </ScrollView>
 
-      <CaptureOverviewHeader
-        title={overviewTitle({ totalPhotos, jerseyCount: rows.length })}
-        caption={overviewCaption({
-          failed: grouping.failed,
-          totalPhotos,
-          jerseyCount: rows.length,
-        })}
-        onClose={exitToCollection}
-        onMeasure={setHeaderHeight}
-      />
-
-      <ButtonDock variant="fade">
-        <Button
-          label={dock.primary.label}
-          testID="overview-primary"
-          variant="primary"
-          width="fill"
-          disabled={dock.primary.disabled}
-          onPress={handlePrimary}
+      {hasTiles ? (
+        <ApplyToAllDock
+          testID="overview-dock"
+          title={view.dockTitle}
+          hint={copy.capture.bulk.tapHint}
+          size={
+            <SegmentedControl<JerseySize | "">
+              kind="number"
+              grow
+              label={copy.capture.details.size}
+              options={JERSEY_SIZES.map((value) => ({
+                value,
+                label: JERSEY_SIZE_LABELS_DA[value],
+                testID: `overview-size-${value}`,
+              }))}
+              value={view.size ?? ""}
+              onChange={(value) => {
+                if (value && !hanging) {
+                  mutate((current) => applySharedSize(current, value));
+                }
+              }}
+            />
+          }
+          conditionTitle={copy.jerseyDetail.condition.title}
+          conditionHint={copy.jerseyDetail.condition.hint}
+          condition={
+            <JerseyConditionScale
+              testID="overview-condition"
+              value={view.condition}
+              onChange={(value) => {
+                if (!hanging) {
+                  mutate((current) => applySharedCondition(current, value));
+                }
+              }}
+            />
+          }
+          action={
+            <Button
+              label={view.hang.label}
+              testID="overview-primary"
+              loading={hanging}
+              disabled={!view.hang.enabled}
+              onPress={() => void hangUp()}
+            />
+          }
         />
-        {dock.tertiary ? (
-          <Button
-            label={dock.tertiary}
-            testID="overview-tertiary"
-            variant="tertiary"
-            width="fill"
-            onPress={handleTertiary}
-          />
-        ) : null}
-      </ButtonDock>
-    </View>
+      ) : (
+        <Inset x="lg">
+          <Stack gap="sm">
+            <Button label={empty.primary} testID="overview-primary" onPress={handlePrimary} />
+            {empty.tertiary ? (
+              <Button
+                variant="text"
+                label={empty.tertiary}
+                testID="overview-tertiary"
+                onPress={() => openConfirm(null)}
+              />
+            ) : null}
+          </Stack>
+        </Inset>
+      )}
+    </Screen>
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
-  content: {
-    flexGrow: 1,
-    paddingHorizontal: space.insetLg,
-    gap: space.gapMd,
-  },
-});
+function noop() {}

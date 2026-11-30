@@ -1,3 +1,4 @@
+import { visionJobResponseSchema } from "@kit/api-contract";
 import {
   isJerseyCondition,
   JERSEY_SIZES,
@@ -18,6 +19,7 @@ import type {
   CaptureSessionPhoto,
   CaptureSessionState,
   CaptureSessionStore,
+  DraftIdentityRead,
 } from "./captureSessionTypes";
 
 type DraftRow = {
@@ -44,6 +46,7 @@ type DraftRow = {
   badge_label: string | null;
   sort_order: number;
   needs_check: number | null;
+  identity_json: string | null;
 };
 
 type PhotoRow = {
@@ -109,6 +112,29 @@ function readSavedDrafts(value: string | null | undefined): CaptureSavedDraft[] 
   }
 }
 
+function readIdentityRead(value: string | null | undefined): DraftIdentityRead | null {
+  if (!value) {
+    return null;
+  }
+  try {
+    const parsed: unknown = JSON.parse(value);
+    if (!isRecord(parsed) || typeof parsed.key !== "string") {
+      return null;
+    }
+    const suggestion = visionJobResponseSchema.safeParse(parsed.suggestion);
+    return {
+      key: parsed.key,
+      jobId: typeof parsed.jobId === "string" ? parsed.jobId : null,
+      suggestion: suggestion.success ? suggestion.data : null,
+      applied: parsed.applied === true,
+      catalogMiss: parsed.catalogMiss === true,
+      catalogMissHint: typeof parsed.catalogMissHint === "string" ? parsed.catalogMissHint : null,
+    };
+  } catch {
+    return null;
+  }
+}
+
 function readKitType(value: string | null): KitType | null {
   if (!value) {
     return null;
@@ -150,6 +176,7 @@ function readPhotoSource(value: string | null | undefined): PhotoSource {
 }
 
 function readDraft(row: DraftRow, photos: CaptureSessionPhoto[]): CaptureJerseyDraft {
+  const identityRead = readIdentityRead(row.identity_json);
   return {
     id: row.id,
     clubId: row.club_id,
@@ -173,6 +200,7 @@ function readDraft(row: DraftRow, photos: CaptureSessionPhoto[]): CaptureJerseyD
     badgeLabel: row.badge_label ?? null,
     photos,
     ...(row.needs_check === 1 ? { needsCheck: true } : {}),
+    ...(identityRead ? { identityRead } : {}),
   };
 }
 
@@ -187,8 +215,8 @@ export function createSqliteCaptureSessionStore(sessionId: string): CaptureSessi
         ]);
         draftDb.runSync(`DELETE FROM capture_session_draft WHERE session_id = ?`, [sessionId]);
         draftDb.runSync(
-          `INSERT INTO capture_session (id, branch, active_draft_id, ordered_uris_json, photo_id_by_uri_json, overview, parked_at, grouping_settled_key, saved_drafts_json, updated_at, sorting_condition)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          `INSERT INTO capture_session (id, branch, active_draft_id, ordered_uris_json, photo_id_by_uri_json, overview, parked_at, grouping_settled_key, saved_drafts_json, updated_at, sorting_condition, grouping_job_json, shared_size)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
            ON CONFLICT(id) DO UPDATE SET
              branch = excluded.branch,
              active_draft_id = excluded.active_draft_id,
@@ -199,7 +227,9 @@ export function createSqliteCaptureSessionStore(sessionId: string): CaptureSessi
              grouping_settled_key = excluded.grouping_settled_key,
              saved_drafts_json = excluded.saved_drafts_json,
              updated_at = excluded.updated_at,
-             sorting_condition = excluded.sorting_condition`,
+             sorting_condition = excluded.sorting_condition,
+             grouping_job_json = excluded.grouping_job_json,
+             shared_size = excluded.shared_size`,
           [
             sessionId,
             state.branch,
@@ -214,6 +244,8 @@ export function createSqliteCaptureSessionStore(sessionId: string): CaptureSessi
               : null,
             Date.now(),
             state.sortingCondition ?? null,
+            state.groupingJob ? JSON.stringify(state.groupingJob) : null,
+            state.sharedSize ?? null,
           ],
         );
 
@@ -232,8 +264,8 @@ export function createSqliteCaptureSessionStore(sessionId: string): CaptureSessi
                kit_type, size, condition,
                kit_type_selected, size_selected, condition_selected,
                notes, player_name, player_id, player_number,
-               badge_enabled, badge_id, badge_label, sort_order, updated_at, needs_check
-             ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+               badge_enabled, badge_id, badge_label, sort_order, updated_at, needs_check, identity_json
+             ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
             [
               draft.id,
               sessionId,
@@ -259,6 +291,7 @@ export function createSqliteCaptureSessionStore(sessionId: string): CaptureSessi
               index,
               Date.now(),
               draft.needsCheck ? 1 : 0,
+              draft.identityRead ? JSON.stringify(draft.identityRead) : null,
             ],
           );
 
@@ -297,8 +330,10 @@ export function createSqliteCaptureSessionStore(sessionId: string): CaptureSessi
         grouping_settled_key: string | null;
         saved_drafts_json: string | null;
         sorting_condition: number | null;
+        grouping_job_json: string | null;
+        shared_size: string | null;
       }>(
-        `SELECT id, branch, active_draft_id, ordered_uris_json, photo_id_by_uri_json, overview, parked_at, grouping_settled_key, saved_drafts_json, sorting_condition FROM capture_session WHERE id = ?`,
+        `SELECT id, branch, active_draft_id, ordered_uris_json, photo_id_by_uri_json, overview, parked_at, grouping_settled_key, saved_drafts_json, sorting_condition, grouping_job_json, shared_size FROM capture_session WHERE id = ?`,
         [sessionId],
       );
 
@@ -345,6 +380,8 @@ export function createSqliteCaptureSessionStore(sessionId: string): CaptureSessi
         ),
       };
 
+      const sharedSize = readJerseySize(sessionRow.shared_size);
+
       return {
         sessionId,
         branch: readBranch(sessionRow.branch),
@@ -359,9 +396,11 @@ export function createSqliteCaptureSessionStore(sessionId: string): CaptureSessi
           ? { groupingSettledKey: sessionRow.grouping_settled_key }
           : {}),
         savedDrafts: readSavedDrafts(sessionRow.saved_drafts_json),
+        ...readGroupingJob(sessionRow.grouping_job_json),
         ...(isJerseyCondition(sessionRow.sorting_condition)
           ? { sortingCondition: sessionRow.sorting_condition }
           : {}),
+        ...(sharedSize ? { sharedSize } : {}),
       };
     },
     clear() {
@@ -371,6 +410,22 @@ export function createSqliteCaptureSessionStore(sessionId: string): CaptureSessi
       draftDb.runSync(`DELETE FROM capture_session WHERE id = ?`, [sessionId]);
     },
   };
+}
+
+/** This app wrote it; anything unreadable only means Vision is asked again. */
+function readGroupingJob(json: string | null): { groupingJob?: { id: string; key: string } } {
+  if (!json) {
+    return {};
+  }
+  try {
+    // SAFETY: both fields are checked as strings below before they are used.
+    const value = JSON.parse(json) as { id?: unknown; key?: unknown };
+    return typeof value.id === "string" && typeof value.key === "string"
+      ? { groupingJob: { id: value.id, key: value.key } }
+      : {};
+  } catch {
+    return {};
+  }
 }
 
 export function reloadSqliteCaptureSession(sessionId: string): CaptureSessionState | null {

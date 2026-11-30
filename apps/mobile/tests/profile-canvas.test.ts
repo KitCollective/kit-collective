@@ -53,13 +53,13 @@ describe("Profil home (KIT-520)", () => {
   });
 });
 
-describe("Indstillinger keeps Cookies reachable (KIT-520)", () => {
-  // Home lost its Cookie row, so this is the one way to withdraw consent in the app.
-  it("opens Cookie-indstillinger from a Cookies row", () => {
+describe("Indstillinger keeps consent reachable (KIT-520)", () => {
+  // Home lost its Cookie row, so this is the way to withdraw consent in the app.
+  it("opens Data og samtykke from its row", () => {
     const settings = readFileSync(join(profileDir, "indstillinger.tsx"), "utf8");
-    expect(settings).toContain("title={copy.settings.cookies}");
-    expect(copy.settings.cookies).toBe("Cookies");
-    expect(settings).toContain('router.push("/(tabs)/profile/cookie-indstillinger")');
+    expect(settings).toContain("title={copy.settings.dataConsent}");
+    expect(copy.settings.dataConsent).toBe("Data og samtykke");
+    expect(settings).toContain('router.push("/(tabs)/profile/data-consent")');
   });
 });
 
