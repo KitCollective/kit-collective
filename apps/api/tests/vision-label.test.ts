@@ -264,7 +264,7 @@ async function saveJersey(
       seasonId: SEASON_ID,
       type: "home",
       size: "m",
-      condition: "used",
+      condition: 7,
       ...(options.visionJobId ? { visionJobId: options.visionJobId } : {}),
       ...(options.draftId ? { draftId: options.draftId } : {}),
       photos: [{ role: "front", source: "gallery", contentBase64: JPEG_BASE64 }],
@@ -505,7 +505,7 @@ describe("Vision labels /v1", () => {
         seasonId: SEASON_ID,
         type: "away",
         size: "xl",
-        condition: "worn",
+        condition: 4,
       },
     });
     expect(patched.statusCode).toBe(200);

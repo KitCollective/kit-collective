@@ -1,26 +1,22 @@
+import { Ionicons } from "@expo/vector-icons";
 import { MAX_USER_JERSEY_PHOTOS } from "@kit/domain";
 import { CameraView, useCameraPermissions } from "expo-camera";
 import { useFocusEffect } from "expo-router";
+import { StatusBar } from "expo-status-bar";
 import { useCallback, useEffect, useRef, useState } from "react";
-import {
-  Image,
-  Linking,
-  Platform,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Image, Linking, Platform, Pressable, ScrollView, Text, View } from "react-native";
+import { CameraDeniedScreen } from "@/capture/camera-denied-screen";
+import { cameraStyle } from "@/capture/camera-style";
+import { type CameraAccessAction, resolveCameraAccess } from "@/capture/cameraAccess";
 import { JERSEY_PHOTO_CAP_HELPER_DA } from "@/capture/captureSession";
-import { Banner } from "@/components/catalog-ui";
-import { Button, IconButton } from "@/components/ui";
-import { color, radius, space, type } from "@/theme/tokens";
+import { useKitTheme } from "@/kit-theme";
+import { buildTheme } from "@/kit-theme/theme";
+import { useKitFontsEnabled } from "@/theme/brand-fonts";
+import { useStableSafeAreaInsets } from "@/theme/use-stable-safe-area-insets";
+import { textStyle } from "@/ui/text-style";
 
-const FILMSTRIP_THUMB_HEIGHT = 44;
-const FILMSTRIP_THUMB_WIDTH = (FILMSTRIP_THUMB_HEIGHT * 4) / 5;
 const CAMERA_CAPTURE_QUALITY = 0.8;
+const CAMERA_GUIDE_DA = "Hele trøjen i billedet, helst i dagslys";
 
 type CaptureCameraSessionProps = {
   initialPhotos?: string[];
@@ -46,7 +42,10 @@ export function CaptureCameraSession({
   onGalleryEscape,
   onPhotoCaptured,
 }: CaptureCameraSessionProps) {
-  const insets = useSafeAreaInsets();
+  const insets = useStableSafeAreaInsets();
+  const fontsEnabled = useKitFontsEnabled();
+  const dark = buildTheme({ scheme: "dark", reduceMotion: useKitTheme().motion.reduced });
+  const style = cameraStyle(dark);
   const cameraRef = useRef<CameraView>(null);
   const [permission, requestPermission] = useCameraPermissions();
   const [isFocused, setIsFocused] = useState(true);
@@ -126,186 +125,112 @@ export function CaptureCameraSession({
     };
   }, [captureFromCamera, isFocused, pendingShot, permission?.granted]);
 
-  const cameraDenied = permission?.status === "denied";
+  const access = resolveCameraAccess(permission);
   const showCamera = isFocused && permission?.granted;
 
+  if (access.kind === "denied") {
+    const run = (action: CameraAccessAction) => {
+      if (action === "open-settings") {
+        void Linking.openSettings();
+        return;
+      }
+      onGalleryEscape(photoUris);
+    };
+    return <CameraDeniedScreen access={access} onAction={run} onClose={onClose} />;
+  }
+
+  const text = (variant: "label" | "headingSm") =>
+    textStyle(dark, { variant, align: "center", fontsEnabled });
+  const proceedDisabled = photoUris.length === 0;
+
   return (
-    <View style={styles.root}>
-      {showCamera ? (
-        <CameraView ref={cameraRef} style={StyleSheet.absoluteFill} facing="back" />
-      ) : (
-        <View style={[StyleSheet.absoluteFill, styles.cameraFallback]} />
-      )}
-
-      <View
-        style={[
-          styles.overlay,
-          {
-            paddingTop: insets.top + space.insetSm,
-            paddingBottom: insets.bottom + space.insetMd,
-          },
-        ]}
-        pointerEvents="box-none"
-      >
-        <View style={styles.header} pointerEvents="box-none">
-          <IconButton name="Luk" icon="close" iconColor={color.contentInverse} onPress={onClose} />
-          <Text style={styles.count}>
-            {photoUris.length}/{MAX_USER_JERSEY_PHOTOS}
+    <View style={[style.root, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
+      <StatusBar style="light" />
+      <View style={style.header}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Luk"
+          onPress={onClose}
+          style={style.headerSide}
+        >
+          <Ionicons name="close" size={dark.space.xl} color={dark.color.contentPrimary} />
+        </Pressable>
+        <View style={style.headerCount}>
+          <Text style={text("headingSm")}>
+            {photoUris.length} af {MAX_USER_JERSEY_PHOTOS}
           </Text>
-          <View style={styles.headerSpacer} />
         </View>
+        <View style={style.headerSide} />
+      </View>
 
-        {cameraDenied ? (
-          <View style={styles.deniedBanner}>
-            <Banner
-              tone="warning"
-              message="Kameraadgang er slået fra. Vælg fotos fra galleriet, eller slå kamera til i Indstillinger."
-              action={
-                <Button
-                  label="Åbn indstillinger"
-                  variant="tertiary"
-                  onPress={() => void Linking.openSettings()}
+      <View style={style.viewfinder}>
+        {showCamera ? <CameraView ref={cameraRef} style={style.camera} facing="back" /> : null}
+      </View>
+
+      <View style={style.controls}>
+        <Text style={text("label")}>
+          {atPhotoCap ? JERSEY_PHOTO_CAP_HELPER_DA : CAMERA_GUIDE_DA}
+        </Text>
+
+        <View style={style.shutterRow}>
+          <View style={style.side}>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+              {/* The filmstrip: newest first, so the last shot is the one in view. */}
+              {[...photoUris].reverse().map((uri) => (
+                <Image
+                  key={uri}
+                  source={{ uri }}
+                  style={style.filmstrip}
+                  accessibilityIgnoresInvertColors
                 />
-              }
-            />
+              ))}
+            </ScrollView>
           </View>
-        ) : null}
-
-        <View style={styles.spacer} />
-
-        <View style={styles.shutterBlock}>
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Tag billede"
             accessibilityHint="Tager et foto til denne trøje"
-            disabled={cameraDenied || atPhotoCap}
+            accessibilityState={{ disabled: atPhotoCap }}
+            disabled={atPhotoCap}
             onPress={() => void takeShot()}
             style={({ pressed }) => [
-              styles.shutter,
-              (cameraDenied || atPhotoCap) && styles.shutterDisabled,
-              pressed && !cameraDenied && !atPhotoCap && styles.shutterPressed,
+              style.shutterRing,
+              (atPhotoCap || pressed) && style.shutterDisabled,
             ]}
-          />
-          {atPhotoCap ? <Text style={styles.capHelper}>{JERSEY_PHOTO_CAP_HELPER_DA}</Text> : null}
-        </View>
-
-        {photoUris.length > 0 ? (
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.filmstripContent}
-            style={styles.filmstrip}
           >
-            {photoUris.map((uri) => (
-              <Image
-                key={uri}
-                source={{ uri }}
-                style={styles.filmstripThumb}
-                accessibilityIgnoresInvertColors
-              />
-            ))}
-          </ScrollView>
-        ) : null}
-
-        <View style={styles.controls}>
-          <Button
-            label="Vælg fra galleri"
-            variant="tertiary"
-            onPress={() => onGalleryEscape(photoUris)}
-          />
-          <Button
-            label="Fortsæt"
-            variant="secondary"
-            disabled={photoUris.length === 0}
-            onPress={() => onComplete(photoUris)}
-          />
+            <View style={style.shutterCore} />
+          </Pressable>
+          <View style={style.sideEnd}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Fortsæt"
+              accessibilityState={{ disabled: proceedDisabled }}
+              disabled={photoUris.length === 0}
+              onPress={() => onComplete(photoUris)}
+              style={[style.proceed, proceedDisabled && style.proceedDisabled]}
+            >
+              <Text
+                style={textStyle(dark, {
+                  variant: "label",
+                  color: proceedDisabled ? "contentDisabled" : "contentInverse",
+                  fontsEnabled,
+                })}
+              >
+                Fortsæt
+              </Text>
+            </Pressable>
+          </View>
         </View>
+
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Vælg fra galleri"
+          onPress={() => onGalleryEscape(photoUris)}
+          style={style.gallery}
+        >
+          <Text style={text("headingSm")}>Vælg fra galleri</Text>
+        </Pressable>
       </View>
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  root: {
-    flex: 1,
-    backgroundColor: color.canvas,
-  },
-  cameraFallback: {
-    backgroundColor: color.fillSecondary,
-  },
-  overlay: {
-    ...StyleSheet.absoluteFill,
-    justifyContent: "space-between",
-    paddingHorizontal: space.insetMd,
-    zIndex: 2,
-  },
-  header: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: space.gapSm,
-  },
-  headerSpacer: {
-    width: 44,
-  },
-  count: {
-    flex: 1,
-    textAlign: "center",
-    fontSize: type.mono.fontSize,
-    lineHeight: type.mono.lineHeight,
-    fontFamily: type.mono.fontFamily,
-    color: color.contentInverse,
-    opacity: 0.9,
-  },
-  deniedBanner: {
-    marginTop: space.gapSm,
-  },
-  spacer: {
-    flex: 1,
-  },
-  shutterBlock: {
-    alignItems: "center",
-    gap: space.gapSm,
-    marginBottom: space.insetSm,
-  },
-  shutter: {
-    width: space.insetLg + space.insetMd + space.insetLg,
-    height: space.insetLg + space.insetMd + space.insetLg,
-    borderRadius: radius.pill,
-    backgroundColor: color.fillPrimary,
-    borderWidth: 4,
-    borderColor: color.contentInverse,
-  },
-  shutterDisabled: {
-    opacity: 0.4,
-  },
-  shutterPressed: {
-    opacity: 0.85,
-  },
-  capHelper: {
-    textAlign: "center",
-    fontSize: type.caption.fontSize,
-    lineHeight: type.caption.lineHeight,
-    color: color.contentInverse,
-    opacity: 0.9,
-  },
-  filmstrip: {
-    marginBottom: space.insetSm,
-    minHeight: FILMSTRIP_THUMB_HEIGHT,
-  },
-  filmstripContent: {
-    gap: space.gapSm,
-    alignItems: "center",
-  },
-  filmstripThumb: {
-    width: FILMSTRIP_THUMB_WIDTH,
-    height: FILMSTRIP_THUMB_HEIGHT,
-    borderRadius: radius.md,
-    backgroundColor: color.fillSecondary,
-  },
-  controls: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: space.gapSm,
-  },
-});

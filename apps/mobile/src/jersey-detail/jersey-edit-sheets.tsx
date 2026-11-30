@@ -1,13 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
 import type { CollectionJersey } from "@kit/api-contract";
-import {
-  JERSEY_CONDITION_LABELS_DA,
-  JERSEY_CONDITIONS,
-  JERSEY_SIZE_LABELS_DA,
-  JERSEY_SIZES,
-  KIT_TYPE_LABELS_DA,
-  KIT_TYPES,
-} from "@kit/domain";
+import { JERSEY_SIZE_LABELS_DA, JERSEY_SIZES, KIT_TYPE_LABELS_DA, KIT_TYPES } from "@kit/domain";
 import { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
@@ -43,7 +36,7 @@ type Option = { key: string; label: string; selected: boolean; edit: JerseyEdit 
 type FactSheetProps = {
   visible: boolean;
   /** Null while no fact sheet is open; the last fact stays rendered while the sheet closes. */
-  factKey: JerseyFactKey | null;
+  factKey: ChipFactKey | null;
   jersey: CollectionJersey;
   accessToken: string | null;
   onSelect: (edit: JerseyEdit) => void;
@@ -53,8 +46,11 @@ type FactSheetProps = {
 
 type PatchOption = { id: string; label: string };
 
+/** The facts picked from chips; Stand has its own sheet with the scale. */
+type ChipFactKey = Exclude<JerseyFactKey, "condition">;
+
 /**
- * Type, Størrelse, Stand and Badge: one Sheet `form` with Chip `single-select` for that fact
+ * Type, Størrelse and Badge: one Sheet `form` with Chip `single-select` for that fact
  * only. A tap saves and closes. Badge options are the current season's patches plus Ingen.
  */
 export function JerseyFactSheet({
@@ -68,7 +64,7 @@ export function JerseyFactSheet({
 }: FactSheetProps) {
   const theme = useTheme();
   const typography = useTypography();
-  const lastKey = useRef<JerseyFactKey>("type");
+  const lastKey = useRef<ChipFactKey>("type");
   if (factKey) {
     lastKey.current = factKey;
   }
@@ -159,7 +155,7 @@ export function JerseyFactSheet({
 }
 
 function optionsFor(
-  key: JerseyFactKey,
+  key: ChipFactKey,
   jersey: CollectionJersey,
   patches: readonly PatchOption[],
 ): Option[] {
@@ -177,13 +173,6 @@ function optionsFor(
         label: JERSEY_SIZE_LABELS_DA[value],
         selected: jersey.size === value,
         edit: { kind: "size", value },
-      }));
-    case "condition":
-      return JERSEY_CONDITIONS.map((value) => ({
-        key: value,
-        label: JERSEY_CONDITION_LABELS_DA[value],
-        selected: jersey.condition === value,
-        edit: { kind: "condition", value },
       }));
     case "badge": {
       const currentId = jersey.patches?.[0]?.id ?? null;

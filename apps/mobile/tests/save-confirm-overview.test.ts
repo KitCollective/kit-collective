@@ -39,7 +39,7 @@ function completeSession(overview: boolean): CaptureSessionState {
     state = setDraftSeason(state, draft.id, "season-1", "2023/24");
     state = selectDraftKitType(state, draft.id, "home");
     state = selectDraftSize(state, draft.id, "m");
-    state = selectDraftCondition(state, draft.id, "used");
+    state = selectDraftCondition(state, draft.id, 7);
   }
   return overview ? markOverviewSession(state) : state;
 }

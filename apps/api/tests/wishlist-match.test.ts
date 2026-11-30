@@ -197,7 +197,7 @@ async function saveJersey(
       seasonId: fixture.seasonId,
       type: "home",
       size: options.size ?? "m",
-      condition: "used",
+      condition: 7,
       catalogKitId: options.catalogKitId,
       photos: [{ role: "front", source: "gallery", contentBase64: JPEG_BASE64 }],
     },

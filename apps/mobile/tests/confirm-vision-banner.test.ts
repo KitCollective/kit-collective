@@ -59,23 +59,20 @@ describe("visionMatcherRemainingToOutOfQuota", () => {
 describe("Identity block chrome", () => {
   const source = readFileSync(identityBlockPath, "utf8");
 
-  it("composes type roles and fill tokens only, with no raw colour", () => {
-    expect(source).toContain("typography.display");
-    expect(source).toContain("typography.mono");
-    expect(source).toContain("typography.captionSm");
-    expect(source).toContain("theme.fillPrimary");
-    expect(source).toContain("theme.fillSecondary");
-    expect(source).toContain("theme.success");
-    expect(source).toContain("radius.pill");
+  it("composes the shared type roles, with no raw colour or size", () => {
+    expect(source).toContain('variant="title"');
+    expect(source).toContain('variant="season"');
+    expect(source).toContain("identityBlockStyle");
     expect(source).not.toMatch(/#[0-9A-Fa-f]{3,8}\b/);
     expect(source).not.toMatch(/rgba?\(/);
     expect(source).not.toContain("fontSize");
   });
 
-  it("opens the unchanged Data drill from the whole block and keeps 44pt hit targets", () => {
+  it("opens the Data drill from the whole block, at least a hit target tall", () => {
     expect(source).toContain("onOpenData");
     expect(source).toContain('accessibilityRole="button"');
-    expect(source).toContain("minHeight: 44");
+    const recipe = readFileSync(join(__dirname, "../src/capture/capture-style.ts"), "utf8");
+    expect(recipe).toContain("block: { minHeight: theme.size.hitTarget }");
   });
 
   it("never gates Save", () => {

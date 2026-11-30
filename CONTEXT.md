@@ -150,6 +150,10 @@ _Avoid_: shirt as catalog, jersey for the catalog row
 A collector’s owned instance of a Kit, with photos and personal fields. Points at a Club **or** a NationalTeam (siblings — exactly one), plus season. Not a Club row with `kind: national`.
 _Avoid_: Kit (for a copy), collection item; stuffing a national side into `clubId`
 
+**Condition** (Stand):
+How worn a UserJersey is, as the Collector judges it: a whole number 1–10, where 1 is worn out and 10 is as new. Required at Save, never pre-selected and never set by Vision. Shown as "8" with "Stand af 10", or "stand 8" in a line of text. Stored values from before 2026-11-30 became new 10, used 7, worn 4.
+_Avoid_: new / used / worn as stored values; star ratings; grade; half points
+
 **UserJerseyPhoto**:
 One photo on a UserJersey. Four universal roles (`front` | `back` | `left` | `right` — Forside /
 Bagside / Venstre / Højre) plus many `other` (Andet) with an optional free Beskrivelse. At most ten
@@ -158,7 +162,7 @@ _Avoid_: a third fixed `label` role; a closed Andet enum; more than ten photos o
 assigning roles
 
 **CatalogLabel**:
-Locale + kind name for stamdata. The English seed string is not the Danish UI name.
+Locale + kind name for master data. The English seed string is not the Danish UI name.
 _Avoid_: hardcoding English as the UI label
 
 **Vision suggestion**:
@@ -175,7 +179,7 @@ _Avoid_: live Gemini as the score; mixing grouping quality into identity scores;
 
 **Vision improve**:
 Staff-gated proposal rows in Postgres, shown in the Admin Data table: CatalogLabel alias, identity prompt, or seed backlog. Staff applies. Not an auto-write of Club, Kit, or season. Vertex fine-tune of Gemini is a later increment.
-_Avoid_: auto-committing stamdata from collector Saves; CLIP / pgvector / Eve on this path; OpenRouter as the learner; Hugging Face as this increment; a new Confirm chrome; a /to-design for this table if the stamdata Data table is reused
+_Avoid_: auto-committing master data from collector Saves; CLIP / pgvector / Eve on this path; OpenRouter as the learner; Hugging Face as this increment; a new Confirm chrome; a /to-design for this table if the master data Data table is reused
 
 **Save**:
 Must not wait on Vision, kit completeness, or manufacturer. Required side is Club **or** NationalTeam (xor) plus season, type, size, condition, ≥1 photo.
@@ -186,11 +190,11 @@ One of `development`, `staging`, `production` — git branch, GitHub Environment
 _Avoid_: environment as a synonym without saying which object
 
 **Device flow**:
-A Maestro flow that drives the iOS Simulator build and takes a named screenshot at every meaningful step, plus one recording. Each mobile slice has its own, `apps/mobile/.maestro/slices/<KEY>.yaml`, with one step per Acceptance criterion a screen can show. Nine **regression flows** (first session, Tilføj trøje and three of its identity-block states, Samling, Søg and bud, Indbakke, Ønske and paywall) sit under `regression/` and run on request. They run on the approver's Mac against a local API, one run at a time in a queue, and a red Device flow blocks a PR through the `Device flows` commit status.
+A Maestro flow that drives the iOS Simulator build and takes a named screenshot at every meaningful step, plus one recording. Each mobile slice has its own, `apps/mobile/.maestro/slices/<KEY>.yaml`, with one step per Acceptance criterion a screen can show. Nine **regression flows** (first session, Add jersey and three of its identity-block states, Collection, Search and bid, Inbox, Wishlist and paywall) sit under `regression/` and run on request. They run on the approver's Mac against a local API, one run at a time in a queue, and a red Device flow blocks a PR through the `Device flows` commit status.
 _Avoid_: e2e test as a synonym for an API integration test; worker browser screenshots as evidence for a mobile slice; a flow that needs a manual step
 
 **Test Collector**:
-The Collector seven of the nine regression flows, and a slice flow by default, sign in as (the first-session flow starts signed out and stops at the code screen with its e-mail), with a Comp Entitlement and fixed Vision. A second test Collector owns the åben-for-bud UserJersey and signs in for the Ønske and paywall flow. Both have fixed ids and are reset before every flow; the reset writes only rows they own, and removes other Collectors' rows only where those point at a test Collector (a favourite, a conversation, a report or a block).
+The Collector seven of the nine regression flows, and a slice flow by default, sign in as (the first-session flow starts signed out and stops at the code screen with its e-mail), with a Comp Entitlement and fixed Vision. A second test Collector owns the open-for-bids UserJersey and signs in for the Wishlist and paywall flow. Both have fixed ids and are reset before every flow; the reset writes only rows they own, and removes other Collectors' rows only where those point at a test Collector (a favourite, a conversation, a report or a block).
 _Avoid_: a real Collector's account in a flow; a lane-wide Vision switch; a fourth lane for tests
 
 **Evidence run**:
@@ -257,7 +261,7 @@ _Avoid_: issue session (a session means a person is present, see **Loop**); a ne
 The one standing bb thread between Nicklas and a Staff member, where they talk and where the Staff member's status and questions arrive; its memory comes from the Staff member's own memory, not from one long context. The Staff member's routine work is their activity log, not the chat.
 _Avoid_: a thread per task or per wake with a Staff member; mixing the activity log into the chat
 
-**Inbox**:
+**Optio Inbox**:
 Optio's page of everything waiting on Nicklas: issues in `Approval`, a run's `### Waiting` question, his Linear mentions, watchdog alarms and Staff questions, each answered where it shows. It reads from Linear and writes back to it; Linear stays the source of truth and works beside it.
 _Avoid_: notifications (bb's and Linear's own); a second approval state outside Linear; approving by anything but setting `Merging`
 
@@ -286,7 +290,7 @@ Documented seed-module interface for a Hierarchy grain (inputs, output fields, E
 _Avoid_: product `/v1` seed; scrapers on the Nest request path; treating Catalog peek as the reference
 
 **Join workflow**:
-The composed walk that fills a named competition season (Club sides or NationalTeam sides, then FK kits on those sides) and proves stamdata plus image bytes in the lane. Third Football Data Seed milestone. Operator entry: `seed-apify join` (structured scope or one-sentence `join sentence`). Not MCP.
+The composed walk that fills a named competition season (Club sides or NationalTeam sides, then FK kits on those sides) and proves master data plus image bytes in the lane. Third Football Data Seed milestone. Operator entry: `seed-apify join` (structured scope or one-sentence `join sentence`). Not MCP.
 _Avoid_: treating the walk as the first accept; fusing TM and FK into one MCP tool before the walk is proven; a club-only walk as the product ceiling
 
 **Compose catalog**:
@@ -294,7 +298,7 @@ The written accept for Join workflow research (KIT-145): what a **complete named
 _Avoid_: coding the Join walk without this catalog; treating the one-sentence Seed run as milestone 1 accept; mixing Club and NationalTeam into one compose checklist row
 
 **Complete named season**:
-For a proof scope (Superliga 2010/11 or Denmark men World Cup 2010), stamdata rows from every required Hierarchy grain **and** admin_only image bytes for every kept Kit (and kader portraits when present) in the lane Postgres + R2 bucket. Defined in the Compose catalog — not “league season page fetched” alone.
+For a proof scope (Superliga 2010/11 or Denmark men World Cup 2010), master data rows from every required Hierarchy grain **and** admin_only image bytes for every kept Kit (and kader portraits when present) in the lane Postgres + R2 bucket. Defined in the Compose catalog — not “league season page fetched” alone.
 _Avoid_: calling `club_proof` without squads “complete”; counting training-kit FK rows toward proof; public archive URLs on peek
 
 **Seed MCP**:
@@ -322,47 +326,47 @@ The last Football Data Seed milestone: `seed_grain` and `seed_join` on Seed MCP 
 _Avoid_: MCP as milestone 1; routing ingest through Coolify MCP; treating predecessor `seed_apify` + `seed_fk` as the accept
 
 **Vendor research**:
-The first Football Data Seed issue, and the opening slice of later milestones. Maps what Transfermarkt and Football Kit Archive can yield, what we keep as stamdata, and what UI or backend flows can use. Blocks every other issue on this project until the field catalog is accepted.
+The first Football Data Seed issue, and the opening slice of later milestones. Maps what Transfermarkt and Football Kit Archive can yield, what we keep as master data, and what UI or backend flows can use. Blocks every other issue on this project until the field catalog is accepted.
 _Avoid_: implementing grains before the field catalog; researching by scraping every league; treating ADR-0002 as name-and-number only
 
 **Rich grain**:
-When a Hierarchy grain is fetched, take every usable fact for that entity so a later UI or backend flow does not need a second vendor hop. Club facts, **Honours** (Club, NationalTeam, Player), kader body facts (position, DOB, nationality, height, foot), player identity depth (including place of birth, home-country name, Player photo, jersey number history), kit sponsor and Kit colours are **stamdata now** once Vendor research named them. Still drop market value, agent PII, and vendor branding logos. Human-only ingest is the reason depth is not deferred. Postgres for kader / player body: `player.date_of_birth`, `height_cm`, `preferred_foot`, `primary_country_id`, `place_of_birth`; `player_club_season.position` — see schema-gap.
+When a Hierarchy grain is fetched, take every usable fact for that entity so a later UI or backend flow does not need a second vendor hop. Club facts, **Honours** (Club, NationalTeam, Player), kader body facts (position, DOB, nationality, height, foot), player identity depth (including place of birth, home-country name, Player photo, jersey number history), kit sponsor and Kit colours are **master data now** once Vendor research named them. Still drop market value, agent PII, and vendor branding logos. Human-only ingest is the reason depth is not deferred. Postgres for kader / player body: `player.date_of_birth`, `height_cm`, `preferred_foot`, `primary_country_id`, `place_of_birth`; `player_club_season.position` — see schema-gap.
 _Avoid_: a thin id+name+number fetch as the ceiling; a second Seed run just to backfill facts that were on the page the first time; storing market value or agent PII because they were on the page; labelling Club facts, Honours, Kit colours, or Player photo as “later” after the catalog keeps them
 
 **Club facts**:
-Transfermarkt club profile / `datenfakten` depth kept as stamdata now on the Club grain: official name, founded date, stadium, capacity, club colour swatches, website. Not kit colours. Not contact address or phone. Human-only Rich grain — take them while on the page. Postgres: `club.founded_on`, `stadium_name`, `stadium_capacity`, `primary_color_hex`, `secondary_color_hex`, `website_url` — see schema-gap.
-_Avoid_: treating club colour swatches as Kit colours; storing Tel/Fax/address as stamdata; deferring Club facts to a second Transfermarkt hop
+Transfermarkt club profile / `datenfakten` depth kept as master data now on the Club grain: official name, founded date, stadium, capacity, club colour swatches, website. Not kit colours. Not contact address or phone. Human-only Rich grain — take them while on the page. Postgres: `club.founded_on`, `stadium_name`, `stadium_capacity`, `primary_color_hex`, `secondary_color_hex`, `website_url` — see schema-gap.
+_Avoid_: treating club colour swatches as Kit colours; storing Tel/Fax/address as master data; deferring Club facts to a second Transfermarkt hop
 
 **Player registration**:
-Parent club vs loan (club kader) or call-up club (NationalTeam kader). Call-up club on NT `plus/1` is stamdata now; loan markers stay open until season-true HTML is confirmed. Not agent PII.
+Parent club vs loan (club kader) or call-up club (NationalTeam kader). Call-up club on NT `plus/1` is master data now; loan markers stay open until season-true HTML is confirmed. Not agent PII.
 _Avoid_: trusting Joined / Signed-from columns that show present-day dates on historical kader pages; inventing loan flags when the HTML has none
 
 **Honours**:
-Titles and trophies from Transfermarkt `/erfolge/…` for **Club** and **NationalTeam** (`/erfolge/verein/{id}`) and **Player** (`/erfolge/spieler/{id}`). Stamdata now on those grains (Rich grain) — season + title text as listed, plus the trophy or competition mark when the titles table rendered an image (bytes in the lane object store, `catalog_mark` on the honour row). Same noun across side and player. Postgres: **`honour`** table — see `.scratch/football-data-seed/schema-gap.md`.
+Titles and trophies from Transfermarkt `/erfolge/…` for **Club** and **NationalTeam** (`/erfolge/verein/{id}`) and **Player** (`/erfolge/spieler/{id}`). Master data now on those grains (Rich grain) — season + title text as listed, plus the trophy or competition mark when the titles table rendered an image (bytes in the lane object store, `catalog_mark` on the honour row). Same noun across side and player. Postgres: **`honour`** table — see `.scratch/football-data-seed/schema-gap.md`.
 _Avoid_: scraping market-value charts as honours; inventing titles not on the page; treating “Teilnehmer” participation rows as wins without keeping the vendor wording; blocking a Club season squad map only because the club Honours page failed when identity facts already landed; persisting the Transfermarkt image URL on the honour row
 
 **Catalog mark**:
-Club crest, league badge, honour trophy, and national-team mark bytes from the Transfermarkt image CDN. Stamdata now: stored like Player photo (`rights: unresolved`). Club, national-team and league marks are `visibility: public`: signed-in Collectors see them in the app (ADR-0068, ADR-0069). Honour trophies are `admin_only`. Postgres: **`catalog_mark`**. Object keys are ours (`club/{tmId}/crest`, `league/{code}/badge`, `honour/erfolge/{id}`) — never `tmLogoUrl`. Admin Master Data and club Honours may render them; Astro and OG do not until rights are cleared.
+Club crest, league badge, honour trophy, and national-team mark bytes from the Transfermarkt image CDN. Master data now: stored like Player photo (`rights: unresolved`). Club, national-team and league marks are `visibility: public`: signed-in Collectors see them in the app (ADR-0068, ADR-0069). Honour trophies are `admin_only`. Postgres: **`catalog_mark`**. Object keys are ours (`club/{tmId}/crest`, `league/{code}/badge`, `honour/erfolge/{id}`) — never `tmLogoUrl`. Admin Master Data and club Honours may render them; Astro and OG do not until rights are cleared.
 _Avoid_: treating the crest as ADR-0002 “TM branding” drop of a hot-linked URL; inventing SVG crests; using `KitPhoto` as a club mark; serving an `admin_only` mark to a Collector
 
 **NationalTeam season**:
-Catalog row that a **NationalTeam** fielded a squad in a **Season** — sibling of `TeamSeason` (club path). Stamdata now for Denmark WC 2010 proof. Postgres: **`national_team_season`** + **`player_national_team_season`** — not a Club row.
+Catalog row that a **NationalTeam** fielded a squad in a **Season** — sibling of `TeamSeason` (club path). Master data now for Denmark WC 2010 proof. Postgres: **`national_team_season`** + **`player_national_team_season`** — not a Club row.
 _Avoid_: stuffing NT squad into `player_club_season`; skipping NT season because `team_season` exists for clubs only
 
 **Player photo**:
-Archive portrait of a Player from Transfermarkt (kader or profile). Stamdata now on the Player grain: bytes in the lane object store, `rights: unresolved`, operator-only visibility until cleared — same rights pattern as KitPhoto. Postgres: **`player_photo`** table — see schema-gap.
+Archive portrait of a Player from Transfermarkt (kader or profile). Master data now on the Player grain: bytes in the lane object store, `rights: unresolved`, operator-only visibility until cleared — same rights pattern as KitPhoto. Postgres: **`player_photo`** table — see schema-gap.
 _Avoid_: treating the face image as ADR-0002 “TM branding” drop; serving unresolved player bytes on collector surfaces; fetching player images through Football Kit Archive or Decodo-on-FKA
 
 **Jersey number history**:
-Transfermarkt `/rueckennummern/spieler/{id}` — season + club or NationalTeam + jersey `#` over a career. Stamdata now on the Player grain (Rich grain). Cross-checks kader `#` and supports collector contests (“who wore 10 that season”). Postgres: **`player_jersey_number`** table — see schema-gap.
+Transfermarkt `/rueckennummern/spieler/{id}` — season + club or NationalTeam + jersey `#` over a career. Master data now on the Player grain (Rich grain). Cross-checks kader `#` and supports collector contests (“who wore 10 that season”). Postgres: **`player_jersey_number`** table — see schema-gap.
 _Avoid_: treating current profile shirt number as history; inventing rows Transfermarkt did not list; blocking Club season map only because history fetch failed when kader `#` is already present
 
 **Kit colours**:
-Primary and secondary colour name + hex from Football Kit Archive / FKApi. Stamdata now on the Kit grain (extend normalize + schema with the grain). Not Transfermarkt club colour swatches. Postgres: `kit.primary_color_hex`, `kit.secondary_color_hex` — see schema-gap. Focused catalog: `.scratch/football-data-seed/fk-field-catalog.md`.
+Primary and secondary colour name + hex from Football Kit Archive / FKApi. Master data now on the Kit grain (extend normalize + schema with the grain). Not Transfermarkt club colour swatches. Postgres: `kit.primary_color_hex`, `kit.secondary_color_hex` — see schema-gap. Focused catalog: `.scratch/football-data-seed/fk-field-catalog.md`.
 _Avoid_: deferring colours because the fixture type is still thin; treating manufacturer brand logos as colours; fetching FKA through Decodo to “unlock” colours
 
 **Kit sponsor**:
-Shirt sponsor name from Football Kit Archive when the source exposes it. Stamdata now on the Kit grain. Postgres: **`kit.sponsor_name` already exists** — no new column. Club match kits often have it (FCK 2010-11 Carlsberg). NationalTeam World Cup match kits often do not (Denmark 2010). FKApi REST does not return sponsor today (**transport gap**) — do not drop the fact; populate when FKApi adds the field or a non-Decodo FKA parse lands. Training-shirt sponsors (Denmark 2010 Arla) drop with those types.
+Shirt sponsor name from Football Kit Archive when the source exposes it. Master data now on the Kit grain. Postgres: **`kit.sponsor_name` already exists** — no new column. Club match kits often have it (FCK 2010-11 Carlsberg). NationalTeam World Cup match kits often do not (Denmark 2010). FKApi REST does not return sponsor today (**transport gap**) — do not drop the fact; populate when FKApi adds the field or a non-Decodo FKA parse lands. Training-shirt sponsors (Denmark 2010 Arla) drop with those types.
 _Avoid_: inventing a new sponsor column; dropping sponsor because FKApi lacks it; treating a training-kit sponsor as the match-kit sponsor; routing FKA through Decodo to scrape sponsor
 
 **Kit type (FK)**:
@@ -454,7 +458,7 @@ The one User sign-in for Expo and Admin SPA. Nest embeds Better Auth against our
 _Avoid_: a parallel staff or Better Auth account table; calling Staff access the login; Better Auth Cloud as the identity store
 
 **Auth session**:
-A server-side Better Auth session on that User. Clients send it as Bearer. The collector can revoke all of their own sessions from Profil. Staff can revoke a collector’s sessions on the Admin drill and their own on the Admin account.
+A server-side Better Auth session on that User. Clients send it as Bearer. The collector can revoke all of their own sessions from Profile. Staff can revoke a collector’s sessions on the Admin drill and their own on the Admin account.
 _Avoid_: a 7-day JWT that cannot be revoked; cookie-only Admin beside a different Expo token; JWT as session truth; staff-only revoke; collector-only “log out here”
 
 **Social login**:
@@ -474,8 +478,8 @@ Signed-out email link that sets a new password on the same User. Superseded for 
 _Avoid_: reset as a second account; SMS reset in this increment
 
 **Auth event**:
-A persisted Identity fact: sign-in, sign-out, failure, password reset, provider link, lockout. Shown on Auth ops, the Admin collector drill, the staff’s own Admin account, and the collector’s own Expo Profil under settings — not an own-Profil drill and not on Peer Profil.
-_Avoid_: Peer Profil; a second Profil tab for history; treating Sentinel as the only log; stuffing events into `User.role`
+A persisted Identity fact: sign-in, sign-out, failure, password reset, provider link, lockout. Shown on Auth ops, the Admin collector drill, the staff’s own Admin account, and the collector’s own Expo Profile under settings — not an own-Profile drill and not on Peer profile.
+_Avoid_: Peer profile; a second Profile tab for history; treating Sentinel as the only log; stuffing events into `User.role`
 
 **Auth throttle**:
 The persisted Identity door on public writes (login, register, reset, social): independent per-email and per-IP buckets plus a coarse global cap in our Postgres. Over the limit is 429 and an Auth event lockout. Not the `pg.Pool` queue, not Better Auth’s HTTP `rateLimit`, and not Sentinel.
@@ -497,102 +501,102 @@ _Avoid_: a dedicated admin user table; a Better Auth user beside `User`; locking
 An e-mail left on the public landing page (Astro) before the app is out, with where on the page it came from. Stored lower case in **`waitlist_signup`**, one row per e-mail. Not a Collector, not linked to a User, and not consent to news mail: it is used only to tell the person the app is out. `POST /v1/waitlist` is public and capped per IP; a known e-mail gets the same answer as a new one.
 _Avoid_: creating a User or Identity from a signup; reusing the list for marketing mail; telling the caller whether an e-mail was already on the list
 
-**Profil**:
-Own collector place in Expo tab slot 5 — identity card, favorites drill, and settings under one person tab. Own Auth events and “log out everywhere” live under settings. Not Peer Profil.
-_Avoid_: copying Vinted marketplace account chrome; KC monogram as the collector Avatar; treating Detaljer stub as the product peer profile; Auth events on the identity card
+**Profile** (UI: **Profil**):
+Own collector place in Expo tab slot 5 — identity card, favorites drill, and settings under one person tab. Own Auth events and “log out everywhere” live under settings. Not Peer profile.
+_Avoid_: copying Vinted marketplace account chrome; KC monogram as the collector Avatar; treating details stub as the product peer profile; Auth events on the identity card
 
-**Peer Profil**:
-Another collector's public place: Avatar, Handle, About me, location per Vis by, and a 4:5 grid of that collector's non-private UserJerseys. No settings, no Favoritter-of-theirs. Entries include Søg Handle hit, foreign UserJersey detail owner, and the More sheet in a Conversation. One action: write to the collector. Overflow can Rapportér / Blokér (same Moderation as Indbakke). A blocked peer is not shown — no grid, no profile, both directions.
-_Avoid_: mirroring own Profil settings; showing private copies; a second Detaljer stub as the only peer surface; browse that ignores block
+**Peer profile**:
+Another collector's public place: Avatar, Handle, About me, location per Vis by, and a 4:5 grid of that collector's non-private UserJerseys. No settings, no Favorites-of-theirs. Entries include Search Handle hit, foreign UserJersey detail owner, and the More sheet in a Conversation. One action: write to the collector. Overflow can report / block (**Rapportér** / **Blokér**; same Moderation as Inbox). A blocked peer is not shown — no grid, no profile, both directions.
+_Avoid_: mirroring own Profile settings; showing private copies; a second details stub as the only peer surface; browse that ignores block
 
 **Private profile facts**:
-Birthday and gender on the collector's own account. Optional, never shown to other collectors, used only for aggregate statistics, clearable, and deleted with the account. Not part of Peer Profil.
+Birthday and gender on the collector's own account. Optional, never shown to other collectors, used only for aggregate statistics, clearable, and deleted with the account. Not part of Peer profile.
 _Avoid_: showing them publicly; requiring them; using them to target a collector
 
 **Handle**:
-The collector's unique public name on Profil and in Indbakke thread rows. Assigned at register from the email local-part with a numeric suffix on collision — same rule for E-mail code and Social login. Never the email. Never the provider display name. Availability is `yours`, `available`, or `taken`.
+The collector's unique public name on Profile and in Inbox thread rows. Assigned at register from the email local-part with a numeric suffix on collision — same rule for E-mail code and Social login. Never the email. Never the provider display name. Availability is `yours`, `available`, or `taken`.
 _Avoid_: raw email as the thread-row name; a second login identifier; Google name as Handle; asking for a Handle before first session; success-green availability chrome
 
 **Private UserJersey**:
-Owner-set hide on one UserJersey. Default after Save is visible (not private). Setting private clears åben for bud — the two never stay on together. When private, other collectors must not see it on Søg, on a Peer Profil grid, via foreign detail GET, or as a Match target. The owner still sees it on own Samling.
-_Avoid_: using biddingEnabled as privacy; soft-hide without a column; treating Take-down as privacy; private-by-default Save; private + åben for bud at once
+Owner-set hide on one UserJersey. Default after Save is visible (not private). Setting private clears open for bids — the two never stay on together. When private, other collectors must not see it on Search, on a Peer profile grid, via foreign detail GET, or as a Match target. The owner still sees it on own Collection.
+_Avoid_: using biddingEnabled as privacy; soft-hide without a column; treating Take-down as privacy; private-by-default Save; private + open for bids at once
 
-**Søg**:
-Compass tab (slot 2). Home is a magazine of shelves (clubs, åbne for bud, collectors, and more jerseys) over non-private foreign UserJerseys — not a single flat grid as the only chrome, and not Trøjer|Katalog|Samlere home tabs. Typeahead replaces or covers that magazine with hits for stamdata and Handles; choosing a hit opens a drill. Own-collection find stays on Samling and genveje. Browse, catalog drills, Peer Profil, and Send bud stay free of Entitlement in this feature. Blocked peers' copies and profiles are omitted. Product name is Søg — not Discovery.
-_Avoid_: Discovery as the place name; find-in-own-collection as Søg's primary job; limiting Søg to åben-for-bud rows only; Trøjer|Katalog|Samlere as three equal home tabs; paywalling Søg browse in this feature; showing a blocked peer in results; treating prototype A (grid-only) or B (mode tabs) as the locked home
+**Search** (UI: **Søg**):
+Compass tab (slot 2). Home is a magazine of shelves (clubs, open for bids, collectors, and more jerseys) over non-private foreign UserJerseys — not a single flat grid as the only chrome, and not Trøjer|Katalog|Samlere home tabs. Typeahead replaces or covers that magazine with hits for master data and Handles; choosing a hit opens a drill. Own-collection find stays on Collection and collection shortcuts. Browse, catalog drills, Peer profile, and Send bid stay free of Entitlement in this feature. Blocked peers' copies and profiles are omitted. Product name is Search — not Discovery.
+_Avoid_: Discovery as the place name; find-in-own-collection as Search's primary job; limiting Search to open-for-bids rows only; Trøjer|Katalog|Samlere as three equal home tabs; paywalling Search browse in this feature; showing a blocked peer in results; treating prototype A (grid-only) or B (mode tabs) as the locked home
 
-**Søg catalog drill**:
-A stamdata landing under Søg for Club, NationalTeam, Kit, or Player: identity chrome plus a grid of non-private UserJersey copies that match that grain. Kit means catalog shirt design (side · season · type), not one UserJersey. Kit drill lists only copies with `catalogKitId`. NationalTeam is a sibling of Club (identity + jersey grid) — not stuffed into the Club drill. League and Season are not own landings — typeahead may filter the jersey home. Not Admin. Not Astro. Not own Samling.
+**Search catalog drill**:
+A master data landing under Search for Club, NationalTeam, Kit, or Player: identity chrome plus a grid of non-private UserJersey copies that match that grain. Kit means catalog shirt design (side · season · type), not one UserJersey. Kit drill lists only copies with `catalogKitId`. NationalTeam is a sibling of Club (identity + jersey grid) — not stuffed into the Club drill. League and Season are not own landings — typeahead may filter the jersey home. Not Admin. Not Astro. Not own Collection.
 _Avoid_: League/Season landings in this feature; treating Club search as the only name for a national side; treating the drill as a KitPhoto gallery; serving archive bytes on the drill; conflating Kit drill with UserJersey detail; inventing an "unknown Kit" bucket for null catalogKitId
 
 **UserJersey detail**:
-Full-screen view of one UserJersey: one scrolling column with a 4:5 photo (swipe between photos), then title, player and facts. Own and foreign share that column (decided 2026-10-10; it replaces the immersive photo stage with a bottom sheet). **Own**: Privat and åben for bud switches, every fact edited on its own (patch), delete. **Foreign**: Favorit, owner → Peer Profil under the facts, Send bud CTA when åben for bud (separate stack screen), the collector's own pending Bud in place of that CTA once sent, and a way to write to the owner without a Bud. Overflow Rapportér / Blokér. Not the Send bud form itself. Not a Søg catalog drill.
-_Avoid_: Send bud as the only foreign view; price overlay on the photo; editing someone else's copy; a separate Rediger screen; requiring an Indbakke thread before report/block; the immersive stage with a bottom sheet
+Full-screen view of one UserJersey: one scrolling column with a 4:5 photo (swipe between photos), then title, player and facts. Own and foreign share that column (decided 2026-10-10; it replaces the immersive photo stage with a bottom sheet). **Own**: Privat and open for bids switches, every fact edited on its own (patch), delete. **Foreign**: Favorite, owner → Peer profile under the facts, Send bid CTA when open for bids (separate stack screen), the collector's own pending Bid in place of that CTA once sent, and a way to write to the owner without a Bid. Overflow report / block (**Rapportér** / **Blokér**). Not the Send bid form itself. Not a Search catalog drill.
+_Avoid_: Send bid as the only foreign view; price overlay on the photo; editing someone else's copy; a separate edit screen; requiring an Inbox thread before report/block; the immersive stage with a bottom sheet
 
-**Favorit**:
-A saved foreign UserJersey — another collector's shirt on the Profil favorites grid. Not own Samling tiles. Not a Wishlist row.
-_Avoid_: marketplace listing chrome; owner handle on the favorite tile; treating Favorit as Ønske
+**Favorite** (UI: **Favorit**):
+A saved foreign UserJersey — another collector's shirt on the Profile favorites grid. Not own Collection tiles. Not a Wishlist row.
+_Avoid_: marketplace listing chrome; owner handle on the favorite tile; treating a Favorite as a wish
 
 **Wishlist**:
-A collector's structured want: catalog facets combined with AND. V1 facets are club **or** NationalTeam (xor), season, type (at least one set) and optional size. Not a saved UserJersey and not a Kit row. This increment's Entitlement gate is Wishlist CRUD plus match-job and match-push — not Søg or Send bud.
-_Avoid_: Favorit as the want list; free-text wish; a Kit as the only shape; paywalling Indbakke in this increment; player or country facets in v1
+A collector's structured want: catalog facets combined with AND. V1 facets are club **or** NationalTeam (xor), season, type (at least one set) and optional size. Not a saved UserJersey and not a Kit row. This increment's Entitlement gate is Wishlist CRUD plus match-job and match-push — not Search or Send bid.
+_Avoid_: Favorite as the want list; free-text wish; a Kit as the only shape; paywalling Inbox in this increment; player or country facets in v1
 
-**Ønske**:
-The Wishlist place in Expo: its own tab (Ønsker, slot 4). Without a live Entitlement the tab shows what the feature does and one way to start; with one it lists Wishlist rows with their Matches. A wish can also be started from a Søg Kit drill (**Ønsk denne**). Not Indbakke. Favorit stays under Profil.
-_Avoid_: a sixth tab; entry from the Samling header (the earlier placement); treating the tab as Favoritter; a paywall that opens just because the tab was opened
+**Wishlist tab** (UI: **Ønsker**):
+The Wishlist place in Expo: its own tab (slot 4). Without a live Entitlement the tab shows what the feature does and one way to start; with one it lists Wishlist rows with their Matches. A wish can also be started from a Search Kit drill (**Ønsk denne**). Not Inbox. Favorite stays under Profile.
+_Avoid_: a sixth tab; entry from the Collection header (the earlier placement); treating the tab as Favorites; a paywall that opens just because the tab was opened
 
 **Match**:
-A hit when another collector's bidding-enabled, non-private UserJersey satisfies a Wishlist row's AND facets. OS push deep-links to that UserJersey. In-app the Wishlist row shows the hit, and unseen hits count on the Ønsker tab badge. Aktivitet stays Bud. Own copies never match. Private copies never match.
-_Avoid_: matching a closed copy; matching a private copy; matching a seed Kit with no UserJersey; matching the owner's own Save; a Match card on Aktivitet
+A hit when another collector's bidding-enabled, non-private UserJersey satisfies a Wishlist row's AND facets. OS push deep-links to that UserJersey. In-app the Wishlist row shows the hit, and unseen hits count on the Wishlist tab badge. The activity list stays Bid only. Own copies never match. Private copies never match.
+_Avoid_: matching a closed copy; matching a private copy; matching a seed Kit with no UserJersey; matching the owner's own Save; a Match card on the activity list
 
 **Offer**:
 Admin-owned Billing catalog: which month and year IAP product ids are live, whether Nest-trial is on, and trial days. This increment includes a minimal Staff page for those fields. Display price comes from the store SDK. Admin does not set the kroner Apple or Google charge.
 _Avoid_: a DKK price column as IAP truth; hardcoded SKUs in Nest; calling Offer a User.role
 
 **Nest-trial**:
-An Entitlement Nest writes with source `trial` for N days when Offer says trial is on and the collector has not used trial. It starts only when the collector taps **Start gratis prøve** on the paywall (decided 2026-10-10; before that, on first opening Ønske or tapping Tilføj). It takes no payment and renews nothing: when it ends the collector is in Lapse until they buy. The collector is reminded the day before it ends. Not an App Store or Play introductory offer. Restore remains IAP.
-_Avoid_: starting the trial by opening Ønske; treating trial days as App Store Connect metadata; a second User.role for trial; requiring a UserJersey before trial; asking for a plan before the trial
+An Entitlement Nest writes with source `trial` for N days when Offer says trial is on and the collector has not used trial. It starts only when the collector taps **Start gratis prøve** on the paywall (decided 2026-10-10; before that, on first opening the Wishlist tab or tapping add). It takes no payment and renews nothing: when it ends the collector is in Lapse until they buy. The collector is reminded the day before it ends. Not an App Store or Play introductory offer. Restore remains IAP.
+_Avoid_: starting the trial by opening the Wishlist tab; treating trial days as App Store Connect metadata; a second User.role for trial; requiring a UserJersey before trial; asking for a plan before the trial
 
 **Lapse**:
-When Entitlement expires, Wishlist rows remain. Match-job and match-push stop. The collector can view and delete rows. Create and edit require a live Entitlement. Collection, Søg, and Send bud stay as they are.
-_Avoid_: deleting Wishlist rows on expiry; locking view/delete behind the paywall; paywalling Samling
+When Entitlement expires, Wishlist rows remain. Match-job and match-push stop. The collector can view and delete rows. Create and edit require a live Entitlement. Collection, Search, and Send bid stay as they are.
+_Avoid_: deleting Wishlist rows on expiry; locking view/delete behind the paywall; paywalling Collection
 
 **Comp**:
 An Entitlement Staff writes from Admin with source `comp` and an expires date. Support and demo accounts. Not Staff access and not an IAP receipt.
 _Avoid_: granting paid Expo features via `User.role`; requiring sandbox IAP for every operator demo
 
 **Match-push prompt**:
-The OS push permission is asked when the collector saves their first Wishlist row. Not at register, not at first Ønske open, not after the first Match. Profil Notify prefs remain the in-app switches.
+The OS push permission is asked when the collector saves their first Wishlist row. Not at register, not at first Wishlist tab open, not after the first Match. Profile Notify prefs remain the in-app switches.
 _Avoid_: a launch push wall; asking only after a Match was already missed
 
-**Indbakke**:
-The collector messages place in tab slot 4 (envelope). One list: incoming Bud that wait for an answer first, then one row per Conversation (decided 2026-10-10; it replaces the Beskeder and Aktivitet views). Not Ønske, not a general notification tray.
-_Avoid_: heart / wishlist chrome in slot 4; a Match card in Indbakke; Beskeder | Aktivitet tabs; using the Samling header for inbox unread
+**Inbox** (UI: **Indbakke**):
+The collector messages place in tab slot 4 (envelope). One list: incoming Bid that wait for an answer first, then one row per Conversation (decided 2026-10-10; it replaces the separate messages and activity views). Not the Wishlist tab, not a general notification tray.
+_Avoid_: heart / wishlist chrome in slot 4; a Match card in Inbox; messages | activity tabs; using the Collection header for inbox unread
 
 **Entitlement**:
 Nest-owned Billing fact on a User: paid collector plan yes/no, expires, source (`iap_apple` / `iap_google` / `trial` / `comp`, later `stripe`). Orthogonal to Staff access. Absence is the free Collector. Not a `User.role` and not a plan column on User.
 _Avoid_: stuffing the plan into `User.role`; treating `role=admin` as paid; Tier one/two/three before a second SKU; Expo or Auth session as billing truth; calling the store chrome "Premium" a schema name; Admin DKK as the charge amount
 
 **Conversation**:
-The one thread between two collectors (decided 2026-10-10; before that, one thread per UserJersey). It holds every message and every Bud between them; each Bud names its own UserJersey. Created when the first Bud or the first message is sent. A message needs no Bud: a collector can write from a foreign UserJersey detail or from Peer Profil. Deleting a UserJersey does not delete the Conversation.
+The one thread between two collectors (decided 2026-10-10; before that, one thread per UserJersey). It holds every message and every Bid between them; each Bid names its own UserJersey. Created when the first Bid or the first message is sent. A message needs no Bid: a collector can write from a foreign UserJersey detail or from Peer profile. Deleting a UserJersey does not delete the Conversation.
 _Avoid_: one thread per UserJersey; two parallel inbox tables; fake threads to avoid empty state
 
-**Bud**:
+**Bid** (UI: **bud**):
 A collector-to-collector bid message in a Conversation about one UserJersey — an integer DKK amount, not payment or checkout. Accept/decline records outcome in the thread; no money moves in this product gap.
-_Avoid_: price overlay on Samling tiles; treating bud as a marketplace purchase
+_Avoid_: price overlay on Collection tiles; treating a bid as a marketplace purchase
 
-**Accepting a Bud** (decided 2026-10-10) closes the UserJersey for new Bud (åben for bud turns off) and declines every other pending Bud on it. The owner may turn åben for bud on again.
+**Accepting a Bid** (decided 2026-10-10) closes the UserJersey for new Bid (open for bids turns off) and declines every other pending Bid on it. The owner may turn open for bids on again.
 
-**Handel**:
-The guided steps two collectors follow after an accepted Bud: address and payment method, paid, payment confirmed, shipped, received. Money and parcels move outside KitCollective; the product stores the steps and, for that deal only, the buyer's address. Designed 2026-10-10, not built: it waits for its own spec and for rules on consent, retention and deletion of the personal data.
-_Avoid_: calling it checkout or payment; holding money; showing the address before the seller has confirmed the payment; building it inside the Indbakke effort
+**Deal** (UI: **Handel**):
+The guided steps two collectors follow after an accepted Bid: address and payment method, paid, payment confirmed, shipped, received. Money and parcels move outside KitCollective; the product stores the steps and, for that deal only, the buyer's address. Designed 2026-10-10, not built: it waits for its own spec and for rules on consent, retention and deletion of the personal data.
+_Avoid_: calling it checkout or payment; holding money; showing the address before the seller has confirmed the payment; building it inside the Inbox effort
 
 **Staff access**:
 Authorization on that same User that opens Admin SPA. Stored as `User.role` `admin`. Not a second login and not a second column. Later scoped staff roles may replace this binary grant. An admin may promote or demote another User; not themselves, and not the last admin.
 _Avoid_: a second IdP; a parallel `staff_access` column; calling the grant authentication; locking admins out of Expo; self-demote; demoting the last admin
 
 **Take-down**:
-Removing one UserJersey and its UserJerseyPhoto bytes. Its patches, Vision logs and jersey drafts go with it, and so does every Favorit another collector holds on it (it disappears from their Profil); its pending Bud are declined. The User remains. Not a Kit delete. Not a hide flag.
+Removing one UserJersey and its UserJerseyPhoto bytes. Its patches, Vision logs and jersey drafts go with it, and so does every Favorite another collector holds on it (it disappears from their Profile); its pending Bid are declined. The User remains. Not a Kit delete. Not a hide flag.
 _Avoid_: unpublish; soft-hide without a column; deleting the collector by default
 
 **Signal**:

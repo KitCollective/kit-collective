@@ -1,5 +1,6 @@
-import { JERSEY_CONDITIONS, JERSEY_SIZES, KIT_TYPES } from "@kit/domain";
+import { JERSEY_SIZES, KIT_TYPES } from "@kit/domain";
 import { z } from "zod";
+import { jerseyConditionSchema } from "./condition.js";
 import { collectionJerseyPatchSchema, collectionJerseyPhotoSchema } from "./save.js";
 
 export const collectionBiddingPatchSchema = z
@@ -198,7 +199,7 @@ export const collectionPeerJerseySchema = z
     ownerInitial: z.string().min(1),
     biddingEnabled: z.boolean(),
     size: z.enum(JERSEY_SIZES),
-    condition: z.enum(JERSEY_CONDITIONS),
+    condition: jerseyConditionSchema,
     playerLabel: z.string().min(1).nullable(),
     playerNumber: z.string().nullable(),
     patches: z.array(collectionJerseyPatchSchema),

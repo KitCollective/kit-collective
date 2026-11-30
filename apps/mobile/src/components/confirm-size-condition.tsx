@@ -1,82 +1,67 @@
-import {
-  JERSEY_CONDITION_LABELS_DA,
-  JERSEY_CONDITIONS,
-  JERSEY_SIZE_LABELS_DA,
-  JERSEY_SIZES,
-} from "@kit/domain";
-import { StyleSheet, Text, View } from "react-native";
+import { JERSEY_SIZE_LABELS_DA, JERSEY_SIZES, type JerseySize } from "@kit/domain";
 import { selectDraftCondition, selectDraftSize } from "@/capture/captureSession";
 import type { CaptureJerseyDraft, CaptureSessionMutator } from "@/capture/captureSessionTypes";
-import { Chip } from "@/components/chip";
-import { useTypography } from "@/theme/brand-fonts";
-import { space } from "@/theme/tokens";
-import { useTheme } from "@/theme/use-theme";
+import { CONDITION_HINT, CONDITION_TITLE } from "@/jersey-detail/condition-copy";
+import { JerseyConditionScale } from "@/jersey-detail/jersey-condition-scale";
+import { Inline, Inset, SegmentedControl, Stack, Text } from "@/ui";
 
 type ConfirmSizeConditionProps = {
   draft: CaptureJerseyDraft;
   mutate: CaptureSessionMutator;
+  /** Say what the ends of the scale mean beside the heading. */
+  showHint?: boolean;
 };
 
 /**
- * Størrelse and Stand as Chip single-select groups on the hub, each under a `type.label`
- * heading (design lock: Confirm and Save, Revision 2026-10-09, item 1). Size may arrive
+ * Størrelse as one segmented row and Stand as the 1–10 ConditionScale. Size may arrive
  * pre-selected (last saved size); condition never does.
  */
-export function ConfirmSizeCondition({ draft, mutate }: ConfirmSizeConditionProps) {
-  const theme = useTheme();
-  const typography = useTypography();
-
+export function ConfirmSizeCondition({
+  draft,
+  mutate,
+  showHint = false,
+}: ConfirmSizeConditionProps) {
   return (
-    <View style={styles.groups}>
-      <View style={styles.section}>
-        <Text style={[typography.label, { color: theme.contentPrimary }]}>Størrelse</Text>
-        <View accessibilityRole="radiogroup" style={styles.chipRow}>
-          {JERSEY_SIZES.map((value) => (
-            <Chip
-              key={value}
-              label={JERSEY_SIZE_LABELS_DA[value]}
-              testID={`detail-size-${value}`}
-              selected={draft.sizeSelected && draft.size === value}
-              accessibilityRole="radio"
-              onPress={() => {
+    <Inset x="lg">
+      <Stack gap="lg">
+        <Stack gap="sm">
+          <Text variant="headingSm">Størrelse</Text>
+          <SegmentedControl<JerseySize | "">
+            kind="number"
+            grow
+            label="Størrelse"
+            options={JERSEY_SIZES.map((value) => ({
+              value,
+              label: JERSEY_SIZE_LABELS_DA[value],
+              testID: `detail-size-${value}`,
+            }))}
+            value={draft.sizeSelected && draft.size ? draft.size : ""}
+            onChange={(value) => {
+              if (value) {
                 mutate((current) => selectDraftSize(current, current.activeDraftId, value));
-              }}
-            />
-          ))}
-        </View>
-      </View>
+              }
+            }}
+          />
+        </Stack>
 
-      <View style={styles.section}>
-        <Text style={[typography.label, { color: theme.contentPrimary }]}>Stand</Text>
-        <View accessibilityRole="radiogroup" style={styles.chipRow}>
-          {JERSEY_CONDITIONS.map((value) => (
-            <Chip
-              key={value}
-              label={JERSEY_CONDITION_LABELS_DA[value]}
-              testID={`detail-condition-${value}`}
-              selected={draft.conditionSelected && draft.condition === value}
-              accessibilityRole="radio"
-              onPress={() => {
-                mutate((current) => selectDraftCondition(current, current.activeDraftId, value));
-              }}
-            />
-          ))}
-        </View>
-      </View>
-    </View>
+        <Stack gap="sm">
+          <Inline gap="sm" justify="between" align="baseline" wrap>
+            <Text variant="headingSm">{CONDITION_TITLE}</Text>
+            {showHint ? (
+              <Text variant="caption" color="contentSecondary">
+                {CONDITION_HINT}
+              </Text>
+            ) : null}
+          </Inline>
+          <JerseyConditionScale
+            testID="condition-scale"
+            value={draft.conditionSelected ? draft.condition : null}
+            onChange={(value) => {
+              mutate((current) => selectDraftCondition(current, current.activeDraftId, value));
+            }}
+          />
+        </Stack>
+      </Stack>
+    </Inset>
   );
 }
-
-const styles = StyleSheet.create({
-  groups: {
-    gap: space.gapLg,
-  },
-  section: {
-    gap: space.gapSm,
-  },
-  chipRow: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: space.gapSm,
-  },
-});

@@ -31,7 +31,7 @@ function jersey(overrides: Partial<CollectionJersey> = {}): CollectionJersey {
     catalogKitId: KIT_1,
     type: "home",
     size: "m",
-    condition: "used",
+    condition: 7,
     countryLabel: "Danmark",
     leagueLabel: null,
     clubLabel: "Brøndby IF",
@@ -68,7 +68,7 @@ describe("one fact at a time: type, size, condition", () => {
       catalogKitId: KIT_1,
       type: "home",
       size: "xl",
-      condition: "used",
+      condition: 7,
       playerId: PLAYER_1,
       patchIds: [PATCH_1],
     });
@@ -78,9 +78,9 @@ describe("one fact at a time: type, size, condition", () => {
   });
 
   it("keeps the kit reference on size and condition", () => {
-    expect(
-      ok(applyJerseyEdit(jersey(), { kind: "condition", value: "new" })).body.catalogKitId,
-    ).toBe(KIT_1);
+    expect(ok(applyJerseyEdit(jersey(), { kind: "condition", value: 10 })).body.catalogKitId).toBe(
+      KIT_1,
+    );
     expect(ok(applyJerseyEdit(jersey(), { kind: "size", value: "s" })).body.catalogKitId).toBe(
       KIT_1,
     );
@@ -121,7 +121,7 @@ describe("one fact at a time: type, size, condition", () => {
       nationalTeamId: TEAM_DK,
       nationalTeamLabel: "Danmark",
     });
-    const { body } = ok(applyJerseyEdit(national, { kind: "condition", value: "worn" }));
+    const { body } = ok(applyJerseyEdit(national, { kind: "condition", value: 4 }));
 
     expect(body.nationalTeamId).toBe(TEAM_DK);
     expect(body).not.toHaveProperty("clubId");
@@ -301,7 +301,7 @@ describe("club", () => {
     expect(body.seasonId).toBe(SEASON_23);
     expect(body.type).toBe("home");
     expect(body.size).toBe("m");
-    expect(body.condition).toBe("used");
+    expect(body.condition).toBe(7);
     expect(body.playerId).toBeNull();
     expect(body.catalogKitId).toBeNull();
     expect(body.patchIds).toEqual([PATCH_1]);

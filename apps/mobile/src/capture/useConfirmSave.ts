@@ -93,7 +93,7 @@ export function useConfirmSave(options: {
 
     if (outcome.status === "error") {
       // Fire-and-forget danger toast with a Prøv igen retry — Save never waits on it.
-      showSaveFailureToast(() => void handleSave());
+      showSaveFailureToast(() => void handleSave(), { offline: outcome.offline });
       return;
     }
 

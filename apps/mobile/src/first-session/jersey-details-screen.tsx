@@ -1,8 +1,6 @@
 import type { CatalogPickerItem, VisionJobResponse } from "@kit/api-contract";
 import { resolveVisionSaveAction } from "@kit/api-contract";
 import {
-  JERSEY_CONDITION_LABELS_DA,
-  JERSEY_CONDITIONS,
   JERSEY_SIZE_LABELS_DA,
   JERSEY_SIZES,
   KIT_TYPE_LABELS_DA,
@@ -87,6 +85,8 @@ import {
   JERSEY_DETAILS_SAVE_AND_NEXT,
   JERSEY_DETAILS_TITLE,
 } from "@/first-session/jersey-details-copy";
+import { CONDITION_HINT, CONDITION_TITLE } from "@/jersey-detail/condition-copy";
+import { JerseyConditionScale } from "@/jersey-detail/jersey-condition-scale";
 import { markJerseySaved } from "@/session/addSession";
 import { useTypography } from "@/theme/brand-fonts";
 import { motion, radius, space } from "@/theme/tokens";
@@ -1119,20 +1119,17 @@ export function JerseyDetailsScreen({
         </View>
 
         <View style={styles.section}>
-          <Text style={[typography.label, { color: theme.contentPrimary }]}>Stand</Text>
-          <View style={styles.chipRow}>
-            {JERSEY_CONDITIONS.map((value) => (
-              <Chip
-                key={value}
-                label={JERSEY_CONDITION_LABELS_DA[value]}
-                selected={draft.conditionSelected && draft.condition === value}
-                accessibilityRole="radio"
-                onPress={() => {
-                  mutate((current) => selectDraftCondition(current, current.activeDraftId, value));
-                }}
-              />
-            ))}
-          </View>
+          <Text style={[typography.label, { color: theme.contentPrimary }]}>{CONDITION_TITLE}</Text>
+          <Text style={[typography.caption, { color: theme.contentSecondary }]}>
+            {CONDITION_HINT}
+          </Text>
+          <JerseyConditionScale
+            testID="condition-scale"
+            value={draft.conditionSelected ? draft.condition : null}
+            onChange={(value) => {
+              mutate((current) => selectDraftCondition(current, current.activeDraftId, value));
+            }}
+          />
         </View>
 
         <Pressable

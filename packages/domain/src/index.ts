@@ -92,9 +92,15 @@ export type UserRole = (typeof USER_ROLES)[number];
 export const JERSEY_SIZES = ["xs", "s", "m", "l", "xl", "xxl"] as const;
 export type JerseySize = (typeof JERSEY_SIZES)[number];
 
-/** Closed set for UserJersey.condition — stored value, not free text. */
-export const JERSEY_CONDITIONS = ["new", "used", "worn"] as const;
+/** UserJersey.condition is a whole number: 1 is worn out, 10 is as new. */
+export const JERSEY_CONDITIONS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] as const;
 export type JerseyCondition = (typeof JERSEY_CONDITIONS)[number];
+export const JERSEY_CONDITION_MIN = 1;
+export const JERSEY_CONDITION_MAX = 10;
+
+export function isJerseyCondition(value: unknown): value is JerseyCondition {
+  return JERSEY_CONDITIONS.some((condition) => condition === value);
+}
 
 export {
   isUniversalPhotoRole,
@@ -202,13 +208,6 @@ export const JERSEY_SIZE_LABELS_DA: Record<JerseySize, string> = {
   l: "L",
   xl: "XL",
   xxl: "XXL",
-};
-
-/** Danish chip labels for jersey condition (UI only). */
-export const JERSEY_CONDITION_LABELS_DA: Record<JerseyCondition, string> = {
-  new: "Ny",
-  used: "Brugt",
-  worn: "Slidt",
 };
 
 export {

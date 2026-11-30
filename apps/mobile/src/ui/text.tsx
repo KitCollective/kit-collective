@@ -7,7 +7,12 @@ import { type TextColor, type TextVariant, textStyle } from "./text-style";
 /** No `style` prop on purpose: a screen picks a variant and a colour name, nothing else. */
 export type TextProps = Pick<
   NativeTextProps,
-  "numberOfLines" | "accessibilityRole" | "accessibilityLabel" | "testID" | "allowFontScaling"
+  | "numberOfLines"
+  | "accessibilityRole"
+  | "accessibilityLabel"
+  | "testID"
+  | "allowFontScaling"
+  | "maxFontSizeMultiplier"
 > & {
   variant: TextVariant;
   color?: TextColor;

@@ -134,7 +134,7 @@ async function saveJerseyForUser(
       seasonId: fixture.seasonId,
       type: kit.type,
       size: kit.size,
-      condition: "used",
+      condition: 7,
       photos: [{ role: "front", source: "gallery", contentBase64: JPEG_BASE64 }],
     },
   });

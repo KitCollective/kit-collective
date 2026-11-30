@@ -107,7 +107,7 @@ describe("overview rows", () => {
     state = fillIdentity(state, a!.id, "FC København");
     state = fillIdentity(state, c!.id, "Brøndby");
     state = selectDraftSize(state, c!.id, "m");
-    state = selectDraftCondition(state, c!.id, "used");
+    state = selectDraftCondition(state, c!.id, 7);
     state = appendSavedDraft(state, {
       draftId: "saved-1",
       thumbUri: URIS[11]!,

@@ -44,7 +44,7 @@ const baseInput = (overrides: Partial<IdentityBlockInput> = {}): IdentityBlockIn
 });
 
 describe("resolveIdentityBlock: resolved", () => {
-  it("shows the club in display and season, type and player in mono, with Ret", () => {
+  it("shows the club, the season, then type and player, with Ret", () => {
     const { session, id } = filledSession();
     const withPlayer = setDraftPlayer(session, id, {
       id: CLUB_ID,
@@ -57,7 +57,8 @@ describe("resolveIdentityBlock: resolved", () => {
     expect(block.kind).toBe("resolved");
     expect(block.label).toBe("Fundet af Vision");
     expect(block.headline).toBe("FC Barcelona");
-    expect(block.monoLine).toBe("2023/24 · Hjemme · Lewandowski");
+    expect(block.season).toBe("2023/24");
+    expect(block.detail).toBe("Hjemme, Lewandowski 9");
     expect(block.pill).toEqual({ label: "Ret", tone: "secondary", action: "open-data" });
     expect(block.actions).toEqual([]);
   });
@@ -126,7 +127,8 @@ describe("resolveIdentityBlock: low confidence", () => {
     expect(block.label).toBe("Vision er ikke sikker");
     expect(block.headline).toBe("FC Barcelona?");
     expect(block.headlineTone).toBe("muted");
-    expect(block.monoLine).toBe("2011/12 · Hjemme");
+    expect(block.season).toBe("2011/12");
+    expect(block.detail).toBe("Hjemme");
     expect(block.actions).toEqual([
       { label: "Brug forslaget", tone: "primary", action: "apply-suggestion" },
       { label: "Vælg selv", tone: "secondary", action: "choose-myself" },
@@ -136,16 +138,17 @@ describe("resolveIdentityBlock: low confidence", () => {
 
   it("shows the season alternative only when the result carries one", () => {
     const without = resolveIdentityBlock(baseInput({ suggestion }));
-    expect(without.monoLine).not.toContain("eller");
+    expect(without.detail).not.toContain("eller");
     const withAlt = resolveIdentityBlock(baseInput({ suggestion, seasonAlternative: "2012/13" }));
-    expect(withAlt.monoLine).toBe("2011/12 eller 2012/13 · Hjemme");
+    expect(withAlt.season).toBeNull();
+    expect(withAlt.detail).toBe("2011/12 eller 2012/13, Hjemme");
   });
 
   it("keeps Gem disabled until Brug forslaget or Vælg selv, even when the draft is complete", () => {
     const { session } = filledSession();
     const id = getActiveDraft(session).id;
     let next = selectDraftSize(session, id, "m");
-    next = selectDraftCondition(next, id, "used");
+    next = selectDraftCondition(next, id, 7);
     const draft = getActiveDraft(next);
     expect(confirmSaveEnabled({ draft, lowConfidencePending: false })).toBe(true);
     expect(confirmSaveEnabled({ draft, lowConfidencePending: true })).toBe(false);
@@ -177,7 +180,8 @@ describe("resolveIdentityBlock: empty", () => {
     expect(block.labelTone).toBe("secondary");
     expect(block.headline).toBe("Vælg klub og sæson");
     expect(block.headlineTone).toBe("muted");
-    expect(block.monoLine).toBe("Klub · sæson · type");
+    expect(block.season).toBeNull();
+    expect(block.detail).toBe("");
     expect(block.pill).toEqual({ label: "Vælg", tone: "primary", action: "open-data" });
   });
 
@@ -219,7 +223,7 @@ describe("the empty block after Vision found nothing", () => {
     session = setDraftSeason(session, id, SEASON_ID, "2023/24");
     session = selectDraftKitType(session, id, "home");
     session = selectDraftSize(session, id, "m");
-    session = selectDraftCondition(session, id, "used");
+    session = selectDraftCondition(session, id, 7);
     const draft = getActiveDraft(session);
 
     const block = resolveIdentityBlock(baseInput({ draft }));
@@ -238,7 +242,7 @@ describe("confirmSaveEnabled", () => {
       (s) => setDraftSeason(s, id, SEASON_ID, "2023/24"),
       (s) => selectDraftKitType(s, id, "home"),
       (s) => selectDraftSize(s, id, "m"),
-      (s) => selectDraftCondition(s, id, "used"),
+      (s) => selectDraftCondition(s, id, 7),
     ];
     let session = base;
     for (const [index, step] of steps.entries()) {
@@ -255,7 +259,7 @@ describe("confirmSaveEnabled", () => {
     const { session } = filledSession();
     const id = getActiveDraft(session).id;
     let next = selectDraftSize(session, id, "m");
-    next = selectDraftCondition(next, id, "used");
+    next = selectDraftCondition(next, id, 7);
     const draft = { ...getActiveDraft(next), photos: [] };
     expect(confirmSaveEnabled({ draft, lowConfidencePending: false })).toBe(false);
   });
@@ -264,7 +268,7 @@ describe("confirmSaveEnabled", () => {
     const { session } = filledSession();
     const id = getActiveDraft(session).id;
     let next = selectDraftSize(session, id, "m");
-    next = selectDraftCondition(next, id, "used");
+    next = selectDraftCondition(next, id, 7);
     const draft = {
       ...getActiveDraft(next),
       clubId: null,

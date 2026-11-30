@@ -1,0 +1,37 @@
+import type { Theme } from "@/kit-theme/theme";
+
+export function conditionScaleStyle(theme: Theme) {
+  return {
+    track: {
+      flexDirection: "row" as const,
+      padding: theme.space.xs,
+      borderRadius: theme.radius.lg,
+      backgroundColor: theme.color.fillSecondary,
+    },
+    cell: {
+      flex: 1,
+      minHeight: theme.size.button,
+      alignItems: "center" as const,
+      justifyContent: "center" as const,
+    },
+    /** The raised cell behind the chosen number; it follows the finger. */
+    thumb: {
+      position: "absolute" as const,
+      top: theme.space.xs,
+      bottom: theme.space.xs,
+      left: theme.space.xs,
+      borderRadius: theme.radius.md,
+      backgroundColor: theme.scheme === "dark" ? theme.color.fillTertiary : theme.color.surface,
+      ...theme.elevation.selected,
+    },
+    ends: {
+      flexDirection: "row" as const,
+      justifyContent: "space-between" as const,
+      paddingHorizontal: theme.space.xs,
+      paddingTop: theme.space.sm,
+    },
+    chosenScale: theme.motion.reduced ? 1 : 1.15,
+    /** Ten cells share one row, so the digits stop growing before they collide. */
+    digitMaxScale: 1.4,
+  };
+}
