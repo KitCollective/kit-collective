@@ -24,7 +24,10 @@ export type PaywallBody =
     }
   | { kind: "buy" };
 
-export const PAYWALL_BENEFITS = ["Besked ved match", "Ubegrænset fotogenkendelse"];
+export const PAYWALL_BENEFITS = [
+  "Besked, når en trøje, du ønsker, dukker op",
+  "Ubegrænset fotogenkendelse",
+];
 
 /** TODO(KIT-523 signal-up): no Vilkår or Privatliv URL is decided yet; the links stay inert until it is. */
 export const PAYWALL_LEGAL_URLS: { terms: string | null; privacy: string | null } = {

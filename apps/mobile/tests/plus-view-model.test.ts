@@ -118,7 +118,10 @@ describe("resolveSellPage", () => {
 
 describe("resolvePaywallBody", () => {
   it("names the two benefits and no internal names", () => {
-    expect(PAYWALL_BENEFITS).toEqual(["Besked ved match", "Ubegrænset fotogenkendelse"]);
+    expect(PAYWALL_BENEFITS).toEqual([
+      "Besked, når en trøje, du ønsker, dukker op",
+      "Ubegrænset fotogenkendelse",
+    ]);
   });
 
   it("shows the three-line timeline, the price line and Start gratis prøve while the trial is unused", () => {
