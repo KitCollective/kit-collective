@@ -358,10 +358,36 @@ export function addJerseyDraft(
   defaults?: NewDraftDefaults,
 ): CaptureSessionState {
   const draftId = createCaptureSessionId();
+  const empty = createEmptyDraft(draftId, defaults);
+  const draft = state.sortingCondition ? withCondition(empty, state.sortingCondition) : empty;
   return withState(state, {
     ...state,
-    drafts: [...state.drafts, createEmptyDraft(draftId, defaults)],
+    drafts: [...state.drafts, draft],
     activeDraftId: draftId,
+  });
+}
+
+function withCondition(draft: CaptureJerseyDraft, condition: JerseyCondition): CaptureJerseyDraft {
+  return { ...draft, condition, conditionSelected: true };
+}
+
+/**
+ * The condition most of the jerseys being sorted are in: preselected on every jersey, now and
+ * as more piles form. A condition the Collector chose on one jersey stays.
+ */
+export function answerSortingCondition(
+  state: CaptureSessionState,
+  condition: JerseyCondition,
+): CaptureSessionState {
+  const before = state.sortingCondition;
+  return withState(state, {
+    ...state,
+    sortingCondition: condition,
+    drafts: state.drafts.map((draft) =>
+      !draft.conditionSelected || draft.condition === before
+        ? withCondition(draft, condition)
+        : draft,
+    ),
   });
 }
 

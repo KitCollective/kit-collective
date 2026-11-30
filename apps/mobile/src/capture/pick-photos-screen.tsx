@@ -1,0 +1,260 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { FlatList } from "react-native";
+import { captureScrollStyle, pickGridStyle } from "@/capture/capture-style";
+import { expoPhotoManipulatorAdapter } from "@/capture/expoPhotoManipulatorAdapter";
+import {
+  exportPickedPhotos,
+  loadOpening,
+  type PickerTab,
+  pickButtonLabel,
+  togglePicked,
+} from "@/capture/ownPicker";
+import { galleryMultiSelectQuality } from "@/capture/photoBytes";
+import type { LibraryAlbum, LibraryPhoto, PhotoLibrary } from "@/capture/photoLibraryTypes";
+import { useKitTheme } from "@/kit-theme";
+import {
+  Banner,
+  Button,
+  IconButton,
+  Inline,
+  Inset,
+  ListRow,
+  PickCell,
+  Screen,
+  Stack,
+  Text,
+  TextTabs,
+} from "@/ui";
+
+const COLUMNS = 4;
+const PAGE = 120;
+
+const TABS = [
+  { value: "today", label: "I dag", testID: "pick-tab-today" },
+  { value: "recent", label: "Seneste", testID: "pick-tab-recent" },
+  { value: "albums", label: "Albums", testID: "pick-tab-albums" },
+] as const;
+
+type PickPhotosScreenProps = {
+  library: PhotoLibrary;
+  /** The chosen photos as app files, in the order they were chosen. */
+  onPicked: (uris: string[]) => void;
+  onCamera: () => void;
+  onClose: () => void;
+};
+
+async function toJpeg(uri: string): Promise<string> {
+  const copy = await expoPhotoManipulatorAdapter.manipulateAsync(uri, [], {
+    compress: galleryMultiSelectQuality(),
+    format: "jpeg",
+    includeBase64: false,
+  });
+  return copy.uri;
+}
+
+function failedCopy(count: number): string {
+  return count === 1
+    ? "1 foto kunne ikke hentes og er fravalgt"
+    : `${count} fotos kunne ikke hentes og er fravalgt`;
+}
+
+/** Board Bulk 1 · Vælg fotos: everything from today is chosen already. */
+export function PickPhotosScreen({ library, onPicked, onCamera, onClose }: PickPhotosScreenProps) {
+  const theme = useKitTheme();
+  const grid = pickGridStyle(theme);
+  const scroll = captureScrollStyle(theme);
+  const [tab, setTab] = useState<PickerTab>("today");
+  const [today, setToday] = useState<LibraryPhoto[] | null>(null);
+  const [picked, setPicked] = useState<string[]>([]);
+  const [recent, setRecent] = useState<LibraryPhoto[]>([]);
+  const [albums, setAlbums] = useState<LibraryAlbum[] | null>(null);
+  const [album, setAlbum] = useState<LibraryAlbum | null>(null);
+  const [albumPhotos, setAlbumPhotos] = useState<LibraryPhoto[]>([]);
+  const [exporting, setExporting] = useState(false);
+  const [failed, setFailed] = useState(0);
+  const loadingRecent = useRef(false);
+  const recentEnded = useRef(false);
+
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    loadOpening(library, Date.now())
+      .then((opening) => {
+        setToday(opening.today);
+        setPicked(opening.picked);
+        setTab(opening.tab);
+      })
+      .catch(() => {
+        setToday([]);
+        setTab("recent");
+      });
+  }, [library]);
+
+  const loadRecent = useCallback(
+    (offset: number) => {
+      if (loadingRecent.current || recentEnded.current) {
+        return;
+      }
+      loadingRecent.current = true;
+      library
+        .photos({ offset, limit: PAGE })
+        .then((page) => {
+          recentEnded.current = page.length < PAGE;
+          setRecent((current) => [...current.slice(0, offset), ...page]);
+        })
+        .catch(() => undefined)
+        .finally(() => {
+          loadingRecent.current = false;
+        });
+    },
+    [library],
+  );
+
+  useEffect(() => {
+    if (tab === "recent" && recent.length === 0) {
+      loadRecent(0);
+    }
+    if (tab === "albums") {
+      library
+        .albums()
+        .then(setAlbums)
+        .catch(() => setAlbums([]));
+    }
+  }, [tab, recent.length, library, loadRecent]);
+
+  const openAlbum = (next: LibraryAlbum) => {
+    setAlbum(next);
+    setAlbumPhotos([]);
+    library
+      .photos({ albumId: next.id })
+      .then(setAlbumPhotos)
+      .catch(() => undefined);
+  };
+
+  const confirm = async () => {
+    setExporting(true);
+    setFailed(0);
+    const result = await exportPickedPhotos(picked, { fileUri: library.fileUri, toJpeg });
+    if (!mounted.current) {
+      return;
+    }
+    if (result.failed.length > 0) {
+      setPicked((current) => current.filter((id) => !result.failed.includes(id)));
+      setFailed(result.failed.length);
+      setExporting(false);
+      return;
+    }
+    onPicked(result.uris);
+  };
+
+  const showAlbumList = tab === "albums" && album === null;
+  const photos = tab === "today" ? (today ?? []) : tab === "recent" ? recent : albumPhotos;
+
+  return (
+    <Screen testID="capture-pick" safeBottom>
+      <Inline justify="between">
+        <IconButton icon="close" label="Luk" testID="pick-close" onPress={onClose} />
+        <Button variant="text" label="Kamera" testID="pick-camera" onPress={onCamera} />
+      </Inline>
+      <Inset x="lg">
+        <Stack gap="sm">
+          <Text variant="screenTitle" accessibilityRole="header">
+            Vælg alt på én gang
+          </Text>
+          <Text variant="body" color="contentSecondary">
+            Forsider, rygge og mærker. Rækkefølgen er ligegyldig.
+          </Text>
+        </Stack>
+      </Inset>
+      <TextTabs
+        tabs={TABS}
+        value={tab}
+        onChange={(next) => {
+          setTab(next);
+          setAlbum(null);
+        }}
+      />
+      {tab === "albums" && album !== null ? (
+        <ListRow
+          title="Alle albums"
+          variant="value"
+          value={album.title}
+          onPress={() => setAlbum(null)}
+        />
+      ) : null}
+      {showAlbumList ? (
+        <FlatList
+          key="albums"
+          style={scroll.fill}
+          data={albums ?? []}
+          keyExtractor={(item) => item.id}
+          ListEmptyComponent={
+            albums !== null ? (
+              <Inset all="lg">
+                <Text variant="body" color="contentSecondary">
+                  Ingen albums
+                </Text>
+              </Inset>
+            ) : null
+          }
+          renderItem={({ item, index }) => (
+            <ListRow
+              title={item.title}
+              variant="link"
+              testID={`pick-album-${index}`}
+              onPress={() => openAlbum(item)}
+            />
+          )}
+        />
+      ) : (
+        <FlatList
+          key="photos"
+          style={scroll.fill}
+          data={photos}
+          numColumns={COLUMNS}
+          columnWrapperStyle={grid.row}
+          contentContainerStyle={grid.content}
+          keyExtractor={(item) => item.id}
+          extraData={picked}
+          onEndReached={tab === "recent" ? () => loadRecent(recent.length) : undefined}
+          ListEmptyComponent={
+            tab === "today" && today !== null ? (
+              <Inset all="lg">
+                <Text variant="body" color="contentSecondary">
+                  Ingen fotos fra i dag
+                </Text>
+              </Inset>
+            ) : null
+          }
+          renderItem={({ item, index }) => (
+            <PickCell
+              testID={`pick-photo-${index}`}
+              uri={item.id}
+              label={`Foto ${index + 1} af ${photos.length}`}
+              picked={picked.includes(item.id)}
+              onPress={() => setPicked((current) => togglePicked(current, item.id))}
+            />
+          )}
+        />
+      )}
+      {failed > 0 ? (
+        <Banner variant="error" title={failedCopy(failed)} testID="pick-failed" />
+      ) : null}
+      <Inset x="lg">
+        <Button
+          label={pickButtonLabel(picked.length)}
+          testID="pick-confirm"
+          disabled={picked.length === 0}
+          loading={exporting}
+          onPress={() => void confirm()}
+        />
+      </Inset>
+    </Screen>
+  );
+}

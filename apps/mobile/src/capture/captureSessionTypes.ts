@@ -63,6 +63,8 @@ export type CaptureSessionState = {
   savedDrafts?: CaptureSavedDraft[];
   drafts: CaptureJerseyDraft[];
   activeDraftId: string;
+  /** The Collector's answer, while the photos sorted, to the condition most jerseys are in. */
+  sortingCondition?: JerseyCondition;
   store?: CaptureSessionStore;
 };
 

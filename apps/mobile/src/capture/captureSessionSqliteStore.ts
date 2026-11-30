@@ -1,4 +1,5 @@
 import {
+  isJerseyCondition,
   JERSEY_SIZES,
   type JerseySize,
   KIT_TYPES,
@@ -186,8 +187,8 @@ export function createSqliteCaptureSessionStore(sessionId: string): CaptureSessi
         ]);
         draftDb.runSync(`DELETE FROM capture_session_draft WHERE session_id = ?`, [sessionId]);
         draftDb.runSync(
-          `INSERT INTO capture_session (id, branch, active_draft_id, ordered_uris_json, photo_id_by_uri_json, overview, parked_at, grouping_settled_key, saved_drafts_json, updated_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          `INSERT INTO capture_session (id, branch, active_draft_id, ordered_uris_json, photo_id_by_uri_json, overview, parked_at, grouping_settled_key, saved_drafts_json, updated_at, sorting_condition)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
            ON CONFLICT(id) DO UPDATE SET
              branch = excluded.branch,
              active_draft_id = excluded.active_draft_id,
@@ -197,7 +198,8 @@ export function createSqliteCaptureSessionStore(sessionId: string): CaptureSessi
              parked_at = excluded.parked_at,
              grouping_settled_key = excluded.grouping_settled_key,
              saved_drafts_json = excluded.saved_drafts_json,
-             updated_at = excluded.updated_at`,
+             updated_at = excluded.updated_at,
+             sorting_condition = excluded.sorting_condition`,
           [
             sessionId,
             state.branch,
@@ -211,6 +213,7 @@ export function createSqliteCaptureSessionStore(sessionId: string): CaptureSessi
               ? JSON.stringify(state.savedDrafts)
               : null,
             Date.now(),
+            state.sortingCondition ?? null,
           ],
         );
 
@@ -293,8 +296,9 @@ export function createSqliteCaptureSessionStore(sessionId: string): CaptureSessi
         parked_at: number | null;
         grouping_settled_key: string | null;
         saved_drafts_json: string | null;
+        sorting_condition: number | null;
       }>(
-        `SELECT id, branch, active_draft_id, ordered_uris_json, photo_id_by_uri_json, overview, parked_at, grouping_settled_key, saved_drafts_json FROM capture_session WHERE id = ?`,
+        `SELECT id, branch, active_draft_id, ordered_uris_json, photo_id_by_uri_json, overview, parked_at, grouping_settled_key, saved_drafts_json, sorting_condition FROM capture_session WHERE id = ?`,
         [sessionId],
       );
 
@@ -355,6 +359,9 @@ export function createSqliteCaptureSessionStore(sessionId: string): CaptureSessi
           ? { groupingSettledKey: sessionRow.grouping_settled_key }
           : {}),
         savedDrafts: readSavedDrafts(sessionRow.saved_drafts_json),
+        ...(isJerseyCondition(sessionRow.sorting_condition)
+          ? { sortingCondition: sessionRow.sorting_condition }
+          : {}),
       };
     },
     clear() {

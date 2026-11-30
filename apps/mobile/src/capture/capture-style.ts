@@ -105,3 +105,11 @@ export function detailsSummaryStyle(theme: Theme) {
     text: { flex: 1 },
   };
 }
+
+/** The picker's photos: edge to edge, four across. */
+export function pickGridStyle(theme: Theme) {
+  return {
+    row: { gap: theme.space.xxs },
+    content: { gap: theme.space.xxs, paddingBottom: theme.space.lg },
+  };
+}

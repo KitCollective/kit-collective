@@ -11,7 +11,8 @@
       "supportsTablet": true,
       "bundleIdentifier": "app.kitcollective.mobile",
       "infoPlist": {
-        "NSPhotoLibraryUsageDescription": "KitCollective bruger dit galleri til at tilføje trøjer."
+        "NSPhotoLibraryUsageDescription": "KitCollective viser dine fotos, så du kan vælge flere billeder af dine trøjer på én gang.",
+        "PHPhotoLibraryPreventAutomaticLimitedAccessAlert": true
       }
     },
     "android": {

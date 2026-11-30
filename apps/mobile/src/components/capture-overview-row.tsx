@@ -1,9 +1,8 @@
 import { Ionicons } from "@expo/vector-icons";
 import { Image, Pressable, StyleSheet, Text, View } from "react-native";
 import type { OverviewRow } from "@/capture/captureOverview";
-import { ConfirmAnalyzingPulse, SKELETON_BONE_ALPHA } from "@/components/confirm-analyzing-pulse";
 import { useTypography } from "@/theme/brand-fonts";
-import { radius, space, type, withAlpha } from "@/theme/tokens";
+import { radius, space } from "@/theme/tokens";
 import { useTheme } from "@/theme/use-theme";
 
 const THUMB_WIDTH = space.insetLg * 2;
@@ -100,35 +99,6 @@ export function CaptureOverviewRow({
   );
 }
 
-function Bone({ width, height }: { width: number | `${number}%`; height: number }) {
-  const theme = useTheme();
-  return (
-    <View style={[styles.bone, { width, height }]}>
-      <ConfirmAnalyzingPulse color={withAlpha(theme.fillPrimary, SKELETON_BONE_ALPHA)} />
-    </View>
-  );
-}
-
-/** A jersey Vision has not placed yet: the row shape in `fill.secondary`, pulsing like every skeleton. */
-export function CaptureOverviewSkeletonRow({ testID }: { testID: string }) {
-  const theme = useTheme();
-
-  return (
-    <View
-      testID={testID}
-      accessibilityElementsHidden
-      importantForAccessibility="no-hide-descendants"
-      style={[styles.row, styles.skeleton, { backgroundColor: theme.fillSecondary }]}
-    >
-      <Bone width={THUMB_WIDTH} height={THUMB_HEIGHT} />
-      <View style={styles.copy}>
-        <Bone width="60%" height={type.headingSm.lineHeight} />
-        <Bone width="40%" height={type.mono.lineHeight} />
-      </View>
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   row: {
     minHeight: THUMB_HEIGHT,
@@ -163,14 +133,5 @@ const styles = StyleSheet.create({
     width: DOT_SIZE,
     height: DOT_SIZE,
     borderRadius: radius.pill,
-  },
-  skeleton: {
-    padding: space.insetSm,
-    borderRadius: radius.md,
-  },
-  bone: {
-    borderRadius: radius.sm,
-    overflow: "hidden",
-    marginVertical: space.gapSm / 4,
   },
 });
