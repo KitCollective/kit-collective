@@ -20,6 +20,10 @@ When two docs disagree, resolve in this order rather than following whichever yo
 
 If you find a genuine contradiction, surface it instead of picking a side quietly.
 
+## Language of code
+
+**Code and code-related definitions are English**: identifiers, file, folder and route names, API and database names, testIDs, test titles, comments, domain terms in `CONTEXT.md` and the prose of living docs. Product copy that a user sees (app and mail) stays Danish and is quoted exactly. See `.cursor/rules/code-english.mdc` and ADR-0070.
+
 ## Skill layers (do not mix)
 
 | Path | What it is | Edit? |

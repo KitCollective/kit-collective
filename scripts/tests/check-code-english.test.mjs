@@ -33,7 +33,7 @@ test("flags Danish letters in a declared name but not in a string literal", () =
   assert.equal(findDanishCodeIdentifiers("+const label = 'Tilføj trøje';").length, 0);
 });
 
-test("flags Danish stems in file names, skips shipped Expo route slugs", () => {
+test("flags Danish stems in code file names, Expo routes included", () => {
   const hits = findDanishFileNames([
     "apps/mobile/src/KomIGangSheet.tsx",
     "apps/mobile/app/indstillinger.tsx",
@@ -42,8 +42,31 @@ test("flags Danish stems in file names, skips shipped Expo route slugs", () => {
   ]);
   assert.deepEqual(
     hits.map((hit) => hit.path),
-    ["apps/mobile/src/KomIGangSheet.tsx"],
+    ["apps/mobile/src/KomIGangSheet.tsx", "apps/mobile/app/indstillinger.tsx"],
   );
+});
+
+test("flags every stem added with ADR-0070", () => {
+  const stems = [
+    "Genvej",
+    "Stamdata",
+    "Samling",
+    "Kontodata",
+    "Lokation",
+    "Favoritter",
+    "Moerk",
+    "Skift",
+    "Onske",
+    "Oenske",
+    "Besked",
+    "Forside",
+    "Bagside",
+    "Indstilling",
+    "Tilpas",
+  ];
+  for (const stem of stems) {
+    assert.equal(findDanishCodeIdentifiers(`+const open${stem} = 1;`).length, 1, stem);
+  }
 });
 
 /** @param {string} dir @param {string[]} args */

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Factory ratchet: deny git add/commit that introduces Danish *identifier* names.
-# UI copy and shipped Expo route slugs are not this gate. Stdin: Cursor hook JSON.
+# UI copy is not this gate. Stdin: Cursor hook JSON.
 # Stdout: {"permission":"allow"|"deny"}. Exit 2 = deny.
 
 set -u

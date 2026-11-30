@@ -20,14 +20,28 @@ export const DANISH_IDENTIFIER_STEMS = [
   "fortsæt",
   "trøje",
   "troeje",
+  "genvej",
+  "stamdata",
+  "samling",
+  "kontodata",
+  "lokation",
+  "favoritter",
+  "moerk",
+  "skift",
+  "onske",
+  "oenske",
+  "besked",
+  "forside",
+  "bagside",
+  "indstilling",
+  "tilpas",
 ];
 
 /** Danish letters never belong in a declared name (KIT-272 review 4 widened the gate). */
 const DANISH_LETTERS = /[æøåÆØÅ]/;
 
-/** Code files whose names are checked. Expo route files are shipped URLs and stay Danish. */
+/** Code files whose names are checked. Expo route files are code too (ADR-0070). */
 const CODE_FILE = /\.(?:tsx?|jsx?|mjs|cjs|mts|cts)$/;
-const ROUTE_SLUG_PREFIX = "apps/mobile/app/";
 
 const DECLARATION =
   /^(?:export\s+)?(?:default\s+)?(?:async\s+)?(?:function|const|let|var|class|interface|type|enum)\s+([A-Za-zÀ-ÿ_$][\wÀ-ÿ$]*)/;
@@ -76,8 +90,7 @@ export function findDanishCodeIdentifiers(diffText) {
 }
 
 /**
- * File names are identifiers too (code-english rule). Shipped Expo route slugs under
- * apps/mobile/app/ are product URLs and are skipped.
+ * File names are identifiers too (code-english rule), Expo route files included.
  *
  * @param {string[]} paths
  * @returns {{ path: string, stem: string }[]}
@@ -86,7 +99,7 @@ export function findDanishFileNames(paths) {
   /** @type {{ path: string, stem: string }[]} */
   const hits = [];
   for (const path of paths) {
-    if (!CODE_FILE.test(path) || path.startsWith(ROUTE_SLUG_PREFIX)) {
+    if (!CODE_FILE.test(path)) {
       continue;
     }
     const base = path.split("/").pop() ?? path;

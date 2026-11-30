@@ -54,13 +54,13 @@ bb optio hand-over --off      # back to: an ended run in a working state is a st
 
 It needs `github.ownerRepo` and `agent.workpadHeading` in `factory.config.json` (both are there) and `gh` on the machines the gates run on. Evidence for a run: the dispatch row (`bb optio dispatches`) ends `handed-over` with outcome `Approval`, `bb optio gates` shows the `review` record, and the Linear history shows the move by the Linear API key's user. With `flow.autoLand.enabled` on, a run takes the auto-land path and never reaches this hand-over.
 
-## The Inbox (KIT-398)
+## The Optio Inbox (KIT-398)
 
 Optio's first menu item in bb. It reads every issue in the Inbox state (`Approval`) from Linear on each open and on Refresh, with nothing cached: an issue that left `Approval` is gone on the next read. The page is laid out like a mail client: the messages on the left, the open message on the right. The open message is the panel's `subPath` (the issue identifier), so each message has its own link; on a narrow viewport the list and the message take turns. A message with `needs-info` or `ready-for-human` is a question: it shows the run's `### Waiting` ask and stage from the issue's workpad. Any other message is a green review: it shows the newest recorded `review` gate verdict line and the pull request's title. Green reviews come first, then questions, oldest in the state first inside each kind.
 
 bb's left sidebar stays bb's thread list: a menu page cannot put its own list there. The sidebar becomes Optio's own (with the Inbox at the top) only through the thread list in KIT-405.
 
-The state, the question labels and the bb project are Inbox configuration, not plugin code, so the plugin names no product value. The Inbox does not need the Board: it reads the Linear team (`linear.teamKey`) and the workpad heading from the project's `factory.config.json`. Without `--project` it uses the Board's project. Set them once on the install:
+The state, the question labels and the bb project are Inbox configuration, not plugin code, so the plugin names no product value. The Optio Inbox does not need the Board: it reads the Linear team (`linear.teamKey`) and the workpad heading from the project's `factory.config.json`. Without `--project` it uses the Board's project. Set them once on the install:
 
 ```bash
 bb optio inbox --state Approval --labels needs-info,ready-for-human --project <bb project id>
