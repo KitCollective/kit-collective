@@ -32,6 +32,14 @@ export default function CaptureFlowLayout() {
           options={{ headerShown: false, animation: stackScreenMotion(reduceMotion) }}
         />
         <Stack.Screen
+          name="check"
+          options={{ headerShown: false, animation: stackScreenMotion(reduceMotion) }}
+        />
+        <Stack.Screen
+          name="piles"
+          options={{ headerShown: false, animation: stackScreenMotion(reduceMotion) }}
+        />
+        <Stack.Screen
           name="unassigned"
           options={{ headerShown: false, animation: stackScreenMotion(reduceMotion) }}
         />

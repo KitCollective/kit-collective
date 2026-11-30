@@ -1,3 +1,4 @@
+import type { VisionJobResponse } from "@kit/api-contract";
 import type { JerseyCondition, JerseySize, KitType, PhotoRole, PhotoSource } from "@kit/domain";
 
 export type CaptureBranch = "single" | "bulk";
@@ -10,6 +11,19 @@ export type CaptureSessionPhoto = {
   source: PhotoSource;
   /** Beskrivelse when role is other. */
   label?: string;
+};
+
+/** What a landed identity read left on its jersey, so no screen asks Vision about it again. */
+export type DraftIdentityRead = {
+  /** `identityRunKey` of the photos that were read. */
+  key: string;
+  jobId: string | null;
+  /** Low-confidence guess waiting for the Collector. */
+  suggestion: VisionJobResponse | null;
+  /** Vision, not the Collector, filled the facts. */
+  applied: boolean;
+  catalogMiss: boolean;
+  catalogMissHint: string | null;
 };
 
 export type CaptureJerseyDraft = {
@@ -36,6 +50,7 @@ export type CaptureJerseyDraft = {
   photos: CaptureSessionPhoto[];
   /** Vision grouped these photos with middling confidence (suggest band): the overview shows Tjek. */
   needsCheck?: boolean;
+  identityRead?: DraftIdentityRead;
 };
 
 /** What the bulk overview keeps of a jersey after Gem: enough for its Gemt row. */
@@ -65,6 +80,8 @@ export type CaptureSessionState = {
   activeDraftId: string;
   /** The Collector's answer, while the photos sorted, to the condition most jerseys are in. */
   sortingCondition?: JerseyCondition;
+  /** The size the Collector gave every jersey at once; a jersey made later takes it too. */
+  sharedSize?: JerseySize;
   store?: CaptureSessionStore;
 };
 

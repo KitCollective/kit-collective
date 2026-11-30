@@ -174,29 +174,29 @@ export function completeOverviewDraft(
 }
 
 /**
- * Title of the overview. When Vision found jerseys:
- * **6 trøjer fundet**. When it found none (it did not answer, or nothing grouped): **16 fotos er
- * gemt** (Revision 2026-10-09, item 6), never "0 trøjer fundet".
+ * What the overview says when it has no jersey to show (Revision 2026-10-09, item 6): **16 fotos
+ * er gemt**, never "0 trøjer fundet", with why under it when Vision did not answer.
  */
-export function overviewTitle(input: { totalPhotos: number; jerseyCount: number }): string {
-  if (input.jerseyCount === 0) {
-    return copy.capture.overview.titleSaved(input.totalPhotos);
-  }
-  return copy.capture.overview.titleFound(input.jerseyCount);
-}
-
-/** `mono` line under the title. */
-export function overviewCaption(input: {
-  failed: boolean;
-  totalPhotos: number;
-  jerseyCount: number;
-}): string {
-  if (input.jerseyCount === 0) {
-    return input.failed
-      ? copy.capture.overview.visionNoAnswer
-      : copy.capture.common.photoCount(input.totalPhotos);
-  }
-  return copy.capture.overview.captionSorted(input.totalPhotos);
+export function emptyOverview(input: { failed: boolean; totalPhotos: number }): {
+  title: string;
+  caption: string;
+  primary: string;
+  tertiary: string | null;
+} {
+  const title = copy.capture.overview.titleSaved(input.totalPhotos);
+  return input.failed
+    ? {
+        title,
+        caption: copy.capture.overview.visionNoAnswer,
+        primary: copy.capture.overview.retryVision,
+        tertiary: copy.capture.overview.sortYourself,
+      }
+    : {
+        title,
+        caption: copy.capture.common.photoCount(input.totalPhotos),
+        primary: copy.capture.overview.seeCollection,
+        tertiary: null,
+      };
 }
 
 const THUMBS_MAX = 3;
@@ -310,38 +310,6 @@ export async function retryUploadFailures<T>(input: {
   } catch {
     return { stillFailed: input.uris, jobId: null };
   }
-}
-
-export type OverviewDockModel = {
-  primary: { label: string; disabled: boolean };
-  tertiary: string | null;
-};
-
-export function overviewDock(input: {
-  /** Vision did not answer and nothing was found. */
-  failed: boolean;
-  unsavedCount: number;
-}): OverviewDockModel {
-  if (input.failed && input.unsavedCount === 0) {
-    return {
-      primary: { label: copy.capture.overview.retryVision, disabled: false },
-      tertiary: copy.capture.overview.sortYourself,
-    };
-  }
-  if (input.unsavedCount === 0) {
-    // Every jersey is saved. "Se samlingen" is the label the Saved sheet already locks (item 8).
-    return {
-      primary: { label: copy.capture.overview.seeCollection, disabled: false },
-      tertiary: null,
-    };
-  }
-  return {
-    primary: {
-      label: copy.capture.overview.review(input.unsavedCount),
-      disabled: false,
-    },
-    tertiary: copy.capture.overview.finishLater,
-  };
 }
 
 /**
