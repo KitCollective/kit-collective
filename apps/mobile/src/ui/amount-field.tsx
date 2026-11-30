@@ -1,4 +1,4 @@
-import { TextInput, View } from "react-native";
+import { Text as NativeText, TextInput, View } from "react-native";
 import { useKitTheme } from "@/kit-theme";
 import { useKitFontsEnabled } from "@/theme/brand-fonts";
 import { amountFieldStyle, amountLabel, sanitizeAmount } from "./amount-field-style";
@@ -32,17 +32,27 @@ export function AmountField({
         {label}
       </Text>
       <View style={style.line}>
-        <TextInput
-          testID={testID}
-          value={value}
-          onChangeText={(text) => onChangeValue(sanitizeAmount(text))}
-          keyboardType="number-pad"
-          autoFocus={autoFocus}
-          accessibilityLabel={amountLabel(label, value, unit)}
-          placeholder="0"
-          placeholderTextColor={style.placeholderColor}
-          style={[style.input, !fontsEnabled && { fontFamily: undefined }]}
-        />
+        <View style={style.box}>
+          <NativeText
+            accessibilityElementsHidden
+            importantForAccessibility="no-hide-descendants"
+            numberOfLines={1}
+            style={[style.sizer, !fontsEnabled && { fontFamily: undefined }]}
+          >
+            {value || "0"}
+          </NativeText>
+          <TextInput
+            testID={testID}
+            value={value}
+            onChangeText={(text) => onChangeValue(sanitizeAmount(text))}
+            keyboardType="number-pad"
+            autoFocus={autoFocus}
+            accessibilityLabel={amountLabel(label, value, unit)}
+            placeholder="0"
+            placeholderTextColor={style.placeholderColor}
+            style={[style.input, !fontsEnabled && { fontFamily: undefined }]}
+          />
+        </View>
         <Text variant="seasonSm" color="contentSecondary">
           {unit}
         </Text>

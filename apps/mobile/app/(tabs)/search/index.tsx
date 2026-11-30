@@ -28,6 +28,7 @@ import {
 } from "@/search/search-view-model";
 import { TeamRow } from "@/search/team-row";
 import { TypeaheadHitRow } from "@/search/typeahead-hit-row";
+import { space } from "@/theme/tokens";
 import { useStableSafeAreaInsets } from "@/theme/use-stable-safe-area-insets";
 import { Inset, Screen, ScreenHeader } from "@/ui";
 
@@ -37,7 +38,8 @@ export default function SearchScreen() {
 
   // Se alle on the Åbne for bud shelf: a pushed entry of this route, so back returns to the home.
   if (shelf === "open-for-bid") {
-    return <OpenForBidScreen bottomInset={tabBarContentInset(insets.bottom)} />;
+    // No Tab bar below the root: only the home indicator to clear.
+    return <OpenForBidScreen bottomInset={Math.max(insets.bottom, space.insetMd)} />;
   }
   return <PlacePagerScreen place="search" />;
 }
