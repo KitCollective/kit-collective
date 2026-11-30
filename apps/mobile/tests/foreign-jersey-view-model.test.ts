@@ -35,110 +35,66 @@ function peerJersey(overrides: Partial<CollectionPeerJersey> = {}): CollectionPe
   } as CollectionPeerJersey;
 }
 
-describe("foreign jersey caption and title (KIT-290)", () => {
-  it("names the type and adds Åben for bud when the jersey is open for bid", () => {
-    expect(buildForeignJerseyView(peerJersey()).caption).toBe("Hjemme · Åben for bud");
+describe("foreign jersey header", () => {
+  it("names the type, then the player and number when there is one", () => {
+    expect(buildForeignJerseyView(peerJersey()).caption).toBe("Hjemme");
+    expect(
+      buildForeignJerseyView(peerJersey({ playerLabel: "Haaland", playerNumber: "9" })).caption,
+    ).toBe("Hjemme, Haaland 9");
+    expect(buildForeignJerseyView(peerJersey({ playerLabel: "Haaland" })).caption).toBe(
+      "Hjemme, Haaland",
+    );
   });
 
-  it("names only the type when the jersey is not open for bid", () => {
-    const view = buildForeignJerseyView(peerJersey({ biddingEnabled: false }));
-    expect(view.caption).toBe("Hjemme");
-  });
-
-  it("titles with the club and the season", () => {
+  it("titles with the club and the season, with the side's mark", () => {
     const view = buildForeignJerseyView(peerJersey());
+
     expect(view.title).toBe("OB");
     expect(view.season).toBe("2023/24");
+    expect(view.crestPath).toBe("/v1/collection/marks/club/00000000-0000-4000-8000-0000000000c1");
   });
 });
 
-describe("foreign jersey player row (KIT-290)", () => {
-  it("has no player row without a player", () => {
-    expect(buildForeignJerseyView(peerJersey()).playerRow).toBeNull();
+describe("foreign jersey facts", () => {
+  it("shows size as print and condition as words, and leaves Badge out without a badge", () => {
+    expect(buildForeignJerseyView(peerJersey()).facts).toEqual([
+      { key: "size", value: "M", caption: "Størrelse", print: true },
+      { key: "condition", value: "Brugt", caption: "Stand", print: false },
+    ]);
   });
 
-  it("shows the name, the number and Spiller på ryggen for a player", () => {
-    const row = buildForeignJerseyView(
-      peerJersey({ playerLabel: "Mads Hermansen", playerNumber: "1" }),
-    ).playerRow;
-    expect(row).toEqual({
-      kind: "player",
-      name: "Mads Hermansen",
-      number: 1,
-      caption: "Spiller på ryggen",
-      accessibilityLabel: "Spiller på ryggen, Mads Hermansen, nummer 1",
-    });
-  });
-
-  it("keeps a player without a number", () => {
-    const row = buildForeignJerseyView(
-      peerJersey({ playerLabel: "Mads Hermansen", playerNumber: null }),
-    ).playerRow;
-    expect(row?.number).toBeNull();
-    expect(row?.accessibilityLabel).toBe("Spiller på ryggen, Mads Hermansen");
-  });
-});
-
-describe("foreign jersey fact rows (KIT-290)", () => {
-  it("shows Størrelse and Stand, and leaves Badge out without a badge", () => {
-    const rows = buildForeignJerseyView(peerJersey()).factRows;
-    expect(rows.map((row) => row.key)).toEqual(["size", "condition"]);
-    expect(rows.map((row) => row.label)).toEqual(["Størrelse", "Stand"]);
-  });
-
-  it("adds a Badge row listing the badge labels", () => {
-    const rows = buildForeignJerseyView(
+  it("adds a Badge fact listing the badge labels", () => {
+    const facts = buildForeignJerseyView(
       peerJersey({
         patches: [
           { id: "00000000-0000-4000-8000-0000000000e1", label: "Superliga" },
           { id: "00000000-0000-4000-8000-0000000000e2", label: "Fair play" },
         ],
       }),
-    ).factRows;
-    expect(rows.map((row) => row.key)).toEqual(["size", "condition", "badge"]);
-    expect(rows[2]).toMatchObject({ label: "Badge", value: "Superliga, Fair play" });
-  });
+    ).facts;
 
-  it("never shows an unset fact as Tilføj: it is left out", () => {
-    const rows = buildForeignJerseyView(peerJersey()).factRows;
-    expect(rows.every((row) => row.muted === false)).toBe(true);
-    expect(rows.some((row) => row.value === "Tilføj")).toBe(false);
-  });
-
-  it("carries the label and the value in every row's accessible name", () => {
-    const rows = buildForeignJerseyView(
-      peerJersey({ patches: [{ id: "00000000-0000-4000-8000-0000000000e1", label: "Superliga" }] }),
-    ).factRows;
-    expect(rows.length).toBe(3);
-    for (const row of rows) {
-      expect(row.value.length).toBeGreaterThan(0);
-      expect(row.accessibilityLabel).toBe(`${row.label}, ${row.value}`);
-    }
+    expect(facts.map((fact) => fact.key)).toEqual(["size", "condition", "badge"]);
+    expect(facts[2]).toMatchObject({ caption: "Badge", value: "Superliga, Fair play" });
   });
 });
 
-describe("foreign jersey owner row (KIT-290)", () => {
-  it("reads city · n trøjer when the owner shows a city", () => {
+describe("foreign jersey owner row", () => {
+  it("reads city and jersey count when the owner shows a city", () => {
     const owner = buildForeignJerseyView(peerJersey()).owner;
+
     expect(owner.handle).toBe("freja_e2e");
-    expect(owner.caption).toBe("Odense · 3 trøjer");
-    expect(owner.accessibilityLabel).toBe("Ejer, freja_e2e, Odense · 3 trøjer");
+    expect(owner.caption).toBe("Odense, 3 trøjer");
+    expect(owner.accessibilityLabel).toBe("Ejer, freja_e2e, Odense, 3 trøjer");
   });
 
-  it("reads n trøjer alone without a city", () => {
-    const owner = buildForeignJerseyView(peerJersey({ ownerCity: null })).owner;
-    expect(owner.caption).toBe("3 trøjer");
-    expect(owner.accessibilityLabel).toBe("Ejer, freja_e2e, 3 trøjer");
+  it("reads the count alone without a city, in the singular for one", () => {
+    expect(buildForeignJerseyView(peerJersey({ ownerCity: null })).owner.caption).toBe("3 trøjer");
+    expect(buildForeignJerseyView(peerJersey({ ownerJerseyCount: 1 })).owner.caption).toBe(
+      "Odense, 1 trøje",
+    );
   });
 
-  it("reads 1 trøje in the singular", () => {
-    const owner = buildForeignJerseyView(peerJersey({ ownerJerseyCount: 1 })).owner;
-    expect(owner.caption).toBe("Odense · 1 trøje");
-  });
-
-  it("opens the owner's Peer Profil and names the block Ejer", () => {
-    const owner = buildForeignJerseyView(peerJersey()).owner;
-    expect(owner.href).toBe("/(tabs)/search/peer/freja_e2e");
-    expect(owner.sectionCaption).toBe("Ejer");
+  it("opens the owner's Peer Profil", () => {
+    expect(buildForeignJerseyView(peerJersey()).owner.href).toBe("/(tabs)/search/peer/freja_e2e");
   });
 });

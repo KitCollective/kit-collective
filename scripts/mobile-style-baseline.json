@@ -30,7 +30,5 @@
   "apps/mobile/src/first-session/jersey-details-screen.tsx": 4,
   "apps/mobile/src/first-session/source-sheet.tsx": 2,
   "apps/mobile/src/first-session/vision-stage.tsx": 2,
-  "apps/mobile/src/jersey-detail/jersey-detail-rows.tsx": 1,
-  "apps/mobile/src/search/bid-sent-toast.tsx": 1,
   "apps/mobile/src/wishlist/wish-form-screen.tsx": 1
 }

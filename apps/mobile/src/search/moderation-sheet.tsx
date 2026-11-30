@@ -18,6 +18,7 @@ export function ModerationSheet({
   accessToken,
   peerId,
   handle,
+  testIDPrefix = "moderation",
 }: {
   visible: boolean;
   onDismiss: () => void;
@@ -26,6 +27,7 @@ export function ModerationSheet({
   accessToken: string | null;
   peerId: string;
   handle: string;
+  testIDPrefix?: string;
 }) {
   const [asking, setAsking] = useState<ModerationAction | null>(null);
   const [busy, setBusy] = useState(false);
@@ -63,7 +65,7 @@ export function ModerationSheet({
       sentence={confirm?.consequence}
       dismissLabel="Luk"
       onDismiss={close}
-      testID="moderation-sheet"
+      testID={`${testIDPrefix}-sheet`}
     >
       {confirm ? (
         <>
@@ -71,7 +73,7 @@ export function ModerationSheet({
             variant="destructive"
             label={confirm.confirmLabel}
             loading={busy}
-            testID="moderation-confirm"
+            testID={`${testIDPrefix}-confirm`}
             onPress={() => void act()}
           />
           <Button variant="text" label="Annuller" onPress={close} />
@@ -81,13 +83,13 @@ export function ModerationSheet({
           <ListRow
             variant="link"
             title="Rapportér"
-            testID="moderation-report"
+            testID={`${testIDPrefix}-report`}
             onPress={() => setAsking("report")}
           />
           <ListRow
             variant="destructive"
             title={`Blokér ${handle}`}
-            testID="moderation-block"
+            testID={`${testIDPrefix}-block`}
             onPress={() => setAsking("block")}
           />
         </>

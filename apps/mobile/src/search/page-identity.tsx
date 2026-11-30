@@ -10,6 +10,7 @@ export function PageIdentity({
   caption,
   season,
   testID,
+  captionTestID,
 }: {
   /** A crest or an avatar. */
   leading?: ReactNode;
@@ -17,6 +18,7 @@ export function PageIdentity({
   caption: string | null;
   season?: string | null;
   testID?: string;
+  captionTestID?: string;
 }) {
   const style = pageIdentityStyle(useKitTheme());
 
@@ -28,7 +30,7 @@ export function PageIdentity({
           {title}
         </Text>
         {caption ? (
-          <Text variant="caption" color="contentSecondary">
+          <Text variant="caption" color="contentSecondary" testID={captionTestID}>
             {caption}
           </Text>
         ) : null}

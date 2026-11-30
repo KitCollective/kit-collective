@@ -1,6 +1,8 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { buildTheme } from "@/kit-theme/theme";
+import { searchDockStyle } from "@/search/search-dock-style";
 
 const root = join(__dirname, "..");
 
@@ -13,16 +15,16 @@ const peerScreen = () => read("app/(tabs)/search/peer/[handle].tsx");
 const threadRoute = () => read("app/(tabs)/inbox/peer/[peerId].tsx");
 
 describe("foreign jersey dock: Skriv til <handle> (KIT-298 AC 1, 2)", () => {
-  it("docks the 54px message Icon button before Send bud when the jersey is åben for bud", () => {
+  it("docks the square message button before Send bud when the jersey is åben for bud", () => {
     const source = jerseyScreen();
     const send = source.indexOf('dockState.kind === "send"');
-    const button = source.indexOf("<WriteToPeerButton", send);
+    const button = source.indexOf("<MessageDockRow", send);
     const sendBid = source.indexOf('testID="send-bid-open"', send);
 
     expect(send).toBeGreaterThan(-1);
     expect(button).toBeGreaterThan(send);
     expect(sendBid).toBeGreaterThan(button);
-    expect(source).toContain("name={writeToPeerLabel(peerJersey.ownerHandle)}");
+    expect(source).toContain("label={writeToPeerLabel(peerJersey.ownerHandle)}");
   });
 
   it("docks a secondary Button Skriv til <handle> alone when the jersey is not åben for bud", () => {
@@ -35,7 +37,7 @@ describe("foreign jersey dock: Skriv til <handle> (KIT-298 AC 1, 2)", () => {
     expect(block).toContain("label={writeToPeerLabel(peerJersey.ownerHandle)}");
     expect(block).toContain('variant="secondary"');
     expect(block).not.toContain("Send bud");
-    expect(block).not.toContain("<WriteToPeerButton");
+    expect(block).not.toContain("<MessageDockRow");
   });
 
   it("gives the own bid row no message control", () => {
@@ -43,7 +45,7 @@ describe("foreign jersey dock: Skriv til <handle> (KIT-298 AC 1, 2)", () => {
     const own = source.indexOf('dockState.kind === "own-pending"');
     const end = source.indexOf("<Toast", own);
 
-    expect(source.slice(own, end)).not.toContain("WriteToPeerButton");
+    expect(source.slice(own, end)).not.toContain("MessageDockRow");
     expect(source.slice(own, end)).not.toContain("writeToPeerLabel");
   });
 
@@ -56,14 +58,14 @@ describe("foreign jersey dock: Skriv til <handle> (KIT-298 AC 1, 2)", () => {
     );
   });
 
-  it("builds the message control from the secondary Button tokens at 54", () => {
-    const source = read("src/inbox/write-to-peer-button.tsx");
+  it.each(["light", "dark"] as const)("builds the square as high as a Button (%s)", (scheme) => {
+    const theme = buildTheme({ scheme, reduceMotion: false });
+    const { square } = searchDockStyle(theme, { bottomInset: 0, hairline: true });
 
-    expect(source).toContain("WRITE_TO_PEER_BUTTON_SIZE = 54");
-    expect(source).toContain("theme.fillSecondary");
-    expect(source).toContain("theme.borderSubtle");
-    expect(source).toContain("radius.sm");
-    expect(source).toContain("accessibilityLabel={name}");
+    expect(square.width).toBe(theme.size.button);
+    expect(square.height).toBe(theme.size.button);
+    expect(square.backgroundColor).toBe(theme.color.fillSecondary);
+    expect(read("src/search/search-dock.tsx")).toContain("accessibilityLabel={label}");
   });
 });
 
