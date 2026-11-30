@@ -1,8 +1,8 @@
 import type { CollectionJersey } from "@kit/api-contract";
 
 /**
- * Pure Samling view-model (docs/design-system.md → Patterns → Collection grid, Revision
- * 2026-10-10): jerseys + shortcut + view + sort in, facts, groups and tiles out.
+ * Pure Samling view-model (docs/design-system.md, Revision 2026-11-28 → Collection, and
+ * Patterns → Collection grid): jerseys + crest + view + sort in, crests, groups and tiles out.
  * No React Native import, so it is tested without rendering.
  */
 
@@ -26,14 +26,6 @@ export const COLLECTION_SORT_LABELS_DA: Record<CollectionSort, string> = {
   seasonOldest: "Sæson ældste først",
 };
 
-export type CollectionFacts = {
-  jerseyCount: number;
-  /** Clubs and national teams together, distinct. */
-  clubCount: number;
-  /** Start year of the earliest season; null when no season label has one. */
-  oldestSeasonYear: number | null;
-};
-
 export type CollectionTile = {
   id: string;
   jersey: CollectionJersey;
@@ -50,21 +42,32 @@ export type CollectionTile = {
 
 export type CollectionGroup = {
   key: string;
-  /** Club or national team name in club sort; null (no heading) in every other sort. */
+  /** Club or national team name; null (no heading) when the list is not split by team. */
   label: string | null;
   count: number;
   tiles: CollectionTile[];
+  /** The one team a crest picked: its heading is set as the page's title. */
+  filtered?: boolean;
+};
+
+export type CrestFilter = {
+  key: string;
+  name: string;
+  markUrl?: string;
 };
 
 export type CollectionViewResult = {
-  facts: CollectionFacts | null;
-  /** Count of each view over the list already narrowed by the shortcut. */
+  /** The chosen crest, or null when none is or it has left the collection. */
+  teamKey: string | null;
+  /** Count of each view over the list already narrowed by the crest. */
   viewCounts: Record<CollectionView, number>;
   groups: CollectionGroup[];
+  /** Set when a filter finds nothing in a collection that has jerseys. */
+  noResult: { title: string } | null;
 };
 
 export type CollectionListRow =
-  | { kind: "heading"; key: string; label: string; count: number }
+  | { kind: "heading"; key: string; label: string; count: number; filtered?: boolean }
   | { kind: "row"; key: string; tiles: CollectionTile[] };
 
 const SEASON_START_YEAR = /^(\d{4})/;
@@ -75,11 +78,11 @@ export function seasonStartYear(seasonLabel: string): number | null {
   return match?.[1] ? Number.parseInt(match[1], 10) : null;
 }
 
-function clubKey(jersey: CollectionJersey): string {
+export function teamKeyOf(jersey: CollectionJersey): string {
   return jersey.clubId ?? jersey.nationalTeamId ?? jersey.id;
 }
 
-function clubName(jersey: CollectionJersey): string {
+export function teamNameOf(jersey: CollectionJersey): string {
   return jersey.clubLabel ?? jersey.nationalTeamLabel ?? "";
 }
 
@@ -100,30 +103,25 @@ function matchesView(jersey: CollectionJersey, view: CollectionView): boolean {
   }
 }
 
-function buildFacts(allJerseys: CollectionJersey[]): CollectionFacts | null {
-  if (allJerseys.length === 0) {
-    return null;
+/** One crest per club and national team, in the order the collection first names them. */
+export function crestFilters(jerseys: CollectionJersey[]): CrestFilter[] {
+  const byKey = new Map<string, CrestFilter>();
+  for (const jersey of jerseys) {
+    const key = teamKeyOf(jersey);
+    const crest = byKey.get(key) ?? { key, name: teamNameOf(jersey) };
+    byKey.set(key, { ...crest, ...(jersey.markUrl ? { markUrl: jersey.markUrl } : {}) });
   }
-  const clubs = new Set<string>();
-  let oldest: number | null = null;
-  for (const jersey of allJerseys) {
-    clubs.add(clubKey(jersey));
-    const year = seasonStartYear(jersey.seasonLabel);
-    if (year !== null && (oldest === null || year < oldest)) {
-      oldest = year;
-    }
-  }
-  return { jerseyCount: allJerseys.length, clubCount: clubs.size, oldestSeasonYear: oldest };
+  return [...byKey.values()];
 }
 
 const TWO_YEAR_SEASON = /^\d{2}(\d{2}\/\d{2})$/;
 
-function buildTile(jersey: CollectionJersey): CollectionTile {
+export function buildTile(jersey: CollectionJersey): CollectionTile {
   const bids = unansweredBids(jersey);
   return {
     id: jersey.id,
     jersey,
-    club: clubName(jersey),
+    club: teamNameOf(jersey),
     season: jersey.seasonLabel.replace(TWO_YEAR_SEASON, "$1"),
     detail: jersey.playerLabel
       ? [jersey.playerLabel, jersey.playerNumber].filter(Boolean).join(" ")
@@ -170,8 +168,8 @@ function bySeason(direction: 1 | -1) {
 function groupByClub(tiles: CollectionTile[]): CollectionGroup[] {
   const byKey = new Map<string, CollectionGroup>();
   for (const tile of tiles) {
-    const key = clubKey(tile.jersey);
-    const group = byKey.get(key) ?? { key, label: clubName(tile.jersey), count: 0, tiles: [] };
+    const key = teamKeyOf(tile.jersey);
+    const group = byKey.get(key) ?? { key, label: teamNameOf(tile.jersey), count: 0, tiles: [] };
     group.tiles.push(tile);
     group.count += 1;
     byKey.set(key, group);
@@ -181,18 +179,36 @@ function groupByClub(tiles: CollectionTile[]): CollectionGroup[] {
   );
 }
 
+function noResultTitle(view: CollectionView, team: string | null): string {
+  const jerseys = team === null ? "trøjer" : `${team}-trøjer`;
+  switch (view) {
+    case "all":
+      return `Ingen ${jerseys}`;
+    case "open":
+      return `Ingen ${jerseys} åbne for bud`;
+    case "bids":
+      return `Ingen ${jerseys} med bud`;
+    case "private":
+      return `Ingen private ${jerseys}`;
+  }
+}
+
 export function buildCollectionView(input: {
-  /** The whole collection: facts read this, whatever the shortcut or the view. */
-  allJerseys: CollectionJersey[];
-  /** The list already narrowed by the selected shortcut. */
+  /** The whole collection, latest added first. */
   jerseys: CollectionJersey[];
+  /** The chosen crest; null is Alle. */
+  teamKey: string | null;
   view: CollectionView;
   sort: CollectionSort;
 }): CollectionViewResult {
-  const { allJerseys, jerseys, view, sort } = input;
+  const { jerseys, view, sort } = input;
+  const picked = jerseys.filter((jersey) => teamKeyOf(jersey) === input.teamKey);
+  const teamKey = picked.length > 0 ? input.teamKey : null;
+  const ofTeam = teamKey === null ? jerseys : picked;
+  const team = picked[0] ? teamNameOf(picked[0]) : null;
 
   const countOf = (candidate: CollectionView) =>
-    jerseys.filter((jersey) => matchesView(jersey, candidate)).length;
+    ofTeam.filter((jersey) => matchesView(jersey, candidate)).length;
   const viewCounts: Record<CollectionView, number> = {
     all: countOf("all"),
     open: countOf("open"),
@@ -200,7 +216,7 @@ export function buildCollectionView(input: {
     private: countOf("private"),
   };
 
-  const filtered = jerseys.filter((jersey) => matchesView(jersey, view));
+  const filtered = ofTeam.filter((jersey) => matchesView(jersey, view));
   // Array.prototype.sort is stable: ties keep the order the API returned (latest added).
   const ordered =
     sort === "seasonNewest"
@@ -210,14 +226,21 @@ export function buildCollectionView(input: {
         : filtered;
   const tiles = ordered.map(buildTile);
 
-  const groups: CollectionGroup[] =
-    sort === "club"
-      ? groupByClub(tiles)
-      : tiles.length === 0
-        ? []
-        : [{ key: "all", label: null, count: tiles.length, tiles }];
+  let groups: CollectionGroup[] = [];
+  if (tiles.length > 0) {
+    if (teamKey !== null) {
+      groups = [{ key: teamKey, label: team, count: tiles.length, tiles, filtered: true }];
+    } else if (sort === "club") {
+      groups = groupByClub(tiles);
+    } else {
+      groups = [{ key: "all", label: null, count: tiles.length, tiles }];
+    }
+  }
 
-  return { facts: buildFacts(allJerseys), viewCounts, groups };
+  const noResult =
+    jerseys.length > 0 && tiles.length === 0 ? { title: noResultTitle(view, team) } : null;
+
+  return { teamKey, viewCounts, groups, noResult };
 }
 
 const TILES_PER_ROW = 2;
@@ -235,6 +258,7 @@ export function toListRows(groups: CollectionGroup[]): CollectionListRow[] {
         key: `heading-${group.key}`,
         label: group.label,
         count: group.count,
+        ...(group.filtered ? { filtered: true } : {}),
       });
     }
     for (let index = 0; index < group.tiles.length; index += TILES_PER_ROW) {
