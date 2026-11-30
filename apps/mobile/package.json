@@ -38,6 +38,7 @@
     "expo-image-manipulator": "~57.0.0",
     "expo-image-picker": "~57.0.22",
     "expo-linking": "~57.0.14",
+    "expo-media-library": "~57.0.6",
     "expo-router": "~57.0.32",
     "expo-secure-store": "~57.0.4",
     "expo-splash-screen": "~57.0.12",
@@ -68,6 +69,11 @@
   },
   "expo": {
     "autolinking": {
+      "android": {
+        "exclude": [
+          "expo-media-library"
+        ]
+      },
       "ios": {
         "buildFromSource": [
           "expo-image-manipulator"

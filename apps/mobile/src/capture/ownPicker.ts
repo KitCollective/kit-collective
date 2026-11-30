@@ -1,0 +1,73 @@
+/**
+ * The app's own photo picker (board Bulk 1): which picker opens, what is chosen when it does,
+ * and how the chosen photos leave it. Pure; the library is handed in.
+ */
+import { inBatches, plural } from "./captureOverview";
+import type { LibraryPhoto, PhotoLibrary } from "./photoLibraryTypes";
+
+export type PickerTab = "today" | "recent" | "albums";
+
+/** Four or more photos are sorted into jerseys; fewer go straight to Confirm. */
+const SORTED_FROM = 4;
+const EXPORT_BATCH = 4;
+
+/** The system picker needs no access, so it is what a no, a limited yes or a failure get. */
+export async function pickWithBestGalleryPicker<T>(input: {
+  library: PhotoLibrary | null;
+  own: (library: PhotoLibrary) => Promise<T>;
+  system: () => Promise<T>;
+}): Promise<T> {
+  const { library } = input;
+  const full = library ? await library.requestFullAccess().catch(() => false) : false;
+  return library && full ? input.own(library) : input.system();
+}
+
+export type PickerOpening = { tab: PickerTab; today: LibraryPhoto[]; picked: string[] };
+
+/** Today's photos are chosen already, in the order they were taken. */
+export async function loadOpening(library: PhotoLibrary, now: number): Promise<PickerOpening> {
+  const midnight = new Date(now).setHours(0, 0, 0, 0);
+  const today = await library.photos({ since: midnight, oldestFirst: true });
+  return {
+    tab: today.length > 0 ? "today" : "recent",
+    today,
+    picked: today.map((photo) => photo.id),
+  };
+}
+
+export function togglePicked(picked: string[], id: string): string[] {
+  return picked.includes(id) ? picked.filter((entry) => entry !== id) : [...picked, id];
+}
+
+export function pickButtonLabel(count: number): string {
+  if (count === 0) {
+    return "Vælg fotos";
+  }
+  const photos = plural(count, "foto", "fotos");
+  return count >= SORTED_FROM ? `Sortér ${photos}` : `Brug ${photos}`;
+}
+
+/**
+ * Copies the chosen photos into app files, in order. A photo that cannot be fetched (still only
+ * in iCloud, say) is named in `failed`, never dropped without saying.
+ */
+export async function exportPickedPhotos(
+  ids: string[],
+  deps: { fileUri: (id: string) => Promise<string>; toJpeg: (uri: string) => Promise<string> },
+): Promise<{ uris: string[]; failed: string[] }> {
+  const uris: string[] = [];
+  const failed: string[] = [];
+  for (const batch of inBatches(ids, EXPORT_BATCH)) {
+    const results = await Promise.allSettled(
+      batch.map(async (id) => deps.toJpeg(await deps.fileUri(id))),
+    );
+    for (const [index, result] of results.entries()) {
+      if (result.status === "fulfilled") {
+        uris.push(result.value);
+      } else {
+        failed.push(batch[index] ?? "");
+      }
+    }
+  }
+  return { uris, failed };
+}

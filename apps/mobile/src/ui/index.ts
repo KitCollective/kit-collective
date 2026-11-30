@@ -18,6 +18,7 @@ export type { Align, Justify, SpaceToken } from "./layout-style";
 export { ListRow, type ListRowProps } from "./list-row";
 export { Lockup } from "./lockup";
 export { PhotoStage, type PhotoStageProps } from "./photo-stage";
+export { PickCell, type PickCellProps } from "./pick-cell";
 export { PileRow, type PileRowProps, PileRowWaiting } from "./pile-row";
 export { Pressable, type PressableProps } from "./pressable";
 export { ProgressBar, type ProgressBarProps } from "./progress-bar";
