@@ -187,19 +187,44 @@ describe("club marks on the collector's own jersey list", () => {
     expect(response.statusCode).toBe(401);
   });
 
-  it("does not serve league or honour marks, or a malformed id", async () => {
+  async function insertLeagueMark(visibility: "public" | "admin_only") {
     const { db, pool } = createDb(DATABASE_URL);
     const [row] = await db.select({ id: league.id }).from(league).limit(1);
     await db.insert(catalogMark).values({
       entityType: "league",
       entityId: row!.id,
       objectKey: `club/test/${fixture.clubId}`,
+      visibility,
+    });
+    await pool.end();
+    return `/v1/collection/marks/league/${row!.id}`;
+  }
+
+  it("serves a league mark the same way as a club mark", async () => {
+    const mark = await getMark(await insertLeagueMark("public"));
+
+    expect(mark.statusCode).toBe(200);
+    expect(mark.headers["content-type"]).toBe("image/png");
+    expect(mark.rawPayload).toEqual(Buffer.from(PNG_BYTES));
+  });
+
+  it("hides an admin-only league mark", async () => {
+    expect((await getMark(await insertLeagueMark("admin_only"))).statusCode).toBe(404);
+  });
+
+  it("does not serve honour marks, or a malformed id", async () => {
+    const honourId = "00000000-0000-4000-8000-00000000000a";
+    const { db, pool } = createDb(DATABASE_URL);
+    await db.insert(catalogMark).values({
+      entityType: "honour",
+      entityId: honourId,
+      objectKey: `club/test/${fixture.clubId}`,
       visibility: "public",
     });
     await db.delete(catalogMark).where(eq(catalogMark.entityType, "club"));
     await pool.end();
 
-    expect((await getMark(`/v1/collection/marks/league/${row!.id}`)).statusCode).toBe(404);
+    expect((await getMark(`/v1/collection/marks/honour/${honourId}`)).statusCode).toBe(404);
     expect((await getMark("/v1/collection/marks/club/not-an-id")).statusCode).toBe(404);
   });
 });

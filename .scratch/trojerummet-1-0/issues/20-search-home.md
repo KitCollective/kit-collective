@@ -14,7 +14,7 @@ write-scope: apps/mobile/app/(tabs)/search/**, apps/mobile/src/search/**, apps/m
 League logos without boxes, my teams with names, underline tabs. League marks are not served to Collectors yet (05 covered clubs and national teams only).
 
 ## Acceptance criteria
-- [ ] League marks are served the same way as club marks.
+- [x] League marks are served the same way as club marks.
 - [x] Loading and offline have a state (not drawn).
 - [x] "Se alle" has a destination (not drawn).
 
@@ -29,9 +29,17 @@ League logos without boxes, my teams with names, underline tabs. League marks ar
 
 - "Samlere" shelf, "Se alle", and the jersey count after the kind in a typeahead hit ("Spiller · 2 trøjer"; the board shows the kind only).
 
+## League marks (scope widened)
+
+Nicklas approved on 2026-11-30 that league marks are shown to Collectors, outside this write-scope: `packages/domain`, migration `0044_catalog_mark_league_visibility`, ADR-0069 with a supersession note on ADR-0068, `CONTEXT.md`, and the tests of the old rule (`catalog-mark-visibility`, `collection-marks`). League marks only, signed-in app surfaces; `rights` stays `unresolved`.
+
+Not proven: the API test and the migration have not run (no database here; CI is their first run), and no real league mark bytes.
+
 ## Open
 
-- League marks and the "Ligaer" row: not built. Serving them needs `packages/domain`, a `packages/db` migration and an ADR, all outside this write-scope.
+- The "Ligaer" row is not built: the app has no list of leagues to draw it from.
+- Seed's mapper (`seed/apify/src/map/index.ts`) still stores new club and league marks as `admin_only`; only the catalog-marks run uses the Collector rule. Not changed.
+- Migration `0044` must be applied after the waitlist migration `0043` (open PR 511), or Drizzle skips one of them.
 - A league logo has no destination: no league page is drawn or listed.
 - Tiles show the kit type, not the player: the discover response carries no player.
 - Shared `Avatar` has no 44 size; a Collector row shows 32 in the 44 slot.
