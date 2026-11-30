@@ -3,6 +3,7 @@ import { Pressable as NativePressable, View } from "react-native";
 import { useKitTheme } from "@/kit-theme";
 import { Crest } from "./crest";
 import { moveTargetStyle } from "./move-target-style";
+import { StatusPill } from "./status-pill";
 import { Text } from "./text";
 
 export type MoveTargetProps = {
@@ -10,6 +11,8 @@ export type MoveTargetProps = {
   crestName?: string | null;
   /** The photo count, or the words that move the chosen photo here. */
   trailing: string;
+  /** Only on a pile that waits for the Collector's look. */
+  pill?: string | null;
   /** The chosen photo can be moved here: the heading becomes the button. */
   canTake: boolean;
   onTake: () => void;
@@ -23,6 +26,7 @@ export function MoveTarget({
   title,
   crestName,
   trailing,
+  pill,
   canTake,
   onTake,
   children,
@@ -36,7 +40,7 @@ export function MoveTarget({
       <NativePressable
         testID={testID ? `${testID}-take` : undefined}
         accessibilityRole={canTake ? "button" : "header"}
-        accessibilityLabel={`${title}, ${trailing}`}
+        accessibilityLabel={[title, pill, trailing].filter(Boolean).join(", ")}
         disabled={!canTake}
         onPress={onTake}
         style={style.heading}
@@ -47,6 +51,7 @@ export function MoveTarget({
             {title}
           </Text>
         </View>
+        {pill ? <StatusPill label={pill} /> : null}
         <Text variant={canTake ? "label" : "caption"}>{trailing}</Text>
       </NativePressable>
       <View style={style.photos}>{children}</View>

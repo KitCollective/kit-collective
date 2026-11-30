@@ -113,6 +113,7 @@ export default function PilesScreen() {
                 title={pile.title}
                 crestName={pile.crestName}
                 trailing={pile.trailing}
+                pill={pile.pill}
                 canTake={pile.canTake}
                 onTake={() => pile.draftId && move({ kind: "jersey", draftId: pile.draftId })}
               >

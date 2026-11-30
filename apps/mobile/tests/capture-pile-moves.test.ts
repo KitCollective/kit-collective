@@ -131,4 +131,9 @@ describe("the piles", () => {
       [false, "1 foto"],
     ]);
   });
+
+  it("marks the pile Vision was unsure about", () => {
+    const view = pilesView(grouped(), { selectedUri: null });
+    expect(view.map((pile) => pile.pill)).toEqual([null, "Tjek bunke", null]);
+  });
 });

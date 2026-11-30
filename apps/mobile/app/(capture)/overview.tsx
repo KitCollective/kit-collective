@@ -261,7 +261,7 @@ export default function CaptureOverviewScreen() {
           />
         ) : null}
       </Inline>
-      <Inset x="lg">
+      <Inset x="lg" y="sm">
         <Stack gap="xs">
           <Text variant="screenTitle" accessibilityRole="header">
             {title}

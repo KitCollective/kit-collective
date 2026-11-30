@@ -127,6 +127,8 @@ export type Pile = {
   title: string;
   crestName: string | null;
   photos: Array<{ uri: string; label: string; selected: boolean }>;
+  /** The pill on the pile Vision was unsure it grouped right. */
+  pill: string | null;
   /** The chosen photo can be moved here. */
   canTake: boolean;
   trailing: string;
@@ -141,6 +143,7 @@ export function pilesView(
     title: string,
     crestName: string | null,
     uris: string[],
+    doubtful = false,
   ): Pile => {
     const holds = selectedUri !== null && uris.includes(selectedUri);
     const full = draftId !== null && uris.length >= MAX_USER_JERSEY_PHOTOS;
@@ -154,6 +157,7 @@ export function pilesView(
         label: copy.capture.piles.photoLabel(index + 1, title),
         selected: uri === selectedUri,
       })),
+      pill: doubtful ? copy.capture.bulk.pill.piles : null,
       canTake: waiting && !full,
       trailing: waiting
         ? full
@@ -171,12 +175,8 @@ export function pilesView(
       const title = side
         ? [side, season].filter(Boolean).join(" ")
         : copy.capture.common.jerseyNumber(index + 1);
-      return pile(
-        draft.id,
-        title,
-        side,
-        draft.photos.map((photo) => photo.uri),
-      );
+      const uris = draft.photos.map((photo) => photo.uri);
+      return pile(draft.id, title, side, uris, draft.needsCheck);
     });
 
   return state.unboundUris.length > 0
