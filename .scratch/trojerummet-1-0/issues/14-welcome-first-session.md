@@ -43,9 +43,7 @@ Restyle the first session. The new welcome (examples and "Brug mit eget foto") r
 
 **Outside the write-scope**: `.maestro/subflows/sign-in-ui.yaml` answers the new cookie sheet; `scripts/mobile-style-baseline.json` lost two entries; older source-text tests follow the new markup.
 
-**Seen on the iOS 27 simulator** (welcome, try-it result, the source sheet from Kom i gang, and the whole `regression/first-session` flow as updated here)
-
-**Also seen there** (against a local API, the native binary cached for the same mobile dependencies with this branch's JavaScript swapped in, flows written for this check and not committed): Kom i gang sheet, invalid e-mail, code step, wrong code, expired code, new code, cookies, "Kun nødvendige" through to Samling, analysis failed, and analysis reading (against a stalled API).
+**Seen on the iOS 27 simulator**: welcome, try-it result, the source sheet from Kom i gang and the whole `regression/first-session` flow as updated here. Also, before the welcome was rebuilt (against a local API, the native binary cached for the same mobile dependencies with this branch's JavaScript swapped in, flows written for this check and not committed): Kom i gang sheet, invalid e-mail, code step, wrong code, expired code, new code, cookies, "Kun nødvendige" through to Samling, analysis failed, and analysis reading (against a stalled API).
 
 **Not seen or not tried**: the software keyboard on the code step (no screenshot shows it, also after tapping the field; the simulator had been typed into by Maestro first, so check by hand), the scan line moving, Reduce Motion, haptics, dark mode, large Dynamic Type, the sheet opening over analysis or after a social sign-in (the cookie sheet waits for the door sheet to leave on iOS), "Acceptér alle" and "Bekræft mine valg" on device, a failed cookie save, the throttle banner, the other eight regression flows, small and large phones, Android, a physical device.
 
