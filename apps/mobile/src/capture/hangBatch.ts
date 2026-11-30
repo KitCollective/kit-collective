@@ -36,7 +36,8 @@ export function addRun(
       ...earlier.filter((draft) => !jerseyIdOf.has(draft.id)),
       ...attempted.filter((draft) => stillFailed.has(draft.id) && !known.has(draft.id)),
     ],
-    offline: result.offline,
+    // A run that failed nothing says nothing about why the others are still waiting.
+    offline: result.failedIds.length > 0 ? result.offline : (batch?.offline ?? false),
   };
 }
 

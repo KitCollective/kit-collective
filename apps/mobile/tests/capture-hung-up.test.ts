@@ -133,6 +133,16 @@ describe("the batch across retries", () => {
     expect(continueWithHung(none)).toBeNull();
   });
 
+  it("keeps the reason for the others when one retried jersey gets up", async () => {
+    const [a, b, c] = three();
+    const offline = addRun(null, [a, b, c], await run([a, b, c], [a.id], true));
+
+    const afterOne = addRun(offline, [a], await run([a]));
+
+    expect(afterOne.failed.map((draft) => draft.id)).toEqual([b.id, c.id]);
+    expect(failedUploadView(afterOne).caption).toBe("Forbindelsen røg. De andre 2 er gemt.");
+  });
+
   it("shows the overview when there is no batch", () => {
     expect(batchScreen(null)).toBe("overview");
   });
