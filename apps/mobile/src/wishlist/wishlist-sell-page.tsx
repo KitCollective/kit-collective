@@ -1,123 +1,94 @@
-import { StyleSheet, Text, View } from "react-native";
-import { ScreenHeader } from "@/components/screen-header";
-import { Button } from "@/components/ui";
+import { ScrollView, View } from "react-native";
+import { useKitTheme } from "@/kit-theme";
 import type { SellPage } from "@/premium/plus-view-model";
-import { PriceSkeleton } from "@/premium/price-skeleton";
-import { useTypography } from "@/theme/brand-fonts";
-import { radius, space, type, withAlpha } from "@/theme/tokens";
 import { useStableSafeAreaInsets } from "@/theme/use-stable-safe-area-insets";
-import { useTheme } from "@/theme/use-theme";
-
-const THUMB_WIDTH = 84;
-const THUMB_HEIGHT = 105;
+import { Button, Crest, Screen, ScreenHeader, Skeleton, StatusPill, Text } from "@/ui";
+import { wishlistSellPageStyle } from "./wishlist-sell-page-style";
 
 type WishlistSellPageProps = {
   sell: SellPage;
   onPressPlus: () => void;
 };
 
+/** A picture of the feature, not a real wish: the handles are made up and there are no photos. */
+const EXAMPLE = {
+  title: "Arsenal, hjemme",
+  detail: "Størrelse M",
+  season: "11/12",
+  newLabel: "2 nye",
+  handles: ["frederik_kits", "gooner_dk"],
+  caption: "Eksempel",
+};
+
 /**
- * Ønsker for a Collector without Plus: it says what the feature does, shows one example Wish row
- * and one button. Nothing opens or starts by itself (docs/design-system.md → Ønsker, Without Plus).
+ * Ønsker for a Collector without Plus: it says what the feature does, shows one example Wish and
+ * one button. Nothing opens or starts by itself (docs/design-system.md → Ønsker, Without Plus).
  */
 export function WishlistSellPage({ sell, onPressPlus }: WishlistSellPageProps) {
-  const theme = useTheme();
-  const typography = useTypography();
+  const style = wishlistSellPageStyle(useKitTheme());
   const insets = useStableSafeAreaInsets();
 
   return (
-    <View style={[styles.screen, { backgroundColor: theme.canvas }]} testID="wishlist-sell-page">
+    <Screen testID="wishlist-sell-page">
       <ScreenHeader title="Ønsker" />
-      <View style={styles.pitch}>
-        <Text style={[typography.title, { color: theme.contentPrimary }]}>
-          Få besked, når trøjen dukker op
-        </Text>
-        <Text style={[typography.body, { color: theme.contentSecondary }]}>
-          Vi siger til, når en samler åbner den for bud.
-        </Text>
+      <ScrollView style={style.body}>
+        <View style={style.pitch}>
+          <Text variant="title">Få besked, når trøjen dukker op</Text>
+          <Text variant="body" color="contentSecondary">
+            Vi siger til, når en samler åbner den for bud.
+          </Text>
+        </View>
         <View
-          style={[styles.example, { backgroundColor: theme.fillSecondary }]}
+          style={style.example}
           accessible
-          accessibilityLabel="Eksempel på et ønske, 2 nye"
+          accessibilityLabel={`Eksempel på et ønske, ${EXAMPLE.title}, ${EXAMPLE.newLabel}`}
           testID="wishlist-example-row"
         >
-          <View style={styles.exampleHead}>
-            <Text style={[typography.caption, { color: theme.contentMuted }]}>Eksempel</Text>
-            <View style={[styles.pill, { backgroundColor: theme.fillPrimary }]}>
-              <Text style={[typography.captionSm, { color: theme.contentInverse }]}>2 nye</Text>
+          <View style={style.head}>
+            <Crest name={EXAMPLE.title} size="lg" />
+            <View style={style.headText}>
+              <Text variant="heading">{EXAMPLE.title}</Text>
+              <Text variant="caption" color="contentSecondary">
+                {EXAMPLE.detail}
+              </Text>
             </View>
+            <Text variant="seasonSm">{EXAMPLE.season}</Text>
           </View>
-          <View style={styles.thumbs}>
-            <View
-              style={[styles.thumb, { backgroundColor: withAlpha(theme.contentPrimary, 0.08) }]}
-            />
-            <View
-              style={[styles.thumb, { backgroundColor: withAlpha(theme.contentPrimary, 0.08) }]}
-            />
+          <View style={style.photos}>
+            {EXAMPLE.handles.map((handle, index) => (
+              <View key={handle} style={style.photo}>
+                <View style={[style.frame, { aspectRatio: style.frameAspect }]}>
+                  {index === 0 ? (
+                    <View style={style.pill}>
+                      <StatusPill label={EXAMPLE.newLabel} />
+                    </View>
+                  ) : null}
+                </View>
+                <Text variant="caption" color="contentSecondary">
+                  {handle}
+                </Text>
+              </View>
+            ))}
           </View>
+          <Text variant="caption" color="contentSecondary">
+            {EXAMPLE.caption}
+          </Text>
         </View>
-      </View>
-      <View style={[styles.dock, { paddingBottom: insets.bottom + space.insetMd }]}>
-        <Button
-          label={sell.buttonLabel}
-          testID="wishlist-plus-cta"
-          variant="primary"
-          width="fill"
-          onPress={onPressPlus}
-        />
-        <View style={styles.caption}>
+      </ScrollView>
+      <View style={[style.dock, { paddingBottom: insets.bottom + style.dock.gap }]}>
+        <Button label={sell.buttonLabel} testID="wishlist-plus-cta" onPress={onPressPlus} />
+        <View style={style.caption}>
           {sell.caption ? (
-            <Text style={[typography.caption, { color: theme.contentSecondary }]}>
+            <Text variant="caption" color="contentSecondary">
               {sell.caption}
             </Text>
           ) : (
-            <PriceSkeleton width={space.insetLg * 4} height={type.caption.lineHeight} />
+            <View style={style.captionSkeleton}>
+              <Skeleton shape="line" />
+            </View>
           )}
         </View>
       </View>
-    </View>
+    </Screen>
   );
 }
-
-const styles = StyleSheet.create({
-  screen: {
-    flex: 1,
-  },
-  pitch: {
-    flex: 1,
-    paddingHorizontal: space.insetMd,
-    gap: space.gapMd,
-  },
-  example: {
-    borderRadius: radius.md,
-    padding: space.insetMd,
-    gap: space.gapMd,
-  },
-  exampleHead: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-  },
-  pill: {
-    borderRadius: radius.pill,
-    paddingHorizontal: space.insetSm,
-    paddingVertical: space.gapSm / 4,
-  },
-  thumbs: {
-    flexDirection: "row",
-    gap: space.gapSm,
-  },
-  thumb: {
-    width: THUMB_WIDTH,
-    height: THUMB_HEIGHT,
-    borderRadius: radius.sm,
-  },
-  dock: {
-    paddingHorizontal: space.insetMd,
-    gap: space.gapSm,
-  },
-  caption: {
-    alignItems: "center",
-    minHeight: type.caption.lineHeight,
-  },
-});

@@ -26,13 +26,11 @@
   "apps/mobile/src/components/toast-config.tsx": 2,
   "apps/mobile/src/components/top-tabs.tsx": 2,
   "apps/mobile/src/components/ui.tsx": 2,
-  "apps/mobile/src/components/wishlist-screen.tsx": 7,
   "apps/mobile/src/first-session/code-screen.tsx": 8,
   "apps/mobile/src/first-session/door-faces.tsx": 1,
   "apps/mobile/src/first-session/jersey-details-screen.tsx": 4,
   "apps/mobile/src/first-session/source-sheet.tsx": 2,
   "apps/mobile/src/first-session/vision-stage.tsx": 2,
   "apps/mobile/src/jersey-detail/jersey-detail-rows.tsx": 1,
-  "apps/mobile/src/search/bid-sent-toast.tsx": 1,
-  "apps/mobile/src/wishlist/wish-form-screen.tsx": 1
+  "apps/mobile/src/search/bid-sent-toast.tsx": 1
 }
