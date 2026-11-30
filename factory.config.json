@@ -258,6 +258,20 @@
         ]
       },
       {
+        "id": "ingest",
+        "package": "@kit/ingest",
+        "paths": [
+          "packages/ingest/**",
+          "packages/db/**",
+          "packages/domain/**"
+        ],
+        "command": "pnpm --filter ./packages/ingest test",
+        "timeoutSeconds": 900,
+        "needs": [
+          "postgres"
+        ]
+      },
+      {
         "id": "seed-shared",
         "package": "@kit/seed-shared",
         "paths": [

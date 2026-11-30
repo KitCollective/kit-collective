@@ -1,0 +1,37 @@
+{
+  "name": "@kit/ingest",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.test.json --noEmit",
+    "test": "vitest run",
+    "start:worker": "node dist/worker-main.js",
+    "import:sitemap": "node dist/scripts/import-sitemap.js",
+    "migrate:legacy-kits": "node dist/scripts/migrate-legacy-kits.js"
+  },
+  "dependencies": {
+    "@aws-sdk/client-s3": "^3.758.0",
+    "@kit/db": "workspace:*",
+    "@kit/domain": "workspace:*",
+    "pg": "^8.13.1",
+    "pg-copy-streams": "^6.0.6"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.5",
+    "@types/pg": "^8.11.10",
+    "@types/pg-copy-streams": "^1.2.5",
+    "typescript": "^5.7.3",
+    "vitest": "^5.1.2"
+  }
+}

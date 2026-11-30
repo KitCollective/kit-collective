@@ -7,6 +7,7 @@ import { DbModule } from "./db/db.module.js";
 import { E2eModule } from "./e2e/e2e.module.js";
 import { HealthModule } from "./health/health.module.js";
 import { IdentityModule } from "./identity/identity.module.js";
+import { IngestModule } from "./ingest/ingest.module.js";
 import { ModerationModule } from "./moderation/moderation.module.js";
 import { NotifyModule } from "./notify/notify.module.js";
 import { VisionModule } from "./vision/vision.module.js";
@@ -27,6 +28,7 @@ import { WishlistModule } from "./wishlist/wishlist.module.js";
     WaitlistModule,
     ModerationModule,
     AdminModule,
+    IngestModule,
     E2eModule,
   ],
 })

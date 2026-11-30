@@ -1,0 +1,32 @@
+# ingest-worker — 24/7 Coolify application (not a one-shot job). See docs/runbooks/ingest-worker.md.
+#
+# Secrets are set in Coolify as secret env vars, one value per lane (development / staging /
+# production never share a key). Never commit values; this file only names them.
+#   FIRECRAWL_API_KEY       secret, Firecrawl key for this lane only
+#   INGEST_WEBHOOK_SECRET   secret, signs outgoing job.completed / job.failed / job.blocked
+#   DATABASE_URL            secret, the lane's Postgres (sslmode=require)
+#   R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY   secret
+# INGEST_HMAC_SECRET belongs to the API (apps/api), not this worker.
+
+services:
+  ingest-worker:
+    build:
+      context: ../../..
+      dockerfile: packages/ingest/coolify/Dockerfile
+    image: kit-collective-ingest-worker:latest
+    restart: unless-stopped
+    mem_limit: 512m
+    stop_grace_period: 60s
+    environment:
+      DATABASE_URL: ${DATABASE_URL:?set in Coolify}
+      FIRECRAWL_API_KEY: ${FIRECRAWL_API_KEY:?set in Coolify}
+      INGEST_WEBHOOK_SECRET: ${INGEST_WEBHOOK_SECRET:-}
+      INGEST_WEBHOOK_URL: ${INGEST_WEBHOOK_URL:-}
+      R2_ENDPOINT: ${R2_ENDPOINT:?set in Coolify}
+      R2_ACCESS_KEY_ID: ${R2_ACCESS_KEY_ID:?set in Coolify}
+      R2_SECRET_ACCESS_KEY: ${R2_SECRET_ACCESS_KEY:?set in Coolify}
+      INGEST_RAW_BUCKET: ${INGEST_RAW_BUCKET:-}
+      R2_BUCKET: ${R2_BUCKET:-}
+      INGEST_PAGES_PER_SECOND: ${INGEST_PAGES_PER_SECOND:-1}
+      INGEST_FIRECRAWL_MIN_INTERVAL_MS: ${INGEST_FIRECRAWL_MIN_INTERVAL_MS:-1000}
+      INGEST_FETCH_ENABLED: ${INGEST_FETCH_ENABLED:-true}

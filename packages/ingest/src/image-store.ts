@@ -1,0 +1,91 @@
+import { HeadObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
+import { assertIngestBucket, r2EndpointFromEnv } from "./r2-env.js";
+
+export { r2EndpointFromEnv } from "./r2-env.js";
+
+/** Storage for kit images (binary). The key contains the sha256, so nothing is overwritten. */
+export interface ImageStore {
+  /** Returns true if the object was written, false if it already existed. */
+  put(key: string, body: Uint8Array, contentType: string): Promise<boolean>;
+  exists(key: string): Promise<boolean>;
+}
+
+/** R2 key: kits/fka/{fka_kit_id}/{sha256}.{ext} */
+export function kitImageObjectKey(fkaKitId: string, sha256: string, ext: string): string {
+  return `kits/fka/${fkaKitId}/${sha256}.${ext}`;
+}
+
+export class MemoryImageStore implements ImageStore {
+  readonly objects = new Map<string, { body: Uint8Array; contentType: string }>();
+
+  async put(key: string, body: Uint8Array, contentType: string): Promise<boolean> {
+    if (this.objects.has(key)) {
+      return false;
+    }
+    this.objects.set(key, { body, contentType });
+    return true;
+  }
+
+  async exists(key: string): Promise<boolean> {
+    return this.objects.has(key);
+  }
+}
+
+/**
+ * Images go into the lane's own bucket: INGEST_IMAGE_BUCKET, else R2_BUCKET
+ * (development = kc-development). Never into another lane's bucket.
+ */
+export class R2ImageStore implements ImageStore {
+  private readonly client: S3Client;
+
+  constructor(
+    readonly bucket: string,
+    client?: S3Client,
+  ) {
+    this.client =
+      client ??
+      new S3Client({
+        region: "auto",
+        endpoint: r2EndpointFromEnv() ?? undefined,
+        credentials: {
+          accessKeyId: process.env.R2_ACCESS_KEY_ID ?? "",
+          secretAccessKey: process.env.R2_SECRET_ACCESS_KEY ?? "",
+        },
+        forcePathStyle: true,
+      });
+  }
+
+  static fromEnv(): R2ImageStore {
+    const bucket = process.env.INGEST_IMAGE_BUCKET || process.env.R2_BUCKET || "";
+    const missing = ["R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY"].filter((n) => !process.env[n]);
+    if (!r2EndpointFromEnv()) {
+      missing.push("R2_ENDPOINT or R2_ACCOUNT_ID");
+    }
+    if (!bucket) {
+      missing.push("INGEST_IMAGE_BUCKET or R2_BUCKET");
+    }
+    if (missing.length > 0) {
+      throw new Error(`Image store not configured; missing ${missing.join(", ")}.`);
+    }
+    return new R2ImageStore(assertIngestBucket(bucket, "INGEST_IMAGE_BUCKET or R2_BUCKET"));
+  }
+
+  async exists(key: string): Promise<boolean> {
+    try {
+      await this.client.send(new HeadObjectCommand({ Bucket: this.bucket, Key: key }));
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  async put(key: string, body: Uint8Array, contentType: string): Promise<boolean> {
+    if (await this.exists(key)) {
+      return false;
+    }
+    await this.client.send(
+      new PutObjectCommand({ Bucket: this.bucket, Key: key, Body: body, ContentType: contentType }),
+    );
+    return true;
+  }
+}

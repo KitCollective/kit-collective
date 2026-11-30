@@ -60,6 +60,7 @@ test("a change selects the packages that depend on it and no others", () => {
   assert.deepEqual(packagesOf(select("packages/db/migrations/0001_x.sql")), [
     "@kit/api",
     "@kit/db",
+    "@kit/ingest",
     "@kit/seed-apify",
     "@kit/seed-mcp",
   ]);
