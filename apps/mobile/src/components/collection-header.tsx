@@ -1,9 +1,10 @@
-import { View } from "react-native";
+import { useWindowDimensions, View } from "react-native";
 import { collectionHeaderStyle } from "@/collection/collection-header-style";
 import { COLLECTION_LAYOUTS, type CollectionLayout } from "@/collection/collection-view-prefs";
 import { useKitTheme } from "@/kit-theme";
 import { copy } from "@/locales";
 import { IconButton, ScreenHeader, SegmentedControl } from "@/ui";
+import { isLargeText } from "@/ui/large-text";
 
 type CollectionHeaderProps = {
   /** Raised beside the title. */
@@ -21,7 +22,8 @@ export function CollectionHeader({
   layout = "grid",
   onLayoutChange,
 }: CollectionHeaderProps) {
-  const style = collectionHeaderStyle(useKitTheme());
+  const { fontScale } = useWindowDimensions();
+  const style = collectionHeaderStyle(useKitTheme(), { largeText: isLargeText(fontScale) });
   const action = onAddPress
     ? {
         icon: "add" as const,

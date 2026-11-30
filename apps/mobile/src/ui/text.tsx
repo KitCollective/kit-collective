@@ -8,6 +8,7 @@ import { type TextColor, type TextVariant, textStyle } from "./text-style";
 export type TextProps = Pick<
   NativeTextProps,
   | "numberOfLines"
+  | "adjustsFontSizeToFit"
   | "accessibilityRole"
   | "accessibilityLabel"
   | "testID"

@@ -1,4 +1,4 @@
-import { Pressable as NativePressable, View } from "react-native";
+import { Pressable as NativePressable, useWindowDimensions, View } from "react-native";
 import { useKitTheme } from "@/kit-theme";
 import { Crest, Text } from "@/ui";
 import { pressStyle } from "@/ui/pressable-style";
@@ -29,7 +29,8 @@ export function JerseyHeader({
   onPlayerPress,
 }: JerseyHeaderProps) {
   const theme = useKitTheme();
-  const style = jerseyHeaderStyle(theme);
+  const { fontScale } = useWindowDimensions();
+  const style = jerseyHeaderStyle(theme, { title: header.title, fontScale });
 
   return (
     <View style={style.container} testID="jersey-detail-title">

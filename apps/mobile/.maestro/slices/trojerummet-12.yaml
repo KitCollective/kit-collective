@@ -1,0 +1,84 @@
+# Trøjerummet ticket 12: Samling's grid, the rail and the own jersey page, for the appearance
+# check. The flow only takes the pictures; dark and large text are device settings, set before a
+# run with `xcrun simctl ui <udid> appearance dark` and `content_size accessibility-large`.
+# run-local.sh turns Reduce Motion on.
+#
+#   apps/mobile/.maestro/run-local.sh slices/trojerummet-12.yaml
+#
+# design-sections: Trøjerummet colour (semantic), Trøjerummet type, Trøjerummet 7: accessibility floor
+#
+# FIXTURE (apps/api/src/e2e/test-data.fixture.ts): FC København (...0101) has one unanswered Bud,
+# so its tile has the pill and its page the bid row. AGF (...0104) is private, so its tile has the lock.
+appId: app.kitcollective.mobile
+name: trojerummet-12
+---
+- runFlow:
+    file: ../subflows/sign-in.yaml
+    env:
+      EMAIL: ${MAESTRO_COLLECTOR_EMAIL}
+# The test data gives the Collector "Lys", which beats the device. "System" hands the choice
+# back to the device; a relaunch lands on Samling again.
+- tapOn: "Profil"
+- tapOn:
+    id: profile-settings
+- scrollUntilVisible:
+    element:
+      id: settings-appearance
+- tapOn:
+    id: settings-appearance
+- tapOn: "System"
+- extendedWaitUntil:
+    notVisible:
+      id: appearance-sheet
+    timeout: 10000
+- runFlow: ../subflows/settle.yaml
+- stopApp
+- launchApp:
+    stopApp: true
+# The grid with the crest filter bar.
+- extendedWaitUntil:
+    visible:
+      id: crest-filter-bar
+    timeout: 15000
+- runFlow: ../subflows/settle.yaml
+- takeScreenshot: kc__trojerummet-12__01-grid
+# The rail, then one jersey brought forward.
+- tapOn:
+    id: collection-layout-rail
+- extendedWaitUntil:
+    visible:
+      id: collection-rail
+    timeout: 10000
+- runFlow: ../subflows/settle.yaml
+- takeScreenshot: kc__trojerummet-12__02-rail
+- scrollUntilVisible:
+    element:
+      id: rail-jersey-e2e00000-0000-4000-8000-000000000101
+    centerElement: true
+- tapOn:
+    id: rail-jersey-e2e00000-0000-4000-8000-000000000101
+- extendedWaitUntil:
+    visible:
+      id: rail-caption
+    timeout: 10000
+- runFlow: ../subflows/settle.yaml
+- takeScreenshot: kc__trojerummet-12__03-rail-forward
+# The own jersey page, top to bottom.
+- tapOn:
+    id: rail-jersey-e2e00000-0000-4000-8000-000000000101
+- extendedWaitUntil:
+    visible:
+      id: jersey-detail-own
+    timeout: 15000
+- extendedWaitUntil:
+    visible:
+      id: jersey-detail-back
+    timeout: 15000
+- runFlow: ../subflows/settle.yaml
+- takeScreenshot: kc__trojerummet-12__04-jersey
+- scroll
+- runFlow: ../subflows/settle.yaml
+- takeScreenshot: kc__trojerummet-12__05-jersey-facts
+- scroll
+- runFlow: ../subflows/settle.yaml
+- takeScreenshot: kc__trojerummet-12__06-jersey-end

@@ -50,6 +50,23 @@ describe.each(both)("the own jersey page in %s", (_name, theme) => {
     }
   });
 
+  it("keeps the season beside a club name that can wrap between its words", () => {
+    // 390 wide: 358 between the edges, less crest (52), two gaps (24) and "2023/24" (131).
+    const room = 358 - 52 - 24 - 131;
+    const header = jerseyHeaderStyle(theme, { title: "FC København", fontScale: 1 });
+
+    expect(header.text.flexBasis).toBeLessThanOrEqual(room);
+  });
+
+  it("moves the season down rather than break a long word of the name", () => {
+    const short = jerseyHeaderStyle(theme, { title: "FC København", fontScale: 1 });
+    const long = jerseyHeaderStyle(theme, { title: "Borussia Mönchengladbach", fontScale: 1 });
+    const large = jerseyHeaderStyle(theme, { title: "FC København", fontScale: 2 });
+
+    expect(long.text.flexBasis).toBeGreaterThan(358 - 52 - 24 - 131);
+    expect(large.text.flexBasis).toBeGreaterThanOrEqual(2 * short.text.flexBasis - 1);
+  });
+
   it("marks the bid row's action as waiting for the Collector, between hairlines", () => {
     const style = jerseyBidRowStyle(theme);
 
