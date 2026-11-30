@@ -4,12 +4,14 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { BackHandler, ScrollView } from "react-native";
 import { useAuth } from "@/auth/AuthProvider";
 import { type BulkTile as BulkTileModel, bulkOverviewView } from "@/capture/bulkOverview";
+import { useCaptureChooser } from "@/capture/capture-chooser";
 import { captureScrollStyle } from "@/capture/capture-style";
 import {
   emptyOverview,
   firstUnsavedDraftId,
   inboxRow,
   pendingUploadFailures,
+  unsavedDraftCount,
   uploadFailureRow,
 } from "@/capture/captureOverview";
 import {
@@ -24,11 +26,14 @@ import {
 } from "@/capture/captureSession";
 import { resolveVisionEnabled } from "@/capture/chooserVision";
 import { visionMatcherRemainingToOutOfQuota } from "@/capture/confirmVisionQuota";
+import { failedUploadView, hungUpView } from "@/capture/hangBatch";
+import { HungUpScreen } from "@/capture/hung-up-screen";
 import { identityRunKey, isIdentityReadNeeded } from "@/capture/identityDraftQueue";
 import { visionRequestToken } from "@/capture/identitySuggestRequest";
 import { leaveOverviewSession, unparkSessionById } from "@/capture/parkedSession";
 import { SortingScreen } from "@/capture/sorting-screen";
 import { sortingScreenShown, sortingView } from "@/capture/sortingPiles";
+import { UploadFailedScreen } from "@/capture/upload-failed-screen";
 import { useConfirmExit } from "@/capture/use-confirm-exit";
 import { useConfirmGrouping } from "@/capture/use-confirm-grouping";
 import { useConfirmVision } from "@/capture/use-confirm-vision";
@@ -81,7 +86,9 @@ export default function CaptureOverviewScreen() {
     }
   }, [grouping.analyzing]);
   const [focused, setFocused] = useState(true);
-  const { hanging, hangUp } = useHangUp({ sessionId, accessToken: sessionToken, mutate });
+  const hang = useHangUp({ sessionId, accessToken: sessionToken, mutate });
+  const { hanging, undoing, hangUp } = hang;
+  const captureChooser = useCaptureChooser();
 
   // Each jersey is read once the piles have stopped moving. Reading pauses while another screen
   // of the flow is on top, which reads its own.
@@ -134,12 +141,19 @@ export default function CaptureOverviewScreen() {
   useFocusEffect(
     useCallback(() => {
       const subscription = BackHandler.addEventListener("hardwareBackPress", () => {
-        exitToCollection();
+        // An undo under way finishes first: it puts the jerseys back in this session.
+        if (!undoing) {
+          exitToCollection();
+        }
         return true;
       });
       return () => subscription.remove();
-    }, [exitToCollection]),
+    }, [exitToCollection, undoing]),
   );
+
+  useEffect(() => {
+    navigation.setOptions({ gestureEnabled: !undoing });
+  }, [navigation, undoing]);
 
   useEffect(
     () => navigation.addListener("beforeRemove", () => leaveSession()),
@@ -235,6 +249,42 @@ export default function CaptureOverviewScreen() {
         onCloseQuestion={() => setQuestionClosed(true)}
         onSortByHand={handleSortByHand}
         onClose={exitToCollection}
+      />
+    );
+  }
+
+  if (hang.batch && hang.screen === "failed") {
+    return (
+      <UploadFailedScreen
+        view={failedUploadView(hang.batch)}
+        retrying={hanging}
+        onRetryAll={() => hang.retry()}
+        onRetryOne={hang.retry}
+        onContinue={hang.continueOn}
+        onClose={exitToCollection}
+      />
+    );
+  }
+
+  if (hang.batch && hang.screen === "hung") {
+    const hungView = hungUpView(hang.batch, {
+      total: hang.total,
+      unfinished: unsavedDraftCount(state) > 0 || state.unboundUris.length > 0,
+    });
+    return (
+      <HungUpScreen
+        view={hungView}
+        undoing={undoing}
+        onSeeCollection={exitToCollection}
+        onSecondary={() => {
+          if (hungView.secondary.kind === "rest") {
+            hang.done();
+            return;
+          }
+          exitToCollection();
+          captureChooser.open();
+        }}
+        onUndo={() => void hang.undo()}
       />
     );
   }

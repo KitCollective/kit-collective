@@ -2023,6 +2023,90 @@ describe("Collection /v1", () => {
     expect(await findOwnJersey(app, owner, ownerJersey.id)).toBeDefined();
   });
 
+  describe("undo of a whole saved batch (Trøjerummet ticket 18)", () => {
+    async function undo(session: { accessToken: string }, jerseyIds: string[]) {
+      return app.inject({
+        method: "POST",
+        url: "/v1/collection/jerseys/delete-batch",
+        headers: { authorization: `Bearer ${session.accessToken}` },
+        payload: { jerseyIds },
+      });
+    }
+
+    it("removes every jersey of the batch in one request and keeps the others (owner)", async () => {
+      const fixture = await insertClubSeasonFixture();
+      const owner = await registerSession(app, "undo-batch-owner@example.com");
+      const kept = await saveJerseyForUser(app, owner, fixture);
+      const first = await saveJerseyForUser(app, owner, fixture);
+      const second = await saveJerseyForUser(app, owner, fixture);
+
+      const response = await undo(owner, [first.id, second.id]);
+
+      expect(response.statusCode).toBe(204);
+      expect(await findOwnJersey(app, owner, first.id)).toBeUndefined();
+      expect(await findOwnJersey(app, owner, second.id)).toBeUndefined();
+      expect(await findOwnJersey(app, owner, kept.id)).toBeDefined();
+      // A retry after a lost response has nothing left to do and says so quietly.
+      expect((await undo(owner, [first.id, second.id])).statusCode).toBe(204);
+    });
+
+    it("never touches another Collector's jersey", async () => {
+      const fixture = await insertClubSeasonFixture();
+      const owner = await registerSession(app, "undo-foreign-owner@example.com");
+      const peer = await registerSession(app, "undo-foreign-peer@example.com");
+      const ownerJersey = await saveJerseyForUser(app, owner, fixture);
+      const peerJersey = await saveJerseyForUser(app, peer, fixture);
+
+      const response = await undo(peer, [ownerJersey.id, peerJersey.id]);
+
+      expect(response.statusCode).toBe(204);
+      expect(await findOwnJersey(app, owner, ownerJersey.id)).toBeDefined();
+      expect(await findOwnJersey(app, peer, peerJersey.id)).toBeUndefined();
+    });
+
+    it("lets the same draft be saved again after the undo", async () => {
+      const fixture = await insertClubSeasonFixture();
+      const owner = await registerSession(app, "undo-resave-owner@example.com");
+      const draftId = randomUUID();
+      const save = async () => {
+        const response = await app.inject({
+          method: "POST",
+          url: "/v1/collection/jerseys/save",
+          headers: { authorization: `Bearer ${owner.accessToken}` },
+          payload: {
+            draftId,
+            clubId: fixture.clubId,
+            seasonId: fixture.seasonId,
+            type: "home",
+            size: "m",
+            condition: 7,
+            photos: [{ role: "front", source: "gallery", contentBase64: JPEG_BASE64 }],
+          },
+        });
+        expect(response.statusCode).toBe(201);
+        return collectionSaveResponseSchema.parse(JSON.parse(response.body)).jersey;
+      };
+      const before = await save();
+      expect((await undo(owner, [before.id])).statusCode).toBe(204);
+
+      const after = await save();
+
+      expect(after.id).not.toBe(before.id);
+      expect(await findOwnJersey(app, owner, after.id)).toBeDefined();
+    });
+
+    it("rejects an empty batch and an unauthenticated request", async () => {
+      const owner = await registerSession(app, "undo-invalid-owner@example.com");
+      expect((await undo(owner, [])).statusCode).toBe(400);
+      const anonymous = await app.inject({
+        method: "POST",
+        url: "/v1/collection/jerseys/delete-batch",
+        payload: { jerseyIds: [randomUUID()] },
+      });
+      expect(anonymous.statusCode).toBe(401);
+    });
+  });
+
   it("rejects unauthenticated photo add with 401", async () => {
     const response = await app.inject({
       method: "POST",
