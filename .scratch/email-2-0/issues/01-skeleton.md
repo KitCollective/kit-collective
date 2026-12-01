@@ -65,7 +65,7 @@ The three changes above are built: the footer's second line is the word **KitCol
 
 - `apps/api/src/notify/template/render-2.ts` (`renderMail2`), `types-2.ts` (`Mail2Definition`), `tokens-2.ts`, `headlines.ts` (the twelve keys, their lines and shown widths), `fixtures-2.ts` (the fixture list and its pages).
 - `apps/api/scripts/render-email-assets.mjs` renders the 24 headline images and the two lockups on their ground, and copies the font file. `apps/api/scripts/write-email-fixtures.mjs` writes the fixture pages. Both are described in `apps/api/assets/email/README.md`.
-- `apps/api/tests/notify-2.test.ts`: 27 tests, one or more per acceptance criterion.
+- `apps/api/tests/notify-2.test.ts`: 28 tests, one or more per acceptance criterion.
 - The old renderer, its tokens, types and parts, and every mail kind are untouched: `git diff` shows no change in `template/render.ts`, `parts.ts`, `tokens.ts`, `types.ts` or `kinds/`.
 
 **Calls this ticket made** (each is one value to change)

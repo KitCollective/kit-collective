@@ -48,7 +48,7 @@ await sharp(Buffer.from(crest)).png().toFile(path.join(out, "sample/crest.png"))
 const pages = fixturePages({
   assetBaseUrl: (assetBase ?? "assets").replace(/\/$/, ""),
   supportAddress: SUPPORT_PLACEHOLDER,
-  legalLine: process.env.EMAIL_LEGAL_LINE?.trim() || LEGAL_PLACEHOLDER,
+  legalLine: LEGAL_PLACEHOLDER,
 });
 for (const page of pages) {
   await writeFile(path.join(out, page.file), page.html);

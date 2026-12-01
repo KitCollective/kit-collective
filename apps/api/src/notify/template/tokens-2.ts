@@ -83,11 +83,9 @@ export const SUPPORTING: Responsive = {
 
 export const RAIL_HEIGHT = 3;
 export const PHOTO = { wide: { width: 600, height: 420 }, phone: { width: 375, height: 330 } };
-/** Not drawn at 375 (lock → Drawn and not drawn): the grey photo keeps its height there. */
-export const GREY_PHOTO = { width: 600, height: 340 };
 
 /**
- * The code and the price. Open (lock → Gaps, spec Open 9): these are the sizes in Saira Extra
+ * The code. Open (lock → Gaps, spec Open 9): these are the sizes in Saira Extra
  * Condensed; the size to use when that face is missing is Nicklas's decision.
  */
 export const LARGE_NUMERAL: Responsive = {
@@ -100,7 +98,6 @@ export const CODE = {
   groupGap: "0.145em",
   padding: { wide: { top: 28, bottom: 8 }, phone: { top: 22, bottom: 8 } },
 } as const;
-export const PRICE = { paddingTop: 28, paddingBottom: 4, gap: 14 } as const;
 export const LARGE_TEXT = {
   fontSize: 34,
   tracking: "-0.02em",

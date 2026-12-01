@@ -14,13 +14,13 @@ import {
   HEADLINES,
   headlineSize,
 } from "../dist/notify/template/headlines.js";
-import { renderMail2 } from "../dist/notify/template/render-2.js";
+import { LEGAL_SENDER_LINE, renderMail2 } from "../dist/notify/template/render-2.js";
 import type { Mail2Definition, UnderRail } from "../dist/notify/template/types-2.js";
 
 const CONFIG = {
   assetBaseUrl: "https://assets.test/email",
   supportAddress: "hjaelp@example.test",
-  legalLine: "KitCollective, Eksempel ApS, Eksempelvej 1, CVR 00000000",
+  legalLine: "Eksempel ApS, Eksempelvej 1, CVR 00000000",
 };
 
 const ASSET_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), "../assets/email");
@@ -127,10 +127,19 @@ describe("E-mail 2.0 skeleton", () => {
       "Se buddet",
       "Et bud er ikke et køb.",
       "Du får denne mail på grund af Arsenal.",
-      CONFIG.legalLine,
+      `>${LEGAL_SENDER_LINE}</div>`,
     ].map((needle) => html.indexOf(needle));
     expect(order.every((position) => position >= 0)).toBe(true);
     expect(order).toEqual([...order].sort((a, b) => a - b));
+  });
+
+  it("closes with the one word KitCollective as the legal sender line, whatever is configured", () => {
+    const { html, text } = renderMail2(jerseyMail, JERSEY, CONFIG);
+    expect(LEGAL_SENDER_LINE).toBe("KitCollective");
+    expect(html).toMatch(/<div class="c-secondary"[^>]*>KitCollective<\/div><\/td><\/tr><\/table>/);
+    expect(text.endsWith("\nKitCollective")).toBe(true);
+    expect(html).not.toContain("MANGLER");
+    expect(html).not.toContain(CONFIG.legalLine);
   });
 
   it("draws the rail across the full width with no inset", () => {
@@ -188,10 +197,10 @@ describe("E-mail 2.0 skeleton", () => {
       "550 kr",
       "Se buddet",
       "Du får denne mail på grund af Arsenal.",
-      CONFIG.legalLine,
     ]) {
       expect(shown).toContain(needed);
     }
+    expect(visibleText(jersey).trim().endsWith(`Arsenal. ${LEGAL_SENDER_LINE}`)).toBe(true);
     const code = renderMail2(codeMail, { code: "482913" }, CONFIG).html;
     expect(altTexts(code)).toContain("Din kode");
     expect(visibleText(code).replace(/ /g, "")).toContain("482913");
@@ -321,20 +330,13 @@ describe("E-mail 2.0 skeleton", () => {
     expect(message.html).toContain("line-height:42px");
     expect(message.text).toContain("Er du stadig interesseret?");
 
-    const price = renderMail2(
-      withUnderRail({ kind: "price", price: "39 kr", sideLine: "pr. måned" }),
-      null,
-      CONFIG,
-    );
-    expect(visibleText(price.html)).toContain("39 kr pr. måned");
-    expect(price.text).toContain("39 kr pr. måned");
-
-    const grey = renderMail2(
-      withUnderRail({ kind: "greyPhoto", url: "https://img.test/grey.jpg", alt: "Argentina 2006" }),
-      null,
-      CONFIG,
-    );
-    expect(grey.html).toMatch(/<img[^>]*src="https:\/\/img\.test\/grey\.jpg"[^>]*height="340"/);
+    // @ts-expect-error no mail prints a price under the rail (decided 2026-12-01)
+    const price: UnderRail = { kind: "price", price: "39 kr", sideLine: "pr. måned" };
+    // @ts-expect-error mail 11 shows a bundled image, not a photo greyed on the server
+    const grey: UnderRail = { kind: "greyPhoto", url: "https://img.test/grey.jpg", alt: "" };
+    for (const gone of [price, grey]) {
+      expect(() => renderMail2(withUnderRail(gone), null, CONFIG)).toThrow(/under the rail/);
+    }
 
     const nothing = renderMail2(withUnderRail({ kind: "none" }), null, CONFIG);
     expect(nothing.html).toMatch(/<td class="rail"[^>]*>[^<]*<\/td><\/tr><tr><td class="footer/);
@@ -349,7 +351,7 @@ describe("E-mail 2.0 skeleton", () => {
         "Arsenal\nHjemme, Henry 12, str. M\n550 kr",
         "Se buddet: https://app.test/bid?a=1&b=2",
         "Et bud er ikke et køb.",
-        `Du får denne mail på grund af Arsenal.\n${CONFIG.legalLine}`,
+        `Du får denne mail på grund af Arsenal.\n${LEGAL_SENDER_LINE}`,
       ].join("\n\n"),
     );
   });
@@ -385,14 +387,12 @@ describe("E-mail 2.0 skeleton", () => {
       mutedLine: () => hostile,
       reasonLine: () => hostile,
     };
-    const { html } = renderMail2(everything, null, { ...CONFIG, legalLine: hostile });
+    const { html } = renderMail2(everything, null, CONFIG);
     expect(html).not.toContain("<b>");
-    expect(html.split(escaped).length - 1).toBe(14);
+    expect(html.split(escaped).length - 1).toBe(13);
     for (const underRail of [
       { kind: "code", code: hostile },
       { kind: "largeText", text: hostile, label: hostile },
-      { kind: "price", price: hostile, sideLine: hostile },
-      { kind: "greyPhoto", url: hostile, alt: hostile },
     ] satisfies UnderRail[]) {
       const page = renderMail2(withUnderRail(underRail), null, CONFIG).html;
       expect(page).not.toContain("<b>");

@@ -19,7 +19,6 @@ import {
   FONT_DISPLAY,
   FONT_NUMERAL,
   FOOTER,
-  GREY_PHOTO,
   HEAD,
   JERSEY_ROW,
   LARGE_NUMERAL,
@@ -30,7 +29,6 @@ import {
   MUTED,
   PHONE_BREAKPOINT,
   PHOTO,
-  PRICE,
   RAIL_HEIGHT,
   SIDE,
   SUPPORTING,
@@ -140,8 +138,9 @@ ${phoneHeadline}
 }</style>`;
 }
 
-function photo(url: string, alt: string, size: { width: number; height: number }, phone: boolean) {
-  return `<img class="c-secondary${phone ? " photo" : ""}" src="${esc(url)}" width="${size.width}" height="${size.height}" alt="${esc(alt)}" style="${IMG}${FLUID}height:${size.height}px;object-fit:cover;object-position:50% 0;font-family:${FONT_COPY};${sized(MUTED)}color:${LIGHT_2.secondary};">`;
+function photo(url: string, alt: string): string {
+  const size = PHOTO.wide;
+  return `<img class="c-secondary photo" src="${esc(url)}" width="${size.width}" height="${size.height}" alt="${esc(alt)}" style="${IMG}${FLUID}height:${size.height}px;object-fit:cover;object-position:50% 0;font-family:${FONT_COPY};${sized(MUTED)}color:${LIGHT_2.secondary};">`;
 }
 
 /** The code as two groups of three. The gap is spacing, so a copy gives six digits. */
@@ -159,9 +158,7 @@ function underRailRow(thing: UnderRail): PartOutput | undefined {
     case "none":
       return undefined;
     case "photo":
-      return { html: `<td>${photo(thing.url, thing.alt, PHOTO.wide, true)}</td>`, text: "" };
-    case "greyPhoto":
-      return { html: `<td>${photo(thing.url, thing.alt, GREY_PHOTO, false)}</td>`, text: "" };
+      return { html: `<td>${photo(thing.url, thing.alt)}</td>`, text: "" };
     case "code":
       return {
         html: `<td class="c-primary code" style="padding:${CODE.padding.wide.top}px ${SIDE.wide}px ${CODE.padding.wide.bottom}px ${SIDE.wide}px;${numeral}letter-spacing:${CODE.tracking};">${codeGroups(thing.code)}</td>`,
@@ -178,11 +175,6 @@ function underRailRow(thing: UnderRail): PartOutput | undefined {
         text: thing.label === undefined ? thing.text : `${thing.label}\n${thing.text}`,
       };
     }
-    case "price":
-      return {
-        html: `<td class="side" style="padding:${PRICE.paddingTop}px ${SIDE.wide}px ${PRICE.paddingBottom}px ${SIDE.wide}px;"><table ${TABLE}><tr><td class="c-primary" valign="baseline" style="${numeral}white-space:nowrap;">${esc(thing.price)}</td><td class="c-secondary" valign="baseline" style="padding-left:${PRICE.gap}px;font-family:${FONT_COPY};${sized(SUPPORTING.wide)}color:${LIGHT_2.secondary};">${esc(thing.sideLine)}</td></tr></table></td>`,
-        text: `${thing.price} ${thing.sideLine}`,
-      };
     default: {
       const unsupported: never = thing;
       throw new Error(`Unsupported thing under the rail: ${JSON.stringify(unsupported)}`);
@@ -229,6 +221,9 @@ function mutedBlock(line: string): PartOutput {
     text: line,
   };
 }
+
+/** The legal sender line is this one word: no company name, address or CVR (decided 2026-12-01). */
+export const LEGAL_SENDER_LINE = "KitCollective";
 
 /**
  * Renders one E-mail 2.0 mail from its definition: Head (lockup, headline image, supporting
@@ -277,7 +272,7 @@ export function renderMail2<D>(
       ? `<tr><td class="body" style="padding:${BODY.wide.top}px ${SIDE.wide}px ${BODY.wide.bottom}px ${SIDE.wide}px;"><table ${TABLE} width="100%">${bodyRows}</table></td></tr>`
       : "";
   const footerLine = `font-family:${FONT_COPY};${sized(FOOTER)}color:${LIGHT_2.secondary};`;
-  const footer = `<tr><td class="footer hairline" style="border-top:1px solid ${LIGHT_2.hairline};padding:${FOOTER.top}px ${SIDE.wide}px ${FOOTER.bottom}px ${SIDE.wide}px;"><div class="c-secondary" style="${footerLine}">${esc(reason)}</div><div class="c-secondary" style="padding-top:${FOOTER.gap}px;${footerLine}">${esc(config.legalLine)}</div></td></tr>`;
+  const footer = `<tr><td class="footer hairline" style="border-top:1px solid ${LIGHT_2.hairline};padding:${FOOTER.top}px ${SIDE.wide}px ${FOOTER.bottom}px ${SIDE.wide}px;"><div class="c-secondary" style="${footerLine}">${esc(reason)}</div><div class="c-secondary" style="padding-top:${FOOTER.gap}px;${footerLine}">${esc(LEGAL_SENDER_LINE)}</div></td></tr>`;
 
   const html = `<!doctype html>
 <html lang="da"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>${esc(subject)}</title>${stylesheet(base)}</head><body class="bg-ground" style="margin:0;padding:0;background:${LIGHT_2.ground};"><div style="display:none;max-height:0;overflow:hidden;mso-hide:all;font-size:1px;line-height:1px;opacity:0;">${esc(preheader)}${"&nbsp;&zwnj;".repeat(40)}</div><table class="bg-ground" ${TABLE} width="100%" bgcolor="${LIGHT_2.ground}" style="background:${LIGHT_2.ground};"><tr><td align="center"><table ${TABLE} width="${WIDTH_2}" style="${COLUMN}">${head}${rail}${under}${body}${footer}</table></td></tr></table></body></html>`;
@@ -287,7 +282,7 @@ export function renderMail2<D>(
     supporting,
     underRail?.text,
     ...blocks.map((block) => block.text),
-    `${reason}\n${config.legalLine}`,
+    `${reason}\n${LEGAL_SENDER_LINE}`,
   ]
     .filter(Boolean)
     .join("\n\n");

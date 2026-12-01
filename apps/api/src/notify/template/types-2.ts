@@ -8,11 +8,7 @@ export type UnderRail =
   /** Code mails: six digits, always live text. */
   | { kind: "code"; code: string }
   /** Text mails 03 (with the label) and 08 (without). */
-  | { kind: "largeText"; text: string; label?: string }
-  /** Mail 10: the price with one line beside it. */
-  | { kind: "price"; price: string; sideLine: string }
-  /** Mail 11: a photo the server has already made grey. */
-  | { kind: "greyPhoto"; url: string; alt: string };
+  | { kind: "largeText"; text: string; label?: string };
 
 /** What stands at the right of the jersey row. The caller formats the amount. */
 export type JerseyRowRight =

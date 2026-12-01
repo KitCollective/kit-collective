@@ -21,6 +21,10 @@ Measured in the browser (CSS pixels, from the top of the mail), light 600 and 37
 starts where the board puts it (lockup 36 / 28, headline text box 94 / 86, rail 290 / 246, photo
 420 / 330 high, jersey row 741 / 603, button 828 / 680, 58 high).
 
+The five pictures beside a board were taken after the legal sender line became the one word
+**KitCollective**. The other seven are from before that change and still show the old flagged
+placeholder as the last line; nothing else in them differs.
+
 ## For Nicklas: the numerals when Saira Extra Condensed is missing
 
 The mail cannot know which face a client ends up with, so one size serves both. What was measured
