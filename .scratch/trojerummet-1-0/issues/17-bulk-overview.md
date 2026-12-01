@@ -1,6 +1,6 @@
 # 17 · Bulk: same for all, uncertain ones, fix piles
 
-Status: ready
+Status: landed on development
 Milestone: 3 · Start og tilføj mange
 Blocked by: 16
 write-scope: apps/mobile/app/(capture)/**, apps/mobile/src/capture/**

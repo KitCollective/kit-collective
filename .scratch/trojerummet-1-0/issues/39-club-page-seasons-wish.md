@@ -1,6 +1,6 @@
 # 39 · Club and national team page: seasons, one card per jersey, wish tile
 
-Status: ready
+Status: landed on development
 Milestone: 4 · Søg, bud og indbakke
 Blocked by: 21, 27
 write-scope: apps/mobile/app/(tabs)/search/**, apps/mobile/src/search/**, apps/mobile/src/ui/**, apps/mobile/app/wish.tsx, apps/mobile/src/wishlist/**, apps/mobile/src/locales/**, apps/api/src/collection/**, packages/api-contract/src/collection/**

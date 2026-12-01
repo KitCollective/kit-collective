@@ -1,6 +1,6 @@
 # 21 · Club, national team, player, kit and collector pages
 
-Status: in-progress
+Status: landed on development
 Milestone: 4 · Søg, bud og indbakke
 Blocked by: 20
 write-scope: apps/mobile/app/(tabs)/search/**, apps/mobile/src/search/**

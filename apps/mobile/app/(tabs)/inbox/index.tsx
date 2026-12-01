@@ -1,5 +1,5 @@
 import type { CollectionConversations } from "@kit/api-contract";
-import { useLocalSearchParams, useRouter } from "expo-router";
+import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useWindowDimensions } from "react-native";
 import { resolvePhotoUrl } from "@/api/collection";
@@ -9,8 +9,6 @@ import { useAuth } from "@/auth/AuthProvider";
 import { ConversationView } from "@/components/conversation-view";
 import { tabBarContentInset } from "@/components/tab-bar-metrics";
 import { useInboxChrome } from "@/inbox/inbox-chrome";
-import { filterInboxByJersey } from "@/inbox/inbox-jersey-filter";
-import { InboxJerseyFilterChip } from "@/inbox/inbox-jersey-filter-chip";
 import { InboxColumns, InboxEmpty, InboxList, InboxLoading, InboxNotice } from "@/inbox/inbox-list";
 import { buildInbox, type InboxRow, inboxSections } from "@/inbox/inbox-view-model";
 import { ThreadRow } from "@/inbox/thread-row";
@@ -35,7 +33,6 @@ export default function InboxScreen() {
 function InboxHome() {
   const { accessToken } = useAuth();
   const router = useRouter();
-  const { jerseyId: routeJerseyId } = useLocalSearchParams<{ jerseyId?: string }>();
   const insets = useStableSafeAreaInsets();
   const { setConversationVisible, refreshUnreadCount } = useInboxChrome();
   const { width } = useWindowDimensions();
@@ -49,10 +46,6 @@ function InboxHome() {
   const [selectedMessageId, setSelectedMessageId] = useState<string | null>(null);
   // Counts opens: every tap on a row mounts a fresh thread, so a waiting row scrolls to its Bud again.
   const [openCount, setOpenCount] = useState(0);
-  // The jersey this Indbakke is filtered to (the own jersey detail's bid row). PlacePager also
-  // renders this home as a neighbour page, so only the live copy reads the route param; it keeps
-  // the value while blurred (a thread on top of Indbakke must not flash the unfiltered lists).
-  const [jerseyFilterId, setJerseyFilterId] = useState<string | null>(null);
   const imageHeaders = useMemo(
     () => (accessToken ? { Authorization: `Bearer ${accessToken}` } : undefined),
     [accessToken],
@@ -92,19 +85,15 @@ function InboxHome() {
     }
   }, [accessToken, refreshInbox]);
 
-  useEffect(() => {
-    if (!isLive) {
-      return;
-    }
-    setJerseyFilterId(routeJerseyId ?? null);
-  }, [isLive, routeJerseyId]);
-
-  useEffect(() => {
-    if (!isLive) {
-      return;
-    }
-    void loadInbox();
-  }, [isLive, loadInbox]);
+  // Every time Indbakke comes into focus, so a bid answered in a thread on top of it is gone
+  // from the row when the Collector comes back.
+  useFocusEffect(
+    useCallback(() => {
+      if (isLive) {
+        void loadInbox();
+      }
+    }, [isLive, loadInbox]),
+  );
 
   useEffect(() => {
     if (!isWide) {
@@ -143,12 +132,7 @@ function InboxHome() {
     );
   };
 
-  const filtered = useMemo(
-    () => filterInboxByJersey(inbox, jerseyFilterId),
-    [inbox, jerseyFilterId],
-  );
-  const view = useMemo(() => buildInbox(filtered, formatThreadTime), [filtered]);
-  const filterActive = jerseyFilterId !== null;
+  const view = useMemo(() => buildInbox(inbox, formatThreadTime), [inbox]);
 
   const sections = useMemo(() => inboxSections(view), [view]);
 
@@ -160,13 +144,18 @@ function InboxHome() {
       thumbUri={row.thumbUrl ? resolvePhotoUrl(row.thumbUrl, "grid") : null}
       imageHeaders={imageHeaders}
       testID={`inbox-row-${row.key}`}
-      onPress={() => openConversation(row.conversationId, row.messageId)}
+      onPress={() => {
+        // A jersey's grouped row opens the bids on it; a deleted jersey has none to list.
+        if (row.variant === "jerseyBids" && row.jerseyId) {
+          router.push(`/(tabs)/inbox/jersey/${row.jerseyId}`);
+          return;
+        }
+        openConversation(row.conversationId, row.messageId);
+      }}
     />
   );
 
-  const emptyState = filterActive ? (
-    <InboxNotice title={copy.inbox.noBidsOnJersey.title} body={copy.inbox.noBidsOnJersey.body} />
-  ) : (
+  const emptyState = (
     <InboxEmpty>
       <EmptyState
         title={copy.inbox.empty.title}
@@ -194,12 +183,6 @@ function InboxHome() {
   const listPanel = (
     <Screen>
       <ScreenHeader title={copy.inbox.title} />
-      {filterActive ? (
-        <InboxJerseyFilterChip
-          kitLine={filtered.kitLine}
-          onClear={() => router.setParams({ jerseyId: undefined })}
-        />
-      ) : null}
       {loading ? <InboxLoading /> : list}
     </Screen>
   );

@@ -1,6 +1,6 @@
 # 25 · Conversation and bid card
 
-Status: in-progress
+Status: landed on development
 Milestone: 4 · Søg, bud og indbakke
 Blocked by: 24
 write-scope: apps/mobile/app/(tabs)/inbox/**, apps/mobile/src/inbox/**

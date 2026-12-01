@@ -1,6 +1,6 @@
 # 29 · Found wish: moment, mail and push
 
-Status: built (not pushed; wording approved 2026-11-30; the moment is not seen on a device)
+Status: landed on development (wording approved 2026-11-30; the moment is not seen on a device)
 Milestone: 5 · Ønsker og Plus
 Blocked by: 19, 27
 write-scope: apps/api/src/match/**, apps/api/src/notify/**, apps/mobile/src/wishlist/**

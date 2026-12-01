@@ -43,17 +43,18 @@ name: kit-296
 - waitForAnimationToEnd:
     timeout: 5000
 # AC 1: the title and one list, no Beskeder | Aktivitet tabs.
-# AC 2: Venter på dit svar is there because Buds wait, with the count (3) in mono beside it.
-# AC 3: each waiting row is a bid row: 48 x 60 thumb, Handle, club season · type, Bud på n kr, time.
+# AC 2: Venter på dit svar is there because Buds wait, with the count (2 jerseys) in mono beside it.
+# AC 3: each waiting row is one jersey: 48 x 60 thumb, club season, type, "n bud, højest fra handle",
+# the highest amount, time (Trøjerummet ticket 41; the Brøndby IF row holds two bids).
 # AC 4: Samtaler has one row per Collector (two), each with a 48px Avatar or initial.
 # AC 7: the Indbakke tab carries the badge for the two unread Conversations.
-# AC 12: a waiting row's accessible name is Handle, jersey line, snippet and time, and carries
-# no "ulæst" (a Bud waiting is an action, not an unread message).
+# AC 12: a waiting row's accessible name is the jersey, the number of bids, the highest amount and
+# who gave it, and carries no "ulæst" (a Bud waiting is an action, not an unread message).
 - assertVisible:
     id: inbox-section-waiting-count
-    text: "3"
-- assertVisible: "e2e_peer, .* · .*, Bud på 250 kr, [^,]*"
-- assertVisible: "freja_e2e, .* · .*, Bud på 350 kr, [^,]*"
+    text: "2"
+- assertVisible: ".*, 1 bud på 250 kr fra e2e_peer"
+- assertVisible: ".*, 2 bud, højest 350 kr fra freja_e2e"
 - takeScreenshot: kc__kit-296__01-one-list-with-waiting-bids-and-samtaler
 # AC 5: a Bud as the latest event reads as a sentence with amount and status.
 # AC 6: an unread row has the 8px dot and snippet weight 500, with no row fill.
@@ -65,9 +66,16 @@ name: kit-296
 - assertVisible: "e2e_peer, Bud på 250 kr · Afventer dit svar, [^,]*, ulæst"
 - runFlow: ../subflows/settle.yaml
 - takeScreenshot: kc__kit-296__02-samtaler-rows-with-bud-sentence-and-unread-dot
-# AC 3: a waiting row opens the thread at that Bud (the route carries its message id).
+# AC 3: a waiting row opens the bids on that jersey, and a bid row opens the thread at that Bud
+# (the route carries its message id).
 - tapOn:
-    id: inbox-row-e2e00000-0000-4000-8000-000000000505
+    id: inbox-row-jersey:e2e00000-0000-4000-8000-000000000102
+- extendedWaitUntil:
+    visible:
+      id: jersey-bids
+    timeout: 15000
+- tapOn:
+    id: jersey-bid-e2e00000-0000-4000-8000-000000000505
 - extendedWaitUntil:
     visible:
       id: bid-card

@@ -1,6 +1,6 @@
 # 27 · Ønsker in the new look
 
-Status: built, not seen
+Status: landed on development, not seen
 Milestone: 5 · Ønsker og Plus
 Blocked by: 06
 write-scope: apps/mobile/app/(tabs)/wishlist/**, apps/mobile/app/wish.tsx, apps/mobile/src/wishlist/**, apps/mobile/src/ui/**

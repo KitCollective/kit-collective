@@ -19,24 +19,33 @@ export const inbox = {
     find: "Find trøjer",
     openForBid: "Åbn for bud",
   },
-  noBidsOnJersey: {
-    title: "Ingen bud om trøjen",
-    body: "Der er ingen bud om denne trøje lige nu.",
-  },
   pickConversation: {
     title: "Vælg en samtale",
     body: "Tråde vises her, når du vælger en fra listen.",
   },
-  jerseyFilter: {
-    thisJersey: "Denne trøje",
-    remove: (label: string) => `Fjern filter, ${label}`,
+  jerseyBids: {
+    title: "Bud",
+    back: "Tilbage",
+    loadFailed: "Buddene kunne ikke hentes.",
+    yours: "Din trøje",
+    heading: (count: number) => `${count} bud venter på dit svar`,
   },
   amount: (amount: number | string) => `${amount} kr`,
   row: {
     newMessage: "Ny besked",
     image: "Billede",
     unread: "ulæst",
-    bidOn: (amount: number) => `Bud på ${amount} kr`,
+    /** "Arsenal 11/12, hjemme": club, season and type of a jersey with waiting bids. */
+    jerseyLine: (club: string, season: string, type: string) =>
+      `${club} ${season}, ${type.toLowerCase()}`,
+    jerseyBidsCaption: (count: number, handle: string) =>
+      count === 1 ? `1 bud fra ${handle}` : `${count} bud, højest fra ${handle}`,
+    jerseyBidsName: (jersey: string, count: number, amount: string, handle: string) =>
+      count === 1
+        ? `${jersey}, 1 bud på ${amount} fra ${handle}`
+        : `${jersey}, ${count} bud, højest ${amount} fra ${handle}`,
+    bidName: (handle: string, amount: string, time: string) =>
+      `Bud fra ${handle}, ${amount}, ${time}`,
     outgoingPending: (amount: string) => `Dit bud på ${amount} · Afventer svar`,
     outgoingAccepted: (amount: string) => `Bud accepteret · ${amount}`,
     outgoingDeclined: (amount: string) => `Bud afvist · ${amount}`,

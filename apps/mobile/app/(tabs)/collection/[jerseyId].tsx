@@ -541,8 +541,8 @@ export default function JerseyDetailScreen() {
       router.push(`/(tabs)/inbox/${target.conversationId}`);
       return;
     }
-    // Several bidders: Indbakke opens filtered to this jersey (it reads the `jerseyId` param).
-    router.push({ pathname: "/(tabs)/inbox", params: { jerseyId: target.jerseyId } });
+    // Several bidders: the screen of the bids on this jersey.
+    router.push(`/(tabs)/inbox/jersey/${target.jerseyId}`);
   };
 
   const view = useMemo(

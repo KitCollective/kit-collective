@@ -1,6 +1,6 @@
 # 19 · Push delivery and "sorting is done"
 
-Status: ready
+Status: landed on development
 Milestone: 4 · Søg, bud og indbakke
 Blocked by: 16
 write-scope: apps/api/src/notify/**, packages/db/**, packages/api-contract/src/**, apps/mobile/src/**, apps/mobile/app.config.*, apps/mobile/package.json
