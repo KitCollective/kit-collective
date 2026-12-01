@@ -1,6 +1,6 @@
 # 37 · Profile front: the collection is the identity
 
-Status: needs-decision
+Status: ready
 Milestone: 6 · Profil og privatliv
 Blocked by: 09, 30, 31
 write-scope: apps/mobile/app/(tabs)/profile/index.tsx, apps/mobile/src/profile/**, apps/mobile/src/ui/**, apps/mobile/src/locales/**
@@ -22,14 +22,15 @@ No API or database change is needed for what is decided:
 - **"Samler siden *år*" is dropped.** The identity line shows the city per Vis by and nothing else.
 - **A slice on the rail opens that jersey**, as a tile in Samling does.
 - **A crest opens Samling filtered to that side**, through the crest filter Samling already has.
+- **The jersey count is set in `seasonMd`**, the new type role for the mid-size condensed print.
 
-## Still open (Nicklas)
-1. **The jersey count's type**: drawn Saira Extra Condensed 800 at 30/30. No type role sits between `seasonSm` (22) and `season` (44); a new role is Nicklas's decision (see the lock's Open list). Ticket 39 needs the same answer. **This is the one thing that keeps the ticket at `needs-decision`.**
-2. **"+n" on the crest row**: what a tap opens (proposed: Samling without a filter).
-3. **Avatar size**: drawn 56; the sizes are 32, 48 and 64. It stays 64 unless a size is added.
-4. **Se som andre and Peer profile** keep their present composition unless boards say otherwise.
+## Defaults that stand until Nicklas says otherwise
+1. **The jersey count's type** is `seasonMd` 28/30 (decided 2026-12-01; the board draws 30/30).
+2. **"+n" on the crest row** opens Samling without a filter (proposed, not confirmed).
+3. **Avatar size**: drawn 56; the sizes are 32, 48 and 64. It stays 64.
+4. **Se som andre and Peer profile** keep their present composition.
 
-Points 2 to 4 have a stated default and do not block.
+Nothing blocks this ticket except the tickets it is blocked by.
 
 ## Acceptance criteria
 - [ ] The front shows header, identity, rail strip, count line, sides heading, crest row and the two rows, in that order, and nothing else.

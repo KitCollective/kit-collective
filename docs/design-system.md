@@ -86,6 +86,7 @@ Removed: `identityWash*` on mobile (and, since Revision 2026-12-01, on `email`),
 | `heroTitle` | same | 68/64 | welcome, hung-up |
 | `numberXl` | same | 52/52 | fact values, amounts |
 | `season` | same | 44/44 | beside a club name |
+| `seasonMd` *(2026-12-01)* | same | 28/30 | the mid-size print: season rows, the season on an `offer` card and on the Send bud summary, the wish tile title, the jersey count on Profil, amounts on Indbakke rows |
 | `seasonSm` | same | 22/22 | tiles and rows |
 | `title` | Archivo 800 | 26/30 | club, sheet title |
 | `heading` | Archivo 700 | 17/22 | section |
@@ -136,7 +137,7 @@ Every component: variants and states listed here; hit target ≥ 44; an accessib
 | `Icon` | one set | no text glyphs as icons |
 | `Switch` | — | on = `fillPrimary` |
 | `SegmentedControl` | text, number | selected = raised cell, never black. Cells share the width; a cell may take more when its label is longer *(2026-12-01)* |
-| `TextTabs` | text, `season` *(2026-12-01)* | 3px underline slides. `season` sets the labels in the mid-size condensed print (open, no type role yet), scrolls sideways and may hold muted items |
+| `TextTabs` | text, `season` *(2026-12-01)* | 3px underline slides. `season` sets the labels in `seasonMd` and scrolls sideways; no item is muted |
 | `TextField`, `AmountField`, `CodeField` | | error text below; keyboard type set |
 | `ListRow` | link, value, switch, status, destructive | hairline; no cards |
 | `ScreenHeader` | tab (screenTitle + count + action), drill (back + title) | |
@@ -152,13 +153,13 @@ Every component: variants and states listed here; hit target ≥ 44; an accessib
 #### Trøjerummet domain components
 | Component | Contents and rules |
 | --- | --- |
-| `JerseyTile` | photo; crest, club, season; one second line (player). One badge top-left on the photo: `StatusPill`, else a small lock disc when the jersey is private (decided 2026-11-28). Size and condition are not on tiles. Variant `offer` *(2026-12-01, another Collector's jersey on a Søg catalog page)*: photo with a photo count when there is more than one photo ("2 fotos") and the mark **Åben for bud** when the jersey is open for bids (where the two sit together is open, see Changes 2026-12-01); season in the mid-size condensed print (open, no type role yet) with the size trailing ("str. M"); type and player; Handle and city (city per Vis by). No crest or club line where the page already names the club. Condition is still not on a tile |
+| `JerseyTile` | photo; crest, club, season; one second line (player). One badge top-left on the photo: `StatusPill`, else a small lock disc when the jersey is private (decided 2026-11-28). Size and condition are not on tiles. Variant `offer` *(2026-12-01, another Collector's jersey on a Søg catalog page)*: photo with the mark **Åben for bud** top-left, as the tile's one badge (`StatusPill`), when the jersey is open for bids; no photo count (decided 2026-12-01); season in `seasonMd` with the size trailing ("str. M"); type and player; Handle and city (city per Vis by). No crest or club line where the page already names the club. Condition is still not on a tile |
 | `JerseyRail` ("Stativ") | heading, rail line, slices; one slice expanded; group by team, decade or league. `strip` *(2026-12-01)*: rail line and up to five slices edge to edge, no heading, none expanded, no grouping (Profil) |
 | `CrestFilterBar` | "Alle" + crests; underline slides; the crest is the filter |
 | `CrestRow` *(2026-12-01)* | up to five `Crest` 40 spread over the width, then "+n" for the rest in `label`, `contentSecondary`. Shows what is collected; it is not a filter and has no selected state |
 | `VisibilityControl` *(2026-12-01)* | a `SegmentedControl` (text) with three cells, **Privat**, **Synlig**, **Åben for bud**, and one `caption` line under it for the chosen step. Exactly one is chosen. Accessible name: "Synlighed" plus the chosen step |
 | `SeasonTabs` *(2026-12-01)* | `TextTabs` `season`: **Alle** first, then seasons, newest first. Only seasons from which at least one Collector has a non-private jersey are listed; there is no muted or disabled season (decided 2026-12-01) |
-| `WishTile` *(2026-12-01)* | a grid cell the size of a `JerseyTile`: the neutral wish jersey (one grey outline of a jersey on a hanger, drawn once; no club colours, no crest, no player, no number; decided 2026-12-01), a title in the mid-size condensed print (open, no type role yet), uppercase and one `caption` line. Grey is the Ønsker idea: a wish is grey until it is found |
+| `WishTile` *(2026-12-01)* | a grid cell the size of a `JerseyTile`: the neutral wish jersey (one grey outline of a jersey on a hanger, drawn once; no club colours, no crest, no player, no number; decided 2026-12-01), a title in `seasonMd`, uppercase and one `caption` line. Grey is the Ønsker idea: a wish is grey until it is found |
 | `JerseyHeader` | crest, club, type and player, season |
 | `FactsRow` | up to four free columns: large value, caption. No box |
 | `ConditionScale` | 1–10, tap or drag; "1 er slidt, 10 er som ny". Display "8" with "Stand af 10", or "stand 8" in lists |
@@ -198,7 +199,7 @@ Three boards on page 20 replace earlier ones: **Profil · Samlingen er identitet
 1. `ScreenHeader` tab: **Profil**, with one `IconButton` filled: settings (the same glyph and target as before). The board also draws a share button: it is **deferred, not dropped** (decided 2026-12-01) and returns when a public profile page exists.
 2. Identity: `Avatar`, Handle in `label` 18, one `caption`-sized line in `contentSecondary` with the city per Vis by and nothing else ("samler siden *år*" on the board is dropped, decided 2026-12-01; no stored fact says when a Collector began collecting), and trailing a `Button` `compact` **Rediger** (opens Rediger profil). The two wide buttons are gone.
 3. `JerseyRail` `strip`: the rail line edge to edge and under it the Collector's five newest jerseys as slices (first photo, hanging from the rail, bottom corners `sm`, `space` 2 between). Fewer than five jerseys: the slices keep their width and start at the left. A tap on a slice opens that jersey, as a tile in Samling does (decided 2026-12-01).
-4. Under the rail, one line: the jersey count in the mid-size condensed print (open, no type role yet) with "trøjer på stativet" in `body`, and trailing the text action **Se som andre** with a chevron.
+4. Under the rail, one line: the jersey count in `seasonMd` with "trøjer på stativet" in `body`, and trailing the text action **Se som andre** with a chevron.
 5. `heading` "*n* klubber og landshold" (the Sides collected), then `CrestRow`, the sides with the most jerseys first. A tap on a crest opens Samling filtered to that side, through the crest filter Samling already has (decided 2026-12-01).
 6. `ListRow` value: **Favoritter** (count), **KitCollective+** (status). Nothing else.
 
@@ -218,7 +219,7 @@ Rules: no stat card, no chart and no number without its object (principle 3); th
    - The row is one line and scrolls sideways when the seasons do not fit. The last label in view may be cut by the screen edge; that shows there is more.
    - At the largest Dynamic Type size the row is still one line: it grows taller, it does not wrap to a second line.
    - No such rule is written for `CrestFilterBar` or for the season on a `JerseyTile`. The tile's code already holds its season to one line, but that line may truncate, which a season label here may not. This rule covers `SeasonTabs` only.
-3. Grid, two columns: one `JerseyTile` `offer` per jersey, never one per photo. It lists every non-private jersey, as `CONTEXT.md` says, with those open for bids first; a jersey open for bids carries the mark **Åben for bud** (decided 2026-12-01).
+3. Grid, two columns: one `JerseyTile` `offer` per jersey, never one per photo. It lists every non-private jersey, as `CONTEXT.md` says, with those open for bids first; a jersey open for bids carries the mark **Åben for bud**, top-left on the photo where `JerseyTile` puts its one badge; the photo count is left out (decided 2026-12-01).
 4. `WishTile` as the last cell: the neutral wish jersey, **Ønsk en trøje**, "Få besked, når den findes". It opens Nyt ønske with the club filled in; without Plus it opens the paywall first, as **Ønsk denne** does.
 
 Rules: the wish tile never shows a named player, club colours or a real jersey photo. The **neutral wish jersey** is one grey outline of a jersey on a hanger, drawn once (the node "Neutral ønske-trøje" on the board "Søg · Klub · Sæsoner og ønske"; decided 2026-12-01). It still has to be exported from Paper as an asset before ticket 39 or mail 11 can use it; no other jersey may stand in for it. A jersey that is open for bids is told apart by the mark's words, not by colour alone.
@@ -233,12 +234,12 @@ Decided 2026-12-01 (Nicklas), after this set was written, and moved out of the l
 **Open, to be decided before the tickets start** (do not resolve silently)
 - *"+n" on the crest row*: what a tap on it opens is not decided (Samling without a filter would fit).
 - *Avatar on Profil* is drawn at 56; the sizes are 32, 48 and 64. It stays 64 until a size is added.
-- *The mark Åben for bud on a card*: the board draws a white pill bottom-right on the photo (24 high, IBM Plex Sans 600 12 / 16), where the photo count sat before; the photo count is no longer on the board. `JerseyTile` puts its one badge top-left as a `StatusPill`. Where the mark and the photo count sit when a jersey has both is not drawn.
+- *The mark Åben for bud on a card* is decided (top-left, as the tile's one badge; no photo count). The board still draws it as a white pill bottom-right; the board loses.
 - *The count line* with no jersey open for bids, and with one jersey in all, is not drawn.
 - *Order inside the two groups* (open for bids, then the rest) is not decided; newest first is today's order.
-- *The neutral wish jersey's values*: drawn as a 2.5 stroke in `#B9BAB5` on a `#F4F4F2` ground with radius 14. Neither colour is a token, 14 is not on the radius scale, and no dark version is drawn.
+- *The neutral wish jersey's values*: drawn as a 2.5 stroke in `#B9BAB5` on a `fillSecondary` ground with radius `lg`. The stroke colour is not a token and no dark version is drawn; until Nicklas says otherwise the stroke uses `rail` (`#C9CAC5` / `#37393E`), the nearest token, which also gives the dark version. (An earlier line here said the ground and the radius were off the scales; that was wrong.)
 - *Crest size on the club page*: the board now draws 56; this text says 52.
-- *Mid-size condensed print*: the boards draw Saira Extra Condensed 800 at 28/30 (season row), 26/28 (season on a card, the wish tile title) and 30/30 (the jersey count on Profil). The type scale has `seasonSm` 22/22 and `season` 44/44 and nothing between. A new type role is Nicklas's decision; none is added here, and `apps/mobile/tests/kit-theme.test.ts` holds the theme to the roles in the type table. Tickets 37 and 39 wait for it: either one new role for all three (28/30 was proposed) or a rule that maps them to an existing role.
+- *Mid-size condensed print* is decided (2026-12-01): one role, `seasonMd` 28/30, wherever the boards drew 26, 28 or 30. It is in the type table and in the mobile theme.
 - *Saira 700* is drawn for the seasons that are not chosen; the loaded weights are 800 and 600. They use 600.
 - *Unanswered bids* when a jersey goes from Åben for bud to Synlig or Privat: `CONTEXT.md` does not say what happens to them.
 
@@ -249,38 +250,38 @@ Two more boards on page 20 replace earlier ones: **Søg · Send bud · Justér o
 **Send bud: adjust and note**
 1. Drill `ScreenHeader`, the jersey summary, **Dit bud** and `AmountField` as before; the number pad is open from the start.
 2. Under the amount, three `Button` `compact` in one centred row: **− 50**, **+ 50**, **+ 100**. A tap changes the typed amount by that many kroner; typing on the pad still works and the two can be mixed. An empty amount counts as 0.
-3. Under them one `ListRow` 56 high with hairlines above and below: a message icon, the Bid note on one line, and trailing the text action **Ret**. The note is optional and is sent with the bid. It is part of the bid, not a message of its own (decided by Nicklas 2026-12-01; `CONTEXT.md` → Bid), so in the conversation the `BidCard` shows it and no `ChatBubble` is added. How the note looks on the `BidCard` is not drawn.
+3. Under them one `ListRow` 56 high with hairlines above and below: a message icon, the Bid note on one line, and trailing the text action **Ret**. The note is optional and is sent with the bid. It is part of the bid, not a message of its own (decided by Nicklas 2026-12-01; `CONTEXT.md` → Bid), so in the conversation the `BidCard` shows it and no `ChatBubble` is added. The note is at most 280 characters. **Ret** opens a `Sheet` with one text field and the normal text keyboard; the number pad returns when the sheet closes. A note that is empty or only spaces is stored as nothing (all decided 2026-12-01). How the note looks on the `BidCard` is not drawn.
 4. The dock is unchanged: the notice line, then the one `primary` Button that carries the amount.
 
 Rules: the chips adjust, they never set an amount on their own, so the earlier ban on preset amount chips stands. The chips are not a second primary action. No other Collector's amount is shown here, as before.
 
 **Indbakke: one row per jersey under Venter på dit svar**
 1. `ScreenHeader` tab **Indbakke**, then `heading` **Venter på dit svar** (only when a bid waits).
-2. One `ThreadRow` `jerseyBids` per jersey with at least one incoming pending bid, 96 high, hairline under: the jersey thumb (`JerseyPhoto` thumb, 4:5), a `label` line "club season, type" ("Arsenal 11/12, hjemme"), a `caption` line in `contentSecondary` ("2 bud, højest fra sofie.b", or "1 bud fra jonas1988"), and trailing the highest amount with "kr" in condensed print on a 3px `attention` underline.
+2. One `ThreadRow` `jerseyBids` per jersey with at least one incoming pending bid, 96 high, hairline under: the jersey thumb (`JerseyPhoto` thumb, 4:5), a `label` line "club season, type" ("Arsenal 11/12, hjemme"), a `caption` line in `contentSecondary` ("2 bud, højest fra sofie.b", or "1 bud fra jonas1988"), and trailing the highest amount with "kr" in `seasonMd` on a 3px `attention` underline.
 3. `heading` **Samtaler** and the `ThreadRow` `person` rows are unchanged.
 
-**Indbakke: the bids on one jersey** (decided 2026-12-01; board "Forslag · Indbakke · Bud på én trøje", drawn after the decision)
+**Indbakke: the bids on one jersey** (decided 2026-12-01; board "Indbakke · Bud på én trøje", approved that day without the bidder's city and without a profile photo)
 1. A `jerseyBids` row opens this screen for its jersey. Drill `ScreenHeader` (back) with the title **Bud**.
 2. The jersey summary, as on Send bud: thumb, club, one line of facts and the season in condensed print, with a hairline under. The board adds the line **Din trøje**.
 3. `heading` "*n* bud venter på dit svar".
-4. One `ThreadRow` `bid` per waiting bid, 76 high, hairline under, the highest amount first: `Avatar` 48, the Handle in `label`, one line in `contentSecondary` with the time, and trailing the amount with "kr" on the 3px `attention` underline.
+4. One `ThreadRow` `bid` per waiting bid, 76 high, hairline under, the highest amount first: a 48 circle with the Handle's first letter (no profile photo), the Handle in `label`, one line in `contentSecondary` with the time of the bid and nothing else (the board's city is left out), and trailing the amount with "kr" in `seasonMd` on the 3px `attention` underline.
 5. A tap on a row opens the conversation with that Collector. Accepting and declining happen there, as today.
 
 Rules: this list has no accept and no decline control. Every amount here waits for an answer, so every amount carries the underline.
+
+Until a board says otherwise (decided 2026-12-01): jerseys under Venter på dit svar are ordered by their newest bid, newest first; a jersey with one bid opens this screen like any other; of two equal highest bids the earlier one is named on the grouped row and comes first here; when the highest bid is declined the next highest takes its place, and when a bid is accepted the others are declined and the row goes; a grouped row has no unread mark.
 
 Rules: `attention` still means "waiting for you" and nothing else. The row shows one amount, the highest; the other amounts are behind the row. A jersey that was deleted keeps its bids waiting; its row uses the bid's stored snapshot.
 
 Decided 2026-12-01 (Nicklas), after this set was written: the Bid note lives on the bid itself, not as a message of its own. It was the first item in the list below and has been moved out of it. Also decided that day: a grouped row opens a screen with the bids on that jersey (above).
 
 **Open, to be decided before tickets 40 and 41 start** (do not resolve silently)
-- *The note row*: empty state, what **Ret** opens (the pad is a number pad, so the note needs a text keyboard) and the longest note are not drawn.
+- *The note row* when empty, and the sheet **Ret** opens, are not drawn; the sheet follows `Sheet` `form`.
 - *The Bid note elsewhere*: the `BidCard` shows it, but that look is not drawn; whether the grouped Indbakke row, push and mail show or quote it is not decided.
 - *The steps* 50, 50 and 100 are a proposal. Not decided: what **− 50** does at 50 or less (the lowest bid the API takes is 1 kr), and whether there is a highest amount (none exists today).
 - *The amount size*: the board draws 88/88; `AmountField` uses `numberXl` 52/52 and the nearest larger role is `heroTitle` 68/64. Unchanged from the gap in ticket 23.
-- *The bids on one jersey*: the board is still named "Forslag". It draws the bidder's city before the time ("Odense, i dag") and the bidder's avatar; the waiting list from the API carries neither, so both need an API change or are left out. It draws "stand 8" in the summary, which Send bud's summary does not show. Not drawn: a jersey with one bid (whether the row opens this screen or goes straight to the conversation), the screen after the last bid is answered, a deleted jersey, loading and error.
-- *Order between jerseys*, *what the row shows when the highest bid is answered* (there is no withdrawal of a bid today), *two equal highest bids*, and *unread* on a grouped row are not drawn.
-- *The amount on the row* is drawn Saira Extra Condensed 800 at 30/32, and the season on the Send bud summary at 28/34: the same mid-size condensed print that is open above.
-- *The time on a row and the count beside the heading*, which the build keeps from the older lock, are not on the board.
+- *The bids on one jersey*, not drawn: the screen after the last bid is answered, a deleted jersey, loading and error. The board draws "stand 8" in the summary, which Send bud's summary does not show; it is approved as drawn.
+- *The time on a grouped row and the count beside the heading*, which the build keeps from the older lock, are not on the board. Keep or drop is not decided; they stay as built.
 
 ### Trøjerummet 6: motion
 

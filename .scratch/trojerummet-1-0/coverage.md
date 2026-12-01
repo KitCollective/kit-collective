@@ -44,7 +44,7 @@ Every screen board on Paper page `20 Trøjerummet 2.0`, read 2026-11-29 (the fiv
 | Indbakke · Samtale · Mere | 25 |
 | Indbakke · Samtale · Ny tråd | 25 |
 | Indbakke · Venter · Én række pr. trøje | 41 |
-| Forslag · Indbakke · Bud på én trøje | 41 |
+| Indbakke · Bud på én trøje | 41 |
 | KitCollective+ · Køb · Fejlet (forslag) | 28 |
 | KitCollective+ · Køb · I gang (forslag) | 28 |
 | KitCollective+ · Køb-ark · Årlig valgt | 28 |

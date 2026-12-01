@@ -1,13 +1,11 @@
 # 40 · Send bid: adjust chips and a note with the bid
 
-Status: needs-decision
+Status: ready
 Milestone: 4 · Søg, bud og indbakke
 Blocked by: 23, 25
 write-scope: apps/mobile/app/(tabs)/search/send-bid/**, apps/mobile/src/search/**, apps/mobile/src/inbox/**, apps/mobile/src/ui/**, apps/mobile/src/locales/**, apps/api/src/collection/**, packages/api-contract/src/collection/**
 
 Runs one at a time with 38, 39 and 41 (all touch `apps/api/src/collection` or `apps/mobile/src/inbox`).
-
-Still `needs-decision` after the storage decision of 2026-12-01: the longest note and what **Ret** opens are not set, and the note cannot be built without them (see "Still open").
 
 ## Boards (Paper page 20)
 - Søg · Send bud · Justér og besked (approved 2026-12-01; replaces 08 Send bud)
@@ -15,7 +13,7 @@ Still `needs-decision` after the storage decision of 2026-12-01: the longest not
 ## What to build
 Send bud as `docs/design-system.md`, Trøjerummet 5 → Changes 2026-12-01, second set, describes it: three chips under the amount, **− 50**, **+ 50**, **+ 100**, that change the typed amount, and one row for an optional Bid note (`CONTEXT.md` → Bid) with **Ret**.
 
-The chips are `Button` `compact` (added by ticket 37; whoever lands first adds it). They are a mobile-only change. The note is new behaviour and needs the decision below.
+The chips are `Button` `compact` (added by ticket 37; whoever lands first adds it). They are a mobile-only change. The note is new behaviour: it is stored on the bid, is at most 280 characters, and is written in a sheet (all decided, below).
 
 ## The chips: what is and is not decided
 Today the request is `amountDkk`, a whole number of at least 1, with no highest amount (`collectionSendBidRequestSchema`). There is no minimum bid above 1 kr and no rule tied to the jersey.
@@ -37,12 +35,16 @@ What follows from it:
 - The conversation's latest event stays the bid, so the row under Samtaler reads as today ("Dit bud på n kr afventer svar").
 - The `BidCard` shows the note; no `ChatBubble` is added for it.
 
-## Still open (Nicklas)
-- **The longest note.** A text message today needs at least one character and has no stated maximum; the note needs a number before the refusal can be built.
-- **An empty note.** Proposed: a note that is empty or only spaces is stored as nothing, and the bid is sent as a bid without a note.
-- **How the note is shown or quoted**: on the `BidCard` (not drawn), on the grouped Indbakke row (ticket 41), in push and in mail. Until decided, only the `BidCard` shows it, and push and mail speak about the bid as today.
-- **What Ret opens**, and how the text keyboard and the number pad take turns (not drawn).
+## Also decided 2026-12-01 (Nicklas)
+- **The longest note is 280 characters.** A longer one is refused by the API and cannot be typed in the app.
+- **Ret opens a `Sheet` with one text field and the normal text keyboard.** The number pad returns when the sheet closes. The sheet is not drawn; it follows `Sheet` `form`.
+- **An empty note is no note**: a note that is empty or only spaces is stored as nothing, and the bid is sent as a bid without a note.
+
+## Defaults that stand until Nicklas says otherwise
+- **Where the note shows**: on the `BidCard` only (its look there is not drawn: `body` text under the amount is the proposal). The grouped Indbakke row, push and mail speak about the bid as today and do not quote the note.
 - **The chip steps** and the rule for **− 50**, above.
+
+Nothing blocks this ticket except the tickets it is blocked by. The note on the `BidCard` and the sheet are built without a board: show both to Nicklas with the evidence.
 
 ## Acceptance criteria
 - [ ] The three chips change the amount by 50, 50 and 100 kr; typing and chips can be mixed; the button text follows the amount.
@@ -52,7 +54,9 @@ What follows from it:
 - [ ] A note written with the bid is stored on that bid in the same write, reaches the owner on its `BidCard`, and is covered at the HTTP contract.
 - [ ] A bid with a note adds no message of its own, raises one notification, and leaves the bid as the conversation's latest event.
 - [ ] A failed send keeps the amount and the note, and the same button retries.
-- [ ] The note is refused over its longest length, and a blocked or private target refuses the bid as today.
+- [ ] A note of 280 characters is accepted and one of 281 is refused at the HTTP contract; the sheet's field cannot hold more than 280. A blocked or private target refuses the bid as today.
+- [ ] A note that is empty or only spaces is stored as nothing, and the bid shows no note.
+- [ ] **Ret** opens the sheet with the text keyboard; closing it brings the number pad back with the amount unchanged.
 - [ ] Every string comes from the locale files.
 
 ## Not drawn
