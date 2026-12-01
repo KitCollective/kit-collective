@@ -52,7 +52,7 @@ import { JerseyPage } from "@/jersey-detail/jersey-page";
 import { JerseyPlayerPicker } from "@/jersey-detail/jersey-player-picker";
 import { JerseyStoryQuote, SignatureCloseUp } from "@/jersey-detail/jersey-story";
 import { JerseyStorySheet } from "@/jersey-detail/jersey-story-sheet";
-import { changeJerseyVisibility } from "@/jersey-detail/jersey-visibility";
+import { createVisibilityChoices } from "@/jersey-detail/jersey-visibility";
 import { loadOwnJersey } from "@/jersey-detail/own-jersey-load";
 import { PhotoStrip } from "@/jersey-detail/photo-strip";
 import { copy } from "@/locales";
@@ -112,8 +112,26 @@ export default function JerseyDetailScreen() {
   const [loadFailed, setLoadFailed] = useState(false);
   const [jersey, setJersey] = useState<CollectionJersey | null>(null);
   const [visibility, setVisibility] = useState<JerseyVisibility>("visible");
-  // One visibility save at a time: a second tap waits for the answer to the first.
-  const savingVisibility = useRef(false);
+  // What a saved or failed visibility choice does on this screen; read at the time it happens.
+  const visibilityOutcome = useRef({
+    saved: (_jersey: CollectionJersey, _change: { opened: boolean }) => {},
+    failed: () => {},
+  });
+  const visibilityChoices = useMemo(
+    () =>
+      createVisibilityChoices({
+        save: (to) => {
+          if (!accessToken || !jerseyId) {
+            return Promise.reject(new Error("Not signed in"));
+          }
+          return patchJerseyVisibility(accessToken, jerseyId, { visibility: to });
+        },
+        show: setVisibility,
+        onSaved: (saved, change) => visibilityOutcome.current.saved(saved, change),
+        onFailed: () => visibilityOutcome.current.failed(),
+      }),
+    [accessToken, jerseyId],
+  );
   const [moreOpen, setMoreOpen] = useState(false);
   const [deleteSheetOpen, setDeleteSheetOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -137,11 +155,13 @@ export default function JerseyDetailScreen() {
       setLoadFailed(outcome.kind === "error");
       setJersey(found);
       if (found) {
-        setVisibility(jerseyVisibilityOf(found));
+        const step = jerseyVisibilityOf(found);
+        setVisibility(step);
+        visibilityChoices.loaded(step);
       }
     }
     setLoading(false);
-  }, [accessToken, jerseyId]);
+  }, [accessToken, jerseyId, visibilityChoices]);
 
   useEffect(() => {
     void load();
@@ -170,25 +190,11 @@ export default function JerseyDetailScreen() {
     });
   };
 
-  const chooseVisibility = async (next: JerseyVisibility) => {
-    if (!accessToken || !jerseyId || savingVisibility.current) {
-      return;
-    }
-
-    savingVisibility.current = true;
-    const change = await changeJerseyVisibility({
-      from: visibility,
-      to: next,
-      save: (to) => patchJerseyVisibility(accessToken, jerseyId, { visibility: to }),
-      show: setVisibility,
-    });
-    savingVisibility.current = false;
-
-    if (change.kind === "saved") {
-      setVisibility(jerseyVisibilityOf(change.jersey));
-      setJersey(change.jersey);
+  visibilityOutcome.current = {
+    saved: (saved, change) => {
+      setJersey(saved);
       // The lock disc on the Samling tile follows Privat.
-      syncCollectionCache(change.jersey);
+      syncCollectionCache(saved);
       if (change.opened) {
         Toast.show({
           type: "kitNeutral",
@@ -196,14 +202,14 @@ export default function JerseyDetailScreen() {
           text1: copy.jerseyDetail.visibility.openedMessage,
         });
       }
-    }
-    if (change.kind === "failed") {
+    },
+    failed: () => {
       Toast.show({
         type: "kitError",
         position: "bottom",
         text1: copy.jerseyDetail.visibility.saveFailed,
       });
-    }
+    },
   };
 
   const toggleSigned = async (nextValue: boolean) => {
@@ -652,7 +658,7 @@ export default function JerseyDetailScreen() {
           label={visibilityView.label}
           options={visibilityView.options}
           value={visibilityView.value}
-          onChange={(step) => void chooseVisibility(step)}
+          onChange={(step) => void visibilityChoices.choose(step)}
           line={visibilityView.line}
           testID="jersey-detail-visibility"
         />

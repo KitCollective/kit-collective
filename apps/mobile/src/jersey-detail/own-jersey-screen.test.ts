@@ -18,7 +18,8 @@ describe("own jersey screen wiring", () => {
 
   it("saves Jersey visibility from the one control under the title, in one request", () => {
     expect(screen).toContain('testID="jersey-detail-visibility"');
-    expect(screen).toContain("onChange={(step) => void chooseVisibility(step)}");
+    expect(screen).toContain("onChange={(step) => void visibilityChoices.choose(step)}");
+    expect(screen).toContain("visibilityChoices.loaded(step)");
     expect(screen).toMatch(/<JerseyHeader[\s\S]*?\/>\s*<VisibilityControl/);
     expect(screen.match(/patchJerseyVisibility\(/g)).toHaveLength(1);
   });
