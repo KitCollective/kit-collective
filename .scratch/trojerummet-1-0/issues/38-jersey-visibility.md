@@ -67,7 +67,6 @@ Dark mode ("17 Mørk · Egen trøje" still shows the switches). Large text (thre
 
 **Open, unchanged**
 - Unanswered bids when a jersey leaves Åben for bud stay pending and the owner can still answer them; the bid row stays on the screen in every step. A bidder keeps a bid on a jersey that went Privat.
-- Largest text: the labels are not cut, but the row grows wider than the screen and Åben for bud ends outside it, where it cannot be tapped. Not drawn, not solved here.
 - Dark mode, the saving state and loading are not drawn.
 
 **Seen on the iOS 27 simulator** (local API, Test Collector; cached native binary with this branch's JavaScript; taps by hand through the simulator tool, because Maestro's driver did not start on the freshly erased simulator): a jersey loaded as Synlig with one unanswered bid, as Privat without a bid, and as Synlig without a bid; Synlig to Åben for bud with the toast; Åben for bud to Privat; Privat straight to Åben for bud; the stored columns read from the local database after each; the bid row staying in all three steps; the lock on the Samling tile after Privat; a save with the API stopped (back to Privat, error toast); the control at the largest text size.
@@ -75,7 +74,29 @@ Dark mode ("17 Mørk · Egen trøje" still shows the switches). Large text (thre
 **Not seen**: a jersey loaded as Åben for bud after a fresh load, two fast taps on a real touch screen (the tool delivers taps late), the opened-push to a Favorit holder, dark mode (the app stayed light when the simulator went dark), screen reader, haptics, small phones, Android, a physical device, hosted Device flows.
 
 **Gaps**
-- The Device flows `slices/KIT-287`, `KIT-297`, `KIT-298` and `KIT-413` still look for `jersey-detail-private` and `jersey-detail-bidding`; they are outside the write-scope and will fail if run. No new slice flow was written.
+- No slice flow of its own was written for this ticket.
 - One API test, "stores grid JPEG on save and serves variant=grid", failed once in the full run while other checks ran beside it, and passed alone and in its whole file.
 
 **Outside the write-scope**: `apps/mobile/src/api/bidding.ts` (one client call replaces two), `apps/mobile/tests/kit-form-components.test.ts`, `apps/api/tests/collection.test.ts` and `wishlist-match.test.ts`, `packages/api-contract/src/index.ts` and its test.
+
+## State 2026-12-01, second round (asked for by Nicklas)
+
+**Large text: the steps stack**
+- When the three labels with their cell padding do not fit side by side, the cells sit under each other, full width, each at least 44 high, with the same raised look for the chosen one. No label is cut, shrunk or broken inside a word; every step is on screen and can be tapped. At sizes where they fit, nothing changes: one row.
+- The choice is made from widths measured on screen (the track and each label), so it follows the text size and the phone's width, not a list of sizes. `SegmentedControl` has it as `stackWhenTight`; only `VisibilityControl` turns it on. Samling's Gitter and Stativ are unchanged.
+- `docs/design-system.md` has no rule for a `SegmentedControl` at large text (only "Dynamic Type without clipped heights" and the one-line rule for `SeasonTabs`), and the lock is outside this ticket's write-scope, so it is not edited. **Proposed for the lock**, `SegmentedControl` row: "When the labels do not fit one row at the Collector's text size, the cells stack: full-width rows, at least 44 high, the chosen one raised as before. A label is never cut, shrunk or broken inside a word. `VisibilityControl` always stacks this way; other uses opt in."
+
+**Device flows**: `KIT-287`, `KIT-297`, `KIT-298` and `KIT-413` use the control where they used the switches: on is Åben for bud, off is Synlig, private is Privat. KIT-287's screenshot 03 now scrolls to the Signeret row (the page's last), since the switches it ended on are gone; its file name is kept. Maestro started this time, so each was run once on the simulator:
+
+| Flow | Steps on the new control | Where the run stopped |
+| --- | --- | --- |
+| KIT-287 | passed (03 and 07, AGF reads Privat) | later, at the added photo (`jersey-detail-strip-photo-1`), after the system photo picker |
+| KIT-413 | passed (Åben for bud on FC København) | later, at e2e_peer's sign-in: the Cookies sheet covers the screen |
+| KIT-298 | not reached | earlier, at e2e_peer's sign-in: the same Cookies sheet |
+| KIT-297 | not reached | earlier, after Send bud: `send-bid-open` did not come back |
+
+None of the four ran green to the end. The three stops are in steps this ticket did not write and outside what it changes (the flows' own sign-in steps do not close the Cookies sheet, which only `subflows/sign-in-ui.yaml` does; Send bud and the photo picker); they are not fixed here.
+
+**Seen on the iOS 27 simulator**: one row at the default text size (and one step below it); at the largest accessibility size the three steps stacked, all on screen, the third tapped and stored as open for bids, the chosen row raised.
+
+**Not seen**: the sizes in between, where the row turns into the stack; a narrower phone; the stack in dark mode; a screen reader on the stack. At the largest size the toast "Trøjen er åben for bud" is cut after two lines and lies over the control while it shows; `Toast` is not part of this ticket.
