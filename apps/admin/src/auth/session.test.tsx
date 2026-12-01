@@ -2,7 +2,7 @@
 import type { IdentityMe } from "@kit/api-contract";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { apiFetch } from "../api/client.js";
 import {
@@ -57,7 +57,12 @@ const json = (status: number, body: unknown) =>
 
 function Workspace() {
   auth = useAuth();
-  return <p>workspace</p>;
+  const { pathname, search } = useLocation();
+  return (
+    <p>
+      workspace <span data-testid="address">{`${pathname}${search}`}</span>
+    </p>
+  );
 }
 
 async function settle() {
@@ -66,14 +71,14 @@ async function settle() {
   });
 }
 
-async function start(stored: string | null = "old-token") {
+async function start(stored: string | null = "old-token", entry = "/") {
   if (stored) {
     sessionStorage.setItem(STORAGE_KEY, JSON.stringify({ token: stored, user: USER }));
   }
   await act(async () => {
     root.render(
       <AuthProvider>
-        <MemoryRouter initialEntries={["/"]}>
+        <MemoryRouter initialEntries={[entry]}>
           <Routes>
             <Route path="/login" element={<LoginPage />} />
             <Route element={<RequireAdmin />}>
@@ -205,6 +210,19 @@ describe("session that ends on the server", () => {
     });
     expect(host.textContent).toContain("workspace");
     expect(auth.token).toBe("new-token");
+  });
+
+  it("returns to the same view, with its search and page, after signing in", async () => {
+    await start("old-token", "/collectors?table=jersey&q=milan&page=2");
+    handler = () => json(401, {});
+    await act(async () => {
+      await apiFetch("/admin/collectors", { token: "old-token" }).catch(() => undefined);
+    });
+    handler = () => json(200, { accessToken: "new-token", user: USER });
+    await signInThroughForm();
+    expect(host.querySelector('[data-testid="address"]')?.textContent).toBe(
+      "/collectors?table=jersey&q=milan&page=2",
+    );
   });
 
   it("does not treat a wrong password as an ended session", async () => {

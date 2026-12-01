@@ -1,26 +1,19 @@
-import { type AdminSeasonDrill, adminSeasonDrillSchema } from "@kit/api-contract";
-import { useEffect, useState } from "react";
+import { adminSeasonDrillSchema } from "@kit/api-contract";
 import { useParams } from "react-router-dom";
-import { apiFetch } from "../api/client.js";
-import { useAuth } from "../auth/AuthProvider.js";
+import { useApiResource } from "../api/use-api-resource.js";
 import { BackLink } from "../components/BackLink.js";
 
 export function SeasonDrillPage() {
   const { seasonId } = useParams();
-  const { token } = useAuth();
-  const [season, setSeason] = useState<AdminSeasonDrill | null>(null);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (!token || !seasonId) {
-      return;
-    }
-    apiFetch<AdminSeasonDrill>(`/admin/catalog/seasons/${seasonId}`, { token })
-      .then((body) => setSeason(adminSeasonDrillSchema.parse(body)))
-      .catch((fetchError) => {
-        setError(fetchError instanceof Error ? fetchError.message : "Failed to load season");
-      });
-  }, [token, seasonId]);
+  const {
+    data: season,
+    error,
+    loading,
+  } = useApiResource(
+    seasonId ? `/admin/catalog/seasons/${seasonId}` : null,
+    adminSeasonDrillSchema,
+    { failure: "Failed to load season" },
+  );
 
   return (
     <div className="drill-page">
@@ -30,6 +23,7 @@ export function SeasonDrillPage() {
       </div>
 
       {error ? <div className="banner-error">{error}</div> : null}
+      {loading ? <p className="type-body">Loading season…</p> : null}
 
       {season ? (
         <section className="summary-panel">

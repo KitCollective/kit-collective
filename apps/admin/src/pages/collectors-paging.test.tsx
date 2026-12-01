@@ -130,6 +130,8 @@ async function search(value: string) {
     const input = host.querySelector<HTMLInputElement>("input[type=search]");
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(input, value);
     input?.dispatchEvent(new Event("input", { bubbles: true }));
+    // The search waits until typing stops.
+    await new Promise((resolve) => setTimeout(resolve, 400));
   });
   await settle();
 }

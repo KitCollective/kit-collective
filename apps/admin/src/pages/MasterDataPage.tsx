@@ -1,8 +1,6 @@
 import {
   ADMIN_STAMDATA_LIST_ENTITY_TYPES,
   type AdminFilterOptions,
-  type AdminStamdataList,
-  type AdminStamdataQuery,
   type AdminStamdataRow,
   adminFilterOptionsSchema,
   adminStamdataListSchema,
@@ -10,12 +8,13 @@ import {
 import { type KeyboardEvent, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { apiFetch } from "../api/client.js";
+import { useApiResource } from "../api/use-api-resource.js";
 import { useAuth } from "../auth/AuthProvider.js";
-import { useAdminChrome } from "../components/AdminShell.js";
 import { CatalogMark } from "../components/CatalogMark.js";
 import { FiltersSheet } from "../components/FiltersSheet.js";
-
-const PAGE_SIZE = 50;
+import { HeaderSearch } from "../components/HeaderSearch.js";
+import { oneOf, useListAddress } from "../components/list-address.js";
+import { PAGE_SIZE, pageParams } from "../components/TablePagination.js";
 
 type MasterDataTable = (typeof ADMIN_STAMDATA_LIST_ENTITY_TYPES)[number];
 
@@ -63,18 +62,23 @@ function filterFacets(table: MasterDataTable): Array<"country" | "league"> {
   }
 }
 
+function ids(value: string | null): string[] | undefined {
+  return value ? value.split(",") : undefined;
+}
+
 export function MasterDataPage() {
   const { token } = useAuth();
   const navigate = useNavigate();
-  const { search, setSearch, setSearchPlaceholder } = useAdminChrome();
-  const [table, setTable] = useState<MasterDataTable>("club");
-  const [filters, setFilters] = useState<AdminStamdataQuery>({});
+  const { params: address, page, q, change } = useListAddress();
+  const table = oneOf(ADMIN_STAMDATA_LIST_ENTITY_TYPES, address.get("table")) ?? "club";
+  const countryIds = address.get("countryIds");
+  const leagueIds = address.get("leagueIds");
+  const filters = useMemo(
+    () => ({ countryIds: ids(countryIds), leagueIds: ids(leagueIds) }),
+    [countryIds, leagueIds],
+  );
   const [filterOptions, setFilterOptions] = useState<AdminFilterOptions | null>(null);
-  const [rows, setRows] = useState<AdminStamdataList | null>(null);
-  const [page, setPage] = useState(0);
-  const [loading, setLoading] = useState(true);
   const [filtersOpen, setFiltersOpen] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const [focusedRowIndex, setFocusedRowIndex] = useState(0);
 
   // A filter that this table does not have stays chosen for the tables that do.
@@ -85,26 +89,30 @@ export function MasterDataPage() {
       leagueIds: facets.includes("league") ? filters.leagueIds : undefined,
     };
   }, [filters, table]);
-  const query = useMemo(
-    () => ({
-      ...applied,
-      q: search.trim() || undefined,
-      entityType: table,
-      limit: PAGE_SIZE,
-      offset: page * PAGE_SIZE,
-    }),
-    [applied, search, table, page],
-  );
-  const listScope = `${table}:${search}:${JSON.stringify(filters)}`;
+  const read = pageParams(page);
+  for (const [name, value] of [
+    ["q", q],
+    ["entityType", table],
+    ["countryIds", applied.countryIds?.join(",")],
+    ["leagueIds", applied.leagueIds?.join(",")],
+  ] as const) {
+    if (value) {
+      read.set(name, value);
+    }
+  }
+  const {
+    data: rows,
+    error,
+    loading,
+  } = useApiResource(`/admin/catalog/stamdata?${read}`, adminStamdataListSchema, {
+    failure: "Failed to load master data",
+  });
 
   useEffect(() => {
-    setSearchPlaceholder(tableSearchPlaceholder(table));
-  }, [setSearchPlaceholder, table]);
-
-  useEffect(() => {
-    void listScope;
-    setPage(0);
-  }, [listScope]);
+    if (rows) {
+      setFocusedRowIndex(0);
+    }
+  }, [rows]);
 
   useEffect(() => {
     if (!token) {
@@ -115,42 +123,14 @@ export function MasterDataPage() {
       .catch(() => setFilterOptions(null));
   }, [token]);
 
-  useEffect(() => {
-    if (!token) {
-      return;
-    }
-    setLoading(true);
-    const params = new URLSearchParams();
-    for (const [key, value] of Object.entries(query)) {
-      if (value === undefined || value === "") {
-        continue;
-      }
-      if (Array.isArray(value)) {
-        if (value.length === 0) {
-          continue;
-        }
-        params.set(key, value.join(","));
-        continue;
-      }
-      params.set(key, String(value));
-    }
-    apiFetch<AdminStamdataList>(`/admin/catalog/stamdata?${params.toString()}`, { token })
-      .then((body) => {
-        setRows(adminStamdataListSchema.parse(body));
-        setFocusedRowIndex(0);
-        setError(null);
-      })
-      .catch((fetchError) => {
-        setRows(null);
-        setError(fetchError instanceof Error ? fetchError.message : "Failed to load master data");
-      })
-      .finally(() => setLoading(false));
-  }, [token, query]);
+  // A search belongs to the table it was typed for.
+  function showTable(next: MasterDataTable) {
+    change({ set: { table: next, q: null } });
+    setFocusedRowIndex(0);
+  }
 
   function clearFilters() {
-    setFilters({});
-    setSearch("");
-    setPage(0);
+    change({ set: { q: null, countryIds: null, leagueIds: null } });
   }
 
   function openRow(row: AdminStamdataRow) {
@@ -211,9 +191,7 @@ export function MasterDataPage() {
       event.preventDefault();
       const next = ADMIN_STAMDATA_LIST_ENTITY_TYPES[currentIndex + 1];
       if (next) {
-        setTable(next);
-        setPage(0);
-        setFocusedRowIndex(0);
+        showTable(next);
       }
       return;
     }
@@ -221,9 +199,7 @@ export function MasterDataPage() {
       event.preventDefault();
       const previous = ADMIN_STAMDATA_LIST_ENTITY_TYPES[currentIndex - 1];
       if (previous) {
-        setTable(previous);
-        setPage(0);
-        setFocusedRowIndex(0);
+        showTable(previous);
       }
     }
   }
@@ -235,7 +211,7 @@ export function MasterDataPage() {
     (applied.countryIds && applied.countryIds.length > 0) ||
       (applied.leagueIds && applied.leagueIds.length > 0),
   );
-  const hasActiveFilters = Boolean(hasCatalogFilters || search.trim());
+  const hasActiveFilters = Boolean(hasCatalogFilters || q);
   const visibleRows = rows?.rows ?? [];
   const total = rows?.total ?? 0;
   const pageStart = total === 0 ? 0 : page * PAGE_SIZE + 1;
@@ -251,6 +227,12 @@ export function MasterDataPage() {
 
   return (
     <div className="list-page">
+      <HeaderSearch
+        key={table}
+        label={tableSearchPlaceholder(table)}
+        value={q}
+        onSearch={(next) => change({ set: { q: next || null }, replace: true })}
+      />
       <div className="toolbar toolbar--table">
         <div
           className="toolbar-tabs"
@@ -266,11 +248,7 @@ export function MasterDataPage() {
               role="tab"
               aria-selected={table === entityType}
               tabIndex={table === entityType ? 0 : -1}
-              onClick={() => {
-                setTable(entityType);
-                setPage(0);
-                setFocusedRowIndex(0);
-              }}
+              onClick={() => showTable(entityType)}
             >
               {tableLabel(entityType)}
             </button>
@@ -306,6 +284,12 @@ export function MasterDataPage() {
               <tr>
                 <td colSpan={table === "player" ? 4 : 3}>
                   <div className="empty-state data-table-empty">Loading master data…</div>
+                </td>
+              </tr>
+            ) : error ? (
+              <tr>
+                <td colSpan={table === "player" ? 4 : 3}>
+                  <div className="empty-state data-table-empty">Could not be loaded.</div>
                 </td>
               </tr>
             ) : visibleRows.length === 0 ? (
@@ -359,7 +343,7 @@ export function MasterDataPage() {
             type="button"
             className="btn btn-tertiary"
             disabled={!canPrev || loading}
-            onClick={() => setPage((current) => Math.max(0, current - 1))}
+            onClick={() => change({ page: page - 1 })}
           >
             Previous
           </button>
@@ -367,7 +351,7 @@ export function MasterDataPage() {
             type="button"
             className="btn btn-tertiary"
             disabled={!canNext || loading}
-            onClick={() => setPage((current) => current + 1)}
+            onClick={() => change({ page: page + 1 })}
           >
             Next
           </button>
@@ -382,8 +366,12 @@ export function MasterDataPage() {
           facets={filterFacets(table)}
           onClose={() => setFiltersOpen(false)}
           onApply={(next) => {
-            setFilters(next);
-            setPage(0);
+            change({
+              set: {
+                countryIds: next.countryIds?.join(",") ?? null,
+                leagueIds: next.leagueIds?.join(",") ?? null,
+              },
+            });
           }}
         />
       ) : null}

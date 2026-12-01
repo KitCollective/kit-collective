@@ -44,11 +44,11 @@ const json = (body: unknown, status = 200) =>
   });
 
 let requests: string[];
-let refreshAnswer: () => Response;
+let refreshAnswer: () => Response | Promise<Response>;
 let host: HTMLElement;
 let root: Root;
 
-function answer(method: string, url: URL): Response {
+function answer(method: string, url: URL): Response | Promise<Response> {
   const path = url.pathname.replace(/^.*\/v1/, "");
   switch (`${method} ${path}`) {
     case "GET /identity/me":
@@ -93,15 +93,6 @@ async function press(name: string) {
     [...host.querySelectorAll("button")]
       .find((element) => element.textContent?.trim() === name)
       ?.click();
-  });
-  await settle();
-}
-
-async function search(value: string) {
-  await act(async () => {
-    const input = host.querySelector<HTMLInputElement>("input[type=search]");
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(input, value);
-    input?.dispatchEvent(new Event("input", { bubbles: true }));
   });
   await settle();
 }
@@ -184,7 +175,6 @@ describe("Auth security", () => {
     await press("Next");
     expect(range()).toBe("51–60 of 60 detections");
     expect(firstRow()).toContain("Detection 50");
-    await search("bot");
     expect(refreshes()).toHaveLength(1);
     expect(banner()).toBeUndefined();
   });
@@ -207,6 +197,22 @@ describe("Auth security", () => {
 
     await press("Next");
     expect(banner()).toContain("could not be refreshed");
+  });
+
+  it("ignores an earlier refresh that fails after the tab was left", async () => {
+    let fail = () => {};
+    refreshAnswer = () =>
+      new Promise((resolve) => {
+        fail = () => resolve(json({ message: "Sentinel answered 500." }, 502));
+      });
+    await press("Auth security");
+    await press("Auth events");
+    refreshAnswer = () => new Response(null, { status: 204 });
+    await press("Auth security");
+    fail();
+    await settle();
+    expect(banner()).toBeUndefined();
+    expect(firstRow()).toContain("Detection 0");
   });
 
   it("drops the message when another table opens", async () => {

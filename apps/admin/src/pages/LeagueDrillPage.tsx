@@ -1,7 +1,6 @@
-import { type AdminLeagueDrill, adminLeagueDrillSchema } from "@kit/api-contract";
-import { useEffect, useState } from "react";
+import { adminLeagueDrillSchema } from "@kit/api-contract";
 import { useParams } from "react-router-dom";
-import { apiFetch } from "../api/client.js";
+import { useApiResource } from "../api/use-api-resource.js";
 import { useAuth } from "../auth/AuthProvider.js";
 import { BackLink } from "../components/BackLink.js";
 import { CatalogMark } from "../components/CatalogMark.js";
@@ -9,19 +8,15 @@ import { CatalogMark } from "../components/CatalogMark.js";
 export function LeagueDrillPage() {
   const { leagueId } = useParams();
   const { token } = useAuth();
-  const [league, setLeague] = useState<AdminLeagueDrill | null>(null);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (!token || !leagueId) {
-      return;
-    }
-    apiFetch<AdminLeagueDrill>(`/admin/catalog/leagues/${leagueId}`, { token })
-      .then((body) => setLeague(adminLeagueDrillSchema.parse(body)))
-      .catch((fetchError) => {
-        setError(fetchError instanceof Error ? fetchError.message : "Failed to load league");
-      });
-  }, [token, leagueId]);
+  const {
+    data: league,
+    error,
+    loading,
+  } = useApiResource(
+    leagueId ? `/admin/catalog/leagues/${leagueId}` : null,
+    adminLeagueDrillSchema,
+    { failure: "Failed to load league" },
+  );
 
   return (
     <div className="drill-page">
@@ -31,6 +26,7 @@ export function LeagueDrillPage() {
       </div>
 
       {error ? <div className="banner-error">{error}</div> : null}
+      {loading ? <p className="type-body">Loading league…</p> : null}
 
       {league ? (
         <section className="summary-panel">

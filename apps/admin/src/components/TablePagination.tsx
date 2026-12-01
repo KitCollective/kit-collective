@@ -1,12 +1,5 @@
 export const PAGE_SIZE = 50;
 
-/** Page within a scope (a table and its search): a new scope starts at page 0. */
-export type ScopedPage = { scope: string; page: number };
-
-export function pageInScope(state: ScopedPage, scope: string): number {
-  return state.scope === scope ? state.page : 0;
-}
-
 export function pageParams(page: number): URLSearchParams {
   return new URLSearchParams({ limit: String(PAGE_SIZE), offset: String(page * PAGE_SIZE) });
 }

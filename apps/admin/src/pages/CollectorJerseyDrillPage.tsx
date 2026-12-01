@@ -1,7 +1,8 @@
-import { type AdminCollectorJerseyDrill, adminCollectorJerseyDrillSchema } from "@kit/api-contract";
-import { useEffect, useState } from "react";
+import { adminCollectorJerseyDrillSchema } from "@kit/api-contract";
+import { useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { apiFetch } from "../api/client.js";
+import { useApiResource } from "../api/use-api-resource.js";
 import { useAuth } from "../auth/AuthProvider.js";
 import { AuthenticatedImage } from "../components/AuthenticatedImage.js";
 import { BackLink } from "../components/BackLink.js";
@@ -11,25 +12,18 @@ export function CollectorJerseyDrillPage() {
   const { userId, jerseyId } = useParams();
   const { token } = useAuth();
   const navigate = useNavigate();
-  const [jersey, setJersey] = useState<AdminCollectorJerseyDrill | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const {
+    data: jersey,
+    error,
+    loading,
+  } = useApiResource(
+    userId && jerseyId ? `/admin/collectors/${userId}/jerseys/${jerseyId}` : null,
+    adminCollectorJerseyDrillSchema,
+    { failure: "Failed to load jersey" },
+  );
   const [takeDownError, setTakeDownError] = useState<string | null>(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [takingDown, setTakingDown] = useState(false);
-
-  useEffect(() => {
-    if (!token || !userId || !jerseyId) {
-      return;
-    }
-    apiFetch<AdminCollectorJerseyDrill>(`/admin/collectors/${userId}/jerseys/${jerseyId}`, {
-      token,
-    })
-      .then((body) => setJersey(adminCollectorJerseyDrillSchema.parse(body)))
-      .catch((fetchError) => {
-        setJersey(null);
-        setError(fetchError instanceof Error ? fetchError.message : "Failed to load jersey");
-      });
-  }, [token, userId, jerseyId]);
 
   async function confirmTakeDown() {
     if (!token || !userId || !jerseyId) {
@@ -63,6 +57,7 @@ export function CollectorJerseyDrillPage() {
       </div>
 
       {error ? <div className="banner-error">{error}</div> : null}
+      {loading ? <p className="type-body">Loading jersey…</p> : null}
       {takeDownError ? <div className="banner-error">{takeDownError}</div> : null}
 
       {jersey ? (

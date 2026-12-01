@@ -1,30 +1,22 @@
-import { type AdminClubSeasonDrill, adminClubSeasonDrillSchema } from "@kit/api-contract";
-import { useEffect, useState } from "react";
+import { adminClubSeasonDrillSchema } from "@kit/api-contract";
+import { useState } from "react";
 import { useParams } from "react-router-dom";
-import { apiFetch } from "../api/client.js";
-import { useAuth } from "../auth/AuthProvider.js";
+import { useApiResource } from "../api/use-api-resource.js";
 import { BackLink } from "../components/BackLink.js";
 
 export function ClubSeasonDrillPage() {
   const { clubId, seasonId } = useParams();
-  const { token } = useAuth();
-  const [drill, setDrill] = useState<AdminClubSeasonDrill | null>(null);
   const [expanded, setExpanded] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (!token || !clubId || !seasonId) {
-      return;
-    }
-    const params = expanded ? "?expand=true" : "";
-    apiFetch<AdminClubSeasonDrill>(`/admin/catalog/club-seasons/${clubId}/${seasonId}${params}`, {
-      token,
-    })
-      .then((body) => setDrill(adminClubSeasonDrillSchema.parse(body)))
-      .catch((fetchError) => {
-        setError(fetchError instanceof Error ? fetchError.message : "Failed to load squad");
-      });
-  }, [token, clubId, seasonId, expanded]);
+  const path = clubId && seasonId ? `/admin/catalog/club-seasons/${clubId}/${seasonId}` : null;
+  const failure = "Failed to load squad";
+  const season = useApiResource(path, adminClubSeasonDrillSchema, { failure });
+  const squad = useApiResource(
+    path && expanded ? `${path}?expand=true` : null,
+    adminClubSeasonDrillSchema,
+    { failure },
+  );
+  const drill = squad.data ?? season.data;
+  const error = season.error ?? squad.error;
 
   return (
     <div className="drill-page">
@@ -34,6 +26,7 @@ export function ClubSeasonDrillPage() {
       </div>
 
       {error ? <div className="banner-error">{error}</div> : null}
+      {season.loading ? <p className="type-body">Loading club season…</p> : null}
 
       {drill ? (
         <section className="summary-panel">
