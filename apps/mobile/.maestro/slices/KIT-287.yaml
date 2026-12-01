@@ -5,7 +5,7 @@
 # FIXTURE THIS FLOW NEEDS (apps/api/src/e2e/test-data.fixture.ts), all owned by the Test Collector:
 # - FC København (...0101): two photos, one unanswered Bud from one bidder (e2e_peer), one thread.
 # - Brøndby IF (...0102): one photo, unanswered Buds from two bidders (e2e_peer and freja_e2e) in
-#   two threads, so its bid row opens Indbakke filtered to the jersey instead of one thread.
+#   two threads, so its bid row opens the bids on the jersey instead of one thread.
 # - AGF (...0104): private, one photo, no Bud. It is the jersey the flow adds a photo to and then
 #   deletes.
 #
@@ -73,7 +73,7 @@ name: kit-287
 - waitForAnimationToEnd:
     timeout: 5000
 - takeScreenshot: kc__kit-287__04-one-bidder-opens-the-thread
-# AC 5: with several bidders the bid row opens Indbakke filtered to the jersey (Aktivitet, the
+# AC 5: with several bidders the bid row opens the bids on the jersey (Aktivitet, the
 # Brøndby IF Buds only, a chip with a clear cross).
 - launchApp:
     stopApp: true
@@ -99,17 +99,17 @@ name: kit-287
     id: jersey-detail-bid-row
 - extendedWaitUntil:
     visible:
-      id: inbox-jersey-filter
+      id: jersey-bids
     timeout: 15000
 - waitForAnimationToEnd:
     timeout: 5000
-- takeScreenshot: kc__kit-287__06-indbakke-filtered-to-the-jersey
-# AC 5: the chip's cross returns to the whole Indbakke.
-- tapOn:
-    id: inbox-jersey-filter
+- takeScreenshot: kc__kit-287__06-the-bids-on-the-jersey
+# AC 5: Tilbage leaves the bids screen for Indbakke (the screen is a route of the Indbakke place,
+# as the filtered Indbakke it replaces was).
+- tapOn: Tilbage
 - extendedWaitUntil:
-    notVisible:
-      id: inbox-jersey-filter
+    visible:
+      id: inbox-section-waiting
     timeout: 10000
 # AC 10, 2: AGF is private, so the visibility control reads Privat, with its line. Privat and
 # Åben for bud are two steps of one choice, so they cannot both be chosen (Trøjerummet ticket 38;

@@ -17,8 +17,8 @@ export type ThreadRowProps = {
 };
 
 /**
- * One row of Indbakke. A `bid` row leads with the jersey and prints the amount; a `person` row
- * leads with the Collector and shows what was said last.
+ * One row of Indbakke. A `jerseyBids` row leads with the jersey and prints the highest amount; a
+ * `bid` row and a `person` row lead with the Collector (a `bid` row prints the amount too).
  */
 export function ThreadRow({
   row,
@@ -40,7 +40,7 @@ export function ThreadRow({
     >
       <View style={style.row}>
         <View style={style.body}>
-          {row.variant === "bid" ? (
+          {row.variant === "jerseyBids" ? (
             <View style={style.thumb}>
               <JerseyPhoto
                 variant="thumb"
@@ -59,26 +59,22 @@ export function ThreadRow({
             <View style={style.topLine}>
               <View style={style.handle}>
                 <Text variant="label" numberOfLines={1}>
-                  {row.handle}
+                  {row.title}
                 </Text>
               </View>
-              <Text variant="caption" color="contentSecondary">
-                {row.timeLabel}
-              </Text>
+              {row.timeLabel ? (
+                <Text variant="caption" color="contentSecondary">
+                  {row.timeLabel}
+                </Text>
+              ) : null}
             </View>
-            {row.jerseyLine ? (
-              <Text variant="caption" color="contentSecondary" numberOfLines={1}>
-                {row.jerseyLine}
-              </Text>
-            ) : (
-              <Text variant="caption" color={style.snippetColor} numberOfLines={1}>
-                {row.snippet}
-              </Text>
-            )}
+            <Text variant="caption" color={style.snippetColor} numberOfLines={1}>
+              {row.snippet}
+            </Text>
           </View>
           {row.amountLabel ? (
             <View style={style.amount}>
-              <Text variant="seasonSm" numberOfLines={1}>
+              <Text variant="seasonMd" numberOfLines={1}>
                 {row.amountLabel}
               </Text>
             </View>
