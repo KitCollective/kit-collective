@@ -7,7 +7,8 @@ import {
   isNewStory,
   jerseyDeleteConfirmCopy,
   jerseyPhotoChoices,
-  jerseySettingsView,
+  jerseyVisibilityOf,
+  jerseyVisibilityView,
   replaceJerseyInList,
 } from "@/jersey-detail/jersey-detail-view-model";
 import { copy } from "@/locales";
@@ -331,43 +332,52 @@ describe("a signed jersey and its story", () => {
   });
 });
 
-describe("settings", () => {
-  const settings = (input: Partial<Parameters<typeof jerseySettingsView>[0]>) =>
-    jerseySettingsView({
-      biddingEnabled: false,
-      isPrivate: false,
-      savingBidding: false,
-      savingPrivate: false,
-      ...input,
-    });
-
-  it("has the two switches with one helper line each", () => {
-    expect(settings({ biddingEnabled: true })).toEqual({
-      bidding: {
-        label: "Åben for bud",
-        helper: "Andre kan finde trøjen under Søg",
-        checked: true,
-        disabled: false,
-      },
-      private: { label: "Privat", helper: "Kun du kan se den", checked: false, disabled: false },
-    });
+describe("Jersey visibility", () => {
+  it("reads each stored pair as its step", () => {
+    expect(jerseyVisibilityOf({ private: true, biddingEnabled: false })).toBe("private");
+    expect(jerseyVisibilityOf({ private: false, biddingEnabled: false })).toBe("visible");
+    expect(jerseyVisibilityOf({ private: false, biddingEnabled: true })).toBe("open_for_bids");
   });
 
-  it("private turns bids off, disables that switch and says why", () => {
-    const view = settings({ biddingEnabled: true, isPrivate: true });
-
-    expect(view.bidding).toMatchObject({
-      checked: false,
-      disabled: true,
-      helper: "Slået fra, fordi trøjen er privat",
-    });
-    expect(view.private.checked).toBe(true);
+  it("takes the step the API names", () => {
+    expect(
+      jerseyVisibilityOf({ private: false, biddingEnabled: true, visibility: "open_for_bids" }),
+    ).toBe("open_for_bids");
   });
 
-  it("disables a switch while it saves", () => {
-    const view = settings({ savingBidding: true, savingPrivate: true });
-    expect(view.bidding.disabled).toBe(true);
-    expect(view.private.disabled).toBe(true);
+  it("offers Privat, Synlig and Åben for bud, in that order, with exactly one chosen", () => {
+    const view = jerseyVisibilityView("visible");
+
+    expect(view.options.map((option) => option.label)).toEqual([
+      "Privat",
+      "Synlig",
+      "Åben for bud",
+    ]);
+    expect(view.options.map((option) => option.value)).toEqual([
+      "private",
+      "visible",
+      "open_for_bids",
+    ]);
+    expect(view.value).toBe("visible");
+  });
+
+  it("changes the line under the control with the step", () => {
+    expect(jerseyVisibilityView("private").line).toBe("Kun du kan se trøjen.");
+    expect(jerseyVisibilityView("visible").line).toBe("Andre kan se trøjen, men ikke byde på den.");
+    expect(jerseyVisibilityView("open_for_bids").line).toBe(
+      "Andre kan finde trøjen under Søg og sende dig et bud.",
+    );
+  });
+
+  it("is read as Synlighed and the step", () => {
+    const view = jerseyVisibilityView("private");
+
+    expect(view.label).toBe("Synlighed");
+    expect(view.options.map((option) => option.accessibilityLabel)).toEqual([
+      "Synlighed, Privat",
+      "Synlighed, Synlig",
+      "Synlighed, Åben for bud",
+    ]);
   });
 });
 

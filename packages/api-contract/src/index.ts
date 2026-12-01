@@ -367,6 +367,16 @@ export {
   collectionJerseyUpdateSchema,
 } from "./collection/update.js";
 export {
+  type CollectionVisibilityPatch,
+  collectionVisibilityPatchSchema,
+  JERSEY_VISIBILITIES,
+  type JerseyVisibility,
+  type JerseyVisibilityColumns,
+  jerseyVisibilityColumns,
+  jerseyVisibilityFromColumns,
+  jerseyVisibilitySchema,
+} from "./collection/visibility.js";
+export {
   UNSIGNED_VISION_SUGGEST_CAP,
   VISION_CONFIDENCE_PRESELECT,
   VISION_CONFIDENCE_SUGGEST,

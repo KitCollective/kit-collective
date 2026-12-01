@@ -1,15 +1,14 @@
 import {
-  type CollectionBiddingPatch,
   type CollectionDiscoverCatalogDrill,
   type CollectionDiscoverHome,
   type CollectionDiscoverJerseys,
   type CollectionDiscoverTypeahead,
   type CollectionJersey,
   type CollectionPeerJersey,
-  type CollectionPrivatePatch,
   type CollectionRespondBidResponse,
   type CollectionSendBidRequest,
   type CollectionSendBidResponse,
+  type CollectionVisibilityPatch,
   collectionDiscoverCatalogDrillSchema,
   collectionDiscoverHomeSchema,
   collectionDiscoverJerseysSchema,
@@ -149,12 +148,13 @@ export async function fetchPeerJersey(
   return collectionPeerJerseySchema.parse(await response.json());
 }
 
-export async function patchJerseyBidding(
+/** Jersey visibility: one request sets the step, so no move can stop halfway. */
+export async function patchJerseyVisibility(
   accessToken: string,
   jerseyId: string,
-  payload: CollectionBiddingPatch,
+  payload: CollectionVisibilityPatch,
 ): Promise<CollectionJersey> {
-  const response = await requestJson(`/v1/collection/jerseys/${jerseyId}/bidding`, {
+  const response = await requestJson(`/v1/collection/jerseys/${jerseyId}/visibility`, {
     method: "PATCH",
     headers: {
       Authorization: `Bearer ${accessToken}`,
@@ -163,30 +163,7 @@ export async function patchJerseyBidding(
   });
 
   if (!response.ok) {
-    throw new BiddingFetchError(copy.api.bidding.updateBidding, response.status);
-  }
-
-  // SAFETY: the /v1 collection PATCH returns an envelope { jersey: CollectionJersey };
-  // collectionJerseySchema.parse validates the payload at this seam.
-  const body = (await response.json()) as { jersey: CollectionJersey };
-  return collectionJerseySchema.parse(body.jersey);
-}
-
-export async function patchJerseyPrivate(
-  accessToken: string,
-  jerseyId: string,
-  payload: CollectionPrivatePatch,
-): Promise<CollectionJersey> {
-  const response = await requestJson(`/v1/collection/jerseys/${jerseyId}/private`, {
-    method: "PATCH",
-    headers: {
-      Authorization: `Bearer ${accessToken}`,
-    },
-    body: JSON.stringify(payload),
-  });
-
-  if (!response.ok) {
-    throw new BiddingFetchError(copy.api.bidding.updatePrivacy, response.status);
+    throw new BiddingFetchError(copy.api.bidding.updateVisibility, response.status);
   }
 
   // SAFETY: the /v1 collection PATCH returns an envelope { jersey: CollectionJersey };
