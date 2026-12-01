@@ -21,6 +21,11 @@ function byAmountThenAge(a: CollectionWaitingBid, b: CollectionWaitingBid): numb
   return b.amountDkk - a.amountDkk || a.createdAt.localeCompare(b.createdAt);
 }
 
+/** The jersey's thumb: any of its bids may carry it. */
+export function thumbOf(bids: CollectionWaitingBid[]): string | null {
+  return bids.find((bid) => bid.thumbUrl)?.thumbUrl ?? null;
+}
+
 /** The waiting bids on one jersey, in the order the bids screen lists them. */
 export function bidsOnJersey(
   waiting: CollectionWaitingBid[],
@@ -38,12 +43,17 @@ export function groupWaitingBids(waiting: CollectionWaitingBid[]): WaitingJersey
   const byKey = new Map<string, CollectionWaitingBid[]>();
   for (const bid of waiting) {
     const key = bid.userJerseyId ? `jersey:${bid.userJerseyId}` : `bid:${bid.messageId}`;
-    byKey.set(key, [...(byKey.get(key) ?? []), bid]);
+    const group = byKey.get(key);
+    if (group) {
+      group.push(bid);
+    } else {
+      byKey.set(key, [bid]);
+    }
   }
 
   const groups: WaitingJersey[] = [];
   for (const [key, group] of byKey) {
-    const bids = [...group].sort(byAmountThenAge);
+    const bids = group.sort(byAmountThenAge);
     const [highest] = bids;
     if (!highest) {
       continue;
@@ -52,7 +62,7 @@ export function groupWaitingBids(waiting: CollectionWaitingBid[]): WaitingJersey
       key,
       userJerseyId: highest.userJerseyId,
       jersey: highest.jersey,
-      thumbUrl: bids.find((bid) => bid.thumbUrl)?.thumbUrl ?? null,
+      thumbUrl: thumbOf(bids),
       bids,
       highest,
       newestAt: bids.reduce((newest, bid) => (bid.createdAt > newest ? bid.createdAt : newest), ""),

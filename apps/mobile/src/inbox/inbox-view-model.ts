@@ -4,14 +4,20 @@ import type {
   CollectionConversations,
   CollectionWaitingBid,
 } from "@kit/api-contract";
-import { bidsOnJersey, groupWaitingBids, type WaitingJersey } from "@/inbox/waiting-jerseys";
+import {
+  bidsOnJersey,
+  groupWaitingBids,
+  thumbOf,
+  type WaitingJersey,
+} from "@/inbox/waiting-jerseys";
 import { copy } from "@/locales";
 import type { SendBidSummary } from "@/search/send-bid-summary";
 
 /**
- * Pure Indbakke view-model (docs/design-system.md → Inbox and Thread row, Revision 2026-10-10):
- * the Indbakke response in, the two sections and their row text out. No React Native import,
- * so it is tested without rendering.
+ * Pure Indbakke view-model (docs/design-system.md → Inbox and Thread row, Revision 2026-10-10, and
+ * Trøjerummet 5 → Changes 2026-12-01, second set): the Indbakke response in, the two sections and
+ * their row text out, and the screen of the bids on one jersey. No React Native import, so it is
+ * tested without rendering.
  *
  * Wording the lock does not give (Inbox gives only "Dit bud på n kr · Afventer svar" and "Bud
  * accepteret · n kr", "and so on"), kept to the thread view-model's words and flagged for
@@ -243,7 +249,7 @@ export function buildJerseyBids(
       facts: first.jersey.type,
       byline: copy.inbox.jerseyBids.yours,
     },
-    thumbUrl: bids.find((bid) => bid.thumbUrl)?.thumbUrl ?? null,
+    thumbUrl: thumbOf(bids),
     heading: copy.inbox.jerseyBids.heading(bids.length),
     rows: bids.map((bid) => bidRow(bid, formatTime)),
   };
