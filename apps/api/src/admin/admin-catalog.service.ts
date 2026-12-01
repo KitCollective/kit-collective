@@ -9,7 +9,6 @@ import {
   type AdminSeasonDrill,
   type AdminStamdataList,
   type AdminStamdataQuery,
-  type AdminStamdataRow,
   adminClubDrillSchema,
   adminClubSeasonDrillSchema,
   adminFilterOptionsSchema,
@@ -36,7 +35,7 @@ import {
   season,
   teamSeason,
 } from "@kit/db";
-import { compareSquadOrder, KIT_TYPES } from "@kit/domain";
+import { type CatalogEntityType, compareSquadOrder, KIT_TYPES } from "@kit/domain";
 import {
   Inject,
   Injectable,
@@ -46,6 +45,7 @@ import {
 import {
   and,
   asc,
+  count,
   desc,
   eq,
   inArray,
@@ -95,6 +95,9 @@ const resolvedEnLabel = sql<string | null>`coalesce(
   max(case when ${catalogLabel.locale} = 'en' and ${catalogLabel.kind} = 'label' then ${catalogLabel.text} end),
   max(case when ${catalogLabel.locale} = 'mul' and ${catalogLabel.kind} = 'label' then ${catalogLabel.text} end)
 )`;
+
+/** The same label on a list that keeps only rows that have one. */
+const listedLabel = sql<string>`${resolvedEnLabel}`;
 
 function dateOnly(value: unknown): string | undefined {
   if (typeof value === "string" && /^\d{4}-\d{2}-\d{2}/.test(value)) {
@@ -155,14 +158,30 @@ function pageOffset(query: AdminStamdataQuery): number {
 }
 
 function countryLabelSubquery(entityIdColumn: SQLWrapper) {
+  // `kind = 'label'` stands alone so the lookup can use the partial index.
   return sql<string | null>`(
     select coalesce(
-      max(case when country_label.locale = 'en' and country_label.kind = 'label' then country_label.text end),
-      max(case when country_label.locale = 'mul' and country_label.kind = 'label' then country_label.text end)
+      max(case when country_label.locale = 'en' then country_label.text end),
+      max(case when country_label.locale = 'mul' then country_label.text end)
     )
     from catalog_label as country_label
     where country_label.entity_type = 'country'
       and country_label.entity_id = ${entityIdColumn}
+      and country_label.kind = 'label'
+  )`;
+}
+
+/** True when any label or alias of the entity matches the pattern. */
+function labelMatches(
+  entityType: CatalogEntityType,
+  entityIdColumn: SQLWrapper,
+  pattern: string,
+): SQL {
+  return sql`${entityIdColumn} in (
+    select matching_label.entity_id
+    from catalog_label as matching_label
+    where matching_label.entity_type = ${entityType}
+      and matching_label.text ilike ${pattern}
   )`;
 }
 
@@ -802,149 +821,80 @@ export class AdminCatalogService {
     });
   }
 
-  private async matchingCatalogIds(searchPattern: string | null): Promise<{
-    countries: Set<string>;
-    leagues: Set<string>;
-    clubs: Set<string>;
-    players: Set<string>;
-  }> {
-    if (!searchPattern) {
-      return {
-        countries: new Set(),
-        leagues: new Set(),
-        clubs: new Set(),
-        players: new Set(),
-      };
-    }
-
-    const matches = await this.db
-      .select({
-        entityType: catalogLabel.entityType,
-        entityId: catalogLabel.entityId,
-      })
-      .from(catalogLabel)
-      .where(
-        and(
-          inArray(catalogLabel.entityType, ["country", "league", "club", "player"]),
-          sql`${catalogLabel.text} ilike ${searchPattern}`,
-        ),
-      );
-
-    const countries = new Set<string>();
-    const leagues = new Set<string>();
-    const clubs = new Set<string>();
-    const players = new Set<string>();
-    for (const match of matches) {
-      if (match.entityType === "country") {
-        countries.add(match.entityId);
-      } else if (match.entityType === "league") {
-        leagues.add(match.entityId);
-      } else if (match.entityType === "club") {
-        clubs.add(match.entityId);
-      } else if (match.entityType === "player") {
-        players.add(match.entityId);
-      }
-    }
-
-    return { countries, leagues, clubs, players };
-  }
-
   private async listClubPage(
     query: AdminStamdataQuery,
     searchPattern: string | null,
   ): Promise<AdminStamdataList> {
-    const conditions: SQL[] = [];
-
-    if (query.countryIds && query.countryIds.length > 0) {
-      conditions.push(inArray(club.countryId, query.countryIds));
-    }
-    if (query.leagueIds && query.leagueIds.length > 0) {
-      conditions.push(
-        sql`exists (
+    const conditions: (SQL | undefined)[] = [
+      query.countryIds ? inArray(club.countryId, query.countryIds) : undefined,
+      query.leagueIds
+        ? sql`exists (
           select 1 from ${teamSeason}
           inner join ${season} on ${teamSeason.seasonId} = ${season.id}
           where ${teamSeason.clubId} = ${club.id}
           and ${inArray(season.leagueId, query.leagueIds)}
-        )`,
-      );
-    }
-    if (query.seasonId) {
-      conditions.push(
-        sql`exists (
+        )`
+        : undefined,
+      query.seasonId
+        ? sql`exists (
           select 1 from ${teamSeason}
           where ${teamSeason.clubId} = ${club.id}
           and ${teamSeason.seasonId} = ${query.seasonId}
-        )`,
-      );
-    }
+        )`
+        : undefined,
+      searchPattern
+        ? or(
+            labelMatches("club", club.id, searchPattern),
+            labelMatches("country", club.countryId, searchPattern),
+            sql`exists (
+              select 1 from ${teamSeason}
+              inner join ${season} on ${teamSeason.seasonId} = ${season.id}
+              where ${teamSeason.clubId} = ${club.id}
+              and ${labelMatches("league", season.leagueId, searchPattern)}
+            )`,
+          )
+        : undefined,
+    ];
 
-    const catalogIds = await this.matchingCatalogIds(searchPattern);
-    if (searchPattern) {
-      const searchClauses: SQL[] = [];
-      if (catalogIds.clubs.size > 0) {
-        searchClauses.push(inArray(club.id, [...catalogIds.clubs]));
-      }
-      if (catalogIds.countries.size > 0) {
-        searchClauses.push(inArray(club.countryId, [...catalogIds.countries]));
-      }
-      if (catalogIds.leagues.size > 0) {
-        searchClauses.push(
-          sql`exists (
-            select 1 from ${teamSeason}
-            inner join ${season} on ${teamSeason.seasonId} = ${season.id}
-            where ${teamSeason.clubId} = ${club.id}
-            and ${season.leagueId} in (${sql.join(
-              [...catalogIds.leagues].map((id) => sql`${id}`),
-              sql`, `,
-            )})
-          )`,
-        );
-      }
-      if (searchClauses.length === 0) {
-        return adminStamdataListSchema.parse({ total: 0, rows: [] });
-      }
-      const searchClause = or(...searchClauses);
-      if (searchClause) {
-        conditions.push(searchClause);
-      }
-    }
-
-    const rows = await this.db
+    const listed = this.db
       .select({
         id: club.id,
-        label: resolvedEnLabel,
-        countryLabel: countryLabelSubquery(club.countryId),
+        label: listedLabel.as("label"),
+        countryId: club.countryId,
       })
       .from(club)
-      .leftJoin(
+      .innerJoin(
         catalogLabel,
         and(eq(catalogLabel.entityType, "club"), eq(catalogLabel.entityId, club.id)),
       )
-      .where(conditions.length > 0 ? and(...conditions) : undefined)
-      .groupBy(club.id, club.countryId)
-      .orderBy(asc(resolvedEnLabel));
+      .where(and(...conditions))
+      .groupBy(club.id)
+      .having(sql`${listedLabel} <> ''`)
+      .as("listed");
+    const [counted] = await this.db.select({ total: count() }).from(listed);
+    const rows = await this.db
+      .select({
+        id: listed.id,
+        label: listed.label,
+        countryLabel: countryLabelSubquery(listed.countryId),
+      })
+      .from(listed)
+      .orderBy(asc(listed.label), asc(listed.id))
+      .limit(pageLimit(query))
+      .offset(pageOffset(query));
 
-    const mapped: AdminStamdataRow[] = rows
-      .filter((row): row is typeof row & { label: string } => Boolean(row.label))
-      .map((row) => ({
+    const markPaths = await this.catalogMarkPaths(
+      "club",
+      rows.map((row) => row.id),
+    );
+    return adminStamdataListSchema.parse({
+      total: counted?.total ?? 0,
+      rows: rows.map((row) => ({
         entityType: "club" as const,
         id: row.id,
         label: row.label,
         monogram: monogramFromLabel(row.label),
         countryLabel: row.countryLabel ?? undefined,
-      }));
-
-    const offset = pageOffset(query);
-    const limit = pageLimit(query);
-    const page = mapped.slice(offset, offset + limit);
-    const markPaths = await this.catalogMarkPaths(
-      "club",
-      page.map((row) => row.id),
-    );
-    return adminStamdataListSchema.parse({
-      total: mapped.length,
-      rows: page.map((row) => ({
-        ...row,
         markPath: markPaths.get(row.id),
       })),
     });
@@ -954,66 +904,55 @@ export class AdminCatalogService {
     query: AdminStamdataQuery,
     searchPattern: string | null,
   ): Promise<AdminStamdataList> {
-    const conditions: SQL[] = [];
+    const conditions: (SQL | undefined)[] = [
+      query.countryIds ? inArray(league.countryId, query.countryIds) : undefined,
+      searchPattern
+        ? or(
+            labelMatches("league", league.id, searchPattern),
+            labelMatches("country", league.countryId, searchPattern),
+          )
+        : undefined,
+    ];
 
-    if (query.countryIds && query.countryIds.length > 0) {
-      conditions.push(inArray(league.countryId, query.countryIds));
-    }
-
-    const catalogIds = await this.matchingCatalogIds(searchPattern);
-    if (searchPattern) {
-      const searchClauses: SQL[] = [];
-      if (catalogIds.leagues.size > 0) {
-        searchClauses.push(inArray(league.id, [...catalogIds.leagues]));
-      }
-      if (catalogIds.countries.size > 0) {
-        searchClauses.push(inArray(league.countryId, [...catalogIds.countries]));
-      }
-      if (searchClauses.length === 0) {
-        return adminStamdataListSchema.parse({ total: 0, rows: [] });
-      }
-      const searchClause = or(...searchClauses);
-      if (searchClause) {
-        conditions.push(searchClause);
-      }
-    }
-
-    const rows = await this.db
+    const listed = this.db
       .select({
         id: league.id,
-        label: resolvedEnLabel,
-        countryLabel: countryLabelSubquery(league.countryId),
+        label: listedLabel.as("label"),
+        countryId: league.countryId,
       })
       .from(league)
-      .leftJoin(
+      .innerJoin(
         catalogLabel,
         and(eq(catalogLabel.entityType, "league"), eq(catalogLabel.entityId, league.id)),
       )
-      .where(conditions.length > 0 ? and(...conditions) : undefined)
-      .groupBy(league.id, league.countryId)
-      .orderBy(asc(resolvedEnLabel));
+      .where(and(...conditions))
+      .groupBy(league.id)
+      .having(sql`${listedLabel} <> ''`)
+      .as("listed");
+    const [counted] = await this.db.select({ total: count() }).from(listed);
+    const rows = await this.db
+      .select({
+        id: listed.id,
+        label: listed.label,
+        countryLabel: countryLabelSubquery(listed.countryId),
+      })
+      .from(listed)
+      .orderBy(asc(listed.label), asc(listed.id))
+      .limit(pageLimit(query))
+      .offset(pageOffset(query));
 
-    const mapped: AdminStamdataRow[] = rows
-      .filter((row): row is typeof row & { label: string } => Boolean(row.label))
-      .map((row) => ({
+    const markPaths = await this.catalogMarkPaths(
+      "league",
+      rows.map((row) => row.id),
+    );
+    return adminStamdataListSchema.parse({
+      total: counted?.total ?? 0,
+      rows: rows.map((row) => ({
         entityType: "league" as const,
         id: row.id,
         label: row.label,
         monogram: monogramFromLabel(row.label),
         countryLabel: row.countryLabel ?? undefined,
-      }));
-
-    const offset = pageOffset(query);
-    const limit = pageLimit(query);
-    const page = mapped.slice(offset, offset + limit);
-    const markPaths = await this.catalogMarkPaths(
-      "league",
-      page.map((row) => row.id),
-    );
-    return adminStamdataListSchema.parse({
-      total: mapped.length,
-      rows: page.map((row) => ({
-        ...row,
         markPath: markPaths.get(row.id),
       })),
     });
@@ -1023,97 +962,70 @@ export class AdminCatalogService {
     query: AdminStamdataQuery,
     searchPattern: string | null,
   ): Promise<AdminStamdataList> {
-    const conditions: SQL[] = [];
-
-    if (query.countryIds && query.countryIds.length > 0) {
-      conditions.push(inArray(player.primaryCountryId, query.countryIds));
-    }
-    if (query.leagueIds && query.leagueIds.length > 0) {
-      conditions.push(
-        sql`exists (
+    const conditions: (SQL | undefined)[] = [
+      query.countryIds ? inArray(player.primaryCountryId, query.countryIds) : undefined,
+      query.leagueIds
+        ? sql`exists (
           select 1 from ${playerClubSeason}
           inner join ${season} on ${playerClubSeason.seasonId} = ${season.id}
           where ${playerClubSeason.playerId} = ${player.id}
           and ${inArray(season.leagueId, query.leagueIds)}
-        )`,
-      );
-    }
+        )`
+        : undefined,
+      searchPattern
+        ? or(
+            labelMatches("player", player.id, searchPattern),
+            labelMatches("country", player.primaryCountryId, searchPattern),
+            sql`exists (
+              select 1 from ${playerClubSeason}
+              where ${playerClubSeason.playerId} = ${player.id}
+              and ${labelMatches("club", playerClubSeason.clubId, searchPattern)}
+            )`,
+          )
+        : undefined,
+    ];
 
-    const catalogIds = await this.matchingCatalogIds(searchPattern);
-    if (searchPattern) {
-      const searchClauses: SQL[] = [];
-      if (catalogIds.players.size > 0) {
-        searchClauses.push(inArray(player.id, [...catalogIds.players]));
-      }
-      if (catalogIds.countries.size > 0) {
-        searchClauses.push(inArray(player.primaryCountryId, [...catalogIds.countries]));
-      }
-      if (catalogIds.clubs.size > 0) {
-        searchClauses.push(
-          sql`exists (
-            select 1 from ${playerClubSeason}
-            where ${playerClubSeason.playerId} = ${player.id}
-            and ${playerClubSeason.clubId} in (${sql.join(
-              [...catalogIds.clubs].map((id) => sql`${id}`),
-              sql`, `,
-            )})
-          )`,
-        );
-      }
-      if (searchClauses.length === 0) {
-        return adminStamdataListSchema.parse({ total: 0, rows: [] });
-      }
-      const searchClause = or(...searchClauses);
-      if (searchClause) {
-        conditions.push(searchClause);
-      }
-    }
-
-    const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
-    const countRows = await this.db
-      .select({
-        total: sql<number>`cast(count(distinct ${player.id}) as int)`,
-      })
-      .from(player)
-      .leftJoin(
-        catalogLabel,
-        and(eq(catalogLabel.entityType, "player"), eq(catalogLabel.entityId, player.id)),
-      )
-      .where(whereClause);
-    const total = countRows[0]?.total ?? 0;
-
-    const rows = await this.db
+    const listed = this.db
       .select({
         id: player.id,
-        label: resolvedEnLabel,
+        label: listedLabel.as("label"),
         dateOfBirth: player.dateOfBirth,
-        countryLabel: countryLabelSubquery(player.primaryCountryId),
+        countryId: player.primaryCountryId,
       })
       .from(player)
-      .leftJoin(
+      .innerJoin(
         catalogLabel,
         and(eq(catalogLabel.entityType, "player"), eq(catalogLabel.entityId, player.id)),
       )
-      .where(whereClause)
-      .groupBy(player.id, player.dateOfBirth, player.primaryCountryId)
-      .orderBy(asc(resolvedEnLabel))
+      .where(and(...conditions))
+      .groupBy(player.id)
+      .having(sql`${listedLabel} <> ''`)
+      .as("listed");
+    const [counted] = await this.db.select({ total: count() }).from(listed);
+    const rows = await this.db
+      .select({
+        id: listed.id,
+        label: listed.label,
+        dateOfBirth: listed.dateOfBirth,
+        countryLabel: countryLabelSubquery(listed.countryId),
+      })
+      .from(listed)
+      .orderBy(asc(listed.label), asc(listed.id))
       .limit(pageLimit(query))
       .offset(pageOffset(query));
 
     const photoPaths = await this.playerPhotoPaths(rows.map((row) => row.id));
     return adminStamdataListSchema.parse({
-      total,
-      rows: rows
-        .filter((row): row is typeof row & { label: string } => Boolean(row.label))
-        .map((row) => ({
-          entityType: "player" as const,
-          id: row.id,
-          label: row.label,
-          monogram: monogramFromLabel(row.label),
-          markPath: photoPaths.get(row.id),
-          countryLabel: row.countryLabel ?? undefined,
-          dateOfBirth: row.dateOfBirth ?? null,
-        })),
+      total: counted?.total ?? 0,
+      rows: rows.map((row) => ({
+        entityType: "player" as const,
+        id: row.id,
+        label: row.label,
+        monogram: monogramFromLabel(row.label),
+        markPath: photoPaths.get(row.id),
+        countryLabel: row.countryLabel ?? undefined,
+        dateOfBirth: row.dateOfBirth ?? null,
+      })),
     });
   }
 
