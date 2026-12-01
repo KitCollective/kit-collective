@@ -60,3 +60,21 @@ export function identityCity({
 }): string | null {
   return showCity && city ? city : null;
 }
+
+/**
+ * Loading, error, empty or the collection. Only a first load that fails is an error: what has
+ * been loaded once stays.
+ */
+export function frontState({
+  jerseys,
+  loadFailed,
+}: {
+  /** Null until the list has been loaded once. */
+  jerseys: CollectionJersey[] | null;
+  loadFailed: boolean;
+}): "loading" | "error" | "empty" | "grid" {
+  if (jerseys === null) {
+    return loadFailed ? "error" : "loading";
+  }
+  return jerseys.length > 0 ? "grid" : "empty";
+}

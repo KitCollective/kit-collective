@@ -1,6 +1,6 @@
 import type { CollectionJersey } from "@kit/api-contract";
 import { describe, expect, it } from "vitest";
-import { identityCity, profileFront } from "../src/profile/profile-front-model";
+import { frontState, identityCity, profileFront } from "../src/profile/profile-front-model";
 
 type Side = { club?: string; nationalTeam?: string; mark?: string };
 
@@ -108,5 +108,17 @@ describe("the identity line", () => {
   it("is not there with the city hidden or unset", () => {
     expect(identityCity({ city: "Aarhus", showCity: false })).toBeNull();
     expect(identityCity({ city: null, showCity: true })).toBeNull();
+  });
+});
+
+describe("what the front shows of the collection", () => {
+  it("is loading until the list has come, and an error when the first load fails", () => {
+    expect(frontState({ jerseys: null, loadFailed: false })).toBe("loading");
+    expect(frontState({ jerseys: null, loadFailed: true })).toBe("error");
+  });
+
+  it("keeps what is shown when a later load fails, an empty collection too", () => {
+    expect(frontState({ jerseys: [], loadFailed: true })).toBe("empty");
+    expect(frontState({ jerseys: clubs("a"), loadFailed: true })).toBe("grid");
   });
 });
