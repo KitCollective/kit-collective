@@ -195,9 +195,9 @@ export default function SendBidScreen() {
               onChangeValue={(text) => setAmount(normalizeBidAmountInput(text))}
               autoFocus
             />
+            <SendBidChips amount={amount} disabled={submitting} onChangeAmount={setAmount} />
+            <SendBidNoteRow note={note} disabled={submitting} onEdit={openNote} />
           </SendBidAmount>
-          <SendBidChips amount={amount} disabled={submitting} onChangeAmount={setAmount} />
-          <SendBidNoteRow note={note} disabled={submitting} onEdit={openNote} />
         </SearchScroll>
         <SearchDock
           hairline={false}

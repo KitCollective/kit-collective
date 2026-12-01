@@ -2720,7 +2720,7 @@ export class CollectionService {
         senderId: userId,
         kind: "bid",
         // The Bid note is part of the Bid: one row, one write, no message of its own.
-        body: body.bidNote?.trim() || null,
+        body: body.bidNote || null,
         bidAmountDkk: body.amountDkk,
         bidStatus: "pending",
         userJerseyId: jerseyRow.id,

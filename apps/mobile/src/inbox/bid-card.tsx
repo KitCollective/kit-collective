@@ -25,7 +25,7 @@ type BidCardProps = {
   onNavigate: (href: string) => void;
 };
 
-/** The shared Button speaks only its label; a Bud's buttons name the Bud they answer. */
+/** A Bud's buttons name the Bud they answer to a screen reader. */
 function BidAction({
   label,
   spokenName,

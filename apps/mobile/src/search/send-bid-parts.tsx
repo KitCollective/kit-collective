@@ -40,7 +40,7 @@ export function SendBidSummaryRow({
   );
 }
 
-/** Where the amount stands, centred. */
+/** Where the amount stands, centred, with what adjusts the bid under it. */
 export function SendBidAmount({ children }: { children: ReactNode }) {
   const style = sendBidStyle(useKitTheme());
 
@@ -69,7 +69,7 @@ export function SendBidChips({
             size="compact"
             label={copy.search.bid.chip(step)}
             spokenName={copy.search.bid.chipName(step)}
-            testID={`bid-adjust-${step}`}
+            testID={`bid-adjust-${step < 0 ? "minus" : "plus"}-${Math.abs(step)}`}
             disabled={disabled || next === null}
             onPress={() => {
               if (next !== null) onChangeAmount(next);

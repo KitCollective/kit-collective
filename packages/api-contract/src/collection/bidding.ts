@@ -284,7 +284,7 @@ export const collectionSendBidRequestSchema = z
   .object({
     amountDkk: z.number().int().min(1),
     /** Stored on the Bid itself; empty or only spaces is no note. */
-    bidNote: z.string().max(MAX_BID_NOTE_LENGTH).optional(),
+    bidNote: z.string().trim().max(MAX_BID_NOTE_LENGTH).optional(),
   })
   .strict();
 

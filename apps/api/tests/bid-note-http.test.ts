@@ -239,15 +239,18 @@ describe("A Bid note travels with its Bid /v1", () => {
     expect(bid?.text).toBeUndefined();
   });
 
-  it.each(["", "   ", " \n\t "])("stores an empty note (%j) as no note", async (blank) => {
-    const { owner, bidder, jerseyId } = await openJersey();
+  it.each(["", "   ", " \n\t ", " ".repeat(300)])(
+    "stores an empty note (%j) as no note",
+    async (blank) => {
+      const { owner, bidder, jerseyId } = await openJersey();
 
-    const sent = await sentBid(bidder, jerseyId, blank);
+      const sent = await sentBid(bidder, jerseyId, blank);
 
-    const [bid] = await thread(owner, sent.conversationId);
-    expect(bid).toMatchObject({ kind: "bid", bidAmountDkk: 350 });
-    expect(bid?.text).toBeUndefined();
-  });
+      const [bid] = await thread(owner, sent.conversationId);
+      expect(bid).toMatchObject({ kind: "bid", bidAmountDkk: 350 });
+      expect(bid?.text).toBeUndefined();
+    },
+  );
 
   it("accepts a note of 280 characters and refuses one of 281", async () => {
     const { owner, bidder, jerseyId } = await openJersey();

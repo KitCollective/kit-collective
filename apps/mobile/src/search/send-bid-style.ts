@@ -11,14 +11,14 @@ export function sendBidStyle(theme: Theme) {
       borderBottomColor: theme.color.borderSubtle,
     },
     text: { flex: 1, gap: theme.space.xxs },
-    amount: { paddingTop: theme.space.xl, alignItems: "center" as const },
+    // Tight, so the note row stays above the dock while the number pad is open.
+    amount: { paddingTop: theme.space.sm, gap: theme.space.sm },
     // Wraps only when large text leaves no room for the three in one row.
     chips: {
       flexDirection: "row" as const,
       flexWrap: "wrap" as const,
       justifyContent: "center" as const,
       gap: theme.space.sm,
-      marginTop: theme.space.lg,
       paddingHorizontal: theme.space.lg,
     },
     note: {
@@ -26,7 +26,6 @@ export function sendBidStyle(theme: Theme) {
       alignItems: "center" as const,
       gap: theme.space.md,
       minHeight: theme.size.row,
-      marginTop: theme.space.lg,
       marginHorizontal: theme.space.lg,
       borderTopColor: theme.color.borderSubtle,
       borderBottomColor: theme.color.borderSubtle,
