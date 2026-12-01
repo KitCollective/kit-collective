@@ -1,149 +1,167 @@
 ---
+/**
+ * Hero: the room fills the frame edge to edge and the headline sits on top of it.
+ *
+ * The picture is a still until the 8-second film loop exists. To add the loop, put
+ * `hero-loop.webm` and/or `hero-loop.mp4` (16:9, muted, first frame equal to the last) in
+ * `src/assets/landing/` and replace `hero-poster` below with the loop's first frame. Nothing else
+ * changes: the video is fetched after the page has loaded and never with reduced motion or
+ * data saver, so the still is what every visitor sees first.
+ */
 import { Image } from "astro:assets";
-import ghostArsenal from "../assets/landing/ghost-arsenal.png";
-import ghostJuventus from "../assets/landing/ghost-juventus.png";
-import heroShirt from "../assets/landing/hero-italy-2006.png";
+import poster from "../assets/landing/rail.png";
 import Nav from "./Nav.astro";
 import WaitlistForm from "./WaitlistForm.astro";
 
-const ghosts = [ghostArsenal, heroShirt, ghostJuventus];
+const loops = import.meta.glob<string>("../assets/landing/hero-loop.{webm,mp4}", {
+  eager: true,
+  query: "?url",
+  import: "default",
+});
+const loopWebm = loops["../assets/landing/hero-loop.webm"];
+const loopMp4 = loops["../assets/landing/hero-loop.mp4"];
+const hasLoop = Boolean(loopWebm || loopMp4);
 ---
 
 <section class="hero" data-hero>
   <Nav />
-  <div class="hero__rules" aria-hidden="true"></div>
-  <div class="hero__light" aria-hidden="true" data-hero-light></div>
 
-  <div class="hero__ghosts" aria-hidden="true">
-    <div class="hero__ghost-track">
-      {
-        [...ghosts, ...ghosts].map((ghost) => (
-          <Image src={ghost} alt="" widths={[320, 640]} sizes="320px" loading="lazy" />
-        ))
-      }
-    </div>
+  <div class="hero__film" aria-hidden="true" data-hero-film>
+    <Image
+      class="hero__still"
+      src={poster}
+      alt=""
+      widths={[480, 640, 896]}
+      sizes="100vw"
+      loading="eager"
+      fetchpriority="high"
+    />
+    {
+      hasLoop && (
+        <video class="hero__loop" muted loop playsinline preload="none" tabindex="-1" data-hero-loop>
+          {loopWebm && <source data-src={loopWebm} type="video/webm" />}
+          {loopMp4 && <source data-src={loopMp4} type="video/mp4" />}
+        </video>
+      )
+    }
   </div>
+  <div class="hero__grain" aria-hidden="true"></div>
+  <div class="hero__shade" aria-hidden="true"></div>
 
-  <h1 class="hero__title poster">
-    <span class="line"><span>Alle dine</span></span>
-    <span class="line"><span>trøjer.</span></span>
-    <span class="line"><span>Ét rum.</span></span>
-  </h1>
+  <div class="hero__copy">
+    <h1 class="hero__title poster">
+      <span class="line"><span>Alle dine trøjer.</span></span>
+      <span class="line"><span>Ét rum.</span></span>
+    </h1>
 
-  <figure class="card" data-card>
-    <div class="card__photo">
-      <Image
-        src={heroShirt}
-        alt="Italiens hjemmetrøje fra 2006 med Pirlo 21 på en bøjle i projektørlys"
-        widths={[340, 680]}
-        sizes="340px"
-        loading="eager"
-        fetchpriority="high"
-      />
-      <svg class="card__scan" viewBox="0 0 58 58" aria-hidden="true" data-scan>
-        <path d="M1 16V1h15M42 1h15v15M57 42v15H42M16 57H1V42" />
-      </svg>
+    <div class="hero__intro">
+      <p class="body" data-reveal style="--i: 3">
+        Fotografér hele bunken på én gang. KitCollective læser hver trøje og hænger den op i dit
+        eget rum. Skriv dig op, så får du besked den dag, appen er klar.
+      </p>
+      <div data-reveal style="--i: 4">
+        <WaitlistForm source="hero" />
+      </div>
     </div>
-    <figcaption class="card__caption" data-card-caption>
-      <span>
-        <strong>Italien</strong>
-        <span>Hjemme, Pirlo 21</span>
-      </span>
-      <span class="card__season">2006</span>
-    </figcaption>
-  </figure>
-
-  <div class="hero__intro">
-    <p class="body" data-reveal style="--i: 3">
-      Fotografér hele bunken på én gang. KitCollective læser hver trøje og hænger den op i dit eget
-      rum. Skriv dig op, så får du besked den dag, appen er klar.
-    </p>
-    <div data-reveal style="--i: 4">
-      <WaitlistForm source="hero" />
-    </div>
-  </div>
-
-  <div class="hero__aside" data-reveal style="--i: 5">
-    <p class="hero__aside-title straw">Læst på 2 sekunder</p>
-    <p class="small">
-      Klub, sæson og type bliver foreslået fra billedet. Du bekræfter med ét tryk.
-    </p>
   </div>
 </section>
 
 <style>
   .hero {
     position: relative;
-    height: max(920px, 100svh);
+    min-height: max(760px, 100svh);
     overflow: hidden;
     isolation: isolate;
-  }
-
-  .hero__rules {
-    position: absolute;
-    inset: 0;
-    z-index: -1;
-    background:
-      linear-gradient(var(--color-line-soft), var(--color-line-soft)) 33.333% 0 / 1px 100% no-repeat,
-      linear-gradient(var(--color-line-soft), var(--color-line-soft)) 66.666% 0 / 1px 100% no-repeat;
-  }
-
-  .hero__light {
-    position: absolute;
-    inset: 0;
-    z-index: -1;
-    background: radial-gradient(
-      ellipse 360px 560px at 50% 46%,
-      rgb(235 217 106 / 20%) 0%,
-      rgb(235 217 106 / 6%) 45%,
-      transparent 75%
-    );
-  }
-
-  .hero__ghosts {
-    position: absolute;
-    left: 50%;
-    top: 0;
-    width: 320px;
-    height: 100%;
-    translate: -50% 0;
-    z-index: -1;
-    opacity: 0.22;
-    mask-image: linear-gradient(transparent, #000 20%, #000 80%, transparent);
-  }
-
-  .hero__ghost-track {
     display: flex;
     flex-direction: column;
-    gap: 24px;
-    animation: ghost-drift 48s linear infinite;
+    background: var(--color-night-deep);
   }
 
-  .hero__ghost-track img {
-    width: 320px;
-    height: 400px;
+  .hero__film,
+  .hero__grain,
+  .hero__shade {
+    position: absolute;
+    inset: 0;
+  }
+
+  /* `--drift` is the scroll progress through the hero (0 to 1), set by the motion script. */
+  .hero__film {
+    z-index: -3;
+    transform: translateY(calc(var(--drift, 0) * 14%));
+    opacity: calc(1 - var(--drift, 0) * 0.65);
+  }
+
+  .hero__still,
+  .hero__loop {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
     object-fit: cover;
-    border-radius: 6px;
+    object-position: 50% 56%;
   }
 
-  @keyframes ghost-drift {
-    to {
-      transform: translateY(calc(-50% - 12px));
+  /* The slow push-in is the film's first move, so the still does not read as a still. */
+  :global(.js) .hero__still {
+    animation: push-in 14s var(--ease-out) both;
+  }
+
+  @keyframes push-in {
+    from {
+      transform: scale(1.14);
     }
   }
 
+  .hero__loop {
+    opacity: 0;
+    transition: opacity 900ms var(--ease-out);
+  }
+
+  .hero__loop:global(.is-playing) {
+    opacity: 1;
+  }
+
+  /* Film grain: one small SVG noise tile. It also hides that the still is enlarged on wide screens. */
+  .hero__grain {
+    z-index: -2;
+    opacity: 0.2;
+    mix-blend-mode: overlay;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 0 0 0 1 0'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+
+  /* Dark at the top for the navigation and at the bottom for the type and the form. */
+  .hero__shade {
+    z-index: -1;
+    background:
+      linear-gradient(rgb(11 12 13 / 78%), transparent 22%),
+      radial-gradient(ellipse 46% 42% at 88% 86%, rgb(11 12 13 / 88%), transparent 72%),
+      linear-gradient(transparent 52%, rgb(18 19 21 / 70%) 78%, var(--color-night) 97%);
+  }
+
+  .hero__copy {
+    margin-top: auto;
+    padding: 160px var(--page-inset) 64px;
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 48px;
+  }
+
+  /* Fixed height and no say over the row's width, so the wider fallback font cannot move the
+     headline or push the form aside before Saira arrives. */
   .hero__title {
-    position: absolute;
-    left: var(--page-inset);
-    top: 168px;
-    font-size: clamp(84px, 8.1vw, 128px);
-    line-height: 0.95;
+    flex: 1 1 0;
+    min-width: 0;
+    font-size: clamp(88px, 9.3vw, 168px);
+    line-height: 0.88;
+    height: 1.88em;
   }
 
   .line {
     display: block;
     overflow: hidden;
-    padding-block: 0.02em;
+    white-space: nowrap;
+    padding-block: 0.03em;
   }
 
   .line > span {
@@ -152,15 +170,11 @@ const ghosts = [ghostArsenal, heroShirt, ghostJuventus];
 
   :global(.js) .line > span {
     transform: translateY(105%);
-    animation: line-in 1100ms var(--ease-out) forwards;
+    animation: line-in 1100ms var(--ease-out) 120ms forwards;
   }
 
   :global(.js) .line:nth-child(2) > span {
-    animation-delay: 90ms;
-  }
-
-  :global(.js) .line:nth-child(3) > span {
-    animation-delay: 180ms;
+    animation-delay: 240ms;
   }
 
   @keyframes line-in {
@@ -169,159 +183,83 @@ const ghosts = [ghostArsenal, heroShirt, ghostJuventus];
     }
   }
 
-  .card {
-    position: absolute;
-    left: 50%;
-    top: 200px;
-    width: 340px;
-    margin: 0 0 0 -170px;
-    border-radius: 14px;
-    overflow: hidden;
-    background: var(--color-night-deep);
-    box-shadow:
-      0 50px 100px rgb(0 0 0 / 55%),
-      0 0 0 1px rgb(242 242 239 / 6%);
-    transform-style: preserve-3d;
-    will-change: transform;
-  }
-
-  .card__photo {
-    position: relative;
-  }
-
-  .card__photo img {
-    width: 340px;
-    height: 425px;
-    object-fit: cover;
-  }
-
-  .card__scan {
-    position: absolute;
-    left: 141px;
-    top: 146px;
-    width: 58px;
-    height: 58px;
-    fill: none;
-    stroke: var(--color-straw);
-    stroke-width: 2.5;
-    stroke-linecap: round;
-  }
-
-  .card__caption {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 16px 20px;
-    background: var(--color-chalk);
-    color: var(--color-night);
-  }
-
-  .card__caption strong {
-    display: block;
-    font-family: var(--font-name);
-    font-weight: 700;
-    font-size: 18px;
-    line-height: 22px;
-  }
-
-  .card__caption span span {
-    font-size: 14px;
-    color: #5e5e5e;
-  }
-
-  .card__season {
-    font-family: var(--font-poster);
-    font-weight: 800;
-    font-size: 40px;
-    line-height: 1;
-  }
-
   .hero__intro {
-    position: absolute;
-    left: var(--page-inset);
-    bottom: 72px;
-    width: 440px;
+    width: min(440px, 34vw);
+    flex-shrink: 0;
     display: flex;
     flex-direction: column;
     gap: 24px;
+    padding-bottom: 10px;
   }
 
-  .hero__aside {
-    position: absolute;
-    right: var(--page-inset);
-    bottom: 72px;
-    width: 330px;
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-  }
+  /* Below this width the headline and the form no longer fit side by side. */
+  @media (max-width: 1280px) {
+    .hero__copy {
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 28px;
+    }
 
-  .hero__aside-title {
-    font-family: var(--font-name);
-    font-weight: 700;
-    font-size: 20px;
-  }
+    .hero__title {
+      flex: none;
+      font-size: clamp(88px, 11vw, 140px);
+    }
 
-  @media (max-width: 1100px) {
-    .hero__aside {
-      display: none;
+    .hero__intro {
+      width: min(460px, 100%);
     }
   }
 
   @media (max-width: 900px) {
     .hero {
-      height: auto;
-      padding: 104px var(--page-inset) 64px;
-      display: flex;
-      flex-direction: column;
+      min-height: 100svh;
     }
 
-    .hero__rules,
-    .hero__ghosts {
-      display: none;
+    /* On a phone the room takes the upper part and the type and form stand on solid night. */
+    .hero__film,
+    .hero__grain {
+      bottom: 34%;
     }
 
-    .hero__light {
-      background: radial-gradient(
-        ellipse 280px 460px at 50% 72%,
-        rgb(235 217 106 / 20%) 0%,
-        transparent 75%
-      );
+    .hero__still,
+    .hero__loop {
+      object-position: 50% 30%;
     }
 
-    .hero__title,
-    .hero__intro,
-    .card {
-      position: relative;
-      inset: auto;
+    .hero__shade {
+      background:
+        linear-gradient(rgb(11 12 13 / 70%), transparent 16%),
+        linear-gradient(transparent 30%, var(--color-night) 64%);
+    }
+
+    .hero__copy {
+      gap: 20px;
+      padding: 240px var(--page-inset) 28px;
     }
 
     .hero__title {
-      font-size: clamp(64px, 21vw, 92px);
+      font-size: clamp(60px, 19.5vw, 88px);
+      line-height: 0.9;
+      height: auto;
+    }
+
+    .line {
+      white-space: normal;
     }
 
     .hero__intro {
-      width: auto;
-      margin-top: 24px;
-      order: 1;
+      gap: 20px;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    :global(.js) .hero__still {
+      animation: none;
     }
 
-    .card {
-      order: 2;
-      left: auto;
-      margin: 48px auto 0;
-      width: min(340px, 100%);
-    }
-
-    .card__photo img {
-      width: 100%;
-      height: auto;
-      aspect-ratio: 4 / 5;
-    }
-
-    .card__scan {
-      left: 41.5%;
-      top: 34.5%;
+    :global(.js) .line > span {
+      animation: none;
+      transform: none;
     }
   }
 </style>
