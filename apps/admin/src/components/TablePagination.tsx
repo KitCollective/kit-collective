@@ -11,6 +11,11 @@ export function pageParams(page: number): URLSearchParams {
   return new URLSearchParams({ limit: String(PAGE_SIZE), offset: String(page * PAGE_SIZE) });
 }
 
+/** The last page that has rows; 0 for an empty list. */
+export function lastPage(total: number): number {
+  return Math.max(0, Math.ceil(total / PAGE_SIZE) - 1);
+}
+
 export function TablePagination({
   label,
   page,

@@ -31,6 +31,7 @@ import { useAuth } from "../auth/AuthProvider.js";
 import { useAdminChrome } from "../components/AdminShell.js";
 import { AuthenticatedImage } from "../components/AuthenticatedImage.js";
 import {
+  lastPage,
   pageInScope,
   pageParams,
   type ScopedPage,
@@ -182,6 +183,8 @@ export function CollectorsPage() {
   const [focusedRowIndex, setFocusedRowIndex] = useState(0);
   const [scopedPage, setScopedPage] = useState<ScopedPage>({ scope: "", page: 0 });
   const [pendingImproveId, setPendingImproveId] = useState<string | null>(null);
+  const [improveFailure, setImproveFailure] = useState<string | null>(null);
+  const [improveDecisions, setImproveDecisions] = useState(0);
   const [refreshFailure, setRefreshFailure] = useState<string | null>(null);
   // One refresh per opening of the Auth security tab, whatever re-reads follow.
   const securityRefresh = useRef<Promise<string | null> | null>(null);
@@ -194,6 +197,7 @@ export function CollectorsPage() {
     setSearchPlaceholder(tableSearchPlaceholder(table));
   }, [setSearchPlaceholder, table]);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a decision reads the page again.
   useEffect(() => {
     if (!token) {
       return;
@@ -267,15 +271,14 @@ export function CollectorsPage() {
         setRefreshFailure(failure);
       });
     } else if (table === "vision-labels") {
-      const params = new URLSearchParams();
+      const params = pageParams(page);
       if (classFilter) {
         params.set("class", classFilter);
       }
       if (userActionFilter) {
         params.set("user_action", userActionFilter);
       }
-      const visionSuffix = params.toString() ? `?${params.toString()}` : "";
-      request = apiFetch<AdminVisionLabels>(`/admin/vision/labels${visionSuffix}`, { token }).then(
+      request = apiFetch<AdminVisionLabels>(`/admin/vision/labels?${params}`, { token }).then(
         (body) => {
           if (cancelled) {
             return;
@@ -285,12 +288,19 @@ export function CollectorsPage() {
         },
       );
     } else if (table === "vision-improve") {
-      request = apiFetch<AdminVisionImproves>("/admin/vision/improve", { token }).then((body) => {
+      request = apiFetch<AdminVisionImproves>(`/admin/vision/improve?${pageParams(page)}`, {
+        token,
+      }).then((body) => {
         if (cancelled) {
           return;
         }
+        const list = adminVisionImprovesSchema.parse(body);
         clearTables();
-        setVisionImprove(adminVisionImprovesSchema.parse(body));
+        setVisionImprove(list);
+        const last = lastPage(list.total);
+        if (page > last) {
+          setScopedPage({ scope: pageScope, page: last });
+        }
       });
     } else {
       const exhaustive: never = table;
@@ -325,7 +335,7 @@ export function CollectorsPage() {
     return () => {
       cancelled = true;
     };
-  }, [token, query, table, page, classFilter, userActionFilter]);
+  }, [token, query, table, page, pageScope, classFilter, userActionFilter, improveDecisions]);
 
   function openUser(row: AdminCollectorRow) {
     navigate(`/collectors/${row.id}`);
@@ -403,29 +413,18 @@ export function CollectorsPage() {
     jersey: jerseys,
     "auth-events": authEvents,
     "auth-security": authSecurity,
+    "vision-labels": visionLabels,
+    "vision-improve": visionImprove,
   };
-  const paged = table !== "vision-labels" && table !== "vision-improve";
-  const recordCount = (() => {
-    if (loading) {
-      return "Loading…";
-    }
-    if (table === "vision-improve") {
-      if (!visionImprove) {
-        return "0 vision improve";
-      }
-      const proposedCount = visionImprove.rows.filter((row) => row.status === "proposed").length;
-      return `${proposedCount} vision improve`;
-    }
-    if (!visionLabels) {
-      return "0 vision labels";
-    }
-    return `${visionLabels.total} vision labels · ${formatHitRateCaption(visionLabels.hitRateCaption)}`;
-  })();
   const visionFiltersActive = classFilter !== "" || userActionFilter !== "";
 
-  function clearVisionFilters() {
-    setClassFilter("");
-    setUserActionFilter("");
+  function filterVisionLabels(filters: {
+    evalClass?: VisionEvalClass | "";
+    userAction?: VisionUserAction | "";
+  }) {
+    setClassFilter(filters.evalClass ?? classFilter);
+    setUserActionFilter(filters.userAction ?? userActionFilter);
+    setScopedPage({ scope: "", page: 0 });
     setFocusedRowIndex(0);
   }
 
@@ -434,7 +433,7 @@ export function CollectorsPage() {
       return;
     }
     setPendingImproveId(id);
-    setError(null);
+    setImproveFailure(null);
     try {
       const body = await apiFetch(`/admin/vision/improve/${id}/${action}`, {
         token,
@@ -443,17 +442,8 @@ export function CollectorsPage() {
       if (body !== undefined) {
         adminVisionImproveRowSchema.parse(body);
       }
-      setVisionImprove((current) => {
-        if (!current) {
-          return current;
-        }
-        return {
-          total: Math.max(0, current.total - 1),
-          rows: current.rows.filter((row) => row.id !== id),
-        };
-      });
     } catch (mutateError) {
-      setError(
+      setImproveFailure(
         mutateError instanceof Error
           ? mutateError.message
           : action === "apply"
@@ -461,6 +451,8 @@ export function CollectorsPage() {
             : "Failed to dismiss Vision improve",
       );
     } finally {
+      // Also after a refusal: someone else may have decided the row.
+      setImproveDecisions((decisions) => decisions + 1);
       setPendingImproveId(null);
     }
   }
@@ -478,6 +470,7 @@ export function CollectorsPage() {
               aria-pressed={table === entityType}
               onClick={() => {
                 setTable(entityType);
+                setImproveFailure(null);
                 setScopedPage({ scope: "", page: 0 });
                 setFocusedRowIndex(0);
                 navigate("/collectors");
@@ -503,10 +496,7 @@ export function CollectorsPage() {
                 type="button"
                 className="chip"
                 aria-pressed={classFilter === ""}
-                onClick={() => {
-                  setClassFilter("");
-                  setFocusedRowIndex(0);
-                }}
+                onClick={() => filterVisionLabels({ evalClass: "" })}
               >
                 All classes
               </button>
@@ -516,10 +506,7 @@ export function CollectorsPage() {
                   type="button"
                   className="chip"
                   aria-pressed={classFilter === value}
-                  onClick={() => {
-                    setClassFilter(value);
-                    setFocusedRowIndex(0);
-                  }}
+                  onClick={() => filterVisionLabels({ evalClass: value })}
                 >
                   {formatEvalClass(value)}
                 </button>
@@ -531,10 +518,7 @@ export function CollectorsPage() {
                 type="button"
                 className="chip"
                 aria-pressed={userActionFilter === ""}
-                onClick={() => {
-                  setUserActionFilter("");
-                  setFocusedRowIndex(0);
-                }}
+                onClick={() => filterVisionLabels({ userAction: "" })}
               >
                 All actions
               </button>
@@ -544,10 +528,7 @@ export function CollectorsPage() {
                   type="button"
                   className="chip"
                   aria-pressed={userActionFilter === value}
-                  onClick={() => {
-                    setUserActionFilter(value);
-                    setFocusedRowIndex(0);
-                  }}
+                  onClick={() => filterVisionLabels({ userAction: value })}
                 >
                   {formatUserAction(value)}
                 </button>
@@ -555,10 +536,15 @@ export function CollectorsPage() {
             </fieldset>
           </>
         ) : null}
-        {paged ? null : <span className="record-count">{recordCount}</span>}
+        {table === "vision-labels" && visionLabels ? (
+          <span className="record-count">{formatHitRateCaption(visionLabels.hitRateCaption)}</span>
+        ) : null}
       </div>
 
       {error ? <div className="banner-error">{error}</div> : null}
+      {improveFailure && table === "vision-improve" ? (
+        <div className="banner-error">{improveFailure}</div>
+      ) : null}
       {refreshFailure ? (
         <div className="banner-error">
           {`Auth security could not be refreshed. ${refreshFailure} These are the detections stored earlier.`}
@@ -690,7 +676,7 @@ export function CollectorsPage() {
                       <button
                         type="button"
                         className="btn btn-tertiary"
-                        onClick={clearVisionFilters}
+                        onClick={() => filterVisionLabels({ evalClass: "", userAction: "" })}
                       >
                         Clear filters
                       </button>
@@ -699,8 +685,7 @@ export function CollectorsPage() {
                 </td>
               </tr>
             ) : table === "vision-improve" &&
-              (!visionImprove ||
-                visionImprove.rows.filter((row) => row.status === "proposed").length === 0) ? (
+              (!visionImprove || visionImprove.rows.length === 0) ? (
               <tr>
                 <td colSpan={columns}>
                   <div className="empty-state data-table-empty">
@@ -774,22 +759,21 @@ export function CollectorsPage() {
                 </tr>
               ))
             ) : table === "vision-improve" && visionImprove ? (
-              visionImprove.rows
-                .filter((row) => row.status === "proposed")
-                .map((row: AdminVisionImproveRow, rowIndex) => {
-                  const pending = pendingImproveId === row.id;
-                  return (
-                    <tr
-                      key={row.id}
-                      tabIndex={rowIndex === focusedRowIndex ? 0 : -1}
-                      onFocus={() => setFocusedRowIndex(rowIndex)}
-                    >
-                      <td className="data-table-mono">{row.fingerprint}</td>
-                      <td className="data-table-mono data-table-numeric">{row.count}</td>
-                      <td>{formatIdentityLabels(row.suggested)}</td>
-                      <td>{formatIdentityLabels(row.selected)}</td>
-                      <td className="data-table-meta">{formatAuthDateTime(row.lastSeenAt)}</td>
-                      <td className="data-table-row-actions">
+              visionImprove.rows.map((row: AdminVisionImproveRow, rowIndex) => {
+                const pending = pendingImproveId === row.id;
+                return (
+                  <tr
+                    key={row.id}
+                    tabIndex={rowIndex === focusedRowIndex ? 0 : -1}
+                    onFocus={() => setFocusedRowIndex(rowIndex)}
+                  >
+                    <td className="data-table-mono">{row.fingerprint}</td>
+                    <td className="data-table-mono data-table-numeric">{row.count}</td>
+                    <td>{formatIdentityLabels(row.suggested)}</td>
+                    <td>{formatIdentityLabels(row.selected)}</td>
+                    <td className="data-table-meta">{formatAuthDateTime(row.lastSeenAt)}</td>
+                    <td className="data-table-row-actions">
+                      {row.status === "proposed" ? (
                         <div className="data-table-row-actions-cluster">
                           <button
                             type="button"
@@ -816,10 +800,11 @@ export function CollectorsPage() {
                             Dismiss
                           </button>
                         </div>
-                      </td>
-                    </tr>
-                  );
-                })
+                      ) : null}
+                    </td>
+                  </tr>
+                );
+              })
             ) : jerseys ? (
               jerseys.rows.map((row, rowIndex) => (
                 <tr
@@ -849,15 +834,13 @@ export function CollectorsPage() {
         </table>
       </div>
 
-      {paged ? (
-        <TablePagination
-          label={table === "auth-security" ? "detections" : tableLabel(table).toLowerCase()}
-          page={page}
-          list={pagedLists[table]}
-          loading={loading}
-          onPage={(next) => setScopedPage({ scope: pageScope, page: next })}
-        />
-      ) : null}
+      <TablePagination
+        label={table === "auth-security" ? "detections" : tableLabel(table).toLowerCase()}
+        page={page}
+        list={pagedLists[table]}
+        loading={loading}
+        onPage={(next) => setScopedPage({ scope: pageScope, page: next })}
+      />
     </div>
   );
 }
