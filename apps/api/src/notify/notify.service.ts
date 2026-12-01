@@ -1,5 +1,5 @@
 import type { Db } from "@kit/db";
-import { user } from "@kit/db";
+import { pushNotice, user } from "@kit/db";
 import { Inject, Injectable, Logger } from "@nestjs/common";
 import { eq } from "drizzle-orm";
 import { DB } from "../db/db.module.js";
@@ -60,7 +60,27 @@ export class NotifyService {
   }
 
   /**
-   * The one gate a bid or message mail goes through. Sends nothing when either Collector has
+   * Takes the one mail a Collector gets about this news. False when it was taken before, or when
+   * their switch is off, so a later switch-on still mails the next news and not old ones.
+   */
+  async claimMail(
+    kind: ClassifiedMailKind,
+    recipientUserId: string,
+    newsKey: string,
+  ): Promise<boolean> {
+    if (!(await this.shouldSend(kind, recipientUserId))) {
+      return false;
+    }
+    const claimed = await this.db
+      .insert(pushNotice)
+      .values({ userId: recipientUserId, dedupeKey: `mail:${newsKey}` })
+      .onConflictDoNothing()
+      .returning({ dedupeKey: pushNotice.dedupeKey });
+    return claimed.length > 0;
+  }
+
+  /**
+   * The one gate a mail about another Collector goes through. Sends nothing when either Collector has
    * blocked the other or the recipient has switched the mail off; otherwise delivers without ever
    * throwing, so the action that caused the mail succeeds even when the mailer does not.
    */

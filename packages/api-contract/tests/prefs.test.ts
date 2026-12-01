@@ -11,13 +11,8 @@ import {
 describe("identityPrefsSchema", () => {
   const sample = {
     pushEnabled: false,
-    pushHighPriority: true,
-    pushOther: true,
-    emailNews: false,
-    emailHighPriority: true,
     privacyPersonalised: true,
     privacyRecentlySeen: true,
-    privacyFavoriteNotifications: true,
     newJerseysPrivate: false,
     locale: "da" as const,
     appearance: "system" as const,
@@ -56,8 +51,8 @@ describe("identityExportSchema", () => {
       birthday: null,
       userJerseyIds: ["660e8400-e29b-41d4-a716-446655440001"],
       notificationPrefs: {
-        email: { bidsAndMessages: true, wishMatches: true, news: false },
-        push: { bids: true, messages: true, wishMatches: true },
+        email: { bids: true, messages: true, wishMatches: true, news: false },
+        push: { bids: true, messages: true, wishMatches: true, favoriteOpened: true },
       },
     };
     expect(identityExportSchema.parse(payload)).toEqual(payload);

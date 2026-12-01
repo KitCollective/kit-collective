@@ -2,6 +2,12 @@
 
 export type PushPermission = "granted" | "undetermined" | "denied";
 
+/**
+ * What Notifikationer can promise about push: `on` reaches this phone, `off` has not had the
+ * Collector's yes, `blocked` is turned off in the phone's settings.
+ */
+export type PushState = "on" | "off" | "blocked" | "unavailable";
+
 /** What the sorting screen may say: a promise, an offer, or nothing. */
 export type SortingNotice = "on" | "offer" | "none";
 
@@ -100,5 +106,22 @@ export function createPushDevice({ native, store, api }: PushDeviceDeps) {
     }
   }
 
-  return { register, unregister, sortingNotice, turnOn };
+  /** Never asks for permission. */
+  async function state(accessToken: string): Promise<PushState> {
+    if (!native.platform) {
+      return "unavailable";
+    }
+    const permission = await native.permission();
+    if (permission === "denied") {
+      return "blocked";
+    }
+    if (permission === "undetermined" || !(await api.pushEnabled(accessToken))) {
+      return "off";
+    }
+    // A phone that cannot register just now keeps its switches: the next start tries again.
+    await register(accessToken);
+    return "on";
+  }
+
+  return { register, unregister, sortingNotice, state, turnOn };
 }

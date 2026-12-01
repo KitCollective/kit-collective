@@ -2,6 +2,7 @@ import type { WishlistMatch, WishlistMatchPreview } from "@kit/api-contract";
 import type { Db } from "@kit/db";
 import {
   moderationBlock,
+  season,
   user,
   userJersey,
   userJerseyPhoto,
@@ -10,14 +11,18 @@ import {
 } from "@kit/db";
 import {
   isWishlistMatchCandidate,
+  KIT_TYPE_LABELS_DA,
   matchesWishlistFacets,
   type WishlistMatchCriteria,
   type WishlistMatchJersey,
 } from "@kit/domain";
-import { Inject, Injectable } from "@nestjs/common";
+import { Inject, Injectable, Logger } from "@nestjs/common";
 import { and, asc, desc, eq, inArray, isNull, like, ne, or, sql } from "drizzle-orm";
 import { BillingService } from "../billing/billing.service.js";
+import { loadSideLabel } from "../collection/catalog-side.js";
+import { requireBetterAuthUrl } from "../config/better-auth-env.js";
 import { DB } from "../db/db.module.js";
+import { NotifyService } from "../notify/notify.service.js";
 import { PushGate } from "../notify/push/push-gate.service.js";
 
 export const MATCH_QUEUE_NAME = "wishlist-match";
@@ -59,6 +64,12 @@ type JerseyRow = {
   catalogKitId: string | null;
 };
 
+type WishSubject = {
+  clubId: string | null;
+  nationalTeamId: string | null;
+  seasonId: string | null;
+};
+
 function toMatchJersey(row: JerseyRow): WishlistMatchJersey {
   return {
     ownerUserId: row.userId,
@@ -75,10 +86,13 @@ function toMatchJersey(row: JerseyRow): WishlistMatchJersey {
 
 @Injectable()
 export class MatchService {
+  private readonly logger = new Logger(MatchService.name);
+
   constructor(
     @Inject(DB) private readonly db: Db,
     private readonly billingService: BillingService,
     private readonly pushGate: PushGate,
+    private readonly notifyService: NotifyService,
   ) {}
 
   /**
@@ -267,7 +281,8 @@ export class MatchService {
 
   /**
    * Stores the Matches of a freshly saved jersey, so each has the time it was found, and tells the
-   * Collector of each new one. Matches found while its owner reads their wishes are not pushed.
+   * Collector of each new one by push and mail, once per jersey. Matches found while its owner
+   * reads their wishes are neither pushed nor mailed.
    */
   async processSaveMatchJob(payload: MatchJobPayload): Promise<void> {
     const [savedJersey] = await this.db
@@ -296,7 +311,7 @@ export class MatchService {
     const blockedPeers = await this.loadBlockedPeerIds(savedJersey.userId);
     const liveByOwner = new Map<string, boolean>();
     const missing: { wishlistEntryId: string; userJerseyId: string }[] = [];
-    const ownerOfEntry = new Map<string, string>();
+    const wishById = new Map(wishes.map((wish) => [wish.id, wish]));
 
     for (const wish of wishes) {
       if (
@@ -313,7 +328,6 @@ export class MatchService {
       }
       if (live) {
         missing.push({ wishlistEntryId: wish.id, userJerseyId: savedJersey.id });
-        ownerOfEntry.set(wish.id, wish.userId);
       }
     }
 
@@ -326,16 +340,86 @@ export class MatchService {
       .onConflictDoNothing()
       .returning({ wishlistEntryId: wishlistMatch.wishlistEntryId });
     for (const { wishlistEntryId } of added) {
-      const recipientId = ownerOfEntry.get(wishlistEntryId);
-      if (recipientId) {
-        await this.pushGate.send({
-          kind: "wish-match",
-          recipientId,
-          actorId: savedJersey.userId,
-          jerseyId: savedJersey.id,
-        });
+      const wish = wishById.get(wishlistEntryId);
+      if (!wish) {
+        continue;
       }
+      await this.pushGate.send({
+        kind: "wish-match",
+        recipientId: wish.userId,
+        actorId: savedJersey.userId,
+        jerseyId: savedJersey.id,
+      });
+      await this.mailWishOwner(wish, savedJersey);
     }
+  }
+
+  /** Mail 09, to the owner of a wish. Never throws: the Match stands whether or not the mail goes. */
+  private async mailWishOwner(
+    wish: WishSubject & { userId: string },
+    jersey: JerseyRow,
+  ): Promise<void> {
+    try {
+      const facts = await this.loadMailJersey(jersey);
+      if (
+        !facts ||
+        !(await this.notifyService.claimMail("wish-match", wish.userId, `wish-match:${jersey.id}`))
+      ) {
+        return;
+      }
+      const wishSide = await loadSideLabel(this.db, wish, "da");
+      const wishSeason = await this.loadSeasonLabel(wish.seasonId);
+      await this.notifyService.notifyCollector(
+        {
+          kind: "wish-match",
+          data: {
+            ...facts,
+            jerseyId: jersey.id,
+            ...(wishSide ? { wish: [wishSide, wishSeason].filter(Boolean).join(" ") } : {}),
+          },
+        },
+        { recipientId: wish.userId, peerId: jersey.userId },
+      );
+    } catch (error) {
+      // The error name alone: nothing of the Collectors reaches the log.
+      const name = error instanceof Error ? error.name : "unknown error";
+      this.logger.warn(`A wish match mail was not prepared (${name}).`);
+    }
+  }
+
+  /** The jersey and its owner as mail 09 shows them. Undefined when the jersey cannot be named. */
+  private async loadMailJersey(jersey: JerseyRow) {
+    const club = await loadSideLabel(this.db, jersey, "da");
+    const seasonLabel = await this.loadSeasonLabel(jersey.seasonId);
+    const [owner] = await this.db
+      .select({ handle: user.handle, city: user.city, showCity: user.showCity })
+      .from(user)
+      .where(eq(user.id, jersey.userId))
+      .limit(1);
+    if (!club || !seasonLabel || !owner) {
+      return undefined;
+    }
+    // The mail needs the photo as an absolute URL: a mail client has no base to resolve against.
+    const thumbUrl = (await this.loadThumbUrls([jersey.id])).get(jersey.id);
+    return {
+      club,
+      meta: `${KIT_TYPE_LABELS_DA[jersey.type]} · ${seasonLabel}`,
+      ...(thumbUrl ? { photoUrl: `${requireBetterAuthUrl()}${thumbUrl}` } : {}),
+      ownerHandle: owner.handle,
+      ...(owner.showCity && owner.city ? { ownerCity: owner.city } : {}),
+    };
+  }
+
+  private async loadSeasonLabel(seasonId: string | null): Promise<string | null> {
+    if (!seasonId) {
+      return null;
+    }
+    const [row] = await this.db
+      .select({ label: season.label })
+      .from(season)
+      .where(eq(season.id, seasonId))
+      .limit(1);
+    return row?.label ?? null;
   }
 
   /** Jerseys of other Collectors that a wish of `ownerUserId` may match, newest first. */

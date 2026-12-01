@@ -154,3 +154,18 @@ describe("a tapped notification", () => {
     );
   });
 });
+
+describe("what Notifikationer can promise", () => {
+  it("is on only with the system's yes and the Collector's", async () => {
+    expect(await phone().device.state("token")).toBe("on");
+    expect(await phone({ pushEnabled: false }).device.state("token")).toBe("off");
+    expect(await phone({ permission: "undetermined" }).device.state("token")).toBe("off");
+  });
+
+  it("says blocked when the phone has turned push off, and nothing where push does not exist", async () => {
+    const blocked = phone({ permission: "denied" });
+    expect(await blocked.device.state("token")).toBe("blocked");
+    expect(await phone({ platform: null }).device.state("token")).toBe("unavailable");
+    expect(blocked.calls).not.toContain("prompt");
+  });
+});

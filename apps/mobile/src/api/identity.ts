@@ -22,6 +22,9 @@ import {
   identityMeSchema,
   identityPrefsSchema,
   identitySessionSchema,
+  type NotificationPrefs,
+  type NotificationPrefsUpdate,
+  notificationPrefsSchema,
 } from "@kit/api-contract";
 import { identityAuthErrorFromResponse } from "@/auth/identity-auth-error";
 import { copy } from "@/locales";
@@ -322,3 +325,32 @@ export async function fetchAccountExport(accessToken: string): Promise<IdentityE
 }
 
 export { acceptAllCookieConsent, essentialOnlyCookieConsent };
+
+export async function fetchNotificationPrefs(accessToken: string): Promise<NotificationPrefs> {
+  const response = await requestJson("/v1/identity/notification-prefs", {
+    headers: { Authorization: `Bearer ${accessToken}` },
+  });
+
+  if (!response.ok) {
+    throw new Error(copy.api.identity.prefs);
+  }
+
+  return notificationPrefsSchema.parse(await response.json());
+}
+
+export async function updateNotificationPrefs(
+  accessToken: string,
+  update: NotificationPrefsUpdate,
+): Promise<NotificationPrefs> {
+  const response = await requestJson("/v1/identity/notification-prefs", {
+    method: "PATCH",
+    headers: { Authorization: `Bearer ${accessToken}` },
+    body: JSON.stringify(update),
+  });
+
+  if (!response.ok) {
+    throw new Error(copy.api.identity.savePrefs);
+  }
+
+  return notificationPrefsSchema.parse(await response.json());
+}

@@ -52,6 +52,28 @@ export type MailEvent =
         | { reason: "went-to-another" | "jersey-deleted" }
       );
     }
+  | {
+      kind: "message-new";
+      to: string;
+      data: {
+        senderHandle: string;
+        conversationId: string;
+      } & ({ content: "text"; text: string } | { content: "image" | "jersey"; text?: undefined });
+    }
+  | {
+      kind: "wish-match";
+      to: string;
+      data: {
+        club: string;
+        meta: string;
+        photoUrl?: string;
+        ownerHandle: string;
+        ownerCity?: string;
+        jerseyId: string;
+        /** What the wish names, as the footer says it: "Danmark 1992". Absent without a side. */
+        wish?: string;
+      };
+    }
   /** @deprecated Password-era mail, kept only while the admin app signs in through the API. */
   | { kind: "verify"; to: string; data: { url: string } }
   /** @deprecated Password-era mail, kept only while the admin app signs in through the API. */
@@ -61,8 +83,11 @@ export type MailKind = MailEvent["kind"];
 
 type DistributiveOmit<T, K extends string> = T extends unknown ? Omit<T, K> : never;
 
-/** The bid mails go to a Collector and are gated by blocks and their e-mail switch (05–07). */
+/** The mails about another Collector (05–09): gated by blocks and the recipient's e-mail switch. */
 export type CollectorMailEvent = DistributiveOmit<
-  Extract<MailEvent, { kind: "bid-new" | "bid-accepted" | "bid-declined" }>,
+  Extract<
+    MailEvent,
+    { kind: "bid-new" | "bid-accepted" | "bid-declined" | "message-new" | "wish-match" }
+  >,
   "to"
 >;

@@ -253,7 +253,7 @@ describe("Admin take-down: jersey taken down mail (12)", () => {
       method: "PATCH",
       url: "/v1/identity/notification-prefs",
       headers: { authorization: `Bearer ${token}` },
-      payload: { email: { bidsAndMessages: false, wishMatches: false } },
+      payload: { email: { bids: false, messages: false, wishMatches: false } },
     });
 
     await takeDown(owner, { reason: "Regelbrud" });

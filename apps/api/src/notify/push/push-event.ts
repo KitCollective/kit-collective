@@ -23,6 +23,7 @@ export type PushEvent =
       messageId: string;
       actorHandle: string;
     })
-  | (FromCollector & { kind: "wish-match"; jerseyId: string });
+  | (FromCollector & { kind: "wish-match"; jerseyId: string })
+  | (FromCollector & { kind: "favorite-opened"; jerseyId: string });
 
 export type PushKind = PushEvent["kind"];

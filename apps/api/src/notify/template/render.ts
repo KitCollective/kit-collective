@@ -134,7 +134,11 @@ export function renderMail<D>(
   }
   const gap = bodyParts[0]?.part === "jersey" ? GAP_AFTER_JERSEY_OPENER : GAP;
   const base = config.assetBaseUrl;
-  const footer = footerBlock(definition.footerReason, config);
+  const { footerReason } = definition;
+  const footer = footerBlock(
+    typeof footerReason === "function" ? footerReason(data) : footerReason,
+    config,
+  );
 
   const bodyRows = parts
     .map((part) => `<tr><td style="padding-top:${gap}px;">${part.html}</td></tr>`)

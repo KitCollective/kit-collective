@@ -1,6 +1,6 @@
 # 26 · Mail and push for bids and messages
 
-Status: ready
+Status: built (not pushed; wording approved 2026-11-30)
 Milestone: 4 · Søg, bud og indbakke
 Blocked by: 19
 write-scope: apps/api/src/notify/**, apps/api/src/**, packages/api-contract/src/**
@@ -9,6 +9,6 @@ write-scope: apps/api/src/notify/**, apps/api/src/**, packages/api-contract/src/
 Only account mails are composed today. Send bid and message mail and push, gated by the Collector's switches.
 
 ## Acceptance criteria
-- [ ] A new bid, an answer and a new message send once.
-- [ ] Each respects its own mail and push switch.
-- [ ] Covered at the HTTP contract with a recording mailer.
+- [x] A new bid, an answer and a new message send once.
+- [x] Each respects its own mail and push switch.
+- [x] Covered at the HTTP contract with a recording mailer.

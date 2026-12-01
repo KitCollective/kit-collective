@@ -494,7 +494,10 @@ export const user = pgTable(
     showCity: boolean("show_city").notNull().default(false),
     locale: userLocaleEnum("locale").notNull().default("da"),
     appearance: appearanceModeEnum("appearance").notNull().default("system"),
+    /** The Collector said yes to push in the app. The topic switches live in notification_preference. */
     pushEnabled: boolean("push_enabled").notNull().default(false),
+    // The five below and privacyFavoriteNotifications were the old switches. Migration 0065 moved
+    // the choices to notification_preference; nothing reads them.
     pushHighPriority: boolean("push_high_priority").notNull().default(true),
     pushOther: boolean("push_other").notNull().default(true),
     emailNews: boolean("email_news").notNull().default(false),
@@ -529,7 +532,10 @@ export const pushDevice = pgTable(
   (table) => [index("push_device_user_id_idx").on(table.userId)],
 );
 
-/** A push a Collector has had, by what it was about, so they never get it twice. */
+/**
+ * A push, or a mail keyed `mail:…`, that a Collector has had, by what it was about, so they never
+ * get it twice.
+ */
 export const pushNotice = pgTable(
   "push_notice",
   {
@@ -547,14 +553,42 @@ export const notificationPreference = pgTable("notification_preference", {
   userId: uuid("user_id")
     .primaryKey()
     .references(() => user.id, { onDelete: "cascade" }),
-  emailBidsAndMessages: boolean("email_bids_and_messages").notNull(),
+  /** Bid mails (05–07). The column keeps its name from when it covered messages too. */
+  emailBids: boolean("email_bids_and_messages").notNull(),
+  /** Message mail (08). */
+  emailMessages: boolean("email_messages").notNull().default(true),
   emailWishMatches: boolean("email_wish_matches").notNull(),
   emailNews: boolean("email_news").notNull(),
   pushBids: boolean("push_bids").notNull(),
   pushMessages: boolean("push_messages").notNull(),
   pushWishMatches: boolean("push_wish_matches").notNull(),
+  pushFavoriteOpened: boolean("push_favorite_opened").notNull().default(true),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
+
+/**
+ * The one message mail a Collector is owed about a Conversation. A row exists from the first
+ * unread message until the Collector opens the Conversation, so a Conversation mails at most once
+ * until it is opened. `sentAt` is set when the 15 minutes are up, whether or not their switches
+ * let the mail go.
+ */
+export const messageMail = pgTable(
+  "message_mail",
+  {
+    conversationId: uuid("conversation_id")
+      .notNull()
+      .references((): AnyPgColumn => conversation.id, { onDelete: "cascade" }),
+    recipientId: uuid("recipient_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    messageId: uuid("message_id")
+      .notNull()
+      .references((): AnyPgColumn => conversationMessage.id, { onDelete: "cascade" }),
+    dueAt: timestamp("due_at", { withTimezone: true }).notNull(),
+    sentAt: timestamp("sent_at", { withTimezone: true }),
+  },
+  (table) => [primaryKey({ columns: [table.conversationId, table.recipientId] })],
+);
 
 /**
  * Waitlist signup: an e-mail left on the public landing page before the app is out. Not a

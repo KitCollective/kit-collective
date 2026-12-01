@@ -30,6 +30,8 @@ export type FoundWishView = WishRowView & {
   match: WishMatchPhoto;
   others: WishMatchPhoto[];
   line: string;
+  /** The large Match has not been seen before: its found-wish moment is owed. */
+  isNewMatch: boolean;
   newLabel: string | null;
   bidLabel: string;
   bidRoute: string;
@@ -127,6 +129,7 @@ function buildFound(entry: WishlistEntry, newest: WishlistMatch, now: Date): Fou
     match: buildMatchPhoto(row, newest),
     others: entry.matches.slice(1).map((match) => buildMatchPhoto(row, match)),
     line: foundLine(newest, now),
+    isNewMatch: !newest.seen,
     newLabel: unseen === 0 ? null : copy.wishlist.list.newBadge(unseen),
     bidLabel: copy.wishlist.list.bid,
     bidRoute: sendBidHrefReturningTo(

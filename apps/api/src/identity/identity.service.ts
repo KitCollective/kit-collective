@@ -148,13 +148,8 @@ const USER_ME_SELECT = {
 
 const USER_PREFS_SELECT = {
   pushEnabled: user.pushEnabled,
-  pushHighPriority: user.pushHighPriority,
-  pushOther: user.pushOther,
-  emailNews: user.emailNews,
-  emailHighPriority: user.emailHighPriority,
   privacyPersonalised: user.privacyPersonalised,
   privacyRecentlySeen: user.privacyRecentlySeen,
-  privacyFavoriteNotifications: user.privacyFavoriteNotifications,
   newJerseysPrivate: user.newJerseysPrivate,
   locale: user.locale,
   appearance: user.appearance,
@@ -960,22 +955,11 @@ export class IdentityService {
         .update(user)
         .set({
           ...(body.pushEnabled !== undefined ? { pushEnabled: body.pushEnabled } : {}),
-          ...(body.pushHighPriority !== undefined
-            ? { pushHighPriority: body.pushHighPriority }
-            : {}),
-          ...(body.pushOther !== undefined ? { pushOther: body.pushOther } : {}),
-          ...(body.emailNews !== undefined ? { emailNews: body.emailNews } : {}),
-          ...(body.emailHighPriority !== undefined
-            ? { emailHighPriority: body.emailHighPriority }
-            : {}),
           ...(body.privacyPersonalised !== undefined
             ? { privacyPersonalised: body.privacyPersonalised }
             : {}),
           ...(body.privacyRecentlySeen !== undefined
             ? { privacyRecentlySeen: body.privacyRecentlySeen }
-            : {}),
-          ...(body.privacyFavoriteNotifications !== undefined
-            ? { privacyFavoriteNotifications: body.privacyFavoriteNotifications }
             : {}),
           ...(body.locale !== undefined ? { locale: body.locale } : {}),
           ...(body.newJerseysPrivate !== undefined

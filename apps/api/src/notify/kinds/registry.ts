@@ -11,6 +11,8 @@ import { emailChangeCodeMail } from "./email-change-code.js";
 import { emailChangedMail } from "./email-changed.js";
 import { jerseyTakenDownMail } from "./jersey-taken-down.js";
 import { resetMail, verifyMail } from "./legacy.js";
+import { messageNewMail } from "./message-new.js";
+import { wishMatchMail } from "./wish-match.js";
 
 /**
  * Maps an event to its finished mail. A new kind is a new definition file plus one case here;
@@ -45,6 +47,10 @@ export function composeMail(event: MailEvent): RenderedMail {
             : gap("underlinje, trøjen er slettet"),
       });
     }
+    case "message-new":
+      return renderMail(messageNewMail, event.data);
+    case "wish-match":
+      return renderMail(wishMatchMail, event.data);
     case "verify":
       return verifyMail(event.data);
     case "reset":

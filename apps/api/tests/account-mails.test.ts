@@ -187,7 +187,7 @@ describe("Account mails over HTTP: e-mail changed (03) and account deleted (04)"
       method: "PATCH",
       url: "/v1/identity/notification-prefs",
       headers: auth(session.accessToken),
-      payload: { email: { bidsAndMessages: false, wishMatches: false } },
+      payload: { email: { bids: false, messages: false, wishMatches: false } },
     });
     expect(prefs.statusCode).toBe(200);
 

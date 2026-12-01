@@ -22,6 +22,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { AppModule } from "../dist/app.module.js";
 import { saveNotificationPrefs } from "../dist/notify/notification-prefs.js";
 import { PushGate } from "../dist/notify/push/push-gate.service.js";
+import { PUSH_RULES } from "../dist/notify/push/push-rules.js";
 import { PUSH_SENDER } from "../dist/notify/push/push-sender.adapter.js";
 import { RecordingPushSender } from "../dist/notify/push/recording-push.adapter.js";
 import { clearAuthThrottleHits } from "./helpers/auth-throttle.js";
@@ -315,10 +316,37 @@ describe("The push gate /v1", () => {
     ]);
   });
 
+  it("tells each Collector with the jersey as Favorit once when it opens, behind their switch", async () => {
+    const owner = await collector();
+    const jerseyId = await jersey(owner);
+    const [fan, quiet] = [await collector(), await collector()];
+    for (const who of [fan, quiet]) {
+      const added = await call(who, "POST", "/v1/collection/favorites", {
+        userJerseyId: jerseyId,
+      });
+      expect(added.statusCode).toBeLessThan(300);
+    }
+    const { db, pool } = createDb(DATABASE_URL);
+    await saveNotificationPrefs(db, quiet.id, { push: { favoriteOpened: false } });
+    await pool.end();
+
+    await openForBids(owner, jerseyId);
+    expect(pushesTo(fan)).toHaveLength(1);
+    await openForBids(owner, jerseyId, false);
+    await openForBids(owner, jerseyId);
+
+    expect(pushesTo(fan).map((push) => push.title)).toEqual(["En favorit er åben for bud"]);
+    expect(pushesTo(quiet)).toEqual([]);
+    expect(pushesTo(owner)).toEqual([]);
+  });
+
   it("keeps unapproved words away from a sender that reaches phones", async () => {
     const { owner, jerseyId } = await openJersey();
     // Opening it may have told an earlier case's wisher, while the sender still only recorded.
     sender.sent.length = 0;
+    // Every kind's words are approved today, so the rule is shown on one marked as not yet.
+    const bidRule = PUSH_RULES["bid-new"];
+    bidRule.copyApproved = false;
     Object.defineProperty(sender, "reachesPhones", { value: true, configurable: true });
     try {
       await bid(await collector(), jerseyId);
@@ -332,6 +360,7 @@ describe("The push gate /v1", () => {
       expect(pushesTo(owner).map((push) => push.title)).toEqual(["Bunkerne er klar"]);
     } finally {
       Object.defineProperty(sender, "reachesPhones", { value: false, configurable: true });
+      bidRule.copyApproved = true;
     }
   });
 });

@@ -54,6 +54,13 @@ const build = (entries: WishlistEntry[], access: "list" | "lapsed" = "list") =>
   buildWishlistViewModel(entries, access, NOW);
 
 describe("buildWishlistViewModel", () => {
+  it("owes the found-wish moment only while the large Match is unseen", () => {
+    expect(build([matched()]).found[0]?.isNewMatch).toBe(true);
+    expect(build([matched({ matches: [match(UUID_B, "anna", true)] })]).found[0]?.isNewMatch).toBe(
+      false,
+    );
+  });
+
   it("is the empty page when there are no wishes", () => {
     expect(build([])).toEqual({
       page: "empty",

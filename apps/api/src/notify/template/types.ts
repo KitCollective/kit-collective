@@ -18,7 +18,7 @@ export type MailDefinition<D> = {
   supportingLine: (data: D) => string;
   parts: (data: D) => BodyPart[];
   button?: { label: string; target: (data: D) => string };
-  footerReason: string;
+  footerReason: string | ((data: D) => string);
 };
 
 export type RenderedMail = { subject: string; preheader: string; html: string; text: string };

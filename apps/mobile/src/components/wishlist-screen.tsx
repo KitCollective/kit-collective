@@ -13,6 +13,7 @@ import { usePlaceOverview } from "@/navigation/use-place-overview";
 import { resolveSellPage, resolveWishlistPage } from "@/premium/plus-view-model";
 import { useStableSafeAreaInsets } from "@/theme/use-stable-safe-area-insets";
 import { EmptyState, Screen, ScreenHeader } from "@/ui";
+import { foundMomentKey } from "@/wishlist/found-moment";
 import { WishDeleteSheet } from "@/wishlist/wish-delete-sheet";
 import { WishMatch } from "@/wishlist/wish-match";
 import { WishMoreSheet } from "@/wishlist/wish-more-sheet";
@@ -218,9 +219,10 @@ export function WishlistScreen() {
           {lapsedNotice}
           {found.map((wish, index) => (
             <WishMatch
-              key={wish.id}
+              key={foundMomentKey(wish.id, wish.match.jerseyId)}
               wish={wish}
               primary={index === 0}
+              onScreen={isLive}
               photoSource={photoSource}
               onOpen={openRoute}
               onBid={() => openRoute(wish.bidRoute)}

@@ -20,11 +20,17 @@ export async function loadNotificationPrefs(db: Db, userId: string): Promise<Not
 
   return {
     email: {
-      bidsAndMessages: row.emailBidsAndMessages,
+      bids: row.emailBids,
+      messages: row.emailMessages,
       wishMatches: row.emailWishMatches,
       news: row.emailNews,
     },
-    push: { bids: row.pushBids, messages: row.pushMessages, wishMatches: row.pushWishMatches },
+    push: {
+      bids: row.pushBids,
+      messages: row.pushMessages,
+      wishMatches: row.pushWishMatches,
+      favoriteOpened: row.pushFavoriteOpened,
+    },
   };
 }
 
@@ -40,12 +46,14 @@ export async function saveNotificationPrefs(
     push: { ...current.push, ...update.push },
   };
   const values = {
-    emailBidsAndMessages: merged.email.bidsAndMessages,
+    emailBids: merged.email.bids,
+    emailMessages: merged.email.messages,
     emailWishMatches: merged.email.wishMatches,
     emailNews: merged.email.news,
     pushBids: merged.push.bids,
     pushMessages: merged.push.messages,
     pushWishMatches: merged.push.wishMatches,
+    pushFavoriteOpened: merged.push.favoriteOpened,
     updatedAt: new Date(),
   };
 
