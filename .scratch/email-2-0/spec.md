@@ -43,13 +43,13 @@ The twelve transactional mails were built to the 2026-10-10 design (E-mail 1.0, 
 | # | Question | Blocks |
 | --- | --- | --- |
 | 1 | Every Danish line marked *proposal* in the lock's copy table | 02, 03, 04, 05 (each ships only approved lines) |
-| 2 | Replies: 03 and 12 invite one, but no Reply-To exists and nobody reads `noreply@` | 02 (mail 12), 04 (mail 03) |
-| 3 | Mail 10 price: must come from the store per storefront; the server has no price | 05 |
-| 4 | Mail 11: which jersey hangs in grey; a wish has no photo | 05 |
-| 5 | Mail 12: the photo is deleted before the mail; the operator's reason is no longer drawn | 02 |
+| 2 | The reply address. Decided 2026-12-01: one address is From and Reply-To on every mail. Not chosen yet (Nicklas creates the mailbox); until then no mail invites a reply, and the reply sentences of 03 and 12 are out | none (a ticket of its own adds From and Reply-To to the mail contract when the address exists) |
+| 3 | Mail 10: decided 2026-12-01, it names no price and says the price is shown in the app. Open: what sits under the rail instead | 05 (needs the redrawn slot or a yes to "nothing") |
+| 4 | Mail 11: decided 2026-12-01, the neutral wish jersey (the asset of Trøjerummet ticket 39). Open: the export from Paper, and its size and ground in a mail | 05 |
+| 5 | Mail 12: decided 2026-12-01, no photo; club, season and type as text. Open: crest, player and size in the row; the operator's reason | 02 |
 | 6 | Mail 08: "om *club season*" when the message is not tied to a jersey | 04 |
 | 7 | Mail 09: the muted line without a city | 02 |
-| 8 | Legal sender line and support address | none (placeholders stay flagged) |
+| 8 | Legal sender line: decided 2026-12-01, just **KitCollective**, no address and no CVR. Flagged, not decided: a registered company may have to add its name, seat and CVR. The support address is still a placeholder | none |
 | 9 | Fallback sizes when Saira Extra Condensed is missing; amount format for five digits | 01 proposes with evidence, Nicklas approves |
 
 ## Out of scope
