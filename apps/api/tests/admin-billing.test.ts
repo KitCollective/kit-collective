@@ -117,7 +117,7 @@ describe("Admin billing /v1", () => {
       method: "PATCH",
       url: `/v1/admin/collectors/${target?.id}/entitlement/comp`,
       headers: { authorization: `Bearer ${collector.accessToken}` },
-      payload: { expires: "2026-12-31T23:59:59.000Z" },
+      payload: { expires: "2099-12-31T23:59:59.000Z" },
     });
     expect(grantComp.statusCode).toBe(403);
   });
@@ -148,7 +148,7 @@ describe("Admin billing /v1", () => {
       trialDays: 0,
     });
 
-    const expires = "2026-12-31T23:59:59.000Z";
+    const expires = "2099-12-31T23:59:59.000Z";
     const grantResponse = await app.inject({
       method: "PATCH",
       url: `/v1/admin/collectors/${collector.user.id}/entitlement/comp`,
@@ -191,7 +191,7 @@ describe("Admin billing /v1", () => {
     const response = await app.inject({
       method: "PATCH",
       url: `/v1/admin/collectors/${collector.user.id}/entitlement/comp`,
-      payload: { expires: "2026-12-31T23:59:59.000Z" },
+      payload: { expires: "2099-12-31T23:59:59.000Z" },
     });
     expect(response.statusCode).toBe(401);
   });

@@ -33,11 +33,15 @@ function formatEntitlementExpires(expires: Entitlement["expires"]): string {
   });
 }
 
+function toLocalDatetime(date: Date): string {
+  const pad = (value: number) => String(value).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
 function defaultGrantCompExpiresLocal(): string {
   const date = new Date();
   date.setMonth(date.getMonth() + 1);
-  const pad = (value: number) => String(value).padStart(2, "0");
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+  return toLocalDatetime(date);
 }
 
 function localDatetimeToIso(value: string): string {
@@ -457,6 +461,7 @@ export function CollectorUserDrillPage() {
       <GrantCompSheet
         open={grantCompOpen}
         expires={grantCompExpires}
+        minExpires={toLocalDatetime(new Date())}
         onExpiresChange={setGrantCompExpires}
         onClose={() => {
           if (!grantCompSaving) {

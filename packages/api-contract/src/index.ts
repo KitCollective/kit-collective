@@ -7,8 +7,12 @@ export {
   authSecurityDetectionsSchema,
 } from "./admin/auth-ops.js";
 export {
+  GRANT_COMP_ERROR_CODES,
+  type GrantCompError,
+  type GrantCompErrorCode,
   type GrantCompRequest,
   type GrantCompResponse,
+  grantCompErrorSchema,
   grantCompRequestSchema,
   grantCompResponseSchema,
 } from "./admin/billing.js";

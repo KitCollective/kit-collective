@@ -3,6 +3,7 @@ import { type FormEvent, useEffect, useRef } from "react";
 type GrantCompSheetProps = {
   open: boolean;
   expires: string;
+  minExpires: string;
   onExpiresChange: (value: string) => void;
   onClose: () => void;
   onSave: () => void;
@@ -16,6 +17,7 @@ const FOCUSABLE_SELECTOR =
 export function GrantCompSheet({
   open,
   expires,
+  minExpires,
   onExpiresChange,
   onClose,
   onSave,
@@ -120,6 +122,7 @@ export function GrantCompSheet({
               id="grant-comp-expires"
               type="datetime-local"
               value={expires}
+              min={minExpires}
               onChange={(event) => onExpiresChange(event.target.value)}
               required
               disabled={saving}

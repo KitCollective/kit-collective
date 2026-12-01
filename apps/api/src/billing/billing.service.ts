@@ -5,6 +5,7 @@ import {
   type Entitlement,
   entitlementSchema,
   type GrantCompRequest,
+  grantCompErrorSchema,
   grantCompRequestSchema,
   grantCompResponseSchema,
   type IapRestoreRequest,
@@ -35,7 +36,7 @@ import {
   ServiceUnavailableException,
   UnprocessableEntityException,
 } from "@nestjs/common";
-import { and, eq, gt } from "drizzle-orm";
+import { and, eq, gt, isNull, lte, notInArray, or } from "drizzle-orm";
 import { entitlementGateIsOff } from "../config/entitlement-gate.js";
 import { DB, type DbToken } from "../db/db.module.js";
 import {
@@ -271,46 +272,40 @@ export class BillingService {
   async grantComp(userId: string, body: GrantCompRequest): Promise<Entitlement> {
     const parsed = grantCompRequestSchema.parse(body);
     const expires = new Date(parsed.expires);
-
-    const [existing] = await this.db
-      .select()
-      .from(entitlement)
-      .where(eq(entitlement.userId, userId))
-      .limit(1);
-
-    if (existing) {
-      const [updated] = await this.db
-        .update(entitlement)
-        .set({
-          source: "comp",
-          expires,
-          updatedAt: new Date(),
-        })
-        .where(eq(entitlement.userId, userId))
-        .returning();
-
-      if (!updated) {
-        throw new NotFoundException("Entitlement not found");
-      }
-
-      return grantCompResponseSchema.parse(await this.toView(userId, updated));
+    const now = new Date();
+    if (expires <= now) {
+      throw new BadRequestException("Comp must expire in the future.");
     }
 
-    const [created] = await this.db
+    // One statement, so a store purchase cannot commit between the check and the write.
+    const [granted] = await this.db
       .insert(entitlement)
-      .values({
-        userId,
-        source: "comp",
-        expires,
-        trialUsed: false,
+      .values({ userId, source: "comp", expires, trialUsed: false })
+      .onConflictDoUpdate({
+        target: entitlement.userId,
+        set: { source: "comp", expires, updatedAt: now },
+        setWhere: or(
+          isNull(entitlement.source),
+          notInArray(entitlement.source, ["iap_apple", "iap_google"]),
+          lte(entitlement.expires, now),
+        ),
       })
       .returning();
 
-    if (!created) {
-      throw new ServiceUnavailableException("Could not grant comp");
+    if (!granted) {
+      throw new HttpException(
+        {
+          statusCode: HttpStatus.CONFLICT,
+          ...grantCompErrorSchema.parse({
+            code: "STORE_ENTITLEMENT_LIVE",
+            message: "This collector has a live store subscription. Comp would replace it.",
+          }),
+        },
+        HttpStatus.CONFLICT,
+      );
     }
 
-    return grantCompResponseSchema.parse(await this.toView(userId, created));
+    return grantCompResponseSchema.parse(await this.toView(userId, granted));
   }
 
   async startTrial(userId: string): Promise<BillingStartTrialResponse> {
