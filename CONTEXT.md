@@ -619,12 +619,28 @@ The guided steps two collectors follow after an accepted Bid: address and paymen
 _Avoid_: calling it checkout or payment; holding money; showing the address before the seller has confirmed the payment; building it inside the Inbox effort
 
 **Staff access**:
-Authorization on that same User that opens Admin SPA. Stored as `User.role` `admin`. Not a second login and not a second column. Later scoped staff roles may replace this binary grant. An admin may promote or demote another User; not themselves, and not the last admin.
+Authorization on that same User that opens Admin SPA. Stored as `User.role` `admin`. Not a second login and not a second column. Two roles are decided and not built (ADR-0076, proposed): **owner** is the stored value `admin`, **support** is a new value that cannot change Staff access, the Offer, settings or ingest. An admin may promote or demote another User; not themselves, and not the last admin.
 _Avoid_: a second IdP; a parallel `staff_access` column; calling the grant authentication; locking admins out of Expo; self-demote; demoting the last admin
 
 **Take-down**:
 Removing one UserJersey and its UserJerseyPhoto bytes. Its patches, Vision logs and jersey drafts go with it, and so does every Favorite another collector holds on it (it disappears from their Profile); its pending Bid are declined. The User remains. Not a Kit delete. Not a hide flag.
 _Avoid_: unpublish; soft-hide without a column; deleting the collector by default
+
+**Hidden by Staff**:
+A reversible state Staff sets on one UserJersey, with a reason. Other Collectors do not see it, wherever they would not see a Private UserJersey; the owner does, with a notice. Not the owner's Jersey visibility, and not a Take-down. Decided 2026-12-01, not built (ADR-0074, proposed).
+_Avoid_: setting the owner's `private` from Staff; calling it unpublish or soft delete; using Take-down when the decision may be reversed
+
+**Suspended**:
+A reversible state Staff sets on a User, with a reason. The Collector cannot sign in, their Auth sessions are revoked and their mail and push stop. For other Collectors it works as a block does. Not a deletion. Decided 2026-12-01, not built (ADR-0074, proposed).
+_Avoid_: ban, disable or deactivate as terms; deleting the Collector; a separate visibility rule beside the block
+
+**Report** (UI: **Rapportér**):
+One Collector telling Staff about another, stored in **`moderation_report`** with a reason and, when filed from a thread, the Conversation. It is not a block and changes nothing the Collectors see. Staff has no page for it yet; naming the UserJersey it was filed from is decided 2026-12-01 and not built.
+_Avoid_: hiding anything because a Report exists; telling the reported Collector who filed it; a Report as a Linear or Notion item
+
+**Staff audit log**:
+The append-only record of Staff actions: who, what, on whom or what, before, after, why and when. Opening a reported Conversation is an action. Not the Auth events, which record what the User did. Decided 2026-12-01, not built.
+_Avoid_: editing or deleting a record; message text or photo bytes in a record; calling Auth events the audit log
 
 **Signal**:
 One dated piece of raw evidence about collectors or the market (a quote, a review, a metric shift, a Vision eval result). Lives in Notion, owned by Nicklas. Not `signal-up`, which is an agent filing an out-of-scope finding as a Linear Triage issue. A `signal-up` issue may be the source of a Signal, never the reverse.
