@@ -2104,6 +2104,11 @@ export class CollectionService {
       size: userJersey.size,
       seasonLabel: season.label,
       ownerHandle: user.handle,
+      playerId: userJersey.playerId,
+      biddingEnabled: userJersey.biddingEnabled,
+      ownerCity: user.city,
+      ownerShowCity: user.showCity,
+      ownerCountryId: user.countryId,
     } as const;
 
     const rows =
@@ -2164,7 +2169,11 @@ export class CollectionService {
                 .orderBy(desc(userJersey.updatedAt));
 
     const visibleRows = rows.filter((row) => !blockedPeerIds.has(row.ownerId));
-    const jerseys = await this.decorateDiscoverJerseys(visibleRows, locale);
+    const decorated = await this.decorateDiscoverJerseys(visibleRows, locale);
+    const jerseys =
+      kind === "club" || kind === "national_team"
+        ? await this.addDiscoverCards(decorated, visibleRows, locale)
+        : decorated;
 
     return collectionDiscoverCatalogDrillSchema.parse({
       kind,
@@ -3718,6 +3727,54 @@ export class CollectionService {
     }
 
     return playersByScope;
+  }
+
+  /** What the cards of a Club or NationalTeam page add to the grid's own facts. */
+  private async addDiscoverCards<Jersey extends { id: string }>(
+    jerseys: Jersey[],
+    rows: Array<{
+      id: string;
+      clubId: string | null;
+      nationalTeamId: string | null;
+      seasonId: string;
+      playerId: string | null;
+      biddingEnabled: boolean;
+      ownerCity: string | null;
+      ownerShowCity: boolean;
+      ownerCountryId: string | null;
+    }>,
+    locale: LabelLocale,
+  ) {
+    const [playerFieldsByJersey, countryLabels] = await Promise.all([
+      this.loadPlayerFieldsForJerseys(rows, locale),
+      this.resolveEntityLabels(
+        "country",
+        uniqueNonNullIds(rows.map((row) => row.ownerCountryId)),
+        locale,
+      ),
+    ]);
+    const rowById = new Map(rows.map((row) => [row.id, row]));
+
+    return jerseys.flatMap((jersey) => {
+      const row = rowById.get(jersey.id);
+      if (!row) {
+        return [];
+      }
+      const playerFields = playerFieldsByJersey.get(row.id);
+      const country = row.ownerCountryId ? countryLabels.get(row.ownerCountryId) : undefined;
+      return [
+        {
+          ...jersey,
+          card: {
+            openForBid: row.biddingEnabled,
+            playerLabel: playerFields?.label ?? null,
+            playerNumber: playerFields?.number ?? null,
+            // Vis by: the city only when its owner shows it, else the country.
+            ownerLocation: (row.ownerShowCity && row.ownerCity) || country || null,
+          },
+        },
+      ];
+    });
   }
 
   private async decorateDiscoverJerseys(

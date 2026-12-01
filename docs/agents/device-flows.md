@@ -1,6 +1,6 @@
 # Device flows
 
-A slice that touches `apps/mobile/**` proves itself with **its own Device flow**, `apps/mobile/.maestro/slices/<KEY>.yaml`, written in the same PR and run against an iOS Simulator build: by the hosted run on a GitHub macOS runner (what an issue session asks for, ADR-0059), or on the approver's Mac. The five flows that used to be the gate, and three more for the states of the identity block (KIT-284), are the **regression set** under `regression/`: nine flows, run only on request. Decisions: `docs/adr/0048-device-flows-as-pr-evidence.md`, changed by `docs/adr/0049-slice-flows-queue-and-native-cache.md`. Terms (**Device flow**, **Test Collector**, **Evidence run**, **Design finding**): `CONTEXT.md`.
+A slice that touches `apps/mobile/**` proves itself with **its own Device flow**, `apps/mobile/.maestro/slices/<KEY>.yaml`, written in the same PR and run against an iOS Simulator build: by the hosted run on a GitHub macOS runner (what an issue session asks for, ADR-0059), or on the approver's Mac. The five flows that used to be the gate, three more for the states of the identity block (KIT-284), one for the paywall and one for the Club page, are the **regression set** under `regression/`: ten flows, run only on request. Decisions: `docs/adr/0048-device-flows-as-pr-evidence.md`, changed by `docs/adr/0049-slice-flows-queue-and-native-cache.md`. Terms (**Device flow**, **Test Collector**, **Evidence run**, **Design finding**): `CONTEXT.md`.
 
 ## Write the slice flow
 
@@ -37,6 +37,7 @@ They cover:
 | `add-jersey-vision-failure` | Test Collector, Vision `failure` | `01-empty-identity-block` (Vision fandt ikke trøjen, no reading state left), `02-data-drill`, `03-picked-by-hand` (AaB, 2023/24, Hjemme), `04-ready-to-save`, `05-saved` (Save works by hand) |
 | `collection` | Test Collector | `01-samling` (crest filter bar, bid badges on FC København and Brøndby IF, the lock on AGF), `02-view-sort-sheet`, `03-med-bud`, `04-view-cleared`, `05-sorted-by-club`, `06-own-detail-bid-row`, `07-type-sheet`, `08-type-changed`, `09-club-change-sheet`, `10-club-kept` (Behold), `11-thread-from-bid-row` (FC København `...0101`, its Bud, AGF `...0104` private; `slices/KIT-519.yaml` copies these steps as `kc__kit-519__NN`) |
 | `search-bid` | Test Collector | `01-search-home`, `02-typeahead-hits`, `03-not-open-for-bid-no-dock`, `04-foreign-detail-open-for-bid`, `05-send-bid-empty`, `06-send-bid-amount`, `07-bid-sent-toast-and-own-bid-row`, `08-thread-from-own-bid-row` (e2e_peer's two OB jerseys: `...0106` is public but not åben for bud, `...0105` is åben for bud with a player and a Badge; `slices/KIT-294.yaml` copies these steps as `kc__kit-294__NN`) |
+| `search-club` | Test Collector, `MANY_SEASONS` | `01-club-page`, `02-season-chosen`, then the app started again at the largest accessibility text size: `03-season-row-largest-text`, `04-season-row-scrolled` (a club with a jersey of the second peer's in each of twelve seasons) |
 | `inbox` | Test Collector | `01-venter-paa-dit-svar`, `02-thread-incoming-bid-card`, `03-accepted-system-line`, `04-indbakke-after-accept`, `05-more-sheet`, `06-empty-thread-jersey-reference`, `07-message-without-bud` (`slices/KIT-300.yaml` copies these steps as `kc__kit-300__NN`) |
 | `wishlist-paywall` | second test Collector | `01-wishlist`, `02-paywall` |
 
@@ -55,6 +56,8 @@ The reset takes an optional JSON body, `{"vision": "<case>"}`, that picks what t
 | `mixed-grouping` | groups of two photos with confidence 90, 60, 30 in turn: a bound row, a Tjek row, and photos left in the inbox |
 | `failure` | every Vision job fails at once |
 
+The body may also carry `"manySeasons": true` (a caller's `MANY_SEASONS`), which hangs a jersey in each of twelve seasons of one club of the local fixture catalog until the next reset.
+
 The reset also deletes the Test Collector's auth sessions, so a case cannot be switched mid-flow: run `../subflows/sign-in.yaml` again with the other `VISION`. `slices/KIT-284.yaml` is the bulk and failure case: 16 photos through the overview with `mixed-grouping` (bound, Tjek and inbox rows, Gem og næste), then four photos with `failure` (Vision svarede ikke, Prøv Vision igen, Sortér selv, the photos kept). A partial upload failure (`overview-upload-failed`) cannot be forced on a simulator; the unit tests cover it.
 
 Not covered: Android, physical devices, the camera branch of Tilføj trøje, showcase and first photos (unreachable from a cold start today).
@@ -64,7 +67,7 @@ Not covered: Android, physical devices, the camera branch of Tilføj trøje, sho
 | Path | What |
 | --- | --- |
 | `apps/mobile/.maestro/slices/` | one flow per issue, plus `TEMPLATE.yaml.example` |
-| `apps/mobile/.maestro/regression/` | the nine regression flows |
+| `apps/mobile/.maestro/regression/` | the ten regression flows |
 | `apps/mobile/.maestro/subflows/` | `sign-in.yaml` (reset, cold start, signed in from launch arguments, which only the flows' own build reads), `sign-in-ui.yaml` (the same through the sign-in screens; `collection` uses it), `settle.yaml` (a fixed pause for motion Maestro cannot see), `photo-picker-banner.yaml` (waits for the system photo picker, pauses, closes the iOS Private Access banner when it shows), `photo-picker-done.yaml` (taps the picker's `Done` once it is enabled, and again while an enabled `Done` shows) |
 | `apps/mobile/.maestro/scripts/` | `reset-test-data.js`, the reset call the flows run first (sends `VISION`, the fixed Vision case, when a flow defines it), `send-code.js` and `sign-in-code.js` (ask for a sign-in code and read it) |
 | `apps/mobile/.maestro/fixtures/` | one drawn shirt photo for the simulator gallery; `photos/` holds the real shirt photos a slice flow can ask for |
@@ -147,7 +150,7 @@ The rest of this section runs on the approver's Mac, for the full evidence or wh
 # What an issue session runs: queue, API, app, flow, evidence. One command.
 apps/mobile/.maestro/device-run.sh
 
-# The nine regression flows instead.
+# The ten regression flows instead.
 E2E_FLOWS=regression apps/mobile/.maestro/device-run.sh
 ```
 
