@@ -248,7 +248,7 @@ Two more boards on page 20 replace earlier ones: **Søg · Send bud · Justér o
 **Send bud: adjust and note**
 1. Drill `ScreenHeader`, the jersey summary, **Dit bud** and `AmountField` as before; the number pad is open from the start.
 2. Under the amount, three `Button` `compact` in one centred row: **− 50**, **+ 50**, **+ 100**. A tap changes the typed amount by that many kroner; typing on the pad still works and the two can be mixed. An empty amount counts as 0.
-3. Under them one `ListRow` 56 high with hairlines above and below: a message icon, the Bid note on one line, and trailing the text action **Ret**. The note is optional and is sent with the bid.
+3. Under them one `ListRow` 56 high with hairlines above and below: a message icon, the Bid note on one line, and trailing the text action **Ret**. The note is optional and is sent with the bid. It is part of the bid, not a message of its own (decided by Nicklas 2026-12-01; `CONTEXT.md` → Bid), so in the conversation the `BidCard` shows it and no `ChatBubble` is added. How the note looks on the `BidCard` is not drawn.
 4. The dock is unchanged: the notice line, then the one `primary` Button that carries the amount.
 
 Rules: the chips adjust, they never set an amount on their own, so the earlier ban on preset amount chips stands. The chips are not a second primary action. No other Collector's amount is shown here, as before.
@@ -260,9 +260,11 @@ Rules: the chips adjust, they never set an amount on their own, so the earlier b
 
 Rules: `attention` still means "waiting for you" and nothing else. The row shows one amount, the highest; the other amounts are behind the row. A jersey that was deleted keeps its bids waiting; its row uses the bid's stored snapshot.
 
+Decided 2026-12-01 (Nicklas), after this set was written: the Bid note lives on the bid itself, not as a message of its own. It was the first item in the list below and has been moved out of it.
+
 **Open, to be decided before tickets 40 and 41 start** (do not resolve silently)
-- *Where the Bid note lives*: on the bid, or as a message of its own in the conversation. See ticket 40 for what each costs. Until decided, nothing is built that stores it.
-- *The note row*: empty state, what **Ret** opens (the pad is a number pad, so the note needs a text keyboard), the longest note, and how the note looks on the `BidCard` and in the owner's Indbakke are not drawn.
+- *The note row*: empty state, what **Ret** opens (the pad is a number pad, so the note needs a text keyboard) and the longest note are not drawn.
+- *The Bid note elsewhere*: the `BidCard` shows it, but that look is not drawn; whether the grouped Indbakke row, push and mail show or quote it is not decided.
 - *The steps* 50, 50 and 100 are a proposal. Not decided: what **− 50** does at 50 or less (the lowest bid the API takes is 1 kr), and whether there is a highest amount (none exists today).
 - *The amount size*: the board draws 88/88; `AmountField` uses `numberXl` 52/52 and the nearest larger role is `heroTitle` 68/64. Unchanged from the gap in ticket 23.
 - *The grouped row's target*: the screen that lists the bids on one jersey is not drawn.
