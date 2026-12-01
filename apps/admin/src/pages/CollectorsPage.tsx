@@ -30,6 +30,12 @@ import { apiFetch } from "../api/client.js";
 import { useAuth } from "../auth/AuthProvider.js";
 import { useAdminChrome } from "../components/AdminShell.js";
 import { AuthenticatedImage } from "../components/AuthenticatedImage.js";
+import {
+  pageInScope,
+  pageParams,
+  type ScopedPage,
+  TablePagination,
+} from "../components/TablePagination.js";
 import { formatAuthDateTime, formatAuthEventKind } from "./auth-event-labels.js";
 
 const USER_DATA_TABLES = [
@@ -164,9 +170,12 @@ export function CollectorsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [focusedRowIndex, setFocusedRowIndex] = useState(0);
+  const [scopedPage, setScopedPage] = useState<ScopedPage>({ scope: "", page: 0 });
   const [pendingImproveId, setPendingImproveId] = useState<string | null>(null);
 
   const query = useMemo(() => ({ q: search.trim() || undefined }), [search]);
+  const pageScope = `${table}:${query.q ?? ""}`;
+  const page = pageInScope(scopedPage, pageScope);
 
   useEffect(() => {
     setSearchPlaceholder(tableSearchPlaceholder(table));
@@ -178,11 +187,10 @@ export function CollectorsPage() {
     }
     let cancelled = false;
     setLoading(true);
-    const params = new URLSearchParams();
+    const params = pageParams(page);
     if (query.q) {
       params.set("q", query.q);
     }
-    const suffix = params.toString() ? `?${params.toString()}` : "";
 
     function clearTables() {
       setUsers(null);
@@ -195,7 +203,7 @@ export function CollectorsPage() {
 
     let request: Promise<void>;
     if (table === "user") {
-      request = apiFetch<AdminCollectorList>(`/admin/collectors${suffix}`, { token }).then(
+      request = apiFetch<AdminCollectorList>(`/admin/collectors?${params}`, { token }).then(
         (body) => {
           if (cancelled) {
             return;
@@ -205,7 +213,7 @@ export function CollectorsPage() {
         },
       );
     } else if (table === "jersey") {
-      request = apiFetch<AdminCollectorJerseyIndex>(`/admin/collectors/jerseys${suffix}`, {
+      request = apiFetch<AdminCollectorJerseyIndex>(`/admin/collectors/jerseys?${params}`, {
         token,
       }).then((body) => {
         if (cancelled) {
@@ -289,7 +297,7 @@ export function CollectorsPage() {
     return () => {
       cancelled = true;
     };
-  }, [token, query, table, classFilter, userActionFilter]);
+  }, [token, query, table, page, classFilter, userActionFilter]);
 
   function openUser(row: AdminCollectorRow) {
     navigate(`/collectors/${row.id}`);
@@ -362,15 +370,10 @@ export function CollectorsPage() {
   }
 
   const columns = columnCount(table);
+  const paged = table === "user" || table === "jersey";
   const recordCount = (() => {
     if (loading) {
       return "Loading…";
-    }
-    if (table === "user") {
-      return users ? `${users.total} ${tableLabel(table).toLowerCase()}` : "0 users";
-    }
-    if (table === "jersey") {
-      return jerseys ? `${jerseys.total} ${tableLabel(table).toLowerCase()}` : "0 jerseys";
     }
     if (table === "auth-events") {
       const total = authEvents?.events.length ?? 0;
@@ -525,7 +528,7 @@ export function CollectorsPage() {
             </fieldset>
           </>
         ) : null}
-        <span className="record-count">{recordCount}</span>
+        {paged ? null : <span className="record-count">{recordCount}</span>}
       </div>
 
       {error ? <div className="banner-error">{error}</div> : null}
@@ -804,7 +807,7 @@ export function CollectorsPage() {
                       <span className="thumb-slot" aria-hidden />
                     )}
                   </td>
-                  <td className="data-table-primary">{row.clubLabel}</td>
+                  <td className="data-table-primary">{row.clubLabel || "—"}</td>
                   <td className="data-table-mono">{row.seasonLabel}</td>
                   <td className="data-table-mono">{row.type}</td>
                   <td className="data-table-meta">{row.userEmail}</td>
@@ -814,6 +817,16 @@ export function CollectorsPage() {
           </tbody>
         </table>
       </div>
+
+      {paged ? (
+        <TablePagination
+          label={tableLabel(table).toLowerCase()}
+          page={page}
+          list={table === "user" ? users : jerseys}
+          loading={loading}
+          onPage={(next) => setScopedPage({ scope: pageScope, page: next })}
+        />
+      ) : null}
     </div>
   );
 }
