@@ -6,7 +6,7 @@ Blocked by: 06
 write-scope: apps/mobile/app/(tabs)/collection/[jerseyId].tsx, apps/mobile/src/jersey-detail/**, apps/mobile/src/ui/**
 
 ## Boards (Paper page 20)
-- 03 Egen trøje
+- 03 Egen trøje (renamed "Forældet · 03 Egen trøje" on 2026-12-01; ticket 38 builds its replacement)
 - Egen trøje · Mere
 - Egen trøje · Slet · bekræft
 - Egen trøje · Åben for bud · slået til
