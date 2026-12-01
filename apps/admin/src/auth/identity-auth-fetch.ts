@@ -13,7 +13,6 @@ export async function identityAuthFetch(path: string, init: RequestInit = {}): P
   if (!response.ok) {
     await throwIdentityAuthError(response, {
       invalidCredentialsMessage: "Invalid email or password",
-      fallbackMessage: "Sign in failed",
     });
   }
 

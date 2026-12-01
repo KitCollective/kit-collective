@@ -13,8 +13,14 @@ import {
 import type { Db } from "@kit/db";
 import { catalogLabel, season, visionImprove, visionLog } from "@kit/db";
 import type { CatalogEntityType, VisionImproveEntityType, VisionImproveStatus } from "@kit/domain";
-import { BadRequestException, Inject, Injectable, NotFoundException } from "@nestjs/common";
-import { and, count, desc, eq, inArray, isNotNull, type SQL } from "drizzle-orm";
+import {
+  BadRequestException,
+  ConflictException,
+  Inject,
+  Injectable,
+  NotFoundException,
+} from "@nestjs/common";
+import { and, asc, count, desc, eq, inArray, isNotNull, type SQL, sql } from "drizzle-orm";
 import { DB } from "../db/db.module.js";
 
 function pickAdminLabel(
@@ -79,6 +85,8 @@ type ApplyAliasCatalogLabelInput = {
   entityType: VisionImproveEntityType | null;
   entityId: string | null;
 };
+
+type Executor = Pick<Db, "select" | "insert" | "update">;
 
 type VisionImproveTableRow = {
   id: string;
@@ -158,7 +166,7 @@ export class AdminVisionService {
       })
       .from(visionLog)
       .where(where)
-      .orderBy(desc(visionLog.createdAt))
+      .orderBy(desc(visionLog.createdAt), asc(visionLog.id))
       .limit(limit)
       .offset(offset);
 
@@ -218,7 +226,7 @@ export class AdminVisionService {
       .select()
       .from(visionImprove)
       .where(eq(visionImprove.status, status))
-      .orderBy(desc(visionImprove.updatedAt))
+      .orderBy(desc(visionImprove.updatedAt), asc(visionImprove.id))
       .limit(limit)
       .offset(offset);
     const labels = await this.loadImproveSelectedLabels(rows);
@@ -229,48 +237,56 @@ export class AdminVisionService {
   }
 
   async applyImprove(id: string): Promise<AdminVisionImproveRow> {
-    const row = await this.requireImprove(id);
-    if (row.kind === "alias") {
-      await this.applyAliasCatalogLabel(row);
-      return this.setImproveStatus(id, "applied");
-    }
-    return this.setImproveStatus(id, "noted");
+    const decided = await this.db.transaction(async (tx) => {
+      const row = await this.decideImprove(
+        tx,
+        id,
+        sql`(case when ${visionImprove.kind} = 'alias' then 'applied' else 'noted' end)::vision_improve_status`,
+      );
+      if (row.kind === "alias") {
+        await this.applyAliasCatalogLabel(tx, row);
+      }
+      return row;
+    });
+    return this.improveRow(decided);
   }
 
   async dismissImprove(id: string): Promise<AdminVisionImproveRow> {
-    await this.requireImprove(id);
-    return this.setImproveStatus(id, "dismissed");
+    return this.improveRow(await this.decideImprove(this.db, id, "dismissed"));
   }
 
-  private async requireImprove(id: string) {
-    const [row] = await this.db
-      .select()
-      .from(visionImprove)
-      .where(eq(visionImprove.id, id))
-      .limit(1);
-    if (!row) {
-      throw new NotFoundException("Vision improve not found");
-    }
-    return row;
-  }
-
-  private async setImproveStatus(
+  /** Moves a proposed row to `status`. The update takes the row lock, so one decision wins. */
+  private async decideImprove(
+    db: Executor,
     id: string,
-    status: VisionImproveStatus,
-  ): Promise<AdminVisionImproveRow> {
-    const [updated] = await this.db
+    status: VisionImproveStatus | SQL,
+  ): Promise<VisionImproveTableRow> {
+    const [decided] = await db
       .update(visionImprove)
       .set({ status, updatedAt: new Date() })
-      .where(eq(visionImprove.id, id))
+      .where(and(eq(visionImprove.id, id), eq(visionImprove.status, "proposed")))
       .returning();
-    if (!updated) {
+    if (decided) {
+      return decided;
+    }
+    const [current] = await db
+      .select({ status: visionImprove.status })
+      .from(visionImprove)
+      .where(eq(visionImprove.id, id));
+    if (!current) {
       throw new NotFoundException("Vision improve not found");
     }
-    const labels = await this.loadImproveSelectedLabels([updated]);
-    return this.toImproveRow(updated, labels);
+    throw new ConflictException(`This Vision improve is already ${current.status}.`);
   }
 
-  private async applyAliasCatalogLabel(row: ApplyAliasCatalogLabelInput): Promise<void> {
+  private async improveRow(row: VisionImproveTableRow): Promise<AdminVisionImproveRow> {
+    return this.toImproveRow(row, await this.loadImproveSelectedLabels([row]));
+  }
+
+  private async applyAliasCatalogLabel(
+    db: Executor,
+    row: ApplyAliasCatalogLabelInput,
+  ): Promise<void> {
     const aliasText = row.text?.trim();
     const entityType = row.entityType;
     const entityId = row.entityId;
@@ -280,7 +296,7 @@ export class AdminVisionService {
     if (!isCatalogLabelEntityType(entityType)) {
       throw new BadRequestException("Alias apply needs Club or NationalTeam CatalogLabel");
     }
-    const existing = await this.db
+    const existing = await db
       .select({ id: catalogLabel.id })
       .from(catalogLabel)
       .where(
@@ -295,14 +311,17 @@ export class AdminVisionService {
     if (existing.length > 0) {
       return;
     }
-    await this.db.insert(catalogLabel).values({
-      entityType,
-      entityId,
-      locale: aliasLocaleForHint(aliasText),
-      kind: "alias",
-      text: aliasText,
-      source: "admin",
-    });
+    await db
+      .insert(catalogLabel)
+      .values({
+        entityType,
+        entityId,
+        locale: aliasLocaleForHint(aliasText),
+        kind: "alias",
+        text: aliasText,
+        source: "admin",
+      })
+      .onConflictDoNothing();
   }
 
   private toImproveRow(

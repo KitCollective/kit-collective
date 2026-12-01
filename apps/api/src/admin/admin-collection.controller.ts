@@ -4,6 +4,7 @@ import {
   adminCollectorPhotoVariantQuerySchema,
   adminCollectorQuerySchema,
   adminCollectorUserIdParamSchema,
+  adminPageQuerySchema,
   adminRoleUpdateRequestSchema,
   adminTakeDownRequestSchema,
   grantCompRequestSchema,
@@ -41,6 +42,8 @@ export class AdminCollectionController {
   listCollectors(@Query() query: Record<string, string | string[] | undefined>) {
     const parsed = adminCollectorQuerySchema.safeParse({
       q: typeof query.q === "string" ? query.q : undefined,
+      limit: query.limit,
+      offset: query.offset,
     });
     if (!parsed.success) {
       throw new BadRequestException("Invalid collectors query");
@@ -52,6 +55,8 @@ export class AdminCollectionController {
   listAllJerseys(@Query() query: Record<string, string | string[] | undefined>) {
     const parsed = adminCollectorQuerySchema.safeParse({
       q: typeof query.q === "string" ? query.q : undefined,
+      limit: query.limit,
+      offset: query.offset,
     });
     if (!parsed.success) {
       throw new BadRequestException("Invalid collectors query");
@@ -88,12 +93,19 @@ export class AdminCollectionController {
   }
 
   @Get(":userId/jerseys")
-  listCollectorJerseys(@Param() params: Record<string, string>) {
+  listCollectorJerseys(
+    @Param() params: Record<string, string>,
+    @Query() query: Record<string, string | string[] | undefined>,
+  ) {
     const parsed = adminCollectorUserIdParamSchema.safeParse({ userId: params.userId });
     if (!parsed.success) {
       throw new BadRequestException("Invalid user id");
     }
-    return this.adminCollectionService.listCollectorJerseys(parsed.data.userId);
+    const page = adminPageQuerySchema.safeParse({ limit: query.limit, offset: query.offset });
+    if (!page.success) {
+      throw new BadRequestException("Invalid jerseys query");
+    }
+    return this.adminCollectionService.listCollectorJerseys(parsed.data.userId, page.data);
   }
 
   @Get(":userId/jerseys/:jerseyId")

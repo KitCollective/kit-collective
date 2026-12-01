@@ -1,6 +1,6 @@
 # Admin operations: tickets
 
-Local tickets (no Linear for now; decided 2026-12-01). Spec: `../spec.md`. Only milestone 1 is cut; later milestones are cut when the one before is done. Nicklas approved 01 to 03 and 13 on 2026-12-01; they are built (13 was found while proving 01). The rest are `draft` until he approves.
+Local tickets (no Linear for now; decided 2026-12-01). Spec: `../spec.md`. Only milestone 1 is cut; later milestones are cut when the one before is done. Nicklas approved 01 to 03, 08 and 13 on 2026-12-01; they are built (13 was found while proving 01). The rest are `draft` until he approves.
 
 | Ticket | What it fixes | Blocked by |
 | --- | --- | --- |

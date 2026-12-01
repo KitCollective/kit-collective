@@ -141,7 +141,7 @@ describe("Admin Auth ops /v1", () => {
     expect(otherRevoke.statusCode).toBe(403);
   });
 
-  it("lists Auth events for Staff and upserts a fake Sentinel detection on Auth ops", async () => {
+  it("lists Auth events for Staff and a fake Sentinel detection after a refresh", async () => {
     await registerUser(app, "auth-ops-listed@example.com");
     const staffRegister = await registerUser(app, "auth-ops-staff@example.com");
     await promoteToAdmin("auth-ops-staff@example.com");
@@ -164,10 +164,17 @@ describe("Admin Auth ops /v1", () => {
     });
     expect(eventsResponse.statusCode).toBe(200);
     const events = adminAuthEventsSchema.parse(JSON.parse(eventsResponse.body));
-    expect(events.events.map((event) => event.kind)).toEqual(
+    expect(events.rows.map((event) => event.kind)).toEqual(
       expect.arrayContaining(["login", "failure"]),
     );
-    expect(events.events.some((event) => event.userId === staffRegister.user.id)).toBe(true);
+    expect(events.rows.some((event) => event.userId === staffRegister.user.id)).toBe(true);
+
+    const refreshed = await app.inject({
+      method: "POST",
+      url: "/v1/admin/auth/security/refresh",
+      headers: { authorization: `Bearer ${staff.accessToken}` },
+    });
+    expect(refreshed.statusCode).toBe(204);
 
     const securityResponse = await app.inject({
       method: "GET",
@@ -176,11 +183,11 @@ describe("Admin Auth ops /v1", () => {
     });
     expect(securityResponse.statusCode).toBe(200);
     const security = authSecurityDetectionsSchema.parse(JSON.parse(securityResponse.body));
-    expect(security.detections).toHaveLength(1);
-    expect(security.detections[0]?.kind).toBe("credential_stuffing");
-    expect(security.detections[0]?.summary).toBe("Credential stuffing");
-    expect(security.detections[0]?.userId).toBeNull();
-    expect(security.detections[0]?.detectedAt).toBe("2026-09-01T12:00:00.000Z");
+    expect(security.rows).toHaveLength(1);
+    expect(security.rows[0]?.kind).toBe("credential_stuffing");
+    expect(security.rows[0]?.summary).toBe("Credential stuffing");
+    expect(security.rows[0]?.userId).toBeNull();
+    expect(security.rows[0]?.detectedAt).toBe("2026-09-01T12:00:00.000Z");
   });
 
   it("shows a collector's Auth events on the drill and revokes that collector's sessions", async () => {

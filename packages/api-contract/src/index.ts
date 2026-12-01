@@ -91,6 +91,7 @@ export {
   type AdminCollectorRow,
   type AdminCollectorUser,
   type AdminCollectorUserIdParam,
+  type AdminPageQuery,
   adminCollectorJerseyDrillSchema,
   adminCollectorJerseyIndexRowSchema,
   adminCollectorJerseyIndexSchema,
@@ -104,6 +105,7 @@ export {
   adminCollectorRowSchema,
   adminCollectorUserIdParamSchema,
   adminCollectorUserSchema,
+  adminPageQuerySchema,
   adminTakeDownRequestSchema,
 } from "./admin/collectors.js";
 export {

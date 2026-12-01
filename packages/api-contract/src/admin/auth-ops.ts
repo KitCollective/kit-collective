@@ -3,7 +3,8 @@ import { authEventSchema } from "../identity/auth-events.js";
 
 export const adminAuthEventsSchema = z
   .object({
-    events: z.array(authEventSchema),
+    total: z.number().int().nonnegative(),
+    rows: z.array(authEventSchema),
   })
   .strict();
 
@@ -23,7 +24,8 @@ export type AuthSecurityDetection = z.infer<typeof authSecurityDetectionSchema>;
 
 export const authSecurityDetectionsSchema = z
   .object({
-    detections: z.array(authSecurityDetectionSchema),
+    total: z.number().int().nonnegative(),
+    rows: z.array(authSecurityDetectionSchema),
   })
   .strict();
 

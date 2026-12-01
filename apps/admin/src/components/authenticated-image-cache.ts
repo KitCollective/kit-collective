@@ -1,7 +1,9 @@
-import { getApiBase, joinApiPath } from "../api/client.js";
+import { apiRequest } from "../api/client.js";
 
 const blobUrls = new Map<string, string>();
 const inflight = new Map<string, Promise<string>>();
+/** Moves on at every clear, so a request from before it cannot fill the cache again. */
+let generation = 0;
 
 function cacheKey(path: string, token: string): string {
   return `${path}\0${token}`;
@@ -21,11 +23,8 @@ export function loadAuthenticatedBlob(path: string, token: string): Promise<stri
   if (pending) {
     return pending;
   }
-  const request = fetch(joinApiPath(getApiBase(), path), {
-    headers: {
-      authorization: `Bearer ${token}`,
-    },
-  })
+  const startedIn = generation;
+  const request = apiRequest(path, { token })
     .then((response) => {
       if (!response.ok) {
         throw new Error("Failed to load image");
@@ -33,13 +32,18 @@ export function loadAuthenticatedBlob(path: string, token: string): Promise<stri
       return response.blob();
     })
     .then((blob) => {
+      if (startedIn !== generation) {
+        throw new Error("Image cache was cleared");
+      }
       const objectUrl = URL.createObjectURL(blob);
       blobUrls.set(key, objectUrl);
       inflight.delete(key);
       return objectUrl;
     })
     .catch((error: unknown) => {
-      inflight.delete(key);
+      if (startedIn === generation) {
+        inflight.delete(key);
+      }
       throw error;
     });
   inflight.set(key, request);
@@ -52,12 +56,13 @@ export function prefetchAuthenticatedBlobs(
 ): void {
   for (const path of paths) {
     if (path) {
-      void loadAuthenticatedBlob(path, token);
+      loadAuthenticatedBlob(path, token).catch(() => undefined);
     }
   }
 }
 
 export function clearAuthenticatedBlobCache(): void {
+  generation += 1;
   for (const url of blobUrls.values()) {
     URL.revokeObjectURL(url);
   }

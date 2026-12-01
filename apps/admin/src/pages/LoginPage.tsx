@@ -8,7 +8,7 @@ import { requestSocialIdToken } from "../auth/social-id-token.js";
 import { BrandLogo } from "../brand/BrandLogo.js";
 
 export function LoginPage() {
-  const { login, loginSocial, user } = useAuth();
+  const { login, loginSocial, sessionExpired, user } = useAuth();
   const location = useLocation();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -65,6 +65,11 @@ export function LoginPage() {
       <form className="login-card" onSubmit={onSubmit}>
         <BrandLogo variant="lockup" className="login-lockup" />
         <h1>Sign in</h1>
+        {sessionExpired ? (
+          <div className="banner-warning" role="alert">
+            Your session has ended. Sign in again.
+          </div>
+        ) : null}
         {showThrottleBanner ? (
           <div className="banner-warning" role="alert">
             {AUTH_THROTTLE_BANNER_MESSAGE}
