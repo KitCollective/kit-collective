@@ -11,7 +11,7 @@ write-scope: apps/mobile/app/(tabs)/profile/index.tsx, apps/mobile/src/profile/*
 ## What to build
 The Profil front as `docs/design-system.md`, Trøjerummet 5 → Changes 2026-12-01 → Own Profil front, describes it: header with share and settings, identity with a compact **Rediger**, the rail strip of the five newest jerseys with the count and **Se som andre** under it, the Sides collected as a heading and a crest row, then the Favoritter and KitCollective+ rows.
 
-New in `src/ui`: `Button` size `compact`, `JerseyRail` `strip`, `CrestRow`, the type role `seasonMd`. The rest exists from 09, 30 and 36.
+New in `src/ui`: `Button` size `compact`, `JerseyRail` `strip`, `CrestRow`. The rest exists from 09, 30 and 36.
 
 No API or database change is needed for what is decided:
 - **Newest jerseys** and **the jersey count**: the own jersey list the front already loads, newest first.
@@ -21,8 +21,9 @@ No API or database change is needed for what is decided:
 1. **"Samler siden 2019"** cannot be derived. `user.created_at` is the day the account was made, so it can only say when the Collector joined KitCollective, and no account is older than the app. Choices: leave the year out (the line shows the city only); show the joining year under other words; or add an optional year the Collector sets on Rediger profil (a new column, API field and row: a ticket of its own, outside this write-scope).
 2. **Share** has no target: there is no public profile page (`apps/web` has only the landing page). Choices: leave the button out until one exists, or say what is shared.
 3. **Taps**: what a slice on the rail opens (that jersey, or Samling), and whether the crest row opens anything (Samling filtered to that side would fit the crest filter).
-4. **Avatar size**: drawn 56; the sizes are 32, 48 and 64. It stays 64 unless a size is added.
-5. **Se som andre and Peer profile** keep their present composition. Say so, or ask for boards.
+4. **The jersey count's type**: drawn Saira Extra Condensed 800 at 30/30. No type role sits between `seasonSm` (22) and `season` (44); a new role is Nicklas's decision (see the lock's Open list). Ticket 39 needs the same answer.
+5. **Avatar size**: drawn 56; the sizes are 32, 48 and 64. It stays 64 unless a size is added.
+6. **Se som andre and Peer profile** keep their present composition. Say so, or ask for boards.
 
 ## Acceptance criteria
 - [ ] The front shows header, identity, rail strip, count line, sides heading, crest row and the two rows, in that order, and nothing else.

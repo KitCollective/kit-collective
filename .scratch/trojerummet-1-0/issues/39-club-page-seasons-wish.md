@@ -13,7 +13,7 @@ Runs one at a time with 38 (both touch `apps/api/src/collection`).
 ## What to build
 The Club page as `docs/design-system.md`, Trøjerummet 5 → Changes 2026-12-01 → Søg: Club page, describes it: crest, name and the count of jerseys open for bids; `SeasonTabs` with **Alle** first; a two-column grid with one `JerseyTile` `offer` per jersey; `WishTile` as the last cell.
 
-New in `src/ui`: `TextTabs` `season` (`SeasonTabs`), `JerseyTile` `offer`, `WishTile`, the type role `seasonMd` (shared with 37: whoever lands first adds it).
+New in `src/ui`: `TextTabs` `season` (`SeasonTabs`), `JerseyTile` `offer`, `WishTile`.
 
 **Club only.** The national team page has the same anatomy and the pattern fits it without change, but it is not redrawn and not decided. The player page takes neither the season row nor the wish tile. See "Where the Club page pattern applies" in the lock.
 
@@ -34,7 +34,8 @@ The photo count is the length of `photos`.
 2. **Muted seasons.** Which seasons are in the row: those with a visible jersey, or every season the club has in master data. And whether a muted season can be chosen. The board draws them `#A9AAAE` on white, about 2.3:1. The lock allows that colour (`contentDisabled`) for a disabled control only, never for text that is read; text must meet WCAG AA, and colour may not be the only signal. A muted season that can be chosen needs `contentSecondary` and a second signal.
 3. **National team page**: apply the same pattern now, or wait for a board.
 4. **The neutral jersey** on the wish tile: a drawn jersey, or a bundled AI-generated one with no real club (the rule for the welcome rail). The Henry 12 photo on the board is a stand-in and is not to be used.
-5. **A chosen season and the wish**: proposed that the wish starts with the club and the chosen season; with **Alle** only the club.
+5. **The season type**: drawn Saira Extra Condensed 800 at 28/30 in the row and 26/28 on the card and the wish tile. No type role sits between `seasonSm` (22) and `season` (44); a new role is Nicklas's decision (see the lock's Open list). Ticket 37 needs the same answer.
+6. **A chosen season and the wish**: proposed that the wish starts with the club and the chosen season; with **Alle** only the club.
 
 ## Acceptance criteria
 - [ ] A jersey with several photos is one card, with "n fotos" on the photo; a jersey with one photo shows no count.

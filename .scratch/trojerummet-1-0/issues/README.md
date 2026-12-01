@@ -28,7 +28,7 @@ Nicklas approved three redrawn screens on page 20. Each replaces a board an earl
 | 38 | Own jersey: one three-step visibility choice | 10 | ready |
 | 39 | Club page: seasons, one card per jersey, wish tile | 21 | needs-decision |
 
-38 and 39 both change `apps/api/src/collection`; run them one at a time. 37 and 39 both add the type role `seasonMd`.
+38 and 39 both change `apps/api/src/collection`; run them one at a time. 37 and 39 both wait for a decision on the mid-size condensed print (no type role between `seasonSm` and `season`).
 
 ## How the old and new look live side by side
 
