@@ -1,7 +1,10 @@
 import { createHash, createHmac, randomBytes, randomInt, timingSafeEqual } from "node:crypto";
 import {
+  type AdminAuthEvents,
+  type AdminPageQuery,
   type AuthEvents,
   type AuthSecurityDetections,
+  adminAuthEventsSchema,
   authEventsSchema,
   authSecurityDetectionsSchema,
   type CookieConsent,
@@ -83,6 +86,7 @@ import {
 } from "@kit/db";
 import type { AuthEventKind } from "@kit/domain";
 import {
+  BadGatewayException,
   BadRequestException,
   ConflictException,
   forwardRef,
@@ -119,7 +123,11 @@ import {
   nextHandleCandidate,
 } from "./identity.helpers.js";
 import { bearerTokenFromAuthorization, type RequestAttribution } from "./request-headers.js";
-import type { SentinelAdapter } from "./sentinel.adapter.js";
+import {
+  type SentinelAdapter,
+  type SentinelDetection,
+  SentinelUnavailableError,
+} from "./sentinel.adapter.js";
 import { SENTINEL } from "./sentinel.token.js";
 
 const { hash, compare } = bcrypt;
@@ -822,7 +830,7 @@ export class IdentityService {
     return this.listAuthEventsForUser(userId);
   }
 
-  async listAllAuthEvents(): Promise<AuthEvents> {
+  async listAllAuthEvents({ limit, offset }: AdminPageQuery): Promise<AdminAuthEvents> {
     const rows = await this.db
       .select({
         id: authEvent.id,
@@ -832,9 +840,14 @@ export class IdentityService {
         createdAt: authEvent.createdAt,
       })
       .from(authEvent)
-      .orderBy(desc(authEvent.createdAt));
+      .orderBy(desc(authEvent.createdAt), desc(authEvent.id))
+      .limit(limit)
+      .offset(offset);
 
-    return this.parseAuthEvents(rows);
+    return adminAuthEventsSchema.parse({
+      total: await this.db.$count(authEvent),
+      rows: this.parseAuthEvents(rows).events,
+    });
   }
 
   async listCollectorAuthEvents(userId: string): Promise<AuthEvents> {
@@ -872,30 +885,11 @@ export class IdentityService {
     await this.db.delete(session).where(eq(session.userId, userId));
   }
 
-  async listAuthSecurityDetections(): Promise<AuthSecurityDetections> {
-    const pulled = await this.sentinel.listDetections();
-    for (const detection of pulled) {
-      await this.db
-        .insert(authSecurityDetection)
-        .values({
-          sentinelId: detection.sentinelId,
-          kind: detection.kind,
-          userId: detection.userId,
-          summary: detection.summary,
-          detectedAt: detection.detectedAt,
-        })
-        .onConflictDoUpdate({
-          target: authSecurityDetection.sentinelId,
-          set: {
-            kind: detection.kind,
-            userId: detection.userId,
-            summary: detection.summary,
-            detectedAt: detection.detectedAt,
-            updatedAt: new Date(),
-          },
-        });
-    }
-
+  /** The stored detections. Reading them neither writes nor calls Sentinel. */
+  async listAuthSecurityDetections({
+    limit,
+    offset,
+  }: AdminPageQuery): Promise<AuthSecurityDetections> {
     const rows = await this.db
       .select({
         id: authSecurityDetection.id,
@@ -905,17 +899,54 @@ export class IdentityService {
         detectedAt: authSecurityDetection.detectedAt,
       })
       .from(authSecurityDetection)
-      .orderBy(desc(authSecurityDetection.detectedAt));
+      .orderBy(desc(authSecurityDetection.detectedAt), desc(authSecurityDetection.id))
+      .limit(limit)
+      .offset(offset);
 
     return authSecurityDetectionsSchema.parse({
-      detections: rows.map((row) => ({
-        id: row.id,
-        kind: row.kind,
-        userId: row.userId,
-        summary: row.summary,
-        detectedAt: row.detectedAt.toISOString(),
-      })),
+      total: await this.db.$count(authSecurityDetection),
+      rows: rows.map((row) => ({ ...row, detectedAt: row.detectedAt.toISOString() })),
     });
+  }
+
+  /** Pulls Sentinel and stores what it detected: all of it or none. */
+  async refreshAuthSecurityDetections(): Promise<void> {
+    const pulled = await this.pullSentinelDetections();
+    await this.db.transaction(async (tx) => {
+      for (const { sentinelId, kind, userId, summary, detectedAt } of pulled) {
+        await tx
+          .insert(authSecurityDetection)
+          .values({
+            sentinelId,
+            kind,
+            // Sentinel can name a user who has deleted the account since.
+            userId: userId && sql`(select ${user.id} from ${user} where ${user.id} = ${userId})`,
+            summary,
+            detectedAt,
+          })
+          .onConflictDoUpdate({
+            target: authSecurityDetection.sentinelId,
+            set: {
+              kind,
+              userId: sql`excluded.user_id`,
+              summary,
+              detectedAt,
+              updatedAt: new Date(),
+            },
+          });
+      }
+    });
+  }
+
+  private async pullSentinelDetections(): Promise<SentinelDetection[]> {
+    try {
+      return await this.sentinel.listDetections();
+    } catch (error) {
+      if (error instanceof SentinelUnavailableError) {
+        throw new BadGatewayException(error.message, { cause: error });
+      }
+      throw error;
+    }
   }
 
   async getMe(userId: string): Promise<IdentityMe> {

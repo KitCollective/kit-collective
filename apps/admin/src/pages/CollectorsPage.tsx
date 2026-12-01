@@ -24,7 +24,7 @@ import {
   type VisionEvalClass,
   type VisionUserAction,
 } from "@kit/api-contract";
-import { type KeyboardEvent, useEffect, useMemo, useState } from "react";
+import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { apiFetch } from "../api/client.js";
 import { useAuth } from "../auth/AuthProvider.js";
@@ -154,6 +154,16 @@ function formatLatency(latencyMs: number | null | undefined): string {
   return latencyMs == null ? "—" : `${latencyMs} ms`;
 }
 
+/** Asks the API to pull Sentinel. Answers why it failed, or null. */
+async function refreshAuthSecurity(token: string): Promise<string | null> {
+  try {
+    await apiFetch("/admin/auth/security/refresh", { token, method: "POST" });
+    return null;
+  } catch (error) {
+    return error instanceof Error ? error.message : "The request failed.";
+  }
+}
+
 export function CollectorsPage() {
   const { token } = useAuth();
   const navigate = useNavigate();
@@ -172,6 +182,9 @@ export function CollectorsPage() {
   const [focusedRowIndex, setFocusedRowIndex] = useState(0);
   const [scopedPage, setScopedPage] = useState<ScopedPage>({ scope: "", page: 0 });
   const [pendingImproveId, setPendingImproveId] = useState<string | null>(null);
+  const [refreshFailure, setRefreshFailure] = useState<string | null>(null);
+  // One refresh per opening of the Auth security tab, whatever re-reads follow.
+  const securityRefresh = useRef<Promise<string | null> | null>(null);
 
   const query = useMemo(() => ({ q: search.trim() || undefined }), [search]);
   const pageScope = `${table}:${query.q ?? ""}`;
@@ -201,6 +214,11 @@ export function CollectorsPage() {
       setVisionImprove(null);
     }
 
+    if (table !== "auth-security") {
+      securityRefresh.current = null;
+      setRefreshFailure(null);
+    }
+
     let request: Promise<void>;
     if (table === "user") {
       request = apiFetch<AdminCollectorList>(`/admin/collectors?${params}`, { token }).then(
@@ -223,20 +241,30 @@ export function CollectorsPage() {
         setJerseys(adminCollectorJerseyIndexSchema.parse(body));
       });
     } else if (table === "auth-events") {
-      request = apiFetch<AdminAuthEvents>("/admin/auth/events", { token }).then((body) => {
+      request = apiFetch<AdminAuthEvents>(`/admin/auth/events?${params}`, { token }).then(
+        (body) => {
+          if (cancelled) {
+            return;
+          }
+          clearTables();
+          setAuthEvents(adminAuthEventsSchema.parse(body));
+        },
+      );
+    } else if (table === "auth-security") {
+      securityRefresh.current ??= refreshAuthSecurity(token);
+      request = securityRefresh.current.then(async (failure) => {
         if (cancelled) {
           return;
         }
-        clearTables();
-        setAuthEvents(adminAuthEventsSchema.parse(body));
-      });
-    } else if (table === "auth-security") {
-      request = apiFetch<AuthSecurityDetections>("/admin/auth/security", { token }).then((body) => {
+        const body = await apiFetch<AuthSecurityDetections>(`/admin/auth/security?${params}`, {
+          token,
+        });
         if (cancelled) {
           return;
         }
         clearTables();
         setAuthSecurity(authSecurityDetectionsSchema.parse(body));
+        setRefreshFailure(failure);
       });
     } else if (table === "vision-labels") {
       const params = new URLSearchParams();
@@ -370,18 +398,16 @@ export function CollectorsPage() {
   }
 
   const columns = columnCount(table);
-  const paged = table === "user" || table === "jersey";
+  const pagedLists = {
+    user: users,
+    jersey: jerseys,
+    "auth-events": authEvents,
+    "auth-security": authSecurity,
+  };
+  const paged = table !== "vision-labels" && table !== "vision-improve";
   const recordCount = (() => {
     if (loading) {
       return "Loading…";
-    }
-    if (table === "auth-events") {
-      const total = authEvents?.events.length ?? 0;
-      return `${total} auth events`;
-    }
-    if (table === "auth-security") {
-      const total = authSecurity?.detections.length ?? 0;
-      return `${total} detections`;
     }
     if (table === "vision-improve") {
       if (!visionImprove) {
@@ -452,6 +478,7 @@ export function CollectorsPage() {
               aria-pressed={table === entityType}
               onClick={() => {
                 setTable(entityType);
+                setScopedPage({ scope: "", page: 0 });
                 setFocusedRowIndex(0);
                 navigate("/collectors");
               }}
@@ -532,6 +559,11 @@ export function CollectorsPage() {
       </div>
 
       {error ? <div className="banner-error">{error}</div> : null}
+      {refreshFailure ? (
+        <div className="banner-error">
+          {`Auth security could not be refreshed. ${refreshFailure} These are the detections stored earlier.`}
+        </div>
+      ) : null}
 
       <div className="data-table-wrap">
         <table className="data-table">
@@ -624,7 +656,7 @@ export function CollectorsPage() {
                   </div>
                 </td>
               </tr>
-            ) : table === "auth-events" && (!authEvents || authEvents.events.length === 0) ? (
+            ) : table === "auth-events" && (!authEvents || authEvents.rows.length === 0) ? (
               <tr>
                 <td colSpan={columns}>
                   <div className="empty-state data-table-empty">
@@ -633,8 +665,7 @@ export function CollectorsPage() {
                   </div>
                 </td>
               </tr>
-            ) : table === "auth-security" &&
-              (!authSecurity || authSecurity.detections.length === 0) ? (
+            ) : table === "auth-security" && (!authSecurity || authSecurity.rows.length === 0) ? (
               <tr>
                 <td colSpan={columns}>
                   <div className="empty-state data-table-empty">
@@ -699,7 +730,7 @@ export function CollectorsPage() {
                 </tr>
               ))
             ) : table === "auth-events" && authEvents ? (
-              authEvents.events.map((row, rowIndex) => (
+              authEvents.rows.map((row, rowIndex) => (
                 <tr
                   key={row.id}
                   tabIndex={rowIndex === focusedRowIndex ? 0 : -1}
@@ -712,7 +743,7 @@ export function CollectorsPage() {
                 </tr>
               ))
             ) : table === "auth-security" && authSecurity ? (
-              authSecurity.detections.map((row, rowIndex) => (
+              authSecurity.rows.map((row, rowIndex) => (
                 <tr
                   key={row.id}
                   tabIndex={rowIndex === focusedRowIndex ? 0 : -1}
@@ -820,9 +851,9 @@ export function CollectorsPage() {
 
       {paged ? (
         <TablePagination
-          label={tableLabel(table).toLowerCase()}
+          label={table === "auth-security" ? "detections" : tableLabel(table).toLowerCase()}
           page={page}
-          list={table === "user" ? users : jerseys}
+          list={pagedLists[table]}
           loading={loading}
           onPage={(next) => setScopedPage({ scope: pageScope, page: next })}
         />
