@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { View } from "react-native";
 import { resolveAvatarUrl } from "@/api/identity";
 import { useKitTheme } from "@/kit-theme";
@@ -12,13 +13,16 @@ export function ProfileIdentity({
   avatarUrl,
   accessToken,
   variant = "heading",
+  trailing,
 }: {
   handle: string;
   caption: string | null;
   avatarUrl: string | null;
   accessToken: string | null;
-  /** Se som andre prints the name larger. */
-  variant?: "heading" | "title";
+  /** Se som andre prints the name larger; the Profil front prints it as a label. */
+  variant?: "heading" | "title" | "label";
+  /** One quiet action beside the identity. */
+  trailing?: ReactNode;
 }) {
   const style = profileStyle(useKitTheme());
 
@@ -41,6 +45,7 @@ export function ProfileIdentity({
           </Text>
         ) : null}
       </View>
+      {trailing}
     </View>
   );
 }
