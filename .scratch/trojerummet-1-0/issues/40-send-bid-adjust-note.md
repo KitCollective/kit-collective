@@ -1,6 +1,6 @@
 # 40 · Send bid: adjust chips and a note with the bid
 
-Status: ready
+Status: landed on development
 Milestone: 4 · Søg, bud og indbakke
 Blocked by: 23, 25
 write-scope: apps/mobile/app/(tabs)/search/send-bid/**, apps/mobile/src/search/**, apps/mobile/src/inbox/**, apps/mobile/src/ui/**, apps/mobile/src/locales/**, apps/api/src/collection/**, packages/api-contract/src/collection/**

@@ -1,6 +1,6 @@
 # 15 · Add one jersey
 
-Status: ready
+Status: landed on development
 Milestone: 3 · Start og tilføj mange
 Blocked by: 13
 write-scope: apps/mobile/app/(capture)/**, apps/mobile/src/capture/**, apps/mobile/src/ui/**

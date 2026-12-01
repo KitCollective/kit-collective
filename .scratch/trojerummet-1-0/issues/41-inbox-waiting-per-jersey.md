@@ -1,6 +1,6 @@
 # 41 · Inbox: one waiting row per jersey
 
-Status: ready
+Status: in-progress
 Milestone: 4 · Søg, bud og indbakke
 Blocked by: 24, 25
 write-scope: apps/mobile/app/(tabs)/inbox/**, apps/mobile/src/inbox/**, apps/mobile/src/ui/**, apps/mobile/src/locales/**
