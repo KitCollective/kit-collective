@@ -27,6 +27,7 @@ import type { OutboundMail } from "../dist/notify/mailer.adapter.js";
 import { MAILER } from "../dist/notify/mailer.token.js";
 import { recordedMails, resetRecordedMails } from "../dist/notify/recording-mailer.adapter.js";
 import { clearAuthThrottleHits } from "./helpers/auth-throttle.js";
+import { trackMatching } from "./helpers/matching.js";
 
 const migrationsFolder = path.join(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -36,9 +37,8 @@ const migrationsFolder = path.join(
 const DATABASE_URL =
   process.env.API_TEST_DATABASE_URL ?? "postgresql://kit:kit@localhost:5432/kit_api_test";
 
-/** Matching runs after the request; this is long enough for a mail to have gone if one would. */
-const SETTLE_MS = 1_000;
-const settle = () => new Promise((resolve) => setTimeout(resolve, SETTLE_MS));
+/** Set once the app runs; see `trackMatching`. */
+let matchingDone: () => Promise<void>;
 
 const mailer = {
   async send(mail: OutboundMail) {
@@ -205,6 +205,7 @@ async function saveJersey(
   });
 
   expect(response.statusCode).toBe(201);
+  await matchingDone();
   return collectionSaveResponseSchema.parse(JSON.parse(response.body)).jersey;
 }
 
@@ -240,6 +241,7 @@ async function setBidding(
     payload: { biddingEnabled },
   });
   expect(response.statusCode).toBe(200);
+  await matchingDone();
 }
 
 describe("Wish match mail (09) /v1", () => {
@@ -266,6 +268,7 @@ describe("Wish match mail (09) /v1", () => {
     app.setGlobalPrefix("v1");
     await app.init();
     await app.getHttpAdapter().getInstance().ready();
+    matchingDone = trackMatching(app);
   });
 
   afterAll(async () => {
@@ -307,7 +310,6 @@ describe("Wish match mail (09) /v1", () => {
     const jersey = await saveJersey(app, owner.accessToken, fixture);
 
     await setBidding(app, owner.accessToken, jersey.id, true);
-    await settle();
 
     const [mail, ...rest] = wishMails(wanting.email);
     expect(rest).toHaveLength(0);
@@ -321,9 +323,7 @@ describe("Wish match mail (09) /v1", () => {
     expect(wishMails(owner.email)).toHaveLength(0);
 
     await setBidding(app, owner.accessToken, jersey.id, false);
-    await settle();
     await setBidding(app, owner.accessToken, jersey.id, true);
-    await settle();
     expect(wishMails(wanting.email)).toHaveLength(1);
   });
 
@@ -336,7 +336,6 @@ describe("Wish match mail (09) /v1", () => {
     const jersey = await saveJersey(app, owner.accessToken, fixture);
 
     await setBidding(app, owner.accessToken, jersey.id, true);
-    await settle();
 
     expect(wishMails(wanting.email)[0]?.text).toContain(`${owner.user.handle} · Aarhus`);
   });
@@ -360,7 +359,6 @@ describe("Wish match mail (09) /v1", () => {
     const jersey = await saveJersey(app, owner.accessToken, fixture);
 
     await setBidding(app, owner.accessToken, jersey.id, true);
-    await settle();
 
     expect(wishMails(off.email)).toHaveLength(0);
     expect(wishMails(others.email)).toHaveLength(1);

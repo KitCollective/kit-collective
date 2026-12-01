@@ -18,7 +18,7 @@ import {
 } from "@kit/db";
 import { FastifyAdapter, type NestFastifyApplication } from "@nestjs/platform-fastify";
 import { Test } from "@nestjs/testing";
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { AppModule } from "../dist/app.module.js";
 import { saveNotificationPrefs } from "../dist/notify/notification-prefs.js";
 import { PushGate } from "../dist/notify/push/push-gate.service.js";
@@ -26,6 +26,7 @@ import { PUSH_RULES } from "../dist/notify/push/push-rules.js";
 import { PUSH_SENDER } from "../dist/notify/push/push-sender.adapter.js";
 import { RecordingPushSender } from "../dist/notify/push/recording-push.adapter.js";
 import { clearAuthThrottleHits } from "./helpers/auth-throttle.js";
+import { trackMatching } from "./helpers/matching.js";
 
 const migrationsFolder = path.join(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -43,10 +44,9 @@ type Collector = { id: string; handle: string; token: string; device: string };
 describe("The push gate /v1", () => {
   let app: NestFastifyApplication;
   const sender = new RecordingPushSender();
-  // Only the wish case wishes for and saves the wished club. A wish is matched after the opening has
-  // answered, so a wish any other case's jersey met would push at a time no case controls.
-  const fixture = { clubId: "", wishedClubId: "", seasonId: "" };
+  const fixture = { clubId: "", seasonId: "" };
   let counter = 0;
+  let matchingDone: () => Promise<void>;
 
   beforeAll(async () => {
     process.env.DATABASE_URL = DATABASE_URL;
@@ -66,6 +66,7 @@ describe("The push gate /v1", () => {
     app.setGlobalPrefix("v1");
     await app.init();
     await app.getHttpAdapter().getInstance().ready();
+    matchingDone = trackMatching(app);
   }, 60_000);
 
   afterAll(async () => {
@@ -86,10 +87,6 @@ describe("The push gate /v1", () => {
       .insert(club)
       .values({ countryId, kind: "club" })
       .returning({ id: club.id });
-    const [bif] = await db
-      .insert(club)
-      .values({ countryId, kind: "club" })
-      .returning({ id: club.id });
     const [year] = await db
       .insert(season)
       .values({
@@ -101,20 +98,13 @@ describe("The push gate /v1", () => {
       })
       .returning({ id: season.id });
     fixture.clubId = fck?.id ?? "";
-    fixture.wishedClubId = bif?.id ?? "";
     fixture.seasonId = year?.id ?? "";
-    await db.insert(teamSeason).values(
-      [fixture.clubId, fixture.wishedClubId].map((clubId) => ({
-        clubId,
-        seasonId: fixture.seasonId,
-      })),
-    );
+    await db.insert(teamSeason).values({ clubId: fixture.clubId, seasonId: fixture.seasonId });
     const label = { locale: "da", kind: "label", source: "seed" } as const;
     await db.insert(catalogLabel).values([
       { ...label, entityType: "country", entityId: countryId, text: "Danmark" },
       { ...label, entityType: "league", entityId: top?.id ?? "", text: "Superligaen" },
       { ...label, entityType: "club", entityId: fixture.clubId, text: "F.C. København" },
-      { ...label, entityType: "club", entityId: fixture.wishedClubId, text: "Brøndby IF" },
     ]);
     await pool.end();
   }
@@ -152,21 +142,25 @@ describe("The push gate /v1", () => {
     return who;
   }
 
-  async function jersey(owner: Collector, clubId = fixture.clubId): Promise<string> {
+  async function jersey(owner: Collector): Promise<string> {
     const response = await call(owner, "POST", "/v1/collection/jerseys/save", {
-      clubId,
-      seasonId: fixture.seasonId,
+      ...fixture,
       type: "home",
       size: "m",
       condition: 7,
       photos: [{ role: "front", source: "gallery", contentBase64: JPEG_BASE64 }],
     });
     expect(response.statusCode).toBe(201);
+    await matchingDone();
     return collectionSaveResponseSchema.parse(response.json()).jersey.id;
   }
 
-  const openForBids = (owner: Collector, jerseyId: string, on = true) =>
-    call(owner, "PATCH", `/v1/collection/jerseys/${jerseyId}/bidding`, { biddingEnabled: on });
+  async function openForBids(owner: Collector, jerseyId: string, on = true) {
+    await call(owner, "PATCH", `/v1/collection/jerseys/${jerseyId}/bidding`, {
+      biddingEnabled: on,
+    });
+    await matchingDone();
+  }
 
   async function bid(bidder: Collector, jerseyId: string) {
     const response = await call(bidder, "POST", `/v1/collection/jerseys/${jerseyId}/bids`, {
@@ -299,19 +293,18 @@ describe("The push gate /v1", () => {
     const watcher = await collector();
     expect((await call(watcher, "POST", "/v1/billing/trial")).statusCode).toBeLessThan(300);
     const wish = await call(watcher, "POST", "/v1/wishlist/entries", {
-      clubId: fixture.wishedClubId,
+      clubId: fixture.clubId,
       seasonId: fixture.seasonId,
     });
     expect(wish.statusCode).toBe(201);
     const owner = await collector();
-    const jerseyId = await jersey(owner, fixture.wishedClubId);
+    const jerseyId = await jersey(owner);
     expect(pushesTo(watcher)).toEqual([]);
 
     await openForBids(owner, jerseyId);
-    await vi.waitFor(() => expect(pushesTo(watcher)).toHaveLength(1));
+    expect(pushesTo(watcher)).toHaveLength(1);
     await openForBids(owner, jerseyId, false);
     await openForBids(owner, jerseyId);
-    await new Promise((resolve) => setTimeout(resolve, 300));
 
     expect(pushesTo(watcher)).toEqual([
       {
@@ -338,10 +331,9 @@ describe("The push gate /v1", () => {
     await pool.end();
 
     await openForBids(owner, jerseyId);
-    await vi.waitFor(() => expect(pushesTo(fan)).toHaveLength(1));
+    expect(pushesTo(fan)).toHaveLength(1);
     await openForBids(owner, jerseyId, false);
     await openForBids(owner, jerseyId);
-    await new Promise((resolve) => setTimeout(resolve, 300));
 
     expect(pushesTo(fan).map((push) => push.title)).toEqual(["En favorit er åben for bud"]);
     expect(pushesTo(quiet)).toEqual([]);
@@ -350,6 +342,8 @@ describe("The push gate /v1", () => {
 
   it("keeps unapproved words away from a sender that reaches phones", async () => {
     const { owner, jerseyId } = await openJersey();
+    // Opening it may have told an earlier case's wisher, while the sender still only recorded.
+    sender.sent.length = 0;
     // Every kind's words are approved today, so the rule is shown on one marked as not yet.
     const bidRule = PUSH_RULES["bid-new"];
     bidRule.copyApproved = false;

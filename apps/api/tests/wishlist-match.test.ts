@@ -32,6 +32,7 @@ import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { AppModule } from "../dist/app.module.js";
 import { MatchService } from "../dist/match/match.service.js";
+import { trackMatching } from "./helpers/matching.js";
 
 const migrationsFolder = path.join(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -179,6 +180,9 @@ async function insertFixture(): Promise<Fixture> {
   };
 }
 
+/** Set once the app runs; see `trackMatching`. */
+let matchingDone: () => Promise<void>;
+
 async function saveJersey(
   app: NestFastifyApplication,
   accessToken: string,
@@ -204,6 +208,7 @@ async function saveJersey(
   });
 
   expect(response.statusCode).toBe(201);
+  await matchingDone();
   return collectionSaveResponseSchema.parse(JSON.parse(response.body)).jersey;
 }
 
@@ -274,6 +279,7 @@ async function setBidding(
     payload: { biddingEnabled },
   });
   expect(response.statusCode).toBe(200);
+  await matchingDone();
 }
 
 async function saveOpenJersey(
@@ -337,6 +343,7 @@ describe("Wishlist Match /v1", () => {
     app.setGlobalPrefix("v1");
     await app.init();
     await app.getHttpAdapter().getInstance().ready();
+    matchingDone = trackMatching(app);
   });
 
   beforeEach(async () => {
