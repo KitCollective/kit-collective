@@ -2,7 +2,7 @@ import type { CollectionJersey } from "@kit/api-contract";
 import { describe, expect, it } from "vitest";
 import { cityChoices } from "../src/profile/location-view-model";
 import { ownProfileView } from "../src/profile/own-view-model";
-import { editProfileRows, frontStrip } from "../src/profile/profile-view-model";
+import { editProfileRows } from "../src/profile/profile-view-model";
 
 function jersey(id: string, overrides: Partial<CollectionJersey> = {}): CollectionJersey {
   const fields: Partial<CollectionJersey> = {
@@ -45,13 +45,6 @@ describe("ownProfileView (Se som andre)", () => {
     const view = ownProfileView(jerseys, "open");
     expect(view.tabs.map((tab) => tab.label)).toEqual(["Alle 2", "Åbne for bud 1"]);
     expect(view.tiles.map((tile) => tile.id)).toEqual(["a"]);
-  });
-});
-
-describe("frontStrip", () => {
-  it("takes the first photo of up to three jerseys", () => {
-    const strip = frontStrip([jersey("a"), jersey("b"), jersey("c"), jersey("d")]);
-    expect(strip).toEqual(["/photos/a", "/photos/b", "/photos/c"]);
   });
 });
 

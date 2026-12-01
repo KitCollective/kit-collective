@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { ActivityIndicator, View } from "react-native";
 import { type HapticToken, useKitTheme } from "@/kit-theme";
-import { type ButtonVariant, buttonStyle } from "./button-style";
+import { type ButtonSize, type ButtonVariant, buttonStyle } from "./button-style";
 import { Pressable } from "./pressable";
 import { Text } from "./text";
 
@@ -9,6 +9,8 @@ export type ButtonProps = {
   label: string;
   onPress: () => void;
   variant?: ButtonVariant;
+  /** `compact` is always the secondary look. */
+  size?: ButtonSize;
   disabled?: boolean;
   loading?: boolean;
   haptic?: HapticToken;
@@ -21,6 +23,7 @@ export function Button({
   label,
   onPress,
   variant = "primary",
+  size = "default",
   disabled = false,
   loading = false,
   haptic,
@@ -29,7 +32,21 @@ export function Button({
 }: ButtonProps) {
   const theme = useKitTheme();
   const state = disabled ? "disabled" : loading ? "loading" : "rest";
-  const style = buttonStyle(theme, { variant, state });
+  const style = buttonStyle(theme, { variant, state, size });
+  const face = (
+    <View style={style.container}>
+      {loading ? (
+        <ActivityIndicator color={theme.color[style.labelColor]} />
+      ) : (
+        <>
+          {leading}
+          <Text variant="label" color={style.labelColor} align="center">
+            {label}
+          </Text>
+        </>
+      )}
+    </View>
+  );
 
   return (
     <Pressable
@@ -40,18 +57,7 @@ export function Button({
       accessibilityLabel={label}
       accessibilityState={{ disabled: disabled || loading, busy: loading }}
     >
-      <View style={style.container}>
-        {loading ? (
-          <ActivityIndicator color={theme.color[style.labelColor]} />
-        ) : (
-          <>
-            {leading}
-            <Text variant="label" color={style.labelColor} align="center">
-              {label}
-            </Text>
-          </>
-        )}
-      </View>
+      {style.target ? <View style={style.target}>{face}</View> : face}
     </Pressable>
   );
 }
