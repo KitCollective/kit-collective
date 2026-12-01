@@ -3,6 +3,7 @@
  * No React, no react-native.
  */
 
+import type { CollectionSendBidRequest } from "@kit/api-contract";
 import { copy } from "@/locales";
 
 /** A bid this Collector has waiting on the jersey. */
@@ -38,6 +39,27 @@ export function peerJerseyDockState(input: {
 /** Whole kroner only: digits, no decimals (a separator is dropped), no leading zero. */
 export function normalizeBidAmountInput(text: string): string {
   return text.replace(/\D/g, "").replace(/^0+/, "");
+}
+
+/** The three chips under the amount (docs/design-system.md → Changes 2026-12-01, second set). */
+export const BID_AMOUNT_STEPS = [-50, 50, 100] as const;
+
+/**
+ * The amount after a chip, or null when the chip is disabled. An empty amount counts as 0. A Bid
+ * is at least 1 kr, and there is no highest amount short of what can be counted exactly.
+ */
+export function adjustedBidAmount(amountText: string, step: number): string | null {
+  const next = (Number.parseInt(amountText, 10) || 0) + step;
+  return next >= 1 && Number.isSafeInteger(next) ? String(next) : null;
+}
+
+/**
+ * The send body. A blank note sends no `bidNote` key at all, so a bid without a note is the same
+ * request as before notes existed.
+ */
+export function sendBidRequest(amountText: string, note: string): CollectionSendBidRequest {
+  const bidNote = note.trim();
+  return { amountDkk: Number.parseInt(amountText, 10), ...(bidNote ? { bidNote } : {}) };
 }
 
 /** Button label: carries the whole-kroner amount, or plain "Send bud" without one. */

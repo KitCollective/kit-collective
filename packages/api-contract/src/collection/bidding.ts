@@ -277,9 +277,14 @@ export const collectionPeerJerseySchema = z
 
 export type CollectionPeerJersey = z.infer<typeof collectionPeerJerseySchema>;
 
+/** The longest Bid note, counted as the app's text field counts it (UTF-16 units). */
+export const MAX_BID_NOTE_LENGTH = 280;
+
 export const collectionSendBidRequestSchema = z
   .object({
     amountDkk: z.number().int().min(1),
+    /** Stored on the Bid itself; empty or only spaces is no note. */
+    bidNote: z.string().trim().max(MAX_BID_NOTE_LENGTH).optional(),
   })
   .strict();
 

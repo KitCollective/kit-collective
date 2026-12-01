@@ -822,7 +822,13 @@ export class CollectionService {
               await this.db
                 .select({ id: conversationMessage.id, body: conversationMessage.body })
                 .from(conversationMessage)
-                .where(inArray(conversationMessage.id, replyIds))
+                // A Bid note is not quoted apart from its Bid.
+                .where(
+                  and(
+                    inArray(conversationMessage.id, replyIds),
+                    ne(conversationMessage.kind, "bid"),
+                  ),
+                )
             )
               .filter((row) => Boolean(row.body))
               .map((row) => [row.id, row.body!] as const),
@@ -2651,7 +2657,11 @@ export class CollectionService {
     jerseyId: string,
     rawBody: unknown,
   ): Promise<CollectionSendBidResponse> {
-    const body = collectionSendBidRequestSchema.parse(rawBody);
+    const parsed = collectionSendBidRequestSchema.safeParse(rawBody);
+    if (!parsed.success) {
+      throw new BadRequestException("Invalid bid");
+    }
+    const body = parsed.data;
 
     const [jerseyRow] = await this.db
       .select({
@@ -2709,6 +2719,8 @@ export class CollectionService {
         conversationId,
         senderId: userId,
         kind: "bid",
+        // The Bid note is part of the Bid: one row, one write, no message of its own.
+        body: body.bidNote || null,
         bidAmountDkk: body.amountDkk,
         bidStatus: "pending",
         userJerseyId: jerseyRow.id,

@@ -136,6 +136,29 @@ describe("send bid screen chrome (KIT-270)", () => {
     expect(copy.search.bid.send).toBe("Send bud");
   });
 
+  it("sends the amount and the note together, and a failed send keeps both", () => {
+    const source = readScreen();
+
+    expect(source).toContain("sendBid(accessToken, jerseyId, sendBidRequest(amount, note))");
+    expect(source).not.toMatch(/setNote\(""\)/);
+  });
+
+  it("brings the number pad back after the note's sheet", () => {
+    const source = readScreen();
+
+    expect(source).toContain("amountInput.current?.focus()");
+    expect(source).toContain("onModalHide={showNumberPad}");
+  });
+
+  it("names the chips for a screen reader", () => {
+    expect([-50, 50, 100].map(copy.search.bid.chipName)).toEqual([
+      "Træk 50 kr fra",
+      "Læg 50 kr til",
+      "Læg 100 kr til",
+    ]);
+    expect([-50, 50, 100].map(copy.search.bid.chip)).toEqual(["− 50", "+ 50", "+ 100"]);
+  });
+
   it("keeps the documented test ids", () => {
     const source = readScreen();
 

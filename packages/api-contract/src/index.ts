@@ -257,6 +257,7 @@ export {
   collectionPrivatePatchSchema,
   collectionSendBidRequestSchema,
   collectionSendBidResponseSchema,
+  MAX_BID_NOTE_LENGTH,
 } from "./collection/bidding.js";
 export {
   type CollectionConversationDetail,
