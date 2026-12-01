@@ -214,6 +214,10 @@ Rules: no stat card, no chart and no number without its object (principle 3); th
 **Søg: Club page**
 1. Drill `ScreenHeader` (back), then `Crest` 52, the club in `title` and one `caption` line: "*n* trøjer åbne for bud" ("1 trøje åben for bud").
 2. `SeasonTabs` with a hairline under the row. **Alle** is chosen on entry. Choosing a season filters the grid in place; it does not open a new page.
+   - **A season label never breaks** (Nicklas, 2026-12-01; an early draft set "11/1" over "2" and "ALL" over "E"). Each label is one unbroken line at its full width: it does not wrap, does not break inside the label, does not shrink and is not truncated (in React Native: `numberOfLines` 1 and no flex shrink on the item).
+   - The row is one line and scrolls sideways when the seasons do not fit. The last label in view may be cut by the screen edge; that shows there is more.
+   - At the largest Dynamic Type size the row is still one line: it grows taller, it does not wrap to a second line.
+   - No such rule is written for `CrestFilterBar` or for the season on a `JerseyTile`. The tile's code already holds its season to one line, but that line may truncate, which a season label here may not. This rule covers `SeasonTabs` only.
 3. Grid, two columns: one `JerseyTile` `offer` per jersey, never one per photo.
 4. `WishTile` as the last cell: **Ønsk en trøje**, "Få besked, når den findes". It opens Nyt ønske with the club filled in; without Plus it opens the paywall first, as **Ønsk denne** does.
 
@@ -230,7 +234,8 @@ Rules: the wish tile never shows a named player or a real jersey photo; the draw
 - *The rail on Profil*: what a tap on a slice, and on the crest row, opens is not drawn.
 - *Avatar on Profil* is drawn at 56; the sizes are 32, 48 and 64. It stays 64 until a size is added.
 - *Club page grid*: the board counts and shows only jerseys open for bids. `CONTEXT.md` says a Search catalog drill lists every non-private jersey and warns against limiting Search to open-for-bids rows. One of the two has to change; until then the grid keeps listing every non-private jersey and only the count line and the muted seasons speak about open for bids.
-- *Muted seasons*: which seasons are in the row (those with a visible jersey, or every season of the club), and whether a muted one can be chosen. A season that can be chosen may not use `contentDisabled`; it then needs `contentSecondary` and a second signal.
+- *Muted seasons*: which seasons are in the row (those with a visible jersey, or every season of the club), and whether a muted one can be chosen.
+- *Muted season colour*: the board draws `#A9AAAE` on white, about 2.3:1. What this lock allows: `contentDisabled` (`#A9AAA6`, the nearest token) is "disabled only, never readable text"; the accessibility floor is WCAG AA for text and essential controls (4.5:1 for text this size, 3:1 at the least for large text); and colour is never the only signal. So the drawn colour is allowed only if a muted season is a disabled control that cannot be chosen. If it can be chosen, or has to be read, it needs `contentSecondary` (5.9:1) and a second signal. Not decided.
 - *Saira 700* is drawn for the seasons that are not chosen; the loaded weights are 800 and 600. They use 600.
 - *The neutral jersey* on the wish tile does not exist as an asset. It follows the bundled-example rule in Trøjerummet 2 (no real club) or is drawn; which one is not decided.
 - *Unanswered bids* when a jersey goes from Åben for bud to Synlig or Privat: `CONTEXT.md` does not say what happens to them.

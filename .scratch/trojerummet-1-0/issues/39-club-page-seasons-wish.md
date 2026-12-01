@@ -31,7 +31,7 @@ The photo count is the length of `photos`.
 
 ## Needs decision (Nicklas) before this starts
 1. **What the grid lists.** The board shows and counts only jerseys open for bids ("1 trøje åben for bud", one card). `CONTEXT.md` says a Search catalog drill lists every non-private jersey, and lists "limiting Search to open-for-bids rows only" under Avoid. Either the Club page lists only jerseys open for bids (then `CONTEXT.md` changes first), or it lists every non-private jersey and only the count and the muted seasons speak about open for bids (then the card needs a way to show which are open).
-2. **Muted seasons.** Which seasons are in the row: those with a visible jersey, or every season the club has in master data. And whether a muted season can be chosen. If it can, it may not use `contentDisabled` (2.3:1, "never readable text") and needs a second signal.
+2. **Muted seasons.** Which seasons are in the row: those with a visible jersey, or every season the club has in master data. And whether a muted season can be chosen. The board draws them `#A9AAAE` on white, about 2.3:1. The lock allows that colour (`contentDisabled`) for a disabled control only, never for text that is read; text must meet WCAG AA, and colour may not be the only signal. A muted season that can be chosen needs `contentSecondary` and a second signal.
 3. **National team page**: apply the same pattern now, or wait for a board.
 4. **The neutral jersey** on the wish tile: a drawn jersey, or a bundled AI-generated one with no real club (the rule for the welcome rail). The Henry 12 photo on the board is a stand-in and is not to be used.
 5. **A chosen season and the wish**: proposed that the wish starts with the club and the chosen season; with **Alle** only the club.
@@ -40,6 +40,10 @@ The photo count is the length of `photos`.
 - [ ] A jersey with several photos is one card, with "n fotos" on the photo; a jersey with one photo shows no count.
 - [ ] A card shows season and size, type and player, Handle and city; no crest or club line; no condition, no price.
 - [ ] The season row starts on **Alle**, newest season first; choosing a season filters the grid in place and the underline slides; the back button leaves the page, not the season.
+- [ ] A season label is one unbroken line that never shrinks: `numberOfLines` 1, no flex shrink on the item, no break inside the label ("11/12" never becomes "11/1" over "2", "ALLE" never "ALL" over "E"), and no truncation.
+- [ ] The row is one line and scrolls sideways when the seasons do not fit; the last label in view may be cut by the screen edge.
+- [ ] At the largest Dynamic Type size the row is still one line: it grows taller and does not wrap.
+- [ ] A test holds this for a club with many seasons at large text: the recipe for a season item is tested to give one line and no shrink, and a device flow opens a club with at least twelve seasons at the largest accessibility text size and screenshots the row (the flow runs only in CI; say so if it has not run).
 - [ ] A season with no jersey open for bids is muted, and a screen reader hears that nothing is open for bids there.
 - [ ] The header line counts the jerseys open for bids, singular and plural ("1 trøje åben for bud", "n trøjer åbne for bud").
 - [ ] The wish tile is the last cell. With Plus it opens Nyt ønske with the club filled in; without Plus it opens the paywall first.
