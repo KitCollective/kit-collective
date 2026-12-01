@@ -26,7 +26,11 @@ export function ScreenHeader({ title, count, accessibilityLabel, action }: Scree
         accessibilityLabel={accessibilityLabel}
         style={style.titleRow}
       >
-        <Text variant="screenTitle">{title}</Text>
+        <View style={style.titleText}>
+          <Text variant="screenTitle" numberOfLines={1} adjustsFontSizeToFit>
+            {title}
+          </Text>
+        </View>
         {count === undefined ? null : (
           <Text variant="seasonSm" color="contentSecondary">
             {count}
@@ -67,7 +71,7 @@ export function DrillHeader({
     <View testID={testID} style={style.drill}>
       <IconButton icon={backIcon} label={backLabel} onPress={onBack} testID={backTestID} />
       <View style={style.drillTitle}>
-        <Text variant="heading" accessibilityRole="header" numberOfLines={1}>
+        <Text variant="heading" accessibilityRole="header" numberOfLines={2}>
           {title}
         </Text>
       </View>
