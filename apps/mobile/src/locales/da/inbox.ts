@@ -90,6 +90,7 @@ export const inbox = {
     youBid: "Du bød",
     bidsOnYours: (handle: string) => `${handle} byder på din trøje`,
     youBidTo: (who: string, handle: string) => `${who} til ${handle}`,
+    noteName: (note: string) => `Note: ${note}`,
     acceptName: (handle: string, jersey: string | null, amount: string, status: string) =>
       `Accepter bud fra ${handle}${onJersey(jersey)}, ${amount}, ${status}`,
     declineName: (handle: string, jersey: string | null, amount: string, status: string) =>

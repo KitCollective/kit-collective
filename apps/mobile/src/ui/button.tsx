@@ -7,6 +7,8 @@ import { Text } from "./text";
 
 export type ButtonProps = {
   label: string;
+  /** What a screen reader says when the label alone does not say it, e.g. "+ 50". */
+  spokenName?: string;
   onPress: () => void;
   variant?: ButtonVariant;
   /** `compact` is always the secondary look. */
@@ -21,6 +23,7 @@ export type ButtonProps = {
 
 export function Button({
   label,
+  spokenName,
   onPress,
   variant = "primary",
   size = "default",
@@ -54,7 +57,7 @@ export function Button({
       haptic={haptic}
       onPress={onPress}
       disabled={disabled || loading}
-      accessibilityLabel={label}
+      accessibilityLabel={spokenName ?? label}
       accessibilityState={{ disabled: disabled || loading, busy: loading }}
     >
       {style.target ? <View style={style.target}>{face}</View> : face}

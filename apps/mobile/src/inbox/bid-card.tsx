@@ -125,6 +125,11 @@ export function BidCard({
           </View>
           <Text variant="numberXl">{copy.inbox.amount(card.amount)}</Text>
         </View>
+        {card.bidNote ? (
+          <Text testID={`bid-card-note-${messageId}`} variant="body">
+            {card.bidNote}
+          </Text>
+        ) : null}
         {card.status ? (
           <Appear active={justAnswered}>
             <View testID={`bid-card-status-${card.status.kind}`} style={style.statusRow}>
