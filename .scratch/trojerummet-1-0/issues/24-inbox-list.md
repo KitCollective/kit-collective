@@ -6,7 +6,7 @@ Blocked by: 06
 write-scope: apps/mobile/app/(tabs)/inbox/index.tsx, apps/mobile/src/inbox/**, apps/mobile/src/ui/**
 
 ## Boards (Paper page 20)
-- 09 Indbakke
+- 09 Indbakke (renamed "Forældet · 09 Indbakke" on 2026-12-01; ticket 41 builds its replacement)
 - Indbakke · Liste · Tom
 - Indbakke · Liste · Indlæser
 
