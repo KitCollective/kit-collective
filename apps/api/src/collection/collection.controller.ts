@@ -374,6 +374,18 @@ export class CollectionController {
     return reply.status(204).send();
   }
 
+  @Post("collection/jerseys/delete-batch")
+  @HttpCode(204)
+  @UseGuards(JwtAuthGuard)
+  async deleteOwnJerseys(
+    @CurrentUser() user: JwtPayload,
+    @Body() body: unknown,
+    @Res() reply: FastifyReply,
+  ) {
+    await this.collectionService.deleteOwnJerseys(user.sub, body);
+    return reply.status(204).send();
+  }
+
   @Post("collection/jerseys/:jerseyId/bids")
   @HttpCode(201)
   @UseGuards(JwtAuthGuard)

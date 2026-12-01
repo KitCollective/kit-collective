@@ -31,6 +31,7 @@ import {
   collectionConversationDetailSchema,
   collectionConversationPeerSchema,
   collectionConversationsSchema,
+  collectionDeleteBatchSchema,
   collectionDiscoverCatalogDrillSchema,
   collectionDiscoverHomeSchema,
   collectionDiscoverJerseysSchema,
@@ -1658,6 +1659,26 @@ export class CollectionService {
 
     // The jersey is gone, so the mail reads its facts from the row read above and shows no photo.
     await this.mailBidders(declined, userId, jerseyRow, "jersey-deleted");
+  }
+
+  /**
+   * Undo of a whole saved batch. Each jersey is removed completely before the next, the same
+   * way as a single delete, so a failure leaves no jersey half gone and a retry finishes.
+   */
+  async deleteOwnJerseys(userId: string, rawBody: unknown): Promise<void> {
+    const parsed = collectionDeleteBatchSchema.safeParse(rawBody);
+    if (!parsed.success) {
+      throw new BadRequestException(parsed.error.flatten());
+    }
+
+    const owned = await this.db
+      .select({ id: userJersey.id })
+      .from(userJersey)
+      .where(and(eq(userJersey.userId, userId), inArray(userJersey.id, parsed.data.jerseyIds)));
+
+    for (const { id } of owned) {
+      await this.deleteOwnJersey(userId, id);
+    }
   }
 
   private async loadOwnJerseyOrThrow(userId: string, jerseyId: string): Promise<CollectionJersey> {
