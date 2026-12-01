@@ -27,7 +27,7 @@ export function ProfileIdentity({
   const style = profileStyle(useKitTheme());
 
   return (
-    <View style={style.identity}>
+    <View style={[style.identity, trailing ? style.identityWraps : null]}>
       <Avatar
         name={handle}
         label={copy.profile.avatar}
@@ -35,7 +35,7 @@ export function ProfileIdentity({
         headers={accessToken ? { Authorization: `Bearer ${accessToken}` } : undefined}
         size="lg"
       />
-      <View style={style.identityText}>
+      <View style={[style.identityText, trailing ? style.identityTextBesideAction : null]}>
         <Text variant={variant} accessibilityRole="header">
           {handle}
         </Text>

@@ -11,6 +11,9 @@ export function profileStyle(theme: Theme) {
       paddingHorizontal: theme.space.lg,
     },
     identityText: { flex: 1, gap: theme.space.xxs },
+    /** With an action beside it: the action moves under when large text leaves no room. */
+    identityWraps: { flexWrap: "wrap" as const },
+    identityTextBesideAction: { flexGrow: 1, flexBasis: theme.space.xxxl * 3 },
     /** The count under the rail, with Se som andre trailing. It wraps with large text. */
     railCount: {
       flexDirection: "row" as const,
