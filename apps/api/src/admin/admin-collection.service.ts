@@ -6,6 +6,7 @@ import {
   type AdminCollectorPhotoVariantQuery,
   type AdminCollectorQuery,
   type AdminCollectorUser,
+  type AdminPageQuery,
   type AdminRoleUpdateRequest,
   adminCollectorJerseyDrillSchema,
   adminCollectorJerseyIndexSchema,
@@ -27,23 +28,17 @@ import {
   userJersey,
   userJerseyPhoto,
 } from "@kit/db";
-import { KIT_TYPE_LABELS_DA, photoObjectKeysForDeletion } from "@kit/domain";
-import {
-  HttpException,
-  HttpStatus,
-  Inject,
-  Injectable,
-  InternalServerErrorException,
-  NotFoundException,
-} from "@nestjs/common";
+import { KIT_TYPE_LABELS_DA } from "@kit/domain";
+import { HttpException, HttpStatus, Inject, Injectable, NotFoundException } from "@nestjs/common";
 import { and, asc, count, desc, eq, exists, ilike, inArray, or } from "drizzle-orm";
 import { BillingService } from "../billing/billing.service.js";
-import { OBJECT_STORE } from "../collection/collection.service.js";
+import { CollectionService, OBJECT_STORE } from "../collection/collection.service.js";
 import type { ObjectStoreAdapter } from "../collection/object-store.js";
 import { resolveStoredPhotoBytes } from "../collection/photo-variant-resolve.js";
-import { deleteUserJerseyRows } from "../collection/user-jersey-delete.js";
+import { deleteUserJersey } from "../collection/user-jersey-delete.js";
 import { DB } from "../db/db.module.js";
 import { NotifyService } from "../notify/notify.service.js";
+import { containsPattern } from "./like-pattern.js";
 
 function pickAdminLabel(
   rows: Array<{ locale: string | null; kind: string | null; label: string | null }>,
@@ -84,12 +79,15 @@ export class AdminCollectionService {
     @Inject(DB) private readonly db: Db,
     @Inject(OBJECT_STORE) private readonly objectStore: ObjectStoreAdapter,
     private readonly billingService: BillingService,
+    private readonly collectionService: CollectionService,
     private readonly notifyService: NotifyService,
   ) {}
 
   async listCollectors(query: AdminCollectorQuery): Promise<AdminCollectorList> {
-    const searchPattern = query.q ? `%${query.q}%` : null;
+    const searchPattern = query.q ? containsPattern(query.q) : null;
+    const where = searchPattern ? ilike(user.email, searchPattern) : undefined;
 
+    const [counted] = await this.db.select({ total: count() }).from(user).where(where);
     const userRows = await this.db
       .select({
         id: user.id,
@@ -98,8 +96,10 @@ export class AdminCollectionService {
         createdAt: user.createdAt,
       })
       .from(user)
-      .where(searchPattern ? ilike(user.email, searchPattern) : undefined)
-      .orderBy(desc(user.createdAt));
+      .where(where)
+      .orderBy(desc(user.createdAt), desc(user.id))
+      .limit(query.limit)
+      .offset(query.offset);
 
     const jerseyCountRows =
       userRows.length === 0
@@ -123,7 +123,7 @@ export class AdminCollectionService {
     );
 
     return adminCollectorListSchema.parse({
-      total: userRows.length,
+      total: counted?.total ?? 0,
       rows: userRows.map((row) => ({
         id: row.id,
         email: row.email,
@@ -174,9 +174,16 @@ export class AdminCollectionService {
     return this.billingService.grantComp(userId, body);
   }
 
-  async listCollectorJerseys(userId: string): Promise<AdminCollectorJerseyList> {
+  async listCollectorJerseys(
+    userId: string,
+    page: AdminPageQuery,
+  ): Promise<AdminCollectorJerseyList> {
     await this.assertUserExists(userId);
 
+    const [counted] = await this.db
+      .select({ total: count() })
+      .from(userJersey)
+      .where(eq(userJersey.userId, userId));
     const rows = await this.db
       .select({
         id: userJersey.id,
@@ -188,11 +195,9 @@ export class AdminCollectionService {
       .from(userJersey)
       .innerJoin(season, eq(userJersey.seasonId, season.id))
       .where(eq(userJersey.userId, userId))
-      .orderBy(desc(userJersey.createdAt));
-
-    if (rows.length === 0) {
-      return adminCollectorJerseyListSchema.parse({ total: 0, rows: [] });
-    }
+      .orderBy(desc(userJersey.createdAt), desc(userJersey.id))
+      .limit(page.limit)
+      .offset(page.offset);
 
     const sideLabels = await this.resolveJerseySideLabels(rows);
     const photoPaths = await this.firstPhotoPathByJersey(
@@ -200,26 +205,56 @@ export class AdminCollectionService {
     );
 
     return adminCollectorJerseyListSchema.parse({
-      total: rows.length,
-      rows: rows.map((row) => {
-        const clubLabel = sideLabels.get(row.id);
-        if (!clubLabel) {
-          throw new NotFoundException(`Club label missing for jersey ${row.id}`);
-        }
-        return {
-          id: row.id,
-          clubLabel,
-          seasonLabel: row.seasonLabel,
-          type: row.type,
-          photoPath: photoPaths.get(row.id),
-        };
-      }),
+      total: counted?.total ?? 0,
+      rows: rows.map((row) => ({
+        id: row.id,
+        clubLabel: sideLabels.get(row.id) ?? "",
+        seasonLabel: row.seasonLabel,
+        type: row.type,
+        photoPath: photoPaths.get(row.id),
+      })),
     });
   }
 
   async listAllJerseys(query: AdminCollectorQuery): Promise<AdminCollectorJerseyIndex> {
-    const searchPattern = query.q ? `%${query.q}%` : null;
+    const searchPattern = query.q ? containsPattern(query.q) : null;
+    const where = searchPattern
+      ? or(
+          ilike(user.email, searchPattern),
+          ilike(season.label, searchPattern),
+          exists(
+            this.db
+              .select({ id: catalogLabel.id })
+              .from(catalogLabel)
+              .where(
+                and(
+                  eq(catalogLabel.entityType, "club"),
+                  eq(catalogLabel.entityId, userJersey.clubId),
+                  ilike(catalogLabel.text, searchPattern),
+                ),
+              ),
+          ),
+          exists(
+            this.db
+              .select({ id: catalogLabel.id })
+              .from(catalogLabel)
+              .where(
+                and(
+                  eq(catalogLabel.entityType, "national_team"),
+                  eq(catalogLabel.entityId, userJersey.nationalTeamId),
+                  ilike(catalogLabel.text, searchPattern),
+                ),
+              ),
+          ),
+        )
+      : undefined;
 
+    const [counted] = await this.db
+      .select({ total: count() })
+      .from(userJersey)
+      .innerJoin(user, eq(userJersey.userId, user.id))
+      .innerJoin(season, eq(userJersey.seasonId, season.id))
+      .where(where);
     const rows = await this.db
       .select({
         id: userJersey.id,
@@ -233,43 +268,10 @@ export class AdminCollectionService {
       .from(userJersey)
       .innerJoin(user, eq(userJersey.userId, user.id))
       .innerJoin(season, eq(userJersey.seasonId, season.id))
-      .where(
-        searchPattern
-          ? or(
-              ilike(user.email, searchPattern),
-              ilike(season.label, searchPattern),
-              exists(
-                this.db
-                  .select({ id: catalogLabel.id })
-                  .from(catalogLabel)
-                  .where(
-                    and(
-                      eq(catalogLabel.entityType, "club"),
-                      eq(catalogLabel.entityId, userJersey.clubId),
-                      ilike(catalogLabel.text, searchPattern),
-                    ),
-                  ),
-              ),
-              exists(
-                this.db
-                  .select({ id: catalogLabel.id })
-                  .from(catalogLabel)
-                  .where(
-                    and(
-                      eq(catalogLabel.entityType, "national_team"),
-                      eq(catalogLabel.entityId, userJersey.nationalTeamId),
-                      ilike(catalogLabel.text, searchPattern),
-                    ),
-                  ),
-              ),
-            )
-          : undefined,
-      )
-      .orderBy(desc(userJersey.createdAt));
-
-    if (rows.length === 0) {
-      return adminCollectorJerseyIndexSchema.parse({ total: 0, rows: [] });
-    }
+      .where(where)
+      .orderBy(desc(userJersey.createdAt), desc(userJersey.id))
+      .limit(query.limit)
+      .offset(query.offset);
 
     const sideLabels = await this.resolveJerseySideLabels(rows);
     const photoPaths = await this.firstPhotoPathByJersey(
@@ -277,22 +279,16 @@ export class AdminCollectionService {
     );
 
     return adminCollectorJerseyIndexSchema.parse({
-      total: rows.length,
-      rows: rows.map((row) => {
-        const clubLabel = sideLabels.get(row.id);
-        if (!clubLabel) {
-          throw new NotFoundException(`Club label missing for jersey ${row.id}`);
-        }
-        return {
-          id: row.id,
-          userId: row.userId,
-          userEmail: row.userEmail,
-          clubLabel,
-          seasonLabel: row.seasonLabel,
-          type: row.type,
-          photoPath: photoPaths.get(row.id),
-        };
-      }),
+      total: counted?.total ?? 0,
+      rows: rows.map((row) => ({
+        id: row.id,
+        userId: row.userId,
+        userEmail: row.userEmail,
+        clubLabel: sideLabels.get(row.id) ?? "",
+        seasonLabel: row.seasonLabel,
+        type: row.type,
+        photoPath: photoPaths.get(row.id),
+      })),
     });
   }
 
@@ -317,10 +313,6 @@ export class AdminCollectionService {
     }
 
     const sideLabels = await this.resolveJerseySideLabels([row]);
-    const clubLabel = sideLabels.get(row.id);
-    if (!clubLabel) {
-      throw new NotFoundException(`Club label missing for jersey ${row.id}`);
-    }
 
     const photoRows = await this.db
       .select({
@@ -333,7 +325,7 @@ export class AdminCollectionService {
 
     return adminCollectorJerseyDrillSchema.parse({
       id: row.id,
-      clubLabel,
+      clubLabel: sideLabels.get(row.id) ?? "",
       seasonLabel: row.seasonLabel,
       type: row.type,
       size: row.size,
@@ -389,6 +381,7 @@ export class AdminCollectionService {
         id: userJersey.id,
         clubId: userJersey.clubId,
         nationalTeamId: userJersey.nationalTeamId,
+        seasonId: userJersey.seasonId,
         seasonLabel: season.label,
         type: userJersey.type,
         ownerEmail: user.email,
@@ -406,53 +399,9 @@ export class AdminCollectionService {
     // Read before the delete: the mail names a jersey that is gone by the time it is sent.
     const clubLabel = (await this.resolveJerseySideLabels([jerseyRow])).get(jerseyRow.id);
 
-    const photoRows = await this.db
-      .select({
-        id: userJerseyPhoto.id,
-        objectKey: userJerseyPhoto.objectKey,
-      })
-      .from(userJerseyPhoto)
-      .where(eq(userJerseyPhoto.userJerseyId, jerseyId));
-
-    const photoBytes = new Map<string, Uint8Array>();
-    const keysToDelete = new Set<string>();
-    for (const photo of photoRows) {
-      if (!photo.objectKey.startsWith(`user/${userId}/${jerseyId}/`)) {
-        throw new InternalServerErrorException("Invalid photo object key");
-      }
-      for (const key of photoObjectKeysForDeletion(photo.objectKey)) {
-        keysToDelete.add(key);
-      }
-    }
-
-    for (const key of keysToDelete) {
-      const bytes = await this.objectStore.getObject(key);
-      if (bytes) {
-        photoBytes.set(key, bytes);
-      }
-    }
-
-    const deletedKeys: string[] = [];
-    try {
-      for (const key of keysToDelete) {
-        if (!(await this.objectStore.objectExists(key))) {
-          continue;
-        }
-        await this.objectStore.deleteObject(key);
-        deletedKeys.push(key);
-      }
-    } catch {
-      for (const key of deletedKeys) {
-        const bytes = photoBytes.get(key);
-        if (bytes) {
-          await this.objectStore.putObject(key, bytes);
-        }
-      }
-      throw new InternalServerErrorException("Failed to delete photo bytes");
-    }
-
-    await this.db.transaction(async (tx) => {
-      await deleteUserJerseyRows(tx, { userJerseyId: jerseyId, userId });
+    const declined = await deleteUserJersey(this.db, this.objectStore, {
+      userJerseyId: jerseyId,
+      userId,
     });
 
     if (clubLabel) {
@@ -466,6 +415,7 @@ export class AdminCollectionService {
         },
       });
     }
+    await this.collectionService.tellBiddersJerseyDeleted(declined, userId, jerseyRow);
   }
 
   async updateUserRole(
@@ -473,42 +423,41 @@ export class AdminCollectionService {
     targetUserId: string,
     body: AdminRoleUpdateRequest,
   ): Promise<AdminCollectorUser> {
-    const [target] = await this.db
-      .select({
-        id: user.id,
-        email: user.email,
-        role: user.role,
-        createdAt: user.createdAt,
-      })
-      .from(user)
-      .where(eq(user.id, targetUserId))
-      .limit(1);
+    const updated = await this.db.transaction(async (tx) => {
+      // Locking every Staff row makes role changes wait for each other, so two demotes cannot
+      // both count the other as remaining.
+      const admins = await tx
+        .select({ id: user.id })
+        .from(user)
+        .where(eq(user.role, "admin"))
+        .orderBy(asc(user.id))
+        .for("update");
 
-    if (!target) {
-      throw new NotFoundException("User not found");
-    }
-
-    if (target.id === actorUserId && body.role === "user" && target.role === "admin") {
-      throwRoleGuardError("SELF_DEMOTE", "You cannot demote your own Staff access.");
-    }
-
-    if (target.role === "admin" && body.role === "user") {
-      const adminCount = await this.countAdmins();
-      if (adminCount <= 1) {
-        throwRoleGuardError("LAST_ADMIN_DEMOTE", "At least one Staff access account must remain.");
+      const targetIsAdmin = admins.some((admin) => admin.id === targetUserId);
+      if (body.role === "user" && targetIsAdmin) {
+        if (targetUserId === actorUserId) {
+          throwRoleGuardError("SELF_DEMOTE", "You cannot demote your own Staff access.");
+        }
+        if (admins.length <= 1) {
+          throwRoleGuardError(
+            "LAST_ADMIN_DEMOTE",
+            "At least one Staff access account must remain.",
+          );
+        }
       }
-    }
 
-    const [updated] = await this.db
-      .update(user)
-      .set({ role: body.role })
-      .where(eq(user.id, targetUserId))
-      .returning({
-        id: user.id,
-        email: user.email,
-        role: user.role,
-        createdAt: user.createdAt,
-      });
+      const [row] = await tx
+        .update(user)
+        .set({ role: body.role })
+        .where(eq(user.id, targetUserId))
+        .returning({
+          id: user.id,
+          email: user.email,
+          role: user.role,
+          createdAt: user.createdAt,
+        });
+      return row;
+    });
 
     if (!updated) {
       throw new NotFoundException("User not found");

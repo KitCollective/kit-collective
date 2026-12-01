@@ -57,31 +57,6 @@ function websiteHref(url: string): string | undefined {
   return undefined;
 }
 
-function adminRequestMessage(error: unknown, fallback: string): string {
-  if (!(error instanceof Error) || error.message.length === 0) {
-    return fallback;
-  }
-  try {
-    const body: unknown = JSON.parse(error.message);
-    if (!body || typeof body !== "object" || !("message" in body)) {
-      return error.message;
-    }
-    const message = body.message;
-    if (typeof message === "string" && message.length > 0) {
-      return message;
-    }
-    if (Array.isArray(message)) {
-      const first = message.find((entry) => typeof entry === "string");
-      if (typeof first === "string") {
-        return first;
-      }
-    }
-  } catch {
-    return error.message;
-  }
-  return error.message;
-}
-
 function ClubTableSkeleton({ tab }: { tab: ClubTab }) {
   const rows = [0, 1, 2, 3, 4, 5, 6, 7];
   if (tab === "players") {
@@ -228,7 +203,7 @@ export function ClubDrillPage() {
           return;
         }
         setSeasonDrill(null);
-        setError(adminRequestMessage(fetchError, "Failed to load season"));
+        setError(fetchError instanceof Error ? fetchError.message : "Failed to load season");
       })
       .finally(() => {
         if (!cancelled) {
@@ -298,7 +273,7 @@ export function ClubDrillPage() {
       setNotice(`Fetched ${parsed.kitsUpserted} kits (${parsed.photosWritten} photos).`);
     } catch (fetchError) {
       setNotice(null);
-      setError(adminRequestMessage(fetchError, "Failed to fetch kits"));
+      setError(fetchError instanceof Error ? fetchError.message : "Failed to fetch kits");
     } finally {
       setFetchingKits(false);
     }

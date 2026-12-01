@@ -5,7 +5,8 @@ describe("authSecurityDetectionsSchema", () => {
   it("accepts Auth security detections for Auth ops", () => {
     expect(
       authSecurityDetectionsSchema.parse({
-        detections: [
+        total: 1,
+        rows: [
           {
             id: "550e8400-e29b-41d4-a716-446655440010",
             kind: "credential_stuffing",
@@ -16,7 +17,8 @@ describe("authSecurityDetectionsSchema", () => {
         ],
       }),
     ).toEqual({
-      detections: [
+      total: 1,
+      rows: [
         {
           id: "550e8400-e29b-41d4-a716-446655440010",
           kind: "credential_stuffing",

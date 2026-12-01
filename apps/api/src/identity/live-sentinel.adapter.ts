@@ -1,4 +1,13 @@
-import type { SentinelAdapter, SentinelDetection } from "./sentinel.adapter.js";
+import { authSecurityDetectionSchema } from "@kit/api-contract";
+import {
+  type SentinelAdapter,
+  type SentinelDetection,
+  SentinelUnavailableError,
+} from "./sentinel.adapter.js";
+
+const SENTINEL_TIMEOUT_MS = 10_000;
+
+const userIdSchema = authSecurityDetectionSchema.shape.userId;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
@@ -23,7 +32,7 @@ function parseDetection(value: unknown): SentinelDetection | null {
   if (Number.isNaN(detectedAt.getTime())) {
     return null;
   }
-  const userId = readString(value.userId);
+  const userId = userIdSchema.safeParse(value.userId).data ?? null;
   return {
     sentinelId,
     kind,
@@ -33,39 +42,44 @@ function parseDetection(value: unknown): SentinelDetection | null {
   };
 }
 
-/**
- * Pulls Sentinel detections when `BETTER_AUTH_API_KEY` is set.
- * Missing key or a failed fetch returns an empty list — Auth ops still renders.
- */
+async function fetchDetections(url: string, apiKey: string): Promise<unknown> {
+  try {
+    const response = await fetch(url, {
+      headers: { authorization: `Bearer ${apiKey}` },
+      signal: AbortSignal.timeout(SENTINEL_TIMEOUT_MS),
+    });
+    if (!response.ok) {
+      throw new SentinelUnavailableError(`Sentinel answered ${response.status}.`);
+    }
+    const body: unknown = await response.json();
+    return body;
+  } catch (error) {
+    if (error instanceof SentinelUnavailableError) {
+      throw error;
+    }
+    throw new SentinelUnavailableError("Sentinel could not be read.", { cause: error });
+  }
+}
+
+/** Pulls Sentinel detections. Needs `BETTER_AUTH_API_KEY`. */
 export class LiveSentinelAdapter implements SentinelAdapter {
   async listDetections(): Promise<SentinelDetection[]> {
     const apiKey = process.env.BETTER_AUTH_API_KEY?.trim();
     if (!apiKey) {
-      return [];
+      throw new SentinelUnavailableError("Sentinel is not connected.");
     }
 
     const origin = (
       process.env.BETTER_AUTH_SENTINEL_URL?.trim() || "https://api.better-auth.com"
     ).replace(/\/$/, "");
 
-    try {
-      const response = await fetch(`${origin}/sentinel/detections`, {
-        headers: { authorization: `Bearer ${apiKey}` },
-      });
-      if (!response.ok) {
-        return [];
-      }
-      const body: unknown = await response.json();
-      const rows = Array.isArray(body)
-        ? body
-        : isRecord(body) && Array.isArray(body.detections)
-          ? body.detections
-          : [];
-      return rows
-        .map((row) => parseDetection(row))
-        .filter((row): row is SentinelDetection => row !== null);
-    } catch {
-      return [];
+    const body = await fetchDetections(`${origin}/sentinel/detections`, apiKey);
+    const rows = Array.isArray(body) ? body : isRecord(body) ? body.detections : null;
+    if (!Array.isArray(rows)) {
+      throw new SentinelUnavailableError("Sentinel answered without detections.");
     }
+    return rows
+      .map((row) => parseDetection(row))
+      .filter((row): row is SentinelDetection => row !== null);
   }
 }

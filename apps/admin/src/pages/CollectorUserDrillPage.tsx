@@ -16,6 +16,13 @@ import { AuthenticatedImage } from "../components/AuthenticatedImage.js";
 import { BackLink } from "../components/BackLink.js";
 import { ConfirmSheet } from "../components/ConfirmSheet.js";
 import { GrantCompSheet } from "../components/GrantCompSheet.js";
+import {
+  PAGE_SIZE,
+  pageInScope,
+  pageParams,
+  type ScopedPage,
+  TablePagination,
+} from "../components/TablePagination.js";
 import { formatAuthDateTime, formatAuthEventKind } from "./auth-event-labels.js";
 
 function formatEntitlementSource(source: Entitlement["source"]): string {
@@ -33,38 +40,19 @@ function formatEntitlementExpires(expires: Entitlement["expires"]): string {
   });
 }
 
-function defaultGrantCompExpiresLocal(): string {
-  const date = new Date();
-  date.setMonth(date.getMonth() + 1);
+function toLocalDatetime(date: Date): string {
   const pad = (value: number) => String(value).padStart(2, "0");
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
-function localDatetimeToIso(value: string): string {
-  return new Date(value).toISOString();
+function defaultGrantCompExpiresLocal(): string {
+  const date = new Date();
+  date.setMonth(date.getMonth() + 1);
+  return toLocalDatetime(date);
 }
 
-function parseRoleUpdateError(message: string): string {
-  try {
-    const parsed: unknown = JSON.parse(message);
-    if (typeof parsed !== "object" || parsed === null) {
-      return message;
-    }
-    if ("message" in parsed && typeof parsed.message === "string") {
-      return parsed.message;
-    }
-    if (
-      "code" in parsed &&
-      typeof parsed.code === "string" &&
-      "message" in parsed &&
-      typeof parsed.message === "string"
-    ) {
-      return parsed.message;
-    }
-  } catch {
-    return message;
-  }
-  return message;
+function localDatetimeToIso(value: string): string {
+  return new Date(value).toISOString();
 }
 
 export function CollectorUserDrillPage() {
@@ -73,6 +61,9 @@ export function CollectorUserDrillPage() {
   const navigate = useNavigate();
   const [collector, setCollector] = useState<AdminCollectorUser | null>(null);
   const [jerseys, setJerseys] = useState<AdminCollectorJerseyList | null>(null);
+  const [jerseysLoading, setJerseysLoading] = useState(true);
+  const [jerseysError, setJerseysError] = useState<string | null>(null);
+  const [scopedPage, setScopedPage] = useState<ScopedPage>({ scope: "", page: 0 });
   const [authEvents, setAuthEvents] = useState<AuthEvents | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [roleError, setRoleError] = useState<string | null>(null);
@@ -93,22 +84,58 @@ export function CollectorUserDrillPage() {
     }
     Promise.all([
       apiFetch<AdminCollectorUser>(`/admin/collectors/${userId}`, { token }),
-      apiFetch<AdminCollectorJerseyList>(`/admin/collectors/${userId}/jerseys`, { token }),
       apiFetch<AuthEvents>(`/admin/collectors/${userId}/auth-events`, { token }),
     ])
-      .then(([userBody, jerseyBody, eventsBody]) => {
+      .then(([userBody, eventsBody]) => {
         setCollector(adminCollectorUserSchema.parse(userBody));
-        setJerseys(adminCollectorJerseyListSchema.parse(jerseyBody));
         setAuthEvents(authEventsSchema.parse(eventsBody));
         setError(null);
       })
       .catch((fetchError) => {
         setCollector(null);
-        setJerseys(null);
         setAuthEvents(null);
         setError(fetchError instanceof Error ? fetchError.message : "Failed to load collector");
       });
   }, [token, userId]);
+
+  const pageScope = userId ?? "";
+  const page = pageInScope(scopedPage, pageScope);
+
+  useEffect(() => {
+    if (!token || !userId) {
+      return;
+    }
+    let cancelled = false;
+    setJerseysLoading(true);
+    apiFetch<AdminCollectorJerseyList>(`/admin/collectors/${userId}/jerseys?${pageParams(page)}`, {
+      token,
+    })
+      .then((body) => {
+        if (cancelled) {
+          return;
+        }
+        setJerseys(adminCollectorJerseyListSchema.parse(body));
+        setFocusedRowIndex(0);
+        setJerseysError(null);
+      })
+      .catch((fetchError) => {
+        if (cancelled) {
+          return;
+        }
+        setJerseys(null);
+        setJerseysError(
+          fetchError instanceof Error ? fetchError.message : "Failed to load jerseys",
+        );
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setJerseysLoading(false);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [token, userId, page]);
 
   const isSelf = currentUser?.id === userId;
   const isLastAdmin = collector?.role === "admin" && (collector?.adminCount ?? 0) <= 1;
@@ -191,8 +218,7 @@ export function CollectorUserDrillPage() {
       setRoleSheetOpen(false);
       setPendingRole(null);
     } catch (updateError) {
-      const message = updateError instanceof Error ? updateError.message : "Failed to update role";
-      setRoleError(parseRoleUpdateError(message));
+      setRoleError(updateError instanceof Error ? updateError.message : "Failed to update role");
     } finally {
       setRoleUpdating(false);
     }
@@ -222,8 +248,9 @@ export function CollectorUserDrillPage() {
       );
       setGrantCompOpen(false);
     } catch (updateError) {
-      const message = updateError instanceof Error ? updateError.message : "Failed to grant comp";
-      setGrantCompError(parseRoleUpdateError(message));
+      setGrantCompError(
+        updateError instanceof Error ? updateError.message : "Failed to grant comp",
+      );
     } finally {
       setGrantCompSaving(false);
     }
@@ -257,7 +284,7 @@ export function CollectorUserDrillPage() {
         <h2>{collector?.email ?? "Collector"}</h2>
       </div>
 
-      {error ? <div className="banner-error">{error}</div> : null}
+      {error || jerseysError ? <div className="banner-error">{error ?? jerseysError}</div> : null}
       {roleError ? <div className="banner-error">{roleError}</div> : null}
 
       {collector ? (
@@ -379,7 +406,7 @@ export function CollectorUserDrillPage() {
                         <span className="thumb-slot" aria-hidden />
                       )}
                     </td>
-                    <td className="data-table-primary">{row.clubLabel}</td>
+                    <td className="data-table-primary">{row.clubLabel || "—"}</td>
                     <td className="data-table-mono">{row.seasonLabel}</td>
                     <td className="data-table-mono">{row.type}</td>
                   </tr>
@@ -388,6 +415,15 @@ export function CollectorUserDrillPage() {
             </tbody>
           </table>
         </div>
+        {page > 0 || (jerseys && jerseys.total > PAGE_SIZE) ? (
+          <TablePagination
+            label="jerseys"
+            page={page}
+            list={jerseys}
+            loading={jerseysLoading}
+            onPage={(next) => setScopedPage({ scope: pageScope, page: next })}
+          />
+        ) : null}
       </section>
 
       <section className="section-block">
@@ -457,6 +493,7 @@ export function CollectorUserDrillPage() {
       <GrantCompSheet
         open={grantCompOpen}
         expires={grantCompExpires}
+        minExpires={toLocalDatetime(new Date())}
         onExpiresChange={setGrantCompExpires}
         onClose={() => {
           if (!grantCompSaving) {

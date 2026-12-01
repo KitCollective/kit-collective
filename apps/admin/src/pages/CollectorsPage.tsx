@@ -24,12 +24,19 @@ import {
   type VisionEvalClass,
   type VisionUserAction,
 } from "@kit/api-contract";
-import { type KeyboardEvent, useEffect, useMemo, useState } from "react";
+import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { apiFetch } from "../api/client.js";
 import { useAuth } from "../auth/AuthProvider.js";
 import { useAdminChrome } from "../components/AdminShell.js";
 import { AuthenticatedImage } from "../components/AuthenticatedImage.js";
+import {
+  lastPage,
+  pageInScope,
+  pageParams,
+  type ScopedPage,
+  TablePagination,
+} from "../components/TablePagination.js";
 import { formatAuthDateTime, formatAuthEventKind } from "./auth-event-labels.js";
 
 const USER_DATA_TABLES = [
@@ -148,6 +155,16 @@ function formatLatency(latencyMs: number | null | undefined): string {
   return latencyMs == null ? "—" : `${latencyMs} ms`;
 }
 
+/** Asks the API to pull Sentinel. Answers why it failed, or null. */
+async function refreshAuthSecurity(token: string): Promise<string | null> {
+  try {
+    await apiFetch("/admin/auth/security/refresh", { token, method: "POST" });
+    return null;
+  } catch (error) {
+    return error instanceof Error ? error.message : "The request failed.";
+  }
+}
+
 export function CollectorsPage() {
   const { token } = useAuth();
   const navigate = useNavigate();
@@ -164,25 +181,33 @@ export function CollectorsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [focusedRowIndex, setFocusedRowIndex] = useState(0);
+  const [scopedPage, setScopedPage] = useState<ScopedPage>({ scope: "", page: 0 });
   const [pendingImproveId, setPendingImproveId] = useState<string | null>(null);
+  const [improveFailure, setImproveFailure] = useState<string | null>(null);
+  const [improveDecisions, setImproveDecisions] = useState(0);
+  const [refreshFailure, setRefreshFailure] = useState<string | null>(null);
+  // One refresh per opening of the Auth security tab, whatever re-reads follow.
+  const securityRefresh = useRef<Promise<string | null> | null>(null);
 
   const query = useMemo(() => ({ q: search.trim() || undefined }), [search]);
+  const pageScope = `${table}:${query.q ?? ""}`;
+  const page = pageInScope(scopedPage, pageScope);
 
   useEffect(() => {
     setSearchPlaceholder(tableSearchPlaceholder(table));
   }, [setSearchPlaceholder, table]);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a decision reads the page again.
   useEffect(() => {
     if (!token) {
       return;
     }
     let cancelled = false;
     setLoading(true);
-    const params = new URLSearchParams();
+    const params = pageParams(page);
     if (query.q) {
       params.set("q", query.q);
     }
-    const suffix = params.toString() ? `?${params.toString()}` : "";
 
     function clearTables() {
       setUsers(null);
@@ -193,9 +218,14 @@ export function CollectorsPage() {
       setVisionImprove(null);
     }
 
+    if (table !== "auth-security") {
+      securityRefresh.current = null;
+      setRefreshFailure(null);
+    }
+
     let request: Promise<void>;
     if (table === "user") {
-      request = apiFetch<AdminCollectorList>(`/admin/collectors${suffix}`, { token }).then(
+      request = apiFetch<AdminCollectorList>(`/admin/collectors?${params}`, { token }).then(
         (body) => {
           if (cancelled) {
             return;
@@ -205,7 +235,7 @@ export function CollectorsPage() {
         },
       );
     } else if (table === "jersey") {
-      request = apiFetch<AdminCollectorJerseyIndex>(`/admin/collectors/jerseys${suffix}`, {
+      request = apiFetch<AdminCollectorJerseyIndex>(`/admin/collectors/jerseys?${params}`, {
         token,
       }).then((body) => {
         if (cancelled) {
@@ -215,31 +245,40 @@ export function CollectorsPage() {
         setJerseys(adminCollectorJerseyIndexSchema.parse(body));
       });
     } else if (table === "auth-events") {
-      request = apiFetch<AdminAuthEvents>("/admin/auth/events", { token }).then((body) => {
+      request = apiFetch<AdminAuthEvents>(`/admin/auth/events?${params}`, { token }).then(
+        (body) => {
+          if (cancelled) {
+            return;
+          }
+          clearTables();
+          setAuthEvents(adminAuthEventsSchema.parse(body));
+        },
+      );
+    } else if (table === "auth-security") {
+      securityRefresh.current ??= refreshAuthSecurity(token);
+      request = securityRefresh.current.then(async (failure) => {
         if (cancelled) {
           return;
         }
-        clearTables();
-        setAuthEvents(adminAuthEventsSchema.parse(body));
-      });
-    } else if (table === "auth-security") {
-      request = apiFetch<AuthSecurityDetections>("/admin/auth/security", { token }).then((body) => {
+        const body = await apiFetch<AuthSecurityDetections>(`/admin/auth/security?${params}`, {
+          token,
+        });
         if (cancelled) {
           return;
         }
         clearTables();
         setAuthSecurity(authSecurityDetectionsSchema.parse(body));
+        setRefreshFailure(failure);
       });
     } else if (table === "vision-labels") {
-      const params = new URLSearchParams();
+      const params = pageParams(page);
       if (classFilter) {
         params.set("class", classFilter);
       }
       if (userActionFilter) {
         params.set("user_action", userActionFilter);
       }
-      const visionSuffix = params.toString() ? `?${params.toString()}` : "";
-      request = apiFetch<AdminVisionLabels>(`/admin/vision/labels${visionSuffix}`, { token }).then(
+      request = apiFetch<AdminVisionLabels>(`/admin/vision/labels?${params}`, { token }).then(
         (body) => {
           if (cancelled) {
             return;
@@ -249,12 +288,19 @@ export function CollectorsPage() {
         },
       );
     } else if (table === "vision-improve") {
-      request = apiFetch<AdminVisionImproves>("/admin/vision/improve", { token }).then((body) => {
+      request = apiFetch<AdminVisionImproves>(`/admin/vision/improve?${pageParams(page)}`, {
+        token,
+      }).then((body) => {
         if (cancelled) {
           return;
         }
+        const list = adminVisionImprovesSchema.parse(body);
         clearTables();
-        setVisionImprove(adminVisionImprovesSchema.parse(body));
+        setVisionImprove(list);
+        const last = lastPage(list.total);
+        if (page > last) {
+          setScopedPage({ scope: pageScope, page: last });
+        }
       });
     } else {
       const exhaustive: never = table;
@@ -289,7 +335,7 @@ export function CollectorsPage() {
     return () => {
       cancelled = true;
     };
-  }, [token, query, table, classFilter, userActionFilter]);
+  }, [token, query, table, page, pageScope, classFilter, userActionFilter, improveDecisions]);
 
   function openUser(row: AdminCollectorRow) {
     navigate(`/collectors/${row.id}`);
@@ -362,41 +408,23 @@ export function CollectorsPage() {
   }
 
   const columns = columnCount(table);
-  const recordCount = (() => {
-    if (loading) {
-      return "Loading…";
-    }
-    if (table === "user") {
-      return users ? `${users.total} ${tableLabel(table).toLowerCase()}` : "0 users";
-    }
-    if (table === "jersey") {
-      return jerseys ? `${jerseys.total} ${tableLabel(table).toLowerCase()}` : "0 jerseys";
-    }
-    if (table === "auth-events") {
-      const total = authEvents?.events.length ?? 0;
-      return `${total} auth events`;
-    }
-    if (table === "auth-security") {
-      const total = authSecurity?.detections.length ?? 0;
-      return `${total} detections`;
-    }
-    if (table === "vision-improve") {
-      if (!visionImprove) {
-        return "0 vision improve";
-      }
-      const proposedCount = visionImprove.rows.filter((row) => row.status === "proposed").length;
-      return `${proposedCount} vision improve`;
-    }
-    if (!visionLabels) {
-      return "0 vision labels";
-    }
-    return `${visionLabels.total} vision labels · ${formatHitRateCaption(visionLabels.hitRateCaption)}`;
-  })();
+  const pagedLists = {
+    user: users,
+    jersey: jerseys,
+    "auth-events": authEvents,
+    "auth-security": authSecurity,
+    "vision-labels": visionLabels,
+    "vision-improve": visionImprove,
+  };
   const visionFiltersActive = classFilter !== "" || userActionFilter !== "";
 
-  function clearVisionFilters() {
-    setClassFilter("");
-    setUserActionFilter("");
+  function filterVisionLabels(filters: {
+    evalClass?: VisionEvalClass | "";
+    userAction?: VisionUserAction | "";
+  }) {
+    setClassFilter(filters.evalClass ?? classFilter);
+    setUserActionFilter(filters.userAction ?? userActionFilter);
+    setScopedPage({ scope: "", page: 0 });
     setFocusedRowIndex(0);
   }
 
@@ -405,7 +433,7 @@ export function CollectorsPage() {
       return;
     }
     setPendingImproveId(id);
-    setError(null);
+    setImproveFailure(null);
     try {
       const body = await apiFetch(`/admin/vision/improve/${id}/${action}`, {
         token,
@@ -414,17 +442,8 @@ export function CollectorsPage() {
       if (body !== undefined) {
         adminVisionImproveRowSchema.parse(body);
       }
-      setVisionImprove((current) => {
-        if (!current) {
-          return current;
-        }
-        return {
-          total: Math.max(0, current.total - 1),
-          rows: current.rows.filter((row) => row.id !== id),
-        };
-      });
     } catch (mutateError) {
-      setError(
+      setImproveFailure(
         mutateError instanceof Error
           ? mutateError.message
           : action === "apply"
@@ -432,6 +451,8 @@ export function CollectorsPage() {
             : "Failed to dismiss Vision improve",
       );
     } finally {
+      // Also after a refusal: someone else may have decided the row.
+      setImproveDecisions((decisions) => decisions + 1);
       setPendingImproveId(null);
     }
   }
@@ -449,6 +470,8 @@ export function CollectorsPage() {
               aria-pressed={table === entityType}
               onClick={() => {
                 setTable(entityType);
+                setImproveFailure(null);
+                setScopedPage({ scope: "", page: 0 });
                 setFocusedRowIndex(0);
                 navigate("/collectors");
               }}
@@ -473,10 +496,7 @@ export function CollectorsPage() {
                 type="button"
                 className="chip"
                 aria-pressed={classFilter === ""}
-                onClick={() => {
-                  setClassFilter("");
-                  setFocusedRowIndex(0);
-                }}
+                onClick={() => filterVisionLabels({ evalClass: "" })}
               >
                 All classes
               </button>
@@ -486,10 +506,7 @@ export function CollectorsPage() {
                   type="button"
                   className="chip"
                   aria-pressed={classFilter === value}
-                  onClick={() => {
-                    setClassFilter(value);
-                    setFocusedRowIndex(0);
-                  }}
+                  onClick={() => filterVisionLabels({ evalClass: value })}
                 >
                   {formatEvalClass(value)}
                 </button>
@@ -501,10 +518,7 @@ export function CollectorsPage() {
                 type="button"
                 className="chip"
                 aria-pressed={userActionFilter === ""}
-                onClick={() => {
-                  setUserActionFilter("");
-                  setFocusedRowIndex(0);
-                }}
+                onClick={() => filterVisionLabels({ userAction: "" })}
               >
                 All actions
               </button>
@@ -514,10 +528,7 @@ export function CollectorsPage() {
                   type="button"
                   className="chip"
                   aria-pressed={userActionFilter === value}
-                  onClick={() => {
-                    setUserActionFilter(value);
-                    setFocusedRowIndex(0);
-                  }}
+                  onClick={() => filterVisionLabels({ userAction: value })}
                 >
                   {formatUserAction(value)}
                 </button>
@@ -525,10 +536,20 @@ export function CollectorsPage() {
             </fieldset>
           </>
         ) : null}
-        <span className="record-count">{recordCount}</span>
+        {table === "vision-labels" && visionLabels ? (
+          <span className="record-count">{formatHitRateCaption(visionLabels.hitRateCaption)}</span>
+        ) : null}
       </div>
 
       {error ? <div className="banner-error">{error}</div> : null}
+      {improveFailure && table === "vision-improve" ? (
+        <div className="banner-error">{improveFailure}</div>
+      ) : null}
+      {refreshFailure ? (
+        <div className="banner-error">
+          {`Auth security could not be refreshed. ${refreshFailure} These are the detections stored earlier.`}
+        </div>
+      ) : null}
 
       <div className="data-table-wrap">
         <table className="data-table">
@@ -621,7 +642,7 @@ export function CollectorsPage() {
                   </div>
                 </td>
               </tr>
-            ) : table === "auth-events" && (!authEvents || authEvents.events.length === 0) ? (
+            ) : table === "auth-events" && (!authEvents || authEvents.rows.length === 0) ? (
               <tr>
                 <td colSpan={columns}>
                   <div className="empty-state data-table-empty">
@@ -630,8 +651,7 @@ export function CollectorsPage() {
                   </div>
                 </td>
               </tr>
-            ) : table === "auth-security" &&
-              (!authSecurity || authSecurity.detections.length === 0) ? (
+            ) : table === "auth-security" && (!authSecurity || authSecurity.rows.length === 0) ? (
               <tr>
                 <td colSpan={columns}>
                   <div className="empty-state data-table-empty">
@@ -656,7 +676,7 @@ export function CollectorsPage() {
                       <button
                         type="button"
                         className="btn btn-tertiary"
-                        onClick={clearVisionFilters}
+                        onClick={() => filterVisionLabels({ evalClass: "", userAction: "" })}
                       >
                         Clear filters
                       </button>
@@ -665,8 +685,7 @@ export function CollectorsPage() {
                 </td>
               </tr>
             ) : table === "vision-improve" &&
-              (!visionImprove ||
-                visionImprove.rows.filter((row) => row.status === "proposed").length === 0) ? (
+              (!visionImprove || visionImprove.rows.length === 0) ? (
               <tr>
                 <td colSpan={columns}>
                   <div className="empty-state data-table-empty">
@@ -696,7 +715,7 @@ export function CollectorsPage() {
                 </tr>
               ))
             ) : table === "auth-events" && authEvents ? (
-              authEvents.events.map((row, rowIndex) => (
+              authEvents.rows.map((row, rowIndex) => (
                 <tr
                   key={row.id}
                   tabIndex={rowIndex === focusedRowIndex ? 0 : -1}
@@ -709,7 +728,7 @@ export function CollectorsPage() {
                 </tr>
               ))
             ) : table === "auth-security" && authSecurity ? (
-              authSecurity.detections.map((row, rowIndex) => (
+              authSecurity.rows.map((row, rowIndex) => (
                 <tr
                   key={row.id}
                   tabIndex={rowIndex === focusedRowIndex ? 0 : -1}
@@ -740,22 +759,21 @@ export function CollectorsPage() {
                 </tr>
               ))
             ) : table === "vision-improve" && visionImprove ? (
-              visionImprove.rows
-                .filter((row) => row.status === "proposed")
-                .map((row: AdminVisionImproveRow, rowIndex) => {
-                  const pending = pendingImproveId === row.id;
-                  return (
-                    <tr
-                      key={row.id}
-                      tabIndex={rowIndex === focusedRowIndex ? 0 : -1}
-                      onFocus={() => setFocusedRowIndex(rowIndex)}
-                    >
-                      <td className="data-table-mono">{row.fingerprint}</td>
-                      <td className="data-table-mono data-table-numeric">{row.count}</td>
-                      <td>{formatIdentityLabels(row.suggested)}</td>
-                      <td>{formatIdentityLabels(row.selected)}</td>
-                      <td className="data-table-meta">{formatAuthDateTime(row.lastSeenAt)}</td>
-                      <td className="data-table-row-actions">
+              visionImprove.rows.map((row: AdminVisionImproveRow, rowIndex) => {
+                const pending = pendingImproveId === row.id;
+                return (
+                  <tr
+                    key={row.id}
+                    tabIndex={rowIndex === focusedRowIndex ? 0 : -1}
+                    onFocus={() => setFocusedRowIndex(rowIndex)}
+                  >
+                    <td className="data-table-mono">{row.fingerprint}</td>
+                    <td className="data-table-mono data-table-numeric">{row.count}</td>
+                    <td>{formatIdentityLabels(row.suggested)}</td>
+                    <td>{formatIdentityLabels(row.selected)}</td>
+                    <td className="data-table-meta">{formatAuthDateTime(row.lastSeenAt)}</td>
+                    <td className="data-table-row-actions">
+                      {row.status === "proposed" ? (
                         <div className="data-table-row-actions-cluster">
                           <button
                             type="button"
@@ -782,10 +800,11 @@ export function CollectorsPage() {
                             Dismiss
                           </button>
                         </div>
-                      </td>
-                    </tr>
-                  );
-                })
+                      ) : null}
+                    </td>
+                  </tr>
+                );
+              })
             ) : jerseys ? (
               jerseys.rows.map((row, rowIndex) => (
                 <tr
@@ -804,7 +823,7 @@ export function CollectorsPage() {
                       <span className="thumb-slot" aria-hidden />
                     )}
                   </td>
-                  <td className="data-table-primary">{row.clubLabel}</td>
+                  <td className="data-table-primary">{row.clubLabel || "—"}</td>
                   <td className="data-table-mono">{row.seasonLabel}</td>
                   <td className="data-table-mono">{row.type}</td>
                   <td className="data-table-meta">{row.userEmail}</td>
@@ -814,6 +833,14 @@ export function CollectorsPage() {
           </tbody>
         </table>
       </div>
+
+      <TablePagination
+        label={table === "auth-security" ? "detections" : tableLabel(table).toLowerCase()}
+        page={page}
+        list={pagedLists[table]}
+        loading={loading}
+        onPage={(next) => setScopedPage({ scope: pageScope, page: next })}
+      />
     </div>
   );
 }

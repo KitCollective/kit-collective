@@ -59,7 +59,7 @@ export function CollectorJerseyDrillPage() {
     <div className="drill-page">
       <div className="drill-header">
         <BackLink to={`/collectors/${userId}`} />
-        <h2>{jersey ? `${jersey.clubLabel} · ${jersey.seasonLabel}` : "Jersey"}</h2>
+        <h2>{jersey ? `${jersey.clubLabel || "—"} · ${jersey.seasonLabel}` : "Jersey"}</h2>
       </div>
 
       {error ? <div className="banner-error">{error}</div> : null}

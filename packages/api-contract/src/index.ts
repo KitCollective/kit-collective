@@ -7,8 +7,12 @@ export {
   authSecurityDetectionsSchema,
 } from "./admin/auth-ops.js";
 export {
+  GRANT_COMP_ERROR_CODES,
+  type GrantCompError,
+  type GrantCompErrorCode,
   type GrantCompRequest,
   type GrantCompResponse,
+  grantCompErrorSchema,
   grantCompRequestSchema,
   grantCompResponseSchema,
 } from "./admin/billing.js";
@@ -87,6 +91,7 @@ export {
   type AdminCollectorRow,
   type AdminCollectorUser,
   type AdminCollectorUserIdParam,
+  type AdminPageQuery,
   adminCollectorJerseyDrillSchema,
   adminCollectorJerseyIndexRowSchema,
   adminCollectorJerseyIndexSchema,
@@ -100,6 +105,7 @@ export {
   adminCollectorRowSchema,
   adminCollectorUserIdParamSchema,
   adminCollectorUserSchema,
+  adminPageQuerySchema,
   adminTakeDownRequestSchema,
 } from "./admin/collectors.js";
 export {

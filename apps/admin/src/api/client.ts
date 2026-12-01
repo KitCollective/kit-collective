@@ -21,10 +21,22 @@ function hasJsonBody(body: BodyInit | null | undefined): boolean {
   return true;
 }
 
-export async function apiFetch<T>(
-  path: string,
-  options: RequestInit & { token?: string } = {},
-): Promise<T> {
+type BearerRefusedListener = (token: string) => void;
+
+const bearerRefusedListeners = new Set<BearerRefusedListener>();
+
+/** Calls back with the Bearer the API answered 401 to. Returns the unsubscribe. */
+export function onBearerRefused(listener: BearerRefusedListener): () => void {
+  bearerRefusedListeners.add(listener);
+  return () => {
+    bearerRefusedListeners.delete(listener);
+  };
+}
+
+type ApiRequest = RequestInit & { token?: string };
+
+/** One request to the API. Reports a refused Bearer; the caller handles the response. */
+export async function apiRequest(path: string, options: ApiRequest = {}): Promise<Response> {
   const { token, headers, ...rest } = options;
   const response = await fetch(joinApiPath(getApiBase(), path), {
     ...rest,
@@ -34,10 +46,36 @@ export async function apiFetch<T>(
       ...headers,
     },
   });
+  if (token && response.status === 401) {
+    for (const listener of bearerRefusedListeners) {
+      listener(token);
+    }
+  }
+  return response;
+}
+
+/** What a failed response says to Staff: the API's own sentence, never a raw body. */
+export async function errorMessage(response: Response): Promise<string> {
+  const fallback = `Request failed (${response.status}).`;
+  let body: unknown;
+  try {
+    body = await response.json();
+  } catch {
+    return fallback;
+  }
+  if (typeof body !== "object" || body === null || !("message" in body)) {
+    return fallback;
+  }
+  const messages: unknown[] = Array.isArray(body.message) ? body.message : [body.message];
+  const message = messages.find((entry) => typeof entry === "string" && entry.length > 0);
+  return typeof message === "string" ? message : fallback;
+}
+
+export async function apiFetch<T>(path: string, options: ApiRequest = {}): Promise<T> {
+  const response = await apiRequest(path, options);
 
   if (!response.ok) {
-    const message = await response.text();
-    throw new Error(message || `Request failed (${response.status})`);
+    throw new Error(await errorMessage(response));
   }
 
   if (response.status === 204) {

@@ -21,6 +21,6 @@ import { PhotoDerivativeQueueService } from "./photo-derivative-queue.service.js
       useFactory: () => CollectionService.objectStoreFactory(),
     },
   ],
-  exports: [OBJECT_STORE],
+  exports: [OBJECT_STORE, CollectionService],
 })
 export class CollectionModule {}

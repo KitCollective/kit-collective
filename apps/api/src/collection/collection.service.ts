@@ -87,7 +87,6 @@ import {
   KIT_TYPE_LABELS_DA,
   maxOriginalPhotoBytesForRole,
   maxSavePhotoBytesForRole,
-  photoObjectKeysForDeletion,
   photoPrefixFromStoredObjectKey,
   validateJerseyPhotos,
 } from "@kit/domain";
@@ -130,7 +129,7 @@ import { gridObjectKeyForNewPhoto, resolveStoredPhotoBytes } from "./photo-varia
 import { createR2ObjectStore } from "./r2-object-store.js";
 import { recentlySeenJerseyIds, rememberSeenJersey } from "./recently-seen.js";
 import { type DeclinedBud, declineOtherPendingBudsOnUserJersey } from "./user-jersey-buds.js";
-import { deleteUserJerseyRows } from "./user-jersey-delete.js";
+import { deleteUserJersey } from "./user-jersey-delete.js";
 
 export const OBJECT_STORE = Symbol("OBJECT_STORE");
 
@@ -1685,57 +1684,23 @@ export class CollectionService {
       throw new NotFoundException("UserJersey not found");
     }
 
-    const photoRows = await this.db
-      .select({
-        id: userJerseyPhoto.id,
-        objectKey: userJerseyPhoto.objectKey,
-      })
-      .from(userJerseyPhoto)
-      .where(eq(userJerseyPhoto.userJerseyId, jerseyId));
+    const declined = await deleteUserJersey(this.db, this.objectStore, {
+      userJerseyId: jerseyId,
+      userId,
+    });
 
-    const photoBytes = new Map<string, Uint8Array>();
-    const keysToDelete = new Set<string>();
-    for (const photo of photoRows) {
-      if (!photo.objectKey.startsWith(`user/${userId}/${jerseyId}/`)) {
-        throw new InternalServerErrorException("Invalid photo object key");
-      }
-      for (const key of photoObjectKeysForDeletion(photo.objectKey)) {
-        keysToDelete.add(key);
-      }
-    }
+    await this.tellBiddersJerseyDeleted(declined, userId, jerseyRow);
+  }
 
-    for (const key of keysToDelete) {
-      const bytes = await this.objectStore.getObject(key);
-      if (bytes) {
-        photoBytes.set(key, bytes);
-      }
-    }
-
-    const deletedKeys: string[] = [];
-    try {
-      for (const key of keysToDelete) {
-        if (!(await this.objectStore.objectExists(key))) {
-          continue;
-        }
-        await this.objectStore.deleteObject(key);
-        deletedKeys.push(key);
-      }
-    } catch {
-      for (const key of deletedKeys) {
-        const bytes = photoBytes.get(key);
-        if (bytes) {
-          await this.objectStore.putObject(key, bytes);
-        }
-      }
-      throw new InternalServerErrorException("Failed to delete photo bytes");
-    }
-
-    const declined = await this.db.transaction((tx) =>
-      deleteUserJerseyRows(tx, { userJerseyId: jerseyId, userId }),
-    );
-
-    // The jersey is gone, so the mail reads its facts from the row read above and shows no photo.
-    await this.mailBidders(declined, userId, jerseyRow, "jersey-deleted");
+  /** Tells each bidder whose pending Bud fell with a deleted jersey, whoever deleted it. */
+  async tellBiddersJerseyDeleted(
+    declined: DeclinedBud[],
+    ownerId: string,
+    jersey: BidMailJersey,
+  ): Promise<void> {
+    // The jersey is gone, so the mail reads its facts from the row read before the delete and
+    // shows no photo.
+    await this.mailBidders(declined, ownerId, jersey, "jersey-deleted");
   }
 
   /**

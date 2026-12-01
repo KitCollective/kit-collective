@@ -1,3 +1,5 @@
+import type { FastifyCorsOptions } from "@fastify/cors";
+
 const LOCAL_EXPO_ORIGINS = [
   "http://localhost:8081",
   "http://localhost:19006",
@@ -42,3 +44,13 @@ export function isCorsOriginAllowed(origin: string | undefined): boolean {
 
   return allowed.includes(origin);
 }
+
+/** What the API tells a browser on another origin. `main.ts` and its test use this one value. */
+export const corsOptions: FastifyCorsOptions = {
+  origin: (origin, callback) => {
+    callback(null, isCorsOriginAllowed(origin));
+  },
+  // The plugin's own default is GET, HEAD and POST, which blocks every change from Admin.
+  methods: ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"],
+  credentials: true,
+};

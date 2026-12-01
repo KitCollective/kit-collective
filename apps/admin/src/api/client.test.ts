@@ -68,4 +68,19 @@ describe("apiFetch", () => {
 
     expect(requested).toEqual({ "content-type": "application/json" });
   });
+
+  it.each([
+    ["a message", 409, JSON.stringify({ code: "X", message: "Say this." }), "Say this."],
+    ["a list of messages", 400, JSON.stringify({ message: ["First.", "Second."] }), "First."],
+    ["JSON without a message", 400, JSON.stringify({ fieldErrors: {} }), "Request failed (400)."],
+    ["an empty message", 500, JSON.stringify({ message: "" }), "Request failed (500)."],
+    ["HTML", 502, "<html>Bad gateway</html>", "Request failed (502)."],
+    ["nothing", 503, "", "Request failed (503)."],
+  ])("turns an error body with %s into one sentence", async (_name, status, body, sentence) => {
+    globalThis.fetch = async () => new Response(body, { status });
+
+    await expect(apiFetch("/admin/collectors", { token: "t" })).rejects.toThrow(
+      expect.objectContaining({ message: sentence }),
+    );
+  });
 });

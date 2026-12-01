@@ -14,7 +14,9 @@ import {
   useMemo,
   useState,
 } from "react";
-import { apiFetch } from "../api/client.js";
+import { apiFetch, onBearerRefused } from "../api/client.js";
+import { clearAuthenticatedBlobCache } from "../components/authenticated-image-cache.js";
+import { clearClubSeasonDrillCache } from "../pages/club-season-cache.js";
 import { identityAuthFetch } from "./identity-auth-fetch.js";
 
 const STORAGE_KEY = "kit.admin.session";
@@ -63,6 +65,8 @@ type AuthContextValue = {
   token: string | null;
   user: IdentityMe | null;
   loading: boolean;
+  /** The API refused the Bearer, so Staff did not choose to leave. */
+  sessionExpired: boolean;
   login: (email: string, password: string) => Promise<void>;
   loginSocial: (provider: IdentityLinkedProvider, idToken: string) => Promise<void>;
   logout: () => void;
@@ -85,6 +89,32 @@ function readStoredSession(): AuthState | null {
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<AuthState | null>(null);
   const [loading, setLoading] = useState(true);
+  const [sessionExpired, setSessionExpired] = useState(false);
+
+  const forgetSession = useCallback(() => {
+    sessionStorage.removeItem(STORAGE_KEY);
+    clearAuthenticatedBlobCache();
+    clearClubSeasonDrillCache();
+    setSession(null);
+  }, []);
+
+  const startSession = useCallback((next: AuthState) => {
+    sessionStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+    setSessionExpired(false);
+    setSession(next);
+  }, []);
+
+  useEffect(
+    () =>
+      onBearerRefused((token) => {
+        // Only the current Bearer counts: a late answer to an old one must not end a new session.
+        if (readStoredSession()?.token === token) {
+          forgetSession();
+          setSessionExpired(true);
+        }
+      }),
+    [forgetSession],
+  );
 
   useEffect(() => {
     const stored = readStoredSession();
@@ -97,56 +127,62 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       .then((user) => {
         const parsed = identityMeSchema.parse(user);
         if (parsed.role !== "admin") {
-          sessionStorage.removeItem(STORAGE_KEY);
-          setSession(null);
+          forgetSession();
           return;
         }
         setSession({ token: stored.token, user: parsed });
       })
-      .catch(() => {
-        sessionStorage.removeItem(STORAGE_KEY);
-        setSession(null);
-      })
+      .catch(forgetSession)
       .finally(() => setLoading(false));
-  }, []);
+  }, [forgetSession]);
 
-  const login = useCallback(async (email: string, password: string) => {
-    const response = await identityAuthFetch("/identity/login", {
-      method: "POST",
-      body: JSON.stringify({ email, password }),
-    });
-    const body = identitySessionSchema.parse(await response.json());
-    const next = persistAdminSession(body);
-    sessionStorage.setItem(STORAGE_KEY, JSON.stringify(next));
-    setSession(next);
-  }, []);
+  const login = useCallback(
+    async (email: string, password: string) => {
+      const response = await identityAuthFetch("/identity/login", {
+        method: "POST",
+        body: JSON.stringify({ email, password }),
+      });
+      const body = identitySessionSchema.parse(await response.json());
+      startSession(persistAdminSession(body));
+    },
+    [startSession],
+  );
 
-  const loginSocial = useCallback(async (provider: IdentityLinkedProvider, idToken: string) => {
-    const response = await identityAuthFetch("/identity/social", {
-      method: "POST",
-      body: JSON.stringify({ provider, idToken }),
-    });
-    const body = identitySessionSchema.parse(await response.json());
-    const next = persistAdminSession(body);
-    sessionStorage.setItem(STORAGE_KEY, JSON.stringify(next));
-    setSession(next);
-  }, []);
+  const loginSocial = useCallback(
+    async (provider: IdentityLinkedProvider, idToken: string) => {
+      const response = await identityAuthFetch("/identity/social", {
+        method: "POST",
+        body: JSON.stringify({ provider, idToken }),
+      });
+      const body = identitySessionSchema.parse(await response.json());
+      startSession(persistAdminSession(body));
+    },
+    [startSession],
+  );
 
   const logout = useCallback(() => {
-    sessionStorage.removeItem(STORAGE_KEY);
-    setSession(null);
-  }, []);
+    const token = readStoredSession()?.token;
+    forgetSession();
+    setSessionExpired(false);
+    if (token) {
+      // Staff is signed out here whatever the server answers.
+      apiFetch("/identity/logout", { method: "POST", token, keepalive: true }).catch(
+        () => undefined,
+      );
+    }
+  }, [forgetSession]);
 
   const value = useMemo<AuthContextValue>(
     () => ({
       token: session?.token ?? null,
       user: session?.user ?? null,
       loading,
+      sessionExpired,
       login,
       loginSocial,
       logout,
     }),
-    [session, loading, login, loginSocial, logout],
+    [session, loading, sessionExpired, login, loginSocial, logout],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

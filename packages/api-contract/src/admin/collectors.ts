@@ -4,11 +4,19 @@ import { entitlementSchema } from "../billing/entitlement.js";
 import { jerseyConditionSchema } from "../collection/condition.js";
 import { identityRoleSchema } from "../identity/session.js";
 
-export const adminCollectorQuerySchema = z
+/** `safe()`: an offset beyond a safe integer does not fit Postgres and would answer 500. */
+export const adminPageQuerySchema = z
   .object({
-    q: z.string().trim().optional(),
+    limit: z.coerce.number().int().min(1).max(100).default(50),
+    offset: z.coerce.number().int().min(0).safe().default(0),
   })
   .strict();
+
+export type AdminPageQuery = z.infer<typeof adminPageQuerySchema>;
+
+export const adminCollectorQuerySchema = adminPageQuerySchema.extend({
+  q: z.string().trim().optional(),
+});
 
 export type AdminCollectorQuery = z.infer<typeof adminCollectorQuerySchema>;
 
@@ -57,10 +65,13 @@ export const adminCollectorUserSchema = z
 
 export type AdminCollectorUser = z.infer<typeof adminCollectorUserSchema>;
 
+/** Empty when the club or national team has no label: the row still shows. */
+const adminSideLabelSchema = z.string();
+
 export const adminCollectorJerseyRowSchema = z
   .object({
     id: z.string().uuid(),
-    clubLabel: z.string().min(1),
+    clubLabel: adminSideLabelSchema,
     seasonLabel: z.string().min(1),
     type: z.enum(KIT_TYPES),
     photoPath: z.string().optional(),
@@ -83,7 +94,7 @@ export const adminCollectorJerseyIndexRowSchema = z
     id: z.string().uuid(),
     userId: z.string().uuid(),
     userEmail: z.string().email(),
-    clubLabel: z.string().min(1),
+    clubLabel: adminSideLabelSchema,
     seasonLabel: z.string().min(1),
     type: z.enum(KIT_TYPES),
     photoPath: z.string().optional(),
@@ -128,7 +139,7 @@ export type AdminCollectorJerseyPhoto = z.infer<typeof adminCollectorJerseyPhoto
 export const adminCollectorJerseyDrillSchema = z
   .object({
     id: z.string().uuid(),
-    clubLabel: z.string().min(1),
+    clubLabel: adminSideLabelSchema,
     seasonLabel: z.string().min(1),
     type: z.enum(KIT_TYPES),
     size: z.enum(JERSEY_SIZES),
