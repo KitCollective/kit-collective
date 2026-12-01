@@ -66,6 +66,7 @@ const FLOW_SECONDS = {
   "first-session": 80,
   inbox: 180,
   "search-bid": 140,
+  "search-club": 120,
   "wishlist-paywall": 75,
 };
 const MAX_RUNNERS = 3;
@@ -104,7 +105,7 @@ export const ROUTE_FLOWS = [
   { routes: ["(first-session)/**"], flows: ["first-session"] },
   { routes: ["(tabs)/collection/**"], flows: ["collection"] },
   { routes: ["(tabs)/inbox/**"], flows: ["inbox", "search-bid"] },
-  { routes: ["(tabs)/search/**"], flows: ["search-bid"] },
+  { routes: ["(tabs)/search/**"], flows: ["search-bid", "search-club"] },
   { routes: ["(tabs)/wishlist/**"], flows: ["wishlist-paywall"] },
   { routes: ["(tabs)/profile/**", "wish.tsx", "+not-found.tsx", "+native-intent.tsx"], flows: [] },
 ];

@@ -11,6 +11,7 @@ import { JerseyGrid } from "./jersey-grid";
 import { PageIdentity } from "./page-identity";
 import { SearchScroll } from "./search-section";
 import { SearchFailureBanner, SearchLoading, SearchNotice } from "./search-states";
+import { SidePageBody } from "./side-page";
 import { useSearchLoad } from "./use-search-load";
 import { WishOfferCard } from "./wish-offer-card";
 
@@ -68,10 +69,10 @@ export function CatalogDrillScreen({
   const offer = drill ? kitWishOffer(drill, value?.openIds ?? null) : null;
   const headers = accessToken ? { Authorization: `Bearer ${accessToken}` } : undefined;
 
-  const wish = async () => {
+  const wish = async (href: Parameters<typeof router.push>[0]) => {
     // Without Plus this opens the paywall Sheet and stays here.
-    if (offer && (await requestPremiumAccess())) {
-      router.push(wishFormHref(offer.facets));
+    if (await requestPremiumAccess()) {
+      router.push(href);
     }
   };
 
@@ -88,6 +89,17 @@ export function CatalogDrillScreen({
         />
       ) : !drill ? (
         <SearchNotice title={copy.search.notFoundTitle} body={copy.search.drill.notFoundBody} />
+      ) : drill.kind === "club" || drill.kind === "national_team" ? (
+        <SearchScroll bottomInset={contentPaddingBottom}>
+          <SidePageBody
+            // The chosen season belongs to this side.
+            key={drill.id}
+            drill={drill}
+            accessToken={accessToken}
+            onOpen={(href) => router.push(href)}
+            onWish={(href) => void wish(href)}
+          />
+        </SearchScroll>
       ) : (
         <SearchScroll bottomInset={contentPaddingBottom}>
           <PageIdentity
@@ -107,7 +119,9 @@ export function CatalogDrillScreen({
             caption={heading.caption}
             season={heading.season}
           />
-          {offer ? <WishOfferCard body={offer.body} onWish={() => void wish()} /> : null}
+          {offer ? (
+            <WishOfferCard body={offer.body} onWish={() => void wish(wishFormHref(offer.facets))} />
+          ) : null}
           {drill.jerseys.length === 0 ? (
             offer ? null : (
               <SearchNotice

@@ -60,6 +60,19 @@ export const search = {
         ? "Ingen samlere har den endnu."
         : `${owners} ${owners === 1 ? "samler" : "samlere"} har den.`,
   },
+  side: {
+    allSeasons: "Alle",
+    countLine: (jerseys: number, openForBid: number) => {
+      const open =
+        openForBid === 0
+          ? "ingen åbne for bud"
+          : `${openForBid} ${openForBid === 1 ? "åben" : "åbne"} for bud`;
+      return `${jerseyCount(jerseys)}, ${open}`;
+    },
+    openForBid: "Åben for bud",
+    wishTitle: "Ønsk en trøje",
+    wishCaption: "Få besked, når den findes",
+  },
   collectorTabs: {
     all: (count: number) => `Alle ${count}`,
     openForBid: (count: number) => `Åbne for bud ${count}`,

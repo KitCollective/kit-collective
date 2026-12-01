@@ -224,7 +224,9 @@ export {
 } from "./collection/activity.js";
 export {
   type CollectionBiddingPatch,
+  type CollectionDiscoverCard,
   type CollectionDiscoverCatalogDrill,
+  type CollectionDiscoverDrillJersey,
   type CollectionDiscoverHome,
   type CollectionDiscoverHomeClub,
   type CollectionDiscoverHomeCollector,
@@ -239,7 +241,9 @@ export {
   type CollectionSendBidRequest,
   type CollectionSendBidResponse,
   collectionBiddingPatchSchema,
+  collectionDiscoverCardSchema,
   collectionDiscoverCatalogDrillSchema,
+  collectionDiscoverDrillJerseySchema,
   collectionDiscoverHomeClubSchema,
   collectionDiscoverHomeCollectorSchema,
   collectionDiscoverHomeNationalTeamSchema,

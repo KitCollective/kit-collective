@@ -70,6 +70,12 @@
       "Button dock",
       "Tab bar"
     ],
+    "search-club": [
+      "Trøjerummet 4: components",
+      "Trøjerummet 5: patterns",
+      "Jersey tile",
+      "Tab bar"
+    ],
     "wishlist-paywall": ["Empty state", "Sheet", "Button", "List row", "Tab bar"]
   }
 }

@@ -2983,6 +2983,107 @@ describe("Collection /v1", () => {
     });
   });
 
+  it("serves what a Club or NationalTeam page card needs, and only there", async () => {
+    const fixture = await insertClubSeasonFixture();
+    const team = await insertNationalTeamSeasonFixture();
+    const shown = await registerSession(app, "card-shown@example.com");
+    const hidden = await registerSession(app, "card-hidden@example.com");
+    const nowhere = await registerSession(app, "card-nowhere@example.com");
+    const blocked = await registerSession(app, "card-blocked@example.com");
+    const viewer = await registerSession(app, "card-viewer@example.com");
+
+    const open = await saveJerseyForUser(app, shown, fixture);
+    const closed = await saveJerseyForUser(app, hidden, fixture);
+    const bare = await saveJerseyForUser(app, nowhere, fixture);
+    const privateJersey = await saveJerseyForUser(app, shown, fixture);
+    const blockedJersey = await saveJerseyForUser(app, blocked, fixture);
+    const teamJersey = await saveNationalTeamJerseyForUser(app, hidden, team);
+    expect((await patchJerseyBidding(app, shown, open.id, true)).statusCode).toBe(200);
+    expect((await patchJerseyBidding(app, blocked, blockedJersey.id, true)).statusCode).toBe(200);
+    expect((await patchJerseyPrivate(app, shown, privateJersey.id, true)).statusCode).toBe(200);
+    const block = await app.inject({
+      method: "POST",
+      url: `/v1/moderation/peers/${blocked.user.id}/block`,
+      headers: { authorization: `Bearer ${viewer.accessToken}` },
+    });
+    expect(block.statusCode).toBe(201);
+
+    const { db, pool } = createDb(DATABASE_URL);
+    const [fixtureClub] = await db
+      .select({ countryId: club.countryId })
+      .from(club)
+      .where(eq(club.id, fixture.clubId));
+    await db
+      .update(user)
+      .set({ city: "Aarhus", showCity: true, countryId: fixtureClub!.countryId })
+      .where(eq(user.id, shown.user.id));
+    await db
+      .update(user)
+      .set({ city: "Odense", showCity: false, countryId: fixtureClub!.countryId })
+      .where(eq(user.id, hidden.user.id));
+    await db
+      .update(user)
+      .set({ city: "Odense", showCity: false, countryId: null })
+      .where(eq(user.id, nowhere.user.id));
+    const [wind] = await db.insert(player).values({}).returning({ id: player.id });
+    await db.insert(playerClubSeason).values({
+      playerId: wind!.id,
+      clubId: fixture.clubId,
+      seasonId: fixture.seasonId,
+      squadNumber: 23,
+    });
+    await db.insert(catalogLabel).values({
+      entityType: "player",
+      entityId: wind!.id,
+      locale: "da",
+      kind: "label",
+      text: "Jonas Wind",
+      source: "seed",
+    });
+    await db.update(userJersey).set({ playerId: wind!.id }).where(eq(userJersey.id, open.id));
+    await pool.end();
+
+    const drill = async (path: string) => {
+      const response = await app.inject({
+        method: "GET",
+        url: path,
+        headers: { authorization: `Bearer ${viewer.accessToken}`, "accept-language": "da" },
+      });
+      expect(response.statusCode).toBe(200);
+      return collectionDiscoverCatalogDrillSchema.parse(JSON.parse(response.body));
+    };
+
+    const clubPage = await drill(`/v1/collection/discover/clubs/${fixture.clubId}`);
+    const cards = new Map(clubPage.jerseys.map((jersey) => [jersey.id, jersey.card]));
+    expect([...cards.keys()].sort()).toEqual([open.id, closed.id, bare.id].sort());
+    expect(clubPage.count).toBe(3);
+    expect(cards.get(open.id)).toEqual({
+      openForBid: true,
+      playerLabel: "Jonas Wind",
+      playerNumber: "23",
+      ownerLocation: "Aarhus",
+    });
+    expect(cards.get(closed.id)).toEqual({
+      openForBid: false,
+      playerLabel: null,
+      playerNumber: null,
+      ownerLocation: "Danmark",
+    });
+    expect(cards.get(bare.id)?.ownerLocation).toBeNull();
+
+    const teamPage = await drill(`/v1/collection/discover/national-teams/${team.nationalTeamId}`);
+    expect(teamPage.jerseys.map((jersey) => [jersey.id, jersey.card])).toEqual([
+      [
+        teamJersey.id,
+        { openForBid: false, playerLabel: null, playerNumber: null, ownerLocation: "Danmark" },
+      ],
+    ]);
+
+    const playerPage = await drill(`/v1/collection/discover/players/${wind!.id}`);
+    expect(playerPage.jerseys.length).toBeGreaterThan(0);
+    expect(playerPage.jerseys.every((jersey) => jersey.card === undefined)).toBe(true);
+  });
+
   it("rejects unauthenticated Søg typeahead with 401 and empty query with 400", async () => {
     const unauthenticated = await app.inject({
       method: "GET",

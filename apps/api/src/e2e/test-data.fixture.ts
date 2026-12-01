@@ -232,3 +232,23 @@ export const FIXED_VISION_CASES: Record<
 
 /** The Comp Entitlement never lapses during a run. */
 export const TEST_COMP_EXPIRES = new Date("2099-01-01T00:00:00.000Z");
+
+/**
+ * A club whose season row does not fit the screen (the Club page, search-club.yaml). It exists
+ * in the local fixture catalog only and holds jerseys only after a reset that asks for them, so
+ * no other flow sees it.
+ */
+export const MANY_SEASONS_CLUB = "Silkeborg IF";
+export const MANY_SEASON_LABELS = Array.from(
+  { length: 12 },
+  (_, index) => `${2010 + index}/${String(11 + index).padStart(2, "0")}`,
+);
+
+/** One jersey per season, hung by the second peer; the newest `openForBid` are open for bids. */
+export const MANY_SEASONS_JERSEYS = {
+  ownerId: TEST_SECOND_PEER_ID,
+  openForBid: 3,
+  colour: "#b3282d",
+  jerseyId: (n: number) => `e2e00000-0000-4000-8000-0000000006${String(n).padStart(2, "0")}`,
+  photoId: (n: number) => `e2e00000-0000-4000-8000-0000000007${String(n).padStart(2, "0")}`,
+};

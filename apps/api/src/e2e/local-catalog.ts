@@ -13,7 +13,12 @@ import {
   teamSeason,
 } from "@kit/db";
 import { eq } from "drizzle-orm";
-import { TEST_DATA_CATALOG, TEST_PLAYER_SQUAD_NUMBER } from "./test-data.fixture.js";
+import {
+  MANY_SEASON_LABELS,
+  MANY_SEASONS_CLUB,
+  TEST_DATA_CATALOG,
+  TEST_PLAYER_SQUAD_NUMBER,
+} from "./test-data.fixture.js";
 
 const SEASON_LABELS = ["2022/23", "2023/24"];
 
@@ -74,23 +79,45 @@ export async function insertLocalFixtureCatalog(db: Db): Promise<void> {
     text: "Superligaen",
     source: "seed",
   });
-  const seasonIds: string[] = [];
-  for (const label of SEASON_LABELS) {
-    const startYear = Number(label.slice(0, 4));
-    const row = one(
-      await db
-        .insert(season)
-        .values({
-          leagueId: fixtureLeague.id,
-          label,
-          startsOn: `${startYear}-07-01`,
-          endsOn: `${startYear + 1}-06-30`,
-          calendarKind: "split_year",
-        })
-        .returning({ id: season.id }),
-    );
-    seasonIds.push(row.id);
-  }
+  const insertSeasons = async (labels: string[]) => {
+    const ids: string[] = [];
+    for (const label of labels) {
+      const startYear = Number(label.slice(0, 4));
+      const row = one(
+        await db
+          .insert(season)
+          .values({
+            leagueId: fixtureLeague.id,
+            label,
+            startsOn: `${startYear}-07-01`,
+            endsOn: `${startYear + 1}-06-30`,
+            calendarKind: "split_year",
+          })
+          .returning({ id: season.id }),
+      );
+      ids.push(row.id);
+    }
+    return ids;
+  };
+  const seasonIds = await insertSeasons(SEASON_LABELS);
+  const manySeasonClub = one(
+    await db
+      .insert(club)
+      .values({ countryId: denmark.id, kind: "club" })
+      .returning({ id: club.id }),
+  );
+  await db.insert(catalogLabel).values({
+    entityType: "club",
+    entityId: manySeasonClub.id,
+    locale: "da",
+    kind: "label",
+    text: MANY_SEASONS_CLUB,
+    source: "seed",
+  });
+  const manySeasonIds = await insertSeasons(MANY_SEASON_LABELS);
+  await db
+    .insert(teamSeason)
+    .values(manySeasonIds.map((seasonId) => ({ clubId: manySeasonClub.id, seasonId })));
   for (const label of TEST_DATA_CATALOG.clubs) {
     const row = one(
       await db

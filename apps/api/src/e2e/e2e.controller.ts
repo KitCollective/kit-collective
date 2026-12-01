@@ -71,6 +71,11 @@ function readVisionCase(body: unknown): VisionCase | undefined {
   return match;
 }
 
+/** `{ "manySeasons": true }` also hangs the long season row (search-club.yaml). */
+function readManySeasons(body: unknown): boolean {
+  return typeof body === "object" && body !== null && Reflect.get(body, "manySeasons") === true;
+}
+
 /**
  * Device-flow support (KIT-267): the reset of the test Collectors. Answers
  * 404 unless `E2E_TEST_DATA_TOKEN` switches it on, and always on a production
@@ -102,6 +107,7 @@ export class E2eController {
       objectStore: this.objectStore,
       credentials: config.credentials,
       vision,
+      manySeasons: readManySeasons(body),
     });
   }
 
