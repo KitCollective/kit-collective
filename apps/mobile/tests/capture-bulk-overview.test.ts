@@ -235,11 +235,18 @@ describe("hanging up the batch", () => {
       draftIds: ["a", "b", "c"],
       save: async (draftId) => {
         order.push(draftId);
-        return draftId === "b" ? { status: "error" } : { status: "overview-continue" };
+        return { jerseyId: draftId === "b" ? null : `jersey-${draftId}`, offline: false };
       },
     });
     expect(order).toEqual(["a", "b", "c"]);
-    expect(result).toEqual({ saved: 2, failed: 1, offline: false });
+    expect(result).toEqual({
+      saved: [
+        { draftId: "a", jerseyId: "jersey-a" },
+        { draftId: "c", jerseyId: "jersey-c" },
+      ],
+      failedIds: ["b"],
+      offline: false,
+    });
   });
 
   it("stops at once when there is no network", async () => {
@@ -248,10 +255,10 @@ describe("hanging up the batch", () => {
       draftIds: ["a", "b"],
       save: async (draftId) => {
         order.push(draftId);
-        return { status: "error", offline: true };
+        return { jerseyId: null, offline: true };
       },
     });
     expect(order).toEqual(["a"]);
-    expect(result).toEqual({ saved: 0, failed: 2, offline: true });
+    expect(result).toEqual({ saved: [], failedIds: ["a", "b"], offline: true });
   });
 });

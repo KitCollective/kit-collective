@@ -12,6 +12,8 @@ export { Crest, type CrestProps } from "./crest";
 export { EmptyState, type EmptyStateProps } from "./empty-state";
 export { ExampleRail, type ExampleRailProps } from "./example-rail";
 export { FactLine, type FactLineProps } from "./fact-line";
+export { FailedPhotos, type FailedPhotosProps } from "./failed-photos";
+export { HungUpScene, type HungUpSceneProps } from "./hung-up-scene";
 export { Icon, type IconName } from "./icon";
 export { IconButton, type IconButtonProps } from "./icon-button";
 export { JerseyPhoto, type JerseyPhotoProps } from "./jersey-photo";

@@ -287,6 +287,11 @@ export {
   collectionWaitingBidSchema,
 } from "./collection/conversations.js";
 export {
+  type CollectionDeleteBatch,
+  collectionDeleteBatchSchema,
+  MAX_COLLECTION_DELETE_BATCH,
+} from "./collection/delete-batch.js";
+export {
   type CollectionExportFormat,
   collectionExportFormatSchema,
 } from "./collection/export.js";

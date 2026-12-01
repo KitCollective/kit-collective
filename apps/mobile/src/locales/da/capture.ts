@@ -2,6 +2,20 @@ import type { CaptureSource } from "@/capture/captureSourceFlow";
 
 const photos = (count: number) => (count === 1 ? "1 foto" : `${count} fotos`);
 const jerseys = (count: number) => (count === 1 ? "1 trøje" : `${count} trøjer`);
+/** Two to twelve are written out, as in running Danish text. */
+const numberWords = [
+  "To",
+  "Tre",
+  "Fire",
+  "Fem",
+  "Seks",
+  "Syv",
+  "Otte",
+  "Ni",
+  "Ti",
+  "Elleve",
+  "Tolv",
+];
 const jerseyNumber = (position: number) => `Trøje ${position}`;
 const photosWithoutJersey = (count: number) => `${photos(count)} uden trøje`;
 
@@ -128,6 +142,33 @@ export const capture = {
     sameForAll: (count: number) => (count > 0 ? `Samme for alle ${count}` : "Samme for alle"),
     tapHint: "Tryk på en trøje for at rette den",
     hang: (count: number) => (count > 0 ? `Hæng ${jerseys(count)} op` : "Hæng trøjer op"),
+  },
+  /** Board Bulk 6 · Hængt op. */
+  hungUp: {
+    titleLines: (count: number) => [
+      count === 1 ? "En ny på" : `${numberWords[count - 2] ?? count} nye på`,
+      "stativet",
+    ],
+    total: (count: number) => `Nu har du ${jerseys(count)}.`,
+    seeCollection: "Se samlingen",
+    more: "Tag flere",
+    rest: "Fortsæt med resten",
+    undo: "Fortryd ophængningen",
+    undoFailed: "Kunne ikke fortryde",
+    railLabel: (count: number) => `${jerseys(count)} på stativet`,
+  },
+  /** Board 15 Upload fejlede. */
+  uploadFailed: {
+    title: (count: number) => `${photos(count)} kom ikke med`,
+    offline: "Forbindelsen røg.",
+    refused: "Det kunne ikke gemmes.",
+    restSaved: (count: number) =>
+      count === 1 ? "Det andet foto er gemt." : `De andre ${count} er gemt.`,
+    retry: (count: number) => (count === 1 ? "Prøv igen" : `Prøv de ${count} igen`),
+    continueWith: (count: number) => `Fortsæt med ${count}`,
+    back: "Tilbage til trøjerne",
+    retryPhotoLabel: (jersey: number, position: number, total: number) =>
+      `Prøv trøje ${jersey} igen, foto ${position} af ${total}`,
   },
   seasonCheck: {
     question: "Hvilken sæson er den fra?",

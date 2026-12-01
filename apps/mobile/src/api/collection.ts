@@ -7,6 +7,7 @@ import {
   type CollectionSaveRequest,
   type CollectionSaveResponse,
   type CollectionStoryPatch,
+  collectionDeleteBatchSchema,
   collectionJerseySchema,
   collectionJerseysSchema,
   collectionJerseyUpdateResponseSchema,
@@ -154,6 +155,22 @@ export async function deleteUserJersey(accessToken: string, jerseyId: string): P
     headers: {
       Authorization: `Bearer ${accessToken}`,
     },
+  });
+
+  if (!response.ok) {
+    throw new CollectionFetchError(copy.api.collection.remove, response.status);
+  }
+}
+
+/** Fortryd ophængningen: removes a whole saved batch in one request. */
+export async function deleteUserJerseys(accessToken: string, jerseyIds: string[]): Promise<void> {
+  const body = collectionDeleteBatchSchema.parse({ jerseyIds });
+  const response = await requestJson("/v1/collection/jerseys/delete-batch", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+    },
+    body: JSON.stringify(body),
   });
 
   if (!response.ok) {

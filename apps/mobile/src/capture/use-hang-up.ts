@@ -1,12 +1,19 @@
 import { useEffect, useRef, useState } from "react";
+import Toast from "react-native-toast-message";
+import { deleteUserJerseys, fetchCollectionJerseys } from "@/api/collection";
+import { copy } from "@/locales";
 import { bulkOverviewView } from "./bulkOverview";
 import { loadPersistedCaptureSession } from "./captureFlow";
-import type { CaptureSessionMutator } from "./captureSessionTypes";
+import { restoreHungDrafts } from "./captureSession";
+import type { CaptureJerseyDraft, CaptureSessionMutator } from "./captureSessionTypes";
+import { addRun, batchScreen, continueWithHung, type HangBatch } from "./hangBatch";
 import { hangUpJerseys } from "./hangUpJerseys";
 import { saveConfirmJersey } from "./saveConfirmJersey";
-import { showSaveFailureToast } from "./saveFailureToast";
 
-/** Hæng n trøjer op: the overview's one action. A jersey that fails stays, with a retry. */
+/**
+ * Hæng n trøjer op and what follows it: the batch that went up, a retry of the ones that did
+ * not, and the undo of the whole batch.
+ */
 export function useHangUp({
   sessionId,
   accessToken,
@@ -16,7 +23,10 @@ export function useHangUp({
   accessToken: string | null;
   mutate: CaptureSessionMutator;
 }) {
+  const [batch, setBatch] = useState<HangBatch | null>(null);
   const [hanging, setHanging] = useState(false);
+  const [undoing, setUndoing] = useState(false);
+  const [total, setTotal] = useState<number | null>(null);
   const runningRef = useRef(false);
   const leftRef = useRef(false);
   useEffect(() => {
@@ -26,46 +36,125 @@ export function useHangUp({
     };
   }, []);
 
-  const hangUp = async () => {
+  const screen = batchScreen(batch);
+
+  // "Nu har du n trøjer": asked once the jerseys hang. The line is left out if it fails.
+  useEffect(() => {
+    if (screen !== "hung" || !accessToken) {
+      setTotal(null);
+      return;
+    }
+    let current = true;
+    fetchCollectionJerseys(accessToken).then(
+      (response) => current && setTotal(response.jerseys.length),
+      () => undefined,
+    );
+    return () => {
+      current = false;
+    };
+  }, [accessToken, screen]);
+
+  const save = async (draftId: string) => {
+    const current = sessionId ? loadPersistedCaptureSession(sessionId) : null;
+    const draft = current?.drafts.find((entry) => entry.id === draftId);
+    // Leaving the overview stops the batch after the jersey being saved.
+    if (!sessionId || !current || !draft || leftRef.current) {
+      return { jerseyId: null, offline: false };
+    }
+    const outcome = await saveConfirmJersey({
+      draft,
+      sessionId,
+      accessToken,
+      visionJobId: draft.identityRead?.jobId ?? null,
+      selectedSeasonLabel: draft.seasonLabel,
+      branch: current.branch,
+      mutate,
+    });
+    if (outcome.status === "overview-continue") {
+      return { jerseyId: outcome.jerseyId, offline: false };
+    }
+    if (outcome.status === "saved") {
+      return { jerseyId: outcome.jersey.id, offline: false };
+    }
+    return { jerseyId: null, offline: outcome.status === "error" && outcome.offline === true };
+  };
+
+  const run = async (drafts: CaptureJerseyDraft[]) => {
+    if (runningRef.current || drafts.length === 0) {
+      return;
+    }
+    runningRef.current = true;
+    setHanging(true);
+    const result = await hangUpJerseys({ draftIds: drafts.map((draft) => draft.id), save });
+    runningRef.current = false;
+    if (leftRef.current) {
+      return;
+    }
+    setHanging(false);
+    setBatch((previous) => addRun(previous, drafts, result));
+  };
+
+  const hangUp = () => {
     const state = sessionId ? loadPersistedCaptureSession(sessionId) : null;
-    if (!sessionId || !state || runningRef.current) {
+    if (!state) {
       return;
     }
     const { hang } = bulkOverviewView(state, { readingIds: new Set() });
     if (!hang.enabled) {
       return;
     }
-    runningRef.current = true;
-    setHanging(true);
-    const result = await hangUpJerseys({
-      draftIds: hang.draftIds,
-      save: async (draftId) => {
-        const current = loadPersistedCaptureSession(sessionId);
-        const draft = current?.drafts.find((entry) => entry.id === draftId);
-        // Leaving the overview stops the batch after the jersey being saved.
-        if (!current || !draft || leftRef.current) {
-          return { status: "skipped" };
-        }
-        return saveConfirmJersey({
-          draft,
-          sessionId,
-          accessToken,
-          visionJobId: draft.identityRead?.jobId ?? null,
-          selectedSeasonLabel: draft.seasonLabel,
-          branch: current.branch,
-          mutate,
-        });
-      },
-    });
-    runningRef.current = false;
-    if (leftRef.current) {
-      return;
-    }
-    setHanging(false);
-    if (result.failed > 0) {
-      showSaveFailureToast(() => void hangUp(), { offline: result.offline });
-    }
+    const wanted = new Set(hang.draftIds);
+    void run(state.drafts.filter((draft) => wanted.has(draft.id)));
   };
 
-  return { hanging, hangUp };
+  /** Prøv igen: every failed jersey, or only the one named. The saved ones are left alone. */
+  const retry = (draftId?: string) => {
+    const failed = batch?.failed ?? [];
+    void run(draftId ? failed.filter((draft) => draft.id === draftId) : failed);
+  };
+
+  const undo = async () => {
+    if (!batch || !accessToken || runningRef.current) {
+      return;
+    }
+    runningRef.current = true;
+    setUndoing(true);
+    try {
+      await deleteUserJerseys(
+        accessToken,
+        batch.hung.map((entry) => entry.jerseyId),
+      );
+      mutate((current) =>
+        restoreHungDrafts(
+          current,
+          batch.hung.map((entry) => entry.draft),
+        ),
+      );
+      setBatch(null);
+    } catch {
+      Toast.show({
+        type: "error",
+        position: "bottom",
+        text1: copy.capture.hungUp.undoFailed,
+        props: { onRetry: () => void undo() },
+      });
+    }
+    runningRef.current = false;
+    setUndoing(false);
+  };
+
+  return {
+    batch,
+    screen,
+    total,
+    hanging,
+    undoing,
+    hangUp,
+    retry,
+    undo,
+    /** Fortsæt: on to the hung-up moment with what is saved. */
+    continueOn: () => setBatch((current) => (current ? continueWithHung(current) : null)),
+    /** Back to the jerseys that are still to be done. */
+    done: () => setBatch(null),
+  };
 }

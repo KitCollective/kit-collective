@@ -1,23 +1,29 @@
 /** Hæng n trøjer op: saves the batch one jersey at a time, so one failure never loses the rest. */
 
-export type HangUpResult = { saved: number; failed: number; offline: boolean };
+export type SavedJersey = { draftId: string; jerseyId: string };
+
+export type HangUpResult = { saved: SavedJersey[]; failedIds: string[]; offline: boolean };
 
 export async function hangUpJerseys({
   draftIds,
   save,
 }: {
   draftIds: readonly string[];
-  save: (draftId: string) => Promise<{ status: string; offline?: boolean }>;
+  /** `jerseyId` is null when the jersey did not get up; `offline` when no request left. */
+  save: (draftId: string) => Promise<{ jerseyId: string | null; offline: boolean }>;
 }): Promise<HangUpResult> {
-  let saved = 0;
-  for (const draftId of draftIds) {
+  const saved: SavedJersey[] = [];
+  const failedIds: string[] = [];
+  for (const [index, draftId] of draftIds.entries()) {
     const outcome = await save(draftId);
-    if (outcome.status === "error" && outcome.offline) {
-      return { saved, failed: draftIds.length - saved, offline: true };
+    if (outcome.jerseyId) {
+      saved.push({ draftId, jerseyId: outcome.jerseyId });
+      continue;
     }
-    if (outcome.status === "overview-continue" || outcome.status === "saved") {
-      saved += 1;
+    if (outcome.offline) {
+      return { saved, failedIds: [...failedIds, ...draftIds.slice(index)], offline: true };
     }
+    failedIds.push(draftId);
   }
-  return { saved, failed: draftIds.length - saved, offline: false };
+  return { saved, failedIds, offline: false };
 }
