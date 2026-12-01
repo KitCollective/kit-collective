@@ -17,7 +17,6 @@ describe("throwIdentityAuthError", () => {
   it("maps 429 to the Auth throttle banner message", async () => {
     await expect(
       throwIdentityAuthError(new Response(null, { status: 429 }), {
-        fallbackMessage: "Fallback",
         invalidCredentialsMessage: "Invalid email or password",
       }),
     ).rejects.toMatchObject({
@@ -29,13 +28,21 @@ describe("throwIdentityAuthError", () => {
   it("maps 401 to the invalid-credentials message", async () => {
     await expect(
       throwIdentityAuthError(new Response(null, { status: 401 }), {
-        fallbackMessage: "Fallback",
         invalidCredentialsMessage: "Invalid email or password",
       }),
     ).rejects.toMatchObject({
       status: 401,
       message: "Invalid email or password",
     });
+  });
+
+  it.each([
+    [JSON.stringify({ message: "Account is closed." }), "Account is closed."],
+    ["<html>Bad gateway</html>", "Request failed (502)."],
+  ])("never shows a raw body (%s)", async (body, message) => {
+    await expect(
+      throwIdentityAuthError(new Response(body, { status: 502 }), {}),
+    ).rejects.toMatchObject({ message });
   });
 });
 

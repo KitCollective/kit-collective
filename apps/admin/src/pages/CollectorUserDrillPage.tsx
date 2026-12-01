@@ -48,29 +48,6 @@ function localDatetimeToIso(value: string): string {
   return new Date(value).toISOString();
 }
 
-function parseRoleUpdateError(message: string): string {
-  try {
-    const parsed: unknown = JSON.parse(message);
-    if (typeof parsed !== "object" || parsed === null) {
-      return message;
-    }
-    if ("message" in parsed && typeof parsed.message === "string") {
-      return parsed.message;
-    }
-    if (
-      "code" in parsed &&
-      typeof parsed.code === "string" &&
-      "message" in parsed &&
-      typeof parsed.message === "string"
-    ) {
-      return parsed.message;
-    }
-  } catch {
-    return message;
-  }
-  return message;
-}
-
 export function CollectorUserDrillPage() {
   const { userId } = useParams();
   const { token, user: currentUser } = useAuth();
@@ -195,8 +172,7 @@ export function CollectorUserDrillPage() {
       setRoleSheetOpen(false);
       setPendingRole(null);
     } catch (updateError) {
-      const message = updateError instanceof Error ? updateError.message : "Failed to update role";
-      setRoleError(parseRoleUpdateError(message));
+      setRoleError(updateError instanceof Error ? updateError.message : "Failed to update role");
     } finally {
       setRoleUpdating(false);
     }
@@ -226,8 +202,9 @@ export function CollectorUserDrillPage() {
       );
       setGrantCompOpen(false);
     } catch (updateError) {
-      const message = updateError instanceof Error ? updateError.message : "Failed to grant comp";
-      setGrantCompError(parseRoleUpdateError(message));
+      setGrantCompError(
+        updateError instanceof Error ? updateError.message : "Failed to grant comp",
+      );
     } finally {
       setGrantCompSaving(false);
     }

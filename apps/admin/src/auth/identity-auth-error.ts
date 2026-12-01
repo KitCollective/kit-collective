@@ -1,3 +1,5 @@
+import { errorMessage } from "../api/client.js";
+
 export class IdentityAuthError extends Error {
   readonly status: number;
 
@@ -18,7 +20,6 @@ export async function throwIdentityAuthError(
   response: Response,
   options: {
     invalidCredentialsMessage?: string;
-    fallbackMessage: string;
   },
 ): Promise<never> {
   if (response.status === 429) {
@@ -27,6 +28,5 @@ export async function throwIdentityAuthError(
   if (response.status === 401 && options.invalidCredentialsMessage) {
     throw new IdentityAuthError(401, options.invalidCredentialsMessage);
   }
-  const message = await response.text();
-  throw new IdentityAuthError(response.status, message || options.fallbackMessage);
+  throw new IdentityAuthError(response.status, await errorMessage(response));
 }
