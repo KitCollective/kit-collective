@@ -1,6 +1,6 @@
 # 38 · Own jersey: one three-step visibility choice
 
-Status: built (2026-12-01, not pushed)
+Status: landed on development (#559, 2026-12-01)
 Milestone: 2 · Samling og trøje
 Blocked by: 10, 36
 write-scope: apps/mobile/app/(tabs)/collection/[jerseyId].tsx, apps/mobile/src/jersey-detail/**, apps/mobile/src/ui/**, apps/mobile/src/locales/**, apps/api/src/collection/**, packages/api-contract/src/collection/**, packages/db/**

@@ -1,6 +1,6 @@
 # 24 · Inbox list
 
-Status: in-progress
+Status: landed on development
 Milestone: 4 · Søg, bud og indbakke
 Blocked by: 06
 write-scope: apps/mobile/app/(tabs)/inbox/index.tsx, apps/mobile/src/inbox/**, apps/mobile/src/ui/**

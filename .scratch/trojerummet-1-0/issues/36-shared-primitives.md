@@ -1,6 +1,6 @@
 # 36 · The shared primitives the other places need
 
-Status: built, not landed
+Status: landed on development
 Blocked by: 06
 write-scope: apps/mobile/src/ui/**, apps/mobile/src/kit-theme/**, apps/mobile/src/components/toast-config.tsx, apps/mobile/tests/kit-*.test.ts, docs/design-system.md
 

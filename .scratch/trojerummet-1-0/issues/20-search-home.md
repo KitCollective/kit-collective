@@ -1,6 +1,6 @@
 # 20 · Search home and typeahead
 
-Status: in-progress
+Status: landed on development
 Milestone: 4 · Søg, bud og indbakke
 Blocked by: 06
 write-scope: apps/mobile/app/(tabs)/search/**, apps/mobile/src/search/**, apps/mobile/src/ui/**, apps/api/src/catalog/**, packages/api-contract/src/**

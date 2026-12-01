@@ -1,6 +1,6 @@
 # 22 · Another Collector's jersey
 
-Status: in-progress
+Status: landed on development
 Milestone: 4 · Søg, bud og indbakke
 Blocked by: 20
 write-scope: apps/mobile/app/(tabs)/search/[jerseyId].tsx, apps/mobile/src/search/**, apps/mobile/src/ui/**

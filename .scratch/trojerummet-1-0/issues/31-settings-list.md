@@ -1,6 +1,6 @@
 # 31 · Settings as one list
 
-Status: built, not landed
+Status: landed on development
 Milestone: 6 · Profil og privatliv
 Blocked by: 30
 write-scope: apps/mobile/app/(tabs)/profile/**, apps/api/src/identity/**, packages/api-contract/src/identity/**
