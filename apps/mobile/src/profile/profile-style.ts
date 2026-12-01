@@ -29,6 +29,8 @@ export function profileStyle(theme: Theme) {
       alignItems: "baseline" as const,
       columnGap: theme.space.sm,
     },
+    /** Keeps the action and its label inside the screen with large text. */
+    shrinks: { flexShrink: 1, maxWidth: "100%" as const },
     textAction: {
       flexDirection: "row" as const,
       alignItems: "center" as const,

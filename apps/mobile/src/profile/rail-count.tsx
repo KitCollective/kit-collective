@@ -15,16 +15,20 @@ export function RailCount({ count, onSeeAsOthers }: { count: number; onSeeAsOthe
         <Text variant="seasonMd">{count}</Text>
         <Text variant="body">{words}</Text>
       </View>
-      <Pressable
-        testID="profile-see-as-others"
-        accessibilityLabel={copy.profile.seeAsOthers}
-        onPress={onSeeAsOthers}
-      >
-        <View style={style.textAction}>
-          <Text variant="label">{copy.profile.seeAsOthers}</Text>
-          <Icon name="chevron-forward" size="sm" />
-        </View>
-      </Pressable>
+      <View style={style.shrinks}>
+        <Pressable
+          testID="profile-see-as-others"
+          accessibilityLabel={copy.profile.seeAsOthers}
+          onPress={onSeeAsOthers}
+        >
+          <View style={style.textAction}>
+            <View style={style.shrinks}>
+              <Text variant="label">{copy.profile.seeAsOthers}</Text>
+            </View>
+            <Icon name="chevron-forward" size="sm" />
+          </View>
+        </Pressable>
+      </View>
     </View>
   );
 }
