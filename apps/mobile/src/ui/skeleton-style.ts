@@ -1,6 +1,7 @@
 import type { Theme } from "@/kit-theme/theme";
+import { stripSliceStyle } from "./jersey-rail-style";
 
-export type SkeletonShape = "tile" | "line" | "crest";
+export type SkeletonShape = "tile" | "line" | "crest" | "slice";
 
 export function skeletonStyle(theme: Theme, { shape }: { shape: SkeletonShape }) {
   const boxes = {
@@ -19,13 +20,16 @@ export function skeletonStyle(theme: Theme, { shape }: { shape: SkeletonShape })
       height: theme.size.crest.sm,
       borderRadius: theme.radius.pill,
     },
+    slice: { alignSelf: "stretch" as const, ...stripSliceStyle(theme) },
   };
   const box: {
     alignSelf?: "stretch";
     aspectRatio?: number;
     width?: number;
     height?: number;
-    borderRadius: number;
+    borderRadius?: number;
+    borderBottomLeftRadius?: number;
+    borderBottomRightRadius?: number;
   } = boxes[shape];
 
   return {

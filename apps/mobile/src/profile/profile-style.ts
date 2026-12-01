@@ -11,15 +11,41 @@ export function profileStyle(theme: Theme) {
       paddingHorizontal: theme.space.lg,
     },
     identityText: { flex: 1, gap: theme.space.xxs },
-    twoButtons: {
+    /** With an action beside it: the action moves under when large text leaves no room. */
+    identityWraps: { flexWrap: "wrap" as const },
+    identityTextBesideAction: { flexGrow: 1, flexBasis: theme.space.xxxl * 3 },
+    /** The count under the rail, with Se som andre trailing. It wraps with large text. */
+    railCount: {
       flexDirection: "row" as const,
-      gap: theme.space.sm,
+      flexWrap: "wrap" as const,
+      alignItems: "center" as const,
+      justifyContent: "space-between" as const,
+      columnGap: theme.space.md,
       paddingHorizontal: theme.space.lg,
+    },
+    railCountText: {
+      flexDirection: "row" as const,
+      flexWrap: "wrap" as const,
+      alignItems: "baseline" as const,
+      columnGap: theme.space.sm,
+    },
+    /** Keeps the action and its label inside the screen with large text. */
+    shrinks: { flexShrink: 1, maxWidth: "100%" as const },
+    textAction: {
+      flexDirection: "row" as const,
+      alignItems: "center" as const,
+      gap: theme.space.xxs,
+      minHeight: theme.size.hitTarget,
+    },
+    /** The hairline above the first row; each row draws its own below. */
+    rows: {
+      marginHorizontal: theme.space.lg,
+      borderTopWidth: 1,
+      borderTopColor: theme.color.borderSubtle,
     },
     half: { flex: 1 },
     /** Two buttons of equal width inside a container that has its own side padding. */
     pair: { flexDirection: "row" as const, gap: theme.space.sm },
-    strip: { flexDirection: "row" as const, gap: theme.space.xxs },
     stripPhoto: { flex: 1 },
     avatarBlock: {
       alignItems: "center" as const,
