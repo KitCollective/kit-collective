@@ -3,8 +3,11 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { identitySessionSchema } from "@kit/api-contract";
 import {
+  authThrottleHit,
   catalogLabel,
   club,
+  conversation,
+  conversationMessage,
   country,
   createDb,
   league,
@@ -152,9 +155,11 @@ describe("Admin take-down: jersey taken down mail (12)", () => {
     await app.close();
   });
 
-  beforeEach(() => {
+  beforeEach(async () => {
     store.failing = false;
     mailer.failing = false;
+    // Every test registers people from the same address.
+    await db.delete(authThrottleHit);
   });
 
   /** An owner with one jersey and one stored photo. */
@@ -299,5 +304,126 @@ describe("Admin take-down: jersey taken down mail (12)", () => {
 
     expect(response.statusCode).toBe(204);
     expect(await jerseyRows(owner.jerseyId)).toHaveLength(0);
+  });
+
+  /** Two bidders on one jersey: one Bud still pending, one the owner already answered. */
+  async function withBuds(owner: { userId: string; jerseyId: string }) {
+    const sendBud = async (status: "pending" | "declined") => {
+      counter += 1;
+      const email = `takedown-bidder-${counter}@example.com`;
+      const bidder = await register(email);
+      const pair = [owner.userId, bidder.user.id];
+      const lower = first(pair.sort());
+      const upper = lower === owner.userId ? bidder.user.id : owner.userId;
+      const thread = first(
+        await db
+          .insert(conversation)
+          .values({ lowerCollectorId: lower, upperCollectorId: upper })
+          .returning({ id: conversation.id }),
+      );
+      await db.insert(conversationMessage).values({
+        conversationId: thread.id,
+        senderId: bidder.user.id,
+        kind: "bid",
+        bidAmountDkk: 500,
+        bidStatus: status,
+        userJerseyId: owner.jerseyId,
+        jerseyClubId: fixture.clubId,
+        jerseySeasonId: fixture.seasonId,
+        jerseyType: "away",
+        jerseySize: "m",
+      });
+      return email;
+    };
+    const pending = await sendBud("pending");
+    const answered = await sendBud("declined");
+    resetRecordedMails();
+    return { pending, answered };
+  }
+
+  /** The database refuses to delete this jersey, after its photo bytes are already gone. */
+  async function refuseRowDelete(jerseyId: string) {
+    await pool.query(
+      `CREATE FUNCTION refuse_jersey_delete() RETURNS trigger LANGUAGE plpgsql AS $$
+       BEGIN RAISE EXCEPTION 'simulated database failure'; END $$`,
+    );
+    await pool.query(
+      `CREATE TRIGGER refuse_jersey_delete BEFORE DELETE ON user_jersey FOR EACH ROW
+       WHEN (OLD.id = '${jerseyId}') EXECUTE FUNCTION refuse_jersey_delete()`,
+    );
+    return () => pool.query("DROP FUNCTION refuse_jersey_delete() CASCADE");
+  }
+
+  async function photoBytes(jerseyId: string) {
+    const photo = first(
+      await db.select().from(userJerseyPhoto).where(eq(userJerseyPhoto.userJerseyId, jerseyId)),
+    );
+    return objectStore.getObject(photo.objectKey);
+  }
+
+  async function ownerDelete(email: string, jerseyId: string) {
+    const login = await app.inject({
+      method: "POST",
+      url: "/v1/identity/login",
+      payload: { email, password: "password123" },
+    });
+    const token = identitySessionSchema.parse(JSON.parse(login.body)).accessToken;
+    return app.inject({
+      method: "DELETE",
+      url: `/v1/collection/jerseys/${jerseyId}`,
+      headers: { authorization: `Bearer ${token}` },
+    });
+  }
+
+  it.each(["Take-down", "owner delete"])(
+    "keeps rows, photo bytes and pending Buds when the row delete of a %s fails",
+    async (path) => {
+      const owner = await ownerWithJersey();
+      await withBuds(owner);
+      const before = await photoBytes(owner.jerseyId);
+      const allowRowDelete = await refuseRowDelete(owner.jerseyId);
+      try {
+        const response =
+          path === "Take-down"
+            ? await takeDown(owner, { reason: "Regelbrud" })
+            : await ownerDelete(owner.email, owner.jerseyId);
+        expect(response.statusCode).toBe(500);
+      } finally {
+        await allowRowDelete();
+      }
+
+      expect(await jerseyRows(owner.jerseyId)).toHaveLength(1);
+      expect(before).not.toBeNull();
+      expect(await photoBytes(owner.jerseyId)).toEqual(before);
+      const buds = await db
+        .select({ status: conversationMessage.bidStatus })
+        .from(conversationMessage)
+        .where(eq(conversationMessage.userJerseyId, owner.jerseyId));
+      expect(buds.map((bud) => bud.status).sort()).toEqual(["declined", "pending"]);
+      expect(recordedMails).toHaveLength(0);
+
+      expect((await takeDown(owner)).statusCode).toBe(204);
+      expect(await jerseyRows(owner.jerseyId)).toHaveLength(0);
+    },
+  );
+
+  it("tells the bidder of a pending Bud the same as an owner delete, without the reason", async () => {
+    const deleted = await ownerWithJersey();
+    const deletedBuds = await withBuds(deleted);
+    expect((await ownerDelete(deleted.email, deleted.jerseyId)).statusCode).toBe(204);
+    const ownerDeleteMail = recordedMails.find((mail) => mail.to === deletedBuds.pending);
+    expect(ownerDeleteMail).toBeDefined();
+
+    const owner = await ownerWithJersey();
+    const buds = await withBuds(owner);
+    expect((await takeDown(owner, { reason: "Billeder fra en butik" })).statusCode).toBe(204);
+
+    expect(recordedMails.map((mail) => mail.to).sort()).toEqual([buds.pending, owner.email].sort());
+    const bidderMail = recordedMails.find((mail) => mail.to === buds.pending);
+    expect(bidderMail?.subject).toBe(ownerDeleteMail?.subject);
+    for (const fact of ["FC Copenhagen", "Ude · 2024/25", "500"]) {
+      expect(bidderMail?.text).toContain(fact);
+    }
+    expect(bidderMail?.text).not.toContain("Billeder fra en butik");
   });
 });
