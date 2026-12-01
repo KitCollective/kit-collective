@@ -1,6 +1,6 @@
 # 37 · Profile front: the collection is the identity
 
-Status: ready
+Status: landed on development
 Milestone: 6 · Profil og privatliv
 Blocked by: 09, 30, 31
 write-scope: apps/mobile/app/(tabs)/profile/index.tsx, apps/mobile/src/profile/**, apps/mobile/src/ui/**, apps/mobile/src/locales/**

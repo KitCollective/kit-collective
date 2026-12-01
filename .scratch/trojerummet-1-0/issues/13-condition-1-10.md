@@ -1,6 +1,6 @@
 # 13 · Condition from 1 to 10
 
-Status: ready
+Status: landed on development
 Milestone: 3 · Start og tilføj mange
 Blocked by: none
 write-scope: packages/domain/**, packages/db/**, packages/api-contract/src/**, apps/api/src/**, apps/mobile/src/ui/**, apps/mobile/src/jersey-detail/**, apps/mobile/src/capture/**, CONTEXT.md

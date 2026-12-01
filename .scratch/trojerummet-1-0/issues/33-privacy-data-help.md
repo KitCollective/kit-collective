@@ -1,6 +1,6 @@
 # 33 · Privacy choices, data, help and export
 
-Status: built, not landed
+Status: landed on development
 Milestone: 6 · Profil og privatliv
 Blocked by: 31
 write-scope: apps/mobile/app/(tabs)/profile/**, apps/api/src/identity/**, apps/api/src/collection/**, packages/db/**, packages/api-contract/src/**

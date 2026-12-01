@@ -24,16 +24,16 @@ Nicklas approved five redrawn screens on page 20, in two sets. Each replaces a b
 
 | Ticket | Screen | Replaces the board built by | Status |
 | --- | --- | --- | --- |
-| 37 | Profile front: the collection is the identity | 30 | ready |
-| 38 | Own jersey: one three-step visibility choice | 10 | ready |
-| 39 | Club and national team page: seasons, one card per jersey, wish tile | 21 | ready |
-| 40 | Send bid: adjust chips and a note with the bid | 23 | ready |
-| 41 | Inbox: one waiting row per jersey | 24 | ready |
+| 37 | Profile front: the collection is the identity | 30 | landed on development |
+| 38 | Own jersey: one three-step visibility choice | 10 | landed on development |
+| 39 | Club and national team page: seasons, one card per jersey, wish tile | 21 | landed on development |
+| 40 | Send bid: adjust chips and a note with the bid | 23 | landed on development |
+| 41 | Inbox: one waiting row per jersey | 24 | in-progress |
 
-38, 39 and 40 all change `apps/api/src/collection`, and 40 and 41 both change `apps/mobile/src/inbox`; run them one at a time. 41 needs no API change. Nicklas settled the open points on 2026-12-01, the last four that evening (the type role `seasonMd`, where the mark **Åben for bud** sits, the Bid note's length and sheet, the bids-on-one-jersey board); each ticket lists them under "Decided" and lists the defaults that stand until he says otherwise. All five are `ready`. 39 exports the neutral wish jersey from Paper as its first step.
+38, 39 and 40 all change `apps/api/src/collection`, and 40 and 41 both change `apps/mobile/src/inbox`; run them one at a time. 41 needs no API change. Nicklas settled the open points on 2026-12-01, the last four that evening (the type role `seasonMd`, where the mark **Åben for bud** sits, the Bid note's length and sheet, the bids-on-one-jersey board); each ticket lists them under "Decided" and lists the defaults that stand until he says otherwise. Tickets 37 to 40 have landed on `development`; 41 is in progress. 39 exports the neutral wish jersey from Paper as its first step.
 
 ## How the old and new look live side by side
 
 The existing `tokens.ts` and `useTheme()` stay untouched and keep serving screens that are not migrated. The Trøjerummet theme is added beside them, and a surface switches over in its own milestone. The old theme is deleted in milestone 7.
 
-Status values: `ready`, `needs-decision`, `in-progress`, `done`.
+Status values: `ready`, `needs-decision`, `in-progress`, `landed on development` (merged; what was and was not seen on a device is recorded in the ticket), `done`. Statuses were checked against `development` on 2026-12-01 for tickets 13, 15, 17 to 33, 36 to 41; tickets 01 to 12, 14 and 16 have not been re-checked and may be stale.

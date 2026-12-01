@@ -1,6 +1,6 @@
 # 28 · KitCollective+ sheet and purchase
 
-Status: built, not seen
+Status: landed on development, not seen
 Milestone: 5 · Ønsker og Plus
 Blocked by: 27
 write-scope: apps/mobile/src/premium/**, apps/mobile/src/ui/**
