@@ -597,7 +597,7 @@ While bulk photos sort, the sorting screen offers "Giv mig besked, når bunkerne
 _Avoid_: an automatic prompt when sorting starts; promising a push when none can be sent
 
 **Inbox** (UI: **Indbakke**):
-The collector messages place in tab slot 4 (envelope). One list: incoming Bid that wait for an answer first, then one row per Conversation (decided 2026-10-10; it replaces the separate messages and activity views). Not the Wishlist tab, not a general notification tray.
+The collector messages place in tab slot 4 (envelope). One list: incoming Bid that wait for an answer first, then one row per Conversation (decided 2026-10-10; it replaces the separate messages and activity views). Since 2026-12-01 (decided by Nicklas) the waiting Bids are shown as one row per UserJersey, not one per Bid: the row says how many Bids wait on that UserJersey, who gave the highest, and its amount. The Bids themselves are unchanged; each still lives in its own Conversation. Not the Wishlist tab, not a general notification tray.
 _Avoid_: heart / wishlist chrome in slot 4; a Match card in Inbox; messages | activity tabs; using the Collection header for inbox unread
 
 **Entitlement**:
@@ -609,7 +609,7 @@ The one thread between two collectors (decided 2026-10-10; before that, one thre
 _Avoid_: one thread per UserJersey; two parallel inbox tables; fake threads to avoid empty state
 
 **Bid** (UI: **bud**):
-A collector-to-collector bid message in a Conversation about one UserJersey — an integer DKK amount, not payment or checkout. Accept/decline records outcome in the thread; no money moves in this product gap.
+A collector-to-collector bid message in a Conversation about one UserJersey — an integer DKK amount, not payment or checkout. Since 2026-12-01 (decided by Nicklas) the bidder may write one optional **Bid note** with it, a short text that travels with the Bid to the owner. Whether the Bid note is stored on the Bid or as a message of its own beside it is not decided; until it is, no code names it. Accept/decline records outcome in the thread; no money moves in this product gap.
 _Avoid_: price overlay on Collection tiles; treating a bid as a marketplace purchase
 
 **Accepting a Bid** (decided 2026-10-10) closes the UserJersey for new Bid (open for bids turns off) and declines every other pending Bid on it. The owner may turn open for bids on again.

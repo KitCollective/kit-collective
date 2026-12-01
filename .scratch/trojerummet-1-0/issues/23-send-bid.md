@@ -6,7 +6,7 @@ Blocked by: 22
 write-scope: apps/mobile/app/(tabs)/search/send-bid/**, apps/mobile/src/search/**, apps/mobile/src/ui/**
 
 ## Boards (Paper page 20)
-- 08 Send bud
+- 08 Send bud (renamed "Forældet · 08 Send bud" on 2026-12-01; ticket 40 builds its replacement)
 - Søg · Send bud · Uden beløb
 - Søg · Send bud · Fejlede
 - Søg · Fremmed trøje · Bud sendt
