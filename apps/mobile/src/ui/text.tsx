@@ -17,15 +17,20 @@ export type TextProps = Pick<
   variant: TextVariant;
   color?: TextColor;
   align?: "left" | "center" | "right";
+  /** The variant's lighter face, where it has one. */
+  quiet?: boolean;
   children: ReactNode;
 };
 
-export function Text({ variant, color, align, children, ...native }: TextProps) {
+export function Text({ variant, color, align, quiet, children, ...native }: TextProps) {
   const theme = useKitTheme();
   const fontsEnabled = useKitFontsEnabled();
 
   return (
-    <NativeText {...native} style={textStyle(theme, { variant, color, align, fontsEnabled })}>
+    <NativeText
+      {...native}
+      style={textStyle(theme, { variant, color, align, quiet, fontsEnabled })}
+    >
       {children}
     </NativeText>
   );

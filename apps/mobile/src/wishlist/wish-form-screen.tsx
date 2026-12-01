@@ -19,7 +19,6 @@ import {
   buildWishSizeOptions,
   buildWishTypeOptions,
   canSaveWishlistEntry,
-  emptyWishlistCriteria,
   resolveWishlistSheetTitle,
   seedCriteriaForEdit,
   upsertWishlistEntry,
@@ -44,20 +43,28 @@ import {
   WishPickerRows,
   WishSaveDock,
 } from "./wish-form-fields";
+import { type WishSeedParams, wishSeedCriteria } from "./wish-seed";
 import { WishlistLoading } from "./wishlist-list";
 
 function findCachedEntry(entryId: string | null): WishlistEntry | null {
   return readPlaceOverview("wishlist")?.entries.find((entry) => entry.id === entryId) ?? null;
 }
 
-export function WishFormScreen({ entryId }: { entryId: string | null }) {
+export function WishFormScreen({
+  entryId,
+  seed,
+}: {
+  entryId: string | null;
+  /** What a new wish starts with. A wish being edited reads its own entry instead. */
+  seed?: WishSeedParams;
+}) {
   const router = useRouter();
   const { accessToken, requestPremiumAccess, closePaywall, plus } = useAuth();
   const lapsed = resolveWishlistPage(plus.accessState) === "lapsed";
 
   const [cachedEntry] = useState(() => findCachedEntry(entryId));
   const [criteria, setCriteria] = useState<WishlistCriteria>(() =>
-    cachedEntry ? seedCriteriaForEdit(cachedEntry) : emptyWishlistCriteria(),
+    cachedEntry ? seedCriteriaForEdit(cachedEntry) : wishSeedCriteria(entryId ? {} : (seed ?? {})),
   );
   const [seeding, setSeeding] = useState(entryId !== null && cachedEntry === null);
   const [saving, setSaving] = useState(false);

@@ -18,6 +18,8 @@ export type TextOptions = {
   variant: TextVariant;
   color?: TextColor;
   align?: "left" | "center" | "right";
+  /** The role's lighter face, where it has one: an item that is not the chosen one. */
+  quiet?: boolean;
   /** False when the brand faces failed to load. */
   fontsEnabled?: boolean;
 };
@@ -53,9 +55,10 @@ const printCapMiddleEm = 0.439 + 0.688 / 2;
 /** No height here on purpose: text must be free to grow with Dynamic Type. */
 export function textStyle(
   theme: Theme,
-  { variant, color = "contentPrimary", align, fontsEnabled = true }: TextOptions,
+  { variant, color = "contentPrimary", align, quiet, fontsEnabled = true }: TextOptions,
 ): KitTextStyle {
   const role = theme.type[variant];
+  const face = (quiet && role.quietFontFamily) || role.fontFamily;
   const style: KitTextStyle = {
     fontSize: role.fontSize,
     lineHeight: role.lineHeight,
@@ -63,7 +66,7 @@ export function textStyle(
   };
 
   if (fontsEnabled) {
-    style.fontFamily = role.fontFamily;
+    style.fontFamily = face;
     if (role.fontFamily.startsWith("SairaExtraCondensed")) {
       // The extra room is taken back above and below, so layout keeps the theme's line height
       // with the capitals in its middle.
@@ -74,7 +77,7 @@ export function textStyle(
       style.marginBottom = -below;
     }
   } else {
-    style.fontWeight = weightOf(role.fontFamily);
+    style.fontWeight = weightOf(face);
   }
   if (role.uppercase) {
     style.textTransform = "uppercase";

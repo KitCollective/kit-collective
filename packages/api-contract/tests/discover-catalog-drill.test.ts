@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { collectionDiscoverCatalogDrillSchema } from "../src/collection/bidding.js";
 
+const card = {
+  openForBid: true,
+  playerLabel: "Jonas Wind",
+  playerNumber: "23",
+  ownerLocation: "København",
+};
+
 const jersey = {
   id: "11111111-1111-4111-8111-111111111111",
   clubId: "22222222-2222-4222-8222-222222222222",
@@ -23,8 +30,21 @@ const jersey = {
 };
 
 describe("collectionDiscoverCatalogDrillSchema", () => {
-  it("accepts a Club or Player drill with a matching jersey grid", () => {
-    expect(
+  it("accepts a Club or NationalTeam drill whose jerseys carry the card facts", () => {
+    for (const kind of ["club", "national_team"]) {
+      const drill = {
+        kind,
+        id: jersey.clubId,
+        title: "F.C. København",
+        count: 1,
+        jerseys: [{ ...jersey, card }],
+      };
+      expect(collectionDiscoverCatalogDrillSchema.parse(drill)).toEqual(drill);
+    }
+  });
+
+  it("refuses a Club drill without the card facts", () => {
+    expect(() =>
       collectionDiscoverCatalogDrillSchema.parse({
         kind: "club",
         id: jersey.clubId,
@@ -32,13 +52,21 @@ describe("collectionDiscoverCatalogDrillSchema", () => {
         count: 1,
         jerseys: [jersey],
       }),
-    ).toEqual({
-      kind: "club",
+    ).toThrow();
+  });
+
+  it("keeps a Player drill as it was and refuses card facts there", () => {
+    const drill = {
+      kind: "player",
       id: jersey.clubId,
-      title: "F.C. København",
+      title: "Jonas Wind",
       count: 1,
       jerseys: [jersey],
-    });
+    };
+    expect(collectionDiscoverCatalogDrillSchema.parse(drill)).toEqual(drill);
+    expect(() =>
+      collectionDiscoverCatalogDrillSchema.parse({ ...drill, jerseys: [{ ...jersey, card }] }),
+    ).toThrow();
   });
 
   it("accepts a Kit drill with a matching jersey grid", () => {
