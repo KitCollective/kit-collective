@@ -127,8 +127,7 @@ beforeEach(() => {
   URL.createObjectURL = () => "blob:photo";
   URL.revokeObjectURL = () => undefined;
   requests = [];
-  handler = (path) =>
-    path.endsWith("/photos/p") ? new Response(new Blob(["x"])) : json(200, USER);
+  handler = (path) => (path.endsWith("/photos/p") ? new Response("x") : json(200, USER));
   vi.stubGlobal("fetch", async (input: string, init: RequestInit = {}) => {
     const path = new URL(input).pathname.replace(/^\/v1/, "");
     requests.push({
@@ -263,7 +262,7 @@ describe("sign out", () => {
     const loading = loadAuthenticatedBlob(PHOTO, "old-token").catch(() => undefined);
 
     await act(async () => auth.logout());
-    arrive(new Response(new Blob(["x"])));
+    arrive(new Response("x"));
     await loading;
 
     expect(peekAuthenticatedBlob(PHOTO, "old-token")).toBeNull();
