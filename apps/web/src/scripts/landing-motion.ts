@@ -64,6 +64,13 @@ function hero() {
 
 type NetworkHints = { saveData?: boolean; effectiveType?: string };
 
+declare global {
+  /** The Network Information API, which only some browsers have. */
+  interface Navigator {
+    connection?: NetworkHints;
+  }
+}
+
 /**
  * The loop is decoration, so it only loads once the page is done, and not at all with reduced
  * motion, data saver or a slow connection. Until it can play the still stays; if it never plays
@@ -72,8 +79,8 @@ type NetworkHints = { saveData?: boolean; effectiveType?: string };
 function heroLoop(section: HTMLElement) {
   const video = section.querySelector<HTMLVideoElement>("[data-hero-loop]");
   if (!video || reduced) return;
-  const network = (navigator as Navigator & { connection?: NetworkHints }).connection;
-  if (network?.saveData || /2g/.test(network?.effectiveType ?? "")) return;
+  const network: NetworkHints = "connection" in navigator ? (navigator.connection ?? {}) : {};
+  if (network.saveData || /2g/.test(network.effectiveType ?? "")) return;
 
   const load = () => {
     for (const source of Array.from(video.querySelectorAll("source"))) {
