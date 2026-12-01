@@ -18,13 +18,14 @@ import {
 } from "@kit/db";
 import { FastifyAdapter, type NestFastifyApplication } from "@nestjs/platform-fastify";
 import { Test } from "@nestjs/testing";
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { AppModule } from "../dist/app.module.js";
 import { saveNotificationPrefs } from "../dist/notify/notification-prefs.js";
 import { PushGate } from "../dist/notify/push/push-gate.service.js";
 import { PUSH_SENDER } from "../dist/notify/push/push-sender.adapter.js";
 import { RecordingPushSender } from "../dist/notify/push/recording-push.adapter.js";
 import { clearAuthThrottleHits } from "./helpers/auth-throttle.js";
+import { trackMatching } from "./helpers/matching.js";
 
 const migrationsFolder = path.join(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -44,6 +45,7 @@ describe("The push gate /v1", () => {
   const sender = new RecordingPushSender();
   const fixture = { clubId: "", seasonId: "" };
   let counter = 0;
+  let matchingDone: () => Promise<void>;
 
   beforeAll(async () => {
     process.env.DATABASE_URL = DATABASE_URL;
@@ -63,6 +65,7 @@ describe("The push gate /v1", () => {
     app.setGlobalPrefix("v1");
     await app.init();
     await app.getHttpAdapter().getInstance().ready();
+    matchingDone = trackMatching(app);
   }, 60_000);
 
   afterAll(async () => {
@@ -147,11 +150,16 @@ describe("The push gate /v1", () => {
       photos: [{ role: "front", source: "gallery", contentBase64: JPEG_BASE64 }],
     });
     expect(response.statusCode).toBe(201);
+    await matchingDone();
     return collectionSaveResponseSchema.parse(response.json()).jersey.id;
   }
 
-  const openForBids = (owner: Collector, jerseyId: string, on = true) =>
-    call(owner, "PATCH", `/v1/collection/jerseys/${jerseyId}/bidding`, { biddingEnabled: on });
+  async function openForBids(owner: Collector, jerseyId: string, on = true) {
+    await call(owner, "PATCH", `/v1/collection/jerseys/${jerseyId}/bidding`, {
+      biddingEnabled: on,
+    });
+    await matchingDone();
+  }
 
   async function bid(bidder: Collector, jerseyId: string) {
     const response = await call(bidder, "POST", `/v1/collection/jerseys/${jerseyId}/bids`, {
@@ -293,10 +301,9 @@ describe("The push gate /v1", () => {
     expect(pushesTo(watcher)).toEqual([]);
 
     await openForBids(owner, jerseyId);
-    await vi.waitFor(() => expect(pushesTo(watcher)).toHaveLength(1));
+    expect(pushesTo(watcher)).toHaveLength(1);
     await openForBids(owner, jerseyId, false);
     await openForBids(owner, jerseyId);
-    await new Promise((resolve) => setTimeout(resolve, 300));
 
     expect(pushesTo(watcher)).toEqual([
       {
@@ -310,6 +317,8 @@ describe("The push gate /v1", () => {
 
   it("keeps unapproved words away from a sender that reaches phones", async () => {
     const { owner, jerseyId } = await openJersey();
+    // Opening it may have told an earlier case's wisher, while the sender still only recorded.
+    sender.sent.length = 0;
     Object.defineProperty(sender, "reachesPhones", { value: true, configurable: true });
     try {
       await bid(await collector(), jerseyId);
