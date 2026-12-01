@@ -1,6 +1,6 @@
 # Admin operations: tickets
 
-Local tickets (no Linear for now; decided 2026-12-01). Spec: `../spec.md`. Only milestone 1 is cut; later milestones are cut when the one before is done. All are `draft` until Nicklas approves; then `ready`.
+Local tickets (no Linear for now; decided 2026-12-01). Spec: `../spec.md`. Only milestone 1 is cut; later milestones are cut when the one before is done. Nicklas approved 01 to 03 on 2026-12-01; they are built. 13 was found while proving 01 and comes next: without it no Admin change saves in a browser. The rest are `draft` until he approves.
 
 | Ticket | What it fixes | Blocked by |
 | --- | --- | --- |
@@ -16,6 +16,7 @@ Local tickets (no Linear for now; decided 2026-12-01). Spec: `../spec.md`. Only 
 | 10 | Offer asks before saving | 08 |
 | 11 | Fetch kits in the background | 06 |
 | 12 | Build needs an API address | none |
+| 13 | A browser may PATCH and DELETE | none |
 
 Proposed order: 01, 02, 03, then 08, 04, 05, 07, 06, then 10, 09, 11, 12. Tickets whose write-scope overlaps run one at a time: 02, 03 and 04 share the collection service; 04, 05 and 07 share the Collectors page; 08 touches every page.
 
