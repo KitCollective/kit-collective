@@ -3,7 +3,7 @@
 AI-ready visual and interaction lock for in-scope surfaces.
 Agents apply this file. Flag missing context; do not invent values, tokens, variants, or rules.
 
-**Surfaces in scope**: `mobile` (deep), `web` (thin, share/OG), `admin` (operator dashboard), `email` (transactional mail, Revision 2026-10-10; see Patterns → Transactional e-mail). `api` is out of this lock.
+**Surfaces in scope**: `mobile` (deep), `web` (thin, share/OG), `admin` (operator dashboard), `email` (transactional mail, Revision 2026-12-01, which supersedes Revision 2026-10-10; see Patterns → Transactional e-mail). `api` is out of this lock.
 **Modes**: Lock 2026-08-22. Gap 2026-08-23 (`admin`). Gap 2026-08-23 (`mobile` collection chrome + brand type). Gap 2026-08-23 (`mobile` Tilføj trøje Confirm — one screen, not Stamdata/Detaljer tabs). Gap 2026-08-24 (brand kit SVG files + admin header/login/favicon placement). Gap 2026-08-28 (`mobile` Indbakke — slot 4 envelope, Beskeder | Aktivitet, thread, send-bud). Gap 2026-08-28 (`mobile` own Profil — identity, favorites, settings under Profil, Switch, Avatar, log-out Sheet). Gap 2026-09-04 (`mobile` collection empty: title + shirt diagram + hug `Tilføj trøje`; tab bar Lunar capsule — compact height `space.inset.lg × 2 + space.inset.md`, center plus CTA is a solid oval and the active well is a contained wider-than-tall glass background that follows a swipe, magnifies only while dragged, then hops to the nearest place, `radius.pill`, `space.inset.md` sides, `space.inset.lg` bottom). Gap 2026-09-04 (`mobile` well travel hard-clamped to the first and last place — no overshoot; capture Chooser is a Sheet `form` from the plus with single-choice icon + title + helper rows, nothing preselected, and a Næste / Annuller dock — one face shared with the post-Save re-entry, not a full-screen place). Gap 2026-09-05 (`mobile` bottom navigation switched to Expo Router `NativeTabs` — native system Liquid Glass; five labelled tabs in order Samling · Indbakke · Søg **center** · Ønsker · Profil; capture moved to the Samling header action, no center-plus tab; Ønsker is now its own tab; the native bar stays on detail drills (native default, no hide-on-drill) and the capture flow moved to a `(capture)` modal group over the tabs — **supersedes** the 2026-09-04 Lunar capsule + well + center-plus entries). Gap 2026-09-05 (`mobile` Tilføj trøje Chooser — the single-choice + Næste / Annuller dock is replaced by **direct-action rows**: each row commits its source on tap with a trailing `chevron`, no commit button and no “vælg en mulighed” caption; the row **Upload filer** is renamed **Upload billeder** and the caption is trimmed; the top-left Luk chrome button is dropped in favour of a footer `tertiary` **Annuller**; the system picker launches only after the Sheet's Modal has fully dismissed — **supersedes** the 2026-09-04 single-choice / Næste Chooser entry). Gap 2026-09-05 (`mobile` Confirm redesign — Photo lightbox + fade Button dock + one-layer club/season pickers). Gap 2026-09-05 (`mobile` photo roles — four universal Confirm slots Forside / Bagside / Venstre / Højre plus many optional Andet photos with a free Beskrivelse, max 10 photos per jersey; repeat camera is shoot-first with a filmstrip, no role overlay; gallery branch ≤10 → one jersey, >10 → bulk; **supersedes** “roles stay three” and the same-day deferred photo-role row). Gap 2026-09-05 (`mobile` Confirm Data/Detaljer drills — **supersedes** the same-day Identitet/Tilstand cards: the Confirm hub keeps photos, Vision, and **Gem**; two Chooser-style rows (**Data**, **Detaljer**) lead with a 44px progress donut (`fill.primary` on `fill.secondary` track) and a trailing chevron; **Data** is a stack page for club, season, kit type, optional player/batch/notes; **Detaljer** is a stack page for size and condition; each drill has chevron-back left of the title and **Gem** in a fade dock; not tabs and not a numbered stepper). Gap 2026-09-06 (`mobile` Confirm hub chrome — pinned **Bekræft** title with inverted fade/blur; jersey index squares with a leading circular add; framed photo viewer with on-image role captions; unbound strip below the viewer, no **Flere trøjer i denne upload**). Gap 2026-09-06 (`mobile` Confirm photos — recategorise is tap + lightbox only; long-press drag is out — **supersedes** the same-day drag-swap lock). Gap 2026-09-06 (`mobile` Confirm Data/Detaljer hub cards — each section is its own bordered box; the 44px donut shows `n/n` in `type.monoSm` and strokes `warning` while incomplete then `fill.primary` when complete; the caption swaps to a one-line filled overview; optional **Noter** moves onto the **Detaljer** drill — **supersedes** the same-day hub Noter field and the hairline-grouped pair of rows). Gap 2026-09-06 (`mobile` Confirm Data/Detaljer facts — **supersedes** the same-day bordered boxes and one-line ` · ` caption: no outer card; a wrapping row of compact `radius.pill` capsules (`captionSm`) shows each field; filled = `fill.secondary` + `content.primary`; empty = dashed `border.subtle` + placeholder (`Klub` / `Sæson` / `Type` / `Spiller` / `Størrelse` / `Stand`); Spiller is optional preview, not a Save-required hub field). Gap 2026-09-06 (`mobile` Confirm Detaljer drill — size and condition sit unframed on canvas, no `surface` group or hairline; **Noter** uses the same `type.label` heading as Størrelse / Stand, with muted **Valgfrit** (`caption` / `content.muted`) beside the title, not as helper under the box). Gap 2026-09-06 (`mobile` Confirm hub Data/Detaljer boxed again — **supersedes** the same-day facts gap for **row chrome** only: hub **Data** and **Detaljer** are each their own `surface` bordered box (`border.subtle`, `radius.md`); fact capsules stay inside; Detaljer drill size/condition stay unframed). Gap 2026-09-06 (`mobile` Confirm hub Data/Detaljer last in the column — **supersedes** the same-day boxed-again **placement** only: the two cards sit just above fade **Gem**, equal height, side-by-side (`flexDirection: row`, `alignItems: stretch`); a flex spacer holds them down when the photo belts are short; they remain the last scrolled block when the belts grow). Gap 2026-09-06 (`mobile` Confirm hub Data/Detaljer stacked full width — **supersedes** the same-day side-by-side **layout** only: the two cards are full-width and **stacked** in a column just above fade **Gem**, sharing one `minHeight` (measured to the taller **Data** card) so they read as an equal pair; the shorter **Detaljer** card centres its content in that height; each card is one vertically-centred row of donut + title/capsules column + trailing chevron, so both donuts and both chevrons align as a pair; the flex spacer and bottom-anchoring are unchanged. Also: **no** Save-block helper string over the hub **Gem** (the donuts + dashed capsules carry the missing-field signal; enablement unchanged); and the sandbox strip tucks under the photo viewer at `space.gapMd` instead of the column's `space.gapLg`). Gap 2026-09-06 (`mobile` Confirm hub exit — the pinned **Bekræft** header gains a top-left circular **Luk** (X) chrome button (`withAlpha(content.primary, 0.06)` disc, `radius.pill`, hit 44) beside the title; tapping it `router.replace`s to `/(tabs)/collection`, dismissing the `(capture)` modal to Samling, and the local draft persists — no discard prompt). Gap 2026-09-06 (`mobile` Confirm **AI Vision Analyzer banner** — a persistent status strip in the Vision slot under the sandbox, above the flex spacer and the Data/Detaljer cards, with four states `inactive` / `out-of-quota` / `analyzing` / `success`: a static AI icon (`sparkles`) leads the `type.body` text; `analyzing` adds a trailing `ActivityIndicator` and a light-blue skeleton tint composed from the `info` token via `withAlpha` (no invented hex); `success` uses the Banner `success` tone (green) — sanctioned here because Banner already locks `tone: success`, and it is **not** the donut, which stays "never `success` green". **Flagged gaps** (do not silently resolve): the Banner primitive locks a plain `fill.secondary` background with no leading icon, no trailing accessory, and no neutral tone — this banner needs a leading-icon + trailing-accessory + `info`-tint variant, and a neutral `inactive` (`border.subtle`) state; and the Danish-first copy `AI Vision analyserer …` is provisional pending a locked product string. The banner never gates **Gem** — Save never waits on Vision). Gap 2026-09-06 (`mobile` **Toast** — a new animated bottom-anchored feedback primitive, one global `ToastHost` mounted at the app root above the tabs and the `(capture)` modal group. It floats above the current screen's bottom chrome (native tab bar or a Button dock) using safe-area insets plus a reserved dock-clearance height, slides up + fades in with Reanimated (opacity-only under reduced motion), auto-dismisses per toast, stacks newest-at-bottom with a cap of 3, and swipe-dismisses. Tone maps to the locked `danger` / `warning` / `info` / `success` tokens (accent border + leading Ionicon, never color alone); chrome is composed from `surface.raised` + `radius.md` + the `elevation.overlay` whisper shadow. The **save-failure** path (`Kunne ikke gemme trøjen` + **Prøv igen**) now fires a `danger` toast instead of the inline `danger` Banner on Confirm and first-session details. **Flagged gaps** (do not silently resolve): (1) the Banner primitive is locked as persistent/until-dismissed and its **Unsupported** line forbids "a toast on top of **Gemt**" — that bars a *success* toast over the saved state; this gap adds an explicit allowance for an **error** toast for *save failure*, which is a different surface and not the success-over-Gemt case; and (2) there is no discrete dock-height token, so the toast reuses `BUTTON_DOCK_FADE_SCROLL_PADDING` (+ safe-area bottom) as the Confirm dock clearance and `tabBarContentInset` for the native tab bar — flag if the lock wants a named dock-height token). Gap 2026-09-06 (`mobile` **Toast → standard library** — **supersedes** the same-day bespoke Toast host: the hand-rolled Reanimated-in-`Modal` `ToastHost` would not render at runtime in Expo Go, so it is replaced by **`react-native-toast-message@2.5.0`** (pure-JS, no native module / config plugin / rebuild — safe in Expo Go and dev clients). A small custom `error` config renderer keeps the app danger chrome (`fill.secondary` bg, 1px `danger` border, `alert-circle`, **Prøv igen**). Two hosts mount at the app root and inside the `(capture)` fullScreenModal group (library ref-priority stack routes to the topmost), bottom-anchored via `useSafeAreaInsets` + dock clearance. **Accepted deviations** from the bespoke lock (chose reliability over pixel-match): single visible toast (no 3-deep stack), library-default swipe + spring/fade motion instead of the tuned slide-up. Save stays fire-and-forget). Gap 2026-09-06 (`mobile` **Capture loading transition + single Confirm exit** — two fixes to the capture flow's navigation seams. (1) The Upload billeder branch no longer opens the system picker inline over a blank Samling: it pushes a `(capture)/loading` route (fade, same as the camera screen) that shows a canvas + centred `ActivityIndicator` + one Danish caption (`Åbner dine billeder …`, then `Forbereder trøjen …`), launches the picker only after the native-stack **`transitionEnd`** enter event fires (the canonical "this screen is fully presented and top-most" signal; reduced motion enters with `animation: "none"` and uses a double-`requestAnimationFrame` paint tick instead, plus a last-resort timeout backstop) — **not** inline on mount and **not** on an `InteractionManager` tick, which clears before the native modal presentation finishes so the picker opened while Samling was still the top view controller. That keeps the "picker only after the Chooser Sheet's Modal dismissed" invariant *and* makes the loading screen the visible top surface before the OS picker presents on top of it — and then **replaces itself** with Confirm on a pick (single same-stack transition) or **dismisses** the modal on cancel. It is not the branded splash plate and not the Vision analysing screen, and Save never waits on it. (2) Confirm's **Luk** and the redirect-away effect now share one guarded `router.dismissTo("/(tabs)/collection")` (idempotent via an `exitedRef`), **superseding** the same-day Luk `router.replace` — a `replace` from inside the fullScreenModal stacked a fresh tabs screen on top of the closing modal, so exit double-hopped; `dismissTo` pops the modal to Samling in one transition. The drills' redirect-away uses the same `dismissTo`. **Flagged gap** (do not silently resolve): the loading captions `Åbner dine billeder …` / `Forbereder trøjen …` are provisional pending a locked product string). Gap 2026-09-13 (`mobile` Confirm + Søg NationalTeam sibling — catalog picker and Confirm Data treat Club and NationalTeam as siblings, not a Club kind. Overlay title/placeholder is **Vælg klub eller landshold** / **Søg klub eller landshold**; hub capsule placeholder stays **Klub** (side name, including Danmark, sits in that slot). Save-required side is Club xor NationalTeam. Søg typeahead and catalog drill include NationalTeam as its own landing (identity + UserJersey grid), sibling of Club. **Flagged**: Confirm hi-fi still shows club-only picker chrome; do not invent a second Data row or a Landshold chip group. Samling tile `heading-sm` stays the side label.) Light is the default canvas. Dark is a full token mode on `mobile` and `web` that follows the system appearance. `admin` is **light only** this gap — do not invent a dark admin canvas.
 **Owner**: Nicklas
 **Latest revision**: 2026-12-01, Trøjerummet (`mobile`): own Profil front, the three-step Jersey visibility on own jersey, and the Club page under Søg, decided by Nicklas; see Trøjerummet 5 → Changes 2026-12-01. Before that: 2026-11-30, Logo: brand kit v2.0 "Skjoldet" replaces brand kit v1.0 (the KC plate) on every surface, decided by Nicklas; see Foundations → Logo. Before that: 2026-11-28, Trøjerummet (`mobile`), below.
@@ -16,7 +16,7 @@ Agents apply this file. Flag missing context; do not invent values, tokens, vari
 
 ## Revision 2026-11-28: Trøjerummet (mobile)
 
-Status: `locked` (decided by Nicklas). Scope: `mobile`. `web`, `admin` and `email` are unchanged.
+Status: `locked` (decided by Nicklas). Scope: `mobile`. `web`, `admin` and `email` are unchanged. *(Since Revision 2026-12-01 `email` uses these colour values too; see Patterns → Transactional e-mail.)*
 
 **Precedence**: where this revision and any text below disagree about `mobile`, this revision wins.
 
@@ -77,7 +77,7 @@ Rules:
 | `scrim` | `rgba(27,28,31,.45)` | `rgba(0,0,0,.6)` | behind sheets |
 
 Checked contrast: secondary text 5.9:1 on white, 6.8:1 on dark canvas; ink on `attention` 11.9:1; danger and success above 5.8:1 in both modes. Colour is never the only signal.
-Removed: `identityWash*` on mobile (e-mail keeps its own), `warning` (replaced by `attention`), `info` (flag before reuse).
+Removed: `identityWash*` on mobile (and, since Revision 2026-12-01, on `email`), `warning` (replaced by `attention`), `info` (flag before reuse).
 
 #### Trøjerummet type
 | Role | Face | Size / line | Use |
@@ -262,7 +262,7 @@ Verify on a real device in a release build.
 WCAG AA for text and essential controls; 44pt targets (`ConditionScale` cells are about 35pt wide, so drag and an adjustable accessibility role are required); Dynamic Type without clipped heights; screen-reader name with value and state; reduce motion.
 
 ### Trøjerummet 8: deferred and open
-- `web`, `admin`, `email` keep their current rules. E-mail still uses the old palette and the identity wash.
+- `web` and `admin` keep their current rules. *(Until 2026-12-01 this line also said that e-mail keeps the old palette and the identity wash; superseded by Revision 2026-12-01, see Patterns → Transactional e-mail.)*
 - Logo and app icon: brand kit v2.0 "Skjoldet" since 2026-11-30 (see Logo). *(Until 2026-11-30 this line said "Logo and app icon are unchanged"; superseded by Nicklas.)*
 - Remote (server-sent) themes: the `Theme` object is serialisable so they can be added; not built.
 - Dark mode is drawn for two screens only; the tokens above are the rule for the rest. Check each on device.
@@ -423,7 +423,7 @@ Status: `locked`
 
 **Relationships**: Elevation uses `surface` / `surface.raised` plus scrim, not a random lighter hex. Focus uses the border/focus foundation, not the wash.
 
-**Constraints**: Text and essential controls meet WCAG AA against their surface. Color is never the only error or selected signal. `identity.wash` is forbidden: behind a jersey photo, on body text, on a primary CTA, as success/warning/danger/info. Revision 2026-10-10: on `email` the identity colours may fill the magnets of the tactical board, and nothing else (Patterns → Transactional e-mail). Wash variants 2 and 3 are deferred. `admin` uses the **light** aliases only — do not apply dark semantic aliases on that surface. Own Profil dark (hi-fi 5o) uses **these** dark aliases — do not copy the artifact hex `#0B0B0B` / `#1C1C1C` / `#2E2E2E` as new tokens.
+**Constraints**: Text and essential controls meet WCAG AA against their surface. Color is never the only error or selected signal. `identity.wash` is forbidden: behind a jersey photo, on body text, on a primary CTA, as success/warning/danger/info. Revision 2026-12-01: the identity colours are not used on `email` at all; the 2026-10-10 exception for the magnets of the tactical board is withdrawn with the board (Patterns → Transactional e-mail). Wash variants 2 and 3 are deferred. `admin` uses the **light** aliases only — do not apply dark semantic aliases on that surface. Own Profil dark (hi-fi 5o) uses **these** dark aliases — do not copy the artifact hex `#0B0B0B` / `#1C1C1C` / `#2E2E2E` as new tokens.
 
 **Example** *(not a rule)*: Collection screen `canvas`; jersey tile `surface` with photo full-bleed inside the radius; caption `content.secondary`; **Save** `fill.primary`. Admin table: Base Data Table zebra (`fill.secondary` / `surface`); hover is one shade darker (`border.subtle` on a gray row, `fill.secondary` on a white row). Not `identity.wash`.
 
@@ -669,11 +669,11 @@ Status: `locked` (Revision 2026-11-30: brand kit v2.0, "Skjoldet", decided by Ni
 | `kitcollective-appicon-android-foreground.svg` | Android adaptive icon foreground (white shield, transparent, inside the safe zone) | Adaptive icon over background `#1B1C1F`. Also the monochrome (themed) layer. |
 | `kitcollective-appicon-android-round.svg` | Android round (white shield on an ink circle) | Legacy round / Play icon. |
 
-Expo cannot read SVG for icons and splash, so `apps/mobile/assets/brand/` also holds PNG renders of the same files with the same base name (`kitcollective-appicon-*.png` 1024×1024, the three iOS ones without an alpha channel; `kitcollective-mark-{black,white}.png` for the splash screen; `kitcollective-favicon.png`). A PNG is always rendered from its SVG, never drawn. E-mail uses PNG renders of the lockup (`apps/api/assets/email/lockup-{light,dark}.v2.png`).
+Expo cannot read SVG for icons and splash, so `apps/mobile/assets/brand/` also holds PNG renders of the same files with the same base name (`kitcollective-appicon-*.png` 1024×1024, the three iOS ones without an alpha channel; `kitcollective-mark-{black,white}.png` for the splash screen; `kitcollective-favicon.png`). A PNG is always rendered from its SVG, never drawn. E-mail uses PNG renders of the lockup (`apps/api/assets/email/lockup-{light,dark}.v2.png`) and, since Revision 2026-12-01, one pre-rendered image per headline and scheme in the same folder (Patterns → Transactional e-mail).
 
 **Removed with v1.0**: `kitcollective-monogram-{black,white}.svg` (the filled KC plate; `kitcollective-mark-{black,white}.svg` takes its jobs) and `kitcollective-monogram-outline.svg` (no outline variant exists in v2.0; none of the three was referenced by code).
 
-**Hosts**: `apps/admin/public/assets/` (admin). `apps/mobile/assets/brand/` (Expo). `apps/web/public/open/index.html` inlines the wordmark. The landing page (`apps/web/src/components/Shield.astro`) inlines the shield for the badge in its navigation, footer and push example. `apps/api/assets/email/` holds the mail lockups. Do not invent another brand package.
+**Hosts**: `apps/admin/public/assets/` (admin). `apps/mobile/assets/brand/` (Expo). `apps/web/public/open/index.html` inlines the wordmark. The landing page (`apps/web/src/components/Shield.astro`) inlines the shield for the badge in its navigation, footer and push example. `apps/api/assets/email/` holds the mail lockups and the mail headline images. Do not invent another brand package.
 
 **Usage**:
 - `admin` header: **wordmark-black**. Not lockup. Not the string “KitCollective Admin”.
@@ -686,7 +686,7 @@ Expo cannot read SVG for icons and splash, so `apps/mobile/assets/brand/` also h
 - Native splash screen (`mobile`, before the app has loaded): the shield alone, centred; **mark-black** on `#FFFFFF` in light, **mark-white** on `#121315` in dark (the Trøjerummet `canvas` values). No wordmark, no motion.
 - Share / Open Graph: jersey dominates; wordmark or shield in the wash strip only.
 - Store / home-screen icons: appicon files. iOS gets light, dark and tinted; Android gets the adaptive foreground over `#1B1C1F`. A `store-square` file is **not** in the kit — flag; do not invent it.
-- Transactional e-mail: the lockup PNG in the Top, per scheme.
+- Transactional e-mail: the lockup PNG first in the Head, above the headline, per scheme: black on light, white on dark. Never the shield alone, never the retired KC lockup (`lockup-{light,dark}.v1.png`).
 - Primary CTA fill is never a logo color. Brand-book in-book mocks with a wordmark **collection** header are **not** a Samling placement rule.
 
 **Relationships**: The ink is the Trøjerummet `contentPrimary` / `fillPrimary` light value. Identity wash may sit as a thin OG top strip with the wordmark or shield; wash never behind the jersey photo. Catalog **Mark** is the Mark component, not Logo.
@@ -1909,74 +1909,125 @@ Flag missing context; do not invent patterns.
 
 ### Transactional e-mail
 
-Status: `locked` (Revision 2026-10-10, decided by Nicklas). Paper page *09 E-mail*: artboards *Lys / 01*–*12*, *Mørk / 01*–*12*, *Telefon / 01*–*12*. This adds a surface, `email`, to the lock. Reference: Uber's receipt e-mails (a soft field with a curved edge and a flat illustration), not their layout.
+Status: `locked` (Revision 2026-12-01, decided by Nicklas). **Supersedes Revision 2026-10-10** (the grey Top with a curved edge, the tactical board, the identity colours on `email`, mono amounts, fact rows, middot-separated lines and the KC lockup are all gone). Paper "KitCollective App", page *09 E-mail*: artboards *2.0 / 01*–*12* (light, 600), *2.0 / Telefon / 05* and *01* (375), *2.0 / Mørk / 05* and *01* (dark). The boards named *Forældet · Lys / Mørk / Telefon* are the 2026-10-10 design and are no longer a source. Where a drawing and this text disagree, this text wins.
+
+**What is locked and what is not**: the skeleton, the three kinds, every size and colour below, the twelve headlines and the rules are locked. The Danish lines on the boards are **not** approved unless the copy table says so; they are marked *proposal* and an implementing agent ships them only after Nicklas has approved them.
 
 **Purpose**: Tell the collector one thing that happened and give one way back into the app. Never a newsletter.
 
-**Anatomy** (one column, 600 wide; 375 on a phone):
+**Taste**: Trøjerummet on `email`: white ground, ink, condensed print, and the jersey hanging from the rail. The mail uses the Trøjerummet colour values (Revision 2026-11-28); it has no colours of its own.
 
-1. **Top**: a `fill.secondary` field. Lockup top-left (KC mark 28 + wordmark 21). Headline in `display` 32 / 600, tracking -0.03em, and one supporting line in `body` 16 `content.secondary`; the text block is 356 wide and never runs under the board. A **tactical board** sits in the right half. The field ends in a **curved edge**: a wide ellipse in the `canvas` colour rises from below, highest left of centre, so the field is deepest on the right. No straight divider between Top and Body.
-2. **Body**: inset 40 (20 on a phone), gap 24 (28 when it opens with a jersey). Built only from the parts below.
-3. **Footer**: hairline `border.subtle` on top, two `caption` 13 lines in `content.muted`: why this mail was sent, then the legal sender line.
+**Colours** (as drawn):
 
-**Tactical board**: an old magnet board seen from above. Pitch markings as 2px lines one step darker than the field. Magnets are 24px discs: one team in `content.primary`, the other in the identity colours (cyan `#00D4F5`, a mid blue, violet `#6B2FFF`). Passes are solid 2.5px arrows, runs are dotted, plus one small ball. It is an image, right-aligned, and it stays clear of the text.
+| Role | Light | Dark | Trøjerummet token |
+| --- | --- | --- | --- |
+| Ground | `#FFFFFF` | `#121315` | `canvas` |
+| Text, lockup, headline, large type | `#1B1C1F` | `#F2F2EF` | `contentPrimary` |
+| Supporting line, muted line, footer, declined amount | `#62646A` | `#9A9CA2` | `contentSecondary` |
+| Footer hairline | `#E2E2DE` | `#2B2D31` | `borderSubtle` |
+| Rail | `#CFCFCB` | `#3A3C41` | drawn off the `rail` token (`#C9CAC5` / `#37393E`): flagged, see Gaps |
+| Amount underline | `#EBD96A` | `#EBD96A` | `attention` |
+| Button fill / label | `#1B1C1F` / `#FFFFFF` | `#F2F2EF` / `#121315` | `fillPrimary` / `contentInverse` |
 
-| Board | Motif | Mails |
-| --- | --- | --- |
-| 1 Angreb | Penalty area, a pass, a run in behind, a shot | Bud og beskeder: 05–08 |
-| 2 Midtbane | Centre circle and halfway line, a triangle and a through ball | Konto: 01–04 and 12 |
-| 3 Hjørnespark | The box from above, a cross from the corner, two runs | Ønsker og Plus: 09–11 |
+**Skeleton** (one column, 600 wide; every mail, in this order):
 
-The board follows the mail type; it is not random.
+1. **Head**: padding 36 top, 40 sides, 30 bottom. The Skjoldet **lockup** (shield 26 × 30 beside the wordmark, see Logo), 28 below it the **headline** in Saira Extra Condensed 800, uppercase, 72 / 64, and 12 below that one **supporting line** in IBM Plex Sans 18 / 26, secondary colour.
+2. **Rail**: a 3px line across the full 600, no inset.
+3. **Under the rail**: one thing, set by the kind (below). It starts directly under the rail.
+4. **Body**: padding 28 top, 40 sides, 40 bottom, gap 28. At most one **primary button** (full width, 58 high, radius 14, label IBM Plex Sans 600 17 / 22) and at most one **muted line** (IBM Plex Sans 15 / 22, secondary colour). Jersey mails open the body with the jersey row.
+5. **Footer**: a 1px hairline on top, padding 24 top, 40 sides, 36 bottom, gap 6. Two lines in IBM Plex Sans 13 / 19, secondary colour: the **reason line** (why this mail was sent), then the **legal sender line**.
 
-**Body parts** (the whole set):
+Nothing else exists in a mail: no fact rows, no boxed blocks, no second button, no illustration.
 
-- **Code**: six digits in `mono` 44 / 500, tracking 0.14em, centred in a `fill.secondary` block, `radius.md`.
-- **Jersey**: a 96 × 120 photo (4:5, `radius.md`), club in `section` 20 / 600, type · season in `label-sm` `content.secondary`.
-- **Fact rows**: label left in `body` `content.secondary`, value right in `label` 16 / 500, 56 high, hairlines. A bid amount is `mono` 20 / 500. Same rule as the app.
-- **Message**: the message text in `body` in a `fill.secondary` block.
-- **Text**: one `body` paragraph in `content.secondary`.
-- **Note**: one `label-sm` line in `content.muted`, for "was this not you?" and prices.
-- **Button**: at most one, `primary`, full width, 52 high, `radius.sm`. It opens the app at the thing the mail is about.
+**Three kinds**:
 
-**The twelve mails**:
+- **Jersey mails** (05, 06, 07, 09, 12). Under the rail: the jersey's **first photo**, edge to edge, 600 × 420, cropped to fill and anchored to the top so the collar hangs from the rail. The body opens with the **jersey row**: the crest (48 high, contained), 14 beside it the club or national team in Archivo 800 24 / 28 over "type, player, size" in IBM Plex Sans 16 / 22 secondary, separated by commas (**Hjemme, Henry 12, str. M**); on the right, in Saira Extra Condensed 800 56 / 52:
+  - 05 and 06: the **bid amount**, with a 5px `attention` line 2 below it, as wide as the amount.
+  - 07: the bid amount in the secondary colour, **no** underline.
+  - 09 and 12: the **season** (**11/12**, or the year for a national team: **2006**), no underline.
+- **Code mails** (01, 02). Under the rail: the **code** in Saira Extra Condensed 800 150 / 140, tracking 0.02em, inset 40, 28 above and 8 below, in two groups of three digits.
+- **Text mails** (03, 04, 08, 10, 11). Under the rail, inset 40, 28 above (32 for 08):
+  - 03: the label **Ny e-mail** in IBM Plex Sans 16 / 22 secondary, 6 below it the **masked new address** in Archivo 800 34 / 40, tracking -0.02em.
+  - 04: nothing; the body follows the rail.
+  - 08: the **message** in Archivo 700 34 / 42, tracking -0.02em.
+  - 10: the **price** in Saira Extra Condensed 800 150 / 140 and, on the same baseline 14 beside it, one line in IBM Plex Sans 18 / 26 secondary.
+  - 11: the **wish's jersey in grey**: a photo edge to edge, 600 × 340, fully desaturated at 45% strength. No jersey row under it.
 
-| # | Mail | Subject | Headline | Body | Button |
-| --- | --- | --- | --- | --- | --- |
-| 01 | Login code | *code* er din kode | Din kode | Code, text, note | none |
-| 02 | Confirm new e-mail | *code* bekræfter din nye e-mail | Bekræft din nye e-mail | Code, text, note | none |
-| 03 | E-mail changed (to the old address) | Din e-mail er ændret | Din e-mail er ændret | Fact row **Ny e-mail** (masked), note | none |
-| 04 | Account deleted | Din konto er slettet | Din konto er slettet | Text, note | none |
-| 05 | New bid | Nyt bud på din trøje | Nyt bud på din trøje | Jersey, **Bud**, **Fra** | Se buddet |
-| 06 | Bid accepted | Dit bud er accepteret | Dit bud er accepteret | Jersey, **Bud**, **Ejer** | Åbn samtalen |
-| 07 | Bid declined | Dit bud er afvist | Dit bud er afvist | Jersey, **Bud**, **Ejer** | Send nyt bud |
-| 08 | New message | Ny besked fra *handle* | Ny besked | Message | Svar |
-| 09 | Wish match | Din ønskede trøje er dukket op | Den er dukket op | Jersey, **Ejer**, **Status** | Se trøjen |
-| 10 | Trial ends tomorrow | Din prøve slutter i morgen | Prøven slutter i morgen | Text, price note | Fortsæt med Plus |
-| 11 | Plus expired | KitCollective+ er udløbet | Plus er udløbet | Text | Fortsæt |
-| 12 | Jersey taken down | Din trøje er fjernet | Din trøje er fjernet | Jersey, **Årsag**, note | none |
+**The twelve mails** (structure, locked):
 
-07 has a variant when the jersey went to someone else: supporting line **Trøjen er gået til en anden samler.** and no button.
+| # | Mail | Kind | Headline (image, locked) | Under the rail | Right of the jersey row | Button |
+| --- | --- | --- | --- | --- | --- | --- |
+| 01 | Login code | code | DIN KODE | code | | none |
+| 02 | Confirm new e-mail | code | BEKRÆFT DIN / NYE E-MAIL | code | | none |
+| 03 | E-mail changed (to the old address) | text | DIN E-MAIL / ER ÆNDRET | masked new address | | none |
+| 04 | Account deleted | text | DIN KONTO / ER SLETTET | nothing | | none |
+| 05 | New bid | jersey | NYT BUD PÅ / DIN TRØJE | first photo | amount, underlined | Se buddet |
+| 06 | Bid accepted | jersey | DIT BUD ER / ACCEPTERET | first photo | amount, underlined | Åbn samtalen |
+| 07 | Bid declined | jersey | DIT BUD ER / AFVIST | first photo | amount, muted | Send nyt bud |
+| 08 | New message | text | NY BESKED | the message | | Svar |
+| 09 | Wish match | jersey | DEN ER / DUKKET OP | first photo | season | Se trøjen |
+| 10 | Trial ends tomorrow | text | PRØVEN SLUTTER / I MORGEN | price | | Fortsæt med Plus |
+| 11 | Plus expired | text | PLUS ER / UDLØBET | the wish's jersey in grey | | Fortsæt med Plus |
+| 12 | Jersey taken down | jersey | DIN TRØJE / ER FJERNET | first photo | season | none |
+
+The slash is the drawn line break. Subjects are unchanged from 2026-10-10: *code* er din kode; *code* bekræfter din nye e-mail; Din e-mail er ændret; Din konto er slettet; Nyt bud på din trøje; Dit bud er accepteret; Dit bud er afvist; Ny besked fra *handle*; Din ønskede trøje er dukket op; Din prøve slutter i morgen; KitCollective+ er udløbet; Din trøje er fjernet.
+
+07 keeps its variant when the jersey went to someone else: supporting line **Trøjen er gået til en anden samler.** and no button (locked 2026-10-10, unchanged).
+
+**Copy** (Danish, quoted exactly; *approved* = Nicklas has approved the words, *proposal* = drawn on the board, not approved):
+
+| # | Supporting line | Muted line | Reason line |
+| --- | --- | --- | --- |
+| 01 | Skriv den i appen. Den gælder i 10 minutter. *(proposal; the minutes come from configuration)* | Har du ikke bedt om en kode, kan du se bort fra mailen. Ingen kan logge ind uden den. *(proposal)* | Du får denne mail, fordi nogen bad om en kode til denne adresse. *(proposal)* |
+| 02 | Skriv koden i appen. Den gælder i 10 minutter. *(proposal)* | Har du ikke bedt om at skifte e-mail, kan du se bort fra mailen. Din adresse er uændret. *(proposal)* | Du får denne mail, fordi nogen bad om at bruge denne adresse på KitCollective. *(proposal)* |
+| 03 | Din konto bruger nu en ny adresse. *(proposal)* | Var det ikke dig? Svar på denne mail med det samme, så hjælper vi dig. *(proposal; invites a reply, see Open)* | Du får denne mail på din gamle adresse, fordi e-mailen på din konto blev ændret. *(proposal)* |
+| 04 | Din samling, dine bud og dine beskeder er fjernet. *(proposal)* | Tak, fordi du var med. Du kan altid oprette en ny konto, men den gamle samling kan ikke hentes tilbage. *(proposal)* | Du får denne mail, fordi din konto blev slettet. Vi skriver ikke igen. *(proposal)* |
+| 05 | *handle* har budt på din *club season*. *(proposal)* | Du kan acceptere, afvise eller skrive til *handle* i Indbakke. Et bud er ikke et køb. *(proposal)* | Du får denne mail, fordi mail om nye bud og svar er slået til. Slå fra under Notifikationer. *(approved 2026-11-30)* |
+| 06 | *handle* har sagt ja til dit bud. *(proposal)* | Aftal betaling og forsendelse med *handle* i Indbakke. KitCollective håndterer ikke betalingen. *(proposal)* | as 05 *(approved 2026-11-30)* |
+| 07 | *handle* har sagt nej til dit bud. *(proposal)* | Trøjen er stadig åben for bud. *(proposal)* | as 05 *(approved 2026-11-30)* |
+| 08 | Fra *handle*, om *club season*. *(form decided 2026-12-01)* | none | Du får denne mail, fordi mail om beskeder er slået til. Slå fra under Notifikationer. *(approved 2026-11-30)* |
+| 09 | En trøje fra din ønskeliste er åben for bud. *(proposal)* | Den hænger hos en samler i *city*. Du kan sende et bud eller en besked. *(proposal)* | Du får denne mail, fordi du har et ønske på *club or country, season*. Slå fra under Notifikationer. Without a club or country: Du får denne mail, fordi du har et ønske, der passer på den. Slå fra under Notifikationer. *(approved 2026-11-30; the board's "fordi du ønsker dig …" loses)* |
+| 10 | Dine *n* dage med KitCollective+ er næsten gået. *(proposal)* Beside the price: pr. måned, hvis du fortsætter *(proposal)* | Gør du ingenting, bliver der ikke trukket noget, og dine ønsker sættes på pause. *(proposal)* | Du får denne mail, fordi din gratis prøve slutter. *(proposal)* |
+| 11 | Dine ønsker er sat på pause. *(proposal)* | Dine ønsker er gemt. De får farve igen, når du fortsætter. *(proposal)* | Du får denne mail, fordi dit KitCollective+ er udløbet. *(proposal)* |
+| 12 | Vi har fjernet en trøje fra din samling. *(proposal)* | Den brød vores retningslinjer. Har vi taget fejl, kan du svare på denne mail. *(proposal; invites a reply, see Open)* | Du får denne mail, fordi den handler om din konto. *(proposal)* |
+
+Also approved 2026-11-30 and unchanged: the inbox preview line of 08 is **Fra *handle*.** and of 09 **En trøje fra din ønskeliste.**; an 08 for a message without text shows ***handle* har sendt et billede.** or ***handle* har sendt en trøje.** as the thing under the rail. Where a board line and an approved text differ, the approved text wins. The legal sender line is drawn as **KitCollective, [firmanavn, adresse, CVR]**: a placeholder, see Gaps.
 
 **Rules**:
 
-- Sender is **KitCollective** `noreply@kitcollective.app`. Nobody can reply, so no mail says "reply to this mail"; a mail that needs an answer names the support address.
+- **A headline never contains a variable.** The twelve headlines are fixed words. A name, a club or a season goes in the supporting line: 08 is **NY BESKED** with **Fra *handle*, om *club season*.** under it.
+- **Headlines are images, everything else is live text.** Each of the twelve headlines is a pre-rendered image in Saira Extra Condensed 800, one for light and one for dark, with the headline as its alt text. The code, bid amounts, seasons, the price, handles, club names and all body copy are live text. Their font stack names the drawn face first (Saira Extra Condensed for numerals; Archivo for the club and the large text; IBM Plex Sans for copy) and ends in a system fallback.
+- **Nothing a collector needs may be lost when images are blocked.** With every image blocked the mail still shows the headline (as alt text), the supporting line, the code or the amount, the club, the button and the footer. The jersey photo and the crest are the only things that may be missing.
+- **The code is always real text**: it can be selected and copied, and a screen reader reads it. The gap between the two groups is spacing, not a character, so a copy gives six digits.
+- A live line must hold in the fallback face: no clipped code, no overlapping amount, at 600 and at 375.
+- Sender is **KitCollective** `noreply@kitcollective.app` (unchanged). No mail may say "reply to this mail" until a monitored reply address is decided; see Open.
 - A code leads the subject so it can be read without opening the mail.
-- A bid amount is shown in the mail, never in the subject or the preheader.
-- The footer says why. Account mails (01–04, 12): **Den kan ikke slås fra.** Bid and message mails (05–08): they follow **Bud og beskeder** under Notifikationer.
-- Wish and Plus mails (09–11) follow a third e-mail switch, **Match på ønsker**, under Notifikationer (on by default).
+- A bid amount is shown in the mail, never in the subject or the preheader. The `attention` underline marks a bid that is live or accepted (05, 06); a declined bid (07) is muted and has none.
+- Which mails can be switched off (approved 2026-11-30 with the Notifikationer switches): account mails (01–04, 12) and the Plus mails (10, 11) are always sent; 05–07 follow the e-mail switch for bids; 08 the switch for messages; 09 **Match på ønsker**. The reason line of a mail that can be switched off says where.
 - 08 is sent only if the message is still unread after 15 minutes, and at most once per conversation until it is opened.
-- Copy is short: a headline, one line, the facts. No greeting, no sign-off.
+- The price in 10 comes from the store, for the collector's own storefront. It is never a constant in the template.
+- Copy is short: the headline, one line, the thing, at most one muted line. No greeting, no sign-off.
 
-**Dark**: the field is `#1F1F1F` on a `#000000` canvas, pitch lines `#444444`, the `content.primary` team and the arrows turn white, the identity magnets keep their colours, text uses the dark aliases, and the button is white with black text. The lockup has a white variant. Both schemes are designed; a client that forces its own inversion must still be readable.
+**Dark**: the same skeleton in the dark column of the colour table: ground `#121315`, text `#F2F2EF`, muted `#9A9CA2`, hairline `#2B2D31`, rail `#3A3C41`, a light button (`#F2F2EF`) with a dark label (`#121315`), the dark headline image and the dark lockup. The `attention` underline and the jersey photo do not change. A client that forces its own inversion and ignores the dark styles must still show a readable headline, lockup and button.
 
-**Phone** (375): the board is drawn at 160 × 149 in the top-right corner beside the lockup, the headline drops to `display` 28 and takes the full width under it, insets are 20, and the button stays full width.
+**Phone** (375): sides 20. Head padding 28 top, 24 bottom; headline 56 / 50; supporting line 17 / 24. Photo 375 × 330. Code 112 / 104 with 22 above. Body padding 24 top, 32 bottom; club 20 / 24; "type, player, size" 15 / 20; amount or season 44 / 42. The button (58 high), the muted line and the footer keep their sizes.
 
-**Identity colour**: this is the one place outside Open Graph where the identity colours carry an illustration. They sit only in the magnets: never behind text, never on the button, never as the field colour. The app surfaces do not change.
+**Drawn and not drawn**: all twelve mails are drawn in light at 600. Phone and dark are drawn for **05 and 01 only**. The other ten follow the same parts with the values above; no further artboard is needed, and none may be invented. Not drawn at all: dark at 375; the text mails' large type at 375 (03, 08, 10) and the grey photo of 11 at 375; a jersey mail whose jersey has no photo or no crest; the 07 variant boards; 08 with a long message, with a message without text, or without a jersey to name.
 
-**Unsupported**: A coloured or gradient field. A jersey or mascot illustration in the Top. Two buttons. A straight edge under the Top. Marketing blocks, social icons or app-store badges. A bid amount in a subject line. Text set inside an image. A fourth board without a decision.
+**Unsupported**: The tactical board or any illustration. A coloured, grey or gradient field. A curved or shaped edge. The identity colours anywhere on `email`. Mono type. Fact rows or boxed blocks. Lines separated by middots. The KC lockup. A variable in a headline. A headline, a code or an amount that exists only inside an image. Two buttons. Marketing blocks, social icons or app-store badges. A bid amount in a subject line.
 
-**Gaps** (flag, do not invent): the support address; the legal sender line (company name, address, CVR); the list of take-down reasons; final artwork for the three boards and the lockup as images in both schemes (the Paper drawings are vector sketches; since 2026-11-30 the lockup images are PNG renders of the v2.0 lockup SVGs, see Logo); deep links for every button; English and other languages; a welcome mail and Handel mails are not designed.
+**Open** (not approved; decide before the mail it blocks is built):
+
+- Every line marked *proposal* in the copy table.
+- **Replies**: 03 and 12 are drawn inviting a reply. Today nothing can receive one: the mail contract has no From or Reply-To (`apps/api/src/notify/mailer.adapter.ts`), `apps/api/src/notify/email-config.ts` carries only the asset URL, a support address and the legal line, and the SES adapter reads `SES_FROM` but does not send. Either a monitored address becomes Reply-To for these mails, or the lines name the support address instead.
+- **Price in 10**: the board shows **39 kr**. No mail prints a price today (10 and 11 are not built), and the API stores none; the app reads the localized price from the store on the device (`apps/mobile/src/premium/store-billing.ts`). The server needs a store-backed price per storefront before 10 can show one.
+- **11**: which jersey is shown in grey. A wish names a club or country and a season, not a photo, and no neutral jersey asset exists.
+- **12**: the board hangs the removed jersey's photo, but a take-down deletes the photo first; and the operator's reason, shown in 2026-10-10 as **Årsag**, is no longer drawn.
+- **08**: a Conversation is one thread between two collectors and is not about one jersey, so "om *club season*" has a source only when the message can be tied to a bid or a jersey. The line without one is not drawn.
+- **09**: the muted line names the owner's city, which exists only when the owner shares it (Vis by).
+- The legal sender line (company name, address, CVR) and the support address: placeholders.
+
+**Gaps** (flag, do not invent): the rail is drawn `#CFCFCB` / `#3A3C41`, not the `rail` token; the dark lockup is drawn `#F2F2EF`, but Logo allows only `#1B1C1F` or `#FFFFFF`, so the existing white lockup file is used; the photo crop is hand-placed per sample on the boards (anchored between 0% and 22% from the top); the fallback sizes when Saira Extra Condensed is missing; the amount format for five digits and up; deep links for the buttons of 10 and 11; the list of take-down reasons; English and other languages; a welcome mail and Handel mails are not designed.
 
 ### Confirm and Save
 

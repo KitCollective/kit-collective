@@ -1265,6 +1265,24 @@ export function appendSavedDraft(
   });
 }
 
+/**
+ * Fortryd ophængningen: the jerseys go back to the drafts as they were before they were saved,
+ * and stop counting as saved.
+ */
+export function restoreHungDrafts(
+  state: CaptureSessionState,
+  hung: readonly CaptureJerseyDraft[],
+): CaptureSessionState {
+  const ids = new Set(hung.map((draft) => draft.id));
+  const drafts = [...hung, ...state.drafts.filter((draft) => !ids.has(draft.id))];
+  return withState(state, {
+    ...state,
+    drafts,
+    activeDraftId: hung[0]?.id ?? state.activeDraftId,
+    savedDrafts: (state.savedDrafts ?? []).filter((entry) => !ids.has(entry.draftId)),
+  });
+}
+
 export function sessionPhotoIds(state: CaptureSessionState): string[] {
   return Object.values(state.photoIdByUri ?? {});
 }

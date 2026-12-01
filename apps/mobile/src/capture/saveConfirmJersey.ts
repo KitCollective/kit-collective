@@ -23,7 +23,7 @@ export type ConfirmSaveOutcome =
   | { status: "missing-auth" }
   | { status: "bulk-continue" }
   /** Saved from the bulk overview: `remaining` jerseys are still unsaved. */
-  | { status: "overview-continue"; remaining: number }
+  | { status: "overview-continue"; remaining: number; jerseyId: string }
   | {
       status: "saved";
       club: CatalogPickerItem | null;
@@ -155,7 +155,9 @@ export async function saveConfirmJersey(input: {
           jersey: response.jersey,
         };
       }
-      return advance;
+      return advance.status === "overview-continue"
+        ? { ...advance, jerseyId: response.jersey.id }
+        : advance;
     }
 
     clearPersistedCaptureSession(input.sessionId);
