@@ -2,6 +2,19 @@ import type { Theme } from "@/kit-theme/theme";
 
 export type SegmentKind = "text" | "number";
 
+/**
+ * How the cells take the row. `true`: equal cells across the whole row. `"byLabel"`: the cells
+ * share the row and a longer label takes more of it. `false`: as wide as the words.
+ */
+export type SegmentGrow = boolean | "byLabel";
+
+export function segmentCellGrow(grow: SegmentGrow) {
+  if (grow === "byLabel") {
+    return { flexGrow: 1, flexBasis: "auto" as const };
+  }
+  return grow ? { flex: 1 } : null;
+}
+
 export function segmentedControlStyle(theme: Theme, { kind }: { kind: SegmentKind }) {
   return {
     track: {

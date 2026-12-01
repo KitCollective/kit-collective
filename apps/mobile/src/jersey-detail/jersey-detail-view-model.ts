@@ -1,4 +1,9 @@
-import type { CollectionJersey } from "@kit/api-contract";
+import {
+  type CollectionJersey,
+  JERSEY_VISIBILITIES,
+  type JerseyVisibility,
+  jerseyVisibilityFromColumns,
+} from "@kit/api-contract";
 import {
   type DetailPhotoRole,
   JERSEY_SIZE_LABELS_DA,
@@ -91,16 +96,13 @@ export type SignatureView = StripPhotoView & { caption: string };
 
 export type OfferRowView = { title: string; value: string };
 
-export type SettingRowView = {
+export type VisibilityControlView = {
+  /** What is being chosen, for screen readers. */
   label: string;
-  helper: string;
-  checked: boolean;
-  disabled: boolean;
-};
-
-export type JerseySettingsView = {
-  bidding: SettingRowView;
-  private: SettingRowView;
+  value: JerseyVisibility;
+  options: { value: JerseyVisibility; label: string; accessibilityLabel: string; testID: string }[];
+  /** The one line under the control, for the chosen step. */
+  line: string;
 };
 
 export type JerseyDetailView = {
@@ -333,28 +335,26 @@ export function buildJerseyDetailView(input: {
   };
 }
 
-/** Privat on turns bids off and disables the bidding switch; the helper says why. */
-export function jerseySettingsView(input: {
-  biddingEnabled: boolean;
-  isPrivate: boolean;
-  savingBidding: boolean;
-  savingPrivate: boolean;
-}): JerseySettingsView {
+/** The step a jersey has, read from its two stored columns when the API did not name it. */
+export function jerseyVisibilityOf(
+  jersey: Pick<CollectionJersey, "private" | "biddingEnabled" | "visibility">,
+): JerseyVisibility {
+  return jersey.visibility ?? jerseyVisibilityFromColumns(jersey);
+}
+
+/** Jersey visibility as one control: three steps, exactly one chosen, one line for it. */
+export function jerseyVisibilityView(value: JerseyVisibility): VisibilityControlView {
+  const text = copy.jerseyDetail.visibility;
   return {
-    bidding: {
-      label: copy.jerseyDetail.settings.bidding,
-      helper: input.isPrivate
-        ? copy.jerseyDetail.settings.biddingHelperPrivate
-        : copy.jerseyDetail.settings.biddingHelper,
-      checked: input.biddingEnabled && !input.isPrivate,
-      disabled: input.savingBidding || input.isPrivate,
-    },
-    private: {
-      label: copy.jerseyDetail.settings.private,
-      helper: copy.jerseyDetail.settings.privateHelper,
-      checked: input.isPrivate,
-      disabled: input.savingPrivate,
-    },
+    label: text.label,
+    value,
+    options: JERSEY_VISIBILITIES.map((step) => ({
+      value: step,
+      label: text.steps[step],
+      accessibilityLabel: text.stepLabel(text.steps[step]),
+      testID: `jersey-detail-visibility-${step}`,
+    })),
+    line: text.lines[value],
   };
 }
 

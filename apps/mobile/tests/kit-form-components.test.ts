@@ -3,7 +3,7 @@ import { buildTheme } from "@/kit-theme/theme";
 import { amountFieldStyle, amountLabel, sanitizeAmount } from "@/ui/amount-field-style";
 import { codeCells, codeFieldStyle, sanitizeCode } from "@/ui/code-field-style";
 import { listRowStyle } from "@/ui/list-row-style";
-import { segmentedControlStyle } from "@/ui/segmented-control-style";
+import { segmentCellGrow, segmentedControlStyle } from "@/ui/segmented-control-style";
 import { switchStyle } from "@/ui/switch-style";
 import { textFieldStyle } from "@/ui/text-field-style";
 import { textTabsStyle, underlineFor } from "@/ui/text-tabs-style";
@@ -53,6 +53,12 @@ describe("segmentedControlStyle", () => {
   it("sets numbers in the print face and words in the label face", () => {
     expect(segmentedControlStyle(light, { kind: "number" }).labelVariant).toBe("seasonSm");
     expect(segmentedControlStyle(light, { kind: "text" }).labelVariant).toBe("headingSm");
+  });
+
+  it("shares the row equally, or gives a longer label more of it", () => {
+    expect(segmentCellGrow(false)).toBeNull();
+    expect(segmentCellGrow(true)).toEqual({ flex: 1 });
+    expect(segmentCellGrow("byLabel")).toEqual({ flexGrow: 1, flexBasis: "auto" });
   });
 
   it("keeps every cell a hit target tall", () => {

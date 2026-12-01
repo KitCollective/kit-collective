@@ -16,9 +16,18 @@ describe("own jersey screen wiring", () => {
     expect(screen).toMatch(/onPress: retryLoad,\s*testID: "jersey-detail-load-retry"/);
   });
 
-  it("saves Åben for bud from the switch on the page", () => {
-    expect(screen).toContain('testID="jersey-detail-bidding"');
-    expect(screen).toContain("onChange={(value) => void toggleBidding(value)}");
+  it("saves Jersey visibility from the one control under the title, in one request", () => {
+    expect(screen).toContain('testID="jersey-detail-visibility"');
+    expect(screen).toContain("onChange={(step) => void chooseVisibility(step)}");
+    expect(screen).toMatch(/<JerseyHeader[\s\S]*?\/>\s*<VisibilityControl/);
+    expect(screen.match(/patchJerseyVisibility\(/g)).toHaveLength(1);
+  });
+
+  it("has no switch for private or open for bids", () => {
+    expect(screen).not.toContain("jersey-detail-bidding");
+    expect(screen).not.toContain("jersey-detail-private");
+    expect(screen).not.toContain("patchJerseyBidding");
+    expect(screen).not.toContain("patchJerseyPrivate");
   });
 
   it("deletes only from the confirm sheet", () => {

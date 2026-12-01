@@ -1,17 +1,28 @@
-import { Pressable as NativePressable, StyleSheet, View } from "react-native";
+import { Pressable as NativePressable, View } from "react-native";
 import { performHaptic, useKitTheme } from "@/kit-theme";
-import { type SegmentKind, segmentedControlStyle } from "./segmented-control-style";
+import {
+  type SegmentGrow,
+  type SegmentKind,
+  segmentCellGrow,
+  segmentedControlStyle,
+} from "./segmented-control-style";
 import { Text } from "./text";
 
 export type SegmentedControlProps<T extends string> = {
-  options: readonly { value: T; label: string; testID?: string }[];
+  options: readonly {
+    value: T;
+    label: string;
+    /** What a screen reader says for the cell, when the visible word alone is not enough. */
+    accessibilityLabel?: string;
+    testID?: string;
+  }[];
   value: T;
   onChange: (value: T) => void;
   /** What is being chosen, for screen readers. */
   label: string;
   kind?: SegmentKind;
-  /** Share the whole row; otherwise as wide as the words. */
-  grow?: boolean;
+  /** Share the whole row, equally or by label length; otherwise as wide as the words. */
+  grow?: SegmentGrow;
 };
 
 export function SegmentedControl<T extends string>({
@@ -34,13 +45,13 @@ export function SegmentedControl<T extends string>({
             key={option.value}
             testID={option.testID}
             accessibilityRole="radio"
-            accessibilityLabel={option.label}
+            accessibilityLabel={option.accessibilityLabel ?? option.label}
             accessibilityState={{ selected }}
             onPress={() => {
               if (!selected) performHaptic(theme, "step");
               onChange(option.value);
             }}
-            style={[style.cell, grow && styles.grow, selected && style.selected]}
+            style={[style.cell, segmentCellGrow(grow), selected && style.selected]}
           >
             <Text
               variant={style.labelVariant}
@@ -54,5 +65,3 @@ export function SegmentedControl<T extends string>({
     </View>
   );
 }
-
-const styles = StyleSheet.create({ grow: { flex: 1 } });
