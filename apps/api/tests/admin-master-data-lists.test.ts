@@ -1,11 +1,7 @@
 import "reflect-metadata";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import {
-  type AdminStamdataList,
-  adminStamdataListSchema,
-  identitySessionSchema,
-} from "@kit/api-contract";
+import { adminStamdataListSchema, identitySessionSchema } from "@kit/api-contract";
 import {
   catalogLabel,
   club,
@@ -58,7 +54,7 @@ describe("Master data lists page in the database", () => {
       headers: { authorization: `Bearer ${token}` },
     });
 
-  async function list(query: string): Promise<AdminStamdataList> {
+  async function list(query: string) {
     const response = await get(query);
     expect(response.statusCode, response.body).toBe(200);
     return adminStamdataListSchema.parse(JSON.parse(response.body));
@@ -200,7 +196,7 @@ describe("Master data lists page in the database", () => {
 
   describe.each(["club", "league", "player"] as const)("%s", (type) => {
     it("answers every listed row once by paging, and the total is their number", async () => {
-      const rows: AdminStamdataList["rows"] = [];
+      const rows: Awaited<ReturnType<typeof list>>["rows"] = [];
       for (const offset of [0, 50, 100, 150]) {
         const page = await list(`entityType=${type}&limit=50&offset=${offset}`);
         expect(page.total).toBe(LISTED);
