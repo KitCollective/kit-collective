@@ -2075,3 +2075,39 @@ export const ingestWebhookDelivery = pgTable(
     index("ingest_webhook_pending_idx").on(table.nextAttemptAt).where(sql`delivered_at IS NULL`),
   ],
 );
+
+export const KIT_FETCH_RUN_STATES = ["running", "succeeded", "failed"] as const;
+
+/** One Fetch kits in Admin: the listing ingest of one club and season (migration 0067). */
+export const kitFetchRun = pgTable(
+  "kit_fetch_run",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    clubId: uuid("club_id")
+      .notNull()
+      .references(() => club.id, { onDelete: "cascade" }),
+    seasonId: uuid("season_id")
+      .notNull()
+      .references(() => season.id, { onDelete: "cascade" }),
+    state: text("state", { enum: KIT_FETCH_RUN_STATES }).notNull().default("running"),
+    kitsUpserted: integer("kits_upserted"),
+    photosWritten: integer("photos_written"),
+    error: text("error"),
+    startedAt: timestamp("started_at", { withTimezone: true }).notNull().defaultNow(),
+    heartbeatAt: timestamp("heartbeat_at", { withTimezone: true }).notNull().defaultNow(),
+    finishedAt: timestamp("finished_at", { withTimezone: true }),
+  },
+  (table) => [
+    uniqueIndex("kit_fetch_run_one_running")
+      .on(table.clubId, table.seasonId)
+      .where(sql`state = 'running'`),
+    index("kit_fetch_run_club_season_idx").on(table.clubId, table.seasonId, table.startedAt),
+    check(
+      "kit_fetch_run_state_check",
+      sql`(${table.state} = 'running' AND ${table.finishedAt} IS NULL)
+        OR (${table.state} = 'succeeded' AND ${table.finishedAt} IS NOT NULL
+          AND ${table.kitsUpserted} IS NOT NULL AND ${table.photosWritten} IS NOT NULL)
+        OR (${table.state} = 'failed' AND ${table.finishedAt} IS NOT NULL AND ${table.error} IS NOT NULL)`,
+    ),
+  ],
+);

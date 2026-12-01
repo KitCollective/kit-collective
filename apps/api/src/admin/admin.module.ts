@@ -12,6 +12,11 @@ import { AdminCollectionService } from "./admin-collection.service.js";
 import { AdminVisionController } from "./admin-vision.controller.js";
 import { AdminVisionService } from "./admin-vision.service.js";
 import { createHttpFkListingIngestClient, FK_LISTING_INGEST } from "./fk-listing-ingest.js";
+import {
+  DEFAULT_KIT_FETCH_HEARTBEAT_MS,
+  KIT_FETCH_HEARTBEAT_MS,
+  KitFetchRunService,
+} from "./kit-fetch-run.service.js";
 
 @Module({
   imports: [IdentityModule, CollectionModule, BillingModule],
@@ -27,6 +32,8 @@ import { createHttpFkListingIngestClient, FK_LISTING_INGEST } from "./fk-listing
     AdminCollectionService,
     AdminVisionService,
     AdminAuthGuard,
+    KitFetchRunService,
+    { provide: KIT_FETCH_HEARTBEAT_MS, useValue: DEFAULT_KIT_FETCH_HEARTBEAT_MS },
     {
       provide: ADMIN_OBJECT_STORE,
       useFactory: () => AdminCatalogService.objectStoreFactory(),

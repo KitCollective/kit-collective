@@ -1,7 +1,6 @@
 import {
   type AdminClubDrill,
   type AdminClubSeasonDrill,
-  type AdminClubSeasonKitsFetch,
   type AdminFilterOptions,
   type AdminKitDrill,
   type AdminLeagueDrill,
@@ -60,7 +59,7 @@ import type { ObjectStoreAdapter } from "../collection/object-store.js";
 import { createMemoryObjectStore } from "../collection/object-store.js";
 import { createR2ObjectStore } from "../collection/r2-object-store.js";
 import { DB } from "../db/db.module.js";
-import { FK_LISTING_INGEST, type FkListingIngestClient } from "./fk-listing-ingest.js";
+import type { FkListingIngestRequest } from "./fk-listing-ingest.js";
 import { isOccasionNestedUnderTypeDefault, matchCompetitionLinks } from "./kit-variant-nest.js";
 
 export const ADMIN_OBJECT_STORE = Symbol("ADMIN_OBJECT_STORE");
@@ -190,7 +189,6 @@ export class AdminCatalogService {
   constructor(
     @Inject(DB) private readonly db: Db,
     @Inject(ADMIN_OBJECT_STORE) private readonly objectStore: ObjectStoreAdapter,
-    @Inject(FK_LISTING_INGEST) private readonly fkListingIngest: FkListingIngestClient,
   ) {}
 
   static objectStoreFactory(): ObjectStoreAdapter {
@@ -550,7 +548,7 @@ export class AdminCatalogService {
     });
   }
 
-  async fetchClubSeasonKits(clubId: string, seasonId: string): Promise<AdminClubSeasonKitsFetch> {
+  async getKitFetchRequest(clubId: string, seasonId: string): Promise<FkListingIngestRequest> {
     const [clubRow] = await this.db
       .select({
         clubLabel: resolvedEnLabel,
@@ -592,11 +590,11 @@ export class AdminCatalogService {
       throw new UnprocessableEntityException("Club has no Transfermarkt id");
     }
 
-    return this.fkListingIngest.ingestClubSeason({
+    return {
       clubTransfermarktId: tm.value,
       seasonLabel: seasonRow.seasonLabel,
       clubLabel: clubRow.clubLabel,
-    });
+    };
   }
 
   async getClubDrill(clubId: string): Promise<AdminClubDrill> {

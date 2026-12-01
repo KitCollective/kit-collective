@@ -4,8 +4,9 @@ import { fileURLToPath } from "node:url";
 import {
   adminClubDrillSchema,
   adminClubSeasonDrillSchema,
-  adminClubSeasonKitsFetchSchema,
   adminKitDrillSchema,
+  adminKitFetchLatestSchema,
+  adminKitFetchRunSchema,
   adminStamdataListSchema,
   collectionJerseysSchema,
   identitySessionSchema,
@@ -30,7 +31,7 @@ import {
 import { FastifyAdapter, type NestFastifyApplication } from "@nestjs/platform-fastify";
 import { Test } from "@nestjs/testing";
 import { eq } from "drizzle-orm";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { ADMIN_OBJECT_STORE } from "../dist/admin/admin-catalog.service.js";
 import { FK_LISTING_INGEST } from "../dist/admin/fk-listing-ingest.js";
 import { AppModule } from "../dist/app.module.js";
@@ -544,10 +545,20 @@ describe("Admin /v1", () => {
         authorization: `Bearer ${adminSession.accessToken}`,
       },
     });
-    expect(fetched.statusCode).toBe(200);
-    expect(adminClubSeasonKitsFetchSchema.parse(JSON.parse(fetched.body))).toEqual({
-      kitsUpserted: 2,
-      photosWritten: 1,
+    expect(fetched.statusCode).toBe(202);
+    const { id } = adminKitFetchRunSchema.parse(JSON.parse(fetched.body));
+    await vi.waitFor(async () => {
+      const latest = await app.inject({
+        method: "GET",
+        url: `/v1/admin/catalog/clubs/${insertedClub!.id}/seasons/${insertedSeason!.id}/kits/fetch`,
+        headers: { authorization: `Bearer ${adminSession.accessToken}` },
+      });
+      expect(adminKitFetchLatestSchema.parse(JSON.parse(latest.body)).run).toMatchObject({
+        id,
+        state: "succeeded",
+        kitsUpserted: 2,
+        photosWritten: 1,
+      });
     });
     expect(listingIngestCalls).toEqual([
       {
