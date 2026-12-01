@@ -25,7 +25,7 @@ type BidCardProps = {
   onNavigate: (href: string) => void;
 };
 
-/** The shared Button speaks only its label; a Bud's buttons name the Bud they answer. */
+/** A Bud's buttons name the Bud they answer to a screen reader. */
 function BidAction({
   label,
   spokenName,
@@ -125,6 +125,11 @@ export function BidCard({
           </View>
           <Text variant="numberXl">{copy.inbox.amount(card.amount)}</Text>
         </View>
+        {card.bidNote ? (
+          <Text testID={`bid-card-note-${messageId}`} variant="body">
+            {card.bidNote}
+          </Text>
+        ) : null}
         {card.status ? (
           <Appear active={justAnswered}>
             <View testID={`bid-card-status-${card.status.kind}`} style={style.statusRow}>

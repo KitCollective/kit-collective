@@ -43,6 +43,8 @@ export type BidCardState = {
   whoLine: string;
   /** Digits only; the card sets **kr** apart. */
   amount: string;
+  /** The Bid note the bidder wrote with it; null without one. */
+  bidNote: string | null;
   actions: "answer" | "none";
   status: BidCardStatus | null;
   sendNewBidHref: string | null;
@@ -135,6 +137,7 @@ export function bidCardState(message: Message, peerHandle: string): BidCardState
   const jersey = message.jersey ? bidCardJersey(message.jersey, message.role) : null;
   const status = bidStatus(message);
   const amount = String(message.bidAmountDkk ?? "");
+  const bidNote = message.text || null;
   const words = copy.inbox.bidCard;
   const whoLine = incoming ? words.bidsOnYours(peerHandle) : words.youBid;
 
@@ -153,6 +156,7 @@ export function bidCardState(message: Message, peerHandle: string): BidCardState
     ...(jersey ? [jersey.title, jersey.meta] : []),
     ...(jersey?.unavailableLabel ? [jersey.unavailableLabel] : []),
     amountPart,
+    ...(bidNote ? [words.noteName(bidNote)] : []),
     statusLabel,
   ];
 
@@ -161,6 +165,7 @@ export function bidCardState(message: Message, peerHandle: string): BidCardState
     jersey,
     whoLine,
     amount,
+    bidNote,
     actions: incoming && pending ? "answer" : "none",
     status,
     sendNewBidHref,
