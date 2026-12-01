@@ -15,10 +15,39 @@ export function segmentCellGrow(grow: SegmentGrow) {
   return grow ? { flex: 1 } : null;
 }
 
-export function segmentedControlStyle(theme: Theme, { kind }: { kind: SegmentKind }) {
+/**
+ * Whether every label, with its cell padding, fits side by side inside the track. Widths are
+ * measured on screen, so the answer follows the text size the Collector has chosen. Until every
+ * label has been measured the answer is yes.
+ */
+export function segmentsFitOneRow(input: {
+  trackWidth: number | null;
+  /** The measured width of each label, or null while it has not been measured. */
+  labelWidths: readonly (number | null)[];
+  cellPaddingHorizontal: number;
+  trackPadding: number;
+}): boolean {
+  const { trackWidth, labelWidths, cellPaddingHorizontal, trackPadding } = input;
+  if (trackWidth === null) {
+    return true;
+  }
+  let needed = 2 * trackPadding;
+  for (const width of labelWidths) {
+    if (width === null) {
+      return true;
+    }
+    needed += Math.ceil(width) + 2 * cellPaddingHorizontal;
+  }
+  return needed <= trackWidth;
+}
+
+export function segmentedControlStyle(
+  theme: Theme,
+  { kind, stacked = false }: { kind: SegmentKind; stacked?: boolean },
+) {
   return {
     track: {
-      flexDirection: "row" as const,
+      flexDirection: stacked ? ("column" as const) : ("row" as const),
       padding: theme.space.xxs,
       borderRadius: theme.radius.md,
       backgroundColor: theme.color.fillSecondary,
@@ -28,8 +57,12 @@ export function segmentedControlStyle(theme: Theme, { kind }: { kind: SegmentKin
       alignItems: "center" as const,
       justifyContent: "center" as const,
       paddingHorizontal: theme.space.lg,
+      // Stacked rows hold large text, which may take two lines: room above and below it.
+      ...(stacked ? { paddingVertical: theme.space.sm } : {}),
       borderRadius: theme.radius.sm,
     },
+    /** What the fit is measured with; the same numbers the track and the cell use. */
+    fit: { cellPaddingHorizontal: theme.space.lg, trackPadding: theme.space.xxs },
     selected: {
       backgroundColor: theme.scheme === "dark" ? theme.color.fillTertiary : theme.color.surface,
       ...theme.elevation.selected,

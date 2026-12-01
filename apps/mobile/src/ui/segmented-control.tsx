@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Pressable as NativePressable, View } from "react-native";
 import { performHaptic, useKitTheme } from "@/kit-theme";
 import {
@@ -5,6 +6,7 @@ import {
   type SegmentKind,
   segmentCellGrow,
   segmentedControlStyle,
+  segmentsFitOneRow,
 } from "./segmented-control-style";
 import { Text } from "./text";
 
@@ -23,6 +25,11 @@ export type SegmentedControlProps<T extends string> = {
   kind?: SegmentKind;
   /** Share the whole row, equally or by label length; otherwise as wide as the words. */
   grow?: SegmentGrow;
+  /**
+   * Put the cells under each other, full width, when their labels do not fit side by side (large
+   * text). Every cell stays on screen and no label is cut, shrunk or broken inside a word.
+   */
+  stackWhenTight?: boolean;
 };
 
 export function SegmentedControl<T extends string>({
@@ -32,12 +39,30 @@ export function SegmentedControl<T extends string>({
   label,
   kind = "text",
   grow = false,
+  stackWhenTight = false,
 }: SegmentedControlProps<T>) {
   const theme = useKitTheme();
-  const style = segmentedControlStyle(theme, { kind });
+  const [trackWidth, setTrackWidth] = useState<number | null>(null);
+  const [labelWidths, setLabelWidths] = useState<Partial<Record<string, number>>>({});
+  const rowStyle = segmentedControlStyle(theme, { kind });
+  const stacked =
+    stackWhenTight &&
+    !segmentsFitOneRow({
+      trackWidth,
+      labelWidths: options.map((option) => labelWidths[option.value] ?? null),
+      ...rowStyle.fit,
+    });
+  const style = stacked ? segmentedControlStyle(theme, { kind, stacked }) : rowStyle;
 
   return (
-    <View accessibilityRole="radiogroup" accessibilityLabel={label} style={style.track}>
+    <View
+      accessibilityRole="radiogroup"
+      accessibilityLabel={label}
+      style={style.track}
+      onLayout={
+        stackWhenTight ? (event) => setTrackWidth(event.nativeEvent.layout.width) : undefined
+      }
+    >
       {options.map((option) => {
         const selected = option.value === value;
         return (
@@ -51,14 +76,30 @@ export function SegmentedControl<T extends string>({
               if (!selected) performHaptic(theme, "step");
               onChange(option.value);
             }}
-            style={[style.cell, segmentCellGrow(grow), selected && style.selected]}
+            style={[style.cell, stacked ? null : segmentCellGrow(grow), selected && style.selected]}
           >
-            <Text
-              variant={style.labelVariant}
-              color={selected ? "contentPrimary" : "contentSecondary"}
+            <View
+              onLayout={
+                stackWhenTight
+                  ? (event) => {
+                      const { width } = event.nativeEvent.layout;
+                      setLabelWidths((current) =>
+                        current[option.value] === width
+                          ? current
+                          : { ...current, [option.value]: width },
+                      );
+                    }
+                  : undefined
+              }
             >
-              {option.label}
-            </Text>
+              <Text
+                variant={style.labelVariant}
+                color={selected ? "contentPrimary" : "contentSecondary"}
+                align={stacked ? "center" : undefined}
+              >
+                {option.label}
+              </Text>
+            </View>
           </NativePressable>
         );
       })}

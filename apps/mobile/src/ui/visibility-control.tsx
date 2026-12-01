@@ -36,6 +36,7 @@ export function VisibilityControl<T extends string>({
         value={value}
         onChange={onChange}
         grow="byLabel"
+        stackWhenTight
       />
       <Text variant="caption" color="contentSecondary">
         {line}
