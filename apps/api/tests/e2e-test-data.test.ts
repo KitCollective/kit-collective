@@ -298,6 +298,28 @@ describe("device-flow test data", () => {
     expect(secondPeer?.handle).toBe(TEST_SECOND_PEER_HANDLE);
   });
 
+  it("hangs a jersey in each of twelve seasons of one club when a flow asks for it", async () => {
+    await applyTestData({ db, objectStore, credentials: CREDENTIALS, manySeasons: true });
+
+    const hung = await db
+      .select()
+      .from(userJersey)
+      .where(eq(userJersey.userId, TEST_SECOND_PEER_ID));
+    expect(hung).toHaveLength(12);
+    expect(new Set(hung.map((row) => row.seasonId)).size).toBe(12);
+    expect(new Set(hung.map((row) => row.clubId)).size).toBe(1);
+    expect(hung.filter((row) => row.biddingEnabled).length).toBeGreaterThan(0);
+    expect(hung.some((row) => row.private)).toBe(false);
+
+    // The next flow resets without asking and gets the plain fixture again.
+    await applyTestData({ db, objectStore, credentials: CREDENTIALS });
+    const left = await db
+      .select()
+      .from(userJersey)
+      .where(eq(userJersey.userId, TEST_SECOND_PEER_ID));
+    expect(left).toHaveLength(0);
+  });
+
   it("is idempotent: a second run leaves the same rows", async () => {
     await applyTestData({ db, objectStore, credentials: CREDENTIALS });
     const first = await snapshot(db, TEST_IDS);

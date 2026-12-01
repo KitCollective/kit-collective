@@ -1,0 +1,103 @@
+# The Club page under Søg (ticket 39): the season row, one card per jersey and the wish tile.
+#
+# Reads the long season row of the test data (MANY_SEASONS): Silkeborg IF with one jersey of
+# freja_e2e's in each of twelve seasons, 2010/11 to 2021/22, the three newest open for bids. The
+# club is in the local fixture catalog only.
+#
+# The second half starts the app again at the largest accessibility text size, as a launch
+# argument: the season row must still be one line, grow taller and scroll sideways.
+appId: app.kitcollective.mobile
+name: search-club
+---
+- runFlow:
+    file: ../subflows/sign-in.yaml
+    env:
+      EMAIL: ${MAESTRO_COLLECTOR_EMAIL}
+      MANY_SEASONS: "true"
+- startRecording: kc__search-club
+# The first tab press right after sign-in can be swallowed (see search-bid).
+- waitForAnimationToEnd:
+    timeout: 5000
+- tapOn: Søg
+- extendedWaitUntil:
+    visible:
+      id: search-input
+    timeout: 8000
+    optional: true
+- tapOn: Søg
+- tapOn:
+    id: search-input
+- inputText: Silkeborg
+- extendedWaitUntil:
+    visible:
+      id: typeahead-list
+    timeout: 15000
+- hideKeyboard
+- tapOn:
+    id: typeahead-hit-club-.*
+- extendedWaitUntil:
+    visible:
+      id: season-tabs
+    timeout: 15000
+- waitForAnimationToEnd:
+    timeout: 5000
+# Step 1: the count line, Alle chosen, the jerseys open for bids first with their mark.
+- assertVisible:
+    id: side-page-wish
+- takeScreenshot: kc__search-club__01-club-page
+# Step 2: a season filters the grid in place; the wish tile stays last.
+- tapOn:
+    id: season-tab-2021/22
+- waitForAnimationToEnd:
+    timeout: 5000
+# Only that season's jersey is left, and the wish tile.
+- assertVisible:
+    id: jersey-tile-e2e00000-0000-4000-8000-000000000601
+- assertNotVisible:
+    id: jersey-tile-e2e00000-0000-4000-8000-000000000602
+- assertVisible:
+    id: side-page-wish
+- takeScreenshot: kc__search-club__02-season-chosen
+# Step 3: the largest accessibility text size. The session survives the restart.
+- launchApp:
+    stopApp: true
+    arguments:
+      UIPreferredContentSizeCategoryName: UICTContentSizeCategoryAccessibilityXXXL
+- extendedWaitUntil:
+    visible:
+      id: "collection-add|collection-empty-camera"
+    timeout: 90000
+- waitForAnimationToEnd:
+    timeout: 5000
+- tapOn: Søg
+- extendedWaitUntil:
+    visible:
+      id: search-input
+    timeout: 8000
+    optional: true
+- tapOn: Søg
+- tapOn:
+    id: search-input
+- inputText: Silkeborg
+- extendedWaitUntil:
+    visible:
+      id: typeahead-list
+    timeout: 15000
+- hideKeyboard
+- tapOn:
+    id: typeahead-hit-club-.*
+- extendedWaitUntil:
+    visible:
+      id: season-tabs
+    timeout: 15000
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: kc__search-club__03-season-row-largest-text
+- swipe:
+    from:
+      id: season-tabs
+    direction: LEFT
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: kc__search-club__04-season-row-scrolled
+- stopRecording

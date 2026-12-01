@@ -7,6 +7,7 @@
 # (resolved). Do not give VISION a default in an `env:` header here: Maestro defines the header
 # after the caller's value, so the default would win over every caller (the first hosted run of
 # KIT-284 got `resolved` for `mixed-grouping`).
+# Callers may pass MANY_SEASONS "true" for a club with twelve seasons of jerseys, under the same rule.
 appId: app.kitcollective.mobile
 ---
 - runScript:
@@ -15,6 +16,7 @@ appId: app.kitcollective.mobile
       API_URL: ${MAESTRO_API_URL}
       TEST_DATA_TOKEN: ${MAESTRO_TEST_DATA_TOKEN}
       VISION: "${typeof VISION === 'undefined' ? '' : VISION}"
+      MANY_SEASONS: "${typeof MANY_SEASONS === 'undefined' ? '' : MANY_SEASONS}"
 - runScript:
     file: ../scripts/send-code.js
     env:

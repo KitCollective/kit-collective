@@ -11,7 +11,9 @@ import {
   jerseyDraft,
   moderationBlock,
   moderationReport,
+  season,
   session,
+  teamSeason,
   user,
   userJersey,
   userJerseyFavorite,
@@ -30,7 +32,11 @@ import { type ResolvedSide, resolveCatalogSide } from "./catalog-side.js";
 import { renderFixturePhoto } from "./fixture-photo.js";
 import {
   DEFAULT_VISION_CASE,
+  type FixtureJersey,
   type FixtureSide,
+  MANY_SEASON_LABELS,
+  MANY_SEASONS_CLUB,
+  MANY_SEASONS_JERSEYS,
   TEST_COLLECTOR_HANDLE,
   TEST_COLLECTOR_ID,
   TEST_COMP_EXPIRES,
@@ -155,6 +161,37 @@ function variantKeys(objectKey: string): string[] {
   return prefix ? VARIANT_FILES.map((file) => `${prefix}${file}`) : [objectKey];
 }
 
+type SeededJersey = Omit<FixtureJersey, "side"> & { resolved: ResolvedSide };
+
+/** One jersey per season of the long-row club, newest season first. */
+async function manySeasonJerseys(db: Db): Promise<SeededJersey[]> {
+  const seasons = await db
+    .select({ clubId: teamSeason.clubId, seasonId: season.id, label: season.label })
+    .from(catalogLabel)
+    .innerJoin(teamSeason, eq(teamSeason.clubId, catalogLabel.entityId))
+    .innerJoin(season, eq(season.id, teamSeason.seasonId))
+    .where(and(eq(catalogLabel.entityType, "club"), eq(catalogLabel.text, MANY_SEASONS_CLUB)))
+    .orderBy(desc(season.startsOn));
+  if (seasons.length < MANY_SEASON_LABELS.length) {
+    throw new Error(
+      `Device-flow test data needs ${MANY_SEASONS_CLUB} with ${MANY_SEASON_LABELS.length} seasons, and this catalog has ${seasons.length}. Nothing was written.`,
+    );
+  }
+
+  return seasons.map((row, index) => ({
+    id: MANY_SEASONS_JERSEYS.jerseyId(index + 1),
+    ownerId: MANY_SEASONS_JERSEYS.ownerId,
+    resolved: { clubId: row.clubId, nationalTeamId: null, seasonId: row.seasonId },
+    type: "home",
+    size: "m",
+    condition: 7,
+    private: false,
+    biddingEnabled: index < MANY_SEASONS_JERSEYS.openForBid,
+    colour: MANY_SEASONS_JERSEYS.colour,
+    photos: [{ id: MANY_SEASONS_JERSEYS.photoId(index + 1), role: "front" }],
+  }));
+}
+
 /**
  * Puts the test Collectors into the known state the device flows start
  * from. Idempotent. Reads the catalog; writes only rows owned by, or pointing
@@ -166,6 +203,8 @@ export async function applyTestData(input: {
   objectStore: ObjectStoreAdapter;
   credentials: TestDataCredentials;
   vision?: VisionCase;
+  /** Also hang a jersey in each season of the club with a long season row. */
+  manySeasons?: boolean;
 }): Promise<void> {
   const { db, objectStore, credentials, vision = DEFAULT_VISION_CASE } = input;
   const { sides: catalog, players, badges } = await resolveFixtureCatalog(db);
@@ -178,6 +217,10 @@ export async function applyTestData(input: {
   const playerOf = (label: string) => players.get(label) as string;
   // SAFETY: same invariant as playerOf: every fixture badge label was resolved or the run threw.
   const badgeOf = (label: string) => badges.get(label) as string;
+  const jerseysToHang: SeededJersey[] = [
+    ...TEST_JERSEYS.map((jersey) => ({ ...jersey, resolved: sideOf(jersey.side) })),
+    ...(input.manySeasons ? await manySeasonJerseys(db) : []),
+  ];
 
   const accounts = [
     { id: TEST_COLLECTOR_ID, handle: TEST_COLLECTOR_HANDLE, ...credentials.collector },
@@ -292,8 +335,8 @@ export async function applyTestData(input: {
       ),
     );
 
-    for (const jersey of TEST_JERSEYS) {
-      const side = sideOf(jersey.side);
+    for (const jersey of jerseysToHang) {
+      const side = jersey.resolved;
       await tx.insert(userJersey).values({
         id: jersey.id,
         userId: jersey.ownerId,
@@ -413,7 +456,7 @@ export async function applyTestData(input: {
   for (const key of staleObjectKeys) {
     await objectStore.deleteObject(key);
   }
-  for (const jersey of TEST_JERSEYS) {
+  for (const jersey of jerseysToHang) {
     for (const photo of jersey.photos) {
       const bytes = await renderFixturePhoto(jersey.colour, photo.role === "back");
       const sourceObjectKey = gridPhotoObjectKey(jersey.ownerId, jersey.id, photo.id);

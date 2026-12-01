@@ -19,7 +19,22 @@ export const collectionPrivatePatchSchema = z
 
 export type CollectionPrivatePatch = z.infer<typeof collectionPrivatePatchSchema>;
 
-export const collectionDiscoverJerseySchema = z
+function requireOneSide(
+  jersey: { clubId?: string | null; nationalTeamId?: string | null },
+  ctx: z.RefinementCtx,
+): void {
+  const hasClub = typeof jersey.clubId === "string";
+  const hasNationalTeam = typeof jersey.nationalTeamId === "string";
+  if (hasClub === hasNationalTeam) {
+    ctx.addIssue({
+      code: "custom",
+      message: "Exactly one of clubId or nationalTeamId is required",
+      path: hasClub ? ["nationalTeamId"] : ["clubId"],
+    });
+  }
+}
+
+const discoverJerseyObject = z
   .object({
     id: z.string().uuid(),
     clubId: z.string().uuid().nullable().optional(),
@@ -32,18 +47,9 @@ export const collectionDiscoverJerseySchema = z
     size: z.enum(JERSEY_SIZES),
     photos: z.array(collectionJerseyPhotoSchema).min(1),
   })
-  .strict()
-  .superRefine((jersey, ctx) => {
-    const hasClub = typeof jersey.clubId === "string";
-    const hasNationalTeam = typeof jersey.nationalTeamId === "string";
-    if (hasClub === hasNationalTeam) {
-      ctx.addIssue({
-        code: "custom",
-        message: "Exactly one of clubId or nationalTeamId is required",
-        path: hasClub ? ["nationalTeamId"] : ["clubId"],
-      });
-    }
-  });
+  .strict();
+
+export const collectionDiscoverJerseySchema = discoverJerseyObject.superRefine(requireOneSide);
 
 export type CollectionDiscoverJersey = z.infer<typeof collectionDiscoverJerseySchema>;
 
@@ -116,15 +122,47 @@ export const collectionDiscoverHomeSchema = z
 
 export type CollectionDiscoverHome = z.infer<typeof collectionDiscoverHomeSchema>;
 
+/** What a card on a Club or NationalTeam page shows beyond the grid's own facts. */
+export const collectionDiscoverCardSchema = z
+  .object({
+    openForBid: z.boolean(),
+    playerLabel: z.string().min(1).nullable(),
+    playerNumber: z.string().nullable(),
+    /** The owner's city when they share it (Vis by), else their country; null when neither. */
+    ownerLocation: z.string().min(1).nullable(),
+  })
+  .strict();
+
+export type CollectionDiscoverCard = z.infer<typeof collectionDiscoverCardSchema>;
+
+export const collectionDiscoverDrillJerseySchema = discoverJerseyObject
+  .extend({ card: collectionDiscoverCardSchema.optional() })
+  .superRefine(requireOneSide);
+
+export type CollectionDiscoverDrillJersey = z.infer<typeof collectionDiscoverDrillJerseySchema>;
+
 export const collectionDiscoverCatalogDrillSchema = z
   .object({
     kind: z.enum(["club", "national_team", "player", "kit"]),
     id: z.string().uuid(),
     title: z.string().min(1),
     count: z.number().int().min(0),
-    jerseys: z.array(collectionDiscoverJerseySchema),
+    jerseys: z.array(collectionDiscoverDrillJerseySchema),
   })
-  .strict();
+  .strict()
+  .superRefine((drill, ctx) => {
+    // Only the Club and NationalTeam pages print these, and there every jersey has them.
+    const expectsCard = drill.kind === "club" || drill.kind === "national_team";
+    drill.jerseys.forEach((jersey, index) => {
+      if ((jersey.card !== undefined) !== expectsCard) {
+        ctx.addIssue({
+          code: "custom",
+          message: expectsCard ? "card is required on this page" : "card is not part of this page",
+          path: ["jerseys", index, "card"],
+        });
+      }
+    });
+  });
 
 export type CollectionDiscoverCatalogDrill = z.infer<typeof collectionDiscoverCatalogDrillSchema>;
 

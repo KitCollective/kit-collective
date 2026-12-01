@@ -68,6 +68,7 @@ const colors: Record<Scheme, ThemeColor> = {
 /** Loaded font names. The faces themselves are loaded at the app root. */
 const face = {
   print: "SairaExtraCondensed_800ExtraBold",
+  printQuiet: "SairaExtraCondensed_600SemiBold",
   nameHeavy: "Archivo_800ExtraBold",
   nameBold: "Archivo_700Bold",
   nameSemi: "Archivo_600SemiBold",
@@ -80,6 +81,8 @@ export type TypeToken = {
   fontSize: number;
   lineHeight: number;
   uppercase: boolean;
+  /** The lighter face a role takes where it is not the chosen one. */
+  quietFontFamily?: string;
 };
 
 function role(
@@ -96,7 +99,7 @@ const type = {
   heroTitle: role(face.print, 68, 64, true),
   numberXl: role(face.print, 52, 52),
   season: role(face.print, 44, 44),
-  seasonMd: role(face.print, 28, 30),
+  seasonMd: { ...role(face.print, 28, 30), quietFontFamily: face.printQuiet },
   seasonSm: role(face.print, 22, 22),
   title: role(face.nameHeavy, 26, 30),
   heading: role(face.nameBold, 17, 22),

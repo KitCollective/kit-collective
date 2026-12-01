@@ -66,3 +66,15 @@ Nothing blocks this ticket except the tickets it is blocked by. Points 1 and 3 a
 
 ## Not drawn
 Dark mode. Large text (the season row scrolls; the card's lines may wrap to two). A chosen season. A chosen season with nothing to show (only the wish tile). A club with no jerseys at all. Loading (follow `Skeleton`, shaped like the row and the cards). Load error and offline (follow the system boards; search loading and offline are still not drawn). Many seasons (the row scrolls sideways; where it starts is not drawn). A card whose owner hides the city. The wish tile after the Collector already has a wish for the club. The mark top-left (the board draws it bottom-right). The redrawn national team page. The neutral wish jersey in dark mode. English.
+
+## State 2026-12-01
+
+Built on branch `claude/adoring-elbakyan-109ed0`, from `origin/development` f268d9cb. No migration.
+
+**Not seen**: nothing has been seen on a simulator or a device. `regression/search-club.yaml` (twelve seasons, largest text size) is written and has not run; the text size is set with the `UIPreferredContentSizeCategoryName` launch argument, which has not been tried in this repo. The wish tap (paywall, prefilled form) has pure tests only.
+
+**Choices to confirm**: proposed defaults 1 (count line) and 3 (stroke `rail`); the device flow is a tenth regression flow because the ticket has no Linear key for a slice flow; a club with no jerseys shows the count line, Alle and the wish tile in place of the old notice.
+
+**Deploy order**: the API before the app. The new field is required, and the contract is strict, so an app built before this change cannot read the club and national team pages of the new API.
+
+**Open**: a wish for a season takes one season row's id; if one side's jerseys carry two season rows with the same label, the tab shows both and the wish matches one. `seasonMd` gained a quiet 600 face (`quietFontFamily`) for the seasons that are not chosen.
