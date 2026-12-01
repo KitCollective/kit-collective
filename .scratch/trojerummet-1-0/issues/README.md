@@ -26,11 +26,11 @@ Nicklas approved five redrawn screens on page 20, in two sets. Each replaces a b
 | --- | --- | --- | --- |
 | 37 | Profile front: the collection is the identity | 30 | needs-decision |
 | 38 | Own jersey: one three-step visibility choice | 10 | ready |
-| 39 | Club page: seasons, one card per jersey, wish tile | 21 | needs-decision |
+| 39 | Club and national team page: seasons, one card per jersey, wish tile | 21 | needs-decision |
 | 40 | Send bid: adjust chips and a note with the bid | 23 | needs-decision |
 | 41 | Inbox: one waiting row per jersey | 24 | needs-decision |
 
-38, 39 and 40 all change `apps/api/src/collection`, and 40 and 41 both change `apps/mobile/src/inbox`; run them one at a time. 41 needs no API change. 37 and 39 both wait for a decision on the mid-size condensed print (no type role between `seasonSm` and `season`).
+38, 39 and 40 all change `apps/api/src/collection`, and 40 and 41 both change `apps/mobile/src/inbox`; run them one at a time. 41 needs no API change. Nicklas settled most open points on 2026-12-01; each ticket lists them under "Decided". What still holds each at `needs-decision`: 37 and 39 the mid-size condensed print (no type role between `seasonSm` and `season`); 39 also where the mark **Åben for bud** sits beside the photo count, and the neutral wish jersey has to be exported from Paper; 40 the longest Bid note and what **Ret** opens; 41 approval of the board "Forslag · Indbakke · Bud på én trøje" (it draws the bidder's city and avatar, which the API does not return).
 
 ## How the old and new look live side by side
 

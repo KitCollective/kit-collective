@@ -49,3 +49,8 @@ A second renderer beside the current one, for the 2.0 skeleton: Head (lockup, he
 - The fallback sizes for the code, the amount and the price when Saira Extra Condensed is missing (lock → Gaps).
 - How a five-digit amount is written (**12500 kr**, **12.500 kr**); the mail follows what the app shows.
 - The rail colour: drawn `#CFCFCB` / `#3A3C41`, token `#C9CAC5` / `#37393E`.
+
+## Changed after this ticket was written (decided by Nicklas 2026-12-01)
+- The legal sender line is the one word **KitCollective**: no company name, address or CVR, and no placeholder.
+- Mail 10 prints no price, and mail 11 shows a bundled image (the neutral wish jersey), not a photo greyed on the server. The slots "price with a side line" and "grey photo" in the definition type are therefore not needed by any mail; a plain bundled image slot covers 11.
+- One address will be both From and Reply-To on every mail, but it is not chosen; nothing in this ticket changes for it.
