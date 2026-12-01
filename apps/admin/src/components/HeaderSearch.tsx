@@ -18,7 +18,7 @@ export function HeaderSearch({
   onSearch: (value: string) => void;
 }) {
   const { searchSlot } = useAdminChrome();
-  const [draft, setDraft] = useState(value);
+  const [search, setSearch] = useState(value);
   const sent = useRef(value);
   const send = useRef(onSearch);
   send.current = onSearch;
@@ -27,12 +27,12 @@ export function HeaderSearch({
     // Changed from outside, by Back or Clear filters.
     if (value !== sent.current) {
       sent.current = value;
-      setDraft(value);
+      setSearch(value);
     }
   }, [value]);
 
   useEffect(() => {
-    const next = draft.trim();
+    const next = search.trim();
     if (next === sent.current) {
       return;
     }
@@ -41,7 +41,7 @@ export function HeaderSearch({
       send.current(next);
     }, SEARCH_PAUSE_MS);
     return () => clearTimeout(timer);
-  }, [draft]);
+  }, [search]);
 
   if (!searchSlot) {
     return null;
@@ -55,8 +55,8 @@ export function HeaderSearch({
         className="search-field"
         type="search"
         placeholder={label}
-        value={draft}
-        onChange={(event) => setDraft(event.target.value)}
+        value={search}
+        onChange={(event) => setSearch(event.target.value)}
         aria-label={label}
       />
     </label>,
