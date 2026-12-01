@@ -6,7 +6,7 @@ Blocked by: 20
 write-scope: apps/mobile/app/(tabs)/search/**, apps/mobile/src/search/**
 
 ## Boards (Paper page 20)
-- Søg · Klub · Arsenal
+- Søg · Klub · Arsenal (renamed "Forældet · Søg · Klub · Arsenal" on 2026-12-01; ticket 39 builds its replacement)
 - Søg · Landshold · Danmark
 - Søg · Spiller · Lionel Messi
 - Søg · Kit · Åbne for bud

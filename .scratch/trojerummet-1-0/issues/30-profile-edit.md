@@ -6,7 +6,7 @@ Blocked by: 06
 write-scope: apps/mobile/app/(tabs)/profile/**, apps/mobile/src/profile/**, apps/mobile/src/ui/**
 
 ## Boards (Paper page 20)
-- 11 Profil
+- 11 Profil (renamed "Forældet · 11 Profil" on 2026-12-01; ticket 37 builds its replacement)
 - Profil · Rediger profil · Udfyldt
 - Profil · Rediger profil · Gem fejlede
 - Profil · Brugernavn-ark · Ledigt

@@ -1,12 +1,11 @@
 # Screen coverage
 
-Every screen board on Paper page `20 Trøjerummet 2.0`, read 2026-11-29, and the ticket that builds it. Component sheets, sources and sheet backdrops are left out. A board named `(forslag)` or `Forslag` is a proposal until its ticket confirms it.
+Every screen board on Paper page `20 Trøjerummet 2.0`, read 2026-11-29 (the three boards approved 2026-12-01 added that day), and the ticket that builds it. Component sheets, sources and sheet backdrops are left out. A board named `(forslag)` or `Forslag` is a proposal until its ticket confirms it.
 
 | Board | Ticket |
 | --- | --- |
 | 01 Samling | 06 |
 | 02 Stativet (det unikke) | 09 |
-| 03 Egen trøje | 10 |
 | 04 Signeret trøje | 11 |
 | 05 Søg | 20 |
 | 06 Ønsker | 27 |
@@ -14,7 +13,6 @@ Every screen board on Paper page `20 Trøjerummet 2.0`, read 2026-11-29, and the
 | 08 Send bud | 23 |
 | 09 Indbakke | 24 |
 | 10 Samtale med bud | 25 |
-| 11 Profil | 30 |
 | 12 KitCollective+ | 28 |
 | 13 Velkomst | 14 |
 | 14 Tom samling | 06, 08 |
@@ -31,6 +29,7 @@ Every screen board on Paper page `20 Trøjerummet 2.0`, read 2026-11-29, and the
 | Egen trøje · Mere | 10 |
 | Egen trøje · Slet · bekræft | 10 |
 | Egen trøje · Stand | 13 |
+| Egen trøje · Synlighed i tre trin | 38 |
 | Egen trøje · Åben for bud · slået til | 10 |
 | Første gang · Cookies | 14 |
 | Første gang · Kode | 14 |
@@ -76,6 +75,7 @@ Every screen board on Paper page `20 Trøjerummet 2.0`, read 2026-11-29, and the
 | Profil · Om mig-ark · Skriver | 30 |
 | Profil · Rediger profil · Gem fejlede | 30 |
 | Profil · Rediger profil · Udfyldt | 30 |
+| Profil · Samlingen er identiteten | 37 |
 | Profil · Se som andre · Egen visning | 30 |
 | Profil · Skift e-mail · Kode | 31 |
 | Profil · Skift e-mail · Ny adresse | 31 |
@@ -96,7 +96,7 @@ Every screen board on Paper page `20 Trøjerummet 2.0`, read 2026-11-29, and the
 | Søg · Fremmed trøje · Rapportér og blokér | 22 |
 | Søg · Kit · Ingen åbne for bud | 21 |
 | Søg · Kit · Åbne for bud | 21 |
-| Søg · Klub · Arsenal | 21 |
+| Søg · Klub · Sæsoner og ønske | 39 |
 | Søg · Landshold · Danmark | 21 |
 | Søg · Samlerprofil · mads_k | 21 |
 | Søg · Send bud · Fejlede | 23 |
@@ -128,6 +128,17 @@ Every screen board on Paper page `20 Trøjerummet 2.0`, read 2026-11-29, and the
 - Profil · Valgt · Før første handel
 - Profil · Valgt · Samler med bekræftet telefon
 
+## Replaced 2026-12-01 (decided by Nicklas)
+The older board was built by the first ticket; the second ticket builds the board that replaces it.
+
+| Replaced board | Built by | Replaced by | Ticket |
+| --- | --- | --- | --- |
+| Forældet · 03 Egen trøje | 10 | Egen trøje · Synlighed i tre trin | 38 |
+| Forældet · 11 Profil | 30 | Profil · Samlingen er identiteten | 37 |
+| Forældet · Søg · Klub · Arsenal | 21 | Søg · Klub · Sæsoner og ønske | 39 |
+
+"17 Mørk · Egen trøje" and "Egen trøje · Åben for bud · slået til" still show the two switches; ticket 38 says how to read them.
+
 ## Outdated or alternative drawings
 - Samling · Genveje · rediger
 - Forældet · Profil · Notifikationer
@@ -135,4 +146,4 @@ Every screen board on Paper page `20 Trøjerummet 2.0`, read 2026-11-29, and the
 - Profil · Forslag · Indstillinger
 
 ## Not drawn
-Low confidence and Vision off on confirm; quota used up; wrong or expired code; invalid e-mail; own-photo analysis loading and failure; "Vis og sortér"; confirm club change; own jersey load error; search loading and offline; "Se alle"; seller declines a bid; price skeleton; store unavailable. Dark is drawn for Samling and own jersey only.
+Low confidence and Vision off on confirm; quota used up; wrong or expired code; invalid e-mail; own-photo analysis loading and failure; "Vis og sortér"; confirm club change; own jersey load error; search loading and offline; "Se alle"; seller declines a bid; price skeleton; store unavailable. Dark is drawn for Samling and own jersey only. The three boards of 2026-12-01 are drawn in one state each; tickets 37, 38 and 39 list what is missing.
