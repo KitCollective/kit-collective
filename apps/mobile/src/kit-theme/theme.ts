@@ -96,6 +96,7 @@ const type = {
   heroTitle: role(face.print, 68, 64, true),
   numberXl: role(face.print, 52, 52),
   season: role(face.print, 44, 44),
+  seasonMd: role(face.print, 28, 30),
   seasonSm: role(face.print, 22, 22),
   title: role(face.nameHeavy, 26, 30),
   heading: role(face.nameBold, 17, 22),

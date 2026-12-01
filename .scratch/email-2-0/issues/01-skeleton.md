@@ -50,9 +50,16 @@ A second renderer beside the current one, for the 2.0 skeleton: Head (lockup, he
 - How a five-digit amount is written (**12500 kr**, **12.500 kr**); the mail follows what the app shows.
 - The rail colour: drawn `#CFCFCB` / `#3A3C41`, token `#C9CAC5` / `#37393E`.
 
+## Changed after this ticket was written (decided by Nicklas 2026-12-01)
+- The legal sender line is the one word **KitCollective**: no company name, address or CVR, and no placeholder.
+- Mail 10 prints no price, and mail 11 shows a bundled image (the neutral wish jersey), not a photo greyed on the server. The slots "price with a side line" and "grey photo" in the definition type are therefore not needed by any mail; a plain bundled image slot covers 11.
+- One address will be both From and Reply-To on every mail, but it is not chosen; nothing in this ticket changes for it.
+
 ## Status of the work (2026-12-01)
 
-Built on `origin/development` at a7750a74 (the notification branch landed as PR 554). Evidence: `../evidence/01/`.
+Built on `origin/development` at a7750a74 (the notification branch landed as PR 554), then levelled with f46c309f, which brought the section above. Evidence: `../evidence/01/`.
+
+The three changes above are built: the footer's second line is the word **KitCollective** (`LEGAL_SENDER_LINE`, no configuration and no placeholder), and the definition type has no price slot and no grey photo slot. The bundled image slot for mail 11 is **not** built: the neutral wish jersey is not exported and its size and ground in a mail are not drawn, so ticket 05 adds the slot with the asset.
 
 **What exists**
 
@@ -66,15 +73,15 @@ Built on `origin/development` at a7750a74 (the notification branch landed as PR 
 1. The mail loads Saira Extra Condensed 800 with `@font-face` (`LOAD_NUMERAL_FACE` in `tokens-2.ts`); Archivo and IBM Plex Sans are not loaded and fall to the system sans. The font file (89 KB) is served by the asset controller as `font/ttf`.
 2. The headline images and the lockup carry their scheme's ground instead of transparency, so they stay readable where a client inverts the page and leaves images alone. The lockup is therefore a new file, `lockup-{light,dark}-ground.v2.png`, made from the pixels of `lockup-{light,dark}.v2.png`; the ticket said to use the existing file. To go back: point `asset.lockup2` at `asset.lockup`.
 3. The phone values apply at 480 wide and below (`PHONE_BREAKPOINT`); the old template switched at 600.
-4. The footer shows the reason line and the legal sender line only. The support address of the old footer is not drawn in 2.0 and is not shown.
+4. The footer shows the reason line and the legal sender line only. The support address of the old footer is not drawn in 2.0 and is not shown; `EMAIL_LEGAL_LINE` is not read by the 2.0 renderer.
 5. The fallback numeral faces, narrowest first: DIN Condensed, Arial Narrow, Helvetica Neue Condensed Bold, Roboto Condensed (`FONT_NUMERAL`).
 
 **Open, for Nicklas** (not decided here)
 
-- The size of the code, the amount and the price when Saira Extra Condensed is missing. Built at the locked sizes for every face; where the face is too wide the code breaks into two rows of three. Table and pictures in `../evidence/01/README.md`. One value each: `LARGE_NUMERAL`, `JERSEY_ROW.right`.
+- The size of the code and the amount when Saira Extra Condensed is missing. Built at the locked sizes for every face; where the face is too wide the code breaks into two rows of three. Table and pictures in `../evidence/01/README.md`. One value each: `LARGE_NUMERAL`, `JERSEY_ROW.right`.
 - Five-digit amounts: the skeleton prints the string it is given. The fixture uses **12500 kr**.
 - The rail colour: built as drawn (`#CFCFCB` / `#3A3C41`), one value per scheme in `tokens-2.ts`.
 - A club name too long for its row breaks inside a word (`Mönchenglad` / `bach` at 375). Shortening with an ellipsis instead is not drawn.
-- Not drawn, built by the same parts without new values: the large text, the price and the grey photo at 375 keep their 600 sizes. Tickets 04 and 05 need a decision before those mails ship.
+- Not drawn, built by the same part without new values: the large text (03, 08) at 375 keeps its 600 size. Ticket 04 needs a decision before those mails ship.
 
 **Not checked** (see the evidence file): any real mail client, including the by-hand check in Apple Mail, Gmail web and the Gmail app in dark that this ticket asks for; Outlook for Windows; a client that inverts on its own.

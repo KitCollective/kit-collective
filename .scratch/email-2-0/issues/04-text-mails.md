@@ -11,7 +11,7 @@ write-scope: apps/api/src/notify/kinds/email-changed.ts, apps/api/src/notify/kin
 ## What to build
 Move three text mails to the 2.0 skeleton: one thing in large type under the rail.
 
-- **03**: the label **Ny e-mail** and the masked new address (`mask-email.ts`, as today).
+- **03**: the label **Ny e-mail** and the masked new address (`mask-email.ts`, as today). No muted line for now: the board's line invites a reply and was taken out on 2026-12-01.
 - **04**: nothing under the rail; the body follows it.
 - **08**: the message in large type and the button **Svar**. The headline is **NY BESKED**; the sender goes in the supporting line: **Fra *handle*, om *club season*.** The preview line stays **Fra *handle*.** and a message without text shows the approved sentence (**… har sendt et billede.** / **… har sendt en trøje.**), both approved 2026-11-30.
 - 08's event has no jersey today (`message-new`: sender, conversation, content). A Conversation is one thread between two collectors, so the club and season exist only when the message can be tied to a jersey.
@@ -23,7 +23,7 @@ Move three text mails to the 2.0 skeleton: one thing in large type under the rai
 - [ ] 08 escapes the message and the handle.
 - [ ] 08 keeps its rule: only when still unread after 15 minutes, once per conversation until opened.
 - [ ] 03 and 04 are still sent to a collector who switched every e-mail off; 08 follows the switch for messages.
-- [ ] No mail says "reply to this mail" unless a Reply-To has been decided and is set.
+- [ ] No mail says "reply to this mail": the reply address is decided in principle (one address as From and Reply-To) but does not exist yet. 03 has no muted line.
 - [ ] With images blocked the headline (alt) and the large text remain.
 
 ## How it is checked
@@ -35,7 +35,7 @@ Move three text mails to the 2.0 skeleton: one thing in large type under the rai
 - By hand: 08 in Apple Mail (light, dark), Gmail web and the Gmail app in dark. Not covered: Outlook for Windows.
 
 ## Needs a decision before it is done
-- 03 invites a reply (**Svar på denne mail med det samme**); nothing receives one. A Reply-To needs a change in `mailer.adapter.ts` and the SES adapter, outside this ticket's scope.
+- 03 (decided 2026-12-01: the reply sentence is out until the reply address exists). Still open: whether 03 gets another muted line meanwhile. From and Reply-To need a change in `mailer.adapter.ts` and the SES adapter, outside this ticket's scope.
 - 08: the supporting line when the message is not about a jersey.
 - 08: how long a message is shown in large type before it is cut.
 - The proposal lines of 03 and 04.
