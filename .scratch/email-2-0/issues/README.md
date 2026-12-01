@@ -4,7 +4,7 @@ Local tickets (no Linear for now). Spec: `../spec.md`. Rules: `docs/design-syste
 
 | Ticket | What | Status | Blocked by |
 | --- | --- | --- | --- |
-| 01 | Skeleton, headline images, dark and phone | ready | Trøjerummet 26, 29, 32 landed |
+| 01 | Skeleton, headline images, dark and phone | in-progress: built on its branch, not pushed; the by-hand client check is outstanding | Trøjerummet 26, 29, 32 landed |
 | 02 | Jersey mails 05, 06, 07, 09, 12 | needs-decision | 01 |
 | 03 | Code mails 01, 02 | needs-decision | 01 |
 | 04 | Text mails 03, 04, 08 | needs-decision | 01 |

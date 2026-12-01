@@ -20,6 +20,29 @@ Do not redraw them (`docs/design-system.md` → Transactional e-mail → Gaps).
 | `edge-light-375.v1.png` | 750 × 121 | The same band of `Telefon / 01` → Top |
 | `edge-dark-375.v1.png` | 750 × 121 | The phone curve in the dark field and canvas colours (no dark phone artboard in Paper) |
 
+## E-mail 2.0 (Revision 2026-12-01)
+
+Rendered, never drawn or exported by hand:
+
+```
+pnpm --filter @kit/api build && node apps/api/scripts/render-email-assets.mjs
+```
+
+| File | Pixels (@2x) | Made from |
+| --- | --- | --- |
+| `headline-<key>-{light,dark}.v1.png` (twelve keys) | width per headline × 144 or 272 | Saira Extra Condensed 800, uppercase, at twice the 72 / 64 size, with the drawn line breaks. The words and the shown widths are in `src/notify/template/headlines.ts`. Ink on the scheme's ground (`#1B1C1F` on `#FFFFFF`, `#F2F2EF` on `#121315`), no transparency. The image is 8 CSS pixels taller than its line boxes, above the first line, for the ring of an Å |
+| `lockup-{light,dark}-ground.v2.png` | 291 × 56 | The pixels of `lockup-{light,dark}.v2.png` on the scheme's ground instead of on transparency |
+| `saira-extra-condensed-800.v1.ttf` | | An unchanged copy of the Saira Extra Condensed ExtraBold file from `@expo-google-fonts/saira-extra-condensed` (SIL Open Font License 1.1). The mail loads it with `@font-face` for the live numerals; served as `font/ttf` |
+
+The 2.0 images carry their ground on purpose: a client that inverts the page on its own and
+ignores the dark styles leaves images alone, so dark ink on transparency would vanish there. On
+its ground the headline and the lockup stay readable in every case.
+
+The fixture pages (every 2.0 mail with fixed data, light, dark and 375) are written by
+`node apps/api/scripts/write-email-fixtures.mjs`; see the top of that file.
+
+## E-mail 1.0 (Revision 2026-10-10, until ticket 06 of `.scratch/email-2-0` removes it)
+
 Boards have a transparent background, so they sit on the field colour of either scheme. The edge
 images carry their colours, so a client that forces inversion still shows one coherent curve.
 
