@@ -104,11 +104,12 @@ name: kit-287
 - waitForAnimationToEnd:
     timeout: 5000
 - takeScreenshot: kc__kit-287__06-the-bids-on-the-jersey
-# AC 5: Tilbage returns to the jersey (Trøjerummet ticket 41: the bid row opens the bids screen).
+# AC 5: Tilbage leaves the bids screen for Indbakke (the screen is a route of the Indbakke place,
+# as the filtered Indbakke it replaces was).
 - tapOn: Tilbage
 - extendedWaitUntil:
     visible:
-      id: jersey-detail-bid-row
+      id: inbox-section-waiting
     timeout: 10000
 # AC 10, 2: AGF is private, so the visibility control reads Privat, with its line. Privat and
 # Åben for bud are two steps of one choice, so they cannot both be chosen (Trøjerummet ticket 38;
