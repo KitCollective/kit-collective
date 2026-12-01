@@ -133,6 +133,8 @@ jobs:
       - name: Build and test the selected packages
         env:
           PACKAGES: ${{ needs.select.outputs.packages }}
+          # An Admin build needs its API. CI only checks that it builds, so any /v1 address does.
+          VITE_API_BASE_URL: http://127.0.0.1:3000/v1
         run: |
           # Word splitting is intended: PACKAGES is a list of --filter flags.
           pnpm exec turbo run build $PACKAGES
