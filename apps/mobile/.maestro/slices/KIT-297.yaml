@@ -13,7 +13,7 @@
 #    regression/search-bid.yaml, no screenshots), so the thread with e2e_peer also has an outgoing
 #    pending card. Then turns åben for bud on on Brøndby IF, opens the thread with e2e_peer from
 #    FC København's bid row (as in KIT-287), accepts e2e_peer's Brøndby IF Bud and declines the
-#    FC København one. Then the Brøndby IF switch off and on again, freja's Bud declined by the
+#    FC København one. Then Brøndby IF back from Synlig to Åben for bud, freja's Bud declined by the
 #    accept, FC København åben for bud on (for Send nyt bud) and Brøndby IF made private (for the
 #    card whose jersey is no longer available).
 # 2. e2e_peer (as in KIT-295, no data reset): the bidder's side of the accept line, then Send nyt
@@ -102,13 +102,14 @@ name: kit-297
     timeout: 15000
 - waitForAnimationToEnd:
     timeout: 5000
-# The page is short; Maestro cannot centre a switch row there (KIT-287 hit the same).
+# Jersey visibility is one control under the title since Trøjerummet ticket 38: Åben for bud is
+# its third step. It sits above the bid row, so it is in view without centring.
 - scrollUntilVisible:
     element:
-      id: jersey-detail-bidding
+      id: jersey-detail-visibility-open_for_bids
     centerElement: false
 - tapOn:
-    id: jersey-detail-bidding
+    id: jersey-detail-visibility-open_for_bids
 - runFlow: ../subflows/settle.yaml
 # AC 7 (before): Brøndby IF is åben for bud while both Buds on it are pending.
 - takeScreenshot: kc__kit-297__01-brondby-open-for-bud-before-accept
@@ -214,16 +215,17 @@ name: kit-297
     visible:
       id: jersey-detail-own
     timeout: 15000
+# The control reads Synlig: the accept moved the jersey from Åben for bud to Synlig.
 - scrollUntilVisible:
     element:
-      id: jersey-detail-bidding
+      id: jersey-detail-visibility
     # With no pending Bud left the page has no bid row and barely scrolls.
     centerElement: false
 - runFlow: ../subflows/settle.yaml
 - takeScreenshot: kc__kit-297__06-accept-turned-open-for-bid-off
 # AC 11: the owner turns åben for bud on again.
 - tapOn:
-    id: jersey-detail-bidding
+    id: jersey-detail-visibility-open_for_bids
 - runFlow: ../subflows/settle.yaml
 - takeScreenshot: kc__kit-297__07-owner-turns-open-for-bid-on-again
 # AC 7: the accept declined freja_e2e's pending Bud on the same jersey: her card in her own thread
@@ -267,10 +269,10 @@ name: kit-297
     timeout: 5000
 - scrollUntilVisible:
     element:
-      id: jersey-detail-bidding
+      id: jersey-detail-visibility-open_for_bids
     centerElement: false
 - tapOn:
-    id: jersey-detail-bidding
+    id: jersey-detail-visibility-open_for_bids
 - runFlow: ../subflows/settle.yaml
 - launchApp:
     stopApp: true
@@ -291,10 +293,10 @@ name: kit-297
     timeout: 5000
 - scrollUntilVisible:
     element:
-      id: jersey-detail-private
+      id: jersey-detail-visibility-private
     centerElement: false
 - tapOn:
-    id: jersey-detail-private
+    id: jersey-detail-visibility-private
 - runFlow: ../subflows/settle.yaml
 # AC 13: back in the thread with e2e_peer, the Brøndby IF card keeps its snapshot text, says the
 # jersey is no longer available and has no chevron (the row does not open).

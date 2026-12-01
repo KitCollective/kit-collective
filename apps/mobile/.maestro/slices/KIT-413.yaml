@@ -136,12 +136,13 @@ name: kit-413
     timeout: 15000
 - waitForAnimationToEnd:
     timeout: 5000
+# Jersey visibility is one control under the title since Trøjerummet ticket 38.
 - scrollUntilVisible:
     element:
-      id: jersey-detail-bidding
+      id: jersey-detail-visibility-open_for_bids
     centerElement: false
 - tapOn:
-    id: jersey-detail-bidding
+    id: jersey-detail-visibility-open_for_bids
 - runFlow: ../subflows/settle.yaml
 # ---- e2e_peer signs in (no data reset: the declined Bud must stay) ----
 - launchApp:

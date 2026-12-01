@@ -49,10 +49,12 @@ name: kit-287
     centerElement: true
 - runFlow: ../subflows/settle.yaml
 - takeScreenshot: kc__kit-287__02-header-and-bid-row
-# The facts without boxes, the other photo, and the two switches.
+# The facts without boxes and the other photo, down to the last row of the page. Jersey
+# visibility is no longer two switches at the bottom: since Trøjerummet ticket 38 it is the one
+# control under the title, in screenshot 02 above the bid row.
 - scrollUntilVisible:
     element:
-      id: jersey-detail-private
+      id: jersey-detail-signed
     centerElement: true
 - runFlow: ../subflows/settle.yaml
 - takeScreenshot: kc__kit-287__03-facts-photos-and-switches
@@ -109,7 +111,9 @@ name: kit-287
     notVisible:
       id: inbox-jersey-filter
     timeout: 10000
-# AC 10, 2: AGF is private, so Privat is on and the bidding switch is disabled with its helper.
+# AC 10, 2: AGF is private, so the visibility control reads Privat, with its line. Privat and
+# Åben for bud are two steps of one choice, so they cannot both be chosen (Trøjerummet ticket 38;
+# until then Privat was a switch that disabled the bidding switch).
 # Adding a photo from More: the system picker, then the new photo shows below the facts.
 - launchApp:
     stopApp: true
@@ -128,8 +132,8 @@ name: kit-287
     timeout: 15000
 - scrollUntilVisible:
     element:
-      id: jersey-detail-private
-    # AGF has no bid row, so the page is short: the switch rows are in view without a scroll, and
+      id: jersey-detail-visibility
+    # AGF has no bid row, so the page is short: the control is in view without a scroll, and
     # Maestro cannot centre an element on a page that does not scroll (it lost the element once).
     centerElement: false
 - runFlow: ../subflows/settle.yaml

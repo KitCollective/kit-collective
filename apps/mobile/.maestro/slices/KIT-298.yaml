@@ -277,12 +277,13 @@ name: kit-298
     timeout: 15000
 - waitForAnimationToEnd:
     timeout: 5000
+# Off is the step Synlig: seen by others, no bids (Trøjerummet ticket 38).
 - scrollUntilVisible:
     element:
-      id: jersey-detail-bidding
+      id: jersey-detail-visibility-visible
     centerElement: false
 - tapOn:
-    id: jersey-detail-bidding
+    id: jersey-detail-visibility-visible
 - runFlow: ../subflows/settle.yaml
 # ---- The Test Collector signs in again (no data reset) ----
 - launchApp:

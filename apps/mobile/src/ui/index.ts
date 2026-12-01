@@ -48,3 +48,4 @@ export { TextField, type TextFieldProps } from "./text-field";
 export type { TextColor, TextVariant } from "./text-style";
 export { TextTabs, type TextTabsProps } from "./text-tabs";
 export { Toast, type ToastProps } from "./toast";
+export { VisibilityControl, type VisibilityControlProps } from "./visibility-control";

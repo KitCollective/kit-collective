@@ -10,6 +10,7 @@ import {
   collectionDiscoverJerseysSchema,
   collectionDiscoverTypeaheadSchema,
   collectionFavoritesSchema,
+  collectionJerseySchema,
   collectionJerseysSchema,
   collectionJerseyUpdateResponseSchema,
   collectionPeerJerseySchema,
@@ -61,6 +62,7 @@ import { AppModule } from "../dist/app.module.js";
 import { OBJECT_STORE } from "../dist/collection/collection.service.js";
 import type { ObjectStoreAdapter } from "../dist/collection/object-store.js";
 import { createR2ObjectStore } from "../dist/collection/r2-object-store.js";
+import { MatchQueueService } from "../dist/match/match-queue.service.js";
 import { FailingVisionAdapter, SlowVisionAdapter } from "../dist/vision/test-vision.adapters.js";
 import { VISION_ADAPTER } from "../dist/vision/vision.adapter.js";
 import { clearAuthThrottleHits } from "./helpers/auth-throttle.js";
@@ -1739,6 +1741,164 @@ describe("Collection /v1", () => {
     );
     expect(nonexistentResponse.statusCode).toBe(404);
     expect(JSON.parse(ownResponse.body)).toEqual(JSON.parse(nonexistentResponse.body));
+  });
+
+  describe("Jersey visibility in one write (Trøjerummet ticket 38)", () => {
+    const steps = ["private", "visible", "open_for_bids"] as const;
+    type Step = (typeof steps)[number];
+    const stored: Record<Step, { private: boolean; biddingEnabled: boolean }> = {
+      private: { private: true, biddingEnabled: false },
+      visible: { private: false, biddingEnabled: false },
+      open_for_bids: { private: false, biddingEnabled: true },
+    };
+    const moves = steps.flatMap((from) =>
+      steps.filter((to) => to !== from).map((to) => ({ from, to })),
+    );
+
+    function patchVisibility(session: Session, jerseyId: string, visibility: unknown) {
+      return app.inject({
+        method: "PATCH",
+        url: `/v1/collection/jerseys/${jerseyId}/visibility`,
+        headers: { authorization: `Bearer ${session.accessToken}` },
+        payload: { visibility },
+      });
+    }
+
+    it.each(moves)("moves $from to $to and stores both columns", async ({ from, to }) => {
+      const fixture = await insertClubSeasonFixture();
+      const owner = await registerSession(app, `visibility-${from}-${to}@example.com`);
+      const ownerJersey = await saveJerseyForUser(app, owner, fixture);
+
+      expect((await patchVisibility(owner, ownerJersey.id, from)).statusCode).toBe(200);
+      expect(await findOwnJersey(app, owner, ownerJersey.id)).toMatchObject({
+        ...stored[from],
+        visibility: from,
+      });
+
+      const response = await patchVisibility(owner, ownerJersey.id, to);
+      expect(response.statusCode).toBe(200);
+      const body = collectionJerseySchema.parse(JSON.parse(response.body).jersey);
+      expect(body).toMatchObject({ ...stored[to], visibility: to });
+      expect(await findOwnJersey(app, owner, ownerJersey.id)).toMatchObject({
+        ...stored[to],
+        visibility: to,
+      });
+    });
+
+    it("a saved jersey is visible until its owner chooses otherwise", async () => {
+      const fixture = await insertClubSeasonFixture();
+      const owner = await registerSession(app, "visibility-default@example.com");
+      const ownerJersey = await saveJerseyForUser(app, owner, fixture);
+
+      expect((await findOwnJersey(app, owner, ownerJersey.id))?.visibility).toBe("visible");
+    });
+
+    it("private to open for bids queues the wish match once, and not again for the same step", async () => {
+      const fixture = await insertClubSeasonFixture();
+      const owner = await registerSession(app, "visibility-queue@example.com");
+      const ownerJersey = await saveJerseyForUser(app, owner, fixture);
+      await patchVisibility(owner, ownerJersey.id, "private");
+
+      const enqueue = vi
+        .spyOn(app.get(MatchQueueService), "enqueueForJersey")
+        .mockImplementation(() => {});
+      try {
+        await patchVisibility(owner, ownerJersey.id, "open_for_bids");
+        expect(enqueue.mock.calls).toEqual([[ownerJersey.id, owner.user.id]]);
+
+        await patchVisibility(owner, ownerJersey.id, "open_for_bids");
+        expect(enqueue).toHaveBeenCalledTimes(1);
+
+        await patchVisibility(owner, ownerJersey.id, "visible");
+        await patchVisibility(owner, ownerJersey.id, "private");
+        expect(enqueue).toHaveBeenCalledTimes(1);
+      } finally {
+        enqueue.mockRestore();
+      }
+    });
+
+    it("open for bids to private: another Collector can no longer open or find it", async () => {
+      const fixture = await insertClubSeasonFixture();
+      const owner = await registerSession(app, "visibility-hide-owner@example.com");
+      const peer = await registerSession(app, "visibility-hide-peer@example.com");
+      const ownerJersey = await saveJerseyForUser(app, owner, fixture);
+
+      await patchVisibility(owner, ownerJersey.id, "open_for_bids");
+      expect((await getPeerJerseyRaw(app, peer, ownerJersey.id)).statusCode).toBe(200);
+      expect(await discoverJerseyIds(app, peer)).toContain(ownerJersey.id);
+
+      await patchVisibility(owner, ownerJersey.id, "private");
+      expect((await getPeerJerseyRaw(app, peer, ownerJersey.id)).statusCode).toBe(404);
+      expect(await discoverJerseyIds(app, peer)).not.toContain(ownerJersey.id);
+    });
+
+    it("visible: another Collector can open it and cannot bid", async () => {
+      const fixture = await insertClubSeasonFixture();
+      const owner = await registerSession(app, "visibility-visible-owner@example.com");
+      const peer = await registerSession(app, "visibility-visible-peer@example.com");
+      const ownerJersey = await saveJerseyForUser(app, owner, fixture);
+      await patchVisibility(owner, ownerJersey.id, "open_for_bids");
+      await patchVisibility(owner, ownerJersey.id, "visible");
+
+      const peerResponse = await getPeerJerseyRaw(app, peer, ownerJersey.id);
+      expect(peerResponse.statusCode).toBe(200);
+      expect(collectionPeerJerseySchema.parse(JSON.parse(peerResponse.body)).biddingEnabled).toBe(
+        false,
+      );
+    });
+
+    it("refuses an unknown step, a body with other fields and a missing step", async () => {
+      const fixture = await insertClubSeasonFixture();
+      const owner = await registerSession(app, "visibility-invalid@example.com");
+      const ownerJersey = await saveJerseyForUser(app, owner, fixture);
+      await patchVisibility(owner, ownerJersey.id, "open_for_bids");
+
+      expect((await patchVisibility(owner, ownerJersey.id, "public")).statusCode).toBe(400);
+      expect((await patchVisibility(owner, ownerJersey.id, undefined)).statusCode).toBe(400);
+      const extra = await app.inject({
+        method: "PATCH",
+        url: `/v1/collection/jerseys/${ownerJersey.id}/visibility`,
+        headers: { authorization: `Bearer ${owner.accessToken}` },
+        payload: { visibility: "private", private: false },
+      });
+      expect(extra.statusCode).toBe(400);
+      expect((await findOwnJersey(app, owner, ownerJersey.id))?.visibility).toBe("open_for_bids");
+    });
+
+    it("refuses a jersey the caller does not own, and a caller who is not signed in", async () => {
+      const fixture = await insertClubSeasonFixture();
+      const owner = await registerSession(app, "visibility-owner@example.com");
+      const stranger = await registerSession(app, "visibility-stranger@example.com");
+      const ownerJersey = await saveJerseyForUser(app, owner, fixture);
+
+      expect((await patchVisibility(stranger, ownerJersey.id, "private")).statusCode).toBe(404);
+      const anonymous = await app.inject({
+        method: "PATCH",
+        url: `/v1/collection/jerseys/${ownerJersey.id}/visibility`,
+        payload: { visibility: "private" },
+      });
+      expect(anonymous.statusCode).toBe(401);
+      expect((await findOwnJersey(app, owner, ownerJersey.id))?.visibility).toBe("visible");
+    });
+
+    it("the database refuses private and open for bids together", async () => {
+      const fixture = await insertClubSeasonFixture();
+      const owner = await registerSession(app, "visibility-check@example.com");
+      const ownerJersey = await saveJerseyForUser(app, owner, fixture);
+
+      const { db, pool } = createDb(DATABASE_URL);
+      try {
+        await expect(
+          db
+            .update(userJersey)
+            .set({ private: true, biddingEnabled: true })
+            .where(eq(userJersey.id, ownerJersey.id)),
+        ).rejects.toMatchObject({ constraint: "user_jersey_private_never_open_for_bids" });
+      } finally {
+        await pool.end();
+      }
+      expect((await findOwnJersey(app, owner, ownerJersey.id))?.visibility).toBe("visible");
+    });
   });
 
   it("excludes private jerseys from discover results (peer)", async () => {

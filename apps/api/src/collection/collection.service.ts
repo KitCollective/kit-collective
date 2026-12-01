@@ -54,6 +54,9 @@ import {
   collectionSendMessageResponseSchema,
   collectionShowcaseJerseysSchema,
   collectionStoryPatchSchema,
+  collectionVisibilityPatchSchema,
+  jerseyVisibilityColumns,
+  jerseyVisibilityFromColumns,
 } from "@kit/api-contract";
 import type { Db } from "@kit/db";
 import {
@@ -463,6 +466,7 @@ export class CollectionService {
         photos,
         biddingEnabled: row.biddingEnabled,
         private: row.private,
+        visibility: jerseyVisibilityFromColumns(row),
         signed: row.signed,
         notes: row.notes,
         ...(markUrl ? { markUrl } : {}),
@@ -1469,6 +1473,48 @@ export class CollectionService {
       .update(userJersey)
       .set({ private: body.private, biddingEnabled, updatedAt: new Date() })
       .where(eq(userJersey.id, jerseyId));
+
+    return { jersey: await this.loadOwnJerseyOrThrow(userId, jerseyId) };
+  }
+
+  /**
+   * Jersey visibility (CONTEXT.md): one write sets `private` and `bidding_enabled` together, so a
+   * move between two steps can never stop at the third.
+   */
+  async patchVisibility(userId: string, jerseyId: string, rawBody: unknown) {
+    const parsed = collectionVisibilityPatchSchema.safeParse(rawBody);
+    if (!parsed.success) {
+      throw new BadRequestException(parsed.error.flatten());
+    }
+    const columns = jerseyVisibilityColumns(parsed.data.visibility);
+
+    const opened = await this.db.transaction(async (tx) => {
+      // The row lock orders two writes on one jersey, so "was it already open" is not stale.
+      const [row] = await tx
+        .select({ biddingEnabled: userJersey.biddingEnabled })
+        .from(userJersey)
+        .where(and(eq(userJersey.id, jerseyId), eq(userJersey.userId, userId)))
+        .limit(1)
+        .for("update");
+
+      if (!row) {
+        throw new NotFoundException("UserJersey not found");
+      }
+
+      await tx
+        .update(userJersey)
+        .set({ ...columns, updatedAt: new Date() })
+        .where(eq(userJersey.id, jerseyId));
+
+      return columns.biddingEnabled && !row.biddingEnabled;
+    });
+
+    // Only a jersey that was not open before: choosing the step it already has tells nobody.
+    if (opened) {
+      this.matchQueueService.enqueueForJersey(jerseyId, userId);
+      // Not awaited: a much-favourited jersey must not make its owner wait.
+      void this.pushFavoritersOfOpened(userId, jerseyId);
+    }
 
     return { jersey: await this.loadOwnJerseyOrThrow(userId, jerseyId) };
   }

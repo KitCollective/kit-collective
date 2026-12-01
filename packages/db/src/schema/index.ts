@@ -753,6 +753,11 @@ export const userJersey = pgTable(
       "user_jersey_condition_range",
       sql`${table.condition} BETWEEN ${sql.raw(String(JERSEY_CONDITION_MIN))} AND ${sql.raw(String(JERSEY_CONDITION_MAX))}`,
     ),
+    // Jersey visibility has three states; private and open for bids together is not one.
+    check(
+      "user_jersey_private_never_open_for_bids",
+      sql`NOT (${table.private} AND ${table.biddingEnabled})`,
+    ),
   ],
 );
 

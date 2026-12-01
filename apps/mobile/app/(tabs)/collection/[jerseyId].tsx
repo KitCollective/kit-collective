@@ -1,9 +1,9 @@
-import type { CollectionJersey } from "@kit/api-contract";
+import type { CollectionJersey, JerseyVisibility } from "@kit/api-contract";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Platform } from "react-native";
 import Toast from "react-native-toast-message";
-import { patchJerseyBidding, patchJerseyPrivate } from "@/api/bidding";
+import { patchJerseyVisibility } from "@/api/bidding";
 import { fetchClubSeasons, fetchSeasonPatches, searchCatalogPlayers } from "@/api/catalog";
 import {
   addUserJerseyPhoto,
@@ -29,7 +29,8 @@ import {
   canAddJerseyPhoto,
   jerseyDeleteConfirmCopy,
   jerseyPhotoChoices,
-  jerseySettingsView,
+  jerseyVisibilityOf,
+  jerseyVisibilityView,
   type PhotoChoice,
   replaceJerseyInList,
 } from "@/jersey-detail/jersey-detail-view-model";
@@ -51,6 +52,7 @@ import { JerseyPage } from "@/jersey-detail/jersey-page";
 import { JerseyPlayerPicker } from "@/jersey-detail/jersey-player-picker";
 import { JerseyStoryQuote, SignatureCloseUp } from "@/jersey-detail/jersey-story";
 import { JerseyStorySheet } from "@/jersey-detail/jersey-story-sheet";
+import { createVisibilityChoices } from "@/jersey-detail/jersey-visibility";
 import { loadOwnJersey } from "@/jersey-detail/own-jersey-load";
 import { PhotoStrip } from "@/jersey-detail/photo-strip";
 import { copy } from "@/locales";
@@ -66,6 +68,7 @@ import {
   Skeleton,
   Stack,
   Text,
+  VisibilityControl,
 } from "@/ui";
 
 type PendingMoreAction = PhotoChoice["role"] | "delete";
@@ -108,10 +111,27 @@ export default function JerseyDetailScreen() {
   const [loading, setLoading] = useState(true);
   const [loadFailed, setLoadFailed] = useState(false);
   const [jersey, setJersey] = useState<CollectionJersey | null>(null);
-  const [biddingEnabled, setBiddingEnabled] = useState(false);
-  const [savingBidding, setSavingBidding] = useState(false);
-  const [isPrivate, setIsPrivate] = useState(false);
-  const [savingPrivate, setSavingPrivate] = useState(false);
+  const [visibility, setVisibility] = useState<JerseyVisibility>("visible");
+  // What a saved or failed visibility choice does on this screen; read at the time it happens.
+  const visibilityOutcome = useRef({
+    saved: (_jersey: CollectionJersey, _change: { opened: boolean }) => {},
+    failed: () => {},
+  });
+  const visibilityChoices = useMemo(
+    () =>
+      createVisibilityChoices({
+        save: (to) => {
+          if (!accessToken || !jerseyId) {
+            return Promise.reject(new Error("Not signed in"));
+          }
+          return patchJerseyVisibility(accessToken, jerseyId, { visibility: to });
+        },
+        show: setVisibility,
+        onSaved: (saved, change) => visibilityOutcome.current.saved(saved, change),
+        onFailed: () => visibilityOutcome.current.failed(),
+      }),
+    [accessToken, jerseyId],
+  );
   const [moreOpen, setMoreOpen] = useState(false);
   const [deleteSheetOpen, setDeleteSheetOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -134,11 +154,14 @@ export default function JerseyDetailScreen() {
       const found = outcome.kind === "found" ? outcome.jersey : null;
       setLoadFailed(outcome.kind === "error");
       setJersey(found);
-      setBiddingEnabled(found?.biddingEnabled ?? false);
-      setIsPrivate(found?.private ?? false);
+      if (found) {
+        const step = jerseyVisibilityOf(found);
+        setVisibility(step);
+        visibilityChoices.loaded(step);
+      }
     }
     setLoading(false);
-  }, [accessToken, jerseyId]);
+  }, [accessToken, jerseyId, visibilityChoices]);
 
   useEffect(() => {
     void load();
@@ -153,50 +176,6 @@ export default function JerseyDetailScreen() {
     void load();
   };
 
-  const toggleBidding = async (nextValue: boolean) => {
-    if (!accessToken || !jerseyId) {
-      return;
-    }
-
-    setBiddingEnabled(nextValue);
-    setSavingBidding(true);
-    try {
-      const updated = await patchJerseyBidding(accessToken, jerseyId, {
-        biddingEnabled: nextValue,
-      });
-      setBiddingEnabled(updated.biddingEnabled);
-      if (updated.biddingEnabled) {
-        Toast.show({
-          type: "kitNeutral",
-          position: "bottom",
-          text1: copy.jerseyDetail.settings.biddingOnMessage,
-        });
-      }
-    } catch {
-      setBiddingEnabled(!nextValue);
-    } finally {
-      setSavingBidding(false);
-    }
-  };
-
-  const togglePrivate = async (nextValue: boolean) => {
-    if (!accessToken || !jerseyId) {
-      return;
-    }
-
-    setIsPrivate(nextValue);
-    setSavingPrivate(true);
-    try {
-      const updated = await patchJerseyPrivate(accessToken, jerseyId, { private: nextValue });
-      setIsPrivate(updated.private);
-      setBiddingEnabled(updated.biddingEnabled);
-    } catch {
-      setIsPrivate(!nextValue);
-    } finally {
-      setSavingPrivate(false);
-    }
-  };
-
   // Samling's place-overview cache only refetches when the place goes live again: a jersey it
   // holds gets its new photo list, so the tile and the count there stay true.
   const syncCollectionCache = (updated: CollectionJersey) => {
@@ -209,6 +188,28 @@ export default function JerseyDetailScreen() {
       jerseys: replaceJerseyInList(previous.jerseys, updated),
       allJerseys: replaceJerseyInList(previous.allJerseys, updated),
     });
+  };
+
+  visibilityOutcome.current = {
+    saved: (saved, change) => {
+      setJersey(saved);
+      // The lock disc on the Samling tile follows Privat.
+      syncCollectionCache(saved);
+      if (change.opened) {
+        Toast.show({
+          type: "kitNeutral",
+          position: "bottom",
+          text1: copy.jerseyDetail.visibility.openedMessage,
+        });
+      }
+    },
+    failed: () => {
+      Toast.show({
+        type: "kitError",
+        position: "bottom",
+        text1: copy.jerseyDetail.visibility.saveFailed,
+      });
+    },
   };
 
   const toggleSigned = async (nextValue: boolean) => {
@@ -548,7 +549,7 @@ export default function JerseyDetailScreen() {
     () => (jersey ? buildJerseyDetailView({ jersey, formatTime: formatThreadTime }) : null),
     [jersey],
   );
-  const settings = jerseySettingsView({ biddingEnabled, isPrivate, savingBidding, savingPrivate });
+  const visibilityView = jerseyVisibilityView(visibility);
   const photoHeaders = accessToken ? { Authorization: `Bearer ${accessToken}` } : undefined;
 
   if (loading) {
@@ -653,6 +654,14 @@ export default function JerseyDetailScreen() {
           onTypePress={() => openFact("type")}
           onPlayerPress={openPlayer}
         />
+        <VisibilityControl
+          label={visibilityView.label}
+          options={visibilityView.options}
+          value={visibilityView.value}
+          onChange={(step) => void visibilityChoices.choose(step)}
+          line={visibilityView.line}
+          testID="jersey-detail-visibility"
+        />
         {view.story ? <JerseyStoryQuote story={view.story} onPress={openStory} /> : null}
         {bidRow ? <JerseyBidRow row={bidRow} onPress={() => openBidTarget(bidRow.target)} /> : null}
         {/* The bid row brings its own hairlines; without it the player row needs one on top. */}
@@ -706,24 +715,6 @@ export default function JerseyDetailScreen() {
           disabled={savingSigned}
           onChange={(value) => void toggleSigned(value)}
           testID="jersey-detail-signed"
-        />
-        <ListRow
-          variant="switch"
-          title={settings.bidding.label}
-          helper={settings.bidding.helper}
-          on={settings.bidding.checked}
-          disabled={settings.bidding.disabled}
-          onChange={(value) => void toggleBidding(value)}
-          testID="jersey-detail-bidding"
-        />
-        <ListRow
-          variant="switch"
-          title={settings.private.label}
-          helper={settings.private.helper}
-          on={settings.private.checked}
-          disabled={settings.private.disabled}
-          onChange={(value) => void togglePrivate(value)}
-          testID="jersey-detail-private"
         />
       </JerseyPage>
 

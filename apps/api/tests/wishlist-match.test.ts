@@ -455,6 +455,33 @@ describe("Wishlist Match /v1", () => {
     expect(afterDelete.unseenCount).toBe(0);
   });
 
+  it("drops a Match when Jersey visibility leaves open for bids, for visible and for private", async () => {
+    const fixture = await insertFixture();
+    const watcher = await registerSession(app, "match-step-watcher@example.com");
+    const peer = await registerSession(app, "match-step-peer@example.com");
+    await startTrial(app, watcher.accessToken);
+    await createWish(app, watcher.accessToken, { clubId: fixture.clubId });
+
+    const madeVisible = await saveOpenJersey(app, peer.accessToken, fixture);
+    const madePrivate = await saveOpenJersey(app, peer.accessToken, fixture);
+    expect((await listWishes(app, watcher.accessToken)).entries[0]?.matchCount).toBe(2);
+
+    for (const [jerseyId, visibility] of [
+      [madeVisible.id, "visible"],
+      [madePrivate.id, "private"],
+    ] as const) {
+      const response = await app.inject({
+        method: "PATCH",
+        url: `/v1/collection/jerseys/${jerseyId}/visibility`,
+        headers: { authorization: `Bearer ${peer.accessToken}` },
+        payload: { visibility },
+      });
+      expect(response.statusCode).toBe(200);
+    }
+
+    expect((await listWishes(app, watcher.accessToken)).entries[0]?.matchCount).toBe(0);
+  });
+
   it("drops a Match when the owner blocks the Collector, and when the Collector blocks the owner", async () => {
     const fixture = await insertFixture();
     const watcher = await registerSession(app, "match-block-watcher@example.com");

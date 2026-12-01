@@ -83,13 +83,24 @@ export const jerseyDetail = {
     `${title}, ${closeUp ? `${closeUp}, ` : ""}foto ${position} af ${total}`,
   addPhoto: "Tilføj foto",
   photoAddError: "Fotoet kunne ikke tilføjes. Prøv igen.",
-  settings: {
-    bidding: "Åben for bud",
-    biddingHelper: "Andre kan finde trøjen under Søg",
-    biddingHelperPrivate: "Slået fra, fordi trøjen er privat",
-    biddingOnMessage: "Trøjen er åben for bud",
-    private: "Privat",
-    privateHelper: "Kun du kan se den",
+  /** Jersey visibility: one choice in three steps (CONTEXT.md). */
+  visibility: {
+    label: "Synlighed",
+    steps: {
+      private: "Privat",
+      visible: "Synlig",
+      open_for_bids: "Åben for bud",
+    },
+    // The lines for Privat and Synlig are proposals (ticket 38); only Åben for bud is drawn.
+    lines: {
+      private: "Kun du kan se trøjen.",
+      visible: "Andre kan se trøjen, men ikke byde på den.",
+      open_for_bids: "Andre kan finde trøjen under Søg og sende dig et bud.",
+    },
+    stepLabel: (step: string) => `Synlighed, ${step}`,
+    openedMessage: "Trøjen er åben for bud",
+    // Proposal (ticket 38): the failed save is not drawn. Same words as Profil's failed change.
+    saveFailed: "Kunne ikke gemme. Prøv igen.",
   },
   moreSheet: {
     title: "Mere",

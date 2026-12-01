@@ -3,7 +3,11 @@ import { buildTheme } from "@/kit-theme/theme";
 import { amountFieldStyle, amountLabel, sanitizeAmount } from "@/ui/amount-field-style";
 import { codeCells, codeFieldStyle, sanitizeCode } from "@/ui/code-field-style";
 import { listRowStyle } from "@/ui/list-row-style";
-import { segmentedControlStyle } from "@/ui/segmented-control-style";
+import {
+  segmentCellGrow,
+  segmentedControlStyle,
+  segmentsFitOneRow,
+} from "@/ui/segmented-control-style";
 import { switchStyle } from "@/ui/switch-style";
 import { textFieldStyle } from "@/ui/text-field-style";
 import { textTabsStyle, underlineFor } from "@/ui/text-tabs-style";
@@ -53,6 +57,52 @@ describe("segmentedControlStyle", () => {
   it("sets numbers in the print face and words in the label face", () => {
     expect(segmentedControlStyle(light, { kind: "number" }).labelVariant).toBe("seasonSm");
     expect(segmentedControlStyle(light, { kind: "text" }).labelVariant).toBe("headingSm");
+  });
+
+  it("shares the row equally, or gives a longer label more of it", () => {
+    expect(segmentCellGrow(false)).toBeNull();
+    expect(segmentCellGrow(true)).toEqual({ flex: 1 });
+    expect(segmentCellGrow("byLabel")).toEqual({ flexGrow: 1, flexBasis: "auto" });
+  });
+
+  describe("stacking when the labels do not fit one row", () => {
+    const fit = segmentedControlStyle(light, { kind: "text" }).fit;
+    const room = (labelWidths: (number | null)[], trackWidth: number | null = 358) =>
+      segmentsFitOneRow({ trackWidth, labelWidths, ...fit });
+
+    it("keeps one row at the default text size on a phone", () => {
+      // Privat, Synlig and Åben for bud at 14pt: about 40, 42 and 86 wide.
+      expect(room([40, 42, 86])).toBe(true);
+    });
+
+    it("stacks when the labels and their padding are wider than the track", () => {
+      // The same labels at the largest accessibility size, about three times as wide.
+      expect(room([124, 130, 266])).toBe(false);
+    });
+
+    it("counts the padding of every cell and of the track", () => {
+      const padding = 3 * 2 * fit.cellPaddingHorizontal + 2 * fit.trackPadding;
+      expect(room([80, 80, 358 - padding - 160])).toBe(true);
+      expect(room([80, 80, 358 - padding - 159])).toBe(false);
+    });
+
+    it("rounds a measured width up, so a label is never a fraction too wide for its row", () => {
+      const padding = 3 * 2 * fit.cellPaddingHorizontal + 2 * fit.trackPadding;
+      expect(room([80, 80, 358 - padding - 160 + 0.2])).toBe(false);
+    });
+
+    it("stays one row until the track and every label have been measured", () => {
+      expect(room([124, 130, null])).toBe(true);
+      expect(room([124, 130, 266], null)).toBe(true);
+    });
+
+    it("lays the stacked cells under each other, each still a hit target tall", () => {
+      const stacked = segmentedControlStyle(light, { kind: "text", stacked: true });
+      expect(stacked.track.flexDirection).toBe("column");
+      expect(stacked.cell.minHeight).toBe(light.size.hitTarget);
+      expect(stacked.selected).toEqual(segmentedControlStyle(light, { kind: "text" }).selected);
+      expect(segmentedControlStyle(light, { kind: "text" }).track.flexDirection).toBe("row");
+    });
   });
 
   it("keeps every cell a hit target tall", () => {

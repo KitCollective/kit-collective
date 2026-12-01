@@ -9,6 +9,7 @@ import {
 import { z } from "zod";
 import { catalogSideXorIssue } from "../catalog/side.js";
 import { jerseyConditionSchema } from "./condition.js";
+import { jerseyVisibilityFromColumns, jerseyVisibilitySchema } from "./visibility.js";
 
 export const collectionSavePhotoSchema = z
   .object({
@@ -124,6 +125,8 @@ export const collectionJerseySchema = z
     photos: z.array(collectionJerseyPhotoSchema).min(1).max(MAX_USER_JERSEY_PHOTOS),
     biddingEnabled: z.boolean(),
     private: z.boolean(),
+    /** Jersey visibility, read from the two columns above. Only on the owner's own jersey. */
+    visibility: jerseyVisibilitySchema.optional(),
     // Owner only: another Collector never gets these two.
     signed: z.boolean().optional(),
     /** The story, saved in the UserJersey's notes. */
@@ -154,6 +157,13 @@ export const collectionJerseySchema = z
         code: "custom",
         message: "nationalTeamLabel is required when nationalTeamId is set",
         path: ["nationalTeamLabel"],
+      });
+    }
+    if (jersey.visibility && jersey.visibility !== jerseyVisibilityFromColumns(jersey)) {
+      ctx.addIssue({
+        code: "custom",
+        message: "visibility must match private and biddingEnabled",
+        path: ["visibility"],
       });
     }
   });
