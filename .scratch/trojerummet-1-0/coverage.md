@@ -44,6 +44,7 @@ Every screen board on Paper page `20 Trøjerummet 2.0`, read 2026-11-29 (the fiv
 | Indbakke · Samtale · Mere | 25 |
 | Indbakke · Samtale · Ny tråd | 25 |
 | Indbakke · Venter · Én række pr. trøje | 41 |
+| Indbakke · Bud på én trøje | 41 |
 | KitCollective+ · Køb · Fejlet (forslag) | 28 |
 | KitCollective+ · Køb · I gang (forslag) | 28 |
 | KitCollective+ · Køb-ark · Årlig valgt | 28 |
@@ -96,7 +97,7 @@ Every screen board on Paper page `20 Trøjerummet 2.0`, read 2026-11-29 (the fiv
 | Søg · Kit · Ingen åbne for bud | 21 |
 | Søg · Kit · Åbne for bud | 21 |
 | Søg · Klub · Sæsoner og ønske | 39 |
-| Søg · Landshold · Danmark | 21 |
+| Søg · Landshold · Danmark | 21, then 39 (same pattern as the club page, decided 2026-12-01; not redrawn) |
 | Søg · Samlerprofil · mads_k | 21 |
 | Søg · Send bud · Fejlede | 23 |
 | Søg · Send bud · Justér og besked | 40 |

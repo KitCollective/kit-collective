@@ -4,12 +4,14 @@ Local tickets (no Linear for now). Spec: `../spec.md`. Rules: `docs/design-syste
 
 | Ticket | What | Status | Blocked by |
 | --- | --- | --- | --- |
-| 01 | Skeleton, headline images, dark and phone | ready | Trøjerummet 26, 29, 32 landed |
+| 01 | Skeleton, headline images, dark and phone | in-progress: built on its branch, not pushed; the by-hand client check is outstanding | Trøjerummet 26, 29, 32 landed |
 | 02 | Jersey mails 05, 06, 07, 09, 12 | needs-decision | 01 |
 | 03 | Code mails 01, 02 | needs-decision | 01 |
 | 04 | Text mails 03, 04, 08 | needs-decision | 01 |
 | 05 | Plus mails 10, 11 | needs-decision | 01, E-mail 1.0 KIT-328 |
 | 06 | Remove the old template, boards and lockup | ready | 02, 03, 04 |
+
+Decided by Nicklas on 2026-12-01 and written into the lock, the spec and the tickets: one address is From and Reply-To (not chosen yet, so no mail invites a reply); mail 10 names no price; mail 11 shows the neutral wish jersey; mail 12 has no photo; the legal sender line is just **KitCollective**. 02 to 05 stay `needs-decision` because their Danish lines are still proposals (the list for approval is in the shared notes as `email-2-wording-for-approval.md`) and each has open points left under "Needs a decision".
 
 Order: 01 first. 03 can run beside 02 or 04. 02 and 04 both change `mail-event.ts` and `kinds/registry.ts`, so they run one at a time. 06 is last; it does not wait for 05, because 10 and 11 have no old version to remove.
 
