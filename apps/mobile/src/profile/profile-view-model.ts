@@ -1,4 +1,4 @@
-import type { CollectionJersey, Entitlement } from "@kit/api-contract";
+import type { Entitlement } from "@kit/api-contract";
 import { copy } from "@/locales";
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
@@ -71,15 +71,6 @@ export function profileHomeRows({
 
 function homeRow(key: ProfileHomeRow["key"], label: string, value: string): ProfileHomeRow {
   return { key, label, value, accessibilityLabel: `${label}, ${value}` };
-}
-
-const STRIP_LENGTH = 3;
-
-/** The three photos under the identity on Profil home. */
-export function frontStrip(jerseys: CollectionJersey[]): string[] {
-  return jerseys
-    .flatMap((jersey) => jersey.photos.slice(0, 1).map((photo) => photo.photoUrl))
-    .slice(0, STRIP_LENGTH);
 }
 
 /** What each row of Rediger profil shows on its right. */

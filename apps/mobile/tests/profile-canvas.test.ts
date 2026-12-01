@@ -44,12 +44,13 @@ describe("Profil home (KIT-520)", () => {
     expect(home).not.toContain("cookie-indstillinger");
   });
 
-  it("holds Rediger profil and Se som andre as secondary Buttons", () => {
-    expect(home.match(/variant="secondary"/g)).toHaveLength(2);
-    expect(copy.profile.editProfile).toBe("Rediger profil");
-    expect(copy.profile.seeAsOthers).toBe("Se som andre");
-    expect(home).toContain("label={copy.profile.editProfile}");
-    expect(home).toContain("label={copy.profile.seeAsOthers}");
+  // docs/design-system.md, Changes 2026-12-01 → Own Profil front: the two wide buttons are gone.
+  it("holds Rediger as one compact Button and has no share button", () => {
+    expect(home.match(/<Button\b/g)).toHaveLength(1);
+    expect(home).toContain('size="compact"');
+    expect(home).toContain("label={copy.profile.front.edit}");
+    expect(copy.profile.front.edit).toBe("Rediger");
+    expect(home.match(/icon: "/g)).toEqual(['icon: "']);
   });
 });
 

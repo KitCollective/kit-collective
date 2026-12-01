@@ -3,11 +3,19 @@ import type { TextColor } from "./text-style";
 
 export type ButtonVariant = "primary" | "secondary" | "destructive" | "text" | "link";
 export type ButtonState = "rest" | "disabled" | "loading";
+/** `compact` is a secondary pill for one quiet action beside an identity. */
+export type ButtonSize = "default" | "compact";
 
 export function buttonStyle(
   theme: Theme,
-  { variant, state }: { variant: ButtonVariant; state: ButtonState },
+  {
+    variant: asked,
+    state,
+    size = "default",
+  }: { variant: ButtonVariant; state: ButtonState; size?: ButtonSize },
 ) {
+  const compact = size === "compact";
+  const variant = compact ? "secondary" : asked;
   const look: Record<ButtonVariant, { fill: string; label: TextColor }> = {
     primary: { fill: theme.color.fillPrimary, label: "contentInverse" },
     secondary: { fill: theme.color.fillSecondary, label: "contentPrimary" },
@@ -25,8 +33,12 @@ export function buttonStyle(
   return {
     // A minimum, never a fixed height: the label grows with Dynamic Type.
     container: {
-      minHeight: bare ? theme.size.hitTarget : theme.size.button,
-      borderRadius: theme.radius.lg,
+      minHeight: compact
+        ? theme.space.xxl + theme.space.sm
+        : bare
+          ? theme.size.hitTarget
+          : theme.size.button,
+      borderRadius: compact ? theme.radius.pill : theme.radius.lg,
       paddingHorizontal: variant === "link" ? 0 : theme.space.lg,
       flexDirection: "row" as const,
       gap: theme.space.sm,
@@ -35,5 +47,7 @@ export function buttonStyle(
       backgroundColor: fill,
     },
     labelColor,
+    /** Around a compact pill, which is lower than a hit target. */
+    target: compact ? { minHeight: theme.size.hitTarget, justifyContent: "center" as const } : null,
   };
 }
