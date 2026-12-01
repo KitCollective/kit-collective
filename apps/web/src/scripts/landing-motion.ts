@@ -6,8 +6,6 @@
 import { animate, inView, scroll } from "motion";
 
 const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-const finePointer = window.matchMedia("(pointer: fine)").matches;
-const easeOut = [0.23, 1, 0.32, 1] as const;
 
 const all = (selector: string, root: ParentNode = document) =>
   Array.from(root.querySelectorAll<HTMLElement>(selector));
@@ -49,37 +47,49 @@ function reveals() {
   }
 }
 
+/** The hero film: the picture drifts back as the page scrolls, and the loop starts when it can. */
 function hero() {
   const section = one("[data-hero]");
-  const card = one("[data-card]");
-  const scan = one("[data-scan]");
-  const caption = one("[data-card-caption]");
-  if (!section || !card || !scan || !caption || reduced) return;
+  const film = one("[data-hero-film]");
+  if (!section || !film) return;
 
-  animate(card, { opacity: [0, 1], y: [60, 0] }, { duration: 1.2, delay: 0.25, ease: easeOut });
-  // The scan corners close in on the crest, like the app reading the shirt.
-  animate(scan, { opacity: [0, 1], scale: [1.8, 1] }, { duration: 0.8, delay: 1.1, ease: easeOut });
-  animate(caption, { y: ["100%", "0%"] }, { duration: 0.7, delay: 1.7, ease: easeOut });
-
-  // On a phone the card sits in the column under the buttons, so it must not drift up into them.
-  if (window.matchMedia("(min-width: 901px)").matches) {
-    scroll(animate(card, { y: [0, -140] }, { ease: "linear" }), {
+  if (!reduced) {
+    scroll((progress: number) => film.style.setProperty("--drift", progress.toFixed(3)), {
       target: section,
       offset: ["start start", "end start"],
     });
   }
+  heroLoop(section);
+}
 
-  if (finePointer) {
-    section.addEventListener("pointermove", (event) => {
-      const rect = section.getBoundingClientRect();
-      const dx = (event.clientX - rect.left) / rect.width - 0.5;
-      const dy = (event.clientY - rect.top) / rect.height - 0.5;
-      animate(card, { rotateY: dx * 10, rotateX: dy * -8 }, { duration: 0.8, ease: easeOut });
+type NetworkHints = { saveData?: boolean; effectiveType?: string };
+
+/**
+ * The loop is decoration, so it only loads once the page is done, and not at all with reduced
+ * motion, data saver or a slow connection. Until it can play the still stays; if it never plays
+ * (blocked autoplay, unsupported format) nothing changes for the visitor.
+ */
+function heroLoop(section: HTMLElement) {
+  const video = section.querySelector<HTMLVideoElement>("[data-hero-loop]");
+  if (!video || reduced) return;
+  const network = (navigator as Navigator & { connection?: NetworkHints }).connection;
+  if (network?.saveData || /2g/.test(network?.effectiveType ?? "")) return;
+
+  const load = () => {
+    for (const source of Array.from(video.querySelectorAll("source"))) {
+      if (source.dataset.src) source.src = source.dataset.src;
+    }
+    video.addEventListener("playing", () => video.classList.add("is-playing"), { once: true });
+    video.load();
+    video.play().catch(() => {});
+    // Off screen the loop pauses, so it costs nothing while the visitor reads the rest.
+    inView(section, () => {
+      video.play().catch(() => {});
+      return () => video.pause();
     });
-    section.addEventListener("pointerleave", () => {
-      animate(card, { rotateY: 0, rotateX: 0 }, { duration: 1, ease: easeOut });
-    });
-  }
+  };
+  if (document.readyState === "complete") load();
+  else window.addEventListener("load", load, { once: true });
 }
 
 /** Pinned story: the scroll position inside the section picks one of three steps. */
