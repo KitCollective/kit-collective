@@ -47,7 +47,7 @@ describe("the Indbakke list", () => {
     const view = buildInbox({ waiting: [waitingBid], conversations: [conversation] }, time);
 
     expect(view.waiting?.rows[0]?.amountLabel).toBe("550 kr");
-    expect(view.waiting?.rows[0]?.accessibilityLabel).toContain("Bud på 550 kr");
+    expect(view.waiting?.rows[0]?.accessibilityLabel).toContain("1 bud på 550 kr fra sofie.b");
     expect(view.conversations.rows[0]?.amountLabel).toBeNull();
   });
 });

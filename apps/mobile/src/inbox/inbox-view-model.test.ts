@@ -5,11 +5,13 @@ import type {
   CollectionWaitingBid,
 } from "@kit/api-contract";
 import { describe, expect, it } from "vitest";
-import { buildInbox } from "@/inbox/inbox-view-model";
+import { buildInbox, buildJerseyBids } from "@/inbox/inbox-view-model";
 
 const ID_A = "00000000-0000-4000-8000-0000000000a1";
 const ID_B = "00000000-0000-4000-8000-0000000000b1";
+const ID_C = "00000000-0000-4000-8000-0000000000c1";
 const JERSEY = "00000000-0000-4000-8000-0000000000e1";
+const OTHER_JERSEY = "00000000-0000-4000-8000-0000000000e2";
 
 /** The time label is a seam: the view-model takes it, so the test pins what it was given. */
 const formatTime = (iso: string) => `t:${iso.slice(11, 16)}`;
@@ -68,9 +70,15 @@ describe("buildInbox", () => {
       expect(inbox.waiting).toBeNull();
     });
 
-    it("is a section with the count beside the heading when Buds wait", () => {
+    it("is a section with one row per jersey, and the count of rows beside the heading", () => {
       const inbox = buildInbox(
-        response({ waiting: [waiting(), waiting({ messageId: ID_B })] }),
+        response({
+          waiting: [
+            waiting({ messageId: ID_A }),
+            waiting({ messageId: ID_B, userJerseyId: JERSEY }),
+            waiting({ messageId: ID_C, userJerseyId: OTHER_JERSEY }),
+          ],
+        }),
         formatTime,
       );
 
@@ -79,20 +87,73 @@ describe("buildInbox", () => {
       expect(inbox.waiting?.rows).toHaveLength(2);
     });
 
-    it("shows the bid row with handle, jersey line, Bud på n kr, time and the 48 x 60 thumb", () => {
+    it("shows the grouped row with the jersey, the caption, the highest amount and the thumb", () => {
       const inbox = buildInbox(response({ waiting: [waiting()] }), formatTime);
       const row = inbox.waiting?.rows[0];
 
       expect(row).toMatchObject({
-        variant: "bid",
-        key: ID_A,
+        variant: "jerseyBids",
+        jerseyId: JERSEY,
         conversationId: ID_B,
         messageId: ID_A,
-        handle: "e2e_peer",
-        jerseyLine: "Brøndby IF 2023/24 · Hjemme",
-        snippet: "Bud på 300 kr",
+        title: "Brøndby IF 2023/24, hjemme",
+        snippet: "1 bud fra e2e_peer",
+        amountLabel: "300 kr",
         timeLabel: "t:10:30",
         thumbUrl: "/v1/collection/photos/p1",
+      });
+    });
+
+    it("reads n bud, højest fra the highest bidder when more than one bid waits", () => {
+      const inbox = buildInbox(
+        response({
+          waiting: [
+            waiting({ messageId: ID_A, amountDkk: 200, bidderHandle: "low" }),
+            waiting({ messageId: ID_C, amountDkk: 450, bidderHandle: "high" }),
+          ],
+        }),
+        formatTime,
+      );
+      const row = inbox.waiting?.rows[0];
+
+      expect(row?.snippet).toBe("2 bud, højest fra high");
+      expect(row?.amountLabel).toBe("450 kr");
+      expect(row?.accessibilityLabel).toBe(
+        "Brøndby IF 2023/24, hjemme, 2 bud, højest 450 kr fra high",
+      );
+    });
+
+    it("names a single bid with its amount and bidder", () => {
+      const inbox = buildInbox(response({ waiting: [waiting()] }), formatTime);
+
+      expect(inbox.waiting?.rows[0]?.accessibilityLabel).toBe(
+        "Brøndby IF 2023/24, hjemme, 1 bud på 300 kr fra e2e_peer",
+      );
+    });
+
+    it("recomputes the count and the highest amount when a bid is answered", () => {
+      const low = waiting({ messageId: ID_A, amountDkk: 200, bidderHandle: "low" });
+      const afterDecline = buildInbox(response({ waiting: [low] }), formatTime);
+      const afterAll = buildInbox(response({ waiting: [] }), formatTime);
+
+      expect(afterDecline.waiting?.rows[0]).toMatchObject({
+        snippet: "1 bud fra low",
+        amountLabel: "200 kr",
+      });
+      expect(afterAll.waiting).toBeNull();
+    });
+
+    it("keeps a bid on a deleted jersey as a row of its own, from its snapshot, with no thumb", () => {
+      const inbox = buildInbox(
+        response({ waiting: [waiting({ userJerseyId: null, thumbUrl: null })] }),
+        formatTime,
+      );
+
+      expect(inbox.waiting?.rows[0]).toMatchObject({
+        jerseyId: null,
+        title: "Brøndby IF 2023/24, hjemme",
+        thumbUrl: null,
+        messageId: ID_A,
       });
     });
 
@@ -113,13 +174,58 @@ describe("buildInbox", () => {
 
       expect(inbox.waiting?.rows[0]?.unread).toBe(false);
     });
+  });
 
-    it("names the row with handle, jersey line, snippet and time", () => {
-      const inbox = buildInbox(response({ waiting: [waiting()] }), formatTime);
-
-      expect(inbox.waiting?.rows[0]?.accessibilityLabel).toBe(
-        "e2e_peer, Brøndby IF 2023/24 · Hjemme, Bud på 300 kr, t:10:30",
+  describe("Bud på én trøje", () => {
+    it("has the summary, the heading with the count and one bid row per bid, highest first", () => {
+      const screen = buildJerseyBids(
+        [
+          waiting({ messageId: ID_A, amountDkk: 200, bidderHandle: "sofie.b" }),
+          waiting({ messageId: ID_C, amountDkk: 450, bidderHandle: "jonas1988" }),
+          waiting({ messageId: ID_B, userJerseyId: OTHER_JERSEY, amountDkk: 999 }),
+        ],
+        JERSEY,
+        formatTime,
       );
+
+      expect(screen?.summary).toEqual({
+        title: "Brøndby IF",
+        season: "2023/24",
+        facts: "Hjemme",
+        byline: "Din trøje",
+      });
+      expect(screen?.heading).toBe("2 bud venter på dit svar");
+      expect(screen?.rows.map((row) => row.handle)).toEqual(["jonas1988", "sofie.b"]);
+    });
+
+    it("reads a bid row as a letter, the Handle, the time and the amount, with no city or photo", () => {
+      const row = buildJerseyBids([waiting({ bidderHandle: "sofie.b" })], JERSEY, formatTime)
+        ?.rows[0];
+
+      expect(row).toMatchObject({
+        variant: "bid",
+        conversationId: ID_B,
+        messageId: ID_A,
+        title: "sofie.b",
+        initial: "S",
+        snippet: "t:10:30",
+        timeLabel: null,
+        amountLabel: "300 kr",
+        avatarUrl: null,
+        accessibilityLabel: "Bud fra sofie.b, 300 kr, t:10:30",
+      });
+    });
+
+    it("reads one bid in the singular", () => {
+      expect(buildJerseyBids([waiting()], JERSEY, formatTime)?.heading).toBe(
+        "1 bud venter på dit svar",
+      );
+    });
+
+    it("is null once the last bid on the jersey is answered", () => {
+      expect(
+        buildJerseyBids([waiting({ userJerseyId: OTHER_JERSEY })], JERSEY, formatTime),
+      ).toBeNull();
     });
   });
 
