@@ -43,7 +43,9 @@ type Collector = { id: string; handle: string; token: string; device: string };
 describe("The push gate /v1", () => {
   let app: NestFastifyApplication;
   const sender = new RecordingPushSender();
-  const fixture = { clubId: "", seasonId: "" };
+  // Only the wish case wishes for and saves the wished club. A wish is matched after the opening has
+  // answered, so a wish any other case's jersey met would push at a time no case controls.
+  const fixture = { clubId: "", wishedClubId: "", seasonId: "" };
   let counter = 0;
 
   beforeAll(async () => {
@@ -84,6 +86,10 @@ describe("The push gate /v1", () => {
       .insert(club)
       .values({ countryId, kind: "club" })
       .returning({ id: club.id });
+    const [bif] = await db
+      .insert(club)
+      .values({ countryId, kind: "club" })
+      .returning({ id: club.id });
     const [year] = await db
       .insert(season)
       .values({
@@ -95,13 +101,20 @@ describe("The push gate /v1", () => {
       })
       .returning({ id: season.id });
     fixture.clubId = fck?.id ?? "";
+    fixture.wishedClubId = bif?.id ?? "";
     fixture.seasonId = year?.id ?? "";
-    await db.insert(teamSeason).values({ clubId: fixture.clubId, seasonId: fixture.seasonId });
+    await db.insert(teamSeason).values(
+      [fixture.clubId, fixture.wishedClubId].map((clubId) => ({
+        clubId,
+        seasonId: fixture.seasonId,
+      })),
+    );
     const label = { locale: "da", kind: "label", source: "seed" } as const;
     await db.insert(catalogLabel).values([
       { ...label, entityType: "country", entityId: countryId, text: "Danmark" },
       { ...label, entityType: "league", entityId: top?.id ?? "", text: "Superligaen" },
       { ...label, entityType: "club", entityId: fixture.clubId, text: "F.C. København" },
+      { ...label, entityType: "club", entityId: fixture.wishedClubId, text: "Brøndby IF" },
     ]);
     await pool.end();
   }
@@ -139,9 +152,10 @@ describe("The push gate /v1", () => {
     return who;
   }
 
-  async function jersey(owner: Collector): Promise<string> {
+  async function jersey(owner: Collector, clubId = fixture.clubId): Promise<string> {
     const response = await call(owner, "POST", "/v1/collection/jerseys/save", {
-      ...fixture,
+      clubId,
+      seasonId: fixture.seasonId,
       type: "home",
       size: "m",
       condition: 7,
@@ -285,12 +299,12 @@ describe("The push gate /v1", () => {
     const watcher = await collector();
     expect((await call(watcher, "POST", "/v1/billing/trial")).statusCode).toBeLessThan(300);
     const wish = await call(watcher, "POST", "/v1/wishlist/entries", {
-      clubId: fixture.clubId,
+      clubId: fixture.wishedClubId,
       seasonId: fixture.seasonId,
     });
     expect(wish.statusCode).toBe(201);
     const owner = await collector();
-    const jerseyId = await jersey(owner);
+    const jerseyId = await jersey(owner, fixture.wishedClubId);
     expect(pushesTo(watcher)).toEqual([]);
 
     await openForBids(owner, jerseyId);
@@ -342,8 +356,7 @@ describe("The push gate /v1", () => {
     Object.defineProperty(sender, "reachesPhones", { value: true, configurable: true });
     try {
       await bid(await collector(), jerseyId);
-      // The owner alone: a wisher from an earlier case may be told about this jersey meanwhile.
-      expect(pushesTo(owner)).toEqual([]);
+      expect(sender.sent).toEqual([]);
 
       await app.get(PushGate).send({
         kind: "sorting-done",
