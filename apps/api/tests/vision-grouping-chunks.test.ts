@@ -5,7 +5,8 @@ import { VISION_GROUPING_CHUNK_SIZE } from "@kit/api-contract";
 import { createDb, type Db, resetDatabase, user } from "@kit/db";
 import { Logger } from "@nestjs/common";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import type { SortingNoticeService } from "../dist/notify/push/sorting-notice.service.js";
+import type { PushGate } from "../dist/notify/push/push-gate.service.js";
+import { SortingNoticeService } from "../dist/notify/push/sorting-notice.service.js";
 import { VisionService } from "../dist/vision/vision.service.js";
 import { GeminiVisionAdapter } from "../src/vision/gemini-vision.adapter.js";
 
@@ -31,13 +32,22 @@ function photos(count: number) {
   }));
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
+}
+
+/** The text parts of the user message the adapter sent. */
+function userTexts(body: unknown): string[] {
+  const messages = isRecord(body) && Array.isArray(body.messages) ? body.messages : [];
+  const user = messages.find((message) => isRecord(message) && message.role === "user");
+  const content = isRecord(user) && Array.isArray(user.content) ? user.content : [];
+  return content.flatMap((part) =>
+    isRecord(part) && part.type === "text" && typeof part.text === "string" ? [part.text] : [],
+  );
+}
+
 function readCall(init: RequestInit | undefined): SeenCall {
-  const body = JSON.parse(String(init?.body)) as {
-    messages: Array<{ role: string; content: unknown }>;
-  };
-  const user = body.messages.find((message) => message.role === "user");
-  const content = user?.content as Array<{ type: string; text?: string }>;
-  const texts = content.filter((part) => part.type === "text").map((part) => part.text ?? "");
+  const texts = userTexts(JSON.parse(String(init?.body)));
   const photoIds = texts
     .filter((text) => text.startsWith("photoId: "))
     .map((text) => text.slice("photoId: ".length));
@@ -254,8 +264,8 @@ describe("a grouping job where one call fails", () => {
       .values({ id: COLLECTOR_ID, email: "g@example.com", handle: "g", passwordHash: "x" });
     const input = photos(VISION_GROUPING_CHUNK_SIZE * 2);
     stubModel((call, index) => (index === 1 ? "hang" : eachOnItsOwn(call)));
-    // SAFETY: a job without a session sends no notice; reading it only marks it read.
-    const notice = { resultRead: async () => undefined } as unknown as SortingNoticeService;
+    // SAFETY: a job without a session never sends a push, so the gate is never asked.
+    const notice = new SortingNoticeService(db, {} as PushGate);
     const service = new VisionService(
       db,
       new GeminiVisionAdapter(db, { groupingChunkTimeoutMs: 30 }),
