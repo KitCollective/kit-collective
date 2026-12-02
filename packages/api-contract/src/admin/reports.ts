@@ -83,7 +83,9 @@ export const adminReportDrillSchema = z
         /** Admin reads it with the bearer; null without an avatar. */
         avatarPath: z.string().nullable(),
       })
-      .strict(),
+      .strict()
+      /** Null once the reported Collector deleted their account; the report stays. */
+      .nullable(),
     jerseys: adminCollectorJerseyListSchema,
     earlierReports: adminReportListSchema,
   })

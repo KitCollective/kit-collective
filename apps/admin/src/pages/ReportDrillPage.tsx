@@ -8,7 +8,7 @@ import { AuthenticatedImage } from "../components/AuthenticatedImage.js";
 import { BackLink } from "../components/BackLink.js";
 import { CloseReportSheet } from "../components/CloseReportSheet.js";
 import { formatAuthDateTime } from "./auth-event-labels.js";
-import { formatReportStatus, reportName } from "./report-labels.js";
+import { formatReportStatus, reportName, reportPartyName } from "./report-labels.js";
 
 /** One report with the reported Collector, their visible jerseys and earlier reports. */
 export function ReportDrillPage() {
@@ -36,13 +36,13 @@ export function ReportDrillPage() {
     <div className="drill-page">
       <div className="drill-header">
         <BackLink to="/collectors" />
-        <h2>{report ? `Report about @${report.reported.handle}` : "Report"}</h2>
+        <h2>{report ? `Report about ${reportPartyName(report.reported)}` : "Report"}</h2>
       </div>
 
       {error ? <div className="banner-error">{error}</div> : null}
       {loading ? <p className="type-body">Loading report…</p> : null}
 
-      {data && report && reported ? (
+      {data && report ? (
         <>
           <section className="summary-panel">
             <dl className="stats-row">
@@ -56,7 +56,7 @@ export function ReportDrillPage() {
               </div>
               <div>
                 <dt>By</dt>
-                <dd className="type-mono">{`@${report.reporter.handle}`}</dd>
+                <dd className="type-mono">{reportPartyName(report.reporter)}</dd>
               </div>
               <div>
                 <dt>From</dt>
@@ -83,97 +83,107 @@ export function ReportDrillPage() {
             )}
           </section>
 
-          <section className="section-block section-block--compact">
-            <h3 className="section-title">Reported collector</h3>
-            <div className="report-person">
-              {reported.avatarPath && token ? (
-                <span className="avatar-slot">
-                  <AuthenticatedImage path={reported.avatarPath} token={token} />
-                </span>
-              ) : (
-                <span className="avatar-slot" aria-hidden="true">
-                  {reported.handle.slice(0, 2).toUpperCase()}
-                </span>
-              )}
-              <div>
-                <button
-                  type="button"
-                  className="btn btn-tertiary"
-                  aria-label={`Open collector @${reported.handle}`}
-                  onClick={() => navigate(`/collectors/${reported.id}`)}
-                >
-                  {`@${reported.handle}`}
-                </button>
-                {place ? <p className="type-caption">{place}</p> : null}
-                {reported.aboutMe ? <p className="type-body">{reported.aboutMe}</p> : null}
-              </div>
-            </div>
-          </section>
-
-          <section className="section-block">
-            <h3 className="section-title">Jerseys other collectors can see</h3>
-            <div className="data-table-wrap">
-              <table className="data-table">
-                <thead>
-                  <tr>
-                    <th className="data-table-mark" scope="col">
-                      Thumb
-                    </th>
-                    <th scope="col">Club</th>
-                    <th scope="col">Season</th>
-                    <th scope="col">Type</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {data.jerseys.rows.length === 0 ? (
-                    <tr>
-                      <td colSpan={4}>
-                        <div className="empty-state data-table-empty">
-                          <h2>No jerseys</h2>
-                          <p>Other collectors see no jerseys from this collector.</p>
-                        </div>
-                      </td>
-                    </tr>
+          {reported ? (
+            <>
+              <section className="section-block section-block--compact">
+                <h3 className="section-title">Reported collector</h3>
+                <div className="report-person">
+                  {reported.avatarPath && token ? (
+                    <span className="avatar-slot">
+                      <AuthenticatedImage path={reported.avatarPath} token={token} />
+                    </span>
                   ) : (
-                    data.jerseys.rows.map((row) => {
-                      const open = () => navigate(`/collectors/${reported.id}/jerseys/${row.id}`);
-                      return (
-                        <tr
-                          key={row.id}
-                          tabIndex={0}
-                          aria-label={`Open jersey ${row.clubLabel || "—"} ${row.seasonLabel}`}
-                          onClick={open}
-                          onKeyDown={(event) => {
-                            if (event.target === event.currentTarget && event.key === "Enter") {
-                              open();
-                            }
-                          }}
-                        >
-                          <td className="data-table-mark">
-                            {row.photoPath && token ? (
-                              <span className="thumb-slot">
-                                <AuthenticatedImage path={row.photoPath} token={token} />
-                              </span>
-                            ) : (
-                              <span className="thumb-slot" aria-hidden />
-                            )}
-                          </td>
-                          <td className="data-table-primary">{row.clubLabel || "—"}</td>
-                          <td className="data-table-mono">{row.seasonLabel}</td>
-                          <td className="data-table-mono">{row.type}</td>
-                        </tr>
-                      );
-                    })
+                    <span className="avatar-slot" aria-hidden="true">
+                      {reported.handle.slice(0, 2).toUpperCase()}
+                    </span>
                   )}
-                </tbody>
-              </table>
-            </div>
-            {data.jerseys.total > data.jerseys.rows.length ? (
-              <p className="type-caption">
-                {`Showing ${data.jerseys.rows.length} of ${data.jerseys.total} jerseys.`}
-              </p>
-            ) : null}
-          </section>
+                  <div>
+                    <button
+                      type="button"
+                      className="btn btn-tertiary"
+                      aria-label={`Open collector @${reported.handle}`}
+                      onClick={() => navigate(`/collectors/${reported.id}`)}
+                    >
+                      {`@${reported.handle}`}
+                    </button>
+                    {place ? <p className="type-caption">{place}</p> : null}
+                    {reported.aboutMe ? <p className="type-body">{reported.aboutMe}</p> : null}
+                  </div>
+                </div>
+              </section>
+
+              <section className="section-block">
+                <h3 className="section-title">Jerseys other collectors can see</h3>
+                <div className="data-table-wrap">
+                  <table className="data-table">
+                    <thead>
+                      <tr>
+                        <th className="data-table-mark" scope="col">
+                          Thumb
+                        </th>
+                        <th scope="col">Club</th>
+                        <th scope="col">Season</th>
+                        <th scope="col">Type</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {data.jerseys.rows.length === 0 ? (
+                        <tr>
+                          <td colSpan={4}>
+                            <div className="empty-state data-table-empty">
+                              <h2>No jerseys</h2>
+                              <p>Other collectors see no jerseys from this collector.</p>
+                            </div>
+                          </td>
+                        </tr>
+                      ) : (
+                        data.jerseys.rows.map((row) => {
+                          const open = () =>
+                            navigate(`/collectors/${reported.id}/jerseys/${row.id}`);
+                          return (
+                            <tr
+                              key={row.id}
+                              tabIndex={0}
+                              aria-label={`Open jersey ${row.clubLabel || "—"} ${row.seasonLabel}`}
+                              onClick={open}
+                              onKeyDown={(event) => {
+                                if (event.target === event.currentTarget && event.key === "Enter") {
+                                  open();
+                                }
+                              }}
+                            >
+                              <td className="data-table-mark">
+                                {row.photoPath && token ? (
+                                  <span className="thumb-slot">
+                                    <AuthenticatedImage path={row.photoPath} token={token} />
+                                  </span>
+                                ) : (
+                                  <span className="thumb-slot" aria-hidden />
+                                )}
+                              </td>
+                              <td className="data-table-primary">{row.clubLabel || "—"}</td>
+                              <td className="data-table-mono">{row.seasonLabel}</td>
+                              <td className="data-table-mono">{row.type}</td>
+                            </tr>
+                          );
+                        })
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+                {data.jerseys.total > data.jerseys.rows.length ? (
+                  <p className="type-caption">
+                    {`Showing ${data.jerseys.rows.length} of ${data.jerseys.total} jerseys.`}
+                  </p>
+                ) : null}
+              </section>
+            </>
+          ) : (
+            <section className="section-block section-block--compact">
+              <h3 className="section-title">Reported collector</h3>
+              <p className="type-body">This collector deleted their account.</p>
+            </section>
+          )}
 
           <section className="section-block">
             <h3 className="section-title">Earlier reports about this collector</h3>
@@ -211,7 +221,7 @@ export function ReportDrillPage() {
                         }}
                       >
                         <td className="data-table-meta">{formatAuthDateTime(row.createdAt)}</td>
-                        <td>{`@${row.reporter.handle}`}</td>
+                        <td>{reportPartyName(row.reporter)}</td>
                         <td className="data-table-primary">{row.reason ?? "—"}</td>
                         <td>{formatReportStatus(row.status)}</td>
                       </tr>
