@@ -88,6 +88,7 @@ export const capture: Copy["capture"] = {
     body: "Fronts, backs and labels. The order doesn't matter.",
     allAlbums: "All albums",
     noAlbums: "No albums",
+    count: (count: number) => photos(count),
     pickAll: "Select all",
     unpickAll: "Deselect all",
     noPhotosToday: "No photos from today",
@@ -108,6 +109,7 @@ export const capture: Copy["capture"] = {
   },
   sorting: {
     byHand: "Sort manually instead",
+    byHandShort: "Sort by hand",
     conditionQuestion: "What condition are most of them in?",
     progressLabel: "Sorting photos",
     sortingTitle: (count: number) => `Sorting ${photos(count)}`,
@@ -117,7 +119,7 @@ export const capture: Copy["capture"] = {
     skip: "Skip",
     done: "Done",
     canClose: "You can close the app. We'll let you know when the piles are ready.",
-    askForNotice: "Notify me when the piles are ready",
+    askForNotice: "Notify me when ready",
   },
   overview: {
     statusCheck: "Check",
@@ -157,6 +159,14 @@ export const capture: Copy["capture"] = {
       type: "Check type",
     },
     sameForAll: (count: number) => (count > 0 ? `Same for all ${count}` : "Same for all"),
+    sharedSummary: (size: string | null, condition: number | null) =>
+      size === null && condition === null
+        ? "Choose size and condition"
+        : [size ? `Size ${size}` : null, condition === null ? null : `Condition ${condition}`]
+            .filter(Boolean)
+            .join(" · "),
+    sharedOpen: "Show size and condition for all",
+    sharedClose: "Hide size and condition",
     tapHint: "Tap a jersey to fix it",
     hang: (count: number) =>
       count > 0 ? `Add ${jerseys(count)} to the rack` : "Add jerseys to the rack",
@@ -192,6 +202,7 @@ export const capture: Copy["capture"] = {
     question: "Which season is it from?",
     skip: "Skip",
     other: "Another season",
+    choose: "Choose season",
     unknown: "Don't know",
     choices: "Season",
     photoLabel: (position: number, total: number) => `Photo ${position} of ${total}`,

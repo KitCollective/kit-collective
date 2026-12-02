@@ -27,14 +27,16 @@ export function UploadFailedScreen({
 
   return (
     <Screen testID="capture-upload-failed" safeBottom>
-      <Inline>
-        <IconButton
-          icon="close"
-          label={copy.capture.common.close}
-          testID="upload-failed-close"
-          onPress={onClose}
-        />
-      </Inline>
+      <Inset x="lg">
+        <Inline align="center">
+          <IconButton
+            icon="close"
+            label={copy.capture.common.close}
+            testID="upload-failed-close"
+            onPress={onClose}
+          />
+        </Inline>
+      </Inset>
       <ScrollView style={scroll.fill} contentContainerStyle={scroll.content}>
         <Inset x="lg">
           <Stack gap="sm">

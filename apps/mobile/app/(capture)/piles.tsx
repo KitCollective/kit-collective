@@ -77,23 +77,25 @@ export default function PilesScreen() {
 
   return (
     <Screen testID="capture-piles" safeBottom>
-      <Inline justify="between">
-        <IconButton
-          variant="soft"
-          icon="chevron-back"
-          label={copy.capture.common.back}
-          testID="piles-back"
-          onPress={() => router.back()}
-        />
-        <Button
-          size="compact"
-          icon="arrow-undo-outline"
-          label={copy.capture.piles.undo}
-          testID="piles-undo"
-          disabled={history.length === 0}
-          onPress={undo}
-        />
-      </Inline>
+      <Inset x="lg">
+        <Inline justify="between" align="center">
+          <IconButton
+            variant="soft"
+            icon="chevron-back"
+            label={copy.capture.common.back}
+            testID="piles-back"
+            onPress={() => router.back()}
+          />
+          <Button
+            size="compact"
+            icon="arrow-undo-outline"
+            label={copy.capture.piles.undo}
+            testID="piles-undo"
+            disabled={history.length === 0}
+            onPress={undo}
+          />
+        </Inline>
+      </Inset>
       <Inset x="lg">
         <Stack gap="xs">
           <Text variant="screenTitle" accessibilityRole="header">

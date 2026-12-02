@@ -87,6 +87,7 @@ export const capture = {
     body: "Forsider, rygge og mærker. Rækkefølgen er ligegyldig.",
     allAlbums: "Alle albums",
     noAlbums: "Ingen albums",
+    count: (count: number) => photos(count),
     pickAll: "Vælg alle",
     unpickAll: "Fravælg alle",
     noPhotosToday: "Ingen fotos fra i dag",
@@ -107,6 +108,7 @@ export const capture = {
   },
   sorting: {
     byHand: "Sortér selv i stedet",
+    byHandShort: "Sortér selv",
     conditionQuestion: "Hvilken stand er de fleste i?",
     progressLabel: "Sorterer fotos",
     sortingTitle: (count: number) => `Sorterer ${photos(count)}`,
@@ -116,7 +118,7 @@ export const capture = {
     skip: "Spring over",
     done: "Færdig",
     canClose: "Du kan lukke appen. Vi giver besked, når bunkerne er klar.",
-    askForNotice: "Giv mig besked, når bunkerne er klar",
+    askForNotice: "Giv besked, når de er klar",
   },
   overview: {
     statusCheck: "Tjek",
@@ -147,6 +149,14 @@ export const capture = {
     seasonUnknown: "Sæson ?",
     pill: { piles: "Tjek bunke", side: "Tjek klub", season: "Tjek sæson", type: "Tjek type" },
     sameForAll: (count: number) => (count > 0 ? `Samme for alle ${count}` : "Samme for alle"),
+    sharedSummary: (size: string | null, condition: number | null) =>
+      size === null && condition === null
+        ? "Vælg størrelse og stand"
+        : [size ? `Str. ${size}` : null, condition === null ? null : `Stand ${condition}`]
+            .filter(Boolean)
+            .join(" · "),
+    sharedOpen: "Vis størrelse og stand for alle",
+    sharedClose: "Skjul størrelse og stand",
     tapHint: "Tryk på en trøje for at rette den",
     hang: (count: number) => (count > 0 ? `Hæng ${jerseys(count)} op` : "Hæng trøjer op"),
   },
@@ -181,6 +191,7 @@ export const capture = {
     question: "Hvilken sæson er den fra?",
     skip: "Spring over",
     other: "Anden sæson",
+    choose: "Vælg sæson",
     unknown: "Ved ikke",
     choices: "Sæson",
     photoLabel: (position: number, total: number) => `Foto ${position} af ${total}`,

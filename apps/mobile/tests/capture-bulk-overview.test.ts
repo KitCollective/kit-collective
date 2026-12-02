@@ -162,10 +162,14 @@ describe("three season buttons", () => {
     ]);
   });
 
-  it("still offers three when the guess is the oldest, and the newest three without a guess", () => {
+  it("still offers three when the guess is the oldest", () => {
     expect(seasonChoices(seasons, "a").map((choice) => choice.id)).toEqual(["d", "c", "a"]);
-    expect(seasonChoices(seasons, null).map((choice) => choice.id)).toEqual(["b", "d", "c"]);
-    expect(seasonChoices(seasons.slice(0, 1), null)).toHaveLength(1);
+  });
+
+  it("without a guess offers only Vision's seasons, best first, and never the newest as a stand-in", () => {
+    expect(seasonChoices(seasons, null)).toEqual([]);
+    expect(seasonChoices(seasons, null, ["a", "c"]).map((choice) => choice.id)).toEqual(["a", "c"]);
+    expect(seasonChoices(seasons, null, ["gone", "c"]).map((choice) => choice.id)).toEqual(["c"]);
   });
 
   it("answering settles the season and drops the pending guess for it", () => {

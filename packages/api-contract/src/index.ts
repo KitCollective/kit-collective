@@ -459,6 +459,7 @@ export {
   type VisionEvalIdentityFields,
 } from "./collection/vision-eval.js";
 export {
+  VISION_GROUPING_CHUNK_SIZE,
   type VisionGroupingGroup,
   type VisionGroupingPhoto,
   type VisionGroupingSuggestions,

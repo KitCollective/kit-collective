@@ -26,14 +26,16 @@ export function OfflinePhotosScreen({
 
   return (
     <Screen testID="capture-offline" safeBottom>
-      <Inline>
-        <IconButton
-          icon="close"
-          label={copy.capture.common.close}
-          testID="confirm-close"
-          onPress={onClose}
-        />
-      </Inline>
+      <Inset x="lg">
+        <Inline align="center">
+          <IconButton
+            icon="close"
+            label={copy.capture.common.close}
+            testID="confirm-close"
+            onPress={onClose}
+          />
+        </Inline>
+      </Inset>
       <ScrollView style={scroll.fill} contentContainerStyle={scroll.content}>
         <Inset x="lg">
           <Stack gap="sm">

@@ -16,9 +16,11 @@ export function CameraDeniedScreen({ access, onAction, onClose }: CameraDeniedSc
 
   return (
     <Screen testID="camera-denied" safeBottom>
-      <Inline>
-        <IconButton icon="close" label={copy.capture.common.close} onPress={onClose} />
-      </Inline>
+      <Inset x="lg">
+        <Inline align="center">
+          <IconButton icon="close" label={copy.capture.common.close} onPress={onClose} />
+        </Inline>
+      </Inset>
       <View style={cameraDeniedStyle(theme).body}>
         <Inset x="lg">
           <Stack gap="md" align="start">
