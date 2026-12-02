@@ -26,6 +26,8 @@ env:
   JWT_SECRET: ci-test-jwt-secret-not-for-production
   BETTER_AUTH_SECRET: ci-test-better-auth-secret-not-for-production
   BETTER_AUTH_URL: http://127.0.0.1:3000
+  # An Admin build needs its API (apps/admin/vite.config.ts). CI only checks that Admin builds.
+  VITE_API_BASE_URL: http://127.0.0.1:3000/v1
 
 jobs:
   # What this change needs, from the `checks` table in factory.config.json (the same table
@@ -133,8 +135,6 @@ jobs:
       - name: Build and test the selected packages
         env:
           PACKAGES: ${{ needs.select.outputs.packages }}
-          # An Admin build needs its API. CI only checks that it builds, so any /v1 address does.
-          VITE_API_BASE_URL: http://127.0.0.1:3000/v1
         run: |
           # Word splitting is intended: PACKAGES is a list of --filter flags.
           pnpm exec turbo run build $PACKAGES

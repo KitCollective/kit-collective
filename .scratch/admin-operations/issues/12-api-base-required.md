@@ -20,7 +20,7 @@ The build command itself.
 
 Built. `vite build` refuses a `VITE_API_BASE_URL` that is missing, empty, or not an http or https address, and the error names the variable. `vite` in development does not check it, and `src/api/client.ts` keeps its local default for that case.
 
-The only workflow that builds Admin is CI's `apps` job, through Turbo; it now sets a local /v1 address, since it only checks that Admin builds. Turbo passes `VITE_*` variables to the build on its own and puts them in the cache key, so a build for another address is not served from the cache.
+CI builds Admin in three places: `static` and `warm-cache` build the whole repository, and `apps` builds the selected packages, all through Turbo. The workflow sets a local /v1 address once for all of them, since CI only checks that Admin builds. The first PR set it on `apps` only and `static` failed. Turbo passes `VITE_*` variables to the build on its own and puts them in the cache key, so a build for another address is not served from the cache.
 
 No workflow deploys Admin. Where Admin is built for staging and production is not in this repository, so whether that build sets the variable is not verified: if it does not, that build now fails instead of calling 127.0.0.1.
 
