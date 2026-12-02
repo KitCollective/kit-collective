@@ -1,4 +1,3 @@
-import { KIT_TYPE_LABELS_DA } from "@kit/domain";
 import { useLocalSearchParams } from "expo-router";
 import { ScrollView, View } from "react-native";
 import { captureScrollStyle, detailsSummaryStyle } from "@/capture/capture-style";
@@ -34,7 +33,7 @@ export function ConfirmDetailsScreen() {
   const front = draft.photos.find((photo) => (photo.role ?? "front") === "front");
   const side = draft.clubLabel ?? draft.nationalTeamLabel;
   const detail = [
-    draft.kitTypeSelected && draft.kitType ? KIT_TYPE_LABELS_DA[draft.kitType] : null,
+    draft.kitTypeSelected && draft.kitType ? copy.labels.kitType[draft.kitType] : null,
     [draft.playerName, draft.playerNumber].filter(Boolean).join(" ") || null,
   ]
     .filter(Boolean)

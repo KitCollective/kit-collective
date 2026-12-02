@@ -4,7 +4,7 @@ import {
   collectionAddFavoriteRequestSchema,
   collectionFavoritesSchema,
 } from "@kit/api-contract";
-import { copy } from "@/locales";
+import { copy, getLocale } from "@/locales";
 import { getApiBaseUrl } from "./config";
 
 export class FavoritesFetchError extends Error {
@@ -33,7 +33,7 @@ export async function fetchFavorites(accessToken: string): Promise<CollectionFav
   const response = await requestJson("/v1/collection/favorites", {
     headers: {
       Authorization: `Bearer ${accessToken}`,
-      "Accept-Language": "da",
+      "Accept-Language": getLocale(),
     },
   });
 

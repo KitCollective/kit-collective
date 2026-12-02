@@ -3,7 +3,7 @@ import {
   collectionReportPeerRequestSchema,
   collectionReportPeerResponseSchema,
 } from "@kit/api-contract";
-import { copy } from "@/locales";
+import { copy, getLocale } from "@/locales";
 import { getApiBaseUrl } from "./config";
 
 async function requestJson(path: string, init: RequestInit = {}): Promise<Response> {
@@ -38,7 +38,7 @@ export async function reportPeer(
     method: "POST",
     headers: {
       Authorization: `Bearer ${accessToken}`,
-      "Accept-Language": "da",
+      "Accept-Language": getLocale(),
     },
     body: JSON.stringify(payload),
   });
@@ -55,7 +55,7 @@ export async function blockPeer(accessToken: string, peerId: string): Promise<vo
     method: "POST",
     headers: {
       Authorization: `Bearer ${accessToken}`,
-      "Accept-Language": "da",
+      "Accept-Language": getLocale(),
     },
   });
 

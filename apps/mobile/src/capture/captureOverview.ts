@@ -1,4 +1,3 @@
-import { KIT_TYPE_LABELS_DA } from "@kit/domain";
 import { copy } from "@/locales";
 import { appendSavedDraft, canSave, removeDraft, setActiveDraft } from "./captureSession";
 import type {
@@ -76,7 +75,7 @@ function joinMeta(parts: Array<string | null | undefined>): string {
 
 function draftRow(draft: CaptureJerseyDraft, position: number): OverviewRow {
   const status = draftOverviewStatus(draft);
-  const kit = draft.kitType ? KIT_TYPE_LABELS_DA[draft.kitType] : null;
+  const kit = draft.kitType ? copy.labels.kitType[draft.kitType] : null;
   return {
     kind: "draft",
     draftId: draft.id,
@@ -95,7 +94,7 @@ function draftRow(draft: CaptureJerseyDraft, position: number): OverviewRow {
 }
 
 function savedRow(saved: CaptureSavedDraft, position: number): OverviewRow {
-  const kit = saved.kitType ? KIT_TYPE_LABELS_DA[saved.kitType] : null;
+  const kit = saved.kitType ? copy.labels.kitType[saved.kitType] : null;
   return {
     kind: "saved",
     draftId: saved.draftId,

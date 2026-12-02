@@ -4,12 +4,7 @@ import {
   type JerseyVisibility,
   jerseyVisibilityFromColumns,
 } from "@kit/api-contract";
-import {
-  type DetailPhotoRole,
-  JERSEY_SIZE_LABELS_DA,
-  KIT_TYPE_LABELS_DA,
-  MAX_USER_JERSEY_PHOTOS,
-} from "@kit/domain";
+import { type DetailPhotoRole, MAX_USER_JERSEY_PHOTOS } from "@kit/domain";
 import { copy } from "@/locales";
 import { conditionSpoken } from "./condition";
 
@@ -185,7 +180,7 @@ function playerDetail(jersey: CollectionJersey): HeaderDetailView | null {
 
 function headerFor(jersey: CollectionJersey): JerseyHeaderView {
   const title = jerseyTitle(jersey);
-  const type = KIT_TYPE_LABELS_DA[jersey.type];
+  const type = copy.labels.kitType[jersey.type];
   const player = playerDetail(jersey);
   return {
     title,
@@ -231,7 +226,7 @@ function factsFor(jersey: CollectionJersey): FactView[] {
   const badges = (jersey.patches ?? []).map((patch) => patch.label).join(", ");
   const league = jersey.leagueLabel;
   return [
-    editableFact("size", "print", copy.jerseyDetail.facts.size, JERSEY_SIZE_LABELS_DA[jersey.size]),
+    editableFact("size", "print", copy.jerseyDetail.facts.size, copy.labels.size[jersey.size]),
     {
       key: "condition",
       kind: "print",
@@ -367,7 +362,7 @@ export function jerseyDeleteConfirmCopy(jersey: CollectionJersey): JerseyDeleteC
   return {
     title: copy.jerseyDetail.deleteConfirm.title,
     jerseyTitle: jerseyTitle(jersey),
-    jerseyMeta: `${jersey.seasonLabel}, ${KIT_TYPE_LABELS_DA[jersey.type].toLowerCase()}`,
+    jerseyMeta: `${jersey.seasonLabel}, ${copy.labels.kitType[jersey.type].toLowerCase()}`,
     consequence: copy.jerseyDetail.deleteConfirm.consequence,
     confirmLabel: copy.jerseyDetail.deleteConfirm.confirm,
     keepLabel: copy.jerseyDetail.deleteConfirm.keep,

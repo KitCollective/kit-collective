@@ -1,6 +1,6 @@
 import type { CollectionJersey } from "@kit/api-contract";
-import { JERSEY_SIZE_LABELS_DA } from "@kit/domain";
-import { copy } from "@/locales";
+
+import { copy, localeTag } from "@/locales";
 
 /** How many jerseys the preview of the list shows. */
 const PREVIEW_ROWS = 4;
@@ -28,7 +28,7 @@ function previewRow(jersey: CollectionJersey): ExportPreviewRow {
     id: jersey.id,
     name: `${jersey.clubLabel ?? jersey.nationalTeamLabel ?? ""} ${jersey.seasonLabel}`.trim(),
     player: player.length > 0 ? player.join(" ") : null,
-    size: copy.settings.exportScreen.size(JERSEY_SIZE_LABELS_DA[jersey.size]),
+    size: copy.settings.exportScreen.size(copy.labels.size[jersey.size]),
     condition: copy.settings.exportScreen.condition(jersey.condition),
     photoPath: photo?.photoUrl ?? null,
   };
@@ -36,7 +36,7 @@ function previewRow(jersey: CollectionJersey): ExportPreviewRow {
 
 /** The date on the list, as the file writes it. */
 export function exportDate(date: Date): string {
-  return new Intl.DateTimeFormat("da-DK", {
+  return new Intl.DateTimeFormat(localeTag(), {
     day: "numeric",
     month: "long",
     year: "numeric",

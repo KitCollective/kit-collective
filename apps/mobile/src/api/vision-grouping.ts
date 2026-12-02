@@ -4,7 +4,7 @@ import {
   visionJobResponseSchema,
   visionSuggestResponseSchema,
 } from "@kit/api-contract";
-import { copy } from "@/locales";
+import { copy, getLocale } from "@/locales";
 import { getApiBaseUrl } from "./config";
 
 async function requestJson(path: string, init: RequestInit = {}): Promise<Response> {
@@ -28,7 +28,7 @@ export async function startVisionGroupingSuggest(
     method: "POST",
     headers: {
       Authorization: `Bearer ${accessToken}`,
-      "Accept-Language": "da",
+      "Accept-Language": getLocale(),
     },
     body: JSON.stringify(body),
   });
@@ -48,7 +48,7 @@ export async function fetchVisionGroupingJob(
   const response = await requestJson(`/v1/collection/vision/jobs/${jobId}`, {
     headers: {
       Authorization: `Bearer ${accessToken}`,
-      "Accept-Language": "da",
+      "Accept-Language": getLocale(),
     },
   });
 

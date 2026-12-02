@@ -1,4 +1,3 @@
-import { KIT_TYPE_LABELS_DA } from "@kit/domain";
 import { EXAMPLE_JERSEYS } from "@/first-session/demo";
 import { examplePhoto } from "@/first-session/example-photos";
 import type { DemoExampleId } from "@/first-session/session";
@@ -39,7 +38,7 @@ export function WelcomeScreen({ onStartDemo, onStart, onHaveAccount }: WelcomeSc
             label: copy.firstSession.welcome.exampleTile(
               copy.firstSession.demo.club,
               jersey.seasonLabel,
-              KIT_TYPE_LABELS_DA[jersey.type],
+              copy.labels.kitType[jersey.type],
             ),
             testID: `welcome-${jersey.id}`,
           }))}

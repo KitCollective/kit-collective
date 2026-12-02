@@ -11,7 +11,7 @@ import {
   type RailGrouping,
 } from "@/collection/rail-view-model";
 import { useKitTheme } from "@/kit-theme";
-import { copy } from "@/locales";
+import { copy, localeTag } from "@/locales";
 import { Pressable, Text, TextTabs } from "@/ui";
 import { jerseyTileLabel } from "@/ui/jersey-tile-style";
 
@@ -103,7 +103,7 @@ function RailGroupRow({ group, forward, headers, onPress }: RailGroupRowProps) {
     <View>
       <View style={style.heading}>
         <Text variant="season" accessibilityRole="header" accessibilityLabel={group.label}>
-          {group.label.toLocaleUpperCase("da-DK")}
+          {group.label.toLocaleUpperCase(localeTag())}
         </Text>
       </View>
       <View style={style.rail} />

@@ -2,7 +2,7 @@ import type { CollectionConversationMessage } from "@kit/api-contract";
 import { Image, View } from "react-native";
 import { chatBubbleStyle } from "@/inbox/chat-bubble-style";
 import { useKitTheme } from "@/kit-theme";
-import { copy } from "@/locales";
+import { copy, localeTag } from "@/locales";
 import { Text } from "@/ui";
 
 type ChatBubbleProps = {
@@ -11,7 +11,7 @@ type ChatBubbleProps = {
 };
 
 function formatBubbleTime(iso: string): string {
-  return new Date(iso).toLocaleTimeString("da-DK", { hour: "2-digit", minute: "2-digit" });
+  return new Date(iso).toLocaleTimeString(localeTag(), { hour: "2-digit", minute: "2-digit" });
 }
 
 /** One message: theirs to the left and quiet, mine to the right and dark, the time below. */

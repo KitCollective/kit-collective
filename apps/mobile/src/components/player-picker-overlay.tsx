@@ -3,7 +3,7 @@ import { searchCatalogPlayers } from "@/api/catalog";
 import type { CatalogPickerRow } from "@/catalog/catalogPickerRow";
 import { pickerRowSquadNumber, resolvePlayerPickerRows } from "@/catalog/liveCatalogPicker";
 import { CatalogPickerModal } from "@/components/catalog-picker-modal";
-import { copy } from "@/locales";
+import { copy, getLocale } from "@/locales";
 
 type PlayerPickerOverlayProps = {
   visible: boolean;
@@ -51,7 +51,7 @@ export function PlayerPickerOverlay({
       setLoading(true);
       setErrorMessage(null);
       try {
-        const response = await searchCatalogPlayers(accessToken, nextQuery, "da", {
+        const response = await searchCatalogPlayers(accessToken, nextQuery, getLocale(), {
           clubId,
           seasonId: seasonId ?? undefined,
         });

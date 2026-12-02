@@ -1,4 +1,4 @@
-import { KIT_TYPE_LABELS_DA, type KitType } from "@kit/domain";
+import type { KitType } from "@kit/domain";
 import { copy } from "@/locales";
 
 export type ConfirmSheetKind = "club" | "season" | "details";
@@ -51,7 +51,7 @@ export function buildSavedSheetModel(input: {
   count: number | null;
 }): SavedSheetModel {
   const side = [input.club?.label, input.seasonLabel].filter(Boolean).join(" ");
-  const summary = [side, input.kitType ? KIT_TYPE_LABELS_DA[input.kitType].toLowerCase() : null]
+  const summary = [side, input.kitType ? copy.labels.kitType[input.kitType].toLowerCase() : null]
     .filter((part): part is string => Boolean(part))
     .join(", ");
 

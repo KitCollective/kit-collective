@@ -1,5 +1,5 @@
 import { OFFER_PRODUCT_IDS } from "@kit/domain";
-import { copy } from "@/locales";
+import { copy, localeTag } from "@/locales";
 import type { PaywallActivity } from "@/premium/paywall-activity";
 import type { PaywallOfferState } from "@/premium/paywall-offer";
 import type { PaywallBody } from "@/premium/plus-view-model";
@@ -56,7 +56,7 @@ export type PaywallSheetInput = {
 function formatAmount(value: number): string {
   const rounded = Math.round(value * 100) / 100;
   const decimals = Number.isInteger(rounded) ? 0 : 2;
-  return new Intl.NumberFormat("da-DK", {
+  return new Intl.NumberFormat(localeTag(), {
     minimumFractionDigits: decimals,
     maximumFractionDigits: decimals,
   }).format(rounded);
@@ -201,7 +201,7 @@ export function buildPaywallSheetView(input: PaywallSheetInput): PaywallSheetVie
       ? copy.premium.sheet.confirmingPurchase
       : activity.status === "failed" && activity.kind === "purchase"
         ? copy.premium.sheet.retry
-        : copy.premium.sheet.continueWith(chosen.label.toLocaleLowerCase("da-DK"));
+        : copy.premium.sheet.continueWith(chosen.label.toLocaleLowerCase(localeTag()));
     return { kind: "buy", label, loading: purchasing, disabled: busy && !purchasing };
   };
 
