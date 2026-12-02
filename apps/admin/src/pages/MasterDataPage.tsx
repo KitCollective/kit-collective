@@ -77,15 +77,23 @@ export function MasterDataPage() {
   const [error, setError] = useState<string | null>(null);
   const [focusedRowIndex, setFocusedRowIndex] = useState(0);
 
+  // A filter that this table does not have stays chosen for the tables that do.
+  const applied = useMemo(() => {
+    const facets = filterFacets(table);
+    return {
+      countryIds: facets.includes("country") ? filters.countryIds : undefined,
+      leagueIds: facets.includes("league") ? filters.leagueIds : undefined,
+    };
+  }, [filters, table]);
   const query = useMemo(
     () => ({
-      ...filters,
+      ...applied,
       q: search.trim() || undefined,
       entityType: table,
       limit: PAGE_SIZE,
       offset: page * PAGE_SIZE,
     }),
-    [filters, search, table, page],
+    [applied, search, table, page],
   );
   const listScope = `${table}:${search}:${JSON.stringify(filters)}`;
 
@@ -224,8 +232,8 @@ export function MasterDataPage() {
   void ADMIN_STAMDATA_LIST_ENTITY_TYPES;
 
   const hasCatalogFilters = Boolean(
-    (filters.countryIds && filters.countryIds.length > 0) ||
-      (filters.leagueIds && filters.leagueIds.length > 0),
+    (applied.countryIds && applied.countryIds.length > 0) ||
+      (applied.leagueIds && applied.leagueIds.length > 0),
   );
   const hasActiveFilters = Boolean(hasCatalogFilters || search.trim());
   const visibleRows = rows?.rows ?? [];

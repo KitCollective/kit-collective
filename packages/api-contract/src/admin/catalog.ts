@@ -63,12 +63,18 @@ export const adminStamdataQuerySchema = z
     countryIds: uuidListSchema,
     leagueIds: uuidListSchema,
     seasonId: z.string().uuid().optional(),
-    kitType: z.enum(KIT_TYPES).optional(),
-    hasPhoto: z.enum(["true", "false"]).optional(),
     limit: z.coerce.number().int().min(1).max(100).optional(),
     offset: z.coerce.number().int().min(0).optional(),
   })
-  .strict();
+  .strict()
+  .refine((query) => !query.seasonId || (query.entityType ?? "club") === "club", {
+    path: ["seasonId"],
+    message: "Only the club list filters by Season",
+  })
+  .refine((query) => !query.leagueIds || query.entityType !== "league", {
+    path: ["leagueIds"],
+    message: "The league list does not filter by league",
+  });
 
 export type AdminStamdataQuery = z.infer<typeof adminStamdataQuerySchema>;
 
