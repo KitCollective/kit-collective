@@ -1,4 +1,4 @@
--- 0070_moderation_report_status
+-- 0071_moderation_report_status
 -- A report is open until Staff closes it as actioned or dismissed, with who, when and a note.
 -- Every report filed before this reads as open. Who closed it is an id without a foreign key, as
 -- in the Staff audit log, so deleting a Staff account does not rewrite the queue.
