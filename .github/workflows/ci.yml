@@ -26,6 +26,8 @@ env:
   JWT_SECRET: ci-test-jwt-secret-not-for-production
   BETTER_AUTH_SECRET: ci-test-better-auth-secret-not-for-production
   BETTER_AUTH_URL: http://127.0.0.1:3000
+  # An Admin build needs its API (apps/admin/vite.config.ts). CI only checks that Admin builds.
+  VITE_API_BASE_URL: http://127.0.0.1:3000/v1
 
 jobs:
   # What this change needs, from the `checks` table in factory.config.json (the same table
