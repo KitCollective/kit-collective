@@ -209,6 +209,8 @@ type UseConfirmVisionOptions = {
   skipDraft?: (draft: CaptureJerseyDraft) => boolean;
   /** A read finished, here or on another screen: the saved session may have changed. */
   onReadSaved?: () => void;
+  /** Changes when `skipDraft` would answer differently, so the queue looks again. */
+  queueKey?: string;
 };
 
 /** Saves on the jersey what its read left to settle, so the next screen does not read again. */
@@ -243,6 +245,7 @@ export function useConfirmVision({
   onPremiumRequired,
   skipDraft,
   onReadSaved,
+  queueKey = "",
 }: UseConfirmVisionOptions) {
   const [polling, setPolling] = useState(false);
   const draftRef = useRef(draft);
@@ -380,7 +383,9 @@ export function useConfirmVision({
 
   useEffect(() => {
     // A retry is a new queue even though the photos have not changed.
-    const attempt = queueFingerprint ? `${retryCount}.${elsewhereCount}|${queueFingerprint}` : "";
+    const attempt = queueFingerprint
+      ? `${retryCount}.${elsewhereCount}.${queueKey}|${queueFingerprint}`
+      : "";
     const previousFingerprint = prevQueueFingerprintRef.current;
     prevQueueFingerprintRef.current = attempt;
 
@@ -526,6 +531,7 @@ export function useConfirmVision({
     nextDraft,
     onPremiumRequired,
     queueFingerprint,
+    queueKey,
     resetIdentity,
     retryCount,
     setJobId,
@@ -692,6 +698,8 @@ export function useConfirmVision({
       ...sessionDrafts.filter((entry) => !isIdentityReadNeeded(entry)).map((entry) => entry.id),
     ]),
     settledKeys,
+    /** The jersey whose read is running now, on any tab. */
+    inFlightDraftId,
     applySuggestion,
     dismissSuggestion: () => {
       const current = draftRef.current;

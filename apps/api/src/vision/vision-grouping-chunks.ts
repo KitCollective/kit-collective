@@ -27,6 +27,15 @@ type Pile = {
   grew: boolean;
 };
 
+export type GroupInChunksOptions = {
+  chunkSize?: number;
+  /**
+   * The piles so far, after every call that answered while more calls are to come. Piles only
+   * grow and new ones appear: a photo once placed is never moved by a later call.
+   */
+  onPiles?: (groups: GroupingChunkGroup[]) => Promise<void> | void;
+};
+
 /**
  * Sorts a large pile in calls of `chunkSize` new photos, one after another. Every call is told
  * the collector's existing shirts, and is shown again the shirt the previous call ended on, so a
@@ -37,7 +46,7 @@ export async function groupInChunks(
   photos: VisionGroupingPhotoInput[],
   priorGroups: GroupingPriorGroup[],
   call: GroupingChunkCall,
-  chunkSize = VISION_GROUPING_CHUNK_SIZE,
+  { chunkSize = VISION_GROUPING_CHUNK_SIZE, onPiles }: GroupInChunksOptions = {},
 ): Promise<ChunkedGrouping | null> {
   const piles: Pile[] = priorGroups.map((group) => ({
     photoIds: [...group.photoIds],
@@ -111,12 +120,22 @@ export async function groupInChunks(
     if (endPile && !endPile.existing && endPile.photoIds.length < MAX_PHOTOS_PER_GROUP) {
       tail = endPile;
     }
+
+    const more = start + chunkSize < photos.length;
+    const sofar = grownGroups(piles);
+    if (onPiles && more && sofar.length > 0) {
+      await onPiles(sofar);
+    }
   }
 
-  const groups = piles
-    .filter((pile) => pile.grew)
-    .map(({ photoIds, confidence }) => ({ photoIds, confidence }));
+  const groups = grownGroups(piles);
   return groups.length > 0 ? { groups, calls, answered } : null;
+}
+
+function grownGroups(piles: Pile[]): GroupingChunkGroup[] {
+  return piles
+    .filter((pile) => pile.grew)
+    .map(({ photoIds, confidence }) => ({ photoIds: [...photoIds], confidence }));
 }
 
 function claim(pileOf: Map<string, Pile>, pile: Pile, photoIds: string[]): void {

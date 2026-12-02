@@ -1,21 +1,19 @@
 import type { JerseyCondition } from "@kit/domain";
 import { ScrollView } from "react-native";
 import { captureScrollStyle } from "@/capture/capture-style";
-import { type SortingView, sortingCloseLabel } from "@/capture/sortingPiles";
-import { conditionSpoken } from "@/jersey-detail/condition";
+import { SortingConditionPanel } from "@/capture/sorting-condition-panel";
+import type { SortingView } from "@/capture/sortingPiles";
 import { useKitTheme } from "@/kit-theme";
 import { copy } from "@/locales";
 import { useSortingNotice } from "@/notify/use-sorting-notice";
 import {
   Button,
-  ConditionScale,
   IconButton,
   Inline,
   Inset,
   PileRow,
   PileRowWaiting,
   ProgressBar,
-  QuestionPanel,
   Screen,
   Stack,
   Text,
@@ -49,7 +47,6 @@ export function SortingScreen({
 }: SortingScreenProps) {
   const theme = useKitTheme();
   const scroll = captureScrollStyle(theme);
-  const closeLabel = sortingCloseLabel({ analyzing, condition });
   const { notice, turnOn } = useSortingNotice();
 
   return (
@@ -85,9 +82,14 @@ export function SortingScreen({
               total={view.total}
               label={copy.capture.sorting.progressLabel}
             />
-            <Text variant="caption" color="contentSecondary" align="right">
-              {view.counter}
-            </Text>
+            <Inline justify="between" align="start" gap="sm" wrap>
+              <Text variant="caption" color="contentSecondary" testID="sorting-found">
+                {view.found ?? ""}
+              </Text>
+              <Text variant="caption" color="contentSecondary">
+                {view.counter}
+              </Text>
+            </Inline>
           </Stack>
           {analyzing && notice === "offer" ? (
             <Inline>
@@ -116,7 +118,9 @@ export function SortingScreen({
               title={pile.title}
               meta={pile.meta}
               season={pile.season}
+              seasonPending={pile.seasonPending}
               crestName={pile.crestName}
+              reading={pile.reading}
               photoUris={pile.photoUris}
             />
           ))}
@@ -124,28 +128,12 @@ export function SortingScreen({
         </Inset>
       </ScrollView>
       {questionClosed ? null : (
-        <QuestionPanel
-          testID="sorting-condition"
-          question={copy.capture.sorting.conditionQuestion}
-          close={
-            closeLabel
-              ? { label: closeLabel, onPress: onCloseQuestion, testID: "sorting-condition-close" }
-              : undefined
-          }
-        >
-          <ConditionScale
-            surface="panel"
-            value={condition}
-            onChange={onCondition}
-            // Lifting a finger after sorting has ended moves on; before that the answer stays.
-            onRelease={analyzing ? undefined : onCloseQuestion}
-            label={copy.jerseyDetail.condition.title}
-            valueText={conditionSpoken(condition)}
-            hint={copy.jerseyDetail.condition.hint}
-            lowEnd={copy.jerseyDetail.condition.lowEnd}
-            highEnd={copy.jerseyDetail.condition.highEnd}
-          />
-        </QuestionPanel>
+        <SortingConditionPanel
+          analyzing={analyzing}
+          condition={condition}
+          onCondition={onCondition}
+          onClose={onCloseQuestion}
+        />
       )}
     </Screen>
   );
