@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { TextInput, type TextInputProps, View } from "react-native";
+import { TextInput, type TextInputInstance, type TextInputProps, View } from "react-native";
 import { useKitTheme } from "@/kit-theme";
 import { copy } from "@/locales";
 import { useKitFontsEnabled } from "@/theme/brand-fonts";
@@ -19,7 +19,7 @@ type SearchFieldProps = Pick<TextInputProps, "onFocus" | "onBlur"> & {
 export function SearchField({ value, onChangeText, onClear, onFocus, onBlur }: SearchFieldProps) {
   const theme = useKitTheme();
   const fontsEnabled = useKitFontsEnabled();
-  const inputRef = useRef<TextInput>(null);
+  const inputRef = useRef<TextInputInstance>(null);
   const [focused, setFocused] = useState(false);
   const active = focused || Boolean(value);
   const style = searchFieldStyle(theme, { active });

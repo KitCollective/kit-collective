@@ -262,7 +262,7 @@ export function useConfirmGrouping({
 
     const poll = async () => {
       const tick = groupingPollTick({
-        appState: AppState.currentState,
+        appState: AppState.currentState ?? null,
         onScreenMs,
         timeoutMs: GROUPING_TIMEOUT_MS,
       });

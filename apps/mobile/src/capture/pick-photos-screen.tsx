@@ -205,7 +205,7 @@ export function PickPhotosScreen({ library, onPicked, onCamera, onClose }: PickP
                   {copy.capture.pick.noAlbums}
                 </Text>
               </Inset>
-            ) : null
+            ) : undefined
           }
           renderItem={({ item, index }) => (
             <ListRow
@@ -234,7 +234,7 @@ export function PickPhotosScreen({ library, onPicked, onCamera, onClose }: PickP
                   {copy.capture.pick.noPhotosToday}
                 </Text>
               </Inset>
-            ) : null
+            ) : undefined
           }
           renderItem={({ item, index }) => (
             <PickCell
