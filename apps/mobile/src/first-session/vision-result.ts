@@ -1,7 +1,7 @@
 import type { VisionJobResponse } from "@kit/api-contract";
-import { KIT_TYPE_LABELS_DA } from "@kit/domain";
 import { BRAND_MOMENTS } from "@/first-session/brand-moments";
 import { DEMO_ROW_KEYS, DEMO_ROW_STEP_MS, type DemoRowKey } from "@/first-session/demo";
+import { copy } from "@/locales";
 
 /** The rows Vision found, keyed like the demo rows. A row Vision did not find is absent. */
 export type VisionRows = Partial<Record<DemoRowKey, string>>;
@@ -33,7 +33,7 @@ export function classifyVisionJob(job: VisionJobResponse): VisionOutcome {
     rows.season = seasonLabel;
   }
   if (type) {
-    rows.type = KIT_TYPE_LABELS_DA[type];
+    rows.type = copy.labels.kitType[type];
   }
   return Object.keys(rows).length === 0 ? { kind: "failed" } : { kind: "ready", rows };
 }

@@ -1,9 +1,7 @@
 import type { CatalogPickerItem, VisionJobResponse } from "@kit/api-contract";
 import { resolveVisionSaveAction } from "@kit/api-contract";
 import {
-  JERSEY_SIZE_LABELS_DA,
   JERSEY_SIZES,
-  KIT_TYPE_LABELS_DA,
   KIT_TYPES,
   PHOTO_ROLES,
   type PhotoRole,
@@ -72,7 +70,7 @@ import { Button, ButtonDock } from "@/components/ui";
 import { shouldGateFirstSessionSave } from "@/first-session/first-session-entitlement";
 import { JerseyConditionScale } from "@/jersey-detail/jersey-condition-scale";
 import { useKitTheme } from "@/kit-theme";
-import { copy } from "@/locales";
+import { copy, getLocale } from "@/locales";
 import { markJerseySaved } from "@/session/addSession";
 import { useKitFontsEnabled } from "@/theme/brand-fonts";
 import { Text } from "@/ui";
@@ -286,7 +284,7 @@ export function JerseyDetailsScreen({
       setSearchError(false);
 
       try {
-        const response = await searchCatalogClubs(accessToken, trimmed, "da");
+        const response = await searchCatalogClubs(accessToken, trimmed, getLocale());
         setClubResults(response.clubs);
         setCatalogMiss(trimmed.length >= MIN_CLUB_SEARCH_LENGTH && response.clubs.length === 0);
       } catch {
@@ -1024,7 +1022,7 @@ export function JerseyDetailsScreen({
                   visionSuggestion.suggestions.clubLabel,
                   visionSuggestion.suggestions.seasonLabel,
                   visionSuggestion.suggestions.type
-                    ? KIT_TYPE_LABELS_DA[visionSuggestion.suggestions.type]
+                    ? copy.labels.kitType[visionSuggestion.suggestions.type]
                     : null,
                 ].filter((part): part is string => Boolean(part)),
               )}
@@ -1086,7 +1084,7 @@ export function JerseyDetailsScreen({
             {KIT_TYPES.map((value) => (
               <Chip
                 key={value}
-                label={KIT_TYPE_LABELS_DA[value]}
+                label={copy.labels.kitType[value]}
                 selected={draft.kitTypeSelected && draft.kitType === value}
                 accessibilityRole="radio"
                 onPress={() => {
@@ -1104,7 +1102,7 @@ export function JerseyDetailsScreen({
             {JERSEY_SIZES.map((value) => (
               <Chip
                 key={value}
-                label={JERSEY_SIZE_LABELS_DA[value]}
+                label={copy.labels.size[value]}
                 selected={draft.sizeSelected && draft.size === value}
                 accessibilityRole="radio"
                 onPress={() => {

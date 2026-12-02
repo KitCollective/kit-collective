@@ -1,5 +1,5 @@
 import type { CollectionPeerJersey } from "@kit/api-contract";
-import { JERSEY_SIZE_LABELS_DA, KIT_TYPE_LABELS_DA } from "@kit/domain";
+
 import { conditionSpoken } from "@/jersey-detail/condition";
 import { copy } from "@/locales";
 import { collectorCaption } from "./browse-view-model";
@@ -43,7 +43,7 @@ export type ForeignJerseyView = {
 
 function factsFor(jersey: CollectionPeerJersey): ForeignFact[] {
   const facts: ForeignFact[] = [];
-  const size = JERSEY_SIZE_LABELS_DA[jersey.size];
+  const size = copy.labels.size[jersey.size];
   if (size) {
     facts.push({ key: "size", value: size, caption: copy.search.jersey.sizeCaption, print: true });
   }
@@ -73,7 +73,7 @@ export function buildForeignJerseyView(jersey: CollectionPeerJersey): ForeignJer
 
   return {
     title: jersey.clubLabel,
-    caption: [KIT_TYPE_LABELS_DA[jersey.type], player].filter(Boolean).join(", "),
+    caption: [copy.labels.kitType[jersey.type], player].filter(Boolean).join(", "),
     hasPlayer: player !== null,
     season: jersey.seasonLabel,
     crestPath: sideMarkPath(jersey),

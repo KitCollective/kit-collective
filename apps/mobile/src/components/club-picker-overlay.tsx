@@ -4,7 +4,7 @@ import { formatCatalogMissSheetMessage } from "@/capture/catalogMissHint";
 import type { CatalogPickerRow } from "@/catalog/catalogPickerRow";
 import { resolveClubPickerRows } from "@/catalog/liveCatalogPicker";
 import { CatalogPickerModal } from "@/components/catalog-picker-modal";
-import { copy } from "@/locales";
+import { copy, getLocale } from "@/locales";
 
 type ClubPickerOverlayProps = {
   visible: boolean;
@@ -51,7 +51,7 @@ export function ClubPickerOverlay({
       setLoading(true);
       setErrorMessage(null);
       try {
-        const response = await searchCatalogClubs(accessToken, trimmed, "da");
+        const response = await searchCatalogClubs(accessToken, trimmed, getLocale());
         const resolved = resolveClubPickerRows({
           authenticated: true,
           live: response.clubs,

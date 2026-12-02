@@ -37,10 +37,11 @@ describe("Photo lightbox chrome", () => {
   it("locks role chips to front, back, left, right, and other without Mærke", () => {
     const source = readFileSync(lightboxPath, "utf8");
 
-    expect(source).toContain("PHOTO_ROLE_LABELS_DA");
+    expect(source).toContain("copy.labels.photoRole");
     expect(source).toContain("copy.capture.lightbox.description");
     expect(copy.capture.lightbox.description).toBe("Beskrivelse");
-    expect(source).toContain("Vaskemærke");
+    expect(source).toContain("copy.capture.lightbox.suggestions");
+    expect(copy.capture.lightbox.suggestions).toContain("Vaskemærke");
     expect(source).not.toContain("Mærke");
     expect(JSON.stringify(copy.capture.lightbox)).not.toContain("Mærke");
   });

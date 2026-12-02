@@ -8,7 +8,7 @@ import { CatalogPickerModal } from "@/components/catalog-picker-modal";
 import { NumberEmblem } from "@/components/number-emblem";
 import { ListDangerRow } from "@/components/profile-ui";
 import { useKitTheme } from "@/kit-theme";
-import { copy } from "@/locales";
+import { copy, getLocale } from "@/locales";
 import { Text } from "@/ui";
 
 type JerseyPlayerPickerProps = {
@@ -56,7 +56,7 @@ export function JerseyPlayerPicker({
       setLoading(true);
       setErrorMessage(null);
       try {
-        const response = await searchCatalogPlayers(accessToken, nextQuery, "da", {
+        const response = await searchCatalogPlayers(accessToken, nextQuery, getLocale(), {
           clubId: sideId,
           seasonId: jersey.seasonId,
         });

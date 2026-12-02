@@ -1,4 +1,4 @@
-import { JERSEY_SIZE_LABELS_DA, JERSEY_SIZES, type JerseySize } from "@kit/domain";
+import { JERSEY_SIZES, type JerseySize } from "@kit/domain";
 import { useFocusEffect, useLocalSearchParams, useNavigation, useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { BackHandler, ScrollView } from "react-native";
@@ -409,7 +409,7 @@ export default function CaptureOverviewScreen() {
               label={copy.capture.details.size}
               options={JERSEY_SIZES.map((value) => ({
                 value,
-                label: JERSEY_SIZE_LABELS_DA[value],
+                label: copy.labels.size[value],
                 testID: `overview-size-${value}`,
               }))}
               value={view.size ?? ""}

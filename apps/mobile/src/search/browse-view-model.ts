@@ -1,5 +1,5 @@
 import type { CollectionDiscoverCatalogDrill, CollectionDiscoverJersey } from "@kit/api-contract";
-import { KIT_TYPE_LABELS_DA } from "@kit/domain";
+
 import { copy } from "@/locales";
 import {
   buildSearchTile,
@@ -32,7 +32,7 @@ export function drillHeading(
   if (kind === "kit" && first) {
     return {
       title: first.clubLabel,
-      caption: KIT_TYPE_LABELS_DA[first.type],
+      caption: copy.labels.kitType[first.type],
       season: first.seasonLabel,
       crest: { path: sideMarkPath(first), name: first.clubLabel },
     };

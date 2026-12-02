@@ -1,5 +1,4 @@
 import type { PhotoRole } from "@kit/domain";
-import { PHOTO_ROLE_LABELS_DA } from "@kit/domain";
 import { Image, Pressable, View } from "react-native";
 import { ConfirmScanLine } from "@/components/confirm-scan-line";
 import { useKitTheme } from "@/kit-theme";
@@ -56,8 +55,8 @@ export function PhotoSlot({
   const roleLabel = isAdd
     ? copy.capture.photoSlot.add
     : role === "other"
-      ? caption?.trim() || PHOTO_ROLE_LABELS_DA.other
-      : PHOTO_ROLE_LABELS_DA[role];
+      ? caption?.trim() || copy.labels.photoRole.other
+      : copy.labels.photoRole[role];
   const isEmpty = !uri;
   const isOverlay = variant === "camera-overlay";
   const slotWidth = width ?? (isOverlay ? OVERLAY_WIDTH : CONFIRM_WIDTH);

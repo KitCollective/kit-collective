@@ -19,7 +19,7 @@ import {
   collectionSendBidRequestSchema,
   collectionSendBidResponseSchema,
 } from "@kit/api-contract";
-import { copy } from "@/locales";
+import { copy, getLocale } from "@/locales";
 import { getApiBaseUrl } from "./config";
 
 async function requestJson(path: string, init: RequestInit = {}): Promise<Response> {
@@ -48,7 +48,7 @@ export async function fetchDiscoverHome(accessToken: string): Promise<Collection
   const response = await requestJson("/v1/collection/discover/home", {
     headers: {
       Authorization: `Bearer ${accessToken}`,
-      "Accept-Language": "da",
+      "Accept-Language": getLocale(),
     },
   });
 
@@ -78,7 +78,7 @@ export async function fetchDiscoverCatalogDrill(
   const response = await requestJson(`/v1/collection/discover/${segment}/${entityId}`, {
     headers: {
       Authorization: `Bearer ${accessToken}`,
-      "Accept-Language": "da",
+      "Accept-Language": getLocale(),
     },
   });
 
@@ -99,7 +99,7 @@ export async function fetchDiscoverTypeahead(
     {
       headers: {
         Authorization: `Bearer ${accessToken}`,
-        "Accept-Language": "da",
+        "Accept-Language": getLocale(),
       },
     },
   );
@@ -119,7 +119,7 @@ export async function fetchDiscoverJerseys(
   const response = await requestJson(`/v1/collection/discover/jerseys${search}`, {
     headers: {
       Authorization: `Bearer ${accessToken}`,
-      "Accept-Language": "da",
+      "Accept-Language": getLocale(),
     },
   });
 
@@ -137,7 +137,7 @@ export async function fetchPeerJersey(
   const response = await requestJson(`/v1/collection/jerseys/${jerseyId}/peer`, {
     headers: {
       Authorization: `Bearer ${accessToken}`,
-      "Accept-Language": "da",
+      "Accept-Language": getLocale(),
     },
   });
 

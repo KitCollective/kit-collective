@@ -81,3 +81,15 @@ test("refuses a baseline that grew against the base branch", () => {
     `scripts/mobile-copy-baseline.json: ${screen} gained "Gem" — the baseline may only shrink`,
   ]);
 });
+
+test("refuses the Danish-only label maps of the domain package", () => {
+  const files = new Map([
+    [
+      screen,
+      'import { KIT_TYPE_LABELS_DA } from "@kit/domain";\nconst a = KIT_TYPE_LABELS_DA.home;',
+    ],
+  ]);
+  const violations = findUserCopyViolations(files, {});
+  assert.equal(violations.length, 1);
+  assert.match(violations[0], /KIT_TYPE_LABELS_DA is Danish only/);
+});

@@ -158,15 +158,7 @@ catches it in the API tests and the container smoke test.
 
 ### Mobile design-token ratchet (KIT-24)
 
-`scripts/check-mobile-design-tokens.mjs` (CI via `pnpm check:mobile-design-tokens`) fails when any `apps/mobile` `.ts`/`.tsx` file outside `src/theme/tokens.ts` contains a raw hex or `rgb`/`rgba` color literal. Prevents repeating the KIT-24 checker fails (invented Banner hex colors in round 3; unflagged Sheet scrim `rgba` and `surface.raised` gap in round 4). Tighten only.
-
-### Mobile static color import ratchet (KIT-42)
-
-`scripts/check-mobile-design-tokens.mjs` also fails when a collection-chrome `apps/mobile/src/components/**` file (except legacy capture allowlist entries), `apps/mobile/app/(auth)/**`, or any `apps/mobile/app/(tabs)/**` screen imports the static light-only `color` export from `@/theme/tokens` instead of `useTheme()` / `getThemeColors()`. Prevents repeating the KIT-42 checker round 2 fail (`Chip` Alle shortcut chip ignored dark mode). Tighten only — remove allowlist entries as capture/auth surfaces migrate.
-
-### Mobile webfont fallback ratchet (KIT-42)
-
-`scripts/check-mobile-design-tokens.mjs` also fails when a theme-aware collection-chrome file uses `fontFamily: type.*.fontFamily` or `fontSize: type.*.fontSize` in a StyleSheet instead of `useTypography()` from `@/theme/brand-fonts`, and when `apps/mobile/src/theme/brand-fonts.tsx` omits `resolveTypeRoles` / `useTypography`. Theme-aware scope includes `apps/mobile/app/(auth)/**` and all `apps/mobile/app/(tabs)/**` screens (no `add/` carve-out). Typography checks use a **separate** allowlist from the static-color import carve-out (`STATIC_TYPOGRAPHY_ALLOWLIST` vs `STATIC_COLOR_IMPORT_ALLOWLIST` in the script) so a file cannot dodge font-fallback enforcement by sitting on the color-migration allowlist. `apps/mobile/tests/brand-fonts.test.ts` asserts `resolveTypeRoles(false)` yields `system-ui` for every role. Prevents repeating the KIT-42 checker round 3 fail (webfont fallback dead code) and round 5 fail (allowlist reuse hid `photo-slot.tsx` regression). Tighten only.
+`scripts/check-mobile-design-tokens.mjs` (CI via `pnpm check:mobile-design-tokens`) fails when any `apps/mobile` `.ts`/`.tsx` file outside `src/kit-theme/primitives.ts` contains a raw hex or `rgb`/`rgba` color literal. Prevents repeating the KIT-24 checker fails (invented Banner hex colors in round 3; unflagged Sheet scrim `rgba` and `surface.raised` gap in round 4). Tighten only. Since ticket 35 the same script also refuses raw numeric style values (empty baseline `scripts/mobile-style-baseline.json`). The old-theme ratchets (static `color` import, webfont fallback through the old type roles, semantic colour key allow-list for `tokens.ts`) were removed with the old theme: superseded, not loosened.
 
 ### Mobile tab bar icon ratchet (KIT-42)
 
@@ -174,15 +166,11 @@ catches it in the API tests and the container smoke test.
 
 ### Mobile peer stub typography ratchet (KIT-121)
 
-`scripts/check-mobile-peer-stub-typography.mjs` (CI via `pnpm check:mobile-peer-stub-typography`) fails when `ListPeerStubRow` in `apps/mobile/src/components/profile-ui.tsx` uses `typography.body` instead of locked `typography.headingSm` for the collector handle or initial badge (docs/design-system.md Type table — Thread row, conversation header, Detaljer stub parity). `scripts/tests/check-mobile-peer-stub-typography.test.mjs` imports `checkMobilePeerStubTypography` from the real script and mutation-tests that swapping either `{handle}` or `{initial}` to `typography.body` fails. Prevents repeating the KIT-121 checker fail (Detaljer stub handle on `type.body` while Thread row uses `headingSm`). Tighten only.
-
-### Mobile semantic color key ratchet (KIT-42)
-
-`scripts/check-mobile-design-tokens.mjs` also fails when `apps/mobile/src/theme/tokens.ts` `lightColor` or `darkColor` defines a semantic color key outside the closed allow-list matching `docs/design-system.md` Tokens (e.g. invented `tabBarFill` / `tabBarBorder` roles). Prevents repeating the KIT-42 checker round 6 fail (undocumented tab-bar color tokens in the semantic layer). Tighten only — extend the allow-list only when `/to-design` amends the locked Tokens table.
+`scripts/check-mobile-peer-stub-typography.mjs` (CI via `pnpm check:mobile-peer-stub-typography`) fails when `ListPeerStubRow` in `apps/mobile/src/components/profile-ui.tsx` uses `<Text variant="body">` instead of locked `<Text variant="headingSm">` for the collector handle or initial badge (docs/design-system.md Type table — Thread row, conversation header, Detaljer stub parity). `scripts/tests/check-mobile-peer-stub-typography.test.mjs` imports `checkMobilePeerStubTypography` from the real script and mutation-tests that swapping either `{handle}` or `{initial}` to the body Text variant fails. Prevents repeating the KIT-121 checker fail (Detaljer stub handle on `type.body` while Thread row uses `headingSm`). Tighten only.
 
 ### Mobile tab-bar pixel-reserve ratchet (KIT-42)
 
-`scripts/check-mobile-design-tokens.mjs` also fails when `apps/mobile/src/theme/tab-bar-layout.ts` exists or when any `apps/mobile/src/theme/**` file (except `tokens.ts`) exports `floatingTabBarLayout` / `tabBarReserve`. Prevents repeating the KIT-42 checker round 7 fail (named pixel-reserve token contradicting `docs/design-system.md` Layout constraints). Tighten only.
+`scripts/check-mobile-design-tokens.mjs` also fails when `apps/mobile/src/theme/tab-bar-layout.ts` exists or when any `apps/mobile/src/theme/**` file  exports `floatingTabBarLayout` / `tabBarReserve`. Prevents repeating the KIT-42 checker round 7 fail (named pixel-reserve token contradicting `docs/design-system.md` Layout constraints). Tighten only.
 
 `scripts/check-mobile-design-tokens.mjs` also fails when any exported function under `apps/mobile/src/components/**` or `apps/mobile/app/**` composes three or more `space.*` tokens into a returned offset/reserve value **and** is imported by two or more `apps/mobile/app/(tabs)/**` screens — shape-based detection, not a name/path allow-list. `scripts/tests/check-mobile-design-tokens.test.mjs` (CI via `node --test`) imports `findComposedPixelReserveViolations` / `isComposedPixelReserveExport` from the real script and mutation-tests that a relocated `useTabBarContentPadding`-shaped helper reused across tab screens fails. Prevents repeating the KIT-42 checker round 8 fail (pixel-reserve constant evading the round-7 theme-path ratchet by moving to `shortcut-chip-row.tsx`). Tighten only.
 

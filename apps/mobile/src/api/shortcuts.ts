@@ -5,7 +5,7 @@ import {
   collectionShortcutSchema,
   collectionShortcutsSchema,
 } from "@kit/api-contract";
-import { copy } from "@/locales";
+import { copy, getLocale } from "@/locales";
 import { getApiBaseUrl } from "./config";
 
 async function requestJson(
@@ -16,7 +16,7 @@ async function requestJson(
   const headers = new Headers(init.headers);
   headers.set("Authorization", `Bearer ${accessToken}`);
   if (!headers.has("Accept-Language")) {
-    headers.set("Accept-Language", "da");
+    headers.set("Accept-Language", getLocale());
   }
   if (!headers.has("Content-Type") && init.body) {
     headers.set("Content-Type", "application/json");

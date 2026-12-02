@@ -1,5 +1,5 @@
 import { Ionicons } from "@expo/vector-icons";
-import { PHOTO_ROLE_LABELS_DA, PHOTO_ROLES, type PhotoRole } from "@kit/domain";
+import { PHOTO_ROLES, type PhotoRole } from "@kit/domain";
 import { Image, Modal, Pressable, TextInput, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Chip } from "@/components/chip";
@@ -43,8 +43,8 @@ export function PhotoLightbox({
   const previewWidth = Math.min(windowWidth - theme.space.xl * 2, previewMaxWidth);
   const previewHeight = previewWidth / theme.size.tileAspect;
   const roleLabel =
-    role === "other" ? label.trim() || PHOTO_ROLE_LABELS_DA.other : PHOTO_ROLE_LABELS_DA[role];
-  const suggestionLabels = ["Vaskemærke", "ID-kode", "Slitage"];
+    role === "other" ? label.trim() || copy.labels.photoRole.other : copy.labels.photoRole[role];
+  const suggestionLabels = copy.capture.lightbox.suggestions;
   const roleRow = {
     width: "100%" as const,
     gap: theme.space.sm,
@@ -131,7 +131,7 @@ export function PhotoLightbox({
               {PHOTO_ROLES.map((candidate) => (
                 <Chip
                   key={candidate}
-                  label={PHOTO_ROLE_LABELS_DA[candidate]}
+                  label={copy.labels.photoRole[candidate]}
                   selected={candidate === role}
                   accessibilityRole="radio"
                   onPress={() => {

@@ -1,5 +1,5 @@
 import type { CatalogPickerItem } from "@kit/api-contract";
-import { KIT_TYPE_LABELS_DA, KIT_TYPES } from "@kit/domain";
+import { KIT_TYPES } from "@kit/domain";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import { ScrollView } from "react-native";
@@ -144,7 +144,7 @@ export function ConfirmDataScreen() {
         {KIT_TYPES.map((value) => (
           <ChoiceRow
             key={value}
-            title={KIT_TYPE_LABELS_DA[value]}
+            title={copy.labels.kitType[value]}
             selected={draft.kitTypeSelected && draft.kitType === value}
             onPress={() => {
               markConfirmKitTypeEdited();

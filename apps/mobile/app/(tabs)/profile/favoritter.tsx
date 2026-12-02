@@ -1,4 +1,3 @@
-import { KIT_TYPE_LABELS_DA } from "@kit/domain";
 import { useRouter } from "expo-router";
 import { useCallback } from "react";
 import { resolvePhotoUrl } from "@/api/collection";
@@ -58,7 +57,7 @@ export default function FavoritesScreen() {
             photo: { uri: resolvePhotoUrl(item.photoUrl, "grid"), headers },
             club: item.clubLabel,
             season: shortSeason(item.seasonLabel),
-            detail: KIT_TYPE_LABELS_DA[item.type],
+            detail: copy.labels.kitType[item.type],
             onPress: () => router.push(`/(tabs)/search/${item.userJerseyId}`),
             testID: `favorite-${item.userJerseyId}`,
           }))}

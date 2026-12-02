@@ -34,16 +34,16 @@ describe("place swipe", () => {
   });
 
   it("lets Indbakke keep the swipe until the inner tab is at that edge", () => {
-    expect(inboxTabIndex("Beskeder")).toBe(0);
-    expect(inboxTabAtIndex(1)).toBe("Aktivitet");
+    expect(inboxTabIndex("messages")).toBe(0);
+    expect(inboxTabAtIndex(1)).toBe("activity");
 
     // Next place is Søg: only after Aktivitet.
-    expect(inboxYieldsToPlaceSwipe("Beskeder", 1)).toBe(false);
-    expect(inboxYieldsToPlaceSwipe("Aktivitet", 1)).toBe(true);
+    expect(inboxYieldsToPlaceSwipe("messages", 1)).toBe(false);
+    expect(inboxYieldsToPlaceSwipe("activity", 1)).toBe(true);
 
     // Previous place is Samling: only from Beskeder.
-    expect(inboxYieldsToPlaceSwipe("Aktivitet", -1)).toBe(false);
-    expect(inboxYieldsToPlaceSwipe("Beskeder", -1)).toBe(true);
+    expect(inboxYieldsToPlaceSwipe("activity", -1)).toBe(false);
+    expect(inboxYieldsToPlaceSwipe("messages", -1)).toBe(true);
 
     // Other places: outer pan always. Indbakke: only at that edge.
     expect(inboxOuterPanShouldActivate(false, 0, -40)).toBe(true);

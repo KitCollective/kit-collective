@@ -74,7 +74,7 @@ export function ShortcutsSheet({
 }: ShortcutsSheetProps) {
   const theme = useKitTheme();
   const fontsEnabled = useKitFontsEnabled();
-  const styles = useMemo(() => genvejeStyles(theme), [theme]);
+  const styles = useMemo(() => shortcutsStyles(theme), [theme]);
   const manageRowHeight = theme.size.button;
   const [mode, setMode] = useState<ShortcutsSheetMode>("list");
   const [loading, setLoading] = useState(false);
@@ -408,7 +408,7 @@ type ShortcutManageRowProps = {
   dragCurrentIndex: SharedValue<number>;
   dragActive: SharedValue<number>;
   manageRowHeight: number;
-  styles: GenvejeStyles;
+  styles: ShortcutsStyles;
   onMove: (direction: -1 | 1) => void;
   onDragStart: () => void;
   onDragEnd: () => void;
@@ -486,7 +486,7 @@ function ShortcutDragHandle({
   onDragEnd,
 }: {
   color: string;
-  styles: GenvejeStyles;
+  styles: ShortcutsStyles;
   dragOffsetY: SharedValue<number>;
   dragActive: SharedValue<number>;
   onMove: (direction: -1 | 1) => void;
@@ -544,9 +544,9 @@ function ShortcutDragHandle({
   );
 }
 
-type GenvejeStyles = ReturnType<typeof genvejeStyles>;
+type ShortcutsStyles = ReturnType<typeof shortcutsStyles>;
 
-function genvejeStyles(theme: Theme) {
+function shortcutsStyles(theme: Theme) {
   return StyleSheet.create({
     listBody: {
       gap: theme.space.md,
