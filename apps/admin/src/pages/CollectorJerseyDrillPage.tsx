@@ -24,6 +24,7 @@ export function CollectorJerseyDrillPage() {
   const [takeDownError, setTakeDownError] = useState<string | null>(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [takingDown, setTakingDown] = useState(false);
+  const [reason, setReason] = useState("");
 
   async function confirmTakeDown() {
     if (!token || !userId || !jerseyId) {
@@ -35,6 +36,7 @@ export function CollectorJerseyDrillPage() {
       await apiFetch<void>(`/admin/collectors/${userId}/jerseys/${jerseyId}`, {
         token,
         method: "DELETE",
+        body: JSON.stringify({ reason: reason.trim() }),
       });
       navigate(`/collectors/${userId}`);
     } catch (takeDownFailure) {
@@ -43,7 +45,6 @@ export function CollectorJerseyDrillPage() {
           ? takeDownFailure.message
           : "Take-down failed. The jersey was not removed.",
       );
-      setConfirmOpen(false);
     } finally {
       setTakingDown(false);
     }
@@ -58,7 +59,6 @@ export function CollectorJerseyDrillPage() {
 
       {error ? <div className="banner-error">{error}</div> : null}
       {loading ? <p className="type-body">Loading jersey…</p> : null}
-      {takeDownError ? <div className="banner-error">{takeDownError}</div> : null}
 
       {jersey ? (
         <>
@@ -96,7 +96,11 @@ export function CollectorJerseyDrillPage() {
               <button
                 type="button"
                 className="btn btn-destructive"
-                onClick={() => setConfirmOpen(true)}
+                onClick={() => {
+                  setReason("");
+                  setTakeDownError(null);
+                  setConfirmOpen(true);
+                }}
               >
                 Take down
               </button>
@@ -108,7 +112,7 @@ export function CollectorJerseyDrillPage() {
       <ConfirmSheet
         open={confirmOpen}
         title="Take down this jersey?"
-        description="This permanently deletes the collector's copy and photos. Kit stamdata is not affected."
+        description="This permanently deletes the collector's copy and photos. Kit stamdata is not affected. The reason is mailed to the owner and kept in the audit log."
         confirmLabel="Take down"
         onClose={() => {
           if (!takingDown) {
@@ -117,7 +121,22 @@ export function CollectorJerseyDrillPage() {
         }}
         onConfirm={confirmTakeDown}
         confirming={takingDown}
-      />
+        confirmDisabled={reason.trim().length === 0}
+      >
+        {takeDownError ? <div className="banner-error">{takeDownError}</div> : null}
+        <div className="field">
+          <label htmlFor="take-down-reason">Reason</label>
+          <textarea
+            id="take-down-reason"
+            value={reason}
+            maxLength={500}
+            rows={3}
+            required
+            disabled={takingDown}
+            onChange={(event) => setReason(event.target.value)}
+          />
+        </div>
+      </ConfirmSheet>
     </div>
   );
 }

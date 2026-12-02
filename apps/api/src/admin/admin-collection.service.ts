@@ -375,7 +375,12 @@ export class AdminCollectionService {
     return bytes;
   }
 
-  async takeDownJersey(userId: string, jerseyId: string, reason?: string): Promise<void> {
+  async takeDownJersey(
+    actorId: string,
+    userId: string,
+    jerseyId: string,
+    reason: string,
+  ): Promise<void> {
     const [jerseyRow] = await this.db
       .select({
         id: userJersey.id,
@@ -399,10 +404,25 @@ export class AdminCollectionService {
     // Read before the delete: the mail names a jersey that is gone by the time it is sent.
     const clubLabel = (await this.resolveJerseySideLabels([jerseyRow])).get(jerseyRow.id);
 
-    const declined = await deleteUserJersey(this.db, this.objectStore, {
-      userJerseyId: jerseyId,
-      userId,
-    });
+    const declined = await deleteUserJersey(
+      this.db,
+      this.objectStore,
+      { userJerseyId: jerseyId, userId },
+      (tx) =>
+        recordStaffAction(tx, {
+          actorId,
+          action: "user_jersey.taken_down",
+          target: { type: "user", id: userId },
+          before: {
+            userJerseyId: jerseyId,
+            club: clubLabel ?? null,
+            season: jerseyRow.seasonLabel,
+            type: jerseyRow.type,
+          },
+          after: null,
+          reason,
+        }),
+    );
 
     if (clubLabel) {
       await this.notifyService.trySend({

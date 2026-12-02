@@ -1,7 +1,7 @@
 import "reflect-metadata";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { identitySessionSchema } from "@kit/api-contract";
+import { adminStaffAuditListSchema, identitySessionSchema } from "@kit/api-contract";
 import {
   authThrottleHit,
   catalogLabel,
@@ -73,6 +73,7 @@ describe("Admin take-down: jersey taken down mail (12)", () => {
   let db: ReturnType<typeof createDb>["db"];
   let pool: ReturnType<typeof createDb>["pool"];
   let adminToken: string;
+  let staffId: string;
   let fixture: { clubId: string; seasonId: string };
   let counter = 0;
 
@@ -137,7 +138,7 @@ describe("Admin take-down: jersey taken down mail (12)", () => {
     await db.insert(teamSeason).values({ clubId: fc.id, seasonId: sn.id });
     fixture = { clubId: fc.id, seasonId: sn.id };
 
-    await register("takedown-staff@example.com");
+    staffId = (await register("takedown-staff@example.com")).user.id;
     await db
       .update(user)
       .set({ role: "admin" })
@@ -195,7 +196,10 @@ describe("Admin take-down: jersey taken down mail (12)", () => {
     return { email, userId: owner.user.id, jerseyId: jersey.id };
   }
 
-  function takeDown(owner: { userId: string; jerseyId: string }, body?: unknown) {
+  function takeDown(
+    owner: { userId: string; jerseyId: string },
+    body: unknown = { reason: "Regelbrud" },
+  ) {
     return app.inject({
       method: "DELETE",
       url: `/v1/admin/collectors/${owner.userId}/jerseys/${owner.jerseyId}`,
@@ -205,6 +209,16 @@ describe("Admin take-down: jersey taken down mail (12)", () => {
       },
       payload: body === undefined ? undefined : JSON.stringify(body),
     });
+  }
+
+  async function records(ownerId: string) {
+    const response = await app.inject({
+      method: "GET",
+      url: `/v1/admin/audit?targetId=${ownerId}`,
+      headers: { authorization: `Bearer ${adminToken}` },
+    });
+    expect(response.statusCode, response.body).toBe(200);
+    return adminStaffAuditListSchema.parse(JSON.parse(response.body)).rows;
   }
 
   async function jerseyRows(jerseyId: string) {
@@ -235,15 +249,28 @@ describe("Admin take-down: jersey taken down mail (12)", () => {
     expect(aboveFooter).toContain("hjaelp@example.test");
   });
 
-  it("takes the jersey down and shows a flagged gap when the operator gave no reason", async () => {
+  it.each([
+    ["no body", undefined],
+    ["no reason", {}],
+    ["only spaces", { reason: "   " }],
+    ["a reason over 500 characters", { reason: "x".repeat(501) }],
+  ])("refuses a Take-down with %s, and takes nothing down", async (_case, body) => {
     const owner = await ownerWithJersey();
 
-    const response = await takeDown(owner);
+    const response = await app.inject({
+      method: "DELETE",
+      url: `/v1/admin/collectors/${owner.userId}/jerseys/${owner.jerseyId}`,
+      headers: {
+        authorization: `Bearer ${adminToken}`,
+        ...(body === undefined ? {} : { "content-type": "application/json" }),
+      },
+      payload: body === undefined ? undefined : JSON.stringify(body),
+    });
 
-    expect(response.statusCode).toBe(204);
-    expect(await jerseyRows(owner.jerseyId)).toHaveLength(0);
-    expect(recordedMails).toHaveLength(1);
-    expect(recordedMails[0]?.text).toContain("[MANGLER: årsag]");
+    expect(response.statusCode).toBe(400);
+    expect(await jerseyRows(owner.jerseyId)).toHaveLength(1);
+    expect(recordedMails).toHaveLength(0);
+    expect(await records(owner.userId)).toEqual([]);
   });
 
   it("sends the mail whatever the owner's e-mail switches say", async () => {
@@ -401,6 +428,7 @@ describe("Admin take-down: jersey taken down mail (12)", () => {
         .where(eq(conversationMessage.userJerseyId, owner.jerseyId));
       expect(buds.map((bud) => bud.status).sort()).toEqual(["declined", "pending"]);
       expect(recordedMails).toHaveLength(0);
+      expect(await records(owner.userId)).toEqual([]);
 
       expect((await takeDown(owner)).statusCode).toBe(204);
       expect(await jerseyRows(owner.jerseyId)).toHaveLength(0);
@@ -425,5 +453,63 @@ describe("Admin take-down: jersey taken down mail (12)", () => {
       expect(bidderMail?.text).toContain(fact);
     }
     expect(bidderMail?.text).not.toContain("Billeder fra en butik");
+  });
+
+  describe("the Staff audit record", () => {
+    it("holds the reason and what the jersey was, with the owner as target", async () => {
+      const owner = await ownerWithJersey();
+
+      expect((await takeDown(owner, { reason: "  Billeder fra en butik  " })).statusCode).toBe(204);
+
+      expect(await records(owner.userId)).toEqual([
+        {
+          id: expect.any(String),
+          at: expect.any(String),
+          actor: { id: staffId, email: "takedown-staff@example.com" },
+          action: "user_jersey.taken_down",
+          target: { type: "user", id: owner.userId, label: owner.email },
+          before: {
+            userJerseyId: owner.jerseyId,
+            club: "FC Copenhagen",
+            season: "2024/25",
+            type: "away",
+          },
+          after: null,
+          reason: "Billeder fra en butik",
+        },
+      ]);
+    });
+
+    it("is not written when the photo delete fails", async () => {
+      const owner = await ownerWithJersey();
+      store.failing = true;
+
+      expect((await takeDown(owner)).statusCode).toBe(500);
+      expect(await records(owner.userId)).toEqual([]);
+    });
+
+    it("takes nothing down when the record cannot be written", async () => {
+      const owner = await ownerWithJersey();
+      const before = await photoBytes(owner.jerseyId);
+      await pool.query(
+        "ALTER TABLE staff_audit ADD CONSTRAINT refuse_for_test CHECK (false) NOT VALID",
+      );
+      try {
+        expect((await takeDown(owner)).statusCode).toBe(500);
+      } finally {
+        await pool.query("ALTER TABLE staff_audit DROP CONSTRAINT refuse_for_test");
+      }
+
+      expect(await jerseyRows(owner.jerseyId)).toHaveLength(1);
+      expect(await photoBytes(owner.jerseyId)).toEqual(before);
+      expect(recordedMails).toHaveLength(0);
+    });
+
+    it("is not written when the owner deletes the jersey", async () => {
+      const owner = await ownerWithJersey();
+
+      expect((await ownerDelete(owner.email, owner.jerseyId)).statusCode).toBe(204);
+      expect(await records(owner.userId)).toEqual([]);
+    });
   });
 });

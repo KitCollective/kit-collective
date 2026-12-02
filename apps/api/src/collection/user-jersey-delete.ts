@@ -16,12 +16,14 @@ import { type DeclinedBud, declinePendingBudsOnUserJersey } from "./user-jersey-
 /**
  * Removes one UserJersey: its photo bytes, then its rows. Shared by owner delete and Take-down.
  * When either step fails the bytes already deleted are put back, so the jersey is as it was.
- * Returns the Buds it declined, so the caller can tell their bidders.
+ * Returns the Buds it declined, so the caller can tell their bidders. `alongside` runs in the
+ * transaction that deletes the rows, so what it writes is kept only when the jersey is gone.
  */
 export async function deleteUserJersey(
   db: Db,
   objectStore: ObjectStoreAdapter,
   { userJerseyId, userId }: { userJerseyId: string; userId: string },
+  alongside?: (tx: Pick<Db, "insert">) => Promise<void>,
 ): Promise<DeclinedBud[]> {
   const photoRows = await db
     .select({ objectKey: userJerseyPhoto.objectKey })
@@ -70,7 +72,11 @@ export async function deleteUserJersey(
   }
 
   try {
-    return await db.transaction((tx) => deleteUserJerseyRows(tx, { userJerseyId, userId }));
+    return await db.transaction(async (tx) => {
+      const declined = await deleteUserJerseyRows(tx, { userJerseyId, userId });
+      await alongside?.(tx);
+      return declined;
+    });
   } catch (error) {
     await putBackDeletedBytes();
     throw error;

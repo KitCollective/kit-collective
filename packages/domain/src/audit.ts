@@ -3,6 +3,7 @@ export const STAFF_AUDIT_ACTIONS = [
   "staff_access.changed",
   "entitlement.comp_granted",
   "offer.changed",
+  "user_jersey.taken_down",
 ] as const;
 export type StaffAuditAction = (typeof STAFF_AUDIT_ACTIONS)[number];
 

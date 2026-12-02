@@ -121,9 +121,9 @@ export const adminCollectorJerseyParamsSchema = z
 
 export type AdminCollectorJerseyParams = z.infer<typeof adminCollectorJerseyParamsSchema>;
 
-/** The operator's reason, printed in the take-down mail. Optional: there is no reason list yet. */
+/** Why Staff took the jersey down: printed in the owner's mail and kept in the audit record. */
 export const adminTakeDownRequestSchema = z
-  .object({ reason: z.string().trim().min(1).max(500).optional() })
+  .object({ reason: z.string().trim().min(1).max(500) })
   .strict();
 
 export const adminCollectorJerseyPhotoSchema = z
