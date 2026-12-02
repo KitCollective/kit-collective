@@ -320,6 +320,7 @@ export class VisionService {
       patchId: row.suggestedPatchId ?? undefined,
       clubHint,
       confidences: confidences ?? undefined,
+      visionRaw: row.visionRaw ?? undefined,
     });
 
     const clubLabel = row.suggestedClubId

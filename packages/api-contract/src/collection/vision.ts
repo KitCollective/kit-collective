@@ -23,6 +23,18 @@ export const UNSIGNED_VISION_SUGGEST_CAP = 20;
 
 export { VISION_MATCHER_JERSEY_CAP };
 
+/** Most seasons offered on Confirm when Vision is not certain of the season. */
+export const VISION_SEASON_SUGGESTION_CAP = 3;
+
+/** One season the collector can pick. It has a catalog Kit for the suggested side. */
+export const visionSeasonSuggestionSchema = z
+  .object({
+    seasonId: z.string().uuid(),
+    /** The catalog's own season label ("2023/24", or a year for a national team). */
+    label: z.string().min(1),
+  })
+  .strict();
+
 export const visionSuggestPhotoSchema = z
   .object({
     role: z.enum(PHOTO_ROLES),
@@ -64,6 +76,12 @@ export const visionSuggestionsSchema = z
     clubLabel: z.string().min(1).optional(),
     nationalTeamLabel: z.string().min(1).optional(),
     seasonLabel: z.string().min(1).optional(),
+    /** Best first. Sent only with a side, and only while the season is not pre-selected. */
+    seasonSuggestions: z
+      .array(visionSeasonSuggestionSchema)
+      .min(1)
+      .max(VISION_SEASON_SUGGESTION_CAP)
+      .optional(),
     playerId: z.string().uuid().optional(),
     playerLabel: z.string().min(1).optional(),
     playerNumber: z.string().min(1).optional(),
@@ -120,6 +138,7 @@ export type VisionFieldPreselect = z.infer<typeof visionFieldPreselectSchema>;
 export type VisionSuggestRequest = z.infer<typeof visionSuggestRequestSchema>;
 export type VisionSuggestResponse = z.infer<typeof visionSuggestResponseSchema>;
 export type VisionSuggestions = z.infer<typeof visionSuggestionsSchema>;
+export type VisionSeasonSuggestion = z.infer<typeof visionSeasonSuggestionSchema>;
 export type VisionJobResponse = z.infer<typeof visionJobResponseSchema>;
 export type VisionLogRequest = z.infer<typeof visionLogRequestSchema>;
 export type VisionLogResponse = z.infer<typeof visionLogResponseSchema>;

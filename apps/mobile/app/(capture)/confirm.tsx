@@ -1,15 +1,24 @@
+import type { VisionSeasonSuggestion } from "@kit/api-contract";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import { ScrollView } from "react-native";
 import { useAuth } from "@/auth/AuthProvider";
 import { captureScrollStyle } from "@/capture/capture-style";
-import { addJerseyDraft, setActiveDraft, switchSingleToBulkBind } from "@/capture/captureSession";
+import {
+  addJerseyDraft,
+  answerMissingSeason,
+  catalogSideId,
+  setActiveDraft,
+  switchSingleToBulkBind,
+} from "@/capture/captureSession";
 import { resolveVisionEnabled } from "@/capture/chooserVision";
 import {
+  confirmDockButton,
   confirmSaveEnabled,
   hasPendingLowConfidence,
   resolveIdentityBlock,
 } from "@/capture/confirmIdentityBlock";
+import { markConfirmSeasonEdited } from "@/capture/confirmManualEdits";
 import { confirmJerseyIndexPlacement } from "@/capture/confirmPhotoStrip";
 import { visionMatcherRemainingToOutOfQuota } from "@/capture/confirmVisionQuota";
 import { visionRequestToken } from "@/capture/identitySuggestRequest";
@@ -25,6 +34,7 @@ import { JerseyTabBar } from "@/components/bulk/JerseyTabBar";
 import { UnboundPhotosRow } from "@/components/bulk/UnboundPhotosRow";
 import { ConfirmIdentityBlock } from "@/components/confirm-identity-block";
 import { ConfirmPhotoViewer } from "@/components/confirm-photo-viewer";
+import { ConfirmSeasonPicker } from "@/components/confirm-season-picker";
 import { ConfirmSizeCondition } from "@/components/confirm-size-condition";
 import { ConfirmVisionSlot } from "@/components/confirm-vision-slot";
 import { PhotoLightbox } from "@/components/photo-lightbox";
@@ -101,6 +111,7 @@ export default function ConfirmScreen() {
     }
     warmDevicePrepareForDraftRuntime(draft);
   }, [draft]);
+  const [seasonsOpen, setSeasonsOpen] = useState(false);
   const [scanFront, setScanFront] = useState(false);
   const frontPhoto = draft?.photos.find((photo) => (photo.role ?? "front") === "front");
   const frontPhotoKey = frontPhoto ? (frontPhoto.photoId ?? frontPhoto.uri) : null;
@@ -144,6 +155,12 @@ export default function ConfirmScreen() {
     });
   };
 
+  const chooseSeason = (seasonId: string, label: string) => {
+    markConfirmSeasonEdited();
+    mutate((current) => answerMissingSeason(current, current.activeDraftId, seasonId, label));
+    setSelectedSeasonLabel(label);
+  };
+
   if (!sessionId || !draft || !photos.photoUris) {
     return null;
   }
@@ -177,8 +194,10 @@ export default function ConfirmScreen() {
     inFlight: identityInFlight,
     filledByVision: vision.filledByVision,
     suggestion: identitySuggestion,
+    seasonOffer: vision.seasonOffer,
   });
   const saveEnabled = confirmSaveEnabled({ draft, lowConfidencePending });
+  const dock = confirmDockButton(identityBlock, saveLabel);
   const jerseyCount = state?.drafts.length ?? 1;
   const indexPlacement = confirmJerseyIndexPlacement(jerseyCount);
   const unboundUris = state?.unboundUris ?? [];
@@ -263,6 +282,10 @@ export default function ConfirmScreen() {
             vision.dismissSuggestion();
             openSection("data");
           }}
+          onChooseSeason={(season: VisionSeasonSuggestion) =>
+            chooseSeason(season.seasonId, season.label)
+          }
+          onOpenSeasons={() => setSeasonsOpen(true)}
         />
 
         <ConfirmSizeCondition draft={draft} mutate={mutate} />
@@ -278,13 +301,23 @@ export default function ConfirmScreen() {
 
       <Inset x="lg">
         <Button
-          label={saveLabel}
+          label={dock.label}
           testID="confirm-save"
           loading={saving}
+          waiting={dock.waiting}
           disabled={!saveEnabled}
           onPress={() => void handleSave()}
         />
       </Inset>
+
+      <ConfirmSeasonPicker
+        visible={seasonsOpen}
+        accessToken={sessionToken}
+        sideId={catalogSideId(draft)}
+        sideName={draft.clubLabel ?? draft.nationalTeamLabel}
+        onChoose={(season) => chooseSeason(season.id, season.label)}
+        onDismiss={() => setSeasonsOpen(false)}
+      />
 
       <PostSaveSheet
         visible={postSaveOpen}
