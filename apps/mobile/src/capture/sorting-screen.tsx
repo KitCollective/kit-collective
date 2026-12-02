@@ -76,22 +76,18 @@ export function SortingScreen({
       </Inset>
       <Inset x="lg">
         <Stack gap="md">
-          <Inline align="end" gap="md">
-            <Stack fill>
-              <Text variant="screenTitle" accessibilityRole="header">
-                {view.title}
-              </Text>
-            </Stack>
-            <Text variant="caption" color="contentSecondary">
-              {view.counter}
-            </Text>
-          </Inline>
-          <Stack testID="overview-progress">
+          <Text variant="season" accessibilityRole="header" numberOfLines={2}>
+            {view.title}
+          </Text>
+          <Stack gap="xs" testID="overview-progress">
             <ProgressBar
               done={view.placed}
               total={view.total}
               label={copy.capture.sorting.progressLabel}
             />
+            <Text variant="caption" color="contentSecondary" align="right">
+              {view.counter}
+            </Text>
           </Stack>
           {analyzing && notice === "offer" ? (
             <Inline>
