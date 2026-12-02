@@ -1,6 +1,8 @@
 import { offerPatchRequestSchema } from "@kit/api-contract";
 import { BadRequestException, Body, Controller, Get, Patch, UseGuards } from "@nestjs/common";
 import { BillingService } from "../billing/billing.service.js";
+import { CurrentUser } from "../identity/current-user.decorator.js";
+import type { JwtPayload } from "../identity/identity.service.js";
 import { AdminAuthGuard } from "./admin-auth.guard.js";
 
 @Controller("admin/billing")
@@ -14,11 +16,11 @@ export class AdminBillingController {
   }
 
   @Patch("offer")
-  updateOffer(@Body() body: unknown) {
+  updateOffer(@CurrentUser() actor: JwtPayload, @Body() body: unknown) {
     const parsed = offerPatchRequestSchema.safeParse(body);
     if (!parsed.success) {
       throw new BadRequestException("Invalid offer update");
     }
-    return this.billingService.updateOffer(parsed.data);
+    return this.billingService.updateOffer(actor.sub, parsed.data);
   }
 }
