@@ -1,4 +1,8 @@
-import { isDevCatalogFixtureId, VISION_CONFIDENCE_SUGGEST } from "@kit/api-contract";
+import {
+  isDevCatalogFixtureId,
+  VISION_CONFIDENCE_SUGGEST,
+  type VisionSeasonSuggestion,
+} from "@kit/api-contract";
 import type { Db } from "@kit/db";
 import {
   catalogLabel,
@@ -39,7 +43,15 @@ import {
   reconcileHintSeasonWithSquad,
   scoreLabelMatch,
 } from "./vision-kit-lock.js";
-import type { SideKitCandidate } from "./vision-season-match.js";
+import {
+  catalogCoversFirstLook,
+  firmKitType,
+  firmSeasonHint,
+  isReadSeason,
+  nearestSeasonSuggestions,
+  type SideKitCandidate,
+  uniqueSeasonSuggestions,
+} from "./vision-season-match.js";
 
 export type VisionCatalogHints = IdentityVisionHints;
 
@@ -136,6 +148,23 @@ export class VisionCatalogMapper {
     seasonId = careerClub.seasonId;
     locked = careerClub.locked;
     hits = careerClub.hits ?? hits;
+
+    const overruled = locked && (await this.lockOverrulesFirstLook(locked, hints)) ? locked : null;
+    if (overruled) {
+      locked = null;
+    }
+    const sideScope = playerScopeFor(null, clubId, nationalTeamId, null);
+    const firmSeason = firmSeasonHint(hints);
+    if (!locked && sideScope && (firmSeason || overruled)) {
+      // Squad and career rows may name the read season, never swap it for another.
+      seasonId =
+        (await this.resolveSeasonFromHint(sideScope, hints.seasonHint))?.seasonId ??
+        (await this.careerSeasonId(sideScope, playerMatch?.playerId, firmSeason));
+    }
+    const seasonSuggestions =
+      !seasonId && sideScope && (firmSeason || overruled)
+        ? await this.alternativeSeasons(sideScope, playerMatch?.playerId, overruled, hints)
+        : [];
     const type = locked?.type ?? hints.kitType;
 
     const patchMatch = seasonId ? await this.resolvePatch(seasonId, hints.patchHint) : null;
@@ -163,10 +192,11 @@ export class VisionCatalogMapper {
       patchId: patchMatch?.patchId,
       clubHint: hints.clubHint,
       kitHitCount: hits.length,
-      visionRaw: encodeVisionEvalRaw(hints, hits.length),
+      seasonSuggestions: seasonSuggestions.length > 0 ? seasonSuggestions : undefined,
+      visionRaw: encodeVisionEvalRaw(hints, hits.length, undefined, seasonSuggestions),
       confidences: this.buildConfidences(hints, {
-        club: clubId ? clubScoreForMappedClub(sideMatch, locked, clubId) : undefined,
-        nationalTeam: nationalTeamId ? clubMatchScore(sideMatch, locked) : undefined,
+        club: clubId ? clubScoreForMappedClub(sideMatch, locked ?? overruled, clubId) : undefined,
+        nationalTeam: nationalTeamId ? clubMatchScore(sideMatch, locked ?? overruled) : undefined,
         kitType: locked ? CATALOG_KIT_LOCK_CONFIDENCE : undefined,
         player: playerMatch?.score,
         badge: patchMatch?.score,
@@ -247,6 +277,69 @@ export class VisionCatalogMapper {
     }
 
     return { clubId, seasonId, locked, hits: careerHits };
+  }
+
+  /**
+   * A Kit named by manufacturer and sponsor may correct the first look only when
+   * the side's catalog covers what was read: the same sponsor spans many eras.
+   */
+  private async lockOverrulesFirstLook(
+    locked: ObservableKitHit,
+    hints: VisionCatalogHints,
+  ): Promise<boolean> {
+    const season = firmSeasonHint(hints);
+    const type = firmKitType(hints);
+    const otherSeason = Boolean(season && !isReadSeason(locked.seasonLabel, season));
+    const otherType = Boolean(type && locked.type !== type);
+    const side = playerScopeFor(locked, undefined, undefined, null);
+    if (!side || (!otherSeason && !otherType)) {
+      return false;
+    }
+    const covered = catalogCoversFirstLook(await this.listSideKitCandidates(side), hints);
+    return (otherSeason && !covered.season) || (otherType && !covered.kitType);
+  }
+
+  private async listPlayerSeasons(
+    side: { id: string; kind: CatalogSideKind },
+    playerId: string,
+  ): Promise<VisionSeasonSuggestion[]> {
+    const ids = await this.listPlayerSeasonIds(side, playerId);
+    if (ids.length === 0) {
+      return [];
+    }
+    return this.db
+      .select({ seasonId: season.id, label: season.label })
+      .from(season)
+      .where(inArray(season.id, ids));
+  }
+
+  private async careerSeasonId(
+    side: { id: string; kind: CatalogSideKind },
+    playerId: string | undefined,
+    seasonHint: string | undefined,
+  ): Promise<string | undefined> {
+    if (!playerId || !seasonHint) {
+      return undefined;
+    }
+    const seasons = await this.listPlayerSeasons(side, playerId);
+    return seasons.find((row) => isReadSeason(row.label, seasonHint))?.seasonId;
+  }
+
+  /** What the catalog or the career says instead, when the read season has no row. */
+  private async alternativeSeasons(
+    side: { id: string; kind: CatalogSideKind },
+    playerId: string | undefined,
+    overruled: ObservableKitHit | null,
+    hints: VisionCatalogHints,
+  ): Promise<VisionSeasonSuggestion[]> {
+    const career = playerId ? await this.listPlayerSeasons(side, playerId) : [];
+    const fromKit = overruled
+      ? [{ seasonId: overruled.seasonId, label: overruled.seasonLabel }]
+      : [];
+    return uniqueSeasonSuggestions([
+      ...fromKit,
+      ...nearestSeasonSuggestions(career, hints.seasonHint),
+    ]);
   }
 
   private async listPlayerClubCareer(

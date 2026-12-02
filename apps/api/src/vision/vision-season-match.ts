@@ -4,7 +4,8 @@ import {
   type VisionSeasonSuggestion,
 } from "@kit/api-contract";
 import type { KitType } from "@kit/domain";
-import type { ObservableKitHit } from "./vision-kit-lock.js";
+import type { IdentityVisionHints } from "./identity-vision-prompt.js";
+import { type ObservableKitHit, scoreLabelMatch } from "./vision-kit-lock.js";
 
 /** One catalog Kit of the identified side, as the model is asked to choose among. */
 export type SideKitCandidate = ObservableKitHit & {
@@ -21,6 +22,10 @@ export type CatalogMatchPick = {
 export const CATALOG_MATCH_CONFIRM_FLOOR = 0.5;
 /** How far from the read year a side's nearest Kit may be before the catalog cannot judge. */
 export const CATALOG_COVERAGE_YEARS = 2;
+/** Above the prompt's "fairly sure" band: such a reading is not replaced from uncovering data. */
+export const FIRST_LOOK_FIRM = 0.85;
+/** A season label that starts the same as the read one ("2014" for "2014/15"). */
+export const SAME_SEASON_FLOOR = 85;
 
 const PRESELECT = VISION_CONFIDENCE_PRESELECT / 100;
 
@@ -68,6 +73,68 @@ export function catalogCoversReading(
     const year = firstYear(row.seasonLabel);
     return year !== undefined && Math.abs(year - read) <= CATALOG_COVERAGE_YEARS;
   });
+}
+
+export function firmSeasonHint(hints: IdentityVisionHints): string | undefined {
+  return (hints.fieldConfidence?.season ?? 0) >= FIRST_LOOK_FIRM ? hints.seasonHint : undefined;
+}
+
+export function firmKitType(hints: IdentityVisionHints): KitType | undefined {
+  return (hints.fieldConfidence?.kitType ?? 0) >= FIRST_LOOK_FIRM ? hints.kitType : undefined;
+}
+
+export function isReadSeason(label: string, seasonHint: string): boolean {
+  return scoreLabelMatch(label, seasonHint) >= SAME_SEASON_FLOOR;
+}
+
+/**
+ * Whether the side's Kits may replace what the first look read. A firm season is
+ * covered only by a Kit of that very season; a weaker one by a Kit nearby. A
+ * firm kit type is covered only when such a Kit also has that type.
+ */
+export function catalogCoversFirstLook(
+  candidates: readonly SideKitCandidate[],
+  hints: IdentityVisionHints,
+  seasonId?: string,
+): { season: boolean; kitType: boolean } {
+  const season = firmSeasonHint(hints);
+  const covers = (rows: readonly SideKitCandidate[], mappedSeasonId?: string) =>
+    season
+      ? rows.some((row) => isReadSeason(row.seasonLabel, season))
+      : rows.length > 0 &&
+        catalogCoversReading(rows, { seasonId: mappedSeasonId, seasonHint: hints.seasonHint });
+  const type = firmKitType(hints);
+  return {
+    season: covers(candidates, seasonId),
+    kitType: !type || covers(candidates.filter((row) => row.type === type)),
+  };
+}
+
+/** The seasons closest to the read year, as suggestions. */
+export function nearestSeasonSuggestions(
+  seasons: readonly VisionSeasonSuggestion[],
+  seasonHint: string | undefined,
+): VisionSeasonSuggestion[] {
+  const read = firstYear(seasonHint);
+  const distance = (row: VisionSeasonSuggestion) =>
+    read === undefined ? 0 : Math.abs((firstYear(row.label) ?? Number.MAX_SAFE_INTEGER) - read);
+  const ordered = [...seasons].sort(
+    (left, right) => distance(left) - distance(right) || left.label.localeCompare(right.label),
+  );
+  return uniqueSeasonSuggestions(ordered);
+}
+
+/** Each season once, in the given order, no more than the screen offers. */
+export function uniqueSeasonSuggestions(
+  seasons: readonly VisionSeasonSuggestion[],
+): VisionSeasonSuggestion[] {
+  const bySeason = new Map<string, VisionSeasonSuggestion>();
+  for (const row of seasons) {
+    if (!bySeason.has(row.seasonId)) {
+      bySeason.set(row.seasonId, row);
+    }
+  }
+  return [...bySeason.values()].slice(0, VISION_SEASON_SUGGESTION_CAP);
 }
 
 /**
@@ -126,11 +193,5 @@ export function seasonSuggestionsFrom(
 ): VisionSeasonSuggestion[] {
   const firstLook = candidates.find((row) => row.seasonId === firstLookSeasonId);
   const ordered = [...picks.map((pick) => pick.candidate), ...(firstLook ? [firstLook] : [])];
-  const bySeason = new Map<string, VisionSeasonSuggestion>();
-  for (const candidate of ordered) {
-    if (!bySeason.has(candidate.seasonId)) {
-      bySeason.set(candidate.seasonId, asSuggestion(candidate));
-    }
-  }
-  return [...bySeason.values()].slice(0, VISION_SEASON_SUGGESTION_CAP);
+  return uniqueSeasonSuggestions(ordered.map(asSuggestion));
 }
