@@ -88,6 +88,7 @@ export const capture: Copy["capture"] = {
     body: "Fronts, backs and labels. The order doesn't matter.",
     allAlbums: "All albums",
     noAlbums: "No albums",
+    count: (count: number) => photos(count),
     pickAll: "Select all",
     unpickAll: "Deselect all",
     noPhotosToday: "No photos from today",
@@ -108,6 +109,7 @@ export const capture: Copy["capture"] = {
   },
   sorting: {
     byHand: "Sort manually instead",
+    byHandShort: "Sort by hand",
     conditionQuestion: "What condition are most of them in?",
     progressLabel: "Sorting photos",
     sortingTitle: (count: number) => `Sorting ${photos(count)}`,
@@ -117,7 +119,7 @@ export const capture: Copy["capture"] = {
     skip: "Skip",
     done: "Done",
     canClose: "You can close the app. We'll let you know when the piles are ready.",
-    askForNotice: "Notify me when the piles are ready",
+    askForNotice: "Notify me when ready",
   },
   overview: {
     statusCheck: "Check",

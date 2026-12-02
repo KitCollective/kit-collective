@@ -31,7 +31,6 @@ export function QuestionPanel({ question, close, children, testID }: QuestionPan
         {close ? (
           <Button
             size="compact"
-            trailingIcon="chevron-forward"
             label={close.label}
             onPress={close.onPress}
             testID={close.testID}

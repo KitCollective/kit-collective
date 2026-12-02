@@ -1,6 +1,8 @@
+import { LinearGradient } from "expo-linear-gradient";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { FlatList } from "react-native";
-import { captureScrollStyle, pickGridStyle } from "@/capture/capture-style";
+import { FlatList, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { captureScrollStyle, pickFooterStyle, pickGridStyle } from "@/capture/capture-style";
 import { expoPhotoManipulatorAdapter } from "@/capture/expoPhotoManipulatorAdapter";
 import {
   exportPickedPhotos,
@@ -18,13 +20,14 @@ import { copy } from "@/locales";
 import {
   Banner,
   Button,
+  Icon,
   IconButton,
   Inline,
   Inset,
   ListRow,
   PickCell,
+  Pressable,
   Screen,
-  Stack,
   Text,
   TextTabs,
 } from "@/ui";
@@ -54,6 +57,7 @@ export function PickPhotosScreen({ library, onPicked, onCamera, onClose }: PickP
   const theme = useKitTheme();
   const grid = pickGridStyle(theme);
   const scroll = captureScrollStyle(theme);
+  const footer = pickFooterStyle(theme, useSafeAreaInsets().bottom);
   const tabs = [
     { value: "today", label: copy.capture.pick.tabToday, testID: "pick-tab-today" },
     { value: "recent", label: copy.capture.pick.tabRecent, testID: "pick-tab-recent" },
@@ -155,32 +159,29 @@ export function PickPhotosScreen({ library, onPicked, onCamera, onClose }: PickP
   const photos = tab === "today" ? (today ?? []) : tab === "recent" ? recent : albumPhotos;
 
   return (
-    <Screen testID="capture-pick" safeBottom>
-      <Inline justify="between">
-        <IconButton
-          variant="soft"
-          icon="close"
-          label={copy.capture.common.close}
-          testID="pick-close"
-          onPress={onClose}
-        />
-        <Button
-          size="compact"
-          icon="camera-outline"
-          label={copy.capture.pick.camera}
-          testID="pick-camera"
-          onPress={onCamera}
-        />
-      </Inline>
+    <Screen testID="capture-pick">
       <Inset x="lg">
-        <Stack gap="sm">
-          <Text variant="screenTitle" accessibilityRole="header">
-            {copy.capture.pick.title}
-          </Text>
-          <Text variant="body" color="contentSecondary">
-            {copy.capture.pick.body}
-          </Text>
-        </Stack>
+        <Inline justify="between">
+          <IconButton
+            variant="soft"
+            icon="close"
+            label={copy.capture.common.close}
+            testID="pick-close"
+            onPress={onClose}
+          />
+          <Button
+            size="compact"
+            icon="camera-outline"
+            label={copy.capture.pick.camera}
+            testID="pick-camera"
+            onPress={onCamera}
+          />
+        </Inline>
+      </Inset>
+      <Inset x="lg">
+        <Text variant="screenTitle" accessibilityRole="header">
+          {copy.capture.pick.title}
+        </Text>
       </Inset>
       <TextTabs
         tabs={tabs}
@@ -194,36 +195,51 @@ export function PickPhotosScreen({ library, onPicked, onCamera, onClose }: PickP
           setAlbum(null);
         }}
       />
-      {tab === "albums" && album !== null ? (
-        <ListRow
-          title={copy.capture.pick.allAlbums}
-          variant="value"
-          value={album.title}
-          onPress={() => setAlbum(null)}
-        />
-      ) : null}
-      {!showAlbumList && tab !== "recent" && photos.length > 0 ? (
-        <Inline justify="end">
-          <Button
-            size="compact"
-            icon="checkmark-circle-outline"
-            testID="pick-all"
-            label={
-              photos.every((photo) => picked.includes(photo.id))
-                ? copy.capture.pick.unpickAll
-                : copy.capture.pick.pickAll
-            }
-            onPress={() => {
-              touched.current = true;
-              setPicked((current) =>
-                toggleAllPicked(
-                  current,
-                  photos.map((photo) => photo.id),
-                ),
-              );
-            }}
-          />
-        </Inline>
+      {!showAlbumList && (tab !== "recent" || album !== null) && photos.length > 0 ? (
+        <Inset x="lg">
+          <Inline justify="between" align="center">
+            {album !== null ? (
+              <Pressable
+                testID="pick-album-switch"
+                accessibilityLabel={copy.capture.pick.allAlbums}
+                onPress={() => setAlbum(null)}
+              >
+                <Inline gap="xs" align="center">
+                  <Text variant="heading" numberOfLines={1}>
+                    {album.title}
+                  </Text>
+                  <Icon name="chevron-down" size="sm" />
+                  <Text variant="caption" color="contentSecondary">
+                    {copy.capture.pick.count(photos.length)}
+                  </Text>
+                </Inline>
+              </Pressable>
+            ) : (
+              <Text variant="caption" color="contentSecondary">
+                {copy.capture.pick.count(photos.length)}
+              </Text>
+            )}
+            <Button
+              size="compact"
+              icon="checkmark-circle-outline"
+              testID="pick-all"
+              label={
+                photos.every((photo) => picked.includes(photo.id))
+                  ? copy.capture.pick.unpickAll
+                  : copy.capture.pick.pickAll
+              }
+              onPress={() => {
+                touched.current = true;
+                setPicked((current) =>
+                  toggleAllPicked(
+                    current,
+                    photos.map((photo) => photo.id),
+                  ),
+                );
+              }}
+            />
+          </Inline>
+        </Inset>
       ) : null}
       {showAlbumList ? (
         <FlatList
@@ -256,7 +272,7 @@ export function PickPhotosScreen({ library, onPicked, onCamera, onClose }: PickP
           data={photos}
           numColumns={COLUMNS}
           columnWrapperStyle={grid.row}
-          contentContainerStyle={grid.content}
+          contentContainerStyle={[grid.content, footer.gridEnd]}
           keyExtractor={(item) => item.id}
           extraData={picked}
           onEndReached={tab === "recent" ? () => loadRecent(recent.length) : undefined}
@@ -283,18 +299,25 @@ export function PickPhotosScreen({ library, onPicked, onCamera, onClose }: PickP
           )}
         />
       )}
-      {failed > 0 ? (
-        <Banner variant="error" title={copy.capture.pick.failed(failed)} testID="pick-failed" />
-      ) : null}
-      <Inset x="lg">
-        <Button
-          label={pickButtonLabel(picked.length)}
-          testID="pick-confirm"
-          disabled={picked.length === 0}
-          loading={exporting}
-          onPress={() => void confirm()}
+      <View style={footer.dock} pointerEvents="box-none">
+        <LinearGradient
+          colors={[footer.fadeFrom, theme.color.canvas]}
+          style={footer.fade}
+          pointerEvents="none"
         />
-      </Inset>
+        <View style={footer.panel}>
+          {failed > 0 ? (
+            <Banner variant="error" title={copy.capture.pick.failed(failed)} testID="pick-failed" />
+          ) : null}
+          <Button
+            label={pickButtonLabel(picked.length)}
+            testID="pick-confirm"
+            disabled={picked.length === 0}
+            loading={exporting}
+            onPress={() => void confirm()}
+          />
+        </View>
+      </View>
     </Screen>
   );
 }
