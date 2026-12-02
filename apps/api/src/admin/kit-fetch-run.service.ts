@@ -13,6 +13,7 @@ import {
   Logger,
 } from "@nestjs/common";
 import { and, desc, eq, sql } from "drizzle-orm";
+import { recordStaffAction } from "../audit/staff-audit.js";
 import { DB } from "../db/db.module.js";
 import { AdminCatalogService } from "./admin-catalog.service.js";
 import {
@@ -58,7 +59,7 @@ export class KitFetchRunService {
     private readonly catalog: AdminCatalogService,
   ) {}
 
-  async start(clubId: string, seasonId: string): Promise<AdminKitFetchRun> {
+  async start(actorId: string, clubId: string, seasonId: string): Promise<AdminKitFetchRun> {
     const request = await this.catalog.getKitFetchRequest(clubId, seasonId);
 
     await this.db
@@ -67,14 +68,27 @@ export class KitFetchRunService {
       .where(and(this.ofClubSeason(clubId, seasonId), abandoned));
 
     // The unique index lets one running row in; of starts at the same time, one inserts.
-    const [started] = await this.db
-      .insert(kitFetchRun)
-      .values({ clubId, seasonId })
-      .onConflictDoNothing({
-        target: [kitFetchRun.clubId, kitFetchRun.seasonId],
-        where: sql`state = 'running'`,
-      })
-      .returning();
+    const started = await this.db.transaction(async (tx) => {
+      const [row] = await tx
+        .insert(kitFetchRun)
+        .values({ clubId, seasonId })
+        .onConflictDoNothing({
+          target: [kitFetchRun.clubId, kitFetchRun.seasonId],
+          where: sql`state = 'running'`,
+        })
+        .returning();
+      if (row) {
+        await recordStaffAction(tx, {
+          actorId,
+          action: "kit_fetch.started",
+          target: { type: "club", id: clubId },
+          before: null,
+          after: { seasonId, runId: row.id },
+        });
+      }
+      return row;
+    });
+    // The work starts after the commit: before it, the run is not there for the work to update.
     if (started) {
       void this.work(started.id, request);
       return toRun(started);

@@ -21,6 +21,8 @@ import {
   UseGuards,
 } from "@nestjs/common";
 import type { FastifyReply } from "fastify";
+import { CurrentUser } from "../identity/current-user.decorator.js";
+import type { JwtPayload } from "../identity/identity.service.js";
 import { AdminAuthGuard } from "./admin-auth.guard.js";
 import { AdminCatalogService } from "./admin-catalog.service.js";
 import { KitFetchRunService } from "./kit-fetch-run.service.js";
@@ -113,12 +115,12 @@ export class AdminCatalogController {
 
   @Post("clubs/:clubId/seasons/:seasonId/kits/fetch")
   @HttpCode(202)
-  startKitFetch(@Param() params: Record<string, string>) {
+  startKitFetch(@CurrentUser() actor: JwtPayload, @Param() params: Record<string, string>) {
     const parsed = adminClubSeasonParamsSchema.safeParse(params);
     if (!parsed.success) {
       throw new BadRequestException("Invalid club season");
     }
-    return this.kitFetchRuns.start(parsed.data.clubId, parsed.data.seasonId);
+    return this.kitFetchRuns.start(actor.sub, parsed.data.clubId, parsed.data.seasonId);
   }
 
   @Get("clubs/:clubId/seasons/:seasonId/kits/fetch")
