@@ -1,3 +1,4 @@
+import { mailReplyTo } from "../config/mail-env.js";
 import type { MailerAdapter, OutboundMail } from "./mailer.adapter.js";
 
 export const recordedMails: OutboundMail[] = [];
@@ -8,7 +9,8 @@ export function resetRecordedMails(): void {
 
 export class RecordingMailerAdapter implements MailerAdapter {
   async send(mail: OutboundMail): Promise<void> {
-    recordedMails.push(mail);
+    const replyTo = mailReplyTo();
+    recordedMails.push(replyTo ? { ...mail, replyTo } : mail);
   }
 }
 
