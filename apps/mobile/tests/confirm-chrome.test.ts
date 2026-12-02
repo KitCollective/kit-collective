@@ -126,7 +126,7 @@ describe("Confirm chrome", () => {
     expect(jerseyTabs).toContain("theme.motion.pressScale");
     expect(jerseyTabs).toContain("Easing.bezier(...theme.motion.easing.out)");
     expect(jerseyTabs).toContain("theme.motion.reduced");
-    expect(jerseyTabs).toContain("theme.motion.duration.slow");
+    expect(jerseyTabs).toContain("theme.motion.duration.base");
     expect(jerseyTabs).not.toContain("theme.motion.duration.quick");
     expect(jerseyTabs).toContain('key="add-jersey"');
     expect(jerseyTabs).not.toContain("analyzing");
@@ -168,7 +168,7 @@ describe("Confirm chrome", () => {
     expect(unboundRow).toContain("FadeOut");
     expect(unboundRow).toContain("LinearTransition");
     expect(unboundRow).toContain("theme.motion.reduced");
-    expect(unboundRow).toContain("theme.motion.duration.slow");
+    expect(unboundRow).toContain("theme.motion.duration.base");
     expect(unboundRow).not.toContain("theme.motion.duration.quick");
     expect(unboundRow).not.toContain("gatheringUris");
     expect(unboundRow).not.toContain("sandboxGather");

@@ -53,11 +53,11 @@ function tabEntering(theme: Theme) {
       transform: [{ scale: 1 }],
       easing: lockEase(theme),
     },
-  }).duration(theme.motion.duration.slow);
+  }).duration(theme.motion.duration.base);
 }
 
 function stripLayout(theme: Theme) {
-  return LinearTransition.duration(theme.motion.duration.slow).easing(lockEase(theme));
+  return LinearTransition.duration(theme.motion.duration.base).easing(lockEase(theme));
 }
 
 export function JerseyTabBar({
@@ -95,7 +95,7 @@ export function JerseyTabBar({
       pillX.set(nextX);
       return;
     }
-    pillX.set(withTiming(nextX, { duration: theme.motion.duration.slow, easing: lockEase(theme) }));
+    pillX.set(withTiming(nextX, { duration: theme.motion.duration.base, easing: lockEase(theme) }));
   }, [pillX, reduceMotion, selectedIndex, theme]);
 
   const pillStyle = useAnimatedStyle(() => ({

@@ -30,10 +30,17 @@ export function useSheetDismiss({ visible, onDismiss, reduceMotion }: UseSheetDi
   // Springs from the theme: the release settles with the sheet spring; presenting and dismissing
   // never overshoot, so the sheet does not leave a gap at the bottom edge.
   const settleSpring = theme.motion.spring.sheet;
-  const presentSpring = theme.motion.spring.settle;
+  // Keyed on the numbers, not the object: a theme rebuild (appearance flip) must not re-run
+  // the present effect and snap an open sheet off screen.
+  const { duration: settleDuration, dampingRatio: settleDamping } = theme.motion.spring.settle;
+  const presentSpring = useMemo(
+    () => ({ duration: settleDuration, dampingRatio: settleDamping }),
+    [settleDuration, settleDamping],
+  );
   const dismissSpring = useMemo(
-    () => ({ ...theme.motion.spring.settle, overshootClamping: true }) as const,
-    [theme.motion.spring.settle],
+    () =>
+      ({ duration: settleDuration, dampingRatio: settleDamping, overshootClamping: true }) as const,
+    [settleDuration, settleDamping],
   );
   const onDismissRef = useRef(onDismiss);
   onDismissRef.current = onDismiss;

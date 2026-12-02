@@ -200,8 +200,8 @@ function sheetStyles(theme: Theme) {
       justifyContent: "flex-end",
     },
     sheet: {
-      borderTopLeftRadius: theme.radius.lg,
-      borderTopRightRadius: theme.radius.lg,
+      borderTopLeftRadius: theme.radius.xl,
+      borderTopRightRadius: theme.radius.xl,
       paddingBottom: theme.space.lg,
       maxHeight: "80%",
       overflow: "hidden",

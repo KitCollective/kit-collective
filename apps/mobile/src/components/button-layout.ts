@@ -6,7 +6,7 @@ export type ButtonWidth = "hug" | "fill";
 export function buttonLayoutStyles(theme: Theme, width: ButtonWidth) {
   return {
     minHeight: width === "fill" ? theme.size.button : theme.size.hitTarget,
-    borderRadius: theme.radius.sm,
+    borderRadius: theme.radius.lg,
     alignItems: "center" as const,
     justifyContent: "center" as const,
     paddingHorizontal: theme.space.lg,

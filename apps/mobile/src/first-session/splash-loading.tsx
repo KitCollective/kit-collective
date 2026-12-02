@@ -5,7 +5,7 @@ import { buildTheme, resolveScheme } from "@/kit-theme/theme";
 import { splashLoadingStyle } from "./splash-loading-style";
 
 /**
- * Boot / auth hold. A plain plate with a spinner; the welcome wall owns the first impression.
+ * Boot / auth hold. The canvas plate (the native splash colour, so there is no flash) with a spinner; the welcome wall owns the first impression.
  * It is shown before the theme provider is mounted (while the fonts load), so it builds its own
  * theme from the system scheme instead of reading the provider.
  */

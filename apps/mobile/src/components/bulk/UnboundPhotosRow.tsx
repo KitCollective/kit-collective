@@ -94,10 +94,10 @@ export function UnboundPhotosRow({
   const ease = Easing.bezier(...theme.motion.easing.out);
   const layout = reduceMotion
     ? undefined
-    : LinearTransition.duration(theme.motion.duration.slow).easing(ease);
+    : LinearTransition.duration(theme.motion.duration.base).easing(ease);
   const exiting = reduceMotion
     ? undefined
-    : FadeOut.duration(theme.motion.duration.slow).easing(ease);
+    : FadeOut.duration(theme.motion.duration.base).easing(ease);
 
   return (
     <Animated.ScrollView

@@ -6,8 +6,8 @@ export function splashLoadingStyle(theme: Theme) {
       flex: 1,
       alignItems: "center" as const,
       justifyContent: "center" as const,
-      backgroundColor: theme.color.fillPrimary,
+      backgroundColor: theme.color.canvas,
     },
-    spinner: theme.color.contentInverse,
+    spinner: theme.color.contentPrimary,
   };
 }

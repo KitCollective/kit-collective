@@ -15,7 +15,7 @@ function sourceFiles(dir: string, found: string[] = []): string[] {
   return found;
 }
 
-describe("one theme (ticket 35)", () => {
+describe("one theme", () => {
   const root = join(__dirname, "..");
   const files = [...sourceFiles(join(root, "src")), ...sourceFiles(join(root, "app"))];
 
@@ -23,7 +23,9 @@ describe("one theme (ticket 35)", () => {
     const offenders = files.filter((file) => {
       if (/\.test\.tsx?$/.test(file)) return false;
       const source = readFileSync(file, "utf8");
-      return /@\/theme\/(tokens|use-theme|brand-fonts-resolve)|useTypography\(/.test(source);
+      return /(?:theme\/|\.\/|\.\.\/)(?:tokens|use-theme|brand-fonts-resolve)["']|\buseTheme\(|\buseTypography\(/.test(
+        source,
+      );
     });
     expect(offenders).toEqual([]);
   });

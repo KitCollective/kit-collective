@@ -38,7 +38,7 @@ describe("first-session visual host chrome", () => {
     const loading = `${readFirstSession("splash-loading.tsx")}\n${readFirstSession("splash-loading-style.ts")}`;
 
     expect(loading).toContain("ActivityIndicator");
-    expect(loading).toContain("color.fillPrimary");
+    expect(loading).toContain("color.canvas");
     expect(loading).not.toContain("SplashBackdrop");
     expect(loading).not.toContain("splash-prize-jersey");
   });

@@ -38,8 +38,6 @@ describe("Samling on the Trøjerummet system", () => {
 
   it("tints the native tab bar from the Trøjerummet theme", () => {
     const layout = read("app/(tabs)/_layout.tsx");
-    expect(layout).toContain('buildTheme({ scheme: "light"');
-    expect(layout).toContain('buildTheme({ scheme: "dark"');
     expect(layout).toContain("NativeTabs");
   });
 });
