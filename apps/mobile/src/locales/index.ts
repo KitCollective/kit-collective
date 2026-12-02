@@ -47,10 +47,15 @@ function isGroup(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 
+/** The entries of a catalog group, or none when the value is not a group. */
+function fieldsOf(value: unknown): Record<string, unknown> {
+  return isGroup(value) ? value : {};
+}
+
 function resolve(path: readonly string[]): unknown {
   let node: unknown = catalogs[active];
   for (const key of path) {
-    node = (node as Record<string, unknown> | undefined)?.[key];
+    node = fieldsOf(node)[key];
   }
   return node;
 }
@@ -64,24 +69,31 @@ function live(path: readonly string[]): unknown {
   if (known) {
     return known;
   }
-  const group = new Proxy({} as Record<string, unknown>, {
-    get(_target, key) {
-      if (typeof key === "symbol") {
-        return undefined;
-      }
-      const value = resolve([...path, key]);
-      return isGroup(value) ? live([...path, key]) : value;
+  const group = new Proxy<Record<string, unknown>>(
+    {},
+    {
+      get(_target, key) {
+        if (typeof key === "symbol") {
+          return undefined;
+        }
+        const value = resolve([...path, key]);
+        return isGroup(value) ? live([...path, key]) : value;
+      },
+      has: (_target, key) => typeof key === "string" && key in fieldsOf(resolve(path)),
+      ownKeys: () => Reflect.ownKeys(fieldsOf(resolve(path))),
+      getOwnPropertyDescriptor(_target, key) {
+        if (typeof key === "symbol" || !(key in fieldsOf(resolve(path)))) {
+          return undefined;
+        }
+        return {
+          configurable: true,
+          enumerable: true,
+          writable: false,
+          value: live([...path, key]),
+        };
+      },
     },
-    has: (_target, key) =>
-      typeof key === "string" && key in ((resolve(path) as object | undefined) ?? {}),
-    ownKeys: () => Reflect.ownKeys((resolve(path) as object | undefined) ?? {}),
-    getOwnPropertyDescriptor(_target, key) {
-      if (typeof key === "symbol" || !(key in ((resolve(path) as object | undefined) ?? {}))) {
-        return undefined;
-      }
-      return { configurable: true, enumerable: true, writable: false, value: live([...path, key]) };
-    },
-  });
+  );
   groups.set(id, group);
   return group;
 }
@@ -91,4 +103,6 @@ function live(path: readonly string[]): unknown {
  * used, never into a constant: a group is a view on the active language, so a reference kept
  * from before a change still reads the new one. See README.md.
  */
-export const copy: Copy = live([]) as Copy;
+export const copy: Copy =
+  // SAFETY: a test checks every language has the keys of `Copy`, and the proxy reads the active one.
+  live([]) as Copy;

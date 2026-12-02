@@ -27,7 +27,11 @@ function read(root: unknown, path: string): unknown {
   return path
     .split(/[.[\]]+/)
     .filter(Boolean)
-    .reduce<unknown>((node, key) => (node as Record<string, unknown> | undefined)?.[key], root);
+    .reduce<unknown>(
+      (node, key) =>
+        typeof node === "object" && node !== null ? Reflect.get(node, key) : undefined,
+      root,
+    );
 }
 
 afterEach(() => setLocale("da"));
