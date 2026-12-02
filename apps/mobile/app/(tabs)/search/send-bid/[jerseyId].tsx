@@ -1,6 +1,6 @@
 import { type Href, useLocalSearchParams, useNavigation, useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Keyboard, Platform, type TextInput } from "react-native";
+import { Keyboard, Platform, type TextInputInstance } from "react-native";
 import { BiddingFetchError, fetchPeerJersey, sendBid } from "@/api/bidding";
 import { resolvePhotoUrl } from "@/api/collection";
 import { useAuth } from "@/auth/AuthProvider";
@@ -42,7 +42,7 @@ export default function SendBidScreen() {
   const [amount, setAmount] = useState("");
   const [note, setNote] = useState("");
   const [noteOpen, setNoteOpen] = useState(false);
-  const amountInput = useRef<TextInput>(null);
+  const amountInput = useRef<TextInputInstance>(null);
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {

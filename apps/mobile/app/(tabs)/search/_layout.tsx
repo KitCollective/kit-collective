@@ -9,7 +9,7 @@ export default function SearchLayout() {
   return (
     <Stack
       screenOptions={({ route, navigation }) => {
-        const routes = navigation.getState().routes;
+        const routes: { key: string; name: string }[] = navigation.getState().routes;
         const index = routes.findIndex((candidate) => candidate.key === route.key);
         return {
           headerShown: false,
