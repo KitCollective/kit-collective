@@ -19,6 +19,7 @@ import {
   recordedMails,
   resetRecordedMails,
 } from "../dist/notify/recording-mailer.adapter.js";
+import { StaffAlertService } from "../dist/notify/staff-alert.service.js";
 import { renderMail } from "../dist/notify/template/render.js";
 import type { BodyPart, MailDefinition } from "../dist/notify/template/types.js";
 
@@ -43,7 +44,11 @@ const DATABASE_URL =
 
 function notifyService(mailer: ConstructorParameters<typeof NotifyService>[0]): NotifyService {
   const { db } = createDb(DATABASE_URL);
-  return new NotifyService(mailer, db, new ModerationService(db));
+  return new NotifyService(
+    mailer,
+    db,
+    new ModerationService(db, new StaffAlertService(new RecordingMailerAdapter(), db)),
+  );
 }
 
 describe("Notify, login code mail (01)", () => {
