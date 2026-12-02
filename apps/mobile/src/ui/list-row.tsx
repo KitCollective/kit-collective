@@ -4,6 +4,7 @@ import { Icon } from "./icon";
 import { type ListRowTone, listRowStyle } from "./list-row-style";
 import { Switch } from "./switch";
 import { Text } from "./text";
+import { useLargeText } from "./use-large-text";
 
 export type ListRowProps = {
   title: string;
@@ -27,6 +28,14 @@ export function ListRow(props: ListRowProps) {
   const style = listRowStyle(theme, { tone, twoLines: Boolean(helper), flush: props.flush });
   const trailingText =
     props.variant === "value" ? props.value : props.variant === "status" ? props.status : null;
+  // With large text a value would make its label wrap letter by letter: it goes under the label.
+  const { largeText } = useLargeText();
+  const stacked = largeText && trailingText !== null;
+  const valueText = trailingText ? (
+    <Text variant="body" color="contentSecondary" numberOfLines={1}>
+      {trailingText}
+    </Text>
+  ) : null;
 
   const content = (
     <>
@@ -34,6 +43,7 @@ export function ListRow(props: ListRowProps) {
         <Text variant="body" color={style.titleColor}>
           {title}
         </Text>
+        {stacked ? valueText : null}
         {helper ? (
           <Text variant="caption" color="contentSecondary">
             {helper}
@@ -41,11 +51,7 @@ export function ListRow(props: ListRowProps) {
         ) : null}
       </View>
       <View style={style.trailing}>
-        {trailingText ? (
-          <Text variant="body" color="contentSecondary" numberOfLines={1}>
-            {trailingText}
-          </Text>
-        ) : null}
+        {stacked ? null : valueText}
         {props.variant === "switch" ? (
           <Switch
             value={props.on}

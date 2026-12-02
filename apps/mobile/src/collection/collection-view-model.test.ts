@@ -356,7 +356,7 @@ describe("samlingState", () => {
 describe("toListRows", () => {
   it("puts tiles two to a row with no headings outside club sort", () => {
     const list = [jersey(), jersey(), jersey()];
-    const rows = toListRows(build(list).groups);
+    const rows = toListRows(build(list).groups, 2);
     expect(rows.map((row) => row.kind)).toEqual(["row", "row"]);
     expect(rows[0]?.kind === "row" && rows[0].tiles).toHaveLength(2);
     expect(rows[1]?.kind === "row" && rows[1].tiles).toHaveLength(1);
@@ -364,7 +364,7 @@ describe("toListRows", () => {
 
   it("starts a new row under every heading in club sort", () => {
     const list = [jersey({ ...FCK }), jersey({ ...AGF }), jersey({ ...FCK })];
-    const rows = toListRows(build(list, { sort: "club" }).groups);
+    const rows = toListRows(build(list, { sort: "club" }).groups, 2);
     expect(rows.map((row) => row.kind)).toEqual(["heading", "row", "heading", "row"]);
     expect(rows[0]).toMatchObject({ kind: "heading", label: "AGF", count: 1 });
     expect(rows[2]).toMatchObject({ kind: "heading", label: "F.C. København", count: 2 });
@@ -372,7 +372,7 @@ describe("toListRows", () => {
 
   it("gives every row a unique key", () => {
     const list = [jersey({ ...FCK }), jersey({ ...AGF }), jersey({ ...FCK }), jersey({ ...AGF })];
-    const keys = toListRows(build(list, { sort: "club" }).groups).map((row) => row.key);
+    const keys = toListRows(build(list, { sort: "club" }).groups, 2).map((row) => row.key);
     expect(new Set(keys).size).toBe(keys.length);
   });
 });

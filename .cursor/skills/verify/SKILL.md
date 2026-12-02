@@ -47,7 +47,7 @@ UI is reviewed against `docs/design-system.md`.
 | --- | --- |
 | Logic in `apps/mobile/src/**` | A vitest test that calls the function or hook and asserts the result. Red before, green after. |
 | A screen in `apps/mobile/app/**` | Move the decision into `src/` and test it there. A source-text test only for wiring that has no other seam, and say so. |
-| UI look and layout | The design-system checks (`pnpm check:mobile-design-tokens`, `pnpm check:mobile-tab-bar`) plus Device flows in CI. Offline you cannot see it: say "not verified visually". |
+| UI look and layout | The design-system checks (`pnpm check:mobile-design-tokens`, `pnpm check:mobile-fixed-height`, `pnpm check:mobile-tab-bar`) plus Device flows in CI. Offline you cannot see it: say "not verified visually". |
 | A Device flow (`apps/mobile/.maestro/**`) | Runs only on CI's macOS runner. Write it, and say it has not run. |
 | `apps/api` | A vitest test through the HTTP or service interface, run against the issue's own database (above). |
 | A migration | `bash scripts/factory-db.sh migrate` clean on the copy of development, and the `report` it gives. |

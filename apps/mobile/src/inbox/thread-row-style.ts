@@ -2,12 +2,17 @@ import type { Theme } from "@/kit-theme/theme";
 import type { TextColor } from "@/ui/text-style";
 
 export type ThreadRowState = {
+  /** An accessibility text size: the time and the amount go under the name, not beside it. */
+  largeText?: boolean;
   unread: boolean;
   /** The row whose thread is open beside the list (wide layout). */
   selected: boolean;
 };
 
-export function threadRowStyle(theme: Theme, { unread, selected }: ThreadRowState) {
+export function threadRowStyle(
+  theme: Theme,
+  { unread, selected, largeText = false }: ThreadRowState,
+) {
   const snippetColor: TextColor = unread ? "contentPrimary" : "contentSecondary";
 
   return {
@@ -30,14 +35,20 @@ export function threadRowStyle(theme: Theme, { unread, selected }: ThreadRowStat
       borderBottomColor: theme.color.borderSubtle,
     },
     main: { flex: 1, gap: theme.space.xxs },
-    topLine: {
-      flexDirection: "row" as const,
-      alignItems: "baseline" as const,
-      gap: theme.space.sm,
-    },
+    topLine: largeText
+      ? { gap: theme.space.xxs }
+      : {
+          flexDirection: "row" as const,
+          alignItems: "baseline" as const,
+          gap: theme.space.sm,
+        },
     handle: { flexShrink: 1 },
     thumb: { width: theme.size.avatar.md },
-    amount: { borderBottomWidth: theme.size.rail, borderBottomColor: theme.color.attention },
+    amount: {
+      ...(largeText ? { alignSelf: "flex-start" as const } : {}),
+      borderBottomWidth: theme.size.rail,
+      borderBottomColor: theme.color.attention,
+    },
     dot: {
       width: theme.space.sm,
       height: theme.space.sm,

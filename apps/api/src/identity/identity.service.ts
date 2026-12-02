@@ -71,6 +71,7 @@ import {
   conversationMessage,
   conversationParticipant,
   country,
+  entitlement,
   identityProvider,
   jerseyDraft,
   moderationBlock,
@@ -83,6 +84,7 @@ import {
   userJerseyPhoto,
   verification,
   visionLog,
+  wishlistEntry,
 } from "@kit/db";
 import type { AuthEventKind } from "@kit/domain";
 import {
@@ -1228,6 +1230,13 @@ export class IdentityService {
         await tx.delete(userJersey).where(eq(userJersey.userId, userId));
       }
 
+      // Blocks either way, wishes and the entitlement row belong to this account only. Reports
+      // stay for Staff: they carry the id without a foreign key.
+      await tx
+        .delete(moderationBlock)
+        .where(or(eq(moderationBlock.blockerId, userId), eq(moderationBlock.blockedId, userId)));
+      await tx.delete(wishlistEntry).where(eq(wishlistEntry.userId, userId));
+      await tx.delete(entitlement).where(eq(entitlement.userId, userId));
       await tx.delete(collectionShortcut).where(eq(collectionShortcut.userId, userId));
       await tx.delete(identityProvider).where(eq(identityProvider.userId, userId));
       await tx.delete(notificationPreference).where(eq(notificationPreference.userId, userId));

@@ -66,19 +66,22 @@ export function ModerationSheet({
       dismissLabel={copy.search.moderation.close}
       onDismiss={close}
       testID={`${testIDPrefix}-sheet`}
+      actions={
+        confirm ? (
+          <>
+            <Button
+              variant="destructive"
+              label={confirm.confirmLabel}
+              loading={busy}
+              testID={`${testIDPrefix}-confirm`}
+              onPress={() => void act()}
+            />
+            <Button variant="text" label={copy.search.moderation.cancel} onPress={close} />
+          </>
+        ) : undefined
+      }
     >
-      {confirm ? (
-        <>
-          <Button
-            variant="destructive"
-            label={confirm.confirmLabel}
-            loading={busy}
-            testID={`${testIDPrefix}-confirm`}
-            onPress={() => void act()}
-          />
-          <Button variant="text" label={copy.search.moderation.cancel} onPress={close} />
-        </>
-      ) : (
+      {confirm ? null : (
         <>
           <ListRow
             variant="link"

@@ -5,6 +5,7 @@ import {
   Pressable as NativePressable,
   Platform,
   StyleSheet,
+  useWindowDimensions,
   View,
 } from "react-native";
 import { GestureDetector, GestureHandlerRootView } from "react-native-gesture-handler";
@@ -13,8 +14,9 @@ import { useSheetDismiss } from "@/components/use-sheet-dismiss";
 import { useKitTheme } from "@/kit-theme";
 import { useStableSafeAreaInsets } from "@/theme/use-stable-safe-area-insets";
 import { IconButton } from "./icon-button";
-import { type SheetVariant, sheetStyle } from "./sheet-style";
+import { type SheetVariant, sheetMaxHeight, sheetStyle } from "./sheet-style";
 import { Text } from "./text";
+import { useLargeText } from "./use-large-text";
 
 export type SheetProps = {
   visible: boolean;
@@ -33,9 +35,14 @@ export type SheetProps = {
   close?: { label: string; testID?: string };
   /** Keeps the sheet above the keyboard and lets its content scroll when it runs out of room. */
   avoidKeyboard?: boolean;
+  /**
+   * The primary action and its companions. They sit in a dock under the scroll area, so with large
+   * text the content scrolls and the actions stay on screen.
+   */
+  actions?: ReactNode;
   /** Drawn over the whole Modal, e.g. a toast host the root host cannot reach. */
   overlay?: ReactNode;
-  children: ReactNode;
+  children?: ReactNode;
   testID?: string;
 };
 
@@ -51,13 +58,21 @@ export function Sheet({
   onModalHide,
   close,
   avoidKeyboard = false,
+  actions,
   overlay,
   children,
   testID,
 }: SheetProps) {
   const theme = useKitTheme();
   const insets = useStableSafeAreaInsets();
-  const style = sheetStyle(theme, { variant });
+  const { height: windowHeight } = useWindowDimensions();
+  const { largeText } = useLargeText();
+  const style = sheetStyle(theme, {
+    variant,
+    maxHeight: sheetMaxHeight({ windowHeight, insets, largeText }),
+  });
+  // With large text the content scrolls and the dock stays under it.
+  const scrolls = avoidKeyboard || largeText;
   const drag = useSheetDismiss({ visible, onDismiss, reduceMotion: theme.motion.reduced });
 
   const heading = titleHidden ? null : (
@@ -128,7 +143,7 @@ export function Sheet({
               <View style={style.grabberArea} accessibilityElementsHidden>
                 <View style={style.grabber} />
               </View>
-              {avoidKeyboard ? (
+              {scrolls ? (
                 <GestureDetector gesture={drag.scrollGesture}>
                   <Animated.ScrollView
                     bounces={false}
@@ -144,6 +159,7 @@ export function Sheet({
               ) : (
                 <View style={style.body}>{content}</View>
               )}
+              {actions ? <View style={style.dock}>{actions}</View> : null}
             </Animated.View>
           </GestureDetector>
         </KeyboardAvoidingView>
