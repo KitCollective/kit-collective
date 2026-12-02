@@ -20,10 +20,11 @@ import {
   Injectable,
   NotFoundException,
 } from "@nestjs/common";
-import { and, desc, eq, ne, or, sql } from "drizzle-orm";
+import { and, desc, eq, gte, ne, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { recordStaffAction } from "../audit/staff-audit.js";
 import { DB } from "../db/db.module.js";
+import { StaffAlertService } from "../notify/staff-alert.service.js";
 
 const reporterUser = alias(user, "report_reporter");
 const reportedUser = alias(user, "report_reported");
@@ -31,7 +32,10 @@ const closingUser = alias(user, "report_closed_by");
 
 @Injectable()
 export class ModerationService {
-  constructor(@Inject(DB) private readonly db: Db) {}
+  constructor(
+    @Inject(DB) private readonly db: Db,
+    private readonly staffAlert: StaffAlertService,
+  ) {}
 
   async getBlockedPeerIds(userId: string): Promise<Set<string>> {
     const rows = await this.db
@@ -146,13 +150,46 @@ export class ModerationService {
         conversationId: conversationId ?? null,
         reason: body.reason?.trim() || null,
       })
-      .returning({ id: moderationReport.id });
+      .returning({ id: moderationReport.id, createdAt: moderationReport.createdAt });
 
     if (!inserted) {
       throw new BadRequestException("Could not create report");
     }
 
+    if (!(await this.reportedJustBefore(userId, peerId, inserted.id, inserted.createdAt))) {
+      await this.staffAlert.reportFiled({
+        id: inserted.id,
+        reason: body.reason?.trim() || null,
+        filedAt: inserted.createdAt,
+      });
+    }
+
     return collectionReportConversationResponseSchema.parse({ reportId: inserted.id });
+  }
+
+  /**
+   * Whether the same Collector reported the same Collector in the minute before, so a report sent
+   * twice mails Staff once.
+   */
+  private async reportedJustBefore(
+    reporterId: string,
+    peerId: string,
+    reportId: string,
+    filedAt: Date,
+  ): Promise<boolean> {
+    const [earlier] = await this.db
+      .select({ id: moderationReport.id })
+      .from(moderationReport)
+      .where(
+        and(
+          eq(moderationReport.reporterId, reporterId),
+          eq(moderationReport.peerId, peerId),
+          ne(moderationReport.id, reportId),
+          gte(moderationReport.createdAt, new Date(filedAt.getTime() - 60_000)),
+        ),
+      )
+      .limit(1);
+    return Boolean(earlier);
   }
 
   /** The Staff queue: reports with one status, newest first. */

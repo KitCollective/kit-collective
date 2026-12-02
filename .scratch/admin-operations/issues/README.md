@@ -1,6 +1,6 @@
 # Admin operations: tickets
 
-Local tickets (no Linear for now; decided 2026-12-01). Spec: `../spec.md`. A milestone is cut when the one before is done. Milestone 1 (01 to 13) is merged on `development` (2026-12-02). Milestone 2 (14 to 20) is merged on `development` (2026-12-02). Milestone 3 (21 to 33) is drafted; 21 and 23 are built.
+Local tickets (no Linear for now; decided 2026-12-01). Spec: `../spec.md`. A milestone is cut when the one before is done. Milestone 1 (01 to 13) is merged on `development` (2026-12-02). Milestone 2 (14 to 20) is merged on `development` (2026-12-02). Milestone 3 (21 to 33) is drafted; 21, 23 and 24 are built.
 
 ## Milestone 1: Admin is correct (merged)
 

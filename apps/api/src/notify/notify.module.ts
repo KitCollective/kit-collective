@@ -11,6 +11,7 @@ import { PushDeviceController } from "./push/push-device.controller.js";
 import { PushGate } from "./push/push-gate.service.js";
 import { PUSH_SENDER } from "./push/push-sender.adapter.js";
 import { SortingNoticeService } from "./push/sorting-notice.service.js";
+import { StaffAlertService } from "./staff-alert.service.js";
 
 @Global()
 @Module({
@@ -30,7 +31,15 @@ import { SortingNoticeService } from "./push/sorting-notice.service.js";
     PushService,
     PushGate,
     SortingNoticeService,
+    StaffAlertService,
   ],
-  exports: [MAILER, NotifyService, MessageMailService, PushGate, SortingNoticeService],
+  exports: [
+    MAILER,
+    NotifyService,
+    MessageMailService,
+    PushGate,
+    SortingNoticeService,
+    StaffAlertService,
+  ],
 })
 export class NotifyModule {}
