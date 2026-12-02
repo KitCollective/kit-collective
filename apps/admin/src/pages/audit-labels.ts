@@ -1,0 +1,133 @@
+import type { AdminStaffAuditRow } from "@kit/api-contract";
+import type { StaffAuditAction, StaffAuditTargetType } from "@kit/domain";
+import { formatAuthDateTime } from "./auth-event-labels.js";
+
+export function formatAuditAction(action: StaffAuditAction): string {
+  switch (action) {
+    case "staff_access.changed":
+      return "Staff access changed";
+    case "entitlement.comp_granted":
+      return "Comp granted";
+    case "offer.changed":
+      return "Offer changed";
+    case "user_jersey.taken_down":
+      return "Jersey taken down";
+    case "sessions.revoked":
+      return "Sessions ended";
+    case "vision_improve.applied":
+      return "Vision improve applied";
+    case "vision_improve.dismissed":
+      return "Vision improve dismissed";
+    case "kit_fetch.started":
+      return "Fetch kits started";
+    default: {
+      const exhaustive: never = action;
+      return exhaustive;
+    }
+  }
+}
+
+export function formatAuditTargetType(type: StaffAuditTargetType): string {
+  switch (type) {
+    case "user":
+      return "Collector";
+    case "offer":
+      return "Offer";
+    case "vision_improve":
+      return "Vision improve";
+    case "club":
+      return "Club";
+    default: {
+      const exhaustive: never = type;
+      return exhaustive;
+    }
+  }
+}
+
+type Target = AdminStaffAuditRow["target"];
+
+/** The target as Staff reads it. A Collector that is gone has no e-mail left to show. */
+export function formatAuditTarget(target: Target): string {
+  if (target.type === "user") {
+    return target.label ?? "Deleted collector";
+  }
+  return target.label ?? formatAuditTargetType(target.type);
+}
+
+/** Where a target opens in Admin, or null when it has no page or is gone. */
+export function auditTargetPath(target: Target): string | null {
+  switch (target.type) {
+    case "user":
+      return target.id && target.label ? `/collectors/${target.id}` : null;
+    case "club":
+      return target.id ? `/stamdata/clubs/${target.id}` : null;
+    case "offer":
+      return "/collectors/offers";
+    case "vision_improve":
+      return null;
+    default: {
+      const exhaustive: never = target.type;
+      return exhaustive;
+    }
+  }
+}
+
+const FIELD_LABELS: Record<string, string> = {
+  role: "Role",
+  source: "Source",
+  expires: "Expires",
+  monthProductId: "Month IAP product id",
+  yearProductId: "Year IAP product id",
+  trialEnabled: "Trial on",
+  trialDays: "Trial days",
+  userJerseyId: "Jersey",
+  club: "Club",
+  season: "Season",
+  type: "Type",
+  sessionsEnded: "Sessions ended",
+  status: "Status",
+  aliasEntityType: "Alias on",
+  aliasEntityId: "Alias entity",
+  aliasText: "Alias",
+  seasonId: "Season",
+  runId: "Run",
+};
+
+/** A stored field name in words: a known one by name, an unknown one split at its capitals. */
+export function formatAuditField(field: string): string {
+  const known = FIELD_LABELS[field];
+  if (known) {
+    return known;
+  }
+  const words = field.replace(/([a-z])([A-Z])/g, "$1 $2").toLowerCase();
+  return words.slice(0, 1).toUpperCase() + words.slice(1);
+}
+
+type FieldValue = string | number | boolean | null | undefined;
+
+const ISO_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/;
+
+export function formatAuditValue(value: FieldValue): string {
+  if (value === null || value === undefined) {
+    return "—";
+  }
+  if (typeof value === "boolean") {
+    return value ? "On" : "Off";
+  }
+  if (typeof value === "string" && ISO_TIME.test(value)) {
+    return formatAuthDateTime(value);
+  }
+  return String(value);
+}
+
+/** One row per field that is in before or after, in the order they were stored. */
+export function auditChanges(row: AdminStaffAuditRow): Array<[string, string, string]> {
+  const before = row.before ?? {};
+  const after = row.after ?? {};
+  const fields = [...new Set([...Object.keys(before), ...Object.keys(after)])];
+  return fields.map((field) => [
+    formatAuditField(field),
+    formatAuditValue(before[field]),
+    formatAuditValue(after[field]),
+  ]);
+}
