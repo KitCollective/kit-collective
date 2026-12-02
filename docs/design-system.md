@@ -133,7 +133,7 @@ Every component: variants and states listed here; hit target ≥ 44; an accessib
 | `Stack`, `Inline`, `Inset`, `Screen`, `Divider` | spacing by token | no other layout styling on screens |
 | `Pressable` | — | press scale, haptic by token |
 | `Button` | primary, secondary, destructive, text; size default or `compact` *(2026-12-01)* | disabled, loading; one primary per screen. `compact` is a `secondary` pill 40 high with a 44 hit target, for one quiet action beside an identity (Profil: **Rediger**) |
-| `IconButton` | plain, filled, onPhoto | |
+| `IconButton` | plain, soft *(2026-12-02)*, filled, onPhoto | `soft` is round on `fillSecondary`: every close and back button |
 | `Icon` | one set | no text glyphs as icons |
 | `Switch` | — | on = `fillPrimary` |
 | `SegmentedControl` | text, number | selected = raised cell, never black. Cells share the width; a cell may take more when its label is longer *(2026-12-01)* |
@@ -143,6 +143,7 @@ Every component: variants and states listed here; hit target ≥ 44; an accessib
 | `ScreenHeader` | tab (screenTitle + count + action), drill (back + title) | |
 | `Sheet` | form, confirm, door | grabber, drag to dismiss |
 | `Toast`, `Banner` | neutral, error; offline | |
+| `AttentionBar` *(2026-12-02)* | — | `attention` fill, alert icon, one message, one compact primary button. Only when something on the screen waits for the user; absent otherwise |
 | `Skeleton` | shaped like content | opacity pulse |
 | `Avatar` | 32, 48, 64 | initial fallback |
 | `Crest` | club, league, nationalTeam; sizes | text fallback; light plate in dark mode when the mark needs it |
@@ -176,6 +177,21 @@ Every component: variants and states listed here; hit target ≥ 44; an accessib
 | `TabBar` | stays `NativeTabs` as in the current lock (system Liquid Glass; Material on Android). Only the tint comes from tokens. **The floating pill in the mockups is not to be built** |
 
 ### Trøjerummet 5: patterns
+
+#### Revision 2026-12-02 · Tappable things look like buttons
+
+Decided by Nicklas 2026-12-02 after testing on a phone: loose text did not read as something to press. Board: "Forslag · Fælles · Knapper i stedet for løs tekst".
+
+1. **An action in a screen's top row is a pill with an icon**: `Button` `compact` with `icon` (Kamera, Fortryd, Flyt fotos) or a trailing chevron when it moves on (Spring over). Never a bare text button.
+2. **Close and back are the same round button on every screen**: `IconButton` `soft`. `DrillHeader` uses it.
+3. **A further choice under a row of options is a pill**: `Button` `compact` (Anden sæson, Ved ikke, Vælg alle, Ret on the bid note, Flyt hertil).
+4. **A message that needs an answer is an `AttentionBar`**, not a line of text with a link: "1 trøje mangler sæson" with **Tjek**. The message names what is missing when every waiting jersey misses the same thing.
+
+Stays text: the third choice under two full-width buttons (Se samlingen, Annuller) and `ListRow` with a chevron. `Button` `compact` is secondary; it is primary only inside an `AttentionBar`.
+
+Copy: **Ret bunker** on the overview is now **Flyt fotos** (the screen it opens keeps its title); **Tjek nu** is **Tjek**.
+
+Open: the camera's "Vælg fra galleri" still is plain text on the dark camera chrome, and screens outside the add flow are not yet swept for rule 1 and 3.
 
 Screens follow page 20, row by row: start and add, collection, search and bid, inbox, wishlist and Plus, profile, system. Behaviour not named below stays as the current lock describes it.
 

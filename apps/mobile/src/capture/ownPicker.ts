@@ -40,6 +40,22 @@ export function togglePicked(picked: string[], id: string): string[] {
   return picked.includes(id) ? picked.filter((entry) => entry !== id) : [...picked, id];
 }
 
+/**
+ * Today's photos are chosen for the Collector only while Today is where they choose. Leaving it
+ * untouched drops them, so photos chosen elsewhere are never sorted together with unseen ones.
+ */
+export function pickedAfterLeavingToday(picked: string[], state: { touched: boolean }): string[] {
+  return state.touched ? picked : [];
+}
+
+/** Chooses every photo shown, or takes them all out when every one is chosen already. */
+export function toggleAllPicked(picked: string[], shown: string[]): string[] {
+  if (shown.every((id) => picked.includes(id))) {
+    return picked.filter((id) => !shown.includes(id));
+  }
+  return [...picked, ...shown.filter((id) => !picked.includes(id))];
+}
+
 export function pickButtonLabel(count: number): string {
   if (count === 0) {
     return copy.capture.pick.choose;

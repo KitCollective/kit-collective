@@ -52,7 +52,13 @@ export function MoveTarget({
           </Text>
         </View>
         {pill ? <StatusPill label={pill} /> : null}
-        <Text variant={canTake ? "label" : "caption"}>{trailing}</Text>
+        {canTake ? (
+          <View style={style.take}>
+            <Text variant="label">{trailing}</Text>
+          </View>
+        ) : (
+          <Text variant="caption">{trailing}</Text>
+        )}
       </NativePressable>
       <View style={style.photos}>{children}</View>
     </View>

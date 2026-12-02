@@ -48,6 +48,7 @@ import { useVisionSwitch } from "@/prefs/vision-switch-device";
 import { useReduceMotion } from "@/theme/use-reduce-motion";
 import {
   ApplyToAllDock,
+  AttentionBar,
   BulkGrid,
   BulkTile,
   Button,
@@ -299,6 +300,7 @@ export default function CaptureOverviewScreen() {
     <Screen testID="capture-overview" safeBottom={!hasTiles}>
       <Inline justify="between">
         <IconButton
+          variant="soft"
           icon="close"
           label={copy.capture.common.close}
           testID="overview-close"
@@ -306,7 +308,8 @@ export default function CaptureOverviewScreen() {
         />
         {hasTiles && !hanging ? (
           <Button
-            variant="text"
+            size="compact"
+            icon="swap-horizontal-outline"
             label={copy.capture.bulk.fixPiles}
             testID="overview-fix-piles"
             onPress={openPiles}
@@ -319,16 +322,15 @@ export default function CaptureOverviewScreen() {
             {title}
           </Text>
           {view.askingLine && view.firstAsking ? (
-            <Inline justify="between" gap="sm" wrap>
-              <Text variant="body">{view.askingLine}</Text>
-              <Button
-                variant="text"
-                label={copy.capture.bulk.checkNow}
-                testID="overview-check"
-                disabled={hanging}
-                onPress={() => view.firstAsking && openTile(view.firstAsking)}
-              />
-            </Inline>
+            <AttentionBar
+              message={view.askingLine}
+              action={{
+                label: copy.capture.bulk.checkNow,
+                testID: "overview-check",
+                disabled: hanging,
+                onPress: () => view.firstAsking && openTile(view.firstAsking),
+              }}
+            />
           ) : null}
           {view.readingLine ? (
             <Text variant="caption" color="contentSecondary" testID="overview-reading">

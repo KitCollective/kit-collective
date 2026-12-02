@@ -4,7 +4,7 @@ import type { TextColor } from "./text-style";
 export type ButtonVariant = "primary" | "secondary" | "destructive" | "text" | "link";
 /** `waiting` is disabled with a label that says what is missing, so it stays readable. */
 export type ButtonState = "rest" | "disabled" | "loading" | "waiting";
-/** `compact` is a secondary pill for one quiet action beside an identity. */
+/** `compact` is a pill for a quiet action: secondary, or primary inside an attention bar. */
 export type ButtonSize = "default" | "compact";
 
 export function buttonStyle(
@@ -16,7 +16,7 @@ export function buttonStyle(
   }: { variant: ButtonVariant; state: ButtonState; size?: ButtonSize },
 ) {
   const compact = size === "compact";
-  const variant = compact ? "secondary" : asked;
+  const variant = compact && asked !== "primary" ? "secondary" : asked;
   const look: Record<ButtonVariant, { fill: string; label: TextColor }> = {
     primary: { fill: theme.color.fillPrimary, label: "contentInverse" },
     secondary: { fill: theme.color.fillSecondary, label: "contentPrimary" },

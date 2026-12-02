@@ -56,6 +56,7 @@ export function SortingScreen({
     <Screen testID="capture-sorting" safeBottom={questionClosed}>
       <Inline>
         <IconButton
+          variant="soft"
           icon="close"
           label={copy.capture.common.close}
           testID="overview-close"
@@ -106,7 +107,8 @@ export function SortingScreen({
       </ScrollView>
       {analyzing && notice === "offer" ? (
         <Button
-          variant="text"
+          size="compact"
+          icon="notifications-outline"
           label={copy.capture.sorting.askForNotice}
           testID="sorting-ask-notice"
           onPress={turnOn}

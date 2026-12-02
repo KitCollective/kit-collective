@@ -79,13 +79,15 @@ export default function PilesScreen() {
     <Screen testID="capture-piles" safeBottom>
       <Inline justify="between">
         <IconButton
+          variant="soft"
           icon="chevron-back"
           label={copy.capture.common.back}
           testID="piles-back"
           onPress={() => router.back()}
         />
         <Button
-          variant="text"
+          size="compact"
+          icon="arrow-undo-outline"
           label={copy.capture.piles.undo}
           testID="piles-undo"
           disabled={history.length === 0}
