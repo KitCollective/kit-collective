@@ -16,6 +16,8 @@ export function screenHeaderStyle(theme: Theme) {
       flexShrink: 1,
       gap: theme.space.xs,
     },
+    /** Lets the title be fitted to the row, so a word is never split. */
+    titleText: { flexShrink: 1 },
     drill: {
       flexDirection: "row" as const,
       alignItems: "center" as const,

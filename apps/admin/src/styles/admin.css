@@ -1611,6 +1611,16 @@ img.monogram-slot {
   background: var(--surface);
 }
 
+.sheet-changes {
+  min-width: 0;
+  margin-block: var(--space-gap-md);
+}
+
+.sheet-changes td {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
 .sheet-layer--end .sheet-panel--end {
   align-self: stretch;
   justify-self: end;
