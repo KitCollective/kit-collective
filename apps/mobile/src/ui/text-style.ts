@@ -36,6 +36,44 @@ export type KitTextStyle = {
   textAlign?: "left" | "center" | "right";
 };
 
+/** How far the big roles follow Dynamic Type (Large text, rule 3). The rest scale in full. */
+export const BIG_ROLE_MAX_SCALE = 1.3;
+const cappedVariants: readonly TextVariant[] = [
+  "screenTitle",
+  "heroTitle",
+  "numberXl",
+  "season",
+  "seasonMd",
+  "title",
+];
+
+/** The most a role may be scaled by Dynamic Type, or undefined for a role that scales in full. */
+export function maxScaleOf(variant: TextVariant): number | undefined {
+  return cappedVariants.includes(variant) ? BIG_ROLE_MAX_SCALE : undefined;
+}
+
+const wrapsWhenLarge: readonly TextVariant[] = ["title", "heading", "headingSm", "label"];
+const readsInFullWhenLarge: readonly TextVariant[] = ["body", "caption"];
+
+/**
+ * How many lines a text may take (Large text, rule 4). At the usual sizes what the screen asked
+ * for. With large text a title, heading or label wraps and is never cut, and the secondary text
+ * (body, caption) gets at least two lines; the big roles keep their own line count.
+ */
+export function linesFor(
+  variant: TextVariant,
+  requested: number | undefined,
+  largeText: boolean,
+): number | undefined {
+  if (requested === undefined || !largeText) {
+    return requested;
+  }
+  if (wrapsWhenLarge.includes(variant)) {
+    return undefined;
+  }
+  return readsInFullWhenLarge.includes(variant) ? Math.max(requested, 2) : requested;
+}
+
 /** The weight a loaded face carries in its name, for when the system face stands in. */
 function weightOf(fontFamily: string): "400" | "600" | "700" | "800" {
   if (fontFamily.includes("_800")) return "800";

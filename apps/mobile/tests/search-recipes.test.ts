@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { buildTheme } from "@/kit-theme/theme";
-import { jerseyGridStyle, jerseyPairs } from "@/search/jersey-grid-style";
+import { jerseyGridStyle } from "@/search/jersey-grid-style";
 import { searchFieldStyle } from "@/search/search-field-style";
 import { searchRowStyle } from "@/search/search-row-style";
 import { teamRowStyle } from "@/search/team-row-style";
+import { inRows } from "@/ui/large-text";
 
 const light = buildTheme({ scheme: "light", reduceMotion: false });
 const dark = buildTheme({ scheme: "dark", reduceMotion: false });
@@ -57,8 +58,8 @@ describe("jersey grid", () => {
     expect(style.grid.paddingHorizontal).toBe(light.space.lg);
   });
 
-  it("pairs the tiles in order and leaves an odd last one alone", () => {
-    expect(jerseyPairs(["a", "b", "c"])).toEqual([["a", "b"], ["c"]]);
-    expect(jerseyPairs([])).toEqual([]);
+  it("cuts the tiles into rows in order and leaves a short last row alone", () => {
+    expect(inRows(["a", "b", "c"], 2)).toEqual([["a", "b"], ["c"]]);
+    expect(inRows([], 2)).toEqual([]);
   });
 });

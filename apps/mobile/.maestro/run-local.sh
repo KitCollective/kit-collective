@@ -37,6 +37,13 @@ export MAESTRO_PEER_EMAIL="$E2E_PEER_EMAIL"
 xcrun simctl spawn "$E2E_SIMULATOR_UDID" defaults write com.apple.Accessibility ReduceMotionEnabled -bool YES
 xcrun simctl status_bar "$E2E_SIMULATOR_UDID" override --time "9:41" --batteryState charged --batteryLevel 100
 
+# E2E_CONTENT_SIZE sets the text size for the run (for example accessibility-extra-large, the
+# Large text rule's AX3) and puts it back to medium when the run ends, however it ends.
+if [[ -n "${E2E_CONTENT_SIZE:-}" ]]; then
+  xcrun simctl ui "$E2E_SIMULATOR_UDID" content_size "$E2E_CONTENT_SIZE"
+  trap 'xcrun simctl ui "$E2E_SIMULATOR_UDID" content_size medium' EXIT
+fi
+
 # A named file, else the regression flows when asked for (all, or those E2E_FLOW_LIST names),
 # else this issue's slice flow.
 targets=()

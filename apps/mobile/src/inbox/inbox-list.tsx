@@ -28,7 +28,9 @@ export function InboxList({ sections, bottomInset, renderRow }: InboxListProps) 
           accessibilityRole="header"
           style={style.heading}
         >
-          <Text variant="heading">{section.title}</Text>
+          <View style={style.headingTitle}>
+            <Text variant="heading">{section.title}</Text>
+          </View>
           {section.count ? (
             <Text
               variant="caption"

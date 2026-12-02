@@ -38,29 +38,33 @@ export function LogOutSheet({ visible, onDismiss }: { visible: boolean; onDismis
       dismissLabel={copy.profile.close}
       onDismiss={onDismiss}
       testID="log-out-sheet"
+      actions={
+        <>
+          <Button
+            variant="destructive"
+            label={copy.settings.logOut}
+            onPress={() => void leave("here")}
+            loading={busy === "here"}
+            disabled={busy === "everywhere"}
+            testID="log-out-here"
+          />
+          <Button
+            variant="secondary"
+            label={copy.settings.logOutEverywhere}
+            onPress={() => void leave("everywhere")}
+            loading={busy === "everywhere"}
+            disabled={busy === "here"}
+            testID="log-out-everywhere"
+          />
+          <Button variant="text" label={copy.settings.cancel} onPress={onDismiss} />
+        </>
+      }
     >
       {failed ? (
         <Text variant="caption" color="danger" accessibilityRole="alert">
           {copy.settings.logOutEverywhereFailed}
         </Text>
       ) : null}
-      <Button
-        variant="destructive"
-        label={copy.settings.logOut}
-        onPress={() => void leave("here")}
-        loading={busy === "here"}
-        disabled={busy === "everywhere"}
-        testID="log-out-here"
-      />
-      <Button
-        variant="secondary"
-        label={copy.settings.logOutEverywhere}
-        onPress={() => void leave("everywhere")}
-        loading={busy === "everywhere"}
-        disabled={busy === "here"}
-        testID="log-out-everywhere"
-      />
-      <Button variant="text" label={copy.settings.cancel} onPress={onDismiss} />
     </Sheet>
   );
 }

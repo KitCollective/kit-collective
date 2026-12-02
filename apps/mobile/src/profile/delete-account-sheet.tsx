@@ -51,6 +51,18 @@ export function DeleteAccountSheet({
       dismissLabel={copy.profile.close}
       onDismiss={onDismiss}
       testID="delete-account-sheet"
+      actions={
+        <>
+          <Button
+            variant="destructive"
+            label={copy.settings.deleteAccount}
+            onPress={() => void remove()}
+            loading={busy}
+            testID="delete-account-confirm"
+          />
+          <Button variant="text" label={copy.settings.cancel} onPress={onDismiss} />
+        </>
+      }
     >
       <Text variant="body" color="contentSecondary">
         {subscription}
@@ -60,14 +72,6 @@ export function DeleteAccountSheet({
           {copy.settings.deleteFailed}
         </Text>
       ) : null}
-      <Button
-        variant="destructive"
-        label={copy.settings.deleteAccount}
-        onPress={() => void remove()}
-        loading={busy}
-        testID="delete-account-confirm"
-      />
-      <Button variant="text" label={copy.settings.cancel} onPress={onDismiss} />
     </Sheet>
   );
 }

@@ -20,6 +20,7 @@ export function inboxListStyle(theme: Theme) {
       paddingBottom: theme.space.xs,
       backgroundColor: theme.color.canvas,
     },
+    headingTitle: { flexShrink: 1 },
     // The empty Indbakke sits a third down the screen, and scrolls when the text is large.
     empty: { flexGrow: 1, justifyContent: "center" as const },
     notice: { paddingHorizontal: theme.space.lg, paddingTop: theme.space.xl, gap: theme.space.sm },

@@ -13,7 +13,7 @@ const dark = buildTheme({ scheme: "dark", reduceMotion: false });
 
 describe("sheetStyle", () => {
   it("rounds only the top and sits on the surface over the scrim", () => {
-    const style = sheetStyle(light, { variant: "form" });
+    const style = sheetStyle(light, { variant: "form", maxHeight: 700 });
     expect(style.panel).toMatchObject({
       backgroundColor: light.color.surface,
       borderTopLeftRadius: light.radius.xl,
@@ -23,9 +23,13 @@ describe("sheetStyle", () => {
   });
 
   it("fills almost the whole screen as a door, and only as much as needed otherwise", () => {
-    expect(sheetStyle(light, { variant: "door" }).panel).toMatchObject({ flex: 1 });
-    expect(sheetStyle(light, { variant: "form" }).panel).toMatchObject({ maxHeight: "80%" });
-    expect(sheetStyle(light, { variant: "confirm" }).panel).not.toHaveProperty("flex");
+    expect(sheetStyle(light, { variant: "door", maxHeight: 700 }).panel).toMatchObject({ flex: 1 });
+    expect(sheetStyle(light, { variant: "form", maxHeight: 700 }).panel).toMatchObject({
+      maxHeight: 700,
+    });
+    expect(sheetStyle(light, { variant: "confirm", maxHeight: 700 }).panel).not.toHaveProperty(
+      "flex",
+    );
   });
 });
 

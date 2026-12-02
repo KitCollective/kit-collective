@@ -2,11 +2,12 @@ import type { ReactElement } from "react";
 import { FlatList, View } from "react-native";
 import { useKitTheme } from "@/kit-theme";
 import { JerseyTile, type JerseyTileProps, Skeleton } from "@/ui";
+import { useGridColumns } from "@/ui/use-large-text";
 import { profileStyle } from "./profile-style";
 
 export type GridTile = Omit<JerseyTileProps, "onPress"> & { id: string; onPress?: () => void };
 
-/** Two columns of jerseys, with whatever belongs above them. */
+/** Two columns of jerseys (one with large text), with whatever belongs above them. */
 export function JerseyGrid({
   tiles,
   header,
@@ -17,17 +18,20 @@ export function JerseyGrid({
   bottomInset: number;
 }) {
   const style = profileStyle(useKitTheme());
+  const columns = useGridColumns();
 
   return (
     <FlatList
       data={tiles}
       keyExtractor={(tile) => tile.id}
-      numColumns={2}
-      columnWrapperStyle={[style.gridRow, style.grid]}
+      // A list cannot change its number of columns in place.
+      key={columns}
+      numColumns={columns}
+      columnWrapperStyle={columns === 2 ? [style.gridRow, style.grid] : undefined}
       contentContainerStyle={{ gap: style.grid.gap, paddingBottom: bottomInset }}
       ListHeaderComponent={header}
       renderItem={({ item: { id, onPress, ...tile } }) => (
-        <View style={style.gridCell}>
+        <View style={columns === 2 ? style.gridCell : style.gridCellFull}>
           <JerseyTile {...tile} onPress={onPress ?? (() => undefined)} />
         </View>
       )}

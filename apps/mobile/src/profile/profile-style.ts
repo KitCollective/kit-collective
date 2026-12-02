@@ -55,6 +55,7 @@ export function profileStyle(theme: Theme) {
     grid: { paddingHorizontal: theme.space.lg, gap: theme.space.lg },
     gridRow: { gap: theme.space.md },
     gridCell: { flex: 1 / 2 },
+    gridCellFull: { paddingHorizontal: theme.space.lg },
     loadingRow: {
       flexDirection: "row" as const,
       paddingHorizontal: theme.space.lg,
