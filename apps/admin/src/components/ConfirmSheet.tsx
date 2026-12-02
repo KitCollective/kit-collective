@@ -8,6 +8,8 @@ type ConfirmSheetProps = {
   onClose: () => void;
   onConfirm: () => void;
   confirming?: boolean;
+  /** The confirm button is off, e.g. while a required field is empty. */
+  confirmDisabled?: boolean;
   /** The weight of the confirm button; most confirmations take something away. */
   confirmTone?: "destructive" | "primary";
   children?: ReactNode;
@@ -24,6 +26,7 @@ export function ConfirmSheet({
   onClose,
   onConfirm,
   confirming = false,
+  confirmDisabled = false,
   confirmTone = "destructive",
   children,
 }: ConfirmSheetProps) {
@@ -130,7 +133,7 @@ export function ConfirmSheet({
             type="button"
             className={`btn btn-${confirmTone} btn-primary--auto`}
             onClick={onConfirm}
-            disabled={confirming}
+            disabled={confirming || confirmDisabled}
           >
             {confirming ? "Working…" : confirmLabel}
           </button>

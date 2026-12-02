@@ -273,6 +273,7 @@ describe("Admin collectors /v1", () => {
     const takeDownResponse = await app.inject({
       method: "DELETE",
       url: `/v1/admin/collectors/${collector.user.id}/jerseys/${insertedJersey!.id}`,
+      payload: { reason: "Regelbrud" },
       headers: {
         authorization: `Bearer ${adminSession.accessToken}`,
       },
@@ -456,6 +457,7 @@ describe("Admin collectors /v1", () => {
     const response = await app.inject({
       method: "DELETE",
       url: `/v1/admin/collectors/${collector.user.id}/jerseys/550e8400-e29b-41d4-a716-446655440099`,
+      payload: { reason: "Regelbrud" },
       headers: {
         authorization: `Bearer ${adminSession.accessToken}`,
       },
@@ -581,6 +583,7 @@ describe("Admin collectors /v1", () => {
       const takeDownResponse = await failingApp.inject({
         method: "DELETE",
         url: `/v1/admin/collectors/${collector.user.id}/jerseys/${insertedJersey!.id}`,
+        payload: { reason: "Regelbrud" },
         headers: {
           authorization: `Bearer ${adminSession.accessToken}`,
         },
@@ -682,6 +685,7 @@ describe("Admin collectors /v1", () => {
       const response = await app.inject({
         method: "DELETE",
         url: `/v1/admin/collectors/${collector.user.id}/jerseys/${jersey.id}`,
+        payload: { reason: "Regelbrud" },
         headers: {
           authorization: `Bearer ${adminSession.accessToken}`,
         },
@@ -767,6 +771,7 @@ describe("Admin collectors /v1", () => {
     const response = await app.inject({
       method: "DELETE",
       url: `/v1/admin/collectors/${collector.user.id}/jerseys/${jerseyId}`,
+      payload: { reason: "Regelbrud" },
       headers: {
         authorization: `Bearer ${adminSession.accessToken}`,
       },

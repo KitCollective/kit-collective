@@ -149,7 +149,11 @@ export class AdminCollectionController {
 
   @Delete(":userId/jerseys/:jerseyId")
   @HttpCode(204)
-  async takeDownJersey(@Param() params: Record<string, string>, @Body() body: unknown) {
+  async takeDownJersey(
+    @CurrentUser() actor: JwtPayload,
+    @Param() params: Record<string, string>,
+    @Body() body: unknown,
+  ) {
     const parsed = adminCollectorJerseyParamsSchema.safeParse({
       userId: params.userId,
       jerseyId: params.jerseyId,
@@ -159,9 +163,10 @@ export class AdminCollectionController {
     }
     const parsedBody = adminTakeDownRequestSchema.safeParse(body ?? {});
     if (!parsedBody.success) {
-      throw new BadRequestException("Invalid take-down reason");
+      throw new BadRequestException("Give a reason for the take-down, up to 500 characters.");
     }
     await this.adminCollectionService.takeDownJersey(
+      actor.sub,
       parsed.data.userId,
       parsed.data.jerseyId,
       parsedBody.data.reason,
