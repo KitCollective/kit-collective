@@ -38,17 +38,7 @@ export class AdminCatalogController {
 
   @Get("stamdata")
   listStamdata(@Query() query: Record<string, string | string[] | undefined>) {
-    const parsed = adminStamdataQuerySchema.safeParse({
-      q: typeof query.q === "string" ? query.q : undefined,
-      entityType: typeof query.entityType === "string" ? query.entityType : undefined,
-      countryIds: query.countryIds ?? query.countryId,
-      leagueIds: query.leagueIds ?? query.leagueId,
-      seasonId: typeof query.seasonId === "string" ? query.seasonId : undefined,
-      kitType: typeof query.kitType === "string" ? query.kitType : undefined,
-      hasPhoto: typeof query.hasPhoto === "string" ? query.hasPhoto : undefined,
-      limit: typeof query.limit === "string" ? query.limit : undefined,
-      offset: typeof query.offset === "string" ? query.offset : undefined,
-    });
+    const parsed = adminStamdataQuerySchema.safeParse(query);
     if (!parsed.success) {
       throw new BadRequestException("Invalid stamdata query");
     }
