@@ -181,7 +181,7 @@ describe("Staff can suspend a Collector and lift it (ticket 27)", () => {
         actor: expect.objectContaining({ id: staff.id }),
         target: expect.objectContaining({ type: "user", id: target.id }),
         before: { suspended: false },
-        after: { suspended: true, sessionsEnded: 2 },
+        after: { suspended: true, sessionsEnded: 2, bidsDeclined: 0 },
         reason: "Spam in bids",
       }),
     ]);
@@ -246,23 +246,26 @@ describe("Staff can suspend a Collector and lift it (ticket 27)", () => {
     expect(JSON.parse(response.body).code).toBeUndefined();
   });
 
-  it("refuses a sign-in code", async () => {
+  it("refuses a sign-in code, even one mailed before the suspension", async () => {
     const target = await collector();
+    const requestCode = () =>
+      app.inject({ method: "POST", url: "/v1/identity/code", payload: { email: target.email } });
+    await requestCode();
+    const code = latestCode(target.email);
     await suspend(target.id);
 
-    await app.inject({
-      method: "POST",
-      url: "/v1/identity/code",
-      payload: { email: target.email },
-    });
     const response = await app.inject({
       method: "POST",
       url: "/v1/identity/code/verify",
-      payload: { email: target.email, code: latestCode(target.email) },
+      payload: { email: target.email, code },
     });
 
     expectSuspended(response, 403);
     expect(await sessionCount(target.id)).toBe(0);
+    // While suspended no mail reaches them, a new code included (ticket 28).
+    const mailed = recordedMails.length;
+    await requestCode();
+    expect(recordedMails.slice(mailed).filter((mail) => mail.to === target.email)).toEqual([]);
   });
 
   it("refuses a social sign-in, both by a linked provider and by the same e-mail", async () => {

@@ -21,12 +21,13 @@ import {
   Injectable,
   NotFoundException,
 } from "@nestjs/common";
-import { and, desc, eq, gte, ne, or, sql } from "drizzle-orm";
+import { and, desc, eq, gte, ne, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { recordStaffAction } from "../audit/staff-audit.js";
 import { visibleToOthers } from "../collection/visible-to-others.js";
 import { DB } from "../db/db.module.js";
 import { StaffAlertService } from "../notify/staff-alert.service.js";
+import { isBlockedPair, loadBlockedPeerIds } from "./blocked-peers.js";
 
 const reporterUser = alias(user, "report_reporter");
 const reportedUser = alias(user, "report_reported");
@@ -40,38 +41,11 @@ export class ModerationService {
   ) {}
 
   async getBlockedPeerIds(userId: string): Promise<Set<string>> {
-    const rows = await this.db
-      .select({
-        blockerId: moderationBlock.blockerId,
-        blockedId: moderationBlock.blockedId,
-      })
-      .from(moderationBlock)
-      .where(or(eq(moderationBlock.blockerId, userId), eq(moderationBlock.blockedId, userId)));
-
-    const blocked = new Set<string>();
-    for (const row of rows) {
-      if (row.blockerId === userId) {
-        blocked.add(row.blockedId);
-      } else {
-        blocked.add(row.blockerId);
-      }
-    }
-    return blocked;
+    return loadBlockedPeerIds(this.db, userId);
   }
 
   async isBlocked(userId: string, peerId: string): Promise<boolean> {
-    const [row] = await this.db
-      .select({ id: moderationBlock.id })
-      .from(moderationBlock)
-      .where(
-        or(
-          and(eq(moderationBlock.blockerId, userId), eq(moderationBlock.blockedId, peerId)),
-          and(eq(moderationBlock.blockerId, peerId), eq(moderationBlock.blockedId, userId)),
-        ),
-      )
-      .limit(1);
-
-    return Boolean(row);
+    return isBlockedPair(this.db, userId, peerId);
   }
 
   async blockConversationPeer(

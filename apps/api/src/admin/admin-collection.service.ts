@@ -61,6 +61,7 @@ import { BillingService } from "../billing/billing.service.js";
 import { CollectionService, OBJECT_STORE } from "../collection/collection.service.js";
 import type { ObjectStoreAdapter } from "../collection/object-store.js";
 import { resolveStoredPhotoBytes } from "../collection/photo-variant-resolve.js";
+import { declinePendingBudsOfCollector } from "../collection/user-jersey-buds.js";
 import { deleteUserJersey } from "../collection/user-jersey-delete.js";
 import { visibleToOthers as visibleToOthersWhere } from "../collection/visible-to-others.js";
 import { DB } from "../db/db.module.js";
@@ -611,8 +612,8 @@ export class AdminCollectionService {
   }
 
   /**
-   * Staff suspends a Collector or lifts it (ADR-0074). Suspending ends every Auth session in the
-   * same transaction. Nobody suspends themselves, and the last Staff account that is not
+   * Staff suspends a Collector or lifts it (ADR-0074). Suspending ends every Auth session and
+   * declines every pending Bud they sent or received, in the same transaction. Nobody suspends themselves, and the last Staff account that is not
    * suspended stays: every Staff row is locked first, so two Staff suspending each other at once
    * cannot both count the other as remaining.
    */
@@ -682,12 +683,14 @@ export class AdminCollectionService {
         .where(eq(session.userId, userId))
         .returning({ id: session.id });
       await tx.insert(authEvent).values({ userId, kind: "staff_revoke" });
+      // No mail or push tells the other side: for them the Collector now works as a blocked one.
+      const declined = await declinePendingBudsOfCollector(tx, userId);
       await recordStaffAction(tx, {
         actorId,
         action: "user.suspended",
         target: { type: "user", id: userId },
         before: { suspended: false },
-        after: { suspended: true, sessionsEnded: ended.length },
+        after: { suspended: true, sessionsEnded: ended.length, bidsDeclined: declined.length },
         reason,
       });
     });
