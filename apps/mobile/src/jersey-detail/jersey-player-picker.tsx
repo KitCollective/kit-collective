@@ -1,16 +1,15 @@
 import type { CollectionJersey } from "@kit/api-contract";
 import { useCallback, useEffect, useState } from "react";
-import { Pressable, StyleSheet, Text } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 import { searchCatalogPlayers } from "@/api/catalog";
 import type { CatalogPickerRow } from "@/catalog/catalogPickerRow";
 import { pickerRowSquadNumber, resolvePlayerPickerRows } from "@/catalog/liveCatalogPicker";
 import { CatalogPickerModal } from "@/components/catalog-picker-modal";
 import { NumberEmblem } from "@/components/number-emblem";
 import { ListDangerRow } from "@/components/profile-ui";
+import { useKitTheme } from "@/kit-theme";
 import { copy, getLocale } from "@/locales";
-import { useTypography } from "@/theme/brand-fonts";
-import { radius, space } from "@/theme/tokens";
-import { useTheme } from "@/theme/use-theme";
+import { Text } from "@/ui";
 
 type JerseyPlayerPickerProps = {
   visible: boolean;
@@ -41,8 +40,7 @@ export function JerseyPlayerPicker({
   onDismiss,
   onModalHide,
 }: JerseyPlayerPickerProps) {
-  const theme = useTheme();
-  const typography = useTypography();
+  const theme = useKitTheme();
   const sideId = jersey.clubId ?? jersey.nationalTeamId;
   const [query, setQuery] = useState("");
   const [loading, setLoading] = useState(false);
@@ -131,7 +129,14 @@ export function JerseyPlayerPicker({
             testID={`jersey-detail-squad-${item.id}`}
             style={({ pressed }) => [
               styles.row,
-              (pressed || row.selected) && { backgroundColor: theme.fillSecondary },
+              {
+                minHeight: theme.size.row,
+                gap: theme.space.md,
+                paddingVertical: theme.space.sm,
+                paddingHorizontal: theme.space.sm,
+                borderRadius: theme.radius.md,
+              },
+              (pressed || row.selected) && { backgroundColor: theme.color.fillSecondary },
             ]}
           >
             <NumberEmblem
@@ -139,16 +144,9 @@ export function JerseyPlayerPicker({
               state={row.selected ? "selected" : "rest"}
               number={number ?? undefined}
             />
-            <Text
-              style={[
-                typography.label,
-                styles.name,
-                { color: theme.contentPrimary },
-                row.selected && styles.nameSelected,
-              ]}
-            >
-              {item.label}
-            </Text>
+            <View style={styles.name}>
+              <Text variant="label">{item.label}</Text>
+            </View>
           </Pressable>
         );
       }}
@@ -161,23 +159,12 @@ export function JerseyPlayerPicker({
   );
 }
 
-// List row default height (docs/design-system.md -> List row).
-const PLAYER_ROW_MIN_HEIGHT = 56;
-
 const styles = StyleSheet.create({
   row: {
-    minHeight: PLAYER_ROW_MIN_HEIGHT,
     flexDirection: "row",
     alignItems: "center",
-    gap: space.gapMd,
-    paddingVertical: space.gapSm,
-    paddingHorizontal: space.insetSm,
-    borderRadius: radius.md,
   },
   name: {
     flex: 1,
-  },
-  nameSelected: {
-    fontWeight: "600",
   },
 });

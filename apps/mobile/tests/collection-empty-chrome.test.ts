@@ -91,12 +91,6 @@ describe("Native tab bar chrome", () => {
     expect(inbox).not.toContain("InboxInnerPager");
     expect(inbox).not.toContain("inboxPagerNative");
     expect(inbox).not.toContain("react-native-pager-view");
-    const innerPager = readFileSync(
-      join(__dirname, "../src/navigation/inbox-inner-pager.tsx"),
-      "utf8",
-    );
-    expect(innerPager).toContain("inboxOuterPanShouldActivate");
-    expect(innerPager).not.toContain("react-native-pager-view");
     expect(pager).toContain("placePagerSnapIndex");
     expect(pager).toContain("placePagerHoldUntilAfterBlur");
     expect(pager).toContain("scheduleOnRN(commitPlace");
@@ -110,13 +104,8 @@ describe("Native tab bar chrome", () => {
     expect(pagerScreen).toContain("focused={focused}");
     expect(pagerScreen).toContain("PlaceHomeLiveProvider");
     expect(pager).toContain("withSpring");
-    expect(pager).toContain("theme.canvas");
-    expect(pagerScreen).toContain("theme.canvas");
-    const screenHeader = readFileSync(
-      join(__dirname, "../src/components/screen-header.tsx"),
-      "utf8",
-    );
-    expect(screenHeader).toContain("useStableSafeAreaInsets");
+    expect(pager).toContain("theme.color.canvas");
+    expect(pagerScreen).toContain("theme.color.canvas");
     expect(collection).toContain("<Screen>");
     expect(readFileSync(join(__dirname, "../src/ui/layout.tsx"), "utf8")).toContain(
       "useStableSafeAreaInsets",
@@ -147,9 +136,9 @@ describe("Native tab bar chrome", () => {
     expect(profileLayout).toContain("stackScreenMotion(reduceMotion)");
     expect(profileLayout).toContain('animation: "none"');
     expect(inboxLayout).toContain("stackRouteMotion(route.name, reduceMotion)");
-    expect(inboxLayout).toContain("theme.canvas");
+    expect(inboxLayout).toContain("theme.color.canvas");
     expect(searchLayout).toContain("stackRouteMotion(route.name, reduceMotion)");
-    expect(searchLayout).toContain("theme.canvas");
+    expect(searchLayout).toContain("theme.color.canvas");
     expect(profileLayout).not.toContain('"fade"');
   });
 

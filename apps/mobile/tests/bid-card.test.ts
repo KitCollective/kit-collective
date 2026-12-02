@@ -1,20 +1,10 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { bidCardAmountTypography } from "../src/components/bid-card-amount";
 
 const bidCardPath = join(__dirname, "../src/inbox/bid-card.tsx");
 const conversationViewPath = join(__dirname, "../src/components/conversation-view.tsx");
 const localePath = join(__dirname, "../src/locales/da/inbox.ts");
-
-describe("bidCardAmountTypography", () => {
-  it("uses mono 20px with 24 line-height per design lock", () => {
-    expect(bidCardAmountTypography()).toEqual({
-      fontSize: 20,
-      lineHeight: 24,
-    });
-  });
-});
 
 describe("BidCard (Revision 2026-10-10, KIT-297)", () => {
   it("renders from the thread view-model, with Accepter and Afvis only when incomingPending", () => {
@@ -45,10 +35,9 @@ describe("BidCard (Revision 2026-10-10, KIT-297)", () => {
     expect(source).toMatch(/onNavigate\(sendBidHrefReturningTo\(sendNewBidHref, pathname\)\)/);
   });
 
-  it("prints the amount, not in bidCardAmountTypography", () => {
+  it("prints the amount in the numberXl role", () => {
     const source = readFileSync(bidCardPath, "utf8");
 
-    expect(source).not.toMatch(/bidCardAmountTypography/);
     expect(source).toMatch(
       /<Text variant="numberXl">\{copy\.inbox\.amount\(card\.amount\)\}<\/Text>/,
     );

@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { buildTheme } from "../src/kit-theme/theme";
 import { copy } from "../src/locales";
 
 const lightboxPath = join(__dirname, "../src/components/photo-lightbox.tsx");
@@ -12,8 +13,13 @@ describe("Photo lightbox chrome", () => {
   it("renders a 4:5 preview with top-left Luk and destructive Slet separate from Erstat", () => {
     const source = readFileSync(lightboxPath, "utf8");
 
-    expect(source).toContain("previewHeight = (previewWidth * 5) / 4");
+    expect(source).toContain("previewHeight = previewWidth / theme.size.tileAspect");
+    expect(buildTheme({ scheme: "light", reduceMotion: false }).size.tileAspect).toBe(4 / 5);
     expect(source).toContain("accessibilityLabel={copy.capture.common.close}");
+    // Luk sits in the header row above the preview, with no right alignment (top-left).
+    const closeAt = source.indexOf("accessibilityLabel={copy.capture.common.close}");
+    expect(closeAt).toBeLessThan(source.indexOf("<Image"));
+    expect(source.slice(0, source.indexOf("<Image"))).not.toMatch(/alignSelf: "flex-end"|right:/);
     expect(copy.capture.common.close).toBe("Luk");
     expect(source).toContain('name="close"');
     expect(source).toContain("ButtonDock");
@@ -68,11 +74,12 @@ describe("Confirm photo slot behaviour", () => {
     expect(source).toContain("copy.capture.photoSlot.add");
     expect(copy.capture.photoSlot.add).toBe("Tilføj foto");
     expect(source).toContain("photoSlotHeight");
-    expect(source).toContain("(width * 5) / 4");
+    expect(source).toContain("width / metrics.size.tileAspect");
+    expect(buildTheme({ scheme: "light", reduceMotion: false }).size.tileAspect).toBe(4 / 5);
     expect(viewer).toContain('labelPlacement="overlay"');
     expect(viewer).toContain("CONFIRM_VIEWER_WIDTH");
     expect(source).toContain("overlayBadge");
     expect(source).not.toContain("overlayBar");
-    expect(source).toContain("theme.fillPrimary");
+    expect(source).toContain("theme.color.fillPrimary");
   });
 });

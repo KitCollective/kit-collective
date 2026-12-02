@@ -122,7 +122,7 @@ describe("scan line chrome", () => {
   const confirm = readFileSync(join(__dirname, "../app/(capture)/confirm.tsx"), "utf8");
 
   it("renders nothing under Reduce Motion and runs one pass length from the brand moment", () => {
-    expect(scanLine).toContain("useReduceMotion");
+    expect(scanLine).toContain("theme.motion.reduced");
     expect(scanLine).toContain("if (reduceMotion) {\n    return null;");
     expect(scanLine).toContain("BRAND_MOMENTS.visionAtWork.scanPassMs");
   });

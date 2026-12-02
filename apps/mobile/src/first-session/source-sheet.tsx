@@ -1,17 +1,15 @@
-import { Ionicons } from "@expo/vector-icons";
-import type { ComponentProps } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, View } from "react-native";
 import { Sheet } from "@/components/catalog-ui";
 import { Button } from "@/components/ui";
 import type { OwnPhotoSource } from "@/first-session/own-photo-source";
+import { useKitTheme } from "@/kit-theme";
 import { copy } from "@/locales";
-import { useTypography } from "@/theme/brand-fonts";
-import { radius, space } from "@/theme/tokens";
-import { useTheme } from "@/theme/use-theme";
+import { Icon, type IconName, Text } from "@/ui";
+import { sourceSheetStyle } from "./source-sheet-style";
 
 type SourceOption = {
   source: OwnPhotoSource;
-  icon: ComponentProps<typeof Ionicons>["name"];
+  icon: IconName;
 };
 
 const SOURCE_OPTIONS: readonly SourceOption[] = [
@@ -38,8 +36,8 @@ export function FirstSessionSourceSheet({
   onConfirm,
   onModalHide,
 }: FirstSessionSourceSheetProps) {
-  const theme = useTheme();
-  const typography = useTypography();
+  const theme = useKitTheme();
+  const style = sourceSheetStyle(theme);
 
   return (
     <Sheet
@@ -50,7 +48,7 @@ export function FirstSessionSourceSheet({
       onModalHide={onModalHide}
       hideChrome
     >
-      <View style={[styles.group, { borderColor: theme.borderSubtle }]}>
+      <View style={style.group}>
         {SOURCE_OPTIONS.map((option, index) => {
           const text = copy.firstSession.source.options[option.source];
           return (
@@ -61,21 +59,19 @@ export function FirstSessionSourceSheet({
               testID={`source-sheet-${option.source}`}
               onPress={() => onConfirm(option.source)}
               style={({ pressed }) => [
-                styles.row,
-                index > 0 && { borderTopWidth: 1, borderTopColor: theme.borderSubtle },
-                pressed && { backgroundColor: theme.fillSecondary },
+                style.row,
+                index > 0 && style.rowDivider,
+                pressed && style.rowPressed,
               ]}
             >
-              <Ionicons name={option.icon} size={22} color={theme.contentPrimary} />
-              <View style={styles.rowBody}>
-                <Text style={[typography.label, { color: theme.contentPrimary }]}>
-                  {text.title}
-                </Text>
-                <Text style={[typography.caption, { color: theme.contentSecondary }]}>
+              <Icon name={option.icon} />
+              <View style={style.rowBody}>
+                <Text variant="label">{text.title}</Text>
+                <Text variant="caption" color="contentSecondary">
                   {text.helper}
                 </Text>
               </View>
-              <Ionicons name="chevron-forward" size={20} color={theme.contentMuted} />
+              <Icon name="chevron-forward" color="contentSecondary" />
             </Pressable>
           );
         })}
@@ -90,23 +86,3 @@ export function FirstSessionSourceSheet({
     </Sheet>
   );
 }
-
-const styles = StyleSheet.create({
-  group: {
-    borderWidth: 1,
-    borderRadius: radius.md,
-    overflow: "hidden",
-  },
-  row: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: space.gapMd,
-    minHeight: 56,
-    paddingHorizontal: space.insetMd,
-    paddingVertical: space.insetSm,
-  },
-  rowBody: {
-    flex: 1,
-    gap: 2,
-  },
-});

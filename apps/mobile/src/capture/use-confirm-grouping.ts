@@ -27,17 +27,14 @@ import {
 } from "@/capture/groupingSuggestRequest";
 import { parkSessionById, unparkSessionById } from "@/capture/parkedSession";
 import { readPreparedPhotoBase64 } from "@/capture/photoBytes";
+import { useKitTheme } from "@/kit-theme";
 import { stickySize } from "@/prefs/stickySizeStore";
-import { motion } from "@/theme/tokens";
 
 const GROUPING_TIMEOUT_MS = 15_000;
 const GROUPING_POLL_INTERVAL_MS = 2_000;
 const GROUPING_START_TIMEOUT_MS = 30_000;
 /** Photos read and shrunk at once; a pile of sixteen in parallel stalls a slow device. */
 const GROUPING_PREPARE_BATCH = 4;
-/** Between two landed groups, so the overview fills row by row rather than all at once. */
-export const GROUPING_ROW_STAGGER_MS = motion.fast;
-
 type PreparedGroupingPhoto = { photoId: string; contentBase64: string };
 
 /** A start request that never answers must end as "Vision did not answer", not a spinner. */
@@ -99,6 +96,8 @@ export function useConfirmGrouping({
   mutate,
   reduceMotion,
 }: UseConfirmGroupingOptions) {
+  /** Between two landed groups, so the overview fills row by row rather than all at once. */
+  const rowStaggerMs = useKitTheme().motion.duration.quick;
   const [jobId, setJobId] = useState<string | null>(null);
   const [analyzing, setAnalyzing] = useState(false);
   /** Vision did not answer (timeout or error). A run the collector stopped is not a failure. */
@@ -157,7 +156,7 @@ export function useConfirmGrouping({
       const groups = job.grouping?.groups ?? [];
       for (const [index, group] of groups.entries()) {
         if (index > 0 && !reduceMotion) {
-          await wait(GROUPING_ROW_STAGGER_MS);
+          await wait(rowStaggerMs);
         }
         mutate((current) =>
           applyGroupingSuggestion(current, { groups: [group] }, { defaultSize: stickySize.get() }),
@@ -166,7 +165,7 @@ export function useConfirmGrouping({
       mutate((current) => markGroupingSettled(current));
       return true;
     },
-    [mutate, reduceMotion],
+    [mutate, reduceMotion, rowStaggerMs],
   );
 
   const mountedRef = useRef(true);

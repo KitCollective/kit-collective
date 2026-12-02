@@ -11,24 +11,13 @@ import {
   withSpring,
 } from "react-native-reanimated";
 import { project, rubberband } from "@/components/gesture-physics";
-import { motion } from "@/theme/tokens";
+import { useKitTheme } from "@/kit-theme";
 
 const FALLBACK_HEIGHT = Dimensions.get("window").height;
 const DISMISS_FRACTION = 0.4;
 const DRAG_ACTIVATE = 12;
 /** Fail the vertical pan on horizontal intent so the door mode-swipe can win. */
 const DRAG_FAIL_X = 16;
-
-const SETTLE_SPRING = {
-  duration: motion.base,
-  dampingRatio: 0.8,
-} as const;
-
-const DISMISS_SPRING = {
-  duration: motion.base,
-  dampingRatio: 1,
-  overshootClamping: true,
-} as const;
 
 type UseSheetDismissArgs = {
   visible: boolean;
@@ -37,6 +26,22 @@ type UseSheetDismissArgs = {
 };
 
 export function useSheetDismiss({ visible, onDismiss, reduceMotion }: UseSheetDismissArgs) {
+  const theme = useKitTheme();
+  // Springs from the theme: the release settles with the sheet spring; presenting and dismissing
+  // never overshoot, so the sheet does not leave a gap at the bottom edge.
+  const settleSpring = theme.motion.spring.sheet;
+  // Keyed on the numbers, not the object: a theme rebuild (appearance flip) must not re-run
+  // the present effect and snap an open sheet off screen.
+  const { duration: settleDuration, dampingRatio: settleDamping } = theme.motion.spring.settle;
+  const presentSpring = useMemo(
+    () => ({ duration: settleDuration, dampingRatio: settleDamping }),
+    [settleDuration, settleDamping],
+  );
+  const dismissSpring = useMemo(
+    () =>
+      ({ duration: settleDuration, dampingRatio: settleDamping, overshootClamping: true }) as const,
+    [settleDuration, settleDamping],
+  );
   const onDismissRef = useRef(onDismiss);
   onDismissRef.current = onDismiss;
   const dismiss = useCallback(() => {
@@ -62,8 +67,8 @@ export function useSheetDismiss({ visible, onDismiss, reduceMotion }: UseSheetDi
       return;
     }
     translateY.set(viewportHeight.get());
-    translateY.set(withSpring(0, { duration: motion.base, dampingRatio: 1 }));
-  }, [reduceMotion, translateY, viewportHeight]);
+    translateY.set(withSpring(0, presentSpring));
+  }, [presentSpring, reduceMotion, translateY, viewportHeight]);
 
   useEffect(() => {
     if (!visible) {
@@ -79,13 +84,13 @@ export function useSheetDismiss({ visible, onDismiss, reduceMotion }: UseSheetDi
       return;
     }
     translateY.set(
-      withSpring(viewportHeight.get(), DISMISS_SPRING, (finished) => {
+      withSpring(viewportHeight.get(), dismissSpring, (finished) => {
         if (finished) {
           runOnJS(dismiss)();
         }
       }),
     );
-  }, [dismiss, reduceMotion, translateY, viewportHeight]);
+  }, [dismissSpring, dismiss, reduceMotion, translateY, viewportHeight]);
 
   // A no-op native gesture the inner ScrollView (if any) wears so a downward drag can be
   // handled simultaneously by the pan — the pan only takes over once the list is at top.
@@ -131,7 +136,7 @@ export function useSheetDismiss({ visible, onDismiss, reduceMotion }: UseSheetDi
             translateY.set(
               withSpring(
                 viewportHeight.get(),
-                { ...DISMISS_SPRING, velocity: event.velocityY },
+                { ...dismissSpring, velocity: event.velocityY },
                 (finished) => {
                   if (finished) {
                     runOnJS(dismiss)();
@@ -141,9 +146,11 @@ export function useSheetDismiss({ visible, onDismiss, reduceMotion }: UseSheetDi
             );
             return;
           }
-          translateY.set(withSpring(0, { ...SETTLE_SPRING, velocity: event.velocityY }));
+          translateY.set(withSpring(0, { ...settleSpring, velocity: event.velocityY }));
         }),
     [
+      dismissSpring,
+      settleSpring,
       dismiss,
       dragStart,
       driving,

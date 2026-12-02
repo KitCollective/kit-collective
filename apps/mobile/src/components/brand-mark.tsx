@@ -1,6 +1,6 @@
 import type { SvgProps } from "react-native-svg";
+import { useKitTheme } from "@/kit-theme";
 import { copy } from "@/locales";
-import { useTheme } from "@/theme/use-theme";
 import AppleMark from "../../assets/brand/provider-apple.svg";
 import FacebookMark from "../../assets/brand/provider-facebook.svg";
 import GoogleMark from "../../assets/brand/provider-google.svg";
@@ -31,7 +31,7 @@ export function BrandMark({
   inverted = false,
   ...accessibility
 }: BrandMarkProps) {
-  const theme = useTheme();
+  const theme = useKitTheme();
   const label = copy.ui.brandNames[provider];
 
   const shared: SvgProps = {
@@ -53,5 +53,10 @@ export function BrandMark({
   // Apple mark uses currentColor so it can invert. contentPrimary already flips
   // black↔white with the theme; `inverted` forces the opposite for a surface
   // that contrasts the active theme.
-  return <AppleMark {...shared} color={inverted ? theme.contentInverse : theme.contentPrimary} />;
+  return (
+    <AppleMark
+      {...shared}
+      color={inverted ? theme.color.contentInverse : theme.color.contentPrimary}
+    />
+  );
 }

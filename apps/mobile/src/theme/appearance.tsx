@@ -1,7 +1,15 @@
 import type { AppearanceMode } from "@kit/domain";
-import { createContext, type ReactNode, useCallback, useContext, useMemo, useState } from "react";
+import {
+  createContext,
+  type ReactNode,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
 import type { ColorSchemeName } from "react-native";
-import { useColorScheme } from "react-native";
+import { Appearance, useColorScheme } from "react-native";
 
 type AppearanceContextValue = {
   appearance: AppearanceMode;
@@ -40,6 +48,12 @@ export function AppearanceProvider({
     () => resolveEffectiveScheme(appearance, systemScheme),
     [appearance, systemScheme],
   );
+
+  // The native layer (status bar, native tab bar, stack backgrounds, dynamic colours) follows the
+  // Collector's choice too, not only the system scheme. "system" hands control back.
+  useEffect(() => {
+    Appearance.setColorScheme(appearance === "system" ? "unspecified" : appearance);
+  }, [appearance]);
 
   const value = useMemo(
     () => ({ appearance, setAppearance, effectiveScheme }),

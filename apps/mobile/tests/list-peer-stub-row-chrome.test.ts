@@ -15,17 +15,15 @@ describe("List row chrome used by the Conversation More Sheet", () => {
     expect(profileSource).not.toMatch(/\{onPress \? \([\s\S]*chevron-forward/);
     expect(profileSource).toMatch(/showHairline/);
     expect(profileSource).toMatch(
-      /export function ListDangerRow[\s\S]*StyleSheet\.hairlineWidth[\s\S]*borderBottomColor: theme\.borderSubtle/,
+      /export function ListDangerRow[\s\S]*StyleSheet\.hairlineWidth[\s\S]*borderBottomColor: theme\.color\.borderSubtle/,
     );
   });
 
   it("renders the peer stub with locked heading-sm roles matching Thread row", () => {
     const source = readFileSync(profileUiPath, "utf8");
-    expect(source).toMatch(
-      /<Text style=\{\[typography\.headingSm, \{ color: theme\.contentPrimary \}\]\}>\{initial\}<\/Text>/,
-    );
-    expect(source).toMatch(
-      /<Text style=\{\[typography\.headingSm, \{ color: theme\.contentPrimary \}\]\}>\{handle\}<\/Text>/,
-    );
+    const stub = source.slice(source.indexOf("export function ListPeerStubRow"));
+    expect(stub).toMatch(/<Text variant="headingSm">\{initial\}<\/Text>/);
+    expect(stub).toMatch(/<Text variant="headingSm">\{handle\}<\/Text>/);
+    expect(stub).not.toContain("typography.");
   });
 });
