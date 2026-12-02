@@ -12,7 +12,7 @@ Screen by screen: `../coverage.md`.
 | 4 · Søg, bud og indbakke | 19, 20, 21, 22, 23, 24, 25, 26, 39, 40, 41 |
 | 5 · Ønsker og Plus | 27, 28, 29 |
 | 6 · Profil og privatliv | 30, 31, 32, 33, 37 |
-| 7 · Engelsk og mørk | 34, 35 |
+| 7 · Engelsk og mørk | 34, 35, 42 |
 
 Order within milestone 1: 01 → 02 → 03 → 06; 04 can start after 01; 05 is independent; 06 needs 03 and 05. Later tickets state their own `Blocked by`. Milestone 1 is done when Samling's grid runs on the new theme and components in light and dark, and CI refuses raw styling in new code.
 
