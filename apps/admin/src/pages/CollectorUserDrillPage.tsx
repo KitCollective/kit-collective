@@ -18,6 +18,7 @@ import { GrantCompSheet } from "../components/GrantCompSheet.js";
 import { useListAddress } from "../components/list-address.js";
 import { PAGE_SIZE, pageParams, TablePagination } from "../components/TablePagination.js";
 import { formatAuthDateTime, formatAuthEventKind } from "./auth-event-labels.js";
+import { CollectorStaffActions } from "./CollectorStaffActions.js";
 
 function formatEntitlementSource(source: Entitlement["source"]): string {
   return source ?? "none";
@@ -58,8 +59,12 @@ export function CollectorUserDrillPage() {
   const user = useApiResource(path, adminCollectorUserSchema, {
     failure: "Failed to load collector",
   });
+  // A Staff action is a new audit record, and a revoke a new Auth event.
+  const [staffActions, setStaffActions] = useState(0);
+  const [revokes, setRevokes] = useState(0);
   const events = useApiResource(path && `${path}/auth-events`, authEventsSchema, {
     failure: "Failed to load Auth events",
+    revision: revokes,
   });
   const jerseyList = useApiResource(
     path && `${path}/jerseys?${pageParams(page)}`,
@@ -166,6 +171,7 @@ export function CollectorUserDrillPage() {
         body: JSON.stringify({ role: pendingRole }),
       });
       user.replace(adminCollectorUserSchema.parse(updated));
+      setStaffActions((count) => count + 1);
       setRoleSheetOpen(false);
       setPendingRole(null);
     } catch (updateError) {
@@ -197,6 +203,7 @@ export function CollectorUserDrillPage() {
           entitlement: parsedEntitlement,
         }),
       );
+      setStaffActions((count) => count + 1);
       setGrantCompOpen(false);
     } catch (updateError) {
       setGrantCompError(
@@ -214,6 +221,8 @@ export function CollectorUserDrillPage() {
     setRevoking(true);
     try {
       await apiFetch(`/admin/collectors/${userId}/sessions/revoke`, { token, method: "POST" });
+      setStaffActions((count) => count + 1);
+      setRevokes((count) => count + 1);
       setRevokeOpen(false);
     } catch (revokeError) {
       setRoleError(
@@ -431,6 +440,10 @@ export function CollectorUserDrillPage() {
           </table>
         </div>
       </section>
+
+      {userId ? (
+        <CollectorStaffActions key={userId} userId={userId} revision={staffActions} />
+      ) : null}
 
       <ConfirmSheet
         open={roleSheetOpen}

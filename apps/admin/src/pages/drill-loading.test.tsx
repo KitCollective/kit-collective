@@ -134,7 +134,7 @@ function body(path: string): unknown {
       photos: [],
     };
   }
-  if (path.endsWith("/jerseys")) {
+  if (path.endsWith("/jerseys") || path === "/admin/audit") {
     return noRows;
   }
   const clubSeason = path.match(/^\/admin\/catalog\/club-seasons\/([^/]+)\/([^/]+)$/);
@@ -361,7 +361,8 @@ describe("A change on the page", () => {
     await open(`/collectors/${A}`);
     reads = [];
     await grant();
-    expect(reads).toEqual([`/admin/collectors/${A}/role`]);
+    // The Staff actions section reads the audit log again; the collector is not read again.
+    expect(reads).toEqual([`/admin/collectors/${A}/role`, "/admin/audit"]);
     expect(text()).toContain("Remove Staff access");
   });
 
