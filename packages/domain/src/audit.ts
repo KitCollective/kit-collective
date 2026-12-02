@@ -11,6 +11,8 @@ export const STAFF_AUDIT_ACTIONS = [
   "report.closed",
   "user_jersey.hidden",
   "user_jersey.restored",
+  "user.suspended",
+  "user.suspension_lifted",
 ] as const;
 export type StaffAuditAction = (typeof STAFF_AUDIT_ACTIONS)[number];
 

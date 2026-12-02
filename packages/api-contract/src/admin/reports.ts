@@ -4,6 +4,7 @@ import {
   adminCollectorJerseyListSchema,
   adminCollectorJerseyRowSchema,
   adminPageQuerySchema,
+  adminSuspensionSchema,
 } from "./collectors.js";
 
 export type { ReportOutcome, ReportStatus } from "@kit/domain";
@@ -94,6 +95,7 @@ export const adminReportDrillSchema = z
         city: z.string().nullable(),
         /** Admin reads it with the bearer; null without an avatar. */
         avatarPath: z.string().nullable(),
+        suspended: adminSuspensionSchema.nullable(),
       })
       .strict()
       /** Null once the reported Collector deleted their account; the report stays. */

@@ -35,10 +35,11 @@ export class AdminReportDrillService {
     }
     // Read as the Collector reads their own peer view, so a block between Staff and them does
     // not hide the profile, and the facts are the ones other Collectors see.
-    const [profile, jerseys, earlierReports] = await Promise.all([
+    const [profile, jerseys, earlierReports, suspended] = await Promise.all([
       this.identity.getPeerProfile(peerId, peerId),
       this.collection.listCollectorJerseys(peerId, FIRST_PAGE, { visibleToOthers: true }),
       this.moderation.listReportsAbout(peerId, id, FIRST_PAGE),
+      this.collection.getSuspension(peerId),
     ]);
 
     return adminReportDrillSchema.parse({
@@ -50,6 +51,7 @@ export class AdminReportDrillService {
         countryLabel: profile.countryLabel,
         city: profile.showCity ? profile.city : null,
         avatarPath: profile.avatarUrl ? profile.avatarUrl.replace(/^\/v1/, "") : null,
+        suspended,
       },
       jerseys,
       earlierReports,

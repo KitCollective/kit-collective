@@ -104,6 +104,7 @@ export {
   type AdminCollectorUser,
   type AdminCollectorUserIdParam,
   type AdminPageQuery,
+  type AdminSuspension,
   adminCollectorJerseyDrillSchema,
   adminCollectorJerseyIndexRowSchema,
   adminCollectorJerseyIndexSchema,
@@ -119,6 +120,8 @@ export {
   adminCollectorUserSchema,
   adminJerseyHideRequestSchema,
   adminPageQuerySchema,
+  adminSuspendRequestSchema,
+  adminSuspensionSchema,
   adminTakeDownRequestSchema,
 } from "./admin/collectors.js";
 export {
@@ -599,6 +602,10 @@ export {
   type IdentitySocialLogin,
   identitySocialLoginSchema,
 } from "./identity/social.js";
+export {
+  type IdentityAccountSuspendedError,
+  identityAccountSuspendedErrorSchema,
+} from "./identity/suspended.js";
 export {
   type PushData,
   type PushDeviceRegister,

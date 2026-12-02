@@ -61,6 +61,7 @@ const collector = (which: string) => ({
   createdAt: "2026-01-01T00:00:00.000Z",
   monogram: "CO",
   entitlement,
+  suspended: null,
 });
 
 const bodies: Record<string, (which: string) => unknown> = {

@@ -82,6 +82,7 @@ async function answer(url: URL): Promise<Response> {
       createdAt: "2026-01-01T00:00:00.000Z",
       monogram: "OW",
       entitlement: { live: false, source: null, expires: null, trialUsed: false },
+      suspended: null,
     });
   }
   if (path === `/admin/collectors/${OWNER}/auth-events`) {

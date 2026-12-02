@@ -26,6 +26,10 @@ export function formatAuditAction(action: StaffAuditAction): string {
       return "Jersey hidden";
     case "user_jersey.restored":
       return "Jersey restored";
+    case "user.suspended":
+      return "Collector suspended";
+    case "user.suspension_lifted":
+      return "Suspension lifted";
     default: {
       const exhaustive: never = action;
       return exhaustive;

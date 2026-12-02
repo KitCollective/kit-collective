@@ -7,6 +7,7 @@ import { useAdminChrome } from "../components/AdminShell.js";
 import { AuthenticatedImage } from "../components/AuthenticatedImage.js";
 import { BackLink } from "../components/BackLink.js";
 import { CloseReportSheet } from "../components/CloseReportSheet.js";
+import { SuspendCollector } from "../components/SuspendCollector.js";
 import { formatAuthDateTime } from "./auth-event-labels.js";
 import { formatReportStatus, reportName, reportOrigin, reportPartyName } from "./report-labels.js";
 
@@ -127,6 +128,11 @@ export function ReportDrillPage() {
                     {reported.aboutMe ? <p className="type-body">{reported.aboutMe}</p> : null}
                   </div>
                 </div>
+                <SuspendCollector
+                  userId={reported.id}
+                  suspended={reported.suspended}
+                  onChanged={() => setRevision((value) => value + 1)}
+                />
               </section>
 
               <section className="section-block">

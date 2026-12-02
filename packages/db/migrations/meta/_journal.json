@@ -519,6 +519,13 @@
       "when": 1789770000000,
       "tag": "0073_user_jersey_hidden_by_staff",
       "breakpoints": true
+    },
+    {
+      "idx": 74,
+      "version": "7",
+      "when": 1789780000000,
+      "tag": "0074_user_suspended",
+      "breakpoints": true
     }
   ]
 }

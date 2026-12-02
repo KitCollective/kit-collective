@@ -57,6 +57,8 @@ const json = (body: unknown, status = 200) =>
 let reports: AdminReportRow[];
 let countReads: number;
 let closes: { id: string; body: unknown }[];
+let suspensions: { action: string; body: unknown }[];
+let suspendedReason: string | null;
 let host: HTMLElement;
 let root: Root;
 let router: ReturnType<typeof createMemoryRouter>;
@@ -84,6 +86,13 @@ function drillOf(id: string): AdminReportDrill | null {
       countryLabel: "Denmark",
       city: "Aarhus",
       avatarPath: null,
+      suspended: suspendedReason
+        ? {
+            at: "2026-12-02T12:00:00.000Z",
+            by: { id: STAFF.id, email: STAFF.email },
+            reason: suspendedReason,
+          }
+        : null,
     },
     jerseys: {
       total: 1,
@@ -126,6 +135,24 @@ async function answer(url: URL, init?: RequestInit): Promise<Response> {
         : row,
     );
     return json(reports.find((row) => row.id === id));
+  }
+  const suspending = path.match(/^\/admin\/collectors\/([^/]+)\/(suspend|lift)$/);
+  if (suspending && init?.method === "POST") {
+    const body = JSON.parse(String(init.body));
+    suspensions.push({ action: suspending[2] ?? "", body });
+    suspendedReason = suspending[2] === "suspend" ? body.reason : null;
+    // The page reads the drill again; this answer is the Collector drill, which it ignores.
+    return json({
+      id: REPORTED,
+      email: "b@example.com",
+      role: "user",
+      jerseyCount: 1,
+      adminCount: 1,
+      createdAt: "2026-01-01T00:00:00.000Z",
+      monogram: "BO",
+      entitlement: { live: false, source: null, expires: null, trialUsed: false },
+      suspended: null,
+    });
   }
   const reading = path.match(/^\/admin\/reports\/([^/]+)$/);
   if (reading) {
@@ -185,6 +212,27 @@ async function press(name: string) {
   await settle();
 }
 
+async function writeReason(value: string) {
+  const area = document.querySelector<HTMLTextAreaElement>("#suspend-reason");
+  if (!area) {
+    throw new Error("No suspend Sheet");
+  }
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")?.set?.call(area, value);
+    area.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+}
+
+function sheetButton(name: string): HTMLButtonElement {
+  const found = [...document.querySelectorAll<HTMLButtonElement>('[role="dialog"] button')].find(
+    (element) => element.textContent?.trim() === name,
+  );
+  if (!found) {
+    throw new Error(`No Sheet button ${name}`);
+  }
+  return found;
+}
+
 async function closeAs(outcome: string, note: string) {
   const radio = document.querySelector<HTMLInputElement>(
     `input[name="report-outcome"][value="${outcome}"]`,
@@ -225,6 +273,8 @@ beforeEach(() => {
   ];
   countReads = 0;
   closes = [];
+  suspensions = [];
+  suspendedReason = null;
   sessionStorage.setItem(
     "kit.admin.session",
     JSON.stringify({ token: "staff-token", user: STAFF }),
@@ -298,6 +348,27 @@ describe("Report drill", () => {
     expect(page()).toContain("Actioned");
     expect(page()).toContain("Hid the jersey");
     expect(() => control("Close report")).toThrow();
+  });
+
+  it("suspends the reported Collector with a reason and lifts it again", async () => {
+    await open(`/collectors/reports/${report(1).id}`);
+
+    await press("Suspend");
+    await writeReason("Sells fakes again");
+    await act(async () => sheetButton("Suspend").click());
+    await settle();
+
+    expect(suspensions).toEqual([{ action: "suspend", body: { reason: "Sells fakes again" } }]);
+    expect(page()).toContain("Suspended by staff@example.com");
+    expect(page()).toContain("Sells fakes again");
+
+    await press("Lift suspension");
+    await writeReason("Proved the shirts real");
+    await act(async () => sheetButton("Lift suspension").click());
+    await settle();
+
+    expect(suspensions[1]).toEqual({ action: "lift", body: { reason: "Proved the shirts real" } });
+    expect(page()).not.toContain("Suspended by");
   });
 
   it("says the reported Collector deleted their account, and still closes", async () => {

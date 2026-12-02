@@ -513,6 +513,11 @@ export const user = pgTable(
     cookieAnalysis: boolean("cookie_analysis").notNull().default(false),
     cookieMarketing: boolean("cookie_marketing").notNull().default(false),
     role: userRoleEnum("role").notNull().default("user"),
+    /** Suspended (ADR-0074): set with `suspendedBy` and `suspendedReason`, or none of them. */
+    suspendedAt: timestamp("suspended_at", { withTimezone: true }),
+    /** The Staff who suspended the User. No foreign key, as in the Staff audit log. */
+    suspendedBy: uuid("suspended_by"),
+    suspendedReason: text("suspended_reason"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },

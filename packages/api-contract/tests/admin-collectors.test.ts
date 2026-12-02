@@ -120,6 +120,11 @@ describe("adminCollectorUserSchema", () => {
         expires: null,
         trialUsed: false,
       },
+      suspended: {
+        at: "2026-12-02T12:00:00.000Z",
+        by: { id: "550e8400-e29b-41d4-a716-446655440001", email: null },
+        reason: "Spam in bids",
+      },
     };
     expect(adminCollectorUserSchema.parse(user)).toEqual(user);
   });

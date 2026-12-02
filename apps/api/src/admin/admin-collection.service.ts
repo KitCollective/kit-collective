@@ -9,6 +9,7 @@ import {
   type AdminPageQuery,
   type AdminReportRow,
   type AdminRoleUpdateRequest,
+  type AdminSuspension,
   adminCollectorJerseyDrillSchema,
   adminCollectorJerseyIndexSchema,
   adminCollectorJerseyListSchema,
@@ -22,10 +23,12 @@ import {
 } from "@kit/api-contract";
 import type { Db } from "@kit/db";
 import {
+  authEvent,
   catalogLabel,
   club,
   nationalTeam,
   season,
+  session,
   user,
   userJersey,
   userJerseyPhoto,
@@ -98,6 +101,7 @@ function monogramFromEmail(email: string): string {
 }
 
 const hidingStaff = alias(user, "hiding_staff");
+const suspendingStaff = alias(user, "suspending_staff");
 
 @Injectable()
 export class AdminCollectionService {
@@ -192,6 +196,7 @@ export class AdminCollectionService {
       createdAt: row.createdAt.toISOString(),
       monogram: monogramFromEmail(row.email),
       entitlement,
+      suspended: await this.getSuspension(userId),
     });
   }
 
@@ -601,7 +606,111 @@ export class AdminCollectionService {
       createdAt: updated.createdAt.toISOString(),
       monogram: monogramFromEmail(updated.email),
       entitlement,
+      suspended: await this.getSuspension(targetUserId),
     });
+  }
+
+  /**
+   * Staff suspends a Collector or lifts it (ADR-0074). Suspending ends every Auth session in the
+   * same transaction. Nobody suspends themselves, and the last Staff account that is not
+   * suspended stays: every Staff row is locked first, so two Staff suspending each other at once
+   * cannot both count the other as remaining.
+   */
+  async setSuspended(
+    actorId: string,
+    userId: string,
+    suspended: boolean,
+    reason: string,
+  ): Promise<AdminCollectorUser> {
+    await this.db.transaction(async (tx) => {
+      const admins = await tx
+        .select({ id: user.id, suspendedAt: user.suspendedAt })
+        .from(user)
+        .where(eq(user.role, "admin"))
+        .orderBy(asc(user.id))
+        .for("update");
+      if (suspended) {
+        if (userId === actorId) {
+          throwRoleGuardError("SELF_SUSPEND", "You cannot suspend your own account.");
+        }
+        const active = admins.filter((admin) => admin.suspendedAt === null);
+        if (active.some((admin) => admin.id === userId) && active.length <= 1) {
+          throwRoleGuardError(
+            "LAST_ADMIN_SUSPEND",
+            "At least one Staff access account must remain.",
+          );
+        }
+      }
+
+      const [changed] = await tx
+        .update(user)
+        .set(
+          suspended
+            ? { suspendedAt: new Date(), suspendedBy: actorId, suspendedReason: reason }
+            : { suspendedAt: null, suspendedBy: null, suspendedReason: null },
+        )
+        .where(
+          and(
+            eq(user.id, userId),
+            suspended ? isNull(user.suspendedAt) : isNotNull(user.suspendedAt),
+          ),
+        )
+        .returning({ id: user.id });
+      if (!changed) {
+        const [current] = await tx.select({ id: user.id }).from(user).where(eq(user.id, userId));
+        if (!current) {
+          throw new NotFoundException("User not found");
+        }
+        throw new ConflictException(
+          suspended ? "This Collector is already suspended." : "This Collector is not suspended.",
+        );
+      }
+
+      if (!suspended) {
+        await recordStaffAction(tx, {
+          actorId,
+          action: "user.suspension_lifted",
+          target: { type: "user", id: userId },
+          before: { suspended: true },
+          after: { suspended: false },
+          reason,
+        });
+        return;
+      }
+      const ended = await tx
+        .delete(session)
+        .where(eq(session.userId, userId))
+        .returning({ id: session.id });
+      await tx.insert(authEvent).values({ userId, kind: "staff_revoke" });
+      await recordStaffAction(tx, {
+        actorId,
+        action: "user.suspended",
+        target: { type: "user", id: userId },
+        before: { suspended: false },
+        after: { suspended: true, sessionsEnded: ended.length },
+        reason,
+      });
+    });
+    return this.getCollector(userId);
+  }
+
+  /** Who suspended the Collector, when and why; null when they are not suspended. */
+  async getSuspension(userId: string): Promise<AdminSuspension | null> {
+    const [row] = await this.db
+      .select({
+        at: user.suspendedAt,
+        by: user.suspendedBy,
+        reason: user.suspendedReason,
+        byEmail: suspendingStaff.email,
+      })
+      .from(user)
+      .leftJoin(suspendingStaff, eq(suspendingStaff.id, user.suspendedBy))
+      .where(eq(user.id, userId))
+      .limit(1);
+    if (!row || row.at === null || row.by === null || row.reason === null) {
+      return null;
+    }
+    return { at: row.at.toISOString(), by: { id: row.by, email: row.byEmail }, reason: row.reason };
   }
 
   private async countAdmins(): Promise<number> {

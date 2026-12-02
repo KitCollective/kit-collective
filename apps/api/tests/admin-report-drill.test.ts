@@ -186,6 +186,7 @@ describe("Staff reads one report with what it needs to decide it", () => {
       countryLabel: null,
       city: "Aarhus",
       avatarPath: null,
+      suspended: null,
     });
     expect(facts?.handle).not.toBe("");
     const reportedPart = JSON.stringify(JSON.parse(response.body).reported);

@@ -81,6 +81,7 @@ function answer(url: URL): unknown {
         createdAt: "2026-01-01T00:00:00.000Z",
         monogram: "OW",
         entitlement: { live: false, source: null, expires: null, trialUsed: false },
+        suspended: null,
       };
     case `/admin/collectors/${OWNER}/jerseys`:
       return page(url, totals.jerseys, jerseyRow);

@@ -7,6 +7,7 @@ import {
   adminJerseyHideRequestSchema,
   adminPageQuerySchema,
   adminRoleUpdateRequestSchema,
+  adminSuspendRequestSchema,
   adminTakeDownRequestSchema,
   grantCompRequestSchema,
 } from "@kit/api-contract";
@@ -94,6 +95,48 @@ export class AdminCollectionController {
       throw new BadRequestException("Invalid user id");
     }
     return this.identityService.revokeAllSessionsAsStaff(actor.sub, parsed.data.userId);
+  }
+
+  @Post(":userId/suspend")
+  @HttpCode(200)
+  suspendCollector(
+    @CurrentUser() actor: JwtPayload,
+    @Param() params: Record<string, string>,
+    @Body() body: unknown,
+  ) {
+    return this.setSuspended(actor, params, body, true);
+  }
+
+  @Post(":userId/lift")
+  @HttpCode(200)
+  liftSuspension(
+    @CurrentUser() actor: JwtPayload,
+    @Param() params: Record<string, string>,
+    @Body() body: unknown,
+  ) {
+    return this.setSuspended(actor, params, body, false);
+  }
+
+  private setSuspended(
+    actor: JwtPayload,
+    params: Record<string, string>,
+    body: unknown,
+    suspended: boolean,
+  ) {
+    const parsed = adminCollectorUserIdParamSchema.safeParse({ userId: params.userId });
+    if (!parsed.success) {
+      throw new BadRequestException("Invalid user id");
+    }
+    const parsedBody = adminSuspendRequestSchema.safeParse(body ?? {});
+    if (!parsedBody.success) {
+      throw new BadRequestException("Give a reason, up to 500 characters.");
+    }
+    return this.adminCollectionService.setSuspended(
+      actor.sub,
+      parsed.data.userId,
+      suspended,
+      parsedBody.data.reason,
+    );
   }
 
   @Get(":userId/jerseys")

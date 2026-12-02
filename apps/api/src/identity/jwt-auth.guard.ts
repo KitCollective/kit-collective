@@ -2,6 +2,7 @@ import { user } from "@kit/db";
 import {
   CanActivate,
   ExecutionContext,
+  HttpStatus,
   Inject,
   Injectable,
   UnauthorizedException,
@@ -9,6 +10,7 @@ import {
 import { eq } from "drizzle-orm";
 import type { FastifyRequest } from "fastify";
 import { DB, type DbToken } from "../db/db.module.js";
+import { throwAccountSuspended } from "./account-suspended.js";
 import { AUTH, type AuthInstance } from "./auth.js";
 import type { JwtPayload } from "./identity.service.js";
 import { headersFromRequest } from "./request-headers.js";
@@ -37,6 +39,7 @@ export class JwtAuthGuard implements CanActivate {
         id: user.id,
         email: user.email,
         role: user.role,
+        suspendedAt: user.suspendedAt,
       })
       .from(user)
       .where(eq(user.id, session.user.id))
@@ -44,6 +47,10 @@ export class JwtAuthGuard implements CanActivate {
 
     if (!row) {
       throw new UnauthorizedException();
+    }
+    // Suspending revokes every session; this ends one that was created during the suspend.
+    if (row.suspendedAt !== null) {
+      throwAccountSuspended(HttpStatus.UNAUTHORIZED);
     }
 
     request.user = {
