@@ -1,6 +1,6 @@
 # 02 · The last Staff account cannot be demoted
 
-Status: built, not merged
+Status: merged on development 2026-12-02
 Blocked by: none
 write-scope: apps/api/src/admin/admin-collection.service.ts
 Stories: 3

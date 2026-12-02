@@ -1,6 +1,6 @@
 # 11 · Fetch kits runs in the background
 
-Status: built, not merged
+Status: merged on development 2026-12-02
 Blocked by: 06
 write-scope: apps/api/src/admin/**, apps/api/src/main.ts, apps/api/src/config/server-options.ts, packages/api-contract/src/admin/catalog.ts, packages/api-contract/src/index.ts, packages/db/**, apps/admin/src/pages/**
 Stories: 22
