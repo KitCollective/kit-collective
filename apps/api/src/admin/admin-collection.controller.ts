@@ -4,6 +4,7 @@ import {
   adminCollectorPhotoVariantQuerySchema,
   adminCollectorQuerySchema,
   adminCollectorUserIdParamSchema,
+  adminJerseyHideRequestSchema,
   adminPageQuerySchema,
   adminRoleUpdateRequestSchema,
   adminTakeDownRequestSchema,
@@ -121,6 +122,52 @@ export class AdminCollectionController {
       throw new BadRequestException("Invalid jersey id");
     }
     return this.adminCollectionService.getCollectorJersey(parsed.data.userId, parsed.data.jerseyId);
+  }
+
+  @Post(":userId/jerseys/:jerseyId/hide")
+  @HttpCode(200)
+  hideJersey(
+    @CurrentUser() actor: JwtPayload,
+    @Param() params: Record<string, string>,
+    @Body() body: unknown,
+  ) {
+    return this.setHidden(actor, params, body, true);
+  }
+
+  @Post(":userId/jerseys/:jerseyId/restore")
+  @HttpCode(200)
+  restoreJersey(
+    @CurrentUser() actor: JwtPayload,
+    @Param() params: Record<string, string>,
+    @Body() body: unknown,
+  ) {
+    return this.setHidden(actor, params, body, false);
+  }
+
+  private setHidden(
+    actor: JwtPayload,
+    params: Record<string, string>,
+    body: unknown,
+    hidden: boolean,
+  ) {
+    const parsed = adminCollectorJerseyParamsSchema.safeParse({
+      userId: params.userId,
+      jerseyId: params.jerseyId,
+    });
+    if (!parsed.success) {
+      throw new BadRequestException("Invalid jersey id");
+    }
+    const parsedBody = adminJerseyHideRequestSchema.safeParse(body ?? {});
+    if (!parsedBody.success) {
+      throw new BadRequestException("Give a reason, up to 500 characters.");
+    }
+    return this.adminCollectionService.setHiddenByStaff(
+      actor.sub,
+      parsed.data.userId,
+      parsed.data.jerseyId,
+      hidden,
+      parsedBody.data.reason,
+    );
   }
 
   @Get(":userId/jerseys/:jerseyId/photos/:photoId")

@@ -145,7 +145,20 @@ export const adminCollectorJerseyDrillSchema = z
     size: z.enum(JERSEY_SIZES),
     condition: jerseyConditionSchema,
     photos: z.array(adminCollectorJerseyPhotoSchema),
+    /** Hidden by Staff (ADR-0074): when and by whom, or null. `email` is null once that Staff is gone. */
+    hiddenByStaff: z
+      .object({
+        at: z.string().datetime(),
+        by: z.object({ id: z.string().uuid(), email: z.string().email().nullable() }).strict(),
+      })
+      .strict()
+      .nullable(),
   })
+  .strict();
+
+/** Staff hides or restores a jersey; the reason goes to the audit log. */
+export const adminJerseyHideRequestSchema = z
+  .object({ reason: z.string().trim().min(1).max(500) })
   .strict();
 
 export type AdminCollectorJerseyDrill = z.infer<typeof adminCollectorJerseyDrillSchema>;

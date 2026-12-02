@@ -31,14 +31,35 @@ import {
   userJerseyPhoto,
 } from "@kit/db";
 import { KIT_TYPE_LABELS_DA } from "@kit/domain";
-import { HttpException, HttpStatus, Inject, Injectable, NotFoundException } from "@nestjs/common";
-import { and, asc, count, desc, eq, exists, ilike, inArray, or } from "drizzle-orm";
+import {
+  ConflictException,
+  HttpException,
+  HttpStatus,
+  Inject,
+  Injectable,
+  NotFoundException,
+} from "@nestjs/common";
+import {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  exists,
+  ilike,
+  inArray,
+  isNotNull,
+  isNull,
+  or,
+} from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 import { recordStaffAction } from "../audit/staff-audit.js";
 import { BillingService } from "../billing/billing.service.js";
 import { CollectionService, OBJECT_STORE } from "../collection/collection.service.js";
 import type { ObjectStoreAdapter } from "../collection/object-store.js";
 import { resolveStoredPhotoBytes } from "../collection/photo-variant-resolve.js";
 import { deleteUserJersey } from "../collection/user-jersey-delete.js";
+import { visibleToOthers as visibleToOthersWhere } from "../collection/visible-to-others.js";
 import { DB } from "../db/db.module.js";
 import { NotifyService } from "../notify/notify.service.js";
 import { containsPattern } from "./like-pattern.js";
@@ -75,6 +96,8 @@ function monogramFromEmail(email: string): string {
   }
   return letters.slice(0, 2).toUpperCase();
 }
+
+const hidingStaff = alias(user, "hiding_staff");
 
 @Injectable()
 export class AdminCollectionService {
@@ -188,7 +211,7 @@ export class AdminCollectionService {
     await this.assertUserExists(userId);
 
     const where = visibleToOthers
-      ? and(eq(userJersey.userId, userId), eq(userJersey.private, false))
+      ? and(eq(userJersey.userId, userId), visibleToOthersWhere())
       : eq(userJersey.userId, userId);
     const [counted] = await this.db.select({ total: count() }).from(userJersey).where(where);
     const rows = await this.db
@@ -299,6 +322,56 @@ export class AdminCollectionService {
     });
   }
 
+  /**
+   * Hides a jersey from other Collectors, or restores it (ADR-0074). The update only matches a
+   * jersey in the other state, so a second hide or restore is 409; the record is written in the
+   * same transaction. The owner's Jersey visibility is not touched.
+   */
+  async setHiddenByStaff(
+    actorId: string,
+    userId: string,
+    jerseyId: string,
+    hidden: boolean,
+    reason: string,
+  ): Promise<AdminCollectorJerseyDrill> {
+    await this.db.transaction(async (tx) => {
+      const [changed] = await tx
+        .update(userJersey)
+        .set(
+          hidden ? { hiddenAt: new Date(), hiddenBy: actorId } : { hiddenAt: null, hiddenBy: null },
+        )
+        .where(
+          and(
+            eq(userJersey.id, jerseyId),
+            eq(userJersey.userId, userId),
+            hidden ? isNull(userJersey.hiddenAt) : isNotNull(userJersey.hiddenAt),
+          ),
+        )
+        .returning({ id: userJersey.id });
+      if (!changed) {
+        const [current] = await tx
+          .select({ hiddenAt: userJersey.hiddenAt })
+          .from(userJersey)
+          .where(and(eq(userJersey.id, jerseyId), eq(userJersey.userId, userId)));
+        if (!current) {
+          throw new NotFoundException("Jersey not found");
+        }
+        throw new ConflictException(
+          hidden ? "This jersey is already hidden." : "This jersey is not hidden.",
+        );
+      }
+      await recordStaffAction(tx, {
+        actorId,
+        action: hidden ? "user_jersey.hidden" : "user_jersey.restored",
+        target: { type: "user_jersey", id: jerseyId },
+        before: { hidden: !hidden },
+        after: { hidden },
+        reason,
+      });
+    });
+    return this.getCollectorJersey(userId, jerseyId);
+  }
+
   async getCollectorJersey(userId: string, jerseyId: string): Promise<AdminCollectorJerseyDrill> {
     const [row] = await this.db
       .select({
@@ -309,9 +382,13 @@ export class AdminCollectionService {
         type: userJersey.type,
         size: userJersey.size,
         condition: userJersey.condition,
+        hiddenAt: userJersey.hiddenAt,
+        hiddenBy: userJersey.hiddenBy,
+        hiddenByEmail: hidingStaff.email,
       })
       .from(userJersey)
       .innerJoin(season, eq(userJersey.seasonId, season.id))
+      .leftJoin(hidingStaff, eq(hidingStaff.id, userJersey.hiddenBy))
       .where(and(eq(userJersey.id, jerseyId), eq(userJersey.userId, userId)))
       .limit(1);
 
@@ -337,6 +414,13 @@ export class AdminCollectionService {
       type: row.type,
       size: row.size,
       condition: row.condition,
+      hiddenByStaff:
+        row.hiddenAt && row.hiddenBy
+          ? {
+              at: row.hiddenAt.toISOString(),
+              by: { id: row.hiddenBy, email: row.hiddenByEmail },
+            }
+          : null,
       photos: photoRows.map((photo) => ({
         id: photo.id,
         role: photo.role,

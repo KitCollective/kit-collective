@@ -742,6 +742,10 @@ export const userJersey = pgTable(
     draftId: uuid("draft_id"),
     biddingEnabled: boolean("bidding_enabled").notNull().default(false),
     private: boolean("private").notNull().default(false),
+    /** Hidden by Staff (ADR-0074): set with `hiddenBy`, separate from the owner's visibility. */
+    hiddenAt: timestamp("hidden_at", { withTimezone: true }),
+    /** The Staff who hid it. No foreign key, as in the Staff audit log. */
+    hiddenBy: uuid("hidden_by"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },

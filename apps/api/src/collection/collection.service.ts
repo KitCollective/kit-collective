@@ -130,6 +130,7 @@ import { createR2ObjectStore } from "./r2-object-store.js";
 import { recentlySeenJerseyIds, rememberSeenJersey } from "./recently-seen.js";
 import { type DeclinedBud, declineOtherPendingBudsOnUserJersey } from "./user-jersey-buds.js";
 import { deleteUserJersey } from "./user-jersey-delete.js";
+import { isVisibleToOthers, visibleToOthers } from "./visible-to-others.js";
 
 export const OBJECT_STORE = Symbol("OBJECT_STORE");
 
@@ -970,6 +971,7 @@ export class CollectionService {
         id: userJersey.id,
         ownerId: userJersey.userId,
         private: userJersey.private,
+        hiddenAt: userJersey.hiddenAt,
         clubId: userJersey.clubId,
         nationalTeamId: userJersey.nationalTeamId,
         seasonId: userJersey.seasonId,
@@ -980,7 +982,7 @@ export class CollectionService {
       .where(eq(userJersey.id, userJerseyId))
       .limit(1);
 
-    if (!jerseyRow || jerseyRow.ownerId !== peerId || jerseyRow.private) {
+    if (!jerseyRow || jerseyRow.ownerId !== peerId || !isVisibleToOthers(jerseyRow)) {
       throw new BadRequestException("UserJersey is not available to message about");
     }
 
@@ -1329,7 +1331,7 @@ export class CollectionService {
     const [jerseyCountRow] = await this.db
       .select({ count: count() })
       .from(userJersey)
-      .where(and(eq(userJersey.userId, peerId), eq(userJersey.private, false)));
+      .where(and(eq(userJersey.userId, peerId), visibleToOthers()));
 
     return {
       peerId,
@@ -1373,7 +1375,7 @@ export class CollectionService {
       .from(userJersey)
       .innerJoin(season, eq(userJersey.seasonId, season.id))
       .innerJoin(user, eq(userJersey.userId, user.id))
-      .where(and(eq(userJersey.userId, peerUserId), eq(userJersey.private, false)))
+      .where(and(eq(userJersey.userId, peerUserId), visibleToOthers()))
       .orderBy(desc(userJersey.updatedAt));
 
     if (rows.length === 0) {
@@ -1443,7 +1445,7 @@ export class CollectionService {
           and(
             eq(userJerseyFavorite.userJerseyId, jerseyId),
             eq(userJersey.biddingEnabled, true),
-            eq(userJersey.private, false),
+            visibleToOthers(),
           ),
         );
       for (const { collectorId } of favoriters) {
@@ -1760,11 +1762,7 @@ export class CollectionService {
       .innerJoin(season, eq(userJersey.seasonId, season.id))
       .innerJoin(user, eq(userJersey.userId, user.id))
       .where(
-        and(
-          ne(userJersey.userId, userId),
-          eq(userJersey.biddingEnabled, true),
-          eq(userJersey.private, false),
-        ),
+        and(ne(userJersey.userId, userId), eq(userJersey.biddingEnabled, true), visibleToOthers()),
       )
       .orderBy(desc(userJersey.updatedAt));
 
@@ -1831,7 +1829,7 @@ export class CollectionService {
       })
       .from(userJersey)
       .innerJoin(season, eq(userJersey.seasonId, season.id))
-      .where(eq(userJersey.private, false))
+      .where(visibleToOthers())
       .orderBy(desc(userJersey.updatedAt))
       .limit(COLLECTION_SHOWCASE_JERSEY_CAP);
 
@@ -1943,7 +1941,7 @@ export class CollectionService {
       .from(userJersey)
       .innerJoin(season, eq(userJersey.seasonId, season.id))
       .innerJoin(user, eq(userJersey.userId, user.id))
-      .where(and(ne(userJersey.userId, userId), eq(userJersey.private, false)))
+      .where(and(ne(userJersey.userId, userId), visibleToOthers()))
       .orderBy(desc(userJersey.updatedAt));
 
     const [requester] = await this.db
@@ -2064,7 +2062,7 @@ export class CollectionService {
     }
 
     const blockedPeerIds = await this.moderationService.getBlockedPeerIds(userId);
-    const baseWhere = and(ne(userJersey.userId, userId), eq(userJersey.private, false));
+    const baseWhere = and(ne(userJersey.userId, userId), visibleToOthers());
     const drillSelect = {
       id: userJersey.id,
       ownerId: userJersey.userId,
@@ -2184,7 +2182,7 @@ export class CollectionService {
       .from(userJersey)
       .innerJoin(season, eq(userJersey.seasonId, season.id))
       .innerJoin(user, eq(userJersey.userId, user.id))
-      .where(and(ne(userJersey.userId, userId), eq(userJersey.private, false)))
+      .where(and(ne(userJersey.userId, userId), visibleToOthers()))
       .orderBy(desc(userJersey.updatedAt));
 
     // Every hit count comes from this one set (not own, not private, owner not blocked, and
@@ -2481,6 +2479,7 @@ export class CollectionService {
         ownerShowCity: user.showCity,
         biddingEnabled: userJersey.biddingEnabled,
         private: userJersey.private,
+        hiddenAt: userJersey.hiddenAt,
       })
       .from(userJersey)
       .innerJoin(season, eq(userJersey.seasonId, season.id))
@@ -2489,7 +2488,7 @@ export class CollectionService {
       .limit(1);
 
     // Own copies, private copies, blocked peers, and unknown ids are indistinguishable.
-    if (!row || row.userId === userId || row.private) {
+    if (!row || row.userId === userId || !isVisibleToOthers(row)) {
       throw new NotFoundException("UserJersey not found");
     }
 
@@ -2516,7 +2515,7 @@ export class CollectionService {
         this.db
           .select({ count: count() })
           .from(userJersey)
-          .where(and(eq(userJersey.userId, row.userId), eq(userJersey.private, false))),
+          .where(and(eq(userJersey.userId, row.userId), visibleToOthers())),
         // The requester's own pending Bud only, the same predicate sendBid refuses a second one on.
         this.db
           .select({
@@ -2572,7 +2571,7 @@ export class CollectionService {
       .from(userJerseyFavorite)
       .innerJoin(userJersey, eq(userJerseyFavorite.userJerseyId, userJersey.id))
       .innerJoin(season, eq(userJersey.seasonId, season.id))
-      .where(and(eq(userJerseyFavorite.collectorId, userId), eq(userJersey.private, false)))
+      .where(and(eq(userJerseyFavorite.collectorId, userId), visibleToOthers()))
       .orderBy(desc(userJerseyFavorite.createdAt));
 
     if (rows.length === 0) {
@@ -2673,12 +2672,15 @@ export class CollectionService {
         seasonId: userJersey.seasonId,
         type: userJersey.type,
         size: userJersey.size,
+        hiddenAt: userJersey.hiddenAt,
       })
       .from(userJersey)
       .where(eq(userJersey.id, jerseyId))
       .limit(1);
 
-    if (!jerseyRow) {
+    // A jersey Hidden by Staff is not there for anyone but its owner. A Private one keeps its
+    // answer below: bidding is off for it.
+    if (!jerseyRow || (jerseyRow.ownerId !== userId && jerseyRow.hiddenAt !== null)) {
       throw new NotFoundException("UserJersey not found");
     }
 
@@ -3278,6 +3280,7 @@ export class CollectionService {
       .select({
         objectKey: userJerseyPhoto.objectKey,
         private: userJersey.private,
+        hiddenAt: userJersey.hiddenAt,
         jerseyUserId: userJersey.userId,
       })
       .from(userJerseyPhoto)
@@ -3285,7 +3288,7 @@ export class CollectionService {
       .where(eq(userJerseyPhoto.id, photoId))
       .limit(1);
 
-    if (!row || row.private) {
+    if (!row || !isVisibleToOthers(row)) {
       throw new NotFoundException("Photo not found");
     }
 
@@ -3351,6 +3354,7 @@ export class CollectionService {
         jerseyId: userJersey.id,
         biddingEnabled: userJersey.biddingEnabled,
         private: userJersey.private,
+        hiddenAt: userJersey.hiddenAt,
       })
       .from(userJerseyPhoto)
       .innerJoin(userJersey, eq(userJerseyPhoto.userJerseyId, userJersey.id))
@@ -3362,7 +3366,7 @@ export class CollectionService {
     }
 
     const isOwner = row.jerseyUserId === userId;
-    if (!isOwner && row.private) {
+    if (!isOwner && !isVisibleToOthers(row)) {
       throw new NotFoundException("Photo not found");
     }
 
@@ -3811,7 +3815,7 @@ export class CollectionService {
       this.db
         .select({ id: userJersey.id, biddingEnabled: userJersey.biddingEnabled })
         .from(userJersey)
-        .where(and(inArray(userJersey.id, jerseyIds), eq(userJersey.private, false))),
+        .where(and(inArray(userJersey.id, jerseyIds), visibleToOthers())),
       this.loadPhotosForJerseys(jerseyIds, "showcase"),
     ]);
 

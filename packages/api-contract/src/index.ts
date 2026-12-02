@@ -117,6 +117,7 @@ export {
   adminCollectorRowSchema,
   adminCollectorUserIdParamSchema,
   adminCollectorUserSchema,
+  adminJerseyHideRequestSchema,
   adminPageQuerySchema,
   adminTakeDownRequestSchema,
 } from "./admin/collectors.js";

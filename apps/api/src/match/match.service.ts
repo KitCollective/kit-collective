@@ -20,6 +20,7 @@ import { Inject, Injectable, Logger } from "@nestjs/common";
 import { and, asc, desc, eq, inArray, isNull, like, ne, or, sql } from "drizzle-orm";
 import { BillingService } from "../billing/billing.service.js";
 import { loadSideLabel } from "../collection/catalog-side.js";
+import { isVisibleToOthers, visibleToOthers } from "../collection/visible-to-others.js";
 import { requireBetterAuthUrl } from "../config/better-auth-env.js";
 import { DB } from "../db/db.module.js";
 import { NotifyService } from "../notify/notify.service.js";
@@ -48,6 +49,7 @@ const jerseyColumns = {
   size: userJersey.size,
   biddingEnabled: userJersey.biddingEnabled,
   private: userJersey.private,
+  hiddenAt: userJersey.hiddenAt,
   catalogKitId: userJersey.catalogKitId,
 };
 
@@ -61,6 +63,7 @@ type JerseyRow = {
   size: WishlistMatchJersey["size"];
   biddingEnabled: boolean;
   private: boolean;
+  hiddenAt: Date | null;
   catalogKitId: string | null;
 };
 
@@ -79,7 +82,8 @@ function toMatchJersey(row: JerseyRow): WishlistMatchJersey {
     type: row.type,
     size: row.size,
     biddingEnabled: row.biddingEnabled,
-    private: row.private,
+    // The match rule's `private` means "not for other Collectors": Hidden by Staff counts too.
+    private: !isVisibleToOthers(row),
     catalogKitId: row.catalogKitId,
   };
 }
@@ -432,7 +436,7 @@ export class MatchService {
         and(
           ne(userJersey.userId, ownerUserId),
           eq(userJersey.biddingEnabled, true),
-          eq(userJersey.private, false),
+          visibleToOthers(),
           isNull(userJersey.catalogKitId),
         ),
       )

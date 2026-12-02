@@ -627,11 +627,11 @@ Removing one UserJersey and its UserJerseyPhoto bytes. Its patches, Vision logs 
 _Avoid_: unpublish; soft-hide without a column; deleting the collector by default
 
 **Hidden by Staff**:
-A reversible state Staff sets on one UserJersey, with a reason. Other Collectors do not see it, wherever they would not see a Private UserJersey; the owner does, with a notice. Not the owner's Jersey visibility, and not a Take-down. Decided 2026-12-01, not built (ADR-0074, proposed).
+A reversible state Staff sets on one UserJersey, with a reason. Other Collectors do not see it, wherever they would not see a Private UserJersey; the owner does, with a notice. Not the owner's Jersey visibility, and not a Take-down. Staff hides and restores it on the Collector jersey drill in Admin (ADR-0074).
 _Avoid_: setting the owner's `private` from Staff; calling it unpublish or soft delete; using Take-down when the decision may be reversed
 
 **Suspended**:
-A reversible state Staff sets on a User, with a reason. The Collector cannot sign in, their Auth sessions are revoked and their mail and push stop. For other Collectors it works as a block does. Not a deletion. Decided 2026-12-01, not built (ADR-0074, proposed).
+A reversible state Staff sets on a User, with a reason. The Collector cannot sign in, their Auth sessions are revoked and their mail and push stop. For other Collectors it works as a block does. Not a deletion. Decided 2026-12-01, not built (ADR-0074).
 _Avoid_: ban, disable or deactivate as terms; deleting the Collector; a separate visibility rule beside the block
 
 **Report** (UI: **Rapportér**):

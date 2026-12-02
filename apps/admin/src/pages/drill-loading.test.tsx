@@ -132,6 +132,7 @@ function body(path: string): unknown {
       size: "m",
       condition: 8,
       photos: [],
+      hiddenByStaff: null,
     };
   }
   if (path.endsWith("/jerseys") || path === "/admin/audit") {

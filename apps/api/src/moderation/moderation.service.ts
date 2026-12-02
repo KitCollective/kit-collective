@@ -24,6 +24,7 @@ import {
 import { and, desc, eq, gte, ne, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { recordStaffAction } from "../audit/staff-audit.js";
+import { visibleToOthers } from "../collection/visible-to-others.js";
 import { DB } from "../db/db.module.js";
 import { StaffAlertService } from "../notify/staff-alert.service.js";
 
@@ -162,7 +163,7 @@ export class ModerationService {
           and(
             eq(userJersey.id, from.userJerseyId),
             eq(userJersey.userId, peerId),
-            eq(userJersey.private, false),
+            visibleToOthers(),
           ),
         )
         .limit(1);

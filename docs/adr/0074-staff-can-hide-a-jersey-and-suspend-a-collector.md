@@ -1,6 +1,6 @@
 # Staff can hide a jersey and suspend a collector
 
-Nicklas, 2026-12-01. Status: proposed. Terms: **Take-down**, **Hidden by Staff**, **Suspended** in `CONTEXT.md`. Spec: `.scratch/admin-operations/spec.md`.
+Nicklas, 2026-12-01. Status: accepted (Nicklas, 2026-12-02). Terms: **Take-down**, **Hidden by Staff**, **Suspended** in `CONTEXT.md`. Spec: `.scratch/admin-operations/spec.md`.
 
 A collector can report another collector, but the only thing Staff can do about content is Take-down, which is permanent and destroys the evidence. Nothing stops a collector from signing in.
 

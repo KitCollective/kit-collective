@@ -512,6 +512,13 @@
       "when": 1789760000000,
       "tag": "0072_report_user_jersey",
       "breakpoints": true
+    },
+    {
+      "idx": 73,
+      "version": "7",
+      "when": 1789770000000,
+      "tag": "0073_user_jersey_hidden_by_staff",
+      "breakpoints": true
     }
   ]
 }
