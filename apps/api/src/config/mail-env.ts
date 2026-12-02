@@ -15,3 +15,17 @@ export function mailReplyTo(): string | undefined {
   }
   return raw;
 }
+
+/**
+ * What the SES mailer cannot send without. Checked at startup. Credentials are not read here: the
+ * AWS SDK takes them from its standard environment chain.
+ */
+export function requireSesEnv(): { from: string; region: string } {
+  const from = process.env.SES_FROM?.trim();
+  const region = process.env.AWS_REGION?.trim();
+  if (!from || !region) {
+    const missing = [!from && "SES_FROM", !region && "AWS_REGION"].filter(Boolean).join(" and ");
+    throw new Error(`${missing} must be set when MAILER_ADAPTER=ses.`);
+  }
+  return { from, region };
+}

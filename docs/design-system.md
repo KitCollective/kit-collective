@@ -2078,7 +2078,7 @@ Also approved 2026-11-30 and unchanged: the inbox preview line of 08 is **Fra *h
 **Open** (not approved; decide before the mail it blocks is built):
 
 - Every line marked *proposal* in the copy table.
-- **The reply address**: decided 2026-12-02: `support@kitcollective.app` is Reply-To on every mail and `hello@kitcollective.app` is the sender (`SES_FROM`). The code carries it through `MAIL_REPLY_TO` (Reply-To on the SES message, and a `mailto` line under the legal sender line in the Email 2.0 footer when set; neither when unset). The SES adapter still does not send. Still open: whether 03 and 12 get a line that invites a reply again, and its words.
+- **The reply address**: decided 2026-12-02: `support@kitcollective.app` is Reply-To on every mail and `hello@kitcollective.app` is the sender (`SES_FROM`). The code carries it through `MAIL_REPLY_TO` (Reply-To on the SES message, and a `mailto` line under the legal sender line in the Email 2.0 footer when set; neither when unset). Still open: whether 03 and 12 get a line that invites a reply again, and its words.
 - **10 without a price**: what sits under the rail now that the price is gone (nothing, as in 04, until it is redrawn), and where the sentence about the price goes (proposed in the muted line).
 - **11**: the neutral wish jersey has to be exported from Paper (it is drawn on page 20, board "Søg · Klub · Sæsoner og ønske"), in a light and a dark version if the ground needs it; its size and ground in the mail are not drawn.
 - **12**: whether the crest, the player and the size stay in the row beside the club, season and type (the decision names those three only); and the operator's reason, shown in 2026-10-10 as **Årsag**, is no longer drawn.

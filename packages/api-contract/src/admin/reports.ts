@@ -15,8 +15,13 @@ export const adminReportQuerySchema = adminPageQuerySchema.extend({
 
 export type AdminReportQuery = z.infer<typeof adminReportQuerySchema>;
 
+/** `email` and `handle` are null once that Collector deleted their account; the report stays. */
 const reportPartySchema = z
-  .object({ id: z.string().uuid(), email: z.string().email(), handle: z.string() })
+  .object({
+    id: z.string().uuid(),
+    email: z.string().email().nullable(),
+    handle: z.string().nullable(),
+  })
   .strict();
 
 export const adminReportRowSchema = z

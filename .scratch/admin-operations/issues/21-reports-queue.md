@@ -26,7 +26,7 @@ A Report queue, end to end. The existing `moderation_report` row gains a status 
 
 ## State 2026-12-02
 
-Built. Migration 0070 adds `status` (`open`, `actioned`, `dismissed`, default `open`), `closed_by`, `closed_at` and `note` to `moderation_report`, a check that an open report has none of the three and a closed one has all, and an index on status and time. `closed_by` has no foreign key, as in the audit log.
+Built. Migration 0071 adds `status` (`open`, `actioned`, `dismissed`, default `open`), `closed_by`, `closed_at` and `note` to `moderation_report`, a check that an open report has none of the three and a closed one has all, and an index on status and time. `closed_by` has no foreign key, as in the audit log.
 
 The moderation service owns the read and the close; `AdminReportsController` only checks input. The close updates only an open row, so of two closes one wins and the other gets 409 ("This report is already dismissed."). The `report.closed` record is written in the same transaction, with the status before and after and the note as reason. A Collector's own report routes are unchanged.
 
@@ -36,4 +36,6 @@ Found while checking in a browser: the Sheet's input rule also styled radio butt
 
 Not covered: the report drill and the open count (ticket 23). Status label for report state and the radio choice are not in `docs/design-system.md`. Two open rows from the same reporter have the same Close button name.
 
-Tests in `admin-reports.test.ts` and `reports-table.test.tsx`. Checked in a browser against the real API: three reports filed through the Collector route, one closed as dismissed, shown under Dismissed with who and the note, and in the Audit table. Migration 0070 run twice on a copy of development, which has no reports.
+Tests in `admin-reports.test.ts` and `reports-table.test.tsx`. Checked in a browser against the real API: three reports filed through the Collector route, one closed as dismissed, shown under Dismissed with who and the note, and in the Audit table. Migration 0071 run twice on a copy of development, which has no reports.
+
+Changed 2026-12-02 after the self-delete fix (#591, migration 0070): a report stays when either Collector deletes their account, so the queue left-joins both and answers `email` and `handle` as null; Admin shows "Deleted collector" and no link. This ticket's migration moved from 0070 to 0071 so it runs after the fix.

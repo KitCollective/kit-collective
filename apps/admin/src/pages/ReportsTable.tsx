@@ -7,7 +7,7 @@ import { CloseReportSheet } from "../components/CloseReportSheet.js";
 import { oneOf, useListAddress } from "../components/list-address.js";
 import { lastPage, pageParams, TablePagination } from "../components/TablePagination.js";
 import { formatAuthDateTime } from "./auth-event-labels.js";
-import { formatReportStatus, reportName } from "./report-labels.js";
+import { formatReportStatus, reportName, reportPartyName } from "./report-labels.js";
 
 const COLUMNS = 6;
 
@@ -116,19 +116,23 @@ export function ReportsTable() {
                   }}
                 >
                   <td className="data-table-meta">{formatAuthDateTime(row.createdAt)}</td>
-                  <td>{`@${row.reporter.handle}`}</td>
+                  <td>{reportPartyName(row.reporter)}</td>
                   <td>
-                    <button
-                      type="button"
-                      className="btn btn-tertiary"
-                      aria-label={`Open @${row.reported.handle}`}
-                      onClick={(event) => {
-                        event.stopPropagation();
-                        navigate(`/collectors/${row.reported.id}`);
-                      }}
-                    >
-                      {`@${row.reported.handle}`}
-                    </button>
+                    {row.reported.handle ? (
+                      <button
+                        type="button"
+                        className="btn btn-tertiary"
+                        aria-label={`Open ${reportPartyName(row.reported)}`}
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          navigate(`/collectors/${row.reported.id}`);
+                        }}
+                      >
+                        {reportPartyName(row.reported)}
+                      </button>
+                    ) : (
+                      reportPartyName(row.reported)
+                    )}
                   </td>
                   <td className="data-table-primary">{row.reason ?? "—"}</td>
                   <td>{row.conversationId ? "Conversation" : "Profile"}</td>
@@ -137,7 +141,7 @@ export function ReportsTable() {
                       <button
                         type="button"
                         className="btn btn-secondary"
-                        aria-label={`Close report from @${row.reporter.handle}`}
+                        aria-label={`Close report from ${reportPartyName(row.reporter)}`}
                         onClick={(event) => {
                           event.stopPropagation();
                           setClosing(row);
