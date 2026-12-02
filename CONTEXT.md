@@ -635,7 +635,7 @@ A reversible state Staff sets on a User, with a reason. The Collector cannot sig
 _Avoid_: ban, disable or deactivate as terms; deleting the Collector; a separate visibility rule beside the block
 
 **Report** (UI: **Rapportér**):
-One Collector telling Staff about another, stored in **`moderation_report`** with a reason and, when filed from a thread, the Conversation. It is not a block and changes nothing the Collectors see. Staff has no page for it yet; naming the UserJersey it was filed from is decided 2026-12-01 and not built.
+One Collector telling Staff about another, stored in **`moderation_report`** with a reason and, when filed from a thread, the Conversation. It is not a block and changes nothing the Collectors see. A report stays when either Collector deletes their account, with the deleted account's id and nothing behind it. Staff has no page for it yet; naming the UserJersey it was filed from is decided 2026-12-01 and not built.
 _Avoid_: hiding anything because a Report exists; telling the reported Collector who filed it; a Report as a Linear or Notion item
 
 **Staff audit log**:
