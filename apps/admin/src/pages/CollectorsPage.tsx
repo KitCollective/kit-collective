@@ -1,16 +1,10 @@
 import {
-  type AdminAuthEvents,
-  type AdminCollectorJerseyIndex,
   type AdminCollectorJerseyIndexRow,
-  type AdminCollectorList,
   type AdminCollectorRow,
   type AdminVisionImproveRow,
-  type AdminVisionImproves,
   type AdminVisionLabelFieldHits,
   type AdminVisionLabelIdentity,
   type AdminVisionLabelRow,
-  type AdminVisionLabels,
-  type AuthSecurityDetections,
   adminAuthEventsSchema,
   adminCollectorJerseyIndexSchema,
   adminCollectorListSchema,
@@ -24,19 +18,15 @@ import {
   type VisionEvalClass,
   type VisionUserAction,
 } from "@kit/api-contract";
-import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from "react";
+import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { apiFetch } from "../api/client.js";
+import { useApiResource } from "../api/use-api-resource.js";
 import { useAuth } from "../auth/AuthProvider.js";
-import { useAdminChrome } from "../components/AdminShell.js";
 import { AuthenticatedImage } from "../components/AuthenticatedImage.js";
-import {
-  lastPage,
-  pageInScope,
-  pageParams,
-  type ScopedPage,
-  TablePagination,
-} from "../components/TablePagination.js";
+import { HeaderSearch } from "../components/HeaderSearch.js";
+import { oneOf, useListAddress } from "../components/list-address.js";
+import { lastPage, pageParams, TablePagination } from "../components/TablePagination.js";
 import { formatAuthDateTime, formatAuthEventKind } from "./auth-event-labels.js";
 
 const USER_DATA_TABLES = [
@@ -73,20 +63,18 @@ function tableLabel(table: UserDataTable): string {
   }
 }
 
-function tableSearchPlaceholder(table: UserDataTable): string {
+/** What the search field says; null for a table the API cannot search. */
+function tableSearchPlaceholder(table: UserDataTable): string | null {
   switch (table) {
     case "user":
       return "Search users";
     case "jersey":
       return "Search jerseys";
     case "auth-events":
-      return "Search Auth events";
     case "auth-security":
-      return "Search Auth security";
     case "vision-labels":
-      return "Search Vision labels";
     case "vision-improve":
-      return "Search Vision improve";
+      return null;
     default: {
       const exhaustive: never = table;
       return exhaustive;
@@ -168,20 +156,13 @@ async function refreshAuthSecurity(token: string): Promise<string | null> {
 export function CollectorsPage() {
   const { token } = useAuth();
   const navigate = useNavigate();
-  const { search, setSearchPlaceholder } = useAdminChrome();
-  const [table, setTable] = useState<UserDataTable>("user");
-  const [users, setUsers] = useState<AdminCollectorList | null>(null);
-  const [jerseys, setJerseys] = useState<AdminCollectorJerseyIndex | null>(null);
-  const [authEvents, setAuthEvents] = useState<AdminAuthEvents | null>(null);
-  const [authSecurity, setAuthSecurity] = useState<AuthSecurityDetections | null>(null);
-  const [visionLabels, setVisionLabels] = useState<AdminVisionLabels | null>(null);
-  const [visionImprove, setVisionImprove] = useState<AdminVisionImproves | null>(null);
-  const [classFilter, setClassFilter] = useState<VisionEvalClass | "">("");
-  const [userActionFilter, setUserActionFilter] = useState<VisionUserAction | "">("");
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const { params: address, page, q: addressSearch, change } = useListAddress();
+  const table = oneOf(USER_DATA_TABLES, address.get("table")) ?? "user";
+  const classFilter = oneOf(VISION_EVAL_CLASSES, address.get("class")) ?? "";
+  const userActionFilter = oneOf(VISION_USER_ACTIONS, address.get("action")) ?? "";
+  const searchLabel = tableSearchPlaceholder(table);
+  const q = searchLabel ? addressSearch : "";
   const [focusedRowIndex, setFocusedRowIndex] = useState(0);
-  const [scopedPage, setScopedPage] = useState<ScopedPage>({ scope: "", page: 0 });
   const [pendingImproveId, setPendingImproveId] = useState<string | null>(null);
   const [improveFailure, setImproveFailure] = useState<string | null>(null);
   const [improveDecisions, setImproveDecisions] = useState(0);
@@ -189,153 +170,95 @@ export function CollectorsPage() {
   // One refresh per opening of the Auth security tab, whatever re-reads follow.
   const securityRefresh = useRef<Promise<string | null> | null>(null);
 
-  const query = useMemo(() => ({ q: search.trim() || undefined }), [search]);
-  const pageScope = `${table}:${query.q ?? ""}`;
-  const page = pageInScope(scopedPage, pageScope);
-
   useEffect(() => {
-    setSearchPlaceholder(tableSearchPlaceholder(table));
-  }, [setSearchPlaceholder, table]);
-
-  // biome-ignore lint/correctness/useExhaustiveDependencies: a decision reads the page again.
-  useEffect(() => {
-    if (!token) {
-      return;
-    }
-    let cancelled = false;
-    setLoading(true);
-    const params = pageParams(page);
-    if (query.q) {
-      params.set("q", query.q);
-    }
-
-    function clearTables() {
-      setUsers(null);
-      setJerseys(null);
-      setAuthEvents(null);
-      setAuthSecurity(null);
-      setVisionLabels(null);
-      setVisionImprove(null);
-    }
-
     if (table !== "auth-security") {
       securityRefresh.current = null;
       setRefreshFailure(null);
     }
+  }, [table]);
 
-    let request: Promise<void>;
-    if (table === "user") {
-      request = apiFetch<AdminCollectorList>(`/admin/collectors?${params}`, { token }).then(
-        (body) => {
-          if (cancelled) {
-            return;
-          }
-          clearTables();
-          setUsers(adminCollectorListSchema.parse(body));
-        },
-      );
-    } else if (table === "jersey") {
-      request = apiFetch<AdminCollectorJerseyIndex>(`/admin/collectors/jerseys?${params}`, {
-        token,
-      }).then((body) => {
-        if (cancelled) {
-          return;
-        }
-        clearTables();
-        setJerseys(adminCollectorJerseyIndexSchema.parse(body));
-      });
-    } else if (table === "auth-events") {
-      request = apiFetch<AdminAuthEvents>(`/admin/auth/events?${params}`, { token }).then(
-        (body) => {
-          if (cancelled) {
-            return;
-          }
-          clearTables();
-          setAuthEvents(adminAuthEventsSchema.parse(body));
-        },
-      );
-    } else if (table === "auth-security") {
-      securityRefresh.current ??= refreshAuthSecurity(token);
-      request = securityRefresh.current.then(async (failure) => {
-        if (cancelled) {
-          return;
-        }
-        const body = await apiFetch<AuthSecurityDetections>(`/admin/auth/security?${params}`, {
-          token,
-        });
-        if (cancelled) {
-          return;
-        }
-        clearTables();
-        setAuthSecurity(authSecurityDetectionsSchema.parse(body));
-        setRefreshFailure(failure);
-      });
-    } else if (table === "vision-labels") {
-      const params = pageParams(page);
-      if (classFilter) {
-        params.set("class", classFilter);
-      }
-      if (userActionFilter) {
-        params.set("user_action", userActionFilter);
-      }
-      request = apiFetch<AdminVisionLabels>(`/admin/vision/labels?${params}`, { token }).then(
-        (body) => {
-          if (cancelled) {
-            return;
-          }
-          clearTables();
-          setVisionLabels(adminVisionLabelsSchema.parse(body));
-        },
-      );
-    } else if (table === "vision-improve") {
-      request = apiFetch<AdminVisionImproves>(`/admin/vision/improve?${pageParams(page)}`, {
-        token,
-      }).then((body) => {
-        if (cancelled) {
-          return;
-        }
-        const list = adminVisionImprovesSchema.parse(body);
-        clearTables();
-        setVisionImprove(list);
-        const last = lastPage(list.total);
-        if (page > last) {
-          setScopedPage({ scope: pageScope, page: last });
-        }
-      });
-    } else {
-      const exhaustive: never = table;
-      request = Promise.reject(new Error(`Unknown user data table: ${exhaustive}`));
+  function pathOf(shown: UserDataTable, path: string): string | null {
+    if (table !== shown) {
+      return null;
     }
+    const params = pageParams(page);
+    if (q) {
+      params.set("q", q);
+    }
+    if (table === "vision-labels" && classFilter) {
+      params.set("class", classFilter);
+    }
+    if (table === "vision-labels" && userActionFilter) {
+      params.set("user_action", userActionFilter);
+    }
+    return `${path}?${params}`;
+  }
 
-    request
-      .then(() => {
-        if (cancelled) {
-          return;
-        }
-        setFocusedRowIndex(0);
-        setError(null);
-      })
-      .catch((fetchError) => {
-        if (cancelled) {
-          return;
-        }
-        setUsers(null);
-        setJerseys(null);
-        setAuthEvents(null);
-        setAuthSecurity(null);
-        setVisionLabels(null);
-        setVisionImprove(null);
-        setError(fetchError instanceof Error ? fetchError.message : "Failed to load user data");
-      })
-      .finally(() => {
-        if (!cancelled) {
-          setLoading(false);
-        }
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [token, query, table, page, pageScope, classFilter, userActionFilter, improveDecisions]);
+  const lists = {
+    user: useApiResource(pathOf("user", "/admin/collectors"), adminCollectorListSchema, {
+      failure: "Failed to load users",
+    }),
+    jersey: useApiResource(
+      pathOf("jersey", "/admin/collectors/jerseys"),
+      adminCollectorJerseyIndexSchema,
+      { failure: "Failed to load jerseys" },
+    ),
+    "auth-events": useApiResource(
+      pathOf("auth-events", "/admin/auth/events"),
+      adminAuthEventsSchema,
+      { failure: "Failed to load Auth events" },
+    ),
+    "auth-security": useApiResource(
+      pathOf("auth-security", "/admin/auth/security"),
+      authSecurityDetectionsSchema,
+      {
+        failure: "Failed to load Auth security",
+        before: async () => {
+          if (!token) {
+            return;
+          }
+          securityRefresh.current ??= refreshAuthSecurity(token);
+          const refresh = securityRefresh.current;
+          const failure = await refresh;
+          if (securityRefresh.current === refresh) {
+            setRefreshFailure(failure);
+          }
+        },
+      },
+    ),
+    "vision-labels": useApiResource(
+      pathOf("vision-labels", "/admin/vision/labels"),
+      adminVisionLabelsSchema,
+      { failure: "Failed to load Vision labels" },
+    ),
+    "vision-improve": useApiResource(
+      pathOf("vision-improve", "/admin/vision/improve"),
+      adminVisionImprovesSchema,
+      { failure: "Failed to load Vision improve", revision: improveDecisions },
+    ),
+  };
+  const { data: list, error, loading } = lists[table];
+  const users = lists.user.data;
+  const jerseys = lists.jersey.data;
+  const authEvents = lists["auth-events"].data;
+  const authSecurity = lists["auth-security"].data;
+  const visionLabels = lists["vision-labels"].data;
+  const visionImprove = lists["vision-improve"].data;
+
+  useEffect(() => {
+    if (list) {
+      setFocusedRowIndex(0);
+    }
+  }, [list]);
+
+  // The last row of the last page was decided.
+  const pastImproves = visionImprove !== null && page > lastPage(visionImprove.total);
+  const lastImprovePage = visionImprove ? lastPage(visionImprove.total) : 0;
+  useEffect(() => {
+    if (pastImproves) {
+      change({ page: lastImprovePage, replace: true });
+    }
+  }, [pastImproves, lastImprovePage, change]);
 
   function openUser(row: AdminCollectorRow) {
     navigate(`/collectors/${row.id}`);
@@ -408,23 +331,18 @@ export function CollectorsPage() {
   }
 
   const columns = columnCount(table);
-  const pagedLists = {
-    user: users,
-    jersey: jerseys,
-    "auth-events": authEvents,
-    "auth-security": authSecurity,
-    "vision-labels": visionLabels,
-    "vision-improve": visionImprove,
-  };
   const visionFiltersActive = classFilter !== "" || userActionFilter !== "";
 
   function filterVisionLabels(filters: {
     evalClass?: VisionEvalClass | "";
     userAction?: VisionUserAction | "";
   }) {
-    setClassFilter(filters.evalClass ?? classFilter);
-    setUserActionFilter(filters.userAction ?? userActionFilter);
-    setScopedPage({ scope: "", page: 0 });
+    change({
+      set: {
+        class: filters.evalClass ?? classFilter,
+        action: filters.userAction ?? userActionFilter,
+      },
+    });
     setFocusedRowIndex(0);
   }
 
@@ -459,6 +377,14 @@ export function CollectorsPage() {
 
   return (
     <div className="list-page">
+      {searchLabel ? (
+        <HeaderSearch
+          key={table}
+          label={searchLabel}
+          value={q}
+          onSearch={(next) => change({ set: { q: next || null }, replace: true })}
+        />
+      ) : null}
       <div className="toolbar">
         <fieldset className="chip-group toolbar-chips">
           <legend className="chip-group-legend">User Data tables</legend>
@@ -469,11 +395,10 @@ export function CollectorsPage() {
               className="chip"
               aria-pressed={table === entityType}
               onClick={() => {
-                setTable(entityType);
+                // A search belongs to the table it was typed for.
+                change({ set: { table: entityType, q: null } });
                 setImproveFailure(null);
-                setScopedPage({ scope: "", page: 0 });
                 setFocusedRowIndex(0);
-                navigate("/collectors");
               }}
             >
               {tableLabel(entityType)}
@@ -624,12 +549,18 @@ export function CollectorsPage() {
                   </div>
                 </td>
               </tr>
+            ) : error ? (
+              <tr>
+                <td colSpan={columns}>
+                  <div className="empty-state data-table-empty">Could not be loaded.</div>
+                </td>
+              </tr>
             ) : table === "user" && (!users || users.rows.length === 0) ? (
               <tr>
                 <td colSpan={columns}>
                   <div className="empty-state data-table-empty">
-                    <h2>No users yet</h2>
-                    <p>Registered users will appear here.</p>
+                    <h2>{q ? "No users match" : "No users yet"}</h2>
+                    <p>{q ? "Try a different search." : "Registered users will appear here."}</p>
                   </div>
                 </td>
               </tr>
@@ -637,8 +568,10 @@ export function CollectorsPage() {
               <tr>
                 <td colSpan={columns}>
                   <div className="empty-state data-table-empty">
-                    <h2>No jerseys yet</h2>
-                    <p>Saved collector jerseys will appear here.</p>
+                    <h2>{q ? "No jerseys match" : "No jerseys yet"}</h2>
+                    <p>
+                      {q ? "Try a different search." : "Saved collector jerseys will appear here."}
+                    </p>
                   </div>
                 </td>
               </tr>
@@ -837,9 +770,9 @@ export function CollectorsPage() {
       <TablePagination
         label={table === "auth-security" ? "detections" : tableLabel(table).toLowerCase()}
         page={page}
-        list={pagedLists[table]}
+        list={list}
         loading={loading}
-        onPage={(next) => setScopedPage({ scope: pageScope, page: next })}
+        onPage={(next) => change({ page: next })}
       />
     </div>
   );

@@ -28,10 +28,10 @@ const PLACES = [
 type HeaderMenu = "pin" | "alerts" | "help" | "places" | "account";
 
 export type AdminChromeContext = {
-  search: string;
-  setSearch: (value: string) => void;
-  searchPlaceholder: string;
-  setSearchPlaceholder: (value: string) => void;
+  /** Where the page's HeaderSearch goes. */
+  searchSlot: HTMLElement | null;
+  /** The path with the view it last had in this shell: its table, page, search and filters. */
+  lastView: (path: string) => string;
 };
 
 export function useAdminChrome(): AdminChromeContext {
@@ -72,8 +72,14 @@ export function AdminShell() {
   const navigate = useNavigate();
   const menuRef = useRef<HTMLDivElement>(null);
   const [openMenu, setOpenMenu] = useState<HeaderMenu | null>(null);
-  const [search, setSearch] = useState("");
-  const [searchPlaceholder, setSearchPlaceholder] = useState("Search");
+  const [searchSlot, setSearchSlot] = useState<HTMLElement | null>(null);
+  const views = useRef(new Map<string, string>());
+
+  useEffect(() => {
+    views.current.set(location.pathname, location.search);
+  }, [location.pathname, location.search]);
+
+  const lastView = useCallback((path: string) => `${path}${views.current.get(path) ?? ""}`, []);
 
   const closeMenu = useCallback(() => setOpenMenu(null), []);
 
@@ -136,19 +142,7 @@ export function AdminShell() {
           <BrandLogo variant="wordmark" />
         </h1>
 
-        <label className="header-search">
-          <span className="header-search-icon" aria-hidden="true">
-            <SearchIcon />
-          </span>
-          <input
-            className="search-field"
-            type="search"
-            placeholder={searchPlaceholder}
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-            aria-label={searchPlaceholder}
-          />
-        </label>
+        <div ref={setSearchSlot} />
 
         <div className="header-actions" ref={menuRef}>
           <div className="header-menu">
@@ -277,16 +271,7 @@ export function AdminShell() {
       </header>
 
       <main className="app-main">
-        <Outlet
-          context={
-            {
-              search,
-              setSearch,
-              searchPlaceholder,
-              setSearchPlaceholder,
-            } satisfies AdminChromeContext
-          }
-        />
+        <Outlet context={{ searchSlot, lastView } satisfies AdminChromeContext} />
       </main>
     </div>
   );
@@ -322,21 +307,6 @@ function HeaderEmptyMenu({ label, copy }: { label: string; copy: string }) {
     <div className="header-menu-list header-menu-list--empty" role="status" aria-label={label}>
       <p className="header-menu-empty">{copy}</p>
     </div>
-  );
-}
-
-function SearchIcon() {
-  return (
-    <svg width="20" height="20" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
-      <circle cx="7" cy="7" r="4.5" fill="none" stroke="currentColor" strokeWidth="1.5" />
-      <path
-        d="M10.5 10.5L14 14"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.5"
-        strokeLinecap="round"
-      />
-    </svg>
   );
 }
 

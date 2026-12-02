@@ -7,13 +7,14 @@ import {
   adminClubSeasonKitsFetchSchema,
 } from "@kit/api-contract";
 import { Fragment, type KeyboardEvent, useEffect, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { apiFetch } from "../api/client.js";
 import { useAuth } from "../auth/AuthProvider.js";
 import { AuthenticatedImage } from "../components/AuthenticatedImage.js";
 import { prefetchAuthenticatedBlobs } from "../components/authenticated-image-cache.js";
 import { BackLink } from "../components/BackLink.js";
 import { CatalogMark } from "../components/CatalogMark.js";
+import { oneOf } from "../components/list-address.js";
 import { groupSquadPlayers } from "./club-drill-squad.js";
 import { peekClubSeasonDrill, putClubSeasonDrill } from "./club-season-cache.js";
 import {
@@ -128,9 +129,13 @@ export function ClubDrillPage() {
   const { token } = useAuth();
   const navigate = useNavigate();
   const [club, setClub] = useState<AdminClubDrill | null>(null);
-  const [seasonId, setSeasonId] = useState("");
   const [seasonDrill, setSeasonDrill] = useState<AdminClubSeasonDrill | null>(null);
-  const [tab, setTab] = useState<ClubTab>("players");
+  const [view, setView] = useSearchParams();
+  const tab = oneOf(CLUB_TABS, view.get("tab")) ?? "players";
+  const seasonId = resolveSeasonIdForClub(
+    view.get("season") ?? "",
+    club && club.id === clubId ? club.seasons : [],
+  );
   const [seasonLoading, setSeasonLoading] = useState(false);
   const [focusedRowIndex, setFocusedRowIndex] = useState(0);
   const [error, setError] = useState<string | null>(null);
@@ -149,7 +154,6 @@ export function ClubDrillPage() {
         }
         const parsed = adminClubDrillSchema.parse(body);
         setClub(parsed);
-        setSeasonId((current) => resolveSeasonIdForClub(current, parsed.seasons));
         setError(null);
       })
       .catch((fetchError) => {
@@ -279,6 +283,17 @@ export function ClubDrillPage() {
     }
   }
 
+  function showView(name: "tab" | "season", value: string) {
+    setView(
+      (current) => {
+        const next = new URLSearchParams(current);
+        next.set(name, value);
+        return next;
+      },
+      { replace: true },
+    );
+  }
+
   function openJersey(kitId: string) {
     navigate(`/stamdata/kits/${kitId}`);
   }
@@ -288,12 +303,9 @@ export function ClubDrillPage() {
       return;
     }
     event.preventDefault();
-    setTab((current) => {
-      const index = CLUB_TABS.indexOf(current);
-      const delta = event.key === "ArrowRight" ? 1 : -1;
-      const next = (index + delta + CLUB_TABS.length) % CLUB_TABS.length;
-      return CLUB_TABS[next] ?? current;
-    });
+    const delta = event.key === "ArrowRight" ? 1 : -1;
+    const next = (CLUB_TABS.indexOf(tab) + delta + CLUB_TABS.length) % CLUB_TABS.length;
+    showView("tab", CLUB_TABS[next] ?? tab);
   }
 
   function handleJerseyKeyDown(
@@ -446,7 +458,7 @@ export function ClubDrillPage() {
             aria-controls="club-tabpanel"
             tabIndex={tab === "players" ? 0 : -1}
             onClick={() => {
-              setTab("players");
+              showView("tab", "players");
               setFocusedRowIndex(0);
             }}
           >
@@ -461,7 +473,7 @@ export function ClubDrillPage() {
             aria-controls="club-tabpanel"
             tabIndex={tab === "jerseys" ? 0 : -1}
             onClick={() => {
-              setTab("jerseys");
+              showView("tab", "jerseys");
               setFocusedRowIndex(0);
             }}
           >
@@ -476,7 +488,7 @@ export function ClubDrillPage() {
             aria-controls="club-tabpanel"
             tabIndex={tab === "honours" ? 0 : -1}
             onClick={() => {
-              setTab("honours");
+              showView("tab", "honours");
               setFocusedRowIndex(0);
             }}
           >
@@ -491,7 +503,7 @@ export function ClubDrillPage() {
                 id="club-season"
                 value={routedClub ? seasonId : ""}
                 disabled={!routedClub || routedClub.seasons.length === 0 || fetchingKits}
-                onChange={(event) => setSeasonId(event.target.value)}
+                onChange={(event) => showView("season", event.target.value)}
               >
                 {routedClub && routedClub.seasons.length > 0 ? (
                   routedClub.seasons.map((season) => (

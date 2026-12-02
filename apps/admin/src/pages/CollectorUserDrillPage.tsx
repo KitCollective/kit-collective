@@ -1,7 +1,5 @@
 import {
-  type AdminCollectorJerseyList,
   type AdminCollectorUser,
-  type AuthEvents,
   adminCollectorJerseyListSchema,
   adminCollectorUserSchema,
   authEventsSchema,
@@ -11,18 +9,14 @@ import {
 import { type KeyboardEvent, useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { apiFetch } from "../api/client.js";
+import { useApiResource } from "../api/use-api-resource.js";
 import { useAuth } from "../auth/AuthProvider.js";
 import { AuthenticatedImage } from "../components/AuthenticatedImage.js";
 import { BackLink } from "../components/BackLink.js";
 import { ConfirmSheet } from "../components/ConfirmSheet.js";
 import { GrantCompSheet } from "../components/GrantCompSheet.js";
-import {
-  PAGE_SIZE,
-  pageInScope,
-  pageParams,
-  type ScopedPage,
-  TablePagination,
-} from "../components/TablePagination.js";
+import { useListAddress } from "../components/list-address.js";
+import { PAGE_SIZE, pageParams, TablePagination } from "../components/TablePagination.js";
 import { formatAuthDateTime, formatAuthEventKind } from "./auth-event-labels.js";
 
 function formatEntitlementSource(source: Entitlement["source"]): string {
@@ -59,13 +53,23 @@ export function CollectorUserDrillPage() {
   const { userId } = useParams();
   const { token, user: currentUser } = useAuth();
   const navigate = useNavigate();
-  const [collector, setCollector] = useState<AdminCollectorUser | null>(null);
-  const [jerseys, setJerseys] = useState<AdminCollectorJerseyList | null>(null);
-  const [jerseysLoading, setJerseysLoading] = useState(true);
-  const [jerseysError, setJerseysError] = useState<string | null>(null);
-  const [scopedPage, setScopedPage] = useState<ScopedPage>({ scope: "", page: 0 });
-  const [authEvents, setAuthEvents] = useState<AuthEvents | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const { page, change } = useListAddress();
+  const path = userId ? `/admin/collectors/${userId}` : null;
+  const user = useApiResource(path, adminCollectorUserSchema, {
+    failure: "Failed to load collector",
+  });
+  const events = useApiResource(path && `${path}/auth-events`, authEventsSchema, {
+    failure: "Failed to load Auth events",
+  });
+  const jerseyList = useApiResource(
+    path && `${path}/jerseys?${pageParams(page)}`,
+    adminCollectorJerseyListSchema,
+    { failure: "Failed to load jerseys" },
+  );
+  const collector = user.data;
+  const authEvents = events.data;
+  const jerseys = jerseyList.data;
+  const error = user.error ?? jerseyList.error ?? events.error;
   const [roleError, setRoleError] = useState<string | null>(null);
   const [roleSheetOpen, setRoleSheetOpen] = useState(false);
   const [pendingRole, setPendingRole] = useState<"user" | "admin" | null>(null);
@@ -79,63 +83,10 @@ export function CollectorUserDrillPage() {
   const [revoking, setRevoking] = useState(false);
 
   useEffect(() => {
-    if (!token || !userId) {
-      return;
+    if (jerseys) {
+      setFocusedRowIndex(0);
     }
-    Promise.all([
-      apiFetch<AdminCollectorUser>(`/admin/collectors/${userId}`, { token }),
-      apiFetch<AuthEvents>(`/admin/collectors/${userId}/auth-events`, { token }),
-    ])
-      .then(([userBody, eventsBody]) => {
-        setCollector(adminCollectorUserSchema.parse(userBody));
-        setAuthEvents(authEventsSchema.parse(eventsBody));
-        setError(null);
-      })
-      .catch((fetchError) => {
-        setCollector(null);
-        setAuthEvents(null);
-        setError(fetchError instanceof Error ? fetchError.message : "Failed to load collector");
-      });
-  }, [token, userId]);
-
-  const pageScope = userId ?? "";
-  const page = pageInScope(scopedPage, pageScope);
-
-  useEffect(() => {
-    if (!token || !userId) {
-      return;
-    }
-    let cancelled = false;
-    setJerseysLoading(true);
-    apiFetch<AdminCollectorJerseyList>(`/admin/collectors/${userId}/jerseys?${pageParams(page)}`, {
-      token,
-    })
-      .then((body) => {
-        if (cancelled) {
-          return;
-        }
-        setJerseys(adminCollectorJerseyListSchema.parse(body));
-        setFocusedRowIndex(0);
-        setJerseysError(null);
-      })
-      .catch((fetchError) => {
-        if (cancelled) {
-          return;
-        }
-        setJerseys(null);
-        setJerseysError(
-          fetchError instanceof Error ? fetchError.message : "Failed to load jerseys",
-        );
-      })
-      .finally(() => {
-        if (!cancelled) {
-          setJerseysLoading(false);
-        }
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [token, userId, page]);
+  }, [jerseys]);
 
   const isSelf = currentUser?.id === userId;
   const isLastAdmin = collector?.role === "admin" && (collector?.adminCount ?? 0) <= 1;
@@ -214,7 +165,7 @@ export function CollectorUserDrillPage() {
         method: "PATCH",
         body: JSON.stringify({ role: pendingRole }),
       });
-      setCollector(adminCollectorUserSchema.parse(updated));
+      user.replace(adminCollectorUserSchema.parse(updated));
       setRoleSheetOpen(false);
       setPendingRole(null);
     } catch (updateError) {
@@ -240,7 +191,7 @@ export function CollectorUserDrillPage() {
         },
       );
       const parsedEntitlement = grantCompResponseSchema.parse(entitlement);
-      setCollector(
+      user.replace(
         adminCollectorUserSchema.parse({
           ...collector,
           entitlement: parsedEntitlement,
@@ -265,7 +216,9 @@ export function CollectorUserDrillPage() {
       await apiFetch(`/admin/collectors/${userId}/sessions/revoke`, { token, method: "POST" });
       setRevokeOpen(false);
     } catch (revokeError) {
-      setError(revokeError instanceof Error ? revokeError.message : "Failed to revoke sessions");
+      setRoleError(
+        revokeError instanceof Error ? revokeError.message : "Failed to revoke sessions",
+      );
     } finally {
       setRevoking(false);
     }
@@ -284,8 +237,10 @@ export function CollectorUserDrillPage() {
         <h2>{collector?.email ?? "Collector"}</h2>
       </div>
 
-      {error || jerseysError ? <div className="banner-error">{error ?? jerseysError}</div> : null}
+      {error ? <div className="banner-error">{error}</div> : null}
       {roleError ? <div className="banner-error">{roleError}</div> : null}
+
+      {user.loading ? <p className="type-body">Loading collector…</p> : null}
 
       {collector ? (
         <section className="summary-panel">
@@ -379,7 +334,15 @@ export function CollectorUserDrillPage() {
               </tr>
             </thead>
             <tbody>
-              {!jerseys || jerseys.rows.length === 0 ? (
+              {!jerseys ? (
+                <tr>
+                  <td colSpan={4}>
+                    <div className="empty-state data-table-empty">
+                      {jerseyList.loading ? "Loading jerseys…" : "Could not be loaded."}
+                    </div>
+                  </td>
+                </tr>
+              ) : jerseys.rows.length === 0 ? (
                 <tr>
                   <td colSpan={4}>
                     <div className="empty-state data-table-empty">
@@ -420,8 +383,8 @@ export function CollectorUserDrillPage() {
             label="jerseys"
             page={page}
             list={jerseys}
-            loading={jerseysLoading}
-            onPage={(next) => setScopedPage({ scope: pageScope, page: next })}
+            loading={jerseyList.loading}
+            onPage={(next) => change({ page: next })}
           />
         ) : null}
       </section>
@@ -438,7 +401,15 @@ export function CollectorUserDrillPage() {
               </tr>
             </thead>
             <tbody>
-              {!authEvents || authEvents.events.length === 0 ? (
+              {!authEvents ? (
+                <tr>
+                  <td colSpan={3}>
+                    <div className="empty-state data-table-empty">
+                      {events.loading ? "Loading Auth events…" : "Could not be loaded."}
+                    </div>
+                  </td>
+                </tr>
+              ) : authEvents.events.length === 0 ? (
                 <tr>
                   <td colSpan={3}>
                     <div className="empty-state data-table-empty">
