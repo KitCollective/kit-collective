@@ -1,10 +1,13 @@
 import {
   VISION_CONFIDENCE_PRESELECT,
   VISION_CONFIDENCE_SUGGEST,
+  VISION_SEASON_SUGGESTION_CAP,
   type VisionEvalEntityHints,
   type VisionFieldPreselect,
   type VisionJobStatus,
+  type VisionSeasonSuggestion,
   type VisionSuggestions,
+  visionSeasonSuggestionSchema,
 } from "@kit/api-contract";
 import type { IdentityVisionHints } from "./identity-vision-prompt.js";
 import type { VisionFieldConfidences, VisionInferenceResult } from "./vision.adapter.js";
@@ -233,6 +236,28 @@ export function parseVisionEvalHints(raw: string | null | undefined): VisionEval
   }
 }
 
+/** The offered seasons live in `visionRaw`, beside the model's own reading. */
+export function parseSeasonSuggestions(
+  raw: string | null | undefined,
+): VisionSeasonSuggestion[] | undefined {
+  if (!raw) {
+    return undefined;
+  }
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (!isRecord(parsed)) {
+      return undefined;
+    }
+    const rows = visionSeasonSuggestionSchema
+      .array()
+      .max(VISION_SEASON_SUGGESTION_CAP)
+      .safeParse(parsed.seasonSuggestions);
+    return rows.success && rows.data.length > 0 ? rows.data : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 export type VisionEvalPhotoMeta = {
   photoCount: number;
   photoBytes: number[];
@@ -243,10 +268,12 @@ export function encodeVisionEvalRaw(
   hints: IdentityVisionHints,
   kitHitCount?: number,
   photos?: VisionEvalPhotoMeta,
+  seasonSuggestions?: VisionSeasonSuggestion[],
 ): string {
   return JSON.stringify({
     ...hints,
     ...(kitHitCount === undefined ? {} : { kitHitCount }),
+    ...(seasonSuggestions?.length ? { seasonSuggestions } : {}),
     ...(photos ?? {}),
   });
 }
@@ -417,6 +444,10 @@ export function resolveIdentityJob(result: VisionInferenceResult | null): Resolv
 
   if (result.catalogKitId && seasonGate !== "omit") {
     suggestions.catalogKitId = result.catalogKitId;
+  }
+
+  if ((suggestions.clubId || suggestions.nationalTeamId) && !fieldPreselect.season) {
+    suggestions.seasonSuggestions = parseSeasonSuggestions(result.visionRaw);
   }
 
   const hasSuggestion = Boolean(

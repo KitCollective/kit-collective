@@ -15,7 +15,7 @@ import {
   teamSeason,
 } from "@kit/db";
 import { Logger } from "@nestjs/common";
-import { and, eq, inArray, or, type SQL, type SQLWrapper, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, or, type SQL, type SQLWrapper, sql } from "drizzle-orm";
 import type { IdentityVisionHints } from "./identity-vision-prompt.js";
 import type { VisionFieldConfidences, VisionInferenceResult } from "./vision.adapter.js";
 import {
@@ -39,6 +39,7 @@ import {
   reconcileHintSeasonWithSquad,
   scoreLabelMatch,
 } from "./vision-kit-lock.js";
+import type { SideKitCandidate } from "./vision-season-match.js";
 
 export type VisionCatalogHints = IdentityVisionHints;
 
@@ -63,6 +64,8 @@ type SquadRow = {
 };
 
 const KIT_HIT_LIMIT = 40;
+/** Above the largest side in the catalog (166 kits in December 2026). */
+const SIDE_KIT_LIMIT = 250;
 const SIDE_LABEL_LIMIT = 40;
 const PLAYER_LABEL_LIMIT = 20;
 const PATCH_LABEL_LIMIT = 10;
@@ -382,6 +385,119 @@ export class VisionCatalogMapper {
         },
       ];
     });
+  }
+
+  /**
+   * Every catalog Kit of one side, oldest first, narrowed to the manufacturer on
+   * the shirt and to the named player's seasons when either leaves anything.
+   */
+  async listSideKitCandidates(
+    side: { id: string; kind: CatalogSideKind },
+    narrow: { manufacturerHint?: string; playerId?: string } = {},
+  ): Promise<SideKitCandidate[]> {
+    const rows = await this.db
+      .select({
+        kitId: kit.id,
+        clubId: kit.clubId,
+        nationalTeamId: kit.nationalTeamId,
+        seasonId: kit.seasonId,
+        seasonLabel: season.label,
+        type: kit.type,
+        manufacturerId: kit.manufacturerId,
+        sponsorName: kit.sponsorName,
+        colorNames: kit.colorNames,
+        design: kit.design,
+      })
+      .from(kit)
+      .innerJoin(season, eq(kit.seasonId, season.id))
+      .where(kitSideEquals({ ...side, score: 0 }))
+      .orderBy(desc(season.startsOn), asc(kit.type), asc(kit.id))
+      .limit(SIDE_KIT_LIMIT);
+    const names = await this.manufacturerNames(rows.map((row) => row.manufacturerId));
+    let candidates: SideKitCandidate[] = rows.reverse().map((row) => ({
+      kitId: row.kitId,
+      clubId: row.clubId,
+      nationalTeamId: row.nationalTeamId,
+      seasonId: row.seasonId,
+      seasonLabel: row.seasonLabel,
+      type: row.type,
+      manufacturer: names.get(row.manufacturerId ?? "")?.[0] ?? "",
+      sponsor: row.sponsorName ?? "",
+      colorNames: row.colorNames,
+      design: row.design,
+    }));
+
+    const manufacturerHint = narrow.manufacturerHint?.trim();
+    if (manufacturerHint) {
+      const made = new Set(
+        [...names]
+          .filter(([, texts]) => texts.some((text) => scoreLabelMatch(text, manufacturerHint) > 0))
+          .map(([id]) => id),
+      );
+      const kitIds = new Set(
+        rows.filter((row) => made.has(row.manufacturerId ?? "")).map((row) => row.kitId),
+      );
+      candidates = narrowed(candidates, (row) => kitIds.has(row.kitId));
+    }
+
+    if (narrow.playerId) {
+      const seasonIds = new Set(await this.listPlayerSeasonIds(side, narrow.playerId));
+      candidates = narrowed(candidates, (row) => seasonIds.has(row.seasonId));
+    }
+    return candidates;
+  }
+
+  /** Every CatalogLabel text per manufacturer, the plain label first. */
+  private async manufacturerNames(ids: Array<string | null>): Promise<Map<string, string[]>> {
+    const wanted = [...new Set(ids.filter((id): id is string => Boolean(id)))];
+    const names = new Map<string, string[]>();
+    if (wanted.length === 0) {
+      return names;
+    }
+    const rows = await this.db
+      .select({
+        entityId: catalogLabel.entityId,
+        text: catalogLabel.text,
+        kind: catalogLabel.kind,
+      })
+      .from(catalogLabel)
+      .where(
+        and(eq(catalogLabel.entityType, "manufacturer"), inArray(catalogLabel.entityId, wanted)),
+      )
+      .orderBy(asc(catalogLabel.locale), asc(catalogLabel.text));
+    for (const row of rows) {
+      if (!row.text) {
+        continue;
+      }
+      const texts = names.get(row.entityId) ?? [];
+      if (row.kind === "label") {
+        texts.unshift(row.text);
+      } else {
+        texts.push(row.text);
+      }
+      names.set(row.entityId, texts);
+    }
+    return names;
+  }
+
+  /** The side's catalog name, for a prompt. */
+  async sideName(side: { id: string; kind: CatalogSideKind }): Promise<string | undefined> {
+    const rows = await this.db
+      .select({ text: catalogLabel.text, locale: catalogLabel.locale })
+      .from(catalogLabel)
+      .where(
+        and(
+          eq(catalogLabel.entityType, side.kind),
+          eq(catalogLabel.entityId, side.id),
+          eq(catalogLabel.kind, "label"),
+        ),
+      );
+    return (
+      rows.find((row) => row.locale === "en")?.text ??
+      rows.find((row) => row.locale === "mul")?.text ??
+      rows[0]?.text ??
+      undefined
+    );
   }
 
   private async resolveSide(hints: VisionCatalogHints): Promise<CatalogSideMatch | null> {
@@ -761,7 +877,7 @@ export class VisionCatalogMapper {
       );
   }
 
-  private async resolvePatch(seasonId: string, hint?: string): Promise<PatchMatch | null> {
+  async resolvePatch(seasonId: string, hint?: string): Promise<PatchMatch | null> {
     if (!hint?.trim()) {
       return null;
     }
@@ -861,6 +977,12 @@ export class VisionCatalogMapper {
       .where(and(eq(playerClubSeason.playerId, playerId), eq(playerClubSeason.clubId, clubId)));
     return rows.find((row) => row.label.trim().toLowerCase() === wanted)?.seasonId;
   }
+}
+
+/** The matching rows, or all of them when none match: a narrowing never empties the list. */
+function narrowed<T>(rows: T[], keep: (row: T) => boolean): T[] {
+  const kept = rows.filter(keep);
+  return kept.length > 0 ? kept : rows;
 }
 
 function kitSideEquals(side: CatalogSideMatch | null): SQL | undefined {

@@ -1,8 +1,13 @@
+import { VISION_CONFIDENCE_PRESELECT, VISION_CONFIDENCE_SUGGEST } from "@kit/api-contract";
 import type { Db } from "@kit/db";
 import { decodeGroupingVisionGroups, groupingVisionPrompt } from "./grouping-vision-prompt.js";
 import {
+  decodeCatalogMatch,
   decodeIdentityVisionHints,
+  type IdentityCatalogMatchCandidate,
   type IdentityRefinementCandidate,
+  type IdentityVisionHints,
+  identityCatalogMatchUserPrompt,
   identityPhotoFingerprint,
   identitySquadSeasonUserPrompt,
   identityVisionPhotoRoles,
@@ -12,6 +17,7 @@ import {
 } from "./identity-vision-prompt.js";
 import { NoopVisionAdapter } from "./noop-vision.adapter.js";
 import {
+  buildOpenRouterCatalogMatchBody,
   buildOpenRouterGroupingBody,
   buildOpenRouterIdentityBody,
   buildOpenRouterIdentityRefinementBody,
@@ -33,9 +39,18 @@ import type {
 } from "./vision.adapter.js";
 import { VisionCatalogMapper } from "./vision-catalog-mapper.js";
 import { encodeVisionEvalRaw } from "./vision-confidence.js";
+import { type CatalogSideKind, scoreLabelMatch } from "./vision-kit-lock.js";
+import {
+  catalogCoversReading,
+  resolveCatalogMatch,
+  type SideKitCandidate,
+  seasonSuggestionsFrom,
+} from "./vision-season-match.js";
 
 const GEMINI_MODEL = "gemini-2.5-flash-lite";
 const GEMINI_TIMEOUT_MS = 15_000;
+/** A season label that starts the same as the read one ("2014" for "2014/15"). */
+const LABEL_MATCH_FLOOR = 85;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object";
@@ -74,6 +89,36 @@ function extractGeminiText(body: unknown): string | null {
   return firstPart.text;
 }
 
+type Side = { id: string; kind: CatalogSideKind };
+
+/** The mapped side, when it is sure enough to be suggested at all. */
+function identifiedSide(mapped: VisionInferenceResult | null): Side | null {
+  const sides: Array<[CatalogSideKind, string | undefined, number | undefined]> = [
+    ["national_team", mapped?.nationalTeamId, mapped?.confidences?.nationalTeam],
+    ["club", mapped?.clubId, mapped?.confidences?.club],
+  ];
+  for (const [kind, id, confidence] of sides) {
+    if (id && (confidence ?? mapped?.confidences?.overall ?? 0) >= VISION_CONFIDENCE_SUGGEST) {
+      return { kind, id };
+    }
+  }
+  return null;
+}
+
+/** National teams have no season rows of their own: the read year is matched on the kits'. */
+function seasonIdForLabel(
+  candidates: readonly SideKitCandidate[],
+  seasonHint: string | undefined,
+): string | undefined {
+  if (!seasonHint) {
+    return undefined;
+  }
+  return candidates
+    .map((row) => ({ seasonId: row.seasonId, score: scoreLabelMatch(row.seasonLabel, seasonHint) }))
+    .filter((row) => row.score >= LABEL_MATCH_FLOOR)
+    .sort((left, right) => right.score - left.score)[0]?.seasonId;
+}
+
 export class GeminiVisionAdapter implements VisionAdapter {
   private readonly mapper: VisionCatalogMapper;
 
@@ -109,9 +154,21 @@ export class GeminiVisionAdapter implements VisionAdapter {
       }
 
       let mapped = await this.mapper.mapHints(structured);
-      if (!mapped?.catalogKitId) {
+      const side = identifiedSide(mapped);
+      // A manufacturer and sponsor that name one kit are read off the shirt: keep that lock.
+      const sponsorLocked = Boolean(mapped?.catalogKitId && structured.sponsorHint);
+      let sideMatched: VisionInferenceResult | null = null;
+      if (mapped && side && !sponsorLocked) {
+        sideMatched = await this.matchSideKits(mapped, side, structured, usable, transport);
+      }
+
+      if (sideMatched) {
+        mapped = sideMatched;
+      } else if (!mapped?.catalogKitId) {
         const candidates = await this.mapper.listObservableKitHits(structured);
-        if (candidates.length > 1) {
+        // Kits from another era would only overwrite what the first look read.
+        const reading = { seasonHint: structured.seasonHint };
+        if (candidates.length > 1 && catalogCoversReading(candidates, reading)) {
           const refineText =
             transport === "openrouter"
               ? await this.completeOpenRouter(
@@ -156,7 +213,12 @@ export class GeminiVisionAdapter implements VisionAdapter {
 
       return {
         ...mapped,
-        visionRaw: encodeVisionEvalRaw(structured, mapped.kitHitCount, photoMeta),
+        visionRaw: encodeVisionEvalRaw(
+          structured,
+          mapped.kitHitCount,
+          photoMeta,
+          mapped.seasonSuggestions,
+        ),
         latencyMs: Date.now() - started,
         model: transport === "openrouter" ? OPENROUTER_VISION_MODEL : GEMINI_MODEL,
       };
@@ -217,10 +279,117 @@ export class GeminiVisionAdapter implements VisionAdapter {
     }
   }
 
+  /**
+   * With the side known, season and kit type come from one of that side's own
+   * catalog kits. `null` when the side's kits cannot judge this shirt. A match
+   * that fails keeps the first look, and offers its season when a kit has it.
+   */
+  private async matchSideKits(
+    mapped: VisionInferenceResult,
+    side: Side,
+    hints: IdentityVisionHints,
+    photos: VisionIdentityPhotoInput[],
+    transport: ReturnType<typeof resolveVisionTransport>,
+  ): Promise<VisionInferenceResult | null> {
+    const candidates = await this.mapper.listSideKitCandidates(side, {
+      manufacturerHint: hints.manufacturerHint,
+      playerId: mapped.playerId,
+    });
+    const reading = { seasonId: mapped.seasonId, seasonHint: hints.seasonHint };
+    if (candidates.length === 0 || !catalogCoversReading(candidates, reading)) {
+      return null;
+    }
+
+    let text: string | null = null;
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), GEMINI_TIMEOUT_MS);
+    try {
+      const sideName = (await this.mapper.sideName(side)) ?? hints.clubHint ?? "this team";
+      text =
+        transport === "openrouter"
+          ? await this.completeOpenRouter(
+              buildOpenRouterCatalogMatchBody(photos, sideName, candidates),
+              controller.signal,
+            )
+          : await this.completeGeminiCatalogMatch(photos, sideName, candidates, controller.signal);
+    } catch {
+      // The first look already names the side; Save never waits on a second one.
+    } finally {
+      clearTimeout(timeout);
+    }
+
+    const picks = decodeCatalogMatch(text, candidates.length).flatMap((pick) => {
+      const candidate = candidates[pick.index];
+      return candidate ? [{ candidate, confidence: pick.confidence }] : [];
+    });
+    const firstLook = {
+      seasonId: mapped.seasonId ?? seasonIdForLabel(candidates, hints.seasonHint),
+      seasonConfidence: mapped.confidences?.season,
+    };
+    const outcome = resolveCatalogMatch(picks, candidates, firstLook);
+    if (!outcome) {
+      const seasonIsSure =
+        Boolean(mapped.seasonId) &&
+        (firstLook.seasonConfidence ?? 0) >= VISION_CONFIDENCE_PRESELECT;
+      return {
+        ...mapped,
+        seasonSuggestions: seasonIsSure
+          ? undefined
+          : seasonSuggestionsFrom([], candidates, firstLook.seasonId),
+      };
+    }
+
+    const { lock } = outcome;
+    const sameSeason = lock?.seasonId === mapped.seasonId;
+    const patch =
+      lock && !sameSeason ? await this.mapper.resolvePatch(lock.seasonId, hints.patchHint) : null;
+    return {
+      ...mapped,
+      type: outcome.type,
+      seasonId: lock?.seasonId,
+      catalogKitId: lock?.catalogKitId,
+      patchId: sameSeason && lock ? mapped.patchId : patch?.patchId,
+      seasonSuggestions: lock
+        ? undefined
+        : seasonSuggestionsFrom(picks, candidates, firstLook.seasonId),
+      confidences: {
+        ...mapped.confidences,
+        overall: mapped.confidences?.overall ?? 0,
+        kitType: outcome.typeConfidence,
+        season: lock?.confidence,
+        badge: sameSeason && lock ? mapped.confidences?.badge : patch?.score,
+      },
+    };
+  }
+
+  private async completeGeminiCatalogMatch(
+    photos: VisionIdentityPhotoInput[],
+    sideName: string,
+    candidates: readonly IdentityCatalogMatchCandidate[],
+    signal: AbortSignal,
+  ): Promise<string | null> {
+    const parts: Array<{ text?: string; inline_data?: { mime_type: string; data: string } }> = [
+      { text: identityCatalogMatchUserPrompt(sideName, candidates) },
+    ];
+    for (const photo of photos) {
+      if (photo.role) {
+        parts.push({ text: `role: ${photo.role}` });
+      }
+      parts.push({
+        inline_data: {
+          mime_type: "image/jpeg",
+          data: Buffer.from(photo.bytes).toString("base64"),
+        },
+      });
+    }
+    return this.fetchGeminiGenerateContent(parts, signal);
+  }
+
   private async completeOpenRouter(
     body: ReturnType<
       | typeof buildOpenRouterIdentityBody
       | typeof buildOpenRouterIdentityRefinementBody
+      | typeof buildOpenRouterCatalogMatchBody
       | typeof buildOpenRouterSquadSeasonBody
       | typeof buildOpenRouterGroupingBody
     >,

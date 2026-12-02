@@ -4,8 +4,11 @@ import {
   groupingVisionUserPrompt,
 } from "./grouping-vision-prompt.js";
 import {
+  CATALOG_MATCH_VISION_SYSTEM_PROMPT,
   IDENTITY_VISION_SYSTEM_PROMPT,
+  type IdentityCatalogMatchCandidate,
   type IdentityRefinementCandidate,
+  identityCatalogMatchUserPrompt,
   identityPhotoFingerprint,
   identitySquadSeasonUserPrompt,
   identityVisionPhotoRoles,
@@ -139,6 +142,23 @@ export function buildOpenRouterIdentityRefinementBody(
     content.push({ type: "image_url", image_url: { url: jpegDataUrl(photo.bytes) } });
   }
   return chatBody(content, IDENTITY_VISION_SYSTEM_PROMPT);
+}
+
+export function buildOpenRouterCatalogMatchBody(
+  photos: VisionIdentityPhotoInput[],
+  sideName: string,
+  candidates: readonly IdentityCatalogMatchCandidate[],
+): OpenRouterChatBody {
+  const content: OpenRouterChatContent[] = [
+    { type: "text", text: identityCatalogMatchUserPrompt(sideName, candidates) },
+  ];
+  for (const photo of photos) {
+    if (photo.role) {
+      content.push({ type: "text", text: `role: ${photo.role}` });
+    }
+    content.push({ type: "image_url", image_url: { url: jpegDataUrl(photo.bytes) } });
+  }
+  return chatBody(content, CATALOG_MATCH_VISION_SYSTEM_PROMPT);
 }
 
 export function buildOpenRouterSquadSeasonBody(

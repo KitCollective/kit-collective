@@ -221,6 +221,7 @@ export const capture = {
     optional: "Valgfrit",
     save: "Gem",
     saveAndNext: "Gem og næste",
+    chooseSeasonToSave: "Vælg sæson for at gemme",
   },
   save: {
     failed: "Kunne ikke gemme trøjen",
@@ -241,6 +242,10 @@ export const capture = {
   },
   identity: {
     found: "Fundet af Vision",
+    foundSide: "Vision fandt holdet",
+    whichSeason: "Hvilken sæson?",
+    otherSeason: "Anden",
+    chooseSeason: "Vælg sæson",
     reading: "Vision læser trøjen",
     unsure: "Vision er ikke sikker",
     visionOff: "Vision er slået fra",

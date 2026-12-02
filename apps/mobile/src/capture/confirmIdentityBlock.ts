@@ -1,8 +1,8 @@
-import type { VisionSuggestions } from "@kit/api-contract";
+import type { VisionSeasonSuggestion, VisionSuggestions } from "@kit/api-contract";
 
 import { copy } from "@/locales";
-import { canSave } from "./captureSession";
-import type { CaptureJerseyDraft } from "./captureSessionTypes";
+import { canSave, catalogSideId } from "./captureSession";
+import type { CaptureJerseyDraft, DraftSeasonOffer } from "./captureSessionTypes";
 
 /**
  * The Identity block on the Confirm hub (design lock: Confirm and Save, Revision 2026-10-09,
@@ -10,7 +10,12 @@ import type { CaptureJerseyDraft } from "./captureSessionTypes";
  * Pure view-model: the component only draws what this returns.
  */
 
-export type IdentityBlockKind = "resolved" | "in-flight" | "low-confidence" | "empty";
+export type IdentityBlockKind =
+  | "resolved"
+  | "season-missing"
+  | "in-flight"
+  | "low-confidence"
+  | "empty";
 export type IdentityPillTone = "primary" | "secondary";
 export type IdentityBlockAction = "open-data" | "apply-suggestion" | "choose-myself";
 
@@ -30,6 +35,8 @@ export type IdentityBlockInput = {
   suggestion: VisionSuggestions | null;
   /** Only when the identity result carries one. The adapter returns none today. */
   seasonAlternative?: string | null;
+  /** Vision found a side but not its season (Revision 2026-12-02). */
+  seasonOffer?: DraftSeasonOffer | null;
 };
 
 export type IdentityFactKey = "club" | "season" | "type";
@@ -42,6 +49,11 @@ export type IdentityBlockModel = {
   headlineTone: "primary" | "muted";
   /** Printed large beside the club. Null while unknown. */
   season: string | null;
+  /**
+   * Only while a known side has no season: the seasons to offer under it, best
+   * first. Empty means one pill in the season slot instead of a strip.
+   */
+  seasonOptions: VisionSeasonSuggestion[] | null;
   /** The line under the club: kit type and player. */
   detail: string;
   /** In flight: one entry per fact, `null` value renders a placeholder bar. */
@@ -112,12 +124,27 @@ function emptyLabel({ unreached, visionUsedUp, visionOn }: IdentityBlockInput): 
   return unreached ? copy.capture.identity.unreached : copy.capture.identity.notFound;
 }
 
+/** The dock button: its own words, and off, for as long as the season is missing. */
+export function confirmDockButton(
+  block: IdentityBlockModel,
+  saveLabel: string,
+): { label: string; waiting: boolean } {
+  return block.kind === "season-missing"
+    ? { label: copy.capture.confirm.chooseSeasonToSave, waiting: true }
+    : { label: saveLabel, waiting: false };
+}
+
 export function resolveIdentityBlock(input: IdentityBlockInput): IdentityBlockModel {
   const { draft } = input;
   const side = draftSide(draft);
   const season = draft.seasonLabel;
   const type = draftType(draft);
   const player = draftPlayer(draft);
+  // The offer counts only while the jersey still holds the side it was made for.
+  const offer =
+    input.seasonOffer && input.seasonOffer.sideId === catalogSideId(draft)
+      ? input.seasonOffer
+      : null;
 
   let base: Omit<IdentityBlockModel, "accessibilityLabel">;
 
@@ -129,6 +156,7 @@ export function resolveIdentityBlock(input: IdentityBlockInput): IdentityBlockMo
       headline: side ?? "",
       headlineTone: "primary",
       season,
+      seasonOptions: null,
       detail: joinDetail([type, player]),
       facts: [
         { key: "club", value: side },
@@ -155,6 +183,7 @@ export function resolveIdentityBlock(input: IdentityBlockInput): IdentityBlockMo
       headlineTone: "muted",
       // Two possible seasons are a sentence, not a printed figure.
       season: input.seasonAlternative ? null : guessSeason,
+      seasonOptions: null,
       detail: joinDetail([input.seasonAlternative ? seasonText : null, guessType]),
       facts: [],
       pill: null,
@@ -163,15 +192,35 @@ export function resolveIdentityBlock(input: IdentityBlockInput): IdentityBlockMo
         { label: copy.capture.identity.chooseMyself, tone: "secondary", action: "choose-myself" },
       ],
     };
+  } else if (side && !draft.seasonId) {
+    base = {
+      kind: "season-missing",
+      label: input.filledByVision ? copy.capture.identity.foundSide : null,
+      labelTone: "secondary",
+      headline: side,
+      headlineTone: "primary",
+      season: null,
+      seasonOptions: offer?.seasons ?? [],
+      detail: joinDetail([type, player]) || copy.capture.identity.seasonAndType,
+      facts: [],
+      pill: { label: copy.capture.identity.open, tone: "secondary", action: "open-data" },
+      actions: [],
+    };
   } else if (side) {
     base = {
       kind: "resolved",
-      label: input.filledByVision ? copy.capture.identity.found : null,
-      labelTone: "success",
+      // Fundet af Vision only when Vision found the season too.
+      label: input.filledByVision
+        ? offer
+          ? copy.capture.identity.foundSide
+          : copy.capture.identity.found
+        : null,
+      labelTone: offer ? "secondary" : "success",
       headline: side,
       headlineTone: "primary",
       season,
-      detail: joinDetail([type, player]) || (season ? "" : copy.capture.identity.seasonAndType),
+      seasonOptions: null,
+      detail: joinDetail([type, player]),
       facts: [],
       pill: { label: copy.capture.identity.open, tone: "secondary", action: "open-data" },
       actions: [],
@@ -184,6 +233,7 @@ export function resolveIdentityBlock(input: IdentityBlockInput): IdentityBlockMo
       headline: copy.capture.identity.emptyHeadline,
       headlineTone: "muted",
       season: null,
+      seasonOptions: null,
       detail: "",
       facts: [],
       pill: { label: copy.capture.identity.choose, tone: "primary", action: "open-data" },

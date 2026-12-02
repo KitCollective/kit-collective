@@ -696,6 +696,19 @@ export function setDraftSeason(
   });
 }
 
+/**
+ * Fills a season the jersey never had. Unlike changing a season, it keeps the
+ * player already read off the shirt.
+ */
+export function answerMissingSeason(
+  state: CaptureSessionState,
+  draftId: string,
+  seasonId: string,
+  seasonLabel: string,
+): CaptureSessionState {
+  return updateDraft(state, draftId, (draft) => ({ ...draft, seasonId, seasonLabel }));
+}
+
 export function selectDraftKitType(
   state: CaptureSessionState,
   draftId: string,

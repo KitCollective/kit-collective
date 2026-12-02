@@ -2,7 +2,8 @@ import type { Theme } from "@/kit-theme/theme";
 import type { TextColor } from "./text-style";
 
 export type ButtonVariant = "primary" | "secondary" | "destructive" | "text" | "link";
-export type ButtonState = "rest" | "disabled" | "loading";
+/** `waiting` is disabled with a label that says what is missing, so it stays readable. */
+export type ButtonState = "rest" | "disabled" | "loading" | "waiting";
 /** `compact` is a secondary pill for one quiet action beside an identity. */
 export type ButtonSize = "default" | "compact";
 
@@ -24,11 +25,12 @@ export function buttonStyle(
     // A text button on the screen's own left edge.
     link: { fill: "transparent", label: "contentPrimary" },
   };
-  const disabled = state === "disabled";
+  const disabled = state === "disabled" || state === "waiting";
   const rest = look[variant];
   const bare = variant === "text" || variant === "link";
   const fill = disabled && !bare ? theme.color.fillSecondary : rest.fill;
-  const labelColor: TextColor = disabled ? "contentDisabled" : rest.label;
+  const disabledLabel: TextColor = state === "waiting" ? "contentSecondary" : "contentDisabled";
+  const labelColor: TextColor = disabled ? disabledLabel : rest.label;
 
   return {
     // A minimum, never a fixed height: the label grows with Dynamic Type.
