@@ -23,6 +23,7 @@ import {
 import type { FastifyReply } from "fastify";
 import { AdminAuthGuard } from "./admin-auth.guard.js";
 import { AdminCatalogService } from "./admin-catalog.service.js";
+import { KitFetchRunService } from "./kit-fetch-run.service.js";
 
 function sendPrivateBytes(reply: FastifyReply, bytes: Uint8Array, contentType: string) {
   return reply
@@ -34,7 +35,10 @@ function sendPrivateBytes(reply: FastifyReply, bytes: Uint8Array, contentType: s
 @Controller("admin/catalog")
 @UseGuards(AdminAuthGuard)
 export class AdminCatalogController {
-  constructor(private readonly adminCatalogService: AdminCatalogService) {}
+  constructor(
+    private readonly adminCatalogService: AdminCatalogService,
+    private readonly kitFetchRuns: KitFetchRunService,
+  ) {}
 
   @Get("stamdata")
   listStamdata(@Query() query: Record<string, string | string[] | undefined>) {
@@ -108,16 +112,22 @@ export class AdminCatalogController {
   }
 
   @Post("clubs/:clubId/seasons/:seasonId/kits/fetch")
-  @HttpCode(200)
-  fetchClubSeasonKits(@Param() params: Record<string, string>) {
-    const parsed = adminClubSeasonParamsSchema.safeParse({
-      clubId: params.clubId,
-      seasonId: params.seasonId,
-    });
+  @HttpCode(202)
+  startKitFetch(@Param() params: Record<string, string>) {
+    const parsed = adminClubSeasonParamsSchema.safeParse(params);
     if (!parsed.success) {
       throw new BadRequestException("Invalid club season");
     }
-    return this.adminCatalogService.fetchClubSeasonKits(parsed.data.clubId, parsed.data.seasonId);
+    return this.kitFetchRuns.start(parsed.data.clubId, parsed.data.seasonId);
+  }
+
+  @Get("clubs/:clubId/seasons/:seasonId/kits/fetch")
+  getLatestKitFetch(@Param() params: Record<string, string>) {
+    const parsed = adminClubSeasonParamsSchema.safeParse(params);
+    if (!parsed.success) {
+      throw new BadRequestException("Invalid club season");
+    }
+    return this.kitFetchRuns.latest(parsed.data.clubId, parsed.data.seasonId);
   }
 
   @Get("clubs/:clubId/mark")

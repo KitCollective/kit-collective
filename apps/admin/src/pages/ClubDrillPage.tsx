@@ -1,10 +1,9 @@
 import {
   type AdminClubDrill,
   type AdminClubSeasonDrill,
-  type AdminClubSeasonKitsFetch,
+  type AdminKitFetchRun,
   adminClubDrillSchema,
   adminClubSeasonDrillSchema,
-  adminClubSeasonKitsFetchSchema,
 } from "@kit/api-contract";
 import { Fragment, type KeyboardEvent, useEffect, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
@@ -15,6 +14,7 @@ import { prefetchAuthenticatedBlobs } from "../components/authenticated-image-ca
 import { BackLink } from "../components/BackLink.js";
 import { CatalogMark } from "../components/CatalogMark.js";
 import { oneOf } from "../components/list-address.js";
+import { formatAuthDateTime } from "./auth-event-labels.js";
 import { groupSquadPlayers } from "./club-drill-squad.js";
 import { peekClubSeasonDrill, putClubSeasonDrill } from "./club-season-cache.js";
 import {
@@ -22,6 +22,7 @@ import {
   isClubSeasonReadyToExpand,
   resolveSeasonIdForClub,
 } from "./club-season-expand.js";
+import { useKitFetchRun } from "./use-kit-fetch-run.js";
 
 type ClubTab = "players" | "jerseys" | "honours";
 
@@ -56,6 +57,15 @@ function websiteHref(url: string): string | undefined {
     return undefined;
   }
   return undefined;
+}
+
+function fetchedSentence(run: Extract<AdminKitFetchRun, { state: "succeeded" }>): string {
+  return `${run.kitsUpserted} kits (${run.photosWritten} photos).`;
+}
+
+function lastFetchLine(run: Exclude<AdminKitFetchRun, { state: "running" }>): string {
+  const outcome = run.state === "succeeded" ? fetchedSentence(run) : run.error;
+  return `Last fetch ${formatAuthDateTime(run.finishedAt)}: ${outcome}`;
 }
 
 function ClubTableSkeleton({ tab }: { tab: ClubTab }) {
@@ -139,8 +149,14 @@ export function ClubDrillPage() {
   const [seasonLoading, setSeasonLoading] = useState(false);
   const [focusedRowIndex, setFocusedRowIndex] = useState(0);
   const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
-  const [fetchingKits, setFetchingKits] = useState(false);
+  const [seasonRevision, setSeasonRevision] = useState(0);
+  const kitFetch = useKitFetchRun(
+    clubId && isClubSeasonReadyToExpand(club, clubId, seasonId)
+      ? `/admin/catalog/clubs/${clubId}/seasons/${seasonId}/kits/fetch`
+      : null,
+    () => setSeasonRevision((revision) => revision + 1),
+  );
+  const fetchingKits = kitFetch.busy;
 
   useEffect(() => {
     if (!token || !clubId) {
@@ -168,6 +184,7 @@ export function ClubDrillPage() {
     };
   }, [token, clubId]);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new revision reads the season again.
   useEffect(() => {
     if (!token || !clubId) {
       setSeasonDrill(null);
@@ -217,7 +234,7 @@ export function ClubDrillPage() {
     return () => {
       cancelled = true;
     };
-  }, [token, clubId, seasonId, club]);
+  }, [token, clubId, seasonId, club, seasonRevision]);
 
   useEffect(() => {
     if (!token || !seasonDrill) {
@@ -249,39 +266,16 @@ export function ClubDrillPage() {
   const columnCount = tab === "players" ? 3 : tab === "jerseys" ? 4 : 3;
   const squadGroups = tab === "players" ? groupSquadPlayers(players) : [];
   const website = routedClub?.websiteUrl ? websiteHref(routedClub.websiteUrl) : undefined;
+  const endedRun = kitFetch.run && kitFetch.run.state !== "running" ? kitFetch.run : null;
+  const watchedRun = kitFetch.watched && !fetchingKits ? endedRun : null;
+  const bannerError =
+    error ?? kitFetch.startError ?? (watchedRun?.state === "failed" ? watchedRun.error : null);
+  const lastFetch = kitFetch.unread
+    ? "The last fetch could not be loaded."
+    : endedRun && !watchedRun && !fetchingKits
+      ? lastFetchLine(endedRun)
+      : null;
   const canFetchKits = Boolean(token && clubId && seasonId && routedClub && !fetchingKits);
-
-  async function fetchKits() {
-    if (!token || !clubId || !seasonId || fetchingKits) {
-      return;
-    }
-    const fetchClubId = clubId;
-    const fetchSeasonId = seasonId;
-    setFetchingKits(true);
-    setError(null);
-    setNotice(null);
-    try {
-      const body = await apiFetch<AdminClubSeasonKitsFetch>(
-        `/admin/catalog/clubs/${fetchClubId}/seasons/${fetchSeasonId}/kits/fetch`,
-        { method: "POST", token },
-      );
-      const parsed = adminClubSeasonKitsFetchSchema.parse(body);
-      const drill = await apiFetch<AdminClubSeasonDrill>(
-        `/admin/catalog/club-seasons/${fetchClubId}/${fetchSeasonId}?expand=true`,
-        { token },
-      );
-      const parsedDrill = adminClubSeasonDrillSchema.parse(drill);
-      putClubSeasonDrill(parsedDrill);
-      setSeasonDrill(parsedDrill);
-      setFocusedRowIndex(0);
-      setNotice(`Fetched ${parsed.kitsUpserted} kits (${parsed.photosWritten} photos).`);
-    } catch (fetchError) {
-      setNotice(null);
-      setError(fetchError instanceof Error ? fetchError.message : "Failed to fetch kits");
-    } finally {
-      setFetchingKits(false);
-    }
-  }
 
   function showView(name: "tab" | "season", value: string) {
     setView(
@@ -353,10 +347,10 @@ export function ClubDrillPage() {
         <h2>{routedClub?.label ?? "Club"}</h2>
       </div>
 
-      {error ? (
-        <div className="banner-error">{error}</div>
-      ) : notice ? (
-        <div className="banner-success">{notice}</div>
+      {bannerError ? (
+        <div className="banner-error">{bannerError}</div>
+      ) : watchedRun?.state === "succeeded" ? (
+        <div className="banner-success">Fetched {fetchedSentence(watchedRun)}</div>
       ) : null}
 
       {routedClub ? (
@@ -502,7 +496,7 @@ export function ClubDrillPage() {
               <select
                 id="club-season"
                 value={routedClub ? seasonId : ""}
-                disabled={!routedClub || routedClub.seasons.length === 0 || fetchingKits}
+                disabled={!routedClub || routedClub.seasons.length === 0}
                 onChange={(event) => showView("season", event.target.value)}
               >
                 {routedClub && routedClub.seasons.length > 0 ? (
@@ -526,7 +520,7 @@ export function ClubDrillPage() {
                 aria-busy={fetchingKits}
                 aria-label={fetchingKits ? "Fetching kits" : "Fetch kits"}
                 onClick={() => {
-                  void fetchKits();
+                  void kitFetch.start();
                 }}
               >
                 <SyncIcon />
@@ -535,6 +529,10 @@ export function ClubDrillPage() {
           </div>
         )}
       </div>
+
+      {tab !== "honours" && lastFetch ? (
+        <p className="type-caption kit-fetch-last">{lastFetch}</p>
+      ) : null}
 
       <div className="data-table-wrap" id="club-tabpanel" role="tabpanel" aria-busy={tableLoading}>
         <table className="data-table">
@@ -624,7 +622,7 @@ export function ClubDrillPage() {
                           disabled={!canFetchKits}
                           aria-busy={fetchingKits}
                           onClick={() => {
-                            void fetchKits();
+                            void kitFetch.start();
                           }}
                         >
                           {fetchingKits ? "Fetching…" : "Fetch kits"}

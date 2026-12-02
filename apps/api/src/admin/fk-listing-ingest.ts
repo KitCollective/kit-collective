@@ -11,7 +11,7 @@ import {
 export const FK_LISTING_INGEST = Symbol("FK_LISTING_INGEST");
 
 /** Wayback CDX + kit pages + archive bytes can exceed Node’s 5-minute default. */
-export const FK_LISTING_INGEST_TIMEOUT_MS = 15 * 60 * 1000;
+const FK_LISTING_INGEST_TIMEOUT_MS = 15 * 60 * 1000;
 
 export type FkListingIngestRequest = {
   clubTransfermarktId: string;
@@ -26,6 +26,7 @@ export type FkListingIngestClient = {
 export type HttpFkListingIngestClientOptions = {
   fetchImpl?: typeof fetch;
   env?: NodeJS.ProcessEnv;
+  timeoutMs?: number;
 };
 
 function listingErrorMessage(body: unknown, fallback: string): string {
@@ -53,7 +54,7 @@ function isListingTimeout(error: unknown): boolean {
   return cause.code === "UND_ERR_HEADERS_TIMEOUT" || cause.code === "UND_ERR_BODY_TIMEOUT";
 }
 
-function postListingIngest(url: URL, token: string): Promise<Response> {
+function postListingIngest(url: URL, token: string, timeoutMs: number): Promise<Response> {
   const send = url.protocol === "https:" ? httpsRequest : httpRequest;
   return new Promise((resolve, reject) => {
     const req = send(
@@ -61,10 +62,13 @@ function postListingIngest(url: URL, token: string): Promise<Response> {
       {
         method: "POST",
         headers: { authorization: `Bearer ${token}` },
-        timeout: FK_LISTING_INGEST_TIMEOUT_MS,
+        // The whole exchange, also an answer that trickles in.
+        signal: AbortSignal.timeout(timeoutMs),
       },
       (res) => {
         const chunks: Buffer[] = [];
+        // An answer cut off halfway never ends.
+        res.on("error", reject);
         res.on("data", (chunk: Buffer) => {
           chunks.push(chunk);
         });
@@ -78,12 +82,6 @@ function postListingIngest(url: URL, token: string): Promise<Response> {
         });
       },
     );
-    req.on("timeout", () => {
-      req.destroy();
-      const error = new TypeError("fetch failed");
-      error.cause = { code: "UND_ERR_HEADERS_TIMEOUT" };
-      reject(error);
-    });
     req.on("error", reject);
     req.end();
   });
@@ -94,6 +92,7 @@ export function createHttpFkListingIngestClient(
 ): FkListingIngestClient {
   const fetchImpl = options.fetchImpl;
   const env = options.env ?? process.env;
+  const timeoutMs = options.timeoutMs ?? FK_LISTING_INGEST_TIMEOUT_MS;
 
   return {
     async ingestClubSeason(input) {
@@ -117,7 +116,7 @@ export function createHttpFkListingIngestClient(
               method: "POST",
               headers: { authorization: `Bearer ${token}` },
             })
-          : await postListingIngest(url, token);
+          : await postListingIngest(url, token, timeoutMs);
       } catch (error) {
         if (isListingTimeout(error)) {
           throw new GatewayTimeoutException(

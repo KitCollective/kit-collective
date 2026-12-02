@@ -224,6 +224,31 @@ export const adminClubSeasonKitsFetchSchema = z
 
 export type AdminClubSeasonKitsFetch = z.infer<typeof adminClubSeasonKitsFetchSchema>;
 
+const kitFetchRunStart = { id: z.string().uuid(), startedAt: z.string().datetime() };
+const kitFetchRunEnd = { ...kitFetchRunStart, finishedAt: z.string().datetime() };
+
+/** One Fetch kits. `error` is a sentence for Staff. */
+export const adminKitFetchRunSchema = z.discriminatedUnion("state", [
+  z.object({ ...kitFetchRunStart, state: z.literal("running") }).strict(),
+  z
+    .object({
+      ...kitFetchRunEnd,
+      state: z.literal("succeeded"),
+      ...adminClubSeasonKitsFetchSchema.shape,
+    })
+    .strict(),
+  z.object({ ...kitFetchRunEnd, state: z.literal("failed"), error: z.string().min(1) }).strict(),
+]);
+
+export type AdminKitFetchRun = z.infer<typeof adminKitFetchRunSchema>;
+
+/** The newest Fetch kits of a club and season. */
+export const adminKitFetchLatestSchema = z
+  .object({ run: adminKitFetchRunSchema.nullable() })
+  .strict();
+
+export type AdminKitFetchLatest = z.infer<typeof adminKitFetchLatestSchema>;
+
 export const adminKitIdParamSchema = z
   .object({
     kitId: z.string().uuid(),
