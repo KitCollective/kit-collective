@@ -1,28 +1,20 @@
 import { describe, expect, it } from "vitest";
-import { resolveFontFamily, resolveTypeRoles } from "../src/theme/brand-fonts-resolve";
-import { fontFamily, type } from "../src/theme/tokens";
+import { buildTheme } from "../src/kit-theme/theme";
+import { textStyle } from "../src/ui/text-style";
 
-describe("resolveFontFamily", () => {
-  it("returns brand family when brand fonts are enabled", () => {
-    expect(resolveFontFamily(fontFamily.display, true)).toBe(fontFamily.display);
+const theme = buildTheme({ scheme: "light", reduceMotion: false });
+
+describe("text when the brand faces failed to load", () => {
+  it("drops the face and keeps size, line height and weight", () => {
+    const style = textStyle(theme, { variant: "heading", fontsEnabled: false });
+    expect(style.fontFamily).toBeUndefined();
+    expect(style.fontWeight).toBe("700");
+    expect(style.fontSize).toBe(theme.type.heading.fontSize);
+    expect(style.lineHeight).toBe(theme.type.heading.lineHeight);
   });
 
-  it("falls back to system-ui when brand fonts are disabled", () => {
-    expect(resolveFontFamily(fontFamily.display, false)).toBe("system-ui");
-  });
-});
-
-describe("resolveTypeRoles", () => {
-  it("resolves every type role with brand fonts when enabled", () => {
-    const resolved = resolveTypeRoles(true);
-    expect(resolved.headingSm.fontFamily).toBe(type.headingSm.fontFamily);
-    expect(resolved.mono.fontFamily).toBe(type.mono.fontFamily);
-  });
-
-  it("falls back all type roles to system-ui when brand fonts are disabled", () => {
-    const resolved = resolveTypeRoles(false);
-    for (const role of Object.values(resolved)) {
-      expect(role.fontFamily).toBe("system-ui");
-    }
+  it("names the loaded face when the fonts are ready", () => {
+    const style = textStyle(theme, { variant: "body", fontsEnabled: true });
+    expect(style.fontFamily).toBe(theme.type.body.fontFamily);
   });
 });

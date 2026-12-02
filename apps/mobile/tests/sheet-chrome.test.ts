@@ -27,15 +27,22 @@ describe("Sheet chrome", () => {
     expect(copy.ui.sheet.back).toBe("Tilbage");
     expect(copy.ui.sheet.close).toBe("Luk");
     expect(catalog).toContain('name={isBack ? "chevron-back" : "close"}');
-    // Circular, translucent neutral surface from a semantic token (no raw color).
-    expect(catalog).toContain("sheetChromeButton");
-    expect(catalog).toContain("withAlpha(theme.contentPrimary, 0.06)");
-    expect(catalog).toContain("borderRadius: radius.pill");
+    // Circular, neutral fill from a semantic token (no raw color, no withAlpha).
+    expect(catalog).toContain("borderRadius: theme.radius.pill");
+    expect(catalog).toContain("backgroundColor: theme.color.fillTertiary");
+    expect(catalog).not.toContain("withAlpha");
+    // The chrome button is the first child of the header row, ahead of the trailing action.
+    expect(catalog.indexOf("<SheetChromeButton\n")).toBeLessThan(
+      catalog.indexOf("styles.sheetHeaderAction"),
+    );
     // No top-right pinned close treatment anymore.
     expect(catalog).not.toContain("sheetClose");
     expect(catalog).not.toContain("sheetHeaderSpacer");
     // Title (or title-slot node) is the first content row BELOW the header, not beside it.
     expect(catalog).toContain("sheetTitleRegion");
+    expect(catalog.indexOf("styles.sheetHeader}")).toBeLessThan(
+      catalog.indexOf("styles.sheetTitleRegion"),
+    );
     expect(catalog).not.toContain("isDoor ? null");
     expect(catalog).not.toContain("isDoor ? (");
     expect(catalog).toContain("sheetHandle");
@@ -98,8 +105,9 @@ describe("Sheet chrome", () => {
     const catalog = readFileSync(sheetPath, "utf8");
 
     expect(catalog).toContain("sheetDoor");
-    expect(catalog).toContain("insets.top");
-    expect(catalog).toContain("space.insetSm");
+    expect(catalog).toContain("sheetDoor");
+    expect(catalog).toMatch(/flex: 1,\s+maxHeight: "100%"/);
+    expect(catalog).toContain("marginTop: insets.top + theme.space.sm");
   });
 
   it("routes confirm sheets through the shared Sheet", () => {

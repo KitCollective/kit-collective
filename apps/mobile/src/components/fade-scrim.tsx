@@ -1,12 +1,11 @@
 import { BlurView } from "expo-blur";
 import { StyleSheet, View } from "react-native";
 import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
-import { space } from "@/theme/tokens";
-import { useReduceMotion } from "@/theme/use-reduce-motion";
-import { useTheme } from "@/theme/use-theme";
+import { useKitTheme } from "@/kit-theme";
+import { buildTheme } from "@/kit-theme/theme";
 
 /** Shared height for Confirm hub header fade and Button dock fade. */
-export const FADE_SCRIM_HEIGHT = space.insetMd;
+export const FADE_SCRIM_HEIGHT = buildTheme({ scheme: "light", reduceMotion: false }).space.lg;
 
 type FadeScrimEdge = "top" | "bottom";
 
@@ -21,8 +20,8 @@ type FadeScrimProps = {
  * under a pinned chrome edge (docs/design-system.md → Button dock `fade`).
  */
 export function FadeScrim({ edge, height = FADE_SCRIM_HEIGHT }: FadeScrimProps) {
-  const theme = useTheme();
-  const reduceMotion = useReduceMotion();
+  const theme = useKitTheme();
+  const reduceMotion = theme.motion.reduced;
   const gradientId = `fade-scrim-${edge}`;
   const startOpacity = edge === "bottom" ? 0 : 1;
   const midOpacity = edge === "bottom" ? 0.2 : 0.25;
@@ -42,9 +41,9 @@ export function FadeScrim({ edge, height = FADE_SCRIM_HEIGHT }: FadeScrimProps) 
       >
         <Defs>
           <LinearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
-            <Stop offset="0" stopColor={theme.canvas} stopOpacity={startOpacity} />
-            <Stop offset="0.35" stopColor={theme.canvas} stopOpacity={midOpacity} />
-            <Stop offset="1" stopColor={theme.canvas} stopOpacity={endOpacity} />
+            <Stop offset="0" stopColor={theme.color.canvas} stopOpacity={startOpacity} />
+            <Stop offset="0.35" stopColor={theme.color.canvas} stopOpacity={midOpacity} />
+            <Stop offset="1" stopColor={theme.color.canvas} stopOpacity={endOpacity} />
           </LinearGradient>
         </Defs>
         <Rect x="0" y="0" width="100%" height="100%" fill={`url(#${gradientId})`} />

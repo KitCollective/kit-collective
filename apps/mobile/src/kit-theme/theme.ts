@@ -1,7 +1,7 @@
 /**
  * The Trøjerummet theme as plain data (docs/design-system.md, Revision 2026-11-28).
  * No React and no React Native here, so a theme can be built, compared and serialised
- * anywhere. Screens that are not migrated yet keep using `@/theme/tokens`.
+ * anywhere. It is the only theme in the app (ticket 35 removed the old one).
  */
 import { palette } from "./primitives";
 

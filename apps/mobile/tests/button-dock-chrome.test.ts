@@ -46,14 +46,13 @@ describe("Button dock chrome", () => {
     const fadeScrim = readFileSync(join(__dirname, "../src/components/fade-scrim.tsx"), "utf8");
     const ui = readFileSync(uiPath, "utf8");
 
-    expect(fadeScrim).toContain("useReduceMotion");
+    expect(fadeScrim).toContain("theme.motion.reduced");
     expect(fadeScrim).toContain("BlurView");
     expect(fadeScrim).toContain("!reduceMotion");
     expect(fadeScrim).toContain("LinearGradient");
-    expect(fadeScrim).toContain("theme.canvas");
-    expect(fadeScrim).toContain("space.insetMd");
-    expect(fadeScrim).not.toContain("space.insetLg * 2");
-    expect(fadeScrim).not.toMatch(/FADE_SCRIM_HEIGHT = space\.insetLg;/);
+    expect(fadeScrim).toContain("theme.color.canvas");
+    expect(fadeScrim).toContain("space.lg");
+    expect(fadeScrim).not.toContain("space.lg * 2");
     expect(ui).toContain("FadeScrim");
     expect(ui).toContain('edge="bottom"');
   });
@@ -61,11 +60,22 @@ describe("Button dock chrome", () => {
   it("keeps the hairline on border and omits it on fade", () => {
     const ui = readFileSync(uiPath, "utf8");
 
-    expect(ui).toContain("dockBorder");
-    expect(ui).toMatch(/dockBorder:\s*\{[\s\S]*borderTopWidth: 1/);
-    expect(ui).toContain('variant === "fade"');
-    expect(ui).toContain("styles.dockBorder");
-    expect(ui).not.toMatch(/dockFadeRoot:\s*\{[\s\S]*borderTopWidth/);
-    expect(ui).not.toMatch(/dockContent:\s*\{[\s\S]*borderTopWidth/);
+    const dock = ui.slice(
+      ui.indexOf("export function ButtonDock"),
+      ui.indexOf("type EmptyStateProps"),
+    );
+    const fadeBranch = dock.slice(
+      dock.indexOf('if (variant === "fade")'),
+      dock.indexOf("  return (\n    <View\n      style={[\n        content"),
+    );
+    const borderBranch = dock.slice(
+      dock.indexOf("  return (\n    <View\n      style={[\n        content"),
+    );
+
+    expect(dock).toContain('variant === "fade"');
+    expect(fadeBranch.length).toBeGreaterThan(0);
+    expect(fadeBranch).not.toContain("borderTop");
+    expect(borderBranch).toMatch(/borderTopWidth: 1/);
+    expect(borderBranch).toContain("borderTopColor: theme.color.borderSubtle");
   });
 });

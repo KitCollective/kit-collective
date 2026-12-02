@@ -2,16 +2,15 @@ import { StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Banner } from "@/components/catalog-ui";
 import { Button } from "@/components/ui";
+import { useKitTheme } from "@/kit-theme";
 import { copy } from "@/locales";
-import { space } from "@/theme/tokens";
-import { useTheme } from "@/theme/use-theme";
 
 // Design-system gap: docs/design-system.md locks neither an offline launch screen nor this copy.
 // Composed like the jersey detail load error until `/to-design` decides.
 
 /** Shown at launch when a session is stored but the API could not confirm it. */
 export function RestoreFailedScreen({ onRetry }: { onRetry: () => void }) {
-  const theme = useTheme();
+  const theme = useKitTheme();
   const insets = useSafeAreaInsets();
 
   return (
@@ -19,7 +18,11 @@ export function RestoreFailedScreen({ onRetry }: { onRetry: () => void }) {
       testID="session-restore-error"
       style={[
         styles.screen,
-        { backgroundColor: theme.canvas, paddingTop: insets.top + space.insetSm },
+        {
+          backgroundColor: theme.color.canvas,
+          paddingTop: insets.top + theme.space.sm,
+          paddingHorizontal: theme.space.lg,
+        },
       ]}
     >
       <Banner
@@ -41,6 +44,5 @@ export function RestoreFailedScreen({ onRetry }: { onRetry: () => void }) {
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
-    paddingHorizontal: space.insetMd,
   },
 });

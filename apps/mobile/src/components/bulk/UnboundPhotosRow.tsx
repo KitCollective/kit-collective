@@ -1,16 +1,11 @@
 import { Ionicons } from "@expo/vector-icons";
-import type { ComponentProps } from "react";
+import { type ComponentProps, useMemo } from "react";
 import { Image, Pressable, StyleSheet, Text, View } from "react-native";
 import Animated, { Easing, FadeOut, LinearTransition } from "react-native-reanimated";
+import { type Theme, useKitTheme } from "@/kit-theme";
 import { copy } from "@/locales";
-import { useTypography } from "@/theme/brand-fonts";
-import { motion, radius, space } from "@/theme/tokens";
-import { useReduceMotion } from "@/theme/use-reduce-motion";
-import { useTheme } from "@/theme/use-theme";
-
-const THUMB_WIDTH = space.insetLg * 3;
-const THUMB_HEIGHT = (THUMB_WIDTH * 5) / 4;
-const LOCK_EASE = Easing.bezier(0.4, 0, 0.2, 1);
+import { useKitFontsEnabled } from "@/theme/brand-fonts";
+import { textStyle } from "@/ui/text-style";
 
 type UnboundPhotosRowProps = {
   uris: string[];
@@ -42,7 +37,8 @@ function UnboundPhotoThumb({
   onPressPhoto,
   onDiscardPhoto,
 }: UnboundPhotoThumbProps) {
-  const theme = useTheme();
+  const theme = useKitTheme();
+  const styles = useMemo(() => unboundStyles(theme), [theme]);
 
   return (
     <Animated.View style={styles.thumbWrap} exiting={exiting} layout={layout}>
@@ -58,8 +54,8 @@ function UnboundPhotoThumb({
           style={[
             styles.thumb,
             {
-              backgroundColor: theme.fillSecondary,
-              borderColor: theme.borderSubtle,
+              backgroundColor: theme.color.fillSecondary,
+              borderColor: theme.color.borderSubtle,
             },
           ]}
           accessibilityIgnoresInvertColors
@@ -71,11 +67,11 @@ function UnboundPhotoThumb({
         onPress={() => onDiscardPhoto(uri)}
         style={({ pressed }) => [styles.discardHit, pressed && styles.pressed]}
       >
-        <View style={[styles.discardBadge, { backgroundColor: theme.surface }]}>
+        <View style={[styles.discardBadge, { backgroundColor: theme.color.surface }]}>
           <Ionicons
             name="close-circle"
-            size={22}
-            color={theme.danger}
+            size={theme.space.xl}
+            color={theme.color.danger}
             accessibilityElementsHidden
           />
         </View>
@@ -91,13 +87,17 @@ export function UnboundPhotosRow({
   onDiscardPhoto,
   onUpload,
 }: UnboundPhotosRowProps) {
-  const theme = useTheme();
-  const typography = useTypography();
-  const reduceMotion = useReduceMotion();
+  const theme = useKitTheme();
+  const fontsEnabled = useKitFontsEnabled();
+  const styles = useMemo(() => unboundStyles(theme), [theme]);
+  const reduceMotion = theme.motion.reduced;
+  const ease = Easing.bezier(...theme.motion.easing.out);
   const layout = reduceMotion
     ? undefined
-    : LinearTransition.duration(motion.slow).easing(LOCK_EASE);
-  const exiting = reduceMotion ? undefined : FadeOut.duration(motion.slow).easing(LOCK_EASE);
+    : LinearTransition.duration(theme.motion.duration.slow).easing(ease);
+  const exiting = reduceMotion
+    ? undefined
+    : FadeOut.duration(theme.motion.duration.slow).easing(ease);
 
   return (
     <Animated.ScrollView
@@ -132,13 +132,19 @@ export function UnboundPhotosRow({
             style={({ pressed }) => [
               styles.uploadTile,
               {
-                backgroundColor: theme.fillSecondary,
-                borderColor: theme.borderSubtle,
+                backgroundColor: theme.color.fillSecondary,
+                borderColor: theme.color.borderSubtle,
               },
               pressed && styles.pressed,
             ]}
           >
-            <Text style={[typography.caption, { color: theme.contentSecondary }]}>
+            <Text
+              style={textStyle(theme, {
+                variant: "caption",
+                color: "contentSecondary",
+                fontsEnabled,
+              })}
+            >
               {copy.capture.sandbox.upload}
             </Text>
           </Pressable>
@@ -148,52 +154,57 @@ export function UnboundPhotosRow({
   );
 }
 
-const styles = StyleSheet.create({
-  strip: {
-    gap: space.gapSm,
-    alignItems: "center",
-  },
-  thumbWrap: {
-    width: THUMB_WIDTH,
-    height: THUMB_HEIGHT,
-    overflow: "hidden",
-    borderRadius: radius.md,
-  },
-  pressed: {
-    opacity: 0.9,
-  },
-  thumb: {
-    width: THUMB_WIDTH,
-    height: THUMB_HEIGHT,
-    borderRadius: radius.md,
-    borderWidth: 1,
-  },
-  discardHit: {
-    position: "absolute",
-    top: 0,
-    right: 0,
-    zIndex: 2,
-    minWidth: 44,
-    minHeight: 44,
-    alignItems: "flex-end",
-    justifyContent: "flex-start",
-  },
-  discardBadge: {
-    width: 22,
-    height: 22,
-    borderRadius: radius.pill,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  uploadTile: {
-    width: THUMB_WIDTH,
-    height: THUMB_HEIGHT,
-    minWidth: 44,
-    minHeight: 44,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderStyle: "dashed",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-});
+function unboundStyles(theme: Theme) {
+  const thumbWidth = theme.space.lg * 3;
+  const thumbHeight = thumbWidth / theme.size.tileAspect;
+
+  return StyleSheet.create({
+    strip: {
+      gap: theme.space.sm,
+      alignItems: "center",
+    },
+    thumbWrap: {
+      width: thumbWidth,
+      height: thumbHeight,
+      overflow: "hidden",
+      borderRadius: theme.radius.md,
+    },
+    pressed: {
+      opacity: 0.9,
+    },
+    thumb: {
+      width: thumbWidth,
+      height: thumbHeight,
+      borderRadius: theme.radius.md,
+      borderWidth: 1,
+    },
+    discardHit: {
+      position: "absolute",
+      top: 0,
+      right: 0,
+      zIndex: 2,
+      minWidth: theme.size.hitTarget,
+      minHeight: theme.size.hitTarget,
+      alignItems: "flex-end",
+      justifyContent: "flex-start",
+    },
+    discardBadge: {
+      width: theme.space.xl,
+      height: theme.space.xl,
+      borderRadius: theme.radius.pill,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    uploadTile: {
+      width: thumbWidth,
+      height: thumbHeight,
+      minWidth: theme.size.hitTarget,
+      minHeight: theme.size.hitTarget,
+      borderRadius: theme.radius.md,
+      borderWidth: 1,
+      borderStyle: "dashed",
+      alignItems: "center",
+      justifyContent: "center",
+    },
+  });
+}

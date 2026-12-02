@@ -57,15 +57,18 @@ describe("custom toast config keeps the app danger/content/surface tokens", () =
 
   it("renders the Prøv igen action wired to onRetry", () => {
     expect(source).toContain("accessibilityLabel={copy.ui.toast.retry}");
-    expect(source).toContain("{copy.ui.toast.retry}</Text>");
+    expect(source).toMatch(
+      /<Text variant="label" color="danger">\s*\{copy\.ui\.toast\.retry\}\s*<\/Text>/,
+    );
     expect(copy.ui.toast.retry).toBe("Prøv igen");
     expect(source).toContain("onRetry");
   });
 
   it("uses locked semantic tokens, never raw hex/rgba (design-token ratchet)", () => {
-    expect(source).toContain("theme.danger");
-    expect(source).toContain("theme.contentPrimary");
-    expect(source).toContain("radius.md");
+    expect(source).toContain("theme.color.danger");
+    expect(source).toContain("theme.color.fillSecondary");
+    expect(source).toContain("theme.radius.md");
+    expect(source).toContain("useKitTheme");
     expect(source).not.toMatch(/#[0-9A-Fa-f]{3,8}\b/);
     expect(source).not.toMatch(/rgba?\(/);
   });

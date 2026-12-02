@@ -1,8 +1,8 @@
 import { StyleSheet, View } from "react-native";
 import { Banner } from "@/components/catalog-ui";
 import { Button } from "@/components/ui";
+import { useKitTheme } from "@/kit-theme";
 import { copy } from "@/locales";
-import { space } from "@/theme/tokens";
 
 type ProfilePromptProps = {
   onOpen: () => void;
@@ -11,13 +11,18 @@ type ProfilePromptProps = {
 
 /** Dismissible prompt in Samling that offers the profile once the first jersey is saved. */
 export function ProfilePrompt({ onOpen, onDismiss }: ProfilePromptProps) {
+  const theme = useKitTheme();
+
   return (
-    <View style={styles.wrap} testID="profile-prompt">
+    <View
+      style={{ paddingHorizontal: theme.space.lg, paddingBottom: theme.space.sm }}
+      testID="profile-prompt"
+    >
       <Banner
         tone="info"
         message={copy.profilePrompt.message}
         action={
-          <View style={styles.actions}>
+          <View style={[styles.actions, { gap: theme.space.sm }]}>
             <Button
               label={copy.profilePrompt.open}
               variant="tertiary"
@@ -40,12 +45,7 @@ export function ProfilePrompt({ onOpen, onDismiss }: ProfilePromptProps) {
 }
 
 const styles = StyleSheet.create({
-  wrap: {
-    paddingHorizontal: space.insetMd,
-    paddingBottom: space.insetSm,
-  },
   actions: {
     flexDirection: "row",
-    gap: space.gapSm,
   },
 });

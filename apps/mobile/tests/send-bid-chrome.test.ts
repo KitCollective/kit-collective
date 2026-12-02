@@ -2,9 +2,11 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { tabBarContentInset } from "../src/components/tab-bar-metrics";
+import { buildTheme } from "../src/kit-theme/theme";
 import { copy } from "../src/locales";
 import { sendBidDockBottomPadding } from "../src/search/send-bid-layout";
-import { space } from "../src/theme/tokens";
+
+const { space } = buildTheme({ scheme: "light", reduceMotion: false });
 
 const screenPath = join(__dirname, "../app/(tabs)/search/send-bid/[jerseyId].tsx");
 const dockPath = join(__dirname, "../src/search/search-dock.tsx");
@@ -20,14 +22,14 @@ describe("send bid dock layout (KIT-270)", () => {
   });
 
   it("sits flush on the number pad while it is open", () => {
-    expect(sendBidDockBottomPadding(true, 34)).toBe(space.insetSm);
-    expect(sendBidDockBottomPadding(true, 83)).toBe(space.insetSm);
-    expect(sendBidDockBottomPadding(true, 34, false)).toBe(space.insetSm);
+    expect(sendBidDockBottomPadding(true, 34)).toBe(space.sm);
+    expect(sendBidDockBottomPadding(true, 83)).toBe(space.sm);
+    expect(sendBidDockBottomPadding(true, 34, false)).toBe(space.sm);
   });
 
   it("adds no Tab bar inset while the number pad is closed and the Tab bar is hidden", () => {
     expect(sendBidDockBottomPadding(false, 34, false)).toBe(34);
-    expect(sendBidDockBottomPadding(false, 0, false)).toBe(space.insetMd);
+    expect(sendBidDockBottomPadding(false, 0, false)).toBe(space.lg);
   });
 
   it("keeps the Tab bar inset when the Tab bar shows", () => {

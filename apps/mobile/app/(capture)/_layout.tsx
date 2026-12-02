@@ -2,21 +2,20 @@ import { Stack } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Toast from "react-native-toast-message";
 import { toastConfig } from "@/components/toast-config";
+import { useKitTheme } from "@/kit-theme";
 import { stackScreenMotion } from "@/navigation/stack-motion";
-import { useReduceMotion } from "@/theme/use-reduce-motion";
-import { useTheme } from "@/theme/use-theme";
 
 export default function CaptureFlowLayout() {
-  const theme = useTheme();
-  const reduceMotion = useReduceMotion();
+  const theme = useKitTheme();
+  const reduceMotion = theme.motion.reduced;
   const insets = useSafeAreaInsets();
 
   return (
     <>
       <Stack
         screenOptions={{
-          headerStyle: { backgroundColor: theme.canvas },
-          headerTintColor: theme.contentPrimary,
+          headerStyle: { backgroundColor: theme.color.canvas },
+          headerTintColor: theme.color.contentPrimary,
         }}
       >
         <Stack.Screen

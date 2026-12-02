@@ -1,46 +1,42 @@
+import { readdirSync, readFileSync, statSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { color, getThemeColors, primitive, space } from "../src/theme/tokens";
+import { tabBarContentInset } from "../src/components/tab-bar-metrics";
 
-describe("color primitives", () => {
-  it("keeps black and gray900 as separate primitives", () => {
-    expect(primitive.black).toBeDefined();
-    expect(primitive.gray900).toBeDefined();
-    expect(primitive.black).toBe(primitive.gray900);
+function sourceFiles(dir: string, found: string[] = []): string[] {
+  for (const name of readdirSync(dir)) {
+    const path = join(dir, name);
+    if (statSync(path).isDirectory()) {
+      sourceFiles(path, found);
+    } else if (/\.(ts|tsx)$/.test(name)) {
+      found.push(path);
+    }
+  }
+  return found;
+}
+
+describe("one theme (ticket 35)", () => {
+  const root = join(__dirname, "..");
+  const files = [...sourceFiles(join(root, "src")), ...sourceFiles(join(root, "app"))];
+
+  it("has no module that reads the retired theme", () => {
+    const offenders = files.filter((file) => {
+      if (/\.test\.tsx?$/.test(file)) return false;
+      const source = readFileSync(file, "utf8");
+      return /@\/theme\/(tokens|use-theme|brand-fonts-resolve)|useTypography\(/.test(source);
+    });
+    expect(offenders).toEqual([]);
   });
 
-  it("aliases light content.primary and fill.primary to black primitive", () => {
-    expect(color.contentPrimary).toBe(primitive.black);
-    expect(color.fillPrimary).toBe(primitive.black);
-  });
-
-  it("uses black alpha for scrim", () => {
-    expect(color.scrim).toBe(primitive.blackAlpha40);
+  it("keeps the theme folder free of the old token files", () => {
+    const names = readdirSync(join(root, "src/theme"));
+    expect(names).not.toContain("tokens.ts");
+    expect(names).not.toContain("use-theme.ts");
   });
 });
 
-describe("getThemeColors", () => {
-  it("returns dark canvas for dark scheme", () => {
-    const dark = getThemeColors("dark");
-    expect(dark.canvas).toBe(primitive.gray900);
-    expect(dark.fillPrimary).toBe(primitive.gray0);
-  });
-
-  it("returns light canvas for light scheme", () => {
-    const light = getThemeColors("light");
-    expect(light.canvas).toBe(primitive.gray0);
-  });
-});
-
-describe("tab bar content padding math", () => {
-  it("composes reserve from spacing scale tokens inline", () => {
-    const bottomInset = 34;
-    const reserve =
-      space.insetLg * 2 +
-      space.insetMd +
-      space.insetLg +
-      space.insetSm +
-      bottomInset +
-      space.insetMd;
-    expect(reserve).toBe(34 + space.insetLg * 3 + space.insetMd * 2 + space.insetSm);
+describe("tab bar content padding", () => {
+  it("composes the reserve from the spacing scale", () => {
+    expect(tabBarContentInset(34)).toBe(91);
   });
 });

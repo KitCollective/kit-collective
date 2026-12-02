@@ -5,8 +5,8 @@ import {
   type NumberEmblemState,
   numberEmblemStyle,
 } from "@/components/number-emblem-style";
-import { useTypography } from "@/theme/brand-fonts";
-import { useTheme } from "@/theme/use-theme";
+import { useKitTheme } from "@/kit-theme";
+import { useKitFontsEnabled } from "@/theme/brand-fonts";
 
 type NumberEmblemProps = {
   size: NumberEmblemSize;
@@ -21,9 +21,9 @@ type NumberEmblemProps = {
  * Text child so the List row that leads with it reads it.
  */
 export function NumberEmblem({ size, state, number }: NumberEmblemProps) {
-  const theme = useTheme();
-  const typography = useTypography();
-  const style = numberEmblemStyle(size, state, theme, typography);
+  const theme = useKitTheme();
+  const fontsEnabled = useKitFontsEnabled();
+  const style = numberEmblemStyle(theme, size, state, fontsEnabled);
 
   return (
     <View style={style.tile}>

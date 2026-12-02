@@ -1,16 +1,17 @@
 import { Ionicons } from "@expo/vector-icons";
+import { useMemo } from "react";
 import { type LayoutChangeEvent, Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { FadeScrim } from "@/components/fade-scrim";
+import { type Theme, useKitTheme } from "@/kit-theme";
 import { copy } from "@/locales";
-import { useTypography } from "@/theme/brand-fonts";
-import { radius, space, withAlpha } from "@/theme/tokens";
-import { useTheme } from "@/theme/use-theme";
-
-const CONTROL_SIZE = 44;
+import { useKitFontsEnabled } from "@/theme/brand-fonts";
+import { textStyle } from "@/ui/text-style";
 
 /** Height to assume for the header before `onMeasure` reports the real one (below the safe-area inset). */
-export const HEADER_FALLBACK_HEIGHT = CONTROL_SIZE + space.insetLg;
+export function headerFallbackHeight(theme: Theme): number {
+  return theme.size.hitTarget + theme.space.lg;
+}
 
 type CaptureOverviewHeaderProps = {
   title: string;
@@ -34,8 +35,9 @@ export function CaptureOverviewHeader({
   testIDPrefix = "overview",
   onMeasure,
 }: CaptureOverviewHeaderProps) {
-  const theme = useTheme();
-  const typography = useTypography();
+  const theme = useKitTheme();
+  const fontsEnabled = useKitFontsEnabled();
+  const styles = useMemo(() => headerStyles(theme), [theme]);
   const insets = useSafeAreaInsets();
   const back = leading === "back";
 
@@ -45,7 +47,7 @@ export function CaptureOverviewHeader({
         onLayout={(event: LayoutChangeEvent) => onMeasure(event.nativeEvent.layout.height)}
         style={[
           styles.block,
-          { paddingTop: insets.top + space.insetSm, backgroundColor: theme.canvas },
+          { paddingTop: insets.top + theme.space.sm, backgroundColor: theme.color.canvas },
         ]}
       >
         <Pressable
@@ -55,14 +57,14 @@ export function CaptureOverviewHeader({
           onPress={onClose}
           style={({ pressed }) => [
             styles.close,
-            { backgroundColor: withAlpha(theme.contentPrimary, 0.06) },
+            { backgroundColor: theme.color.fillSecondary },
             pressed && styles.pressed,
           ]}
         >
           <Ionicons
             name={back ? "chevron-back" : "close"}
-            size={22}
-            color={theme.contentPrimary}
+            size={theme.space.xl}
+            color={theme.color.contentPrimary}
             accessibilityElementsHidden
           />
         </Pressable>
@@ -71,7 +73,7 @@ export function CaptureOverviewHeader({
             numberOfLines={1}
             accessibilityRole="header"
             testID={`${testIDPrefix}-title`}
-            style={[typography.title, { color: theme.contentPrimary }]}
+            style={textStyle(theme, { variant: "title", fontsEnabled })}
           >
             {title}
           </Text>
@@ -79,7 +81,11 @@ export function CaptureOverviewHeader({
             <Text
               numberOfLines={1}
               testID={`${testIDPrefix}-caption`}
-              style={[typography.mono, { color: theme.contentSecondary }]}
+              style={textStyle(theme, {
+                variant: "caption",
+                color: "contentSecondary",
+                fontsEnabled,
+              })}
             >
               {caption}
             </Text>
@@ -91,33 +97,35 @@ export function CaptureOverviewHeader({
   );
 }
 
-const styles = StyleSheet.create({
-  root: {
-    position: "absolute",
-    top: 0,
-    left: 0,
-    right: 0,
-    zIndex: 1,
-  },
-  block: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: space.gapMd,
-    paddingHorizontal: space.insetLg,
-    paddingBottom: space.insetSm,
-  },
-  close: {
-    width: CONTROL_SIZE,
-    height: CONTROL_SIZE,
-    borderRadius: radius.pill,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  pressed: {
-    opacity: 0.85,
-  },
-  copy: {
-    flex: 1,
-    minWidth: 0,
-  },
-});
+function headerStyles(theme: Theme) {
+  return StyleSheet.create({
+    root: {
+      position: "absolute",
+      top: 0,
+      left: 0,
+      right: 0,
+      zIndex: 1,
+    },
+    block: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: theme.space.md,
+      paddingHorizontal: theme.space.lg,
+      paddingBottom: theme.space.sm,
+    },
+    close: {
+      width: theme.size.hitTarget,
+      height: theme.size.hitTarget,
+      borderRadius: theme.radius.pill,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    pressed: {
+      opacity: 0.85,
+    },
+    copy: {
+      flex: 1,
+      minWidth: 0,
+    },
+  });
+}

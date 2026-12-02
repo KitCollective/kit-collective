@@ -1,11 +1,6 @@
-import { Image, Pressable, StyleSheet, Text, View } from "react-native";
-import { useTypography } from "@/theme/brand-fonts";
-import { radius, space } from "@/theme/tokens";
-import { useTheme } from "@/theme/use-theme";
-
-const THUMB_WIDTH = space.insetLg + space.insetSm;
-const THUMB_HEIGHT = (THUMB_WIDTH * 5) / 4;
-const THUMB_OVERLAP = space.gapSm;
+import { Image, Pressable, View } from "react-native";
+import { useKitTheme } from "@/kit-theme";
+import { Text } from "@/ui";
 
 type SessionSummaryRowProps = {
   thumbUris: string[];
@@ -29,8 +24,10 @@ export function SessionSummaryRow({
   onPress,
   testID,
 }: SessionSummaryRowProps) {
-  const theme = useTheme();
-  const typography = useTypography();
+  const theme = useKitTheme();
+  const thumbWidth = theme.space.xl + theme.space.sm;
+  const thumbHeight = thumbWidth / theme.size.tileAspect;
+  const thumbOverlap = theme.space.sm;
 
   return (
     <Pressable
@@ -39,34 +36,42 @@ export function SessionSummaryRow({
       testID={testID}
       onPress={onPress}
       style={({ pressed }) => [
-        styles.row,
-        { backgroundColor: theme.fillSecondary },
-        pressed && styles.pressed,
+        {
+          minHeight: theme.size.hitTarget,
+          flexDirection: "row",
+          alignItems: "center",
+          gap: theme.space.md,
+          padding: theme.space.sm,
+          borderRadius: theme.radius.md,
+          backgroundColor: theme.color.fillSecondary,
+        },
+        pressed && { opacity: 0.9 },
       ]}
     >
-      <View style={styles.thumbs} accessibilityElementsHidden>
+      <View style={{ flexDirection: "row" }} accessibilityElementsHidden>
         {thumbUris.map((uri, index) => (
           <Image
             key={uri}
             source={{ uri }}
             accessibilityIgnoresInvertColors
-            style={[
-              styles.thumb,
-              {
-                backgroundColor: theme.borderSubtle,
-                borderColor: theme.fillSecondary,
-                marginLeft: index === 0 ? 0 : -THUMB_OVERLAP,
-              },
-            ]}
+            style={{
+              width: thumbWidth,
+              height: thumbHeight,
+              borderRadius: theme.radius.sm,
+              borderWidth: 1,
+              backgroundColor: theme.color.borderSubtle,
+              borderColor: theme.color.fillSecondary,
+              marginLeft: index === 0 ? 0 : -thumbOverlap,
+            }}
           />
         ))}
       </View>
-      <View style={styles.copy}>
-        <Text numberOfLines={1} style={[typography.headingSm, { color: theme.contentPrimary }]}>
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Text numberOfLines={1} variant="headingSm">
           {title}
         </Text>
         {caption ? (
-          <Text numberOfLines={1} style={[typography.caption, { color: theme.contentSecondary }]}>
+          <Text numberOfLines={1} variant="caption" color="contentSecondary">
             {caption}
           </Text>
         ) : null}
@@ -74,44 +79,19 @@ export function SessionSummaryRow({
       <View
         pointerEvents="none"
         accessibilityElementsHidden
-        style={[styles.pill, { backgroundColor: theme.fillPrimary }]}
+        style={{
+          minHeight: theme.size.hitTarget,
+          borderRadius: theme.radius.pill,
+          paddingHorizontal: theme.space.lg,
+          alignItems: "center",
+          justifyContent: "center",
+          backgroundColor: theme.color.fillPrimary,
+        }}
       >
-        <Text style={[typography.label, { color: theme.contentInverse }]}>{pillLabel}</Text>
+        <Text variant="label" color="contentInverse">
+          {pillLabel}
+        </Text>
       </View>
     </Pressable>
   );
 }
-
-const styles = StyleSheet.create({
-  row: {
-    minHeight: 44,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: space.gapMd,
-    padding: space.insetSm,
-    borderRadius: radius.md,
-  },
-  pressed: {
-    opacity: 0.9,
-  },
-  thumbs: {
-    flexDirection: "row",
-  },
-  thumb: {
-    width: THUMB_WIDTH,
-    height: THUMB_HEIGHT,
-    borderRadius: radius.sm,
-    borderWidth: 1,
-  },
-  copy: {
-    flex: 1,
-    minWidth: 0,
-  },
-  pill: {
-    minHeight: 44,
-    borderRadius: radius.pill,
-    paddingHorizontal: space.insetMd,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-});
