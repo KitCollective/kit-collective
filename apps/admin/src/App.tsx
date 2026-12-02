@@ -14,6 +14,7 @@ import { LoginPage } from "./pages/LoginPage.js";
 import { MasterDataPage } from "./pages/MasterDataPage.js";
 import { OfferDrillPage } from "./pages/OfferDrillPage.js";
 import { PlayerDrillPage } from "./pages/PlayerDrillPage.js";
+import { ReportDrillPage } from "./pages/ReportDrillPage.js";
 import { ResetCompletePage } from "./pages/ResetCompletePage.js";
 import { ResetRequestPage } from "./pages/ResetRequestPage.js";
 import { SeasonDrillPage } from "./pages/SeasonDrillPage.js";
@@ -45,6 +46,7 @@ export function App() {
               <Route path="/collectors" element={<CollectorsPage />} />
               <Route path="/account" element={<AccountPage />} />
               <Route path="/collectors/offers" element={<OfferDrillPage />} />
+              <Route path="/collectors/reports/:reportId" element={<ReportDrillPage />} />
               <Route path="/collectors/:userId" element={<CollectorUserDrillPage />} />
               <Route
                 path="/collectors/:userId/jerseys/:jerseyId"

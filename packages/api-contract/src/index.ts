@@ -122,10 +122,12 @@ export {
 } from "./admin/collectors.js";
 export {
   type AdminReportCloseRequest,
+  type AdminReportDrill,
   type AdminReportList,
   type AdminReportQuery,
   type AdminReportRow,
   adminReportCloseRequestSchema,
+  adminReportDrillSchema,
   adminReportIdParamSchema,
   adminReportListSchema,
   adminReportQuerySchema,

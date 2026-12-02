@@ -20,7 +20,7 @@ import {
   Injectable,
   NotFoundException,
 } from "@nestjs/common";
-import { and, desc, eq, or, sql } from "drizzle-orm";
+import { and, desc, eq, ne, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { recordStaffAction } from "../audit/staff-audit.js";
 import { DB } from "../db/db.module.js";
@@ -207,11 +207,38 @@ export class ModerationService {
         reason: note,
       });
     });
+    return this.getReport(id);
+  }
+
+  /** One report, as the queue shows it. */
+  async getReport(id: string): Promise<AdminReportRow> {
     const [row] = await this.selectReports().where(eq(moderationReport.id, id));
     if (!row) {
       throw new NotFoundException("Report not found");
     }
     return adminReportRowSchema.parse(toReportRow(row));
+  }
+
+  /** The other reports about one Collector, newest first, whatever their status. */
+  async listReportsAbout(
+    peerId: string,
+    exceptId: string,
+    { limit, offset }: { limit: number; offset: number },
+  ): Promise<AdminReportList> {
+    const where = and(eq(moderationReport.peerId, peerId), ne(moderationReport.id, exceptId));
+    const rows = await this.selectReports()
+      .where(where)
+      .orderBy(desc(moderationReport.createdAt), desc(moderationReport.id))
+      .limit(limit)
+      .offset(offset);
+    const [counted] = await this.db
+      .select({ total: sql<number>`count(*)::int` })
+      .from(moderationReport)
+      .where(where);
+    return adminReportListSchema.parse({
+      total: counted?.total ?? 0,
+      rows: rows.map(toReportRow),
+    });
   }
 
   private selectReports() {

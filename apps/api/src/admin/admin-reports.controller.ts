@@ -18,12 +18,16 @@ import { CurrentUser } from "../identity/current-user.decorator.js";
 import type { JwtPayload } from "../identity/identity.service.js";
 import { ModerationService } from "../moderation/moderation.service.js";
 import { AdminAuthGuard } from "./admin-auth.guard.js";
+import { AdminReportDrillService } from "./admin-report-drill.service.js";
 
 /** The report queue. Moderation owns the rows; this only checks input and calls it. */
 @Controller("admin/reports")
 @UseGuards(AdminAuthGuard)
 export class AdminReportsController {
-  constructor(private readonly moderation: ModerationService) {}
+  constructor(
+    private readonly moderation: ModerationService,
+    private readonly drill: AdminReportDrillService,
+  ) {}
 
   @Get()
   list(@Query() query: Record<string, string | string[] | undefined>) {
@@ -32,6 +36,15 @@ export class AdminReportsController {
       throw new BadRequestException("Invalid reports query");
     }
     return this.moderation.listReports(parsed.data);
+  }
+
+  @Get(":id")
+  read(@Param() params: Record<string, string>) {
+    const id = adminReportIdParamSchema.safeParse({ id: params.id });
+    if (!id.success) {
+      throw new BadRequestException("Invalid report id");
+    }
+    return this.drill.read(id.data.id);
   }
 
   @Post(":id/close")

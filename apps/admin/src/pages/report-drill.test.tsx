@@ -1,0 +1,333 @@
+// @vitest-environment jsdom
+import type { AdminReportDrill, AdminReportRow, IdentityMe } from "@kit/api-contract";
+import { act, StrictMode } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import {
+  createMemoryRouter,
+  createRoutesFromElements,
+  Route,
+  RouterProvider,
+} from "react-router-dom";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { AuthProvider } from "../auth/AuthProvider.js";
+import { AdminShell } from "../components/AdminShell.js";
+import { CollectorsPage } from "./CollectorsPage.js";
+import { ReportDrillPage } from "./ReportDrillPage.js";
+
+const STAFF: IdentityMe = {
+  id: "00000000-0000-4000-8000-000000000001",
+  email: "staff@example.com",
+  role: "admin",
+  handle: "staff_one",
+  aboutMe: null,
+  avatarUrl: null,
+  entitlement: { live: false, source: null, expires: null, trialUsed: false },
+  emailVerified: true,
+  fullName: null,
+  phone: null,
+  birthday: null,
+  linkedAccounts: [],
+  countryId: null,
+  countryLabel: null,
+  city: null,
+  showCity: false,
+};
+
+const REPORTED = "00000000-0000-4000-9000-0000000000c2";
+const JERSEY = "00000000-0000-4000-9000-0000000000e1";
+
+const report = (index: number, over: Partial<AdminReportRow> = {}): AdminReportRow => ({
+  id: `00000000-0000-4000-9000-${String(index).padStart(12, "0")}`,
+  createdAt: "2026-12-02T10:15:00.000Z",
+  reporter: { id: "00000000-0000-4000-9000-0000000000c1", email: "a@example.com", handle: "anna" },
+  reported: { id: REPORTED, email: "b@example.com", handle: "bo" },
+  reason: "Selling fakes",
+  conversationId: null,
+  status: "open",
+  closedBy: null,
+  closedAt: null,
+  note: null,
+  ...over,
+});
+
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
+
+let reports: AdminReportRow[];
+let countReads: number;
+let closes: { id: string; body: unknown }[];
+let host: HTMLElement;
+let root: Root;
+let router: ReturnType<typeof createMemoryRouter>;
+
+function drillOf(id: string): AdminReportDrill | null {
+  const current = reports.find((row) => row.id === id);
+  if (!current) {
+    return null;
+  }
+  const earlier = reports.filter((row) => row.id !== id && row.reported.id === current.reported.id);
+  return {
+    report: current,
+    reported: {
+      id: REPORTED,
+      handle: "bo",
+      aboutMe: "Collects Danish shirts",
+      countryLabel: "Denmark",
+      city: "Aarhus",
+      avatarPath: null,
+    },
+    jerseys: {
+      total: 1,
+      rows: [{ id: JERSEY, clubLabel: "FC Copenhagen", seasonLabel: "2024/25", type: "home" }],
+    },
+    earlierReports: { total: earlier.length, rows: earlier },
+  };
+}
+
+async function answer(url: URL, init?: RequestInit): Promise<Response> {
+  const path = url.pathname.replace(/^.*\/v1/, "");
+  if (path === "/identity/me") {
+    return json(STAFF);
+  }
+  if (path === "/admin/reports") {
+    const status = url.searchParams.get("status") ?? "open";
+    const shown = reports.filter((row) => row.status === status);
+    if (url.searchParams.get("limit") === "1") {
+      countReads += 1;
+    }
+    return json({
+      total: shown.length,
+      rows: shown.slice(0, Number(url.searchParams.get("limit"))),
+    });
+  }
+  const closing = path.match(/^\/admin\/reports\/([^/]+)\/close$/);
+  if (closing && init?.method === "POST") {
+    const id = closing[1] ?? "";
+    const body = JSON.parse(String(init.body));
+    closes.push({ id, body });
+    reports = reports.map((row) =>
+      row.id === id
+        ? {
+            ...row,
+            status: body.outcome,
+            closedBy: { id: STAFF.id, email: STAFF.email },
+            closedAt: "2026-12-02T11:00:00.000Z",
+            note: body.note,
+          }
+        : row,
+    );
+    return json(reports.find((row) => row.id === id));
+  }
+  const reading = path.match(/^\/admin\/reports\/([^/]+)$/);
+  if (reading) {
+    const drill = drillOf(reading[1] ?? "");
+    return drill ? json(drill) : json({ message: "Report not found" }, 404);
+  }
+  if (path === "/admin/collectors") {
+    return json({ total: 0, rows: [] });
+  }
+  throw new Error(`Unexpected request ${path}`);
+}
+
+async function settle() {
+  for (let turn = 0; turn < 6; turn += 1) {
+    await act(async () => {
+      await new Promise((resolve) => setImmediate(resolve));
+    });
+  }
+}
+
+async function open(entry: string) {
+  router = createMemoryRouter(
+    createRoutesFromElements(
+      <Route element={<AdminShell />}>
+        <Route path="/collectors" element={<CollectorsPage />} />
+        <Route path="/collectors/reports/:reportId" element={<ReportDrillPage />} />
+        <Route path="/collectors/:userId" element={<p>Collector page</p>} />
+        <Route path="/collectors/:userId/jerseys/:jerseyId" element={<p>Jersey page</p>} />
+      </Route>,
+    ),
+    { initialEntries: [entry] },
+  );
+  await act(async () => {
+    root.render(
+      <StrictMode>
+        <AuthProvider>
+          <RouterProvider router={router} />
+        </AuthProvider>
+      </StrictMode>,
+    );
+  });
+  await settle();
+}
+
+function control(name: string): HTMLElement {
+  const found = [...document.querySelectorAll<HTMLElement>("button, a, tr")].find(
+    (element) => (element.getAttribute("aria-label") ?? element.textContent?.trim()) === name,
+  );
+  if (!found) {
+    throw new Error(`No control ${name}`);
+  }
+  return found;
+}
+
+async function press(name: string) {
+  await act(async () => control(name).click());
+  await settle();
+}
+
+async function closeAs(outcome: string, note: string) {
+  const radio = document.querySelector<HTMLInputElement>(
+    `input[name="report-outcome"][value="${outcome}"]`,
+  );
+  const area = document.querySelector<HTMLTextAreaElement>("#report-close-note");
+  if (!radio || !area) {
+    throw new Error("No close Sheet");
+  }
+  await act(async () => radio.click());
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")?.set?.call(area, note);
+    area.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  const confirm = [...document.querySelectorAll<HTMLButtonElement>("[role='dialog'] button")].find(
+    (button) => button.textContent?.trim() === "Close report",
+  );
+  if (!confirm) {
+    throw new Error("No confirm button in the Sheet");
+  }
+  await act(async () => confirm.click());
+  await settle();
+}
+
+const page = () => host.textContent ?? "";
+
+beforeEach(() => {
+  reports = [
+    report(1, { reason: "Selling fakes" }),
+    report(2, { reason: "Rude", createdAt: "2026-12-01T09:00:00.000Z" }),
+    report(3, {
+      reason: "Spam",
+      createdAt: "2026-11-30T09:00:00.000Z",
+      status: "dismissed",
+      closedBy: { id: STAFF.id, email: STAFF.email },
+      closedAt: "2026-11-30T10:00:00.000Z",
+      note: "Fine",
+    }),
+  ];
+  countReads = 0;
+  closes = [];
+  sessionStorage.setItem(
+    "kit.admin.session",
+    JSON.stringify({ token: "staff-token", user: STAFF }),
+  );
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  vi.stubGlobal("fetch", (input: string, init?: RequestInit) =>
+    answer(new URL(input, "http://localhost"), init),
+  );
+  host = document.createElement("div");
+  document.body.append(host);
+  root = createRoot(host);
+});
+
+afterEach(async () => {
+  await act(async () => root.unmount());
+  host.remove();
+  sessionStorage.clear();
+  vi.unstubAllGlobals();
+});
+
+describe("Report drill", () => {
+  it("opens from a row in Reports", async () => {
+    await open("/collectors?table=reports");
+
+    await press(`Open report from @anna: Selling fakes`);
+
+    expect(router.state.location.pathname).toBe(`/collectors/reports/${report(1).id}`);
+  });
+
+  it("shows the report, the reported Collector, their jerseys and earlier reports", async () => {
+    await open(`/collectors/reports/${report(1).id}`);
+
+    expect(page()).toContain("Selling fakes");
+    expect(page()).toContain("@anna");
+    expect(page()).toContain("Open");
+    expect(page()).toContain("@bo");
+    expect(page()).toContain("Collects Danish shirts");
+    expect(page()).toContain("Aarhus, Denmark");
+    expect(page()).toContain("FC Copenhagen");
+    expect(page()).toContain("Rude");
+    expect(page()).toContain("Spam");
+    expect(page()).toContain("Dismissed");
+    expect(page()).not.toContain("b@example.com");
+  });
+
+  it("opens an earlier report, the jersey and the Collector from the drill", async () => {
+    await open(`/collectors/reports/${report(1).id}`);
+
+    await press(`Open report from @anna: Rude`);
+    expect(router.state.location.pathname).toBe(`/collectors/reports/${report(2).id}`);
+    expect(page()).toContain("Rude");
+
+    await press("Open collector @bo");
+    expect(router.state.location.pathname).toBe(`/collectors/${REPORTED}`);
+
+    await act(async () => router.navigate(`/collectors/reports/${report(1).id}`));
+    await settle();
+    await press("Open jersey FC Copenhagen 2024/25");
+    expect(router.state.location.pathname).toBe(`/collectors/${REPORTED}/jerseys/${JERSEY}`);
+  });
+
+  it("closes the report from the drill and shows its new status", async () => {
+    await open(`/collectors/reports/${report(1).id}`);
+
+    await press("Close report");
+    await closeAs("actioned", "Hid the jersey");
+
+    expect(closes).toEqual([
+      { id: report(1).id, body: { outcome: "actioned", note: "Hid the jersey" } },
+    ]);
+    expect(page()).toContain("Actioned");
+    expect(page()).toContain("Hid the jersey");
+    expect(() => control("Close report")).toThrow();
+  });
+
+  it("says when the report does not exist", async () => {
+    await open("/collectors/reports/00000000-0000-4000-9000-000000000099");
+
+    expect(page()).toContain("Report not found");
+  });
+});
+
+describe("Open report count", () => {
+  it("shows the count on the place menu and the Reports chip, and updates it after a close", async () => {
+    await open("/collectors?table=reports");
+
+    expect(control("Open place menu, 2 open reports")).toBeTruthy();
+    expect(control("Reports, 2 open")).toBeTruthy();
+    const readsBefore = countReads;
+
+    await press("Close report from @anna");
+    await closeAs("dismissed", "Fine");
+
+    expect(countReads).toBeGreaterThan(readsBefore);
+    expect(control("Open place menu, 1 open report")).toBeTruthy();
+    expect(control("Reports, 1 open")).toBeTruthy();
+  });
+
+  it("updates the count after a close on the drill", async () => {
+    await open(`/collectors/reports/${report(1).id}`);
+
+    await press("Close report");
+    await closeAs("dismissed", "Fine");
+
+    expect(control("Open place menu, 1 open report")).toBeTruthy();
+  });
+
+  it("shows nothing when no report is open", async () => {
+    reports = reports.map((row) => ({ ...row, status: "dismissed" as const, note: "x" }));
+    await open("/collectors?table=reports");
+
+    expect(control("Open place menu")).toBeTruthy();
+    expect(control("Reports")).toBeTruthy();
+  });
+});

@@ -174,16 +174,21 @@ export class AdminCollectionService {
     return this.billingService.grantComp(actorId, userId, body);
   }
 
+  /**
+   * A Collector's UserJerseys, newest first. `visibleToOthers` leaves out the ones other
+   * Collectors cannot see, as a report drill needs.
+   */
   async listCollectorJerseys(
     userId: string,
     page: AdminPageQuery,
+    { visibleToOthers = false }: { visibleToOthers?: boolean } = {},
   ): Promise<AdminCollectorJerseyList> {
     await this.assertUserExists(userId);
 
-    const [counted] = await this.db
-      .select({ total: count() })
-      .from(userJersey)
-      .where(eq(userJersey.userId, userId));
+    const where = visibleToOthers
+      ? and(eq(userJersey.userId, userId), eq(userJersey.private, false))
+      : eq(userJersey.userId, userId);
+    const [counted] = await this.db.select({ total: count() }).from(userJersey).where(where);
     const rows = await this.db
       .select({
         id: userJersey.id,
@@ -194,7 +199,7 @@ export class AdminCollectionService {
       })
       .from(userJersey)
       .innerJoin(season, eq(userJersey.seasonId, season.id))
-      .where(eq(userJersey.userId, userId))
+      .where(where)
       .orderBy(desc(userJersey.createdAt), desc(userJersey.id))
       .limit(page.limit)
       .offset(page.offset);

@@ -1,6 +1,6 @@
 import { REPORT_OUTCOMES, REPORT_STATUSES } from "@kit/domain";
 import { z } from "zod";
-import { adminPageQuerySchema } from "./collectors.js";
+import { adminCollectorJerseyListSchema, adminPageQuerySchema } from "./collectors.js";
 
 export type { ReportOutcome, ReportStatus } from "@kit/domain";
 export { REPORT_OUTCOMES, REPORT_STATUSES };
@@ -58,3 +58,30 @@ export const adminReportCloseRequestSchema = z
   .strict();
 
 export type AdminReportCloseRequest = z.infer<typeof adminReportCloseRequestSchema>;
+
+/**
+ * One report with what Staff needs to decide it: the reported Collector as other Collectors see
+ * them (no e-mail or phone), their UserJerseys other Collectors can see, and earlier reports
+ * about them.
+ */
+export const adminReportDrillSchema = z
+  .object({
+    report: adminReportRowSchema,
+    reported: z
+      .object({
+        id: z.string().uuid(),
+        handle: z.string(),
+        aboutMe: z.string().nullable(),
+        countryLabel: z.string().nullable(),
+        /** Only when the Collector shows their city. */
+        city: z.string().nullable(),
+        /** Admin reads it with the bearer; null without an avatar. */
+        avatarPath: z.string().nullable(),
+      })
+      .strict(),
+    jerseys: adminCollectorJerseyListSchema,
+    earlierReports: adminReportListSchema,
+  })
+  .strict();
+
+export type AdminReportDrill = z.infer<typeof adminReportDrillSchema>;

@@ -12,6 +12,7 @@ import { AdminCatalogController } from "./admin-catalog.controller.js";
 import { ADMIN_OBJECT_STORE, AdminCatalogService } from "./admin-catalog.service.js";
 import { AdminCollectionController } from "./admin-collection.controller.js";
 import { AdminCollectionService } from "./admin-collection.service.js";
+import { AdminReportDrillService } from "./admin-report-drill.service.js";
 import { AdminReportsController } from "./admin-reports.controller.js";
 import { AdminVisionController } from "./admin-vision.controller.js";
 import { AdminVisionService } from "./admin-vision.service.js";
@@ -36,6 +37,7 @@ import {
   providers: [
     AdminCatalogService,
     AdminCollectionService,
+    AdminReportDrillService,
     AdminVisionService,
     AdminAuthGuard,
     KitFetchRunService,

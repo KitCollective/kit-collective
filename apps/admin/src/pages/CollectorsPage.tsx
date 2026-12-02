@@ -23,6 +23,7 @@ import { useNavigate } from "react-router-dom";
 import { apiFetch } from "../api/client.js";
 import { useApiResource } from "../api/use-api-resource.js";
 import { useAuth } from "../auth/AuthProvider.js";
+import { useAdminChrome } from "../components/AdminShell.js";
 import { AuthenticatedImage } from "../components/AuthenticatedImage.js";
 import { HeaderSearch } from "../components/HeaderSearch.js";
 import { oneOf, useListAddress } from "../components/list-address.js";
@@ -167,6 +168,7 @@ async function refreshAuthSecurity(token: string): Promise<string | null> {
 }
 
 export function CollectorsPage() {
+  const { openReports } = useAdminChrome();
   const { token } = useAuth();
   const navigate = useNavigate();
   const { params: address, page, q: addressSearch, change } = useListAddress();
@@ -414,6 +416,11 @@ export function CollectorsPage() {
               type="button"
               className="chip"
               aria-pressed={table === entityType}
+              aria-label={
+                entityType === "reports" && openReports
+                  ? `${tableLabel(entityType)}, ${openReports} open`
+                  : undefined
+              }
               onClick={() => {
                 // A search belongs to the table it was typed for.
                 change({ set: { table: entityType, q: null } });
@@ -422,6 +429,11 @@ export function CollectorsPage() {
               }}
             >
               {tableLabel(entityType)}
+              {entityType === "reports" && openReports ? (
+                <span className="count-badge count-badge--inline" aria-hidden="true">
+                  {openReports}
+                </span>
+              ) : null}
             </button>
           ))}
           <button

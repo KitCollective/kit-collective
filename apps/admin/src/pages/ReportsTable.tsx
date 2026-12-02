@@ -1,50 +1,24 @@
-import {
-  type AdminReportRow,
-  adminReportListSchema,
-  adminReportRowSchema,
-  REPORT_STATUSES,
-  type ReportOutcome,
-  type ReportStatus,
-} from "@kit/api-contract";
+import { type AdminReportRow, adminReportListSchema, REPORT_STATUSES } from "@kit/api-contract";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { apiFetch } from "../api/client.js";
 import { useApiResource } from "../api/use-api-resource.js";
-import { useAuth } from "../auth/AuthProvider.js";
-import { ConfirmSheet } from "../components/ConfirmSheet.js";
+import { useAdminChrome } from "../components/AdminShell.js";
+import { CloseReportSheet } from "../components/CloseReportSheet.js";
 import { oneOf, useListAddress } from "../components/list-address.js";
 import { lastPage, pageParams, TablePagination } from "../components/TablePagination.js";
 import { formatAuthDateTime } from "./auth-event-labels.js";
+import { formatReportStatus, reportName } from "./report-labels.js";
 
 const COLUMNS = 6;
-
-function formatStatus(status: ReportStatus): string {
-  switch (status) {
-    case "open":
-      return "Open";
-    case "actioned":
-      return "Actioned";
-    case "dismissed":
-      return "Dismissed";
-    default: {
-      const exhaustive: never = status;
-      return exhaustive;
-    }
-  }
-}
 
 /** Reports Collectors filed, one status at a time; open ones can be closed with a note. */
 export function ReportsTable() {
   const navigate = useNavigate();
-  const { token } = useAuth();
+  const { reportsChanged } = useAdminChrome();
   const { params: address, page, change } = useListAddress();
   const status = oneOf(REPORT_STATUSES, address.get("report_status")) ?? "open";
   const [revision, setRevision] = useState(0);
   const [closing, setClosing] = useState<AdminReportRow | null>(null);
-  const [outcome, setOutcome] = useState<ReportOutcome | null>(null);
-  const [note, setNote] = useState("");
-  const [saving, setSaving] = useState(false);
-  const [closeError, setCloseError] = useState<string | null>(null);
 
   const query = pageParams(page);
   query.set("status", status);
@@ -54,39 +28,14 @@ export function ReportsTable() {
     { failure: "Failed to load reports", revision },
   );
 
-  function startClose(row: AdminReportRow) {
-    setClosing(row);
-    setOutcome(null);
-    setNote("");
-    setCloseError(null);
-  }
-
-  async function confirmClose() {
-    if (!token || !closing || !outcome) {
-      return;
+  function closed() {
+    setClosing(null);
+    // The closed row leaves this view; when it was the last on the page, show the page before.
+    if (data && data.rows.length === 1 && page > 0) {
+      change({ page: Math.min(page - 1, lastPage(data.total - 1)) });
     }
-    setSaving(true);
-    setCloseError(null);
-    try {
-      const body = await apiFetch(`/admin/reports/${closing.id}/close`, {
-        token,
-        method: "POST",
-        body: JSON.stringify({ outcome, note: note.trim() }),
-      });
-      adminReportRowSchema.parse(body);
-      setClosing(null);
-      // The closed row leaves this view; when it was the last on the page, show the page before.
-      if (data && data.rows.length === 1 && page > 0) {
-        change({ page: Math.min(page - 1, lastPage(data.total - 1)) });
-      }
-      setRevision((value) => value + 1);
-    } catch (closeFailure) {
-      setCloseError(
-        closeFailure instanceof Error ? closeFailure.message : "Failed to close the report",
-      );
-    } finally {
-      setSaving(false);
-    }
+    setRevision((value) => value + 1);
+    reportsChanged();
   }
 
   return (
@@ -105,7 +54,7 @@ export function ReportsTable() {
           >
             {REPORT_STATUSES.map((value) => (
               <option key={value} value={value}>
-                {formatStatus(value)}
+                {formatReportStatus(value)}
               </option>
             ))}
           </select>
@@ -147,14 +96,25 @@ export function ReportsTable() {
               <tr>
                 <td colSpan={COLUMNS}>
                   <div className="empty-state data-table-empty">
-                    <h2>{`No ${formatStatus(status).toLowerCase()} reports`}</h2>
+                    <h2>{`No ${formatReportStatus(status).toLowerCase()} reports`}</h2>
                     <p>Reports Collectors file in the app appear here, newest first.</p>
                   </div>
                 </td>
               </tr>
             ) : (
               data.rows.map((row) => (
-                <tr key={row.id} className="report-row">
+                <tr
+                  key={row.id}
+                  className="report-row"
+                  tabIndex={0}
+                  aria-label={reportName(row)}
+                  onClick={() => navigate(`/collectors/reports/${row.id}`)}
+                  onKeyDown={(event) => {
+                    if (event.target === event.currentTarget && event.key === "Enter") {
+                      navigate(`/collectors/reports/${row.id}`);
+                    }
+                  }}
+                >
                   <td className="data-table-meta">{formatAuthDateTime(row.createdAt)}</td>
                   <td>{`@${row.reporter.handle}`}</td>
                   <td>
@@ -162,7 +122,10 @@ export function ReportsTable() {
                       type="button"
                       className="btn btn-tertiary"
                       aria-label={`Open @${row.reported.handle}`}
-                      onClick={() => navigate(`/collectors/${row.reported.id}`)}
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        navigate(`/collectors/${row.reported.id}`);
+                      }}
                     >
                       {`@${row.reported.handle}`}
                     </button>
@@ -175,7 +138,10 @@ export function ReportsTable() {
                         type="button"
                         className="btn btn-secondary"
                         aria-label={`Close report from @${row.reporter.handle}`}
-                        onClick={() => startClose(row)}
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          setClosing(row);
+                        }}
                       >
                         Close
                       </button>
@@ -201,60 +167,7 @@ export function ReportsTable() {
         onPage={(next) => change({ page: next })}
       />
 
-      <ConfirmSheet
-        open={closing !== null}
-        title="Close this report?"
-        description="Choose what came of it and write a note. The note is kept in the audit log."
-        confirmLabel="Close report"
-        confirmTone="primary"
-        onClose={() => {
-          if (!saving) {
-            setClosing(null);
-          }
-        }}
-        onConfirm={confirmClose}
-        confirming={saving}
-        confirmDisabled={outcome === null || note.trim().length === 0}
-      >
-        {closeError ? <div className="banner-error">{closeError}</div> : null}
-        <fieldset className="field field-choices">
-          <legend>Outcome</legend>
-          <label>
-            <input
-              type="radio"
-              name="report-outcome"
-              value="actioned"
-              checked={outcome === "actioned"}
-              disabled={saving}
-              onChange={() => setOutcome("actioned")}
-            />
-            Actioned
-          </label>
-          <label>
-            <input
-              type="radio"
-              name="report-outcome"
-              value="dismissed"
-              checked={outcome === "dismissed"}
-              disabled={saving}
-              onChange={() => setOutcome("dismissed")}
-            />
-            Dismissed
-          </label>
-        </fieldset>
-        <div className="field">
-          <label htmlFor="report-close-note">Note</label>
-          <textarea
-            id="report-close-note"
-            value={note}
-            maxLength={500}
-            rows={3}
-            required
-            disabled={saving}
-            onChange={(event) => setNote(event.target.value)}
-          />
-        </div>
-      </ConfirmSheet>
+      <CloseReportSheet report={closing} onCancel={() => setClosing(null)} onClosed={closed} />
     </>
   );
 }

@@ -275,6 +275,23 @@ describe("Reports on User Data", () => {
     expect(document.querySelector("#report-close-note")).toBeNull();
   });
 
+  it("starts the Sheet empty for the next report after a cancel", async () => {
+    rows = [report(1), report(4, { reporter: { ...report(4).reporter, handle: "carl" } })];
+    await open();
+
+    await press("Close report from @anna");
+    await pick("actioned");
+    await typeNote("Half written");
+    await press("Cancel");
+    await press("Close report from @carl");
+
+    expect(document.querySelector<HTMLTextAreaElement>("#report-close-note")?.value).toBe("");
+    expect(
+      document.querySelector<HTMLInputElement>('input[name="report-outcome"]:checked'),
+    ).toBeNull();
+    expect(closeButtonDisabled()).toBe(true);
+  });
+
   it("dismisses when dismissed is chosen", async () => {
     await open();
 
