@@ -40,15 +40,15 @@ export const firstSession: Copy["firstSession"] = {
   analysing: {
     title: "Reading the jersey",
     caption: "We find the club, season and type.",
-    fillSelf: "Fill in yourself instead",
+    fillSelf: "Fill in manually instead",
     /** Title and body of the analysing or failed state, read as one. */
     titleAndBody: (title: string, body: string) => `${title}. ${body}`,
   },
   /** Own photo only: Vision could not recognise the jersey. */
   visionFailed: {
     title: "Vision couldn't recognize the jersey",
-    body: "Your photo is still here. Fill in yourself, or try another photo.",
-    fillSelf: "Fill in yourself",
+    body: "Your photo is still here. Fill in manually, or try another photo.",
+    fillSelf: "Fill in manually",
     tryAnother: "Try another photo",
   },
   /** One sheet for every way into an account. */
@@ -109,7 +109,8 @@ export const firstSession: Copy["firstSession"] = {
     jersey: "Jersey",
     photos: "Photos",
     photoRequired: "At least one photo is required.",
-    photosRecommended: "Four standard photos are recommended — extra Other photos are optional.",
+    photosRecommended:
+      "Four standard photos are recommended — extra photos under Other are optional.",
     suggestionLoading: "Loading suggestion",
     suggestion: (parts: string[]) => `Suggestion: ${parts.join(" · ")}`,
     useSuggestion: "Use",
@@ -123,7 +124,7 @@ export const firstSession: Copy["firstSession"] = {
     size: "Size",
     moreDetails: "More details",
     moreJerseys: "More jerseys in this upload",
-    moreJerseysHint: "Opens binding of more jerseys without choosing photos again",
+    moreJerseysHint: "Lets you add more jerseys without choosing photos again",
     searchClub: "Search for a club or national team",
     searchFailed: "Couldn't search the catalog. Try again.",
     retry: "Try again",

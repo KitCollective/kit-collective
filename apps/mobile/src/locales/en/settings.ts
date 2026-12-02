@@ -46,7 +46,7 @@ export const settings: Copy["settings"] = {
   appStore: "App Store",
   languageNames: { da: "Dansk", en: "English", sv: "Svenska", no: "Norsk" },
   appearanceNames: { system: "System", light: "Light", dark: "Dark" },
-  /** Words of the page 20 boards "Notifikationer" and "Notifikationer · Push slået fra". */
+  /** Words of the page 20 boards "Notifications" and "Notifications · Push turned off". */
   notificationList: {
     push: "Push",
     mail: "Email",

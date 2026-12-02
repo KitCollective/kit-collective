@@ -24,7 +24,7 @@ export function localeTag(): "da-DK" | "en-GB" {
 }
 
 /** Switches the language. A choice with no text yet (sv, no) reads Danish. */
-export function setLocale(locale: UserLocale | CopyLocale): void {
+export function setLocale(locale: UserLocale): void {
   const next: CopyLocale = locale === "en" ? "en" : "da";
   if (next === active) {
     return;
@@ -56,8 +56,15 @@ function resolve(path: readonly string[]): unknown {
 }
 
 /** A group of text that looks up the active language each time a key is read. */
+const groups = new Map<string, unknown>();
+
 function live(path: readonly string[]): unknown {
-  return new Proxy({} as Record<string, unknown>, {
+  const id = path.join(".");
+  const known = groups.get(id);
+  if (known) {
+    return known;
+  }
+  const group = new Proxy({} as Record<string, unknown>, {
     get(_target, key) {
       if (typeof key === "symbol") {
         return undefined;
@@ -65,15 +72,18 @@ function live(path: readonly string[]): unknown {
       const value = resolve([...path, key]);
       return isGroup(value) ? live([...path, key]) : value;
     },
-    has: (_target, key) => typeof key === "string" && key in (resolve(path) as object),
-    ownKeys: () => Reflect.ownKeys(resolve(path) as object),
+    has: (_target, key) =>
+      typeof key === "string" && key in ((resolve(path) as object | undefined) ?? {}),
+    ownKeys: () => Reflect.ownKeys((resolve(path) as object | undefined) ?? {}),
     getOwnPropertyDescriptor(_target, key) {
-      if (typeof key === "symbol" || !(key in (resolve(path) as object))) {
+      if (typeof key === "symbol" || !(key in ((resolve(path) as object | undefined) ?? {}))) {
         return undefined;
       }
       return { configurable: true, enumerable: true, writable: false, value: live([...path, key]) };
     },
   });
+  groups.set(id, group);
+  return group;
 }
 
 /**

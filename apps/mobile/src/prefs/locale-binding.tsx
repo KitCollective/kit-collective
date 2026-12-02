@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { fetchPrefs } from "@/api/identity";
 import { useAuth } from "@/auth/AuthProvider";
 import { setLocale } from "@/locales";
@@ -11,11 +11,13 @@ import { applyLocale } from "./use-language";
  */
 export function LocaleBinding() {
   const { accessToken } = useAuth();
+  // The account's saved choice beats the phone's, whichever answer comes first.
+  const serverApplied = useRef(false);
 
   useEffect(() => {
     let current = true;
     void readStoredLocale().then((stored) => {
-      if (current && stored) {
+      if (current && stored && !serverApplied.current) {
         setLocale(stored);
       }
     });
@@ -32,6 +34,7 @@ export function LocaleBinding() {
     void fetchPrefs(accessToken)
       .then((prefs) => {
         if (current) {
+          serverApplied.current = true;
           applyLocale(prefs.locale);
         }
       })

@@ -94,8 +94,8 @@ export const api: Copy["api"] = {
     log: "Couldn't log the Vision action",
   },
   wishlist: {
-    update: "Couldn't update your wishlist",
-    list: "Couldn't load your wishlist",
+    update: "Couldn't update your wishes",
+    list: "Couldn't load your wishes",
     unseen: "Couldn't load new matches",
     matches: "Couldn't load matches",
     create: "Couldn't create the wish",

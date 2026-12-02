@@ -102,10 +102,10 @@ export const capture: Copy["capture"] = {
     title: (count: number) => (count === 1 ? "1 photo is saved" : `${count} photos are saved`),
     body: "You're offline. The photos stay on your phone, and Vision can read them when you're back online.",
     retry: "Try Vision again",
-    manual: "Fill in yourself",
+    manual: "Fill in manually",
   },
   sorting: {
-    byHand: "Sort by hand instead",
+    byHand: "Sort manually instead",
     conditionQuestion: "What condition are most of them in?",
     progressLabel: "Sorting photos",
     sortingTitle: (count: number) => `Sorting ${photos(count)}`,
@@ -124,20 +124,20 @@ export const capture: Copy["capture"] = {
     titleSaved: (count: number) => `${photos(count)} saved`,
     visionNoAnswer: "Vision didn't answer",
     sort: "Sort",
-    uploadFailedTitle: (count: number) => `${photos(count)} weren't uploaded`,
+    uploadFailedTitle: (count: number) => `${photos(count)} not uploaded`,
     uploadFailedCaption: "They're still on your phone",
     uploadRetry: "Try again",
     retryVision: "Try Vision again",
-    sortYourself: "Sort yourself",
+    sortYourself: "Sort manually",
     seeCollection: "See the collection",
   },
   bulk: {
     title: jerseys,
     fixPiles: "Fix piles",
-    asking: (count: number) => `${jerseys(count)} need an answer`,
+    asking: (count: number) => `${jerseys(count)} waiting for an answer`,
     checkNow: "Check now",
     reading: (count: number) => `Vision is reading ${jerseys(count)}`,
-    hung: (count: number) => `${jerseys(count)} hung up`,
+    hung: (count: number) => `${jerseys(count)} added to the rack`,
     seasonUnknown: "Season ?",
     pill: {
       piles: "Check pile",
@@ -147,9 +147,10 @@ export const capture: Copy["capture"] = {
     },
     sameForAll: (count: number) => (count > 0 ? `Same for all ${count}` : "Same for all"),
     tapHint: "Tap a jersey to fix it",
-    hang: (count: number) => (count > 0 ? `Hang up ${jerseys(count)}` : "Hang up jerseys"),
+    hang: (count: number) =>
+      count > 0 ? `Add ${jerseys(count)} to the rack` : "Add jerseys to the rack",
   },
-  /** Board Bulk 6 · Hængt op. */
+  /** Board Bulk 6: jerseys added to the rack. */
   hungUp: {
     titleLines: (count: number) => [
       count === 1 ? "One new jersey" : `${numberWords[count - 2] ?? count} new jerseys`,
@@ -159,11 +160,11 @@ export const capture: Copy["capture"] = {
     seeCollection: "See the collection",
     more: "Take more",
     rest: "Continue with the rest",
-    undo: "Undo hanging up",
+    undo: "Undo adding to the rack",
     undoFailed: "Couldn't undo",
     railLabel: (count: number) => `${jerseys(count)} on the rack`,
   },
-  /** Board 15 Upload fejlede. */
+  /** Board 15: upload failed. */
   uploadFailed: {
     title: (count: number) => `${photos(count)} didn't make it`,
     offline: "The connection dropped.",
@@ -315,10 +316,10 @@ export const capture: Copy["capture"] = {
       `Jersey ${position}, ${photoCount} ${photoCount === 1 ? "photo" : "photos"}`,
   },
   sandbox: {
-    photoLabel: (position: number, total: number) => `Unedited photo ${position} of ${total}`,
+    photoLabel: (position: number, total: number) => `Unsorted photo ${position} of ${total}`,
     photoHint: (jersey: string) => `Adds the photo to ${jersey}.`,
     discardLabel: (position: number) => `Remove photo ${position} from the sandbox`,
-    listLabel: (count: number) => `Unedited photos, ${count}`,
+    listLabel: (count: number) => `Unsorted photos, ${count}`,
     uploadLabel: "Upload photos",
     uploadHint: "Opens the picker for photos or files",
     upload: "Upload",
