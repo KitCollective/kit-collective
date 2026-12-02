@@ -23,6 +23,7 @@ import {
   OCR_STATUSES,
   PHOTO_SOURCES,
   PREFERRED_FOOT,
+  REPORT_STATUSES,
   STAFF_AUDIT_ACTIONS,
   STAFF_AUDIT_TARGET_TYPES,
   type StaffAuditFields,
@@ -826,18 +827,31 @@ export const moderationBlock = pgTable(
   (table) => [uniqueIndex("moderation_block_pair_unique").on(table.blockerId, table.blockedId)],
 );
 
-export const moderationReport = pgTable("moderation_report", {
-  id: uuid("id").primaryKey().defaultRandom(),
-  reporterId: uuid("reporter_id")
-    .notNull()
-    .references(() => user.id),
-  peerId: uuid("peer_id")
-    .notNull()
-    .references(() => user.id),
-  conversationId: uuid("conversation_id").references(() => conversation.id),
-  reason: text("reason"),
-  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-});
+export const reportStatusEnum = pgEnum("report_status", REPORT_STATUSES);
+
+export const moderationReport = pgTable(
+  "moderation_report",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    reporterId: uuid("reporter_id")
+      .notNull()
+      .references(() => user.id),
+    peerId: uuid("peer_id")
+      .notNull()
+      .references(() => user.id),
+    conversationId: uuid("conversation_id").references(() => conversation.id),
+    reason: text("reason"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    status: reportStatusEnum("status").notNull().default("open"),
+    /** The Staff who closed it. No foreign key, as in the Staff audit log. */
+    closedBy: uuid("closed_by"),
+    closedAt: timestamp("closed_at", { withTimezone: true }),
+    note: text("note"),
+  },
+  (table) => [
+    index("moderation_report_status_created_idx").on(table.status, table.createdAt.desc()),
+  ],
+);
 
 export const conversationMessage = pgTable(
   "conversation_message",

@@ -121,6 +121,23 @@ export {
   adminTakeDownRequestSchema,
 } from "./admin/collectors.js";
 export {
+  type AdminReportCloseRequest,
+  type AdminReportList,
+  type AdminReportQuery,
+  type AdminReportRow,
+  adminReportCloseRequestSchema,
+  adminReportIdParamSchema,
+  adminReportListSchema,
+  adminReportQuerySchema,
+  adminReportRowSchema,
+  REPORT_OUTCOMES,
+  REPORT_STATUSES,
+  type ReportOutcome,
+  type ReportStatus,
+  reportOutcomeSchema,
+  reportStatusSchema,
+} from "./admin/reports.js";
+export {
   type AdminVisionImproveApplyResponse,
   type AdminVisionImproveDismissResponse,
   type AdminVisionImproveIdParam,

@@ -1,0 +1,60 @@
+import { REPORT_OUTCOMES, REPORT_STATUSES } from "@kit/domain";
+import { z } from "zod";
+import { adminPageQuerySchema } from "./collectors.js";
+
+export type { ReportOutcome, ReportStatus } from "@kit/domain";
+export { REPORT_OUTCOMES, REPORT_STATUSES };
+
+export const reportStatusSchema = z.enum(REPORT_STATUSES);
+export const reportOutcomeSchema = z.enum(REPORT_OUTCOMES);
+
+/** The Staff queue of reports, newest first. Shows open reports unless a status is given. */
+export const adminReportQuerySchema = adminPageQuerySchema.extend({
+  status: reportStatusSchema.default("open"),
+});
+
+export type AdminReportQuery = z.infer<typeof adminReportQuerySchema>;
+
+const reportPartySchema = z
+  .object({ id: z.string().uuid(), email: z.string().email(), handle: z.string() })
+  .strict();
+
+export const adminReportRowSchema = z
+  .object({
+    id: z.string().uuid(),
+    createdAt: z.string().datetime(),
+    reporter: reportPartySchema,
+    reported: reportPartySchema,
+    reason: z.string().nullable(),
+    /** The Conversation the report was filed from, or null when it was filed from a profile. */
+    conversationId: z.string().uuid().nullable(),
+    status: reportStatusSchema,
+    /** Who closed it. `email` is null once that Staff account is deleted. */
+    closedBy: z
+      .object({ id: z.string().uuid(), email: z.string().email().nullable() })
+      .strict()
+      .nullable(),
+    closedAt: z.string().datetime().nullable(),
+    note: z.string().nullable(),
+  })
+  .strict();
+
+export type AdminReportRow = z.infer<typeof adminReportRowSchema>;
+
+export const adminReportListSchema = z
+  .object({ rows: z.array(adminReportRowSchema), total: z.number().int().nonnegative() })
+  .strict();
+
+export type AdminReportList = z.infer<typeof adminReportListSchema>;
+
+export const adminReportIdParamSchema = z.object({ id: z.string().uuid() }).strict();
+
+/** Closing a report needs an outcome and a note, which the audit record keeps as its reason. */
+export const adminReportCloseRequestSchema = z
+  .object({
+    outcome: reportOutcomeSchema,
+    note: z.string().trim().min(1).max(500),
+  })
+  .strict();
+
+export type AdminReportCloseRequest = z.infer<typeof adminReportCloseRequestSchema>;

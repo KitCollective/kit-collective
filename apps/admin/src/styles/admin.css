@@ -1155,6 +1155,34 @@ img.monogram-slot {
   resize: vertical;
 }
 
+.field-choices {
+  border: none;
+  padding: 0;
+  margin-inline: 0;
+}
+
+.field-choices legend {
+  padding: 0;
+  margin-bottom: var(--space-gap-sm);
+  color: var(--content-secondary);
+}
+
+.field-choices label {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: var(--space-gap-sm);
+  min-height: 44px;
+  color: var(--content-primary);
+}
+
+.sheet-panel .field-choices input {
+  min-height: 0;
+  padding: 0;
+  border: none;
+  margin: 0;
+}
+
 .field-switch {
   flex-direction: row;
   align-items: center;

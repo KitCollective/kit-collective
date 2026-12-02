@@ -29,6 +29,7 @@ import { oneOf, useListAddress } from "../components/list-address.js";
 import { lastPage, pageParams, TablePagination } from "../components/TablePagination.js";
 import { AuditTable } from "./AuditTable.js";
 import { formatAuthDateTime, formatAuthEventKind } from "./auth-event-labels.js";
+import { ReportsTable } from "./ReportsTable.js";
 
 const USER_DATA_TABLES = [
   "user",
@@ -38,6 +39,7 @@ const USER_DATA_TABLES = [
   "vision-labels",
   "vision-improve",
   "audit",
+  "reports",
 ] as const;
 
 const FIELD_HIT_ORDER = VISION_EVAL_FIELD_HIT_KEYS;
@@ -60,6 +62,8 @@ function tableLabel(table: UserDataTable): string {
       return "Vision improve";
     case "audit":
       return "Audit";
+    case "reports":
+      return "Reports";
     default: {
       const exhaustive: never = table;
       return exhaustive;
@@ -79,6 +83,7 @@ function tableSearchPlaceholder(table: UserDataTable): string | null {
     case "vision-labels":
     case "vision-improve":
     case "audit":
+    case "reports":
       return null;
     default: {
       const exhaustive: never = table;
@@ -102,6 +107,7 @@ function columnCount(table: UserDataTable): number {
     case "vision-improve":
       return 6;
     case "audit":
+    case "reports":
       return 6;
     default: {
       const exhaustive: never = table;
@@ -244,12 +250,14 @@ export function CollectorsPage() {
       { failure: "Failed to load Vision improve", revision: improveDecisions },
     ),
   };
-  // The Audit table reads its own list.
+  // The Audit and Reports tables read their own lists.
   const {
     data: list,
     error,
     loading,
-  } = table === "audit" ? { data: null, error: null, loading: false } : lists[table];
+  } = table === "audit" || table === "reports"
+    ? { data: null, error: null, loading: false }
+    : lists[table];
   const users = lists.user.data;
   const jerseys = lists.jersey.data;
   const authEvents = lists["auth-events"].data;
@@ -480,6 +488,8 @@ export function CollectorsPage() {
 
       {table === "audit" ? (
         <AuditTable />
+      ) : table === "reports" ? (
+        <ReportsTable />
       ) : (
         <>
           {error ? <div className="banner-error">{error}</div> : null}

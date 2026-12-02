@@ -1,4 +1,10 @@
 import {
+  type AdminReportCloseRequest,
+  type AdminReportList,
+  type AdminReportQuery,
+  type AdminReportRow,
+  adminReportListSchema,
+  adminReportRowSchema,
   type CollectionBlockConversationResponse,
   type CollectionReportConversationResponse,
   collectionBlockConversationResponseSchema,
@@ -7,9 +13,21 @@ import {
 } from "@kit/api-contract";
 import type { Db } from "@kit/db";
 import { conversation, moderationBlock, moderationReport, user } from "@kit/db";
-import { BadRequestException, Inject, Injectable, NotFoundException } from "@nestjs/common";
-import { and, eq, or } from "drizzle-orm";
+import {
+  BadRequestException,
+  ConflictException,
+  Inject,
+  Injectable,
+  NotFoundException,
+} from "@nestjs/common";
+import { and, desc, eq, or, sql } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
+import { recordStaffAction } from "../audit/staff-audit.js";
 import { DB } from "../db/db.module.js";
+
+const reporterUser = alias(user, "report_reporter");
+const reportedUser = alias(user, "report_reported");
+const closingUser = alias(user, "report_closed_by");
 
 @Injectable()
 export class ModerationService {
@@ -137,6 +155,82 @@ export class ModerationService {
     return collectionReportConversationResponseSchema.parse({ reportId: inserted.id });
   }
 
+  /** The Staff queue: reports with one status, newest first. */
+  async listReports({ status, limit, offset }: AdminReportQuery): Promise<AdminReportList> {
+    const where = eq(moderationReport.status, status);
+    const rows = await this.selectReports()
+      .where(where)
+      .orderBy(desc(moderationReport.createdAt), desc(moderationReport.id))
+      .limit(limit)
+      .offset(offset);
+    const [counted] = await this.db
+      .select({ total: sql<number>`count(*)::int` })
+      .from(moderationReport)
+      .where(where);
+    return adminReportListSchema.parse({
+      total: counted?.total ?? 0,
+      rows: rows.map(toReportRow),
+    });
+  }
+
+  /**
+   * Closes an open report. The update only matches an open row and takes its lock, so of two
+   * closes one wins; the record is written in the same transaction.
+   */
+  async closeReport(
+    actorId: string,
+    id: string,
+    { outcome, note }: AdminReportCloseRequest,
+  ): Promise<AdminReportRow> {
+    await this.db.transaction(async (tx) => {
+      const [closed] = await tx
+        .update(moderationReport)
+        .set({ status: outcome, closedBy: actorId, closedAt: new Date(), note })
+        .where(and(eq(moderationReport.id, id), eq(moderationReport.status, "open")))
+        .returning({ id: moderationReport.id });
+      if (!closed) {
+        const [current] = await tx
+          .select({ status: moderationReport.status })
+          .from(moderationReport)
+          .where(eq(moderationReport.id, id));
+        if (!current) {
+          throw new NotFoundException("Report not found");
+        }
+        throw new ConflictException(`This report is already ${current.status}.`);
+      }
+      await recordStaffAction(tx, {
+        actorId,
+        action: "report.closed",
+        target: { type: "report", id },
+        before: { status: "open" },
+        after: { status: outcome },
+        reason: note,
+      });
+    });
+    const [row] = await this.selectReports().where(eq(moderationReport.id, id));
+    if (!row) {
+      throw new NotFoundException("Report not found");
+    }
+    return adminReportRowSchema.parse(toReportRow(row));
+  }
+
+  private selectReports() {
+    return this.db
+      .select({
+        report: moderationReport,
+        reporterEmail: reporterUser.email,
+        reporterHandle: reporterUser.handle,
+        reportedEmail: reportedUser.email,
+        reportedHandle: reportedUser.handle,
+        closedByEmail: closingUser.email,
+      })
+      .from(moderationReport)
+      .innerJoin(reporterUser, eq(reporterUser.id, moderationReport.reporterId))
+      .innerJoin(reportedUser, eq(reportedUser.id, moderationReport.peerId))
+      .leftJoin(closingUser, eq(closingUser.id, moderationReport.closedBy))
+      .$dynamic();
+  }
+
   private async resolveConversationPeerId(userId: string, conversationId: string): Promise<string> {
     const [row] = await this.db
       .select({
@@ -157,4 +251,28 @@ export class ModerationService {
 
     return row.lowerCollectorId === userId ? row.upperCollectorId : row.lowerCollectorId;
   }
+}
+
+type ReportSelection = {
+  report: typeof moderationReport.$inferSelect;
+  reporterEmail: string;
+  reporterHandle: string;
+  reportedEmail: string;
+  reportedHandle: string;
+  closedByEmail: string | null;
+};
+
+function toReportRow({ report, ...people }: ReportSelection): AdminReportRow {
+  return {
+    id: report.id,
+    createdAt: report.createdAt.toISOString(),
+    reporter: { id: report.reporterId, email: people.reporterEmail, handle: people.reporterHandle },
+    reported: { id: report.peerId, email: people.reportedEmail, handle: people.reportedHandle },
+    reason: report.reason,
+    conversationId: report.conversationId,
+    status: report.status,
+    closedBy: report.closedBy ? { id: report.closedBy, email: people.closedByEmail } : null,
+    closedAt: report.closedAt?.toISOString() ?? null,
+    note: report.note,
+  };
 }

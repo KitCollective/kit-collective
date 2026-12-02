@@ -20,6 +20,8 @@ export function formatAuditAction(action: StaffAuditAction): string {
       return "Vision improve dismissed";
     case "kit_fetch.started":
       return "Fetch kits started";
+    case "report.closed":
+      return "Report closed";
     default: {
       const exhaustive: never = action;
       return exhaustive;
@@ -37,6 +39,8 @@ export function formatAuditTargetType(type: StaffAuditTargetType): string {
       return "Vision improve";
     case "club":
       return "Club";
+    case "report":
+      return "Report";
     default: {
       const exhaustive: never = type;
       return exhaustive;
@@ -65,6 +69,8 @@ export function auditTargetPath(target: Target): string | null {
       return "/collectors/offers";
     case "vision_improve":
       return null;
+    case "report":
+      return "/collectors?table=reports";
     default: {
       const exhaustive: never = target.type;
       return exhaustive;
@@ -91,6 +97,7 @@ const FIELD_LABELS: Record<string, string> = {
   aliasText: "Alias",
   seasonId: "Season",
   runId: "Run",
+  note: "Note",
 };
 
 /** A stored field name in words: a known one by name, an unknown one split at its capitals. */

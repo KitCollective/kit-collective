@@ -216,6 +216,10 @@ export const JERSEY_SIZE_LABELS_DA: Record<JerseySize, string> = {
 };
 
 export {
+  REPORT_OUTCOMES,
+  REPORT_STATUSES,
+  type ReportOutcome,
+  type ReportStatus,
   STAFF_AUDIT_ACTIONS,
   STAFF_AUDIT_TARGET_TYPES,
   type StaffAuditAction,

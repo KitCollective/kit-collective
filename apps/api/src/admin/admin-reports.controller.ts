@@ -1,0 +1,56 @@
+import {
+  adminReportCloseRequestSchema,
+  adminReportIdParamSchema,
+  adminReportQuerySchema,
+} from "@kit/api-contract";
+import {
+  BadRequestException,
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  Param,
+  Post,
+  Query,
+  UseGuards,
+} from "@nestjs/common";
+import { CurrentUser } from "../identity/current-user.decorator.js";
+import type { JwtPayload } from "../identity/identity.service.js";
+import { ModerationService } from "../moderation/moderation.service.js";
+import { AdminAuthGuard } from "./admin-auth.guard.js";
+
+/** The report queue. Moderation owns the rows; this only checks input and calls it. */
+@Controller("admin/reports")
+@UseGuards(AdminAuthGuard)
+export class AdminReportsController {
+  constructor(private readonly moderation: ModerationService) {}
+
+  @Get()
+  list(@Query() query: Record<string, string | string[] | undefined>) {
+    const parsed = adminReportQuerySchema.safeParse(query);
+    if (!parsed.success) {
+      throw new BadRequestException("Invalid reports query");
+    }
+    return this.moderation.listReports(parsed.data);
+  }
+
+  @Post(":id/close")
+  @HttpCode(200)
+  close(
+    @CurrentUser() actor: JwtPayload,
+    @Param() params: Record<string, string>,
+    @Body() body: unknown,
+  ) {
+    const id = adminReportIdParamSchema.safeParse({ id: params.id });
+    if (!id.success) {
+      throw new BadRequestException("Invalid report id");
+    }
+    const parsed = adminReportCloseRequestSchema.safeParse(body ?? {});
+    if (!parsed.success) {
+      throw new BadRequestException(
+        "Choose actioned or dismissed, and write a note of up to 500 characters.",
+      );
+    }
+    return this.moderation.closeReport(actor.sub, id.data.id, parsed.data);
+  }
+}

@@ -635,11 +635,11 @@ A reversible state Staff sets on a User, with a reason. The Collector cannot sig
 _Avoid_: ban, disable or deactivate as terms; deleting the Collector; a separate visibility rule beside the block
 
 **Report** (UI: **Rapportér**):
-One Collector telling Staff about another, stored in **`moderation_report`** with a reason and, when filed from a thread, the Conversation. It is not a block and changes nothing the Collectors see. Staff has no page for it yet; naming the UserJersey it was filed from is decided 2026-12-01 and not built.
+One Collector telling Staff about another, stored in **`moderation_report`** with a reason and, when filed from a thread, the Conversation. It is not a block and changes nothing the Collectors see. A report is **open** until Staff closes it as **actioned** or **dismissed**, with a note; Staff reads and closes them under Reports in Admin. Naming the UserJersey it was filed from is decided 2026-12-01 and not built.
 _Avoid_: hiding anything because a Report exists; telling the reported Collector who filed it; a Report as a Linear or Notion item
 
 **Staff audit log**:
-The append-only record of Staff actions: who, what, on whom or what, before, after, why and when. Opening a reported Conversation is an action. Not the Auth events, which record what the User did. Decided 2026-12-01, not built.
+The append-only record of Staff actions: who, what, on whom or what, before, after, why and when. Opening a reported Conversation is an action. Not the Auth events, which record what the User did. Built 2026-12-02 for every Staff action in Admin; Staff reads it under Audit in Admin.
 _Avoid_: editing or deleting a record; message text or photo bytes in a record; calling Auth events the audit log
 
 **Signal**:
