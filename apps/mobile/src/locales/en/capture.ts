@@ -228,6 +228,7 @@ export const capture: Copy["capture"] = {
     optional: "Optional",
     save: "Save",
     saveAndNext: "Save and next",
+    chooseSeasonToSave: "Choose a season to save",
   },
   save: {
     failed: "Couldn't save the jersey",
@@ -248,6 +249,10 @@ export const capture: Copy["capture"] = {
   },
   identity: {
     found: "Found by Vision",
+    foundSide: "Vision found the team",
+    whichSeason: "Which season?",
+    otherSeason: "Other",
+    chooseSeason: "Choose season",
     reading: "Vision is reading the jersey",
     unsure: "Vision isn't sure",
     visionOff: "Vision is turned off",

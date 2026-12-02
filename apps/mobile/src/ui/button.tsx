@@ -14,6 +14,8 @@ export type ButtonProps = {
   /** `compact` is always the secondary look. */
   size?: ButtonSize;
   disabled?: boolean;
+  /** Off, with a label that names what is still missing. */
+  waiting?: boolean;
   loading?: boolean;
   haptic?: HapticToken;
   /** A mark before the label, e.g. a sign-in provider's. */
@@ -28,13 +30,15 @@ export function Button({
   variant = "primary",
   size = "default",
   disabled = false,
+  waiting = false,
   loading = false,
   haptic,
   leading,
   testID,
 }: ButtonProps) {
   const theme = useKitTheme();
-  const state = disabled ? "disabled" : loading ? "loading" : "rest";
+  const off = disabled || waiting;
+  const state = waiting ? "waiting" : disabled ? "disabled" : loading ? "loading" : "rest";
   const style = buttonStyle(theme, { variant, state, size });
   const face = (
     <View style={style.container}>
@@ -56,9 +60,9 @@ export function Button({
       testID={testID}
       haptic={haptic}
       onPress={onPress}
-      disabled={disabled || loading}
+      disabled={off || loading}
       accessibilityLabel={spokenName ?? label}
-      accessibilityState={{ disabled: disabled || loading, busy: loading }}
+      accessibilityState={{ disabled: off || loading, busy: loading }}
     >
       {style.target ? <View style={style.target}>{face}</View> : face}
     </Pressable>

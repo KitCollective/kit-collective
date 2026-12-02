@@ -44,6 +44,7 @@ import {
   landIdentityResult,
   patchIdentityState,
   resetIdentityState,
+  seasonOfferFromAccepted,
 } from "@/capture/identityDraftState";
 import {
   claimIdentityRead,
@@ -253,7 +254,7 @@ export function useConfirmVision({
   const resetIdentity = useCallback((draftId: string) => {
     setIdentityStates((current) => resetIdentityState(current, draftId));
   }, []);
-  const { suggestion, applied, catalogMiss, catalogMissHint } =
+  const { suggestion, applied, catalogMiss, catalogMissHint, seasonOffer } =
     (draft ? identityStates[draft.id] : undefined) ?? identityStateFromDraft(draft);
   const appliedJobId = useRef<string | null>(null);
   const snapshotsByDraftRef = useRef(new Map<string, IdentityFieldSnapshot>());
@@ -635,7 +636,13 @@ export function useConfirmVision({
         // Season list is a Data drill convenience — Brug already wrote the draft.
       }
     }
-    const used = { suggestion: null, applied: true, catalogMiss: false, catalogMissHint: null };
+    const used = {
+      suggestion: null,
+      applied: true,
+      catalogMiss: false,
+      catalogMissHint: null,
+      seasonOffer: seasonOfferFromAccepted(suggestions),
+    };
     patchIdentity(ownerDraftId, { ...identityStateFromDraft(draftRef.current), ...used });
     saveIdentityRead(mutate, ownerDraftId, used);
   }, [accessToken, mutate, patchIdentity, setSelectedSeasonLabel, suggestion]);
@@ -671,6 +678,8 @@ export function useConfirmVision({
     analyzing: polling,
     /** Vision, not the collector, filled the active jersey's facts. */
     filledByVision: applied,
+    /** Vision found the active jersey's side but not its season. */
+    seasonOffer,
     /** Also the jerseys whose read was saved by an earlier visit or another screen. */
     settledDraftIds: new Set([
       ...settledDraftIds,
