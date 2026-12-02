@@ -54,17 +54,28 @@ export function SortingScreen({
 
   return (
     <Screen testID="capture-sorting" safeBottom={questionClosed}>
-      <Inline>
-        <IconButton
-          variant="soft"
-          icon="close"
-          label={copy.capture.common.close}
-          testID="overview-close"
-          onPress={onClose}
-        />
-      </Inline>
       <Inset x="lg">
-        <Stack gap="sm">
+        <Inline justify="between" align="center">
+          <IconButton
+            variant="soft"
+            icon="close"
+            label={copy.capture.common.close}
+            testID="overview-close"
+            onPress={onClose}
+          />
+          {analyzing ? (
+            <Button
+              size="compact"
+              icon="hand-left-outline"
+              label={copy.capture.sorting.byHandShort}
+              testID="overview-tertiary"
+              onPress={onSortByHand}
+            />
+          ) : null}
+        </Inline>
+      </Inset>
+      <Inset x="lg">
+        <Stack gap="md">
           <Inline align="end" gap="md">
             <Stack fill>
               <Text variant="screenTitle" accessibilityRole="header">
@@ -82,6 +93,17 @@ export function SortingScreen({
               label={copy.capture.sorting.progressLabel}
             />
           </Stack>
+          {analyzing && notice === "offer" ? (
+            <Inline>
+              <Button
+                size="compact"
+                icon="notifications-outline"
+                label={copy.capture.sorting.askForNotice}
+                testID="sorting-ask-notice"
+                onPress={turnOn}
+              />
+            </Inline>
+          ) : null}
           {analyzing && accepted && notice === "on" ? (
             <Text variant="caption" color="contentSecondary" testID="sorting-can-close">
               {copy.capture.sorting.canClose}
@@ -105,23 +127,6 @@ export function SortingScreen({
           {view.waitingUri ? <PileRowWaiting photoUri={view.waitingUri} /> : null}
         </Inset>
       </ScrollView>
-      {analyzing && notice === "offer" ? (
-        <Button
-          size="compact"
-          icon="notifications-outline"
-          label={copy.capture.sorting.askForNotice}
-          testID="sorting-ask-notice"
-          onPress={turnOn}
-        />
-      ) : null}
-      {analyzing ? (
-        <Button
-          variant="text"
-          label={copy.capture.sorting.byHand}
-          testID="overview-tertiary"
-          onPress={onSortByHand}
-        />
-      ) : null}
       {questionClosed ? null : (
         <QuestionPanel
           testID="sorting-condition"

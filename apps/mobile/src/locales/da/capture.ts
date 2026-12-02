@@ -87,6 +87,7 @@ export const capture = {
     body: "Forsider, rygge og mærker. Rækkefølgen er ligegyldig.",
     allAlbums: "Alle albums",
     noAlbums: "Ingen albums",
+    count: (count: number) => photos(count),
     pickAll: "Vælg alle",
     unpickAll: "Fravælg alle",
     noPhotosToday: "Ingen fotos fra i dag",
@@ -107,6 +108,7 @@ export const capture = {
   },
   sorting: {
     byHand: "Sortér selv i stedet",
+    byHandShort: "Sortér selv",
     conditionQuestion: "Hvilken stand er de fleste i?",
     progressLabel: "Sorterer fotos",
     sortingTitle: (count: number) => `Sorterer ${photos(count)}`,
@@ -116,7 +118,7 @@ export const capture = {
     skip: "Spring over",
     done: "Færdig",
     canClose: "Du kan lukke appen. Vi giver besked, når bunkerne er klar.",
-    askForNotice: "Giv mig besked, når bunkerne er klar",
+    askForNotice: "Giv besked, når de er klar",
   },
   overview: {
     statusCheck: "Tjek",

@@ -145,3 +145,22 @@ export function pickGridStyle(theme: Theme) {
     content: { gap: theme.space.xxs, paddingBottom: theme.space.lg },
   };
 }
+
+/** Board Bulk 1: the action floats over the grid, which fades out behind it. */
+export function pickFooterStyle(theme: Theme, bottomInset: number) {
+  const fade = theme.space.xxxl;
+  const below = Math.max(bottomInset, theme.space.lg);
+  return {
+    dock: { position: "absolute" as const, left: 0, right: 0, bottom: 0 },
+    fade: { height: fade },
+    fadeFrom: `${theme.color.canvas}00`,
+    panel: {
+      backgroundColor: theme.color.canvas,
+      paddingHorizontal: theme.space.lg,
+      paddingBottom: below,
+      gap: theme.space.sm,
+    },
+    /** Room under the last row so it can scroll clear of the button. */
+    gridEnd: { paddingBottom: theme.size.button + fade + below },
+  };
+}
