@@ -113,7 +113,7 @@ describe("support address in the Email 2.0 footer", () => {
   it("shows a plain mailto link under the legal line, in HTML and text", () => {
     const mail = renderMail2(DEFINITION, null, withReplyTo);
     expect(mail.html).toContain(`<a class="c-secondary" href="mailto:${SUPPORT}"`);
-    expect(mail.html.indexOf(LEGAL_SENDER_LINE + "</div>")).toBeLessThan(
+    expect(mail.html.indexOf(`${LEGAL_SENDER_LINE}</div>`)).toBeLessThan(
       mail.html.indexOf(`mailto:${SUPPORT}`),
     );
     expect(mail.text.endsWith(`${LEGAL_SENDER_LINE}\n${SUPPORT}`)).toBe(true);
