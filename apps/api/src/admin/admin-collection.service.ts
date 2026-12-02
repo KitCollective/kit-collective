@@ -31,6 +31,7 @@ import {
 import { KIT_TYPE_LABELS_DA } from "@kit/domain";
 import { HttpException, HttpStatus, Inject, Injectable, NotFoundException } from "@nestjs/common";
 import { and, asc, count, desc, eq, exists, ilike, inArray, or } from "drizzle-orm";
+import { recordStaffAction } from "../audit/staff-audit.js";
 import { BillingService } from "../billing/billing.service.js";
 import { CollectionService, OBJECT_STORE } from "../collection/collection.service.js";
 import type { ObjectStoreAdapter } from "../collection/object-store.js";
@@ -456,6 +457,16 @@ export class AdminCollectionService {
           role: user.role,
           createdAt: user.createdAt,
         });
+      const before = targetIsAdmin ? "admin" : "user";
+      if (row && before !== body.role) {
+        await recordStaffAction(tx, {
+          actorId: actorUserId,
+          action: "staff_access.changed",
+          target: { type: "user", id: targetUserId },
+          before: { role: before },
+          after: { role: body.role },
+        });
+      }
       return row;
     });
 
