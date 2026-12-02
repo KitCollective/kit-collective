@@ -298,24 +298,26 @@ export default function CaptureOverviewScreen() {
 
   return (
     <Screen testID="capture-overview" safeBottom={!hasTiles}>
-      <Inline justify="between">
-        <IconButton
-          variant="soft"
-          icon="close"
-          label={copy.capture.common.close}
-          testID="overview-close"
-          onPress={exitToCollection}
-        />
-        {hasTiles && !hanging ? (
-          <Button
-            size="compact"
-            icon="swap-horizontal-outline"
-            label={copy.capture.bulk.fixPiles}
-            testID="overview-fix-piles"
-            onPress={openPiles}
+      <Inset x="lg">
+        <Inline justify="between" align="center">
+          <IconButton
+            variant="soft"
+            icon="close"
+            label={copy.capture.common.close}
+            testID="overview-close"
+            onPress={exitToCollection}
           />
-        ) : null}
-      </Inline>
+          {hasTiles && !hanging ? (
+            <Button
+              size="compact"
+              icon="swap-horizontal-outline"
+              label={copy.capture.bulk.fixPiles}
+              testID="overview-fix-piles"
+              onPress={openPiles}
+            />
+          ) : null}
+        </Inline>
+      </Inset>
       <Inset x="lg" y="sm">
         <Stack gap="xs">
           <Text variant="screenTitle" accessibilityRole="header">

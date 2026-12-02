@@ -194,6 +194,7 @@ export const capture: Copy["capture"] = {
     question: "Which season is it from?",
     skip: "Skip",
     other: "Another season",
+    choose: "Choose season",
     unknown: "Don't know",
     choices: "Season",
     photoLabel: (position: number, total: number) => `Photo ${position} of ${total}`,

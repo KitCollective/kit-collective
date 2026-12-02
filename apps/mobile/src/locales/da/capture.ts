@@ -183,6 +183,7 @@ export const capture = {
     question: "Hvilken sæson er den fra?",
     skip: "Spring over",
     other: "Anden sæson",
+    choose: "Vælg sæson",
     unknown: "Ved ikke",
     choices: "Sæson",
     photoLabel: (position: number, total: number) => `Foto ${position} af ${total}`,
