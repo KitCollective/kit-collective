@@ -216,6 +216,13 @@ export const JERSEY_SIZE_LABELS_DA: Record<JerseySize, string> = {
 };
 
 export {
+  STAFF_AUDIT_ACTIONS,
+  STAFF_AUDIT_TARGET_TYPES,
+  type StaffAuditAction,
+  type StaffAuditFields,
+  type StaffAuditTargetType,
+} from "./audit.js";
+export {
   ENTITLEMENT_SOURCES,
   type EntitlementSource,
   entitlementSourceForIapPlatform,

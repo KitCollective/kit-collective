@@ -23,6 +23,9 @@ import {
   OCR_STATUSES,
   PHOTO_SOURCES,
   PREFERRED_FOOT,
+  STAFF_AUDIT_ACTIONS,
+  STAFF_AUDIT_TARGET_TYPES,
+  type StaffAuditFields,
   USER_JERSEY_PHOTO_ROLES,
   USER_LOCALES,
   USER_ROLES,
@@ -2109,5 +2112,27 @@ export const kitFetchRun = pgTable(
           AND ${table.kitsUpserted} IS NOT NULL AND ${table.photosWritten} IS NOT NULL)
         OR (${table.state} = 'failed' AND ${table.finishedAt} IS NOT NULL AND ${table.error} IS NOT NULL)`,
     ),
+  ],
+);
+
+/** The Staff audit log (migration 0068). Append-only: a trigger refuses UPDATE and DELETE. */
+export const staffAudit = pgTable(
+  "staff_audit",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    at: timestamp("at", { withTimezone: true }).notNull().default(sql`clock_timestamp()`),
+    // No foreign key: deleting a User keeps the trail.
+    actorId: uuid("actor_id").notNull(),
+    action: text("action", { enum: STAFF_AUDIT_ACTIONS }).notNull(),
+    targetType: text("target_type", { enum: STAFF_AUDIT_TARGET_TYPES }).notNull(),
+    targetId: uuid("target_id"),
+    before: jsonb("before").$type<StaffAuditFields>(),
+    after: jsonb("after").$type<StaffAuditFields>(),
+    reason: text("reason"),
+  },
+  (table) => [
+    index("staff_audit_at_idx").on(table.at, table.id),
+    index("staff_audit_actor_idx").on(table.actorId, table.at),
+    index("staff_audit_target_idx").on(table.targetType, table.targetId, table.at),
   ],
 );

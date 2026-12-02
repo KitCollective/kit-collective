@@ -1,6 +1,6 @@
 # 05 · Auth events page, and reading Auth security does not write
 
-Status: built, not merged
+Status: merged on development 2026-12-02
 Blocked by: none
 write-scope: apps/api/src/admin/admin-auth.controller.ts, apps/api/src/identity/**, packages/api-contract/src/admin/auth-ops.ts, packages/api-contract/src/identity/auth-events.ts, apps/admin/src/pages/CollectorsPage.tsx
 Stories: 6, 23

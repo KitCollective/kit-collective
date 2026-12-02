@@ -1,6 +1,6 @@
 # 01 · Comp never overwrites a paid plan
 
-Status: built, not merged
+Status: merged on development 2026-12-02
 Blocked by: none
 write-scope: apps/api/src/billing/**, packages/api-contract/src/admin/billing.ts, apps/admin/src/components/GrantCompSheet.tsx, apps/admin/src/pages/CollectorUserDrillPage.tsx
 Stories: 1, 2

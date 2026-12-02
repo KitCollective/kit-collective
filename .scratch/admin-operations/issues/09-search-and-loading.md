@@ -1,6 +1,6 @@
 # 09 · Search belongs to one table, and loading is not empty
 
-Status: built, not merged
+Status: merged on development 2026-12-02
 Blocked by: 04, 05, 06, 07, 08
 write-scope: apps/admin/src/**
 Stories: 14, 15, 16, 17, 18

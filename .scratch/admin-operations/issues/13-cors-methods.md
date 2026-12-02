@@ -1,6 +1,6 @@
 # 13 · Admin can save and delete from a browser
 
-Status: built, not merged
+Status: merged on development 2026-12-02
 Blocked by: none
 write-scope: apps/api/src/main.ts, apps/api/src/config/**
 Stories: none (found 2026-12-01 while proving 01)

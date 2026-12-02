@@ -1,6 +1,6 @@
 # 12 · A build without an API address fails
 
-Status: built, not merged
+Status: merged on development 2026-12-02
 Blocked by: none
 write-scope: apps/admin/vite.config.ts, apps/admin/src/api/client.ts, apps/admin/.env.example, .github/workflows/**
 Stories: 24
