@@ -1,6 +1,8 @@
 import type { JerseyCondition } from "@kit/domain";
-import { ScrollView } from "react-native";
+import { useState } from "react";
+import { ScrollView, View } from "react-native";
 import { captureScrollStyle } from "@/capture/capture-style";
+import type { LandingMode } from "@/capture/landingQueue";
 import { SortingConditionPanel } from "@/capture/sorting-condition-panel";
 import type { SortingView } from "@/capture/sortingPiles";
 import { useKitTheme } from "@/kit-theme";
@@ -11,16 +13,22 @@ import {
   IconButton,
   Inline,
   Inset,
+  LandingJersey,
   PileRow,
-  PileRowWaiting,
   ProgressBar,
   Screen,
+  SortingDeck,
   Stack,
   Text,
 } from "@/ui";
+import { sortingStageStyle } from "@/ui/sorting-stage-style";
 
 type SortingScreenProps = {
   view: SortingView;
+  /** How the jersey in `view.landing` travels; none while nothing is on its way. */
+  landingMode: Exclude<LandingMode, "instant"> | null;
+  /** The jersey on its way has reached the list. */
+  onLanded: (draftId: string) => void;
   analyzing: boolean;
   /** Vision has the photos, so the app can be closed. */
   accepted: boolean;
@@ -33,9 +41,15 @@ type SortingScreenProps = {
   onClose: () => void;
 };
 
-/** Board Bulk 2 · Bunkerne dannes: the piles form, and one question fills the wait. */
+/**
+ * Storyboard "Fra bunke til trøjer" (on boards Bulk 2 v2): every photo in one deck while Vision
+ * reads, each found jersey leaves the deck and lands at the top of the list, and one question
+ * fills the wait.
+ */
 export function SortingScreen({
   view,
+  landingMode,
+  onLanded,
   analyzing,
   accepted,
   condition,
@@ -47,7 +61,10 @@ export function SortingScreen({
 }: SortingScreenProps) {
   const theme = useKitTheme();
   const scroll = captureScrollStyle(theme);
+  const stage = sortingStageStyle(theme);
   const { notice, turnOn } = useSortingNotice();
+  const [stageWidth, setStageWidth] = useState(0);
+  const landing = view.landing;
 
   return (
     <Screen testID="capture-sorting" safeBottom={questionClosed}>
@@ -83,8 +100,8 @@ export function SortingScreen({
               label={copy.capture.sorting.progressLabel}
             />
             <Inline justify="between" align="start" gap="sm" wrap>
-              <Text variant="caption" color="contentSecondary" testID="sorting-found">
-                {view.found ?? ""}
+              <Text variant="caption" color="contentSecondary" testID="sorting-line">
+                {view.line}
               </Text>
               <Text variant="caption" color="contentSecondary">
                 {view.counter}
@@ -109,24 +126,51 @@ export function SortingScreen({
           ) : null}
         </Stack>
       </Inset>
-      <ScrollView style={scroll.fill} contentContainerStyle={scroll.content}>
-        <Inset x="lg">
-          {view.piles.map((pile, index) => (
-            <PileRow
-              key={pile.draftId}
-              testID={`sorting-pile-${index}`}
-              title={pile.title}
-              meta={pile.meta}
-              season={pile.season}
-              seasonPending={pile.seasonPending}
-              crestName={pile.crestName}
-              reading={pile.reading}
-              photoUris={pile.photoUris}
-            />
-          ))}
-          {view.waitingUri ? <PileRowWaiting photoUri={view.waitingUri} /> : null}
-        </Inset>
-      </ScrollView>
+      <View style={scroll.fill} onLayout={(event) => setStageWidth(event.nativeEvent.layout.width)}>
+        {view.deck.length > 0 || landing ? <View style={stage.slot} /> : null}
+        <ScrollView style={scroll.fill} contentContainerStyle={scroll.content}>
+          <Inset x="lg">
+            {view.piles.map((pile, index) => (
+              <PileRow
+                key={pile.draftId}
+                testID={`sorting-pile-${index}`}
+                title={pile.title}
+                meta={pile.meta}
+                season={pile.season}
+                seasonPending={pile.seasonPending}
+                crestName={pile.crestName}
+                reading={pile.reading}
+                asks={pile.asks}
+                photoUris={pile.photoUris}
+              />
+            ))}
+          </Inset>
+        </ScrollView>
+        {stageWidth > 0 && view.deck.length > 0 ? (
+          <SortingDeck
+            uris={view.deck}
+            small={view.piles.length > 0 || landing !== null}
+            riffling={analyzing && landing === null}
+            stageWidth={stageWidth}
+          />
+        ) : null}
+        {stageWidth > 0 && landing && landingMode ? (
+          <LandingJersey
+            key={landing.draftId}
+            mode={landingMode}
+            title={landing.title}
+            meta={landing.meta}
+            season={landing.season}
+            seasonPending={landing.seasonPending}
+            crestName={landing.crestName}
+            reading={landing.reading}
+            asks={landing.asks}
+            photoUris={landing.photoUris}
+            stageWidth={stageWidth}
+            onLanded={() => onLanded(landing.draftId)}
+          />
+        ) : null}
+      </View>
       {questionClosed ? null : (
         <SortingConditionPanel
           analyzing={analyzing}

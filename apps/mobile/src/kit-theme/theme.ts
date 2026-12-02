@@ -180,6 +180,19 @@ function motionFor(reduceMotion: boolean) {
     land: 160,
     /** Bulk add (2026-12-02): a ready photo is laid on the deck, tilted up to this far. */
     deck: { duration: 200, tiltDegrees: reduceMotion ? 0 : 8 },
+    /** Bulk add (2026-12-02): "Fra bunke til trøjer", the beats of a jersey leaving the deck, in ms. */
+    pileToJersey: {
+      riffle: 150,
+      gather: 380,
+      settle: 520,
+      straighten: 170,
+      flip: 150,
+      open: 220,
+      hold: 1000,
+      fly: 360,
+      fastFly: 280,
+      fastStagger: 60,
+    },
     /** Skeleton loading pulse. Reduced motion holds it still. */
     pulse: { opacity: reduceMotion ? 1 : 0.5, duration: 900 },
     distance: reduceMotion
