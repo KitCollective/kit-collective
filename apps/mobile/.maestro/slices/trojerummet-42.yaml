@@ -102,10 +102,15 @@ name: trojerummet-42
 - takeScreenshot: kc__trojerummet-42__06-send-bud-steps
 - scrollUntilVisible:
     element:
-      id: bid-note
+      id: bid-note-edit
     optional: true
 - tapOn:
-    id: bid-note
+    id: bid-note-edit
+    optional: true
+- extendedWaitUntil:
+    visible:
+      id: bid-note-input
+    timeout: 10000
     optional: true
 - runFlow: ../subflows/settle.yaml
 - takeScreenshot: kc__trojerummet-42__07-send-bud-note-sheet
