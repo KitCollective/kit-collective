@@ -85,6 +85,12 @@ export const jerseyDetail: Copy["jerseyDetail"] = {
     `${title}, ${closeUp ? `${closeUp}, ` : ""}photo ${position} of ${total}`,
   addPhoto: "Add a photo",
   photoAddError: "The photo couldn't be added. Try again.",
+  /** On the owner's jersey when Staff hid it (ADR-0074). Proposed text: Nicklas to approve. */
+  hiddenByStaff: {
+    title: "Hidden by KitCollective",
+    message:
+      "Other collectors can't see this jersey, whatever you choose under Visibility. Write to us under Help and contact if you have questions.",
+  },
   /** Jersey visibility: one choice in three steps (CONTEXT.md). */
   visibility: {
     label: "Visibility",

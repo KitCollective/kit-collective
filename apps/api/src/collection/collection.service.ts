@@ -336,6 +336,7 @@ export class CollectionService {
         seasonLabel: season.label,
         biddingEnabled: userJersey.biddingEnabled,
         private: userJersey.private,
+        hiddenAt: userJersey.hiddenAt,
         signed: userJersey.signed,
         notes: userJersey.notes,
       })
@@ -467,6 +468,7 @@ export class CollectionService {
         biddingEnabled: row.biddingEnabled,
         private: row.private,
         visibility: jerseyVisibilityFromColumns(row),
+        hiddenByStaff: row.hiddenAt !== null,
         signed: row.signed,
         notes: row.notes,
         ...(markUrl ? { markUrl } : {}),

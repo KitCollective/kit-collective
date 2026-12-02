@@ -115,7 +115,8 @@ export function buildTile(jersey: CollectionJersey): CollectionTile {
       ? [jersey.playerLabel, jersey.playerNumber].filter(Boolean).join(" ")
       : undefined,
     pill: bids > 0 ? copy.collection.tile.bids(bids) : undefined,
-    isPrivate: jersey.private,
+    // Others cannot see it either way: Private, or Hidden by Staff (ADR-0074).
+    isPrivate: jersey.private || jersey.hiddenByStaff === true,
     markUrl: jersey.markUrl,
   };
 }

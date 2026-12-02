@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import {
   adminStaffAuditListSchema,
   collectionFavoritesSchema,
+  collectionJerseysSchema,
   collectionReportConversationResponseSchema,
   collectionSaveResponseSchema,
   identitySessionSchema,
@@ -555,6 +556,43 @@ describe("Hidden by Staff", () => {
   });
 
   describe("the owner", () => {
+    it("is told on their own jersey that Staff hid it, and no one else is", async () => {
+      const jersey = await openJersey();
+      const ownFlag = async () => {
+        const response = await get("/v1/collection/jerseys", owner);
+        const own = collectionJerseysSchema
+          .parse(JSON.parse(response.body))
+          .jerseys.find((row) => row.id === jersey.id);
+        return own?.hiddenByStaff;
+      };
+      expect(await ownFlag()).toBe(false);
+
+      await hide(jersey.id);
+      expect(await ownFlag()).toBe(true);
+      const asPeer = await get(`/v1/collection/peers/${owner.id}/jerseys`);
+      expect(asPeer.body).not.toContain("hiddenByStaff");
+      await restore(jersey.id);
+      expect(await ownFlag()).toBe(false);
+    });
+
+    it("keeps it hidden from others when the owner changes its visibility", async () => {
+      const jersey = await openJersey();
+      await hide(jersey.id);
+
+      for (const visibility of ["private", "visible", "open_for_bids"]) {
+        const changed = await app.inject({
+          method: "PATCH",
+          url: `/v1/collection/jerseys/${jersey.id}/visibility`,
+          headers: as(owner),
+          payload: { visibility },
+        });
+        expect(changed.statusCode, changed.body).toBe(200);
+      }
+
+      expect((await get(`/v1/collection/jerseys/${jersey.id}/peer`)).statusCode).toBe(404);
+      await restore(jersey.id);
+    });
+
     it("still sees the jersey, and its Jersey visibility does not change", async () => {
       const jersey = await openJersey();
       const before = await pool.query(

@@ -644,6 +644,13 @@ export default function JerseyDetailScreen() {
       >
         {addingPhoto ? <Banner title={copy.jerseyDetail.page.addingPhoto} /> : null}
         {photoError ? <Banner variant="error" title={photoError} /> : null}
+        {view.hiddenNotice ? (
+          <Banner
+            title={view.hiddenNotice.title}
+            message={view.hiddenNotice.message}
+            testID="jersey-hidden-by-staff"
+          />
+        ) : null}
         <JerseyHeader
           header={view.header}
           crestUri={view.header.markUrl ? resolvePhotoUrl(view.header.markUrl) : null}
