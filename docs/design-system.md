@@ -304,6 +304,20 @@ Verify on a real device in a release build.
 ### Trøjerummet 7: accessibility floor
 WCAG AA for text and essential controls; 44pt targets (`ConditionScale` cells are about 35pt wide, so drag and an adjustable accessibility role are required); Dynamic Type without clipped heights; screen-reader name with value and state; reduce motion.
 
+**Large text** *(decided 2026-12-02, Nicklas; ticket 35 saw six of nine screens broken at `accessibility-extra-large`)*
+1. **Guaranteed range.** Every screen is fully usable, nothing lost and every control reachable, from the smallest size up to `accessibility-extra-large` (AX3). At AX4 and AX5 it stays readable and reachable by scrolling; it need not look finished.
+2. **Height is a minimum, never a fixed value.** A container holding text takes its token height as `minHeight` and grows with its content. No fixed `height` on a row, header, chip, button or banner that contains text.
+3. **Big roles are capped, the rest scale in full.** `display`, `title`, `season`, `seasonMd` and `numberXl` scale with Dynamic Type only up to a multiplier of about 1.3 (`maxFontSizeMultiplier`). `heading`, `headingSm`, `body`, `label` and `caption` scale in full.
+4. **Titles wrap and are never dropped.** A screen title, sheet title, club name and any capped role may wrap onto a second line; it is clipped with an ellipsis only from the third line. `numberOfLines` is for secondary text (meta lines, snippets, captions), and only where the full text is one tap away.
+5. **No mid-word breaks.** A word is never split across lines (the season-label rule, extended to club names, titles and labels). A word that is too wide at AX3 is a layout bug.
+6. **Groups of controls wrap.** A row of chips, steps or buttons that no longer fits moves to a second line. The Send bud steps (**− 50**, **+ 50**, **+ 100**) stay visible and tappable at AX3. At normal sizes the lock's one row stands.
+7. **Two-column grids become one column from AX1** (`accessibility-medium`) upward. A `JerseyTile` caption is never pushed under the tab bar: the list gets the bottom inset.
+8. **Label and value rows stack.** In a list row with a label and a value (Settings "E-mail"), the label sits above the value when the value would make the label wrap. A label never breaks inside a word.
+9. **Sheets.** Maximum height is the screen minus the safe areas, the content scrolls, and the primary action sits in a pinned dock under the scroll area and is never off screen. A button's height is `minHeight`; its label may wrap.
+10. **Tab bar.** The native tab bar keeps its own size.
+11. **Hit targets** stay at least 44 and grow with their content, never shrink.
+12. **Proof.** A ticket that changes a screen lists what it saw at medium and at AX3, with screenshots. A Device flow sets the size with `content_size`. "Not seen at AX3" is stated, not implied.
+
 ### Trøjerummet 8: deferred and open
 - `web` and `admin` keep their current rules. *(Until 2026-12-01 this line also said that e-mail keeps the old palette and the identity wash; superseded by Revision 2026-12-01, see Patterns → Transactional e-mail.)*
 - Logo and app icon: brand kit v2.0 "Skjoldet" since 2026-11-30 (see Logo). *(Until 2026-11-30 this line said "Logo and app icon are unchanged"; superseded by Nicklas.)*
@@ -2064,7 +2078,7 @@ Also approved 2026-11-30 and unchanged: the inbox preview line of 08 is **Fra *h
 **Open** (not approved; decide before the mail it blocks is built):
 
 - Every line marked *proposal* in the copy table.
-- **The reply address**: decided 2026-12-01 that one address is From and Reply-To on every mail, but the address is not chosen and the mailbox does not exist. The code cannot carry it yet either: the mail contract has no From or Reply-To (`apps/api/src/notify/mailer.adapter.ts`), and the SES adapter reads `SES_FROM` but does not send. Once it exists: whether 03 and 12 get a line that invites a reply again, and its words.
+- **The reply address**: decided 2026-12-02: `support@kitcollective.app` is Reply-To on every mail and `hello@kitcollective.app` is the sender (`SES_FROM`). The code carries it through `MAIL_REPLY_TO` (Reply-To on the SES message, and a `mailto` line under the legal sender line in the Email 2.0 footer when set; neither when unset). The SES adapter still does not send. Still open: whether 03 and 12 get a line that invites a reply again, and its words.
 - **10 without a price**: what sits under the rail now that the price is gone (nothing, as in 04, until it is redrawn), and where the sentence about the price goes (proposed in the muted line).
 - **11**: the neutral wish jersey has to be exported from Paper (it is drawn on page 20, board "Søg · Klub · Sæsoner og ønske"), in a light and a dark version if the ground needs it; its size and ground in the mail are not drawn.
 - **12**: whether the crest, the player and the size stay in the row beside the club, season and type (the decision names those three only); and the operator's reason, shown in 2026-10-10 as **Årsag**, is no longer drawn.

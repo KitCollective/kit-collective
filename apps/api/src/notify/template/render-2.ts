@@ -272,7 +272,12 @@ export function renderMail2<D>(
       ? `<tr><td class="body" style="padding:${BODY.wide.top}px ${SIDE.wide}px ${BODY.wide.bottom}px ${SIDE.wide}px;"><table ${TABLE} width="100%">${bodyRows}</table></td></tr>`
       : "";
   const footerLine = `font-family:${FONT_COPY};${sized(FOOTER)}color:${LIGHT_2.secondary};`;
-  const footer = `<tr><td class="footer hairline" style="border-top:1px solid ${LIGHT_2.hairline};padding:${FOOTER.top}px ${SIDE.wide}px ${FOOTER.bottom}px ${SIDE.wide}px;"><div class="c-secondary" style="${footerLine}">${esc(reason)}</div><div class="c-secondary" style="padding-top:${FOOTER.gap}px;${footerLine}">${esc(LEGAL_SENDER_LINE)}</div></td></tr>`;
+  // The support address, only when `MAIL_REPLY_TO` is set. A plain mailto link that takes its
+  // colour from the scheme class, so the dark block recolours it with the rest of the footer.
+  const supportLine = config.replyTo
+    ? `<div style="padding-top:${FOOTER.gap}px;${footerLine}"><a class="c-secondary" href="mailto:${esc(config.replyTo)}" style="color:${LIGHT_2.secondary};text-decoration:underline;">${esc(config.replyTo)}</a></div>`
+    : "";
+  const footer = `<tr><td class="footer hairline" style="border-top:1px solid ${LIGHT_2.hairline};padding:${FOOTER.top}px ${SIDE.wide}px ${FOOTER.bottom}px ${SIDE.wide}px;"><div class="c-secondary" style="${footerLine}">${esc(reason)}</div><div class="c-secondary" style="padding-top:${FOOTER.gap}px;${footerLine}">${esc(LEGAL_SENDER_LINE)}</div>${supportLine}</td></tr>`;
 
   const html = `<!doctype html>
 <html lang="da"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>${esc(subject)}</title>${stylesheet(base)}</head><body class="bg-ground" style="margin:0;padding:0;background:${LIGHT_2.ground};"><div style="display:none;max-height:0;overflow:hidden;mso-hide:all;font-size:1px;line-height:1px;opacity:0;">${esc(preheader)}${"&nbsp;&zwnj;".repeat(40)}</div><table class="bg-ground" ${TABLE} width="100%" bgcolor="${LIGHT_2.ground}" style="background:${LIGHT_2.ground};"><tr><td align="center"><table ${TABLE} width="${WIDTH_2}" style="${COLUMN}">${head}${rail}${under}${body}${footer}</table></td></tr></table></body></html>`;
@@ -282,7 +287,7 @@ export function renderMail2<D>(
     supporting,
     underRail?.text,
     ...blocks.map((block) => block.text),
-    `${reason}\n${LEGAL_SENDER_LINE}`,
+    [reason, LEGAL_SENDER_LINE, config.replyTo].filter(Boolean).join("\n"),
   ]
     .filter(Boolean)
     .join("\n\n");
