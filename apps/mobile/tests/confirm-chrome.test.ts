@@ -117,22 +117,21 @@ describe("Confirm chrome", () => {
       jerseyTabs.indexOf("</Animated.ScrollView>"),
     );
     expect(jerseyTabs).not.toContain("flex: 1");
-    expect(jerseyTabs).toContain("radius.pill");
-    expect(jerseyTabs).toContain("theme.fillSecondary");
-    expect(jerseyTabs).not.toContain("theme.danger");
-    expect(jerseyTabs).not.toContain("theme.warning");
+    expect(jerseyTabs).toContain("theme.radius.pill");
+    expect(jerseyTabs).toContain("theme.color.fillSecondary");
+    expect(jerseyTabs).not.toContain("theme.color.danger");
+    expect(jerseyTabs).not.toContain("theme.color.attention");
     expect(jerseyTabs).toContain("Keyframe");
     expect(jerseyTabs).toContain("LinearTransition");
-    expect(jerseyTabs).toContain("scale: 0.95");
-    expect(jerseyTabs).toContain("scale: 0.97");
-    expect(jerseyTabs).toContain("Easing.bezier(0.4, 0, 0.2, 1)");
-    expect(jerseyTabs).toContain("useReduceMotion");
-    expect(jerseyTabs).toContain("motion.slow");
-    expect(jerseyTabs).not.toContain("motion.fast");
+    expect(jerseyTabs).toContain("theme.motion.pressScale");
+    expect(jerseyTabs).toContain("Easing.bezier(...theme.motion.easing.out)");
+    expect(jerseyTabs).toContain("theme.motion.reduced");
+    expect(jerseyTabs).toContain("theme.motion.duration.base");
+    expect(jerseyTabs).not.toContain("theme.motion.duration.quick");
     expect(jerseyTabs).toContain('key="add-jersey"');
     expect(jerseyTabs).not.toContain("analyzing");
     expect(jerseyTabs).toContain("jerseyTabPillX");
-    expect(jerseyTabs).toContain("JERSEY_TAB_STEP");
+    expect(jerseyTabs).toContain("jerseyTabStep");
     expect(jerseyTabs).toContain("withTiming");
     expect(jerseyTabs).toContain("translateX");
     expect(jerseyTabs).toContain("inverseRow");
@@ -140,17 +139,16 @@ describe("Confirm chrome", () => {
     expect(jerseyTabs).toContain('overflow: "hidden"');
     expect(jerseyTabs).not.toContain("grouping-skeleton-");
     expect(jerseyTabs).not.toContain("ConfirmAnalyzingPulse");
-    expect(jerseyTabs).toContain("paddingTop: BADGE_OUTSET");
-    expect(jerseyTabs).toContain("top: -BADGE_OUTSET");
-    expect(jerseyTabs).not.toContain("theme.info");
-    expect(jerseyTabs).not.toContain("theme.success");
+    expect(jerseyTabs).toContain("paddingTop: outset");
+    expect(jerseyTabs).toContain("top: -outset");
+    expect(jerseyTabs).not.toContain("theme.color.success");
 
     const unboundRow = readFileSync(
       join(__dirname, "../src/components/bulk/UnboundPhotosRow.tsx"),
       "utf8",
     );
     expect(unboundRow).toContain('name="close-circle"');
-    expect(unboundRow).toContain("theme.danger");
+    expect(unboundRow).toContain("theme.color.danger");
     expect(unboundRow).toContain("copy.capture.sandbox.discardLabel(index + 1)");
     expect(copy.capture.sandbox.discardLabel(2)).toBe("Fjern foto 2 fra sandkassen");
     expect(localeSource).not.toContain("Tryk og hold");
@@ -169,30 +167,15 @@ describe("Confirm chrome", () => {
     expect(unboundRow).not.toContain("confirm-photo-recategorize");
     expect(unboundRow).toContain("FadeOut");
     expect(unboundRow).toContain("LinearTransition");
-    expect(unboundRow).toContain("useReduceMotion");
-    expect(unboundRow).toContain("motion.slow");
-    expect(unboundRow).not.toContain("motion.fast");
+    expect(unboundRow).toContain("theme.motion.reduced");
+    expect(unboundRow).toContain("theme.motion.duration.base");
+    expect(unboundRow).not.toContain("theme.motion.duration.quick");
     expect(unboundRow).not.toContain("gatheringUris");
     expect(unboundRow).not.toContain("sandboxGather");
     expect(unboundRow).not.toContain("Grupperer fotoet");
     expect(unboundRow).not.toContain("thumbSkeleton");
     expect(unboundRow).not.toContain("travel=");
     expect(unboundRow).not.toContain("theme.info");
-
-    const analyzingPulse = readFileSync(
-      join(__dirname, "../src/components/confirm-analyzing-pulse.tsx"),
-      "utf8",
-    );
-    expect(analyzingPulse).toContain('pointerEvents="none"');
-    expect(analyzingPulse).toContain("withRepeat");
-    expect(analyzingPulse).toContain("useReduceMotion");
-    expect(analyzingPulse).toContain("ANALYZING_PULSE_MS = motion.slow * 5");
-    expect(analyzingPulse).toContain("Easing.bezier(0.4, 0, 0.6, 1)");
-    expect(analyzingPulse).toContain("SKELETON_BONE_ALPHA = 0.18");
-    expect(analyzingPulse).toContain("REST_OPACITY = 1");
-    expect(analyzingPulse).toContain("MID_OPACITY = 0.55");
-    expect(analyzingPulse).not.toContain("translateX");
-    expect(analyzingPulse).not.toContain("ANALYZING_SHIMMER_MS");
 
     const grouping = readFileSync(confirmGroupingPath, "utf8");
     // The grouping hook feeds the overview: per-group rule in the reducer, no Confirm reveal.
@@ -280,7 +263,7 @@ describe("Confirm chrome", () => {
     ]) {
       expect(photoSlot).not.toContain(gone);
     }
-    expect(photoSlot).toContain("theme.surface");
+    expect(photoSlot).toContain("theme.color.surface");
     expect(photoSlot).not.toContain("theme.info");
 
     expect(layout).toContain('name="confirm-data"');

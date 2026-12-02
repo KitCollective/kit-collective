@@ -1,11 +1,10 @@
-import { Pressable, StyleSheet, Text } from "react-native";
-import { useTypography } from "@/theme/brand-fonts";
-import { radius, space } from "@/theme/tokens";
-import { useTheme } from "@/theme/use-theme";
+import { Pressable, StyleSheet } from "react-native";
+import { useKitTheme } from "@/kit-theme";
+import { Text } from "@/ui";
 
 type CollectionChipProps = {
   label: string;
-  /** Optional count after the label, in `mono`. */
+  /** Optional count after the label. */
   count?: number;
   selected?: boolean;
   onPress: () => void;
@@ -24,9 +23,8 @@ export function CollectionChip({
   onPress,
   testID,
 }: CollectionChipProps) {
-  const theme = useTheme();
-  const typography = useTypography();
-  const textColor = selected ? theme.contentInverse : theme.contentPrimary;
+  const theme = useKitTheme();
+  const textColor = selected ? "contentInverse" : "contentPrimary";
 
   return (
     <Pressable
@@ -37,13 +35,23 @@ export function CollectionChip({
       onPress={onPress}
       style={({ pressed }) => [
         styles.chip,
-        { backgroundColor: selected ? theme.fillPrimary : theme.fillSecondary },
-        pressed && styles.pressed,
+        {
+          minHeight: theme.size.hitTarget,
+          borderRadius: theme.radius.pill,
+          paddingHorizontal: theme.space.lg,
+          gap: theme.space.sm,
+          backgroundColor: selected ? theme.color.fillPrimary : theme.color.fillSecondary,
+        },
+        pressed && { opacity: 0.9 },
       ]}
     >
-      <Text style={[typography.labelSm, { color: textColor }]}>{label}</Text>
+      <Text variant="label" color={textColor}>
+        {label}
+      </Text>
       {count === undefined ? null : (
-        <Text style={[typography.monoSm, { color: textColor }]}>{count}</Text>
+        <Text variant="caption" color={textColor}>
+          {count}
+        </Text>
       )}
     </Pressable>
   );
@@ -51,15 +59,8 @@ export function CollectionChip({
 
 const styles = StyleSheet.create({
   chip: {
-    minHeight: 44,
-    borderRadius: radius.pill,
-    paddingHorizontal: space.insetMd,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    gap: space.gapSm,
-  },
-  pressed: {
-    opacity: 0.9,
   },
 });

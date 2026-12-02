@@ -1,8 +1,7 @@
 import { useIsFocused } from "expo-router";
 import { useEffect } from "react";
 import { Platform, useWindowDimensions, View } from "react-native";
-import { useReduceMotion } from "@/theme/use-reduce-motion";
-import { useTheme } from "@/theme/use-theme";
+import { useKitTheme } from "@/kit-theme";
 import { PlaceHome, PlaceHomeLiveProvider } from "./place-homes";
 import { PlacePager } from "./place-pager";
 import type { PlaceId } from "./place-swipe";
@@ -20,10 +19,10 @@ type PlacePagerScreenProps = {
  */
 export function PlacePagerScreen({ place }: PlacePagerScreenProps) {
   const focused = useIsFocused();
-  const reduceMotion = useReduceMotion();
   const { width } = useWindowDimensions();
   const { setHostedPlace } = usePlaceSwipe();
-  const theme = useTheme();
+  const theme = useKitTheme();
+  const reduceMotion = theme.motion.reduced;
   const isWide = width >= WIDE_BREAKPOINT;
   const livePlace = focused ? place : null;
 
@@ -42,7 +41,7 @@ export function PlacePagerScreen({ place }: PlacePagerScreenProps) {
 
   return (
     <PlaceHomeLiveProvider livePlace={livePlace}>
-      <View style={{ flex: 1, backgroundColor: theme.canvas }}>{tree}</View>
+      <View style={{ flex: 1, backgroundColor: theme.color.canvas }}>{tree}</View>
     </PlaceHomeLiveProvider>
   );
 }

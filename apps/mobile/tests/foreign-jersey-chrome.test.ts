@@ -137,10 +137,10 @@ describe("Avatar sm (KIT-290, KIT-394)", () => {
     const source = read("src/components/avatar.tsx");
 
     expect(source).toMatch(/AvatarSize = "lg" \| "md" \| "sm"/);
-    expect(source).toMatch(/sm:\s*44/);
-    expect(source).toMatch(/lg:\s*64/);
-    expect(source).toMatch(/md:\s*56/);
-    expect(source).toContain("typography.label");
+    expect(source).toMatch(/sm:\s*theme\.size\.hitTarget/);
+    expect(source).toMatch(/lg:\s*theme\.size\.avatar\.lg/);
+    expect(source).toMatch(/md:\s*theme\.size\.row/);
+    expect(source).toContain('size === "sm" ? "label" : "headingSm"');
   });
 });
 

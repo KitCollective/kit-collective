@@ -5,6 +5,8 @@ export type OutboundMail = {
   preheader: string;
   html: string;
   text: string;
+  /** Where a reply goes. Set by the adapter from `MAIL_REPLY_TO`; absent when unset. */
+  replyTo?: string;
 };
 
 export interface MailerAdapter {

@@ -1,4 +1,7 @@
-import { space } from "@/theme/tokens";
+import { buildTheme } from "@/kit-theme/theme";
+
+/** The scale is plain data, so a pure helper can read it without a hook. */
+const metrics = buildTheme({ scheme: "light", reduceMotion: false });
 
 /**
  * Approximate height of the native system tab bar (UITabBar / Material). iOS auto
@@ -23,5 +26,5 @@ const BOUNDED_BOTTOM_INSET_FLOOR = 50;
 /** Content padding so the last row clears the native tab bar and home indicator. */
 export function tabBarContentInset(safeAreaBottom: number): number {
   const tabBarAlreadyIncluded = safeAreaBottom >= BOUNDED_BOTTOM_INSET_FLOOR;
-  return (tabBarAlreadyIncluded ? 0 : NATIVE_TAB_BAR_HEIGHT) + safeAreaBottom + space.insetSm;
+  return (tabBarAlreadyIncluded ? 0 : NATIVE_TAB_BAR_HEIGHT) + safeAreaBottom + metrics.space.sm;
 }

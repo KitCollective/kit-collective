@@ -1,5 +1,4 @@
-import { Ionicons } from "@expo/vector-icons";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 import { CollectionChip } from "@/collection/collection-chip";
 import {
   COLLECTION_SORTS,
@@ -8,10 +7,9 @@ import {
   type CollectionView,
 } from "@/collection/collection-view-model";
 import { Sheet } from "@/components/sheet";
+import { useKitTheme } from "@/kit-theme";
 import { copy } from "@/locales";
-import { useTypography } from "@/theme/brand-fonts";
-import { space } from "@/theme/tokens";
-import { useTheme } from "@/theme/use-theme";
+import { Icon, Text } from "@/ui";
 
 type ViewSortSheetProps = {
   visible: boolean;
@@ -37,8 +35,7 @@ export function ViewSortSheet({
   onSelectSort,
   onDismiss,
 }: ViewSortSheetProps) {
-  const theme = useTheme();
-  const typography = useTypography();
+  const theme = useKitTheme();
 
   return (
     <Sheet
@@ -47,14 +44,11 @@ export function ViewSortSheet({
       onDismiss={onDismiss}
       variant="form"
     >
-      <View style={styles.body}>
-        <Text
-          accessibilityRole="header"
-          style={[typography.label, { color: theme.contentSecondary }]}
-        >
+      <View style={{ gap: theme.space.sm }}>
+        <Text accessibilityRole="header" variant="label" color="contentSecondary">
           {copy.collection.viewSort.view}
         </Text>
-        <View accessibilityRole="radiogroup" style={styles.chips}>
+        <View accessibilityRole="radiogroup" style={[styles.chips, { gap: theme.space.sm }]}>
           {COLLECTION_VIEWS.map((option) => (
             <CollectionChip
               key={option}
@@ -69,12 +63,11 @@ export function ViewSortSheet({
             />
           ))}
         </View>
-        <Text
-          accessibilityRole="header"
-          style={[typography.label, styles.sortHeading, { color: theme.contentSecondary }]}
-        >
-          {copy.collection.viewSort.sort}
-        </Text>
+        <View style={{ marginTop: theme.space.md }}>
+          <Text accessibilityRole="header" variant="label" color="contentSecondary">
+            {copy.collection.viewSort.sort}
+          </Text>
+        </View>
         <View accessibilityRole="radiogroup">
           {COLLECTION_SORTS.map((option, index) => {
             const selected = sort === option;
@@ -92,21 +85,15 @@ export function ViewSortSheet({
                 }}
                 style={({ pressed }) => [
                   styles.sortRow,
-                  !last && { borderBottomColor: theme.borderSubtle },
-                  pressed && styles.pressed,
+                  {
+                    minHeight: theme.size.row,
+                    borderBottomColor: last ? "transparent" : theme.color.borderSubtle,
+                  },
+                  pressed && { opacity: 0.9 },
                 ]}
               >
-                <Text style={[typography.label, { color: theme.contentPrimary }]}>
-                  {copy.collection.sorts[option]}
-                </Text>
-                {selected ? (
-                  <Ionicons
-                    name="checkmark"
-                    size={22}
-                    color={theme.fillPrimary}
-                    accessibilityElementsHidden
-                  />
-                ) : null}
+                <Text variant="label">{copy.collection.sorts[option]}</Text>
+                {selected ? <Icon name="checkmark" /> : null}
               </Pressable>
             );
           })}
@@ -117,26 +104,14 @@ export function ViewSortSheet({
 }
 
 const styles = StyleSheet.create({
-  body: {
-    gap: space.gapSm,
-  },
   chips: {
     flexDirection: "row",
     flexWrap: "wrap",
-    gap: space.gapSm,
-  },
-  sortHeading: {
-    marginTop: space.insetMd,
   },
   sortRow: {
-    minHeight: 56,
     borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: "transparent",
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-  },
-  pressed: {
-    opacity: 0.9,
   },
 });

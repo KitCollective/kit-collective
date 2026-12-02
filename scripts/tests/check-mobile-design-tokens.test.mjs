@@ -51,7 +51,6 @@ test("tokens, zero, strings and comments pass", () => {
 test("theme modules and tests may hold values", () => {
   const sources = new Map([
     ["apps/mobile/src/kit-theme/theme.ts", withOneOffence],
-    ["apps/mobile/src/theme/tokens.ts", withOneOffence],
     ["apps/mobile/src/components/fake.test.ts", withOneOffence],
   ]);
   assert.deepEqual(findRawStyleViolations(sources, {}), []);

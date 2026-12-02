@@ -1,5 +1,8 @@
 import { tabBarContentInset } from "@/components/tab-bar-metrics";
-import { space } from "@/theme/tokens";
+import { buildTheme } from "@/kit-theme/theme";
+
+/** Spacing is the same in both schemes, so a pure layout function reads it from a fixed build. */
+const { space } = buildTheme({ scheme: "light", reduceMotion: false });
 
 /**
  * Bottom padding of the Send bud dock (docs/design-system.md → Send bid).
@@ -15,7 +18,7 @@ export function sendBidDockBottomPadding(
   tabBarShown = true,
 ): number {
   if (keyboardVisible) {
-    return space.insetSm;
+    return space.sm;
   }
-  return tabBarShown ? tabBarContentInset(safeAreaBottom) : Math.max(safeAreaBottom, space.insetMd);
+  return tabBarShown ? tabBarContentInset(safeAreaBottom) : Math.max(safeAreaBottom, space.lg);
 }

@@ -1,11 +1,11 @@
 import type { ReactNode } from "react";
-import { StyleSheet, Text } from "react-native";
+import { Text as NativeText } from "react-native";
 import { Sheet } from "@/components/catalog-ui";
 import { Button } from "@/components/ui";
+import { useKitTheme } from "@/kit-theme";
 import { copy } from "@/locales";
-import { useTypography } from "@/theme/brand-fonts";
-import { space } from "@/theme/tokens";
-import { useTheme } from "@/theme/use-theme";
+import { useKitFontsEnabled } from "@/theme/brand-fonts";
+import { textStyle } from "@/ui/text-style";
 
 type ConfirmSheetProps = {
   visible: boolean;
@@ -81,20 +81,21 @@ export function linkedProviderLabel(provider: "google" | "facebook", linked: boo
 }
 
 export function SettingsSectionLabel({ children }: { children: ReactNode }) {
-  const theme = useTheme();
-  const typography = useTypography();
+  const theme = useKitTheme();
+  const fontsEnabled = useKitFontsEnabled();
 
   return (
-    <Text style={[typography.mono, styles.sectionLabel, { color: theme.contentMuted }]}>
+    <NativeText
+      style={[
+        textStyle(theme, { variant: "caption", color: "contentSecondary", fontsEnabled }),
+        {
+          paddingHorizontal: theme.space.lg,
+          paddingBottom: theme.space.sm,
+          textTransform: "uppercase",
+        },
+      ]}
+    >
       {children}
-    </Text>
+    </NativeText>
   );
 }
-
-const styles = StyleSheet.create({
-  sectionLabel: {
-    paddingHorizontal: space.insetMd,
-    paddingBottom: space.gapSm,
-    textTransform: "uppercase",
-  },
-});

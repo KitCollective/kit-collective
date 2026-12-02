@@ -5,8 +5,7 @@ import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 import { rubberband } from "@/components/gesture-physics";
-import { motion } from "@/theme/tokens";
-import { useTheme } from "@/theme/use-theme";
+import { useKitTheme } from "@/kit-theme";
 import { PlaceHome } from "./place-homes";
 import {
   inboxOuterPanShouldActivate,
@@ -27,12 +26,6 @@ type PlacePagerProps = {
   focused: boolean;
 };
 
-const SNAP_SPRING = {
-  duration: motion.base,
-  dampingRatio: 1,
-  overshootClamping: true,
-} as const;
-
 /**
  * One finger-followed row per place tab. Not PagerView: v8 hosts a SwiftUI
  * UICollectionView that only `setupView`s in `didMoveToWindow`, so NativeTabs
@@ -46,7 +39,11 @@ const SNAP_SPRING = {
  */
 export function PlacePager({ hostedPlace, focused }: PlacePagerProps) {
   const router = useRouter();
-  const theme = useTheme();
+  const theme = useKitTheme();
+  const snapSpring = useMemo(
+    () => ({ ...theme.motion.spring.settle, overshootClamping: true }),
+    [theme],
+  );
   const { width: windowWidth } = useWindowDimensions();
   const hostedIndex = placeIndex(hostedPlace);
   const { inboxInnerTabIndex, inboxInnerConsumesSwipe, inboxInnerPan } = usePlaceSwipe();
@@ -157,13 +154,13 @@ export function PlacePager({ hostedPlace, focused }: PlacePagerProps) {
           startIndex,
         );
         if (nextIndex === startIndex) {
-          translateX.set(withSpring(-startIndex * width, SNAP_SPRING));
+          translateX.set(withSpring(-startIndex * width, snapSpring));
           return;
         }
         translateX.set(
           withSpring(
             -nextIndex * width,
-            { ...SNAP_SPRING, velocity: event.velocityX },
+            { ...snapSpring, velocity: event.velocityX },
             (finished) => {
               if (finished) {
                 scheduleOnRN(commitPlace, nextIndex);
@@ -185,6 +182,7 @@ export function PlacePager({ hostedPlace, focused }: PlacePagerProps) {
     inboxInnerTabIndex,
     isInboxHost,
     pageWidth,
+    snapSpring,
     touchStartX,
     touchStartY,
     translateX,
@@ -196,11 +194,11 @@ export function PlacePager({ hostedPlace, focused }: PlacePagerProps) {
 
   return (
     <GestureDetector gesture={pan}>
-      <Animated.View style={[styles.viewport, { backgroundColor: theme.canvas }]}>
+      <Animated.View style={[styles.viewport, { backgroundColor: theme.color.canvas }]}>
         <Animated.View
           style={[
             styles.row,
-            { width: windowWidth * PLACE_ORDER.length, backgroundColor: theme.canvas },
+            { width: windowWidth * PLACE_ORDER.length, backgroundColor: theme.color.canvas },
             rowStyle,
           ]}
         >
@@ -208,7 +206,7 @@ export function PlacePager({ hostedPlace, focused }: PlacePagerProps) {
             <View
               key={place}
               collapsable={false}
-              style={[styles.page, { width: windowWidth, backgroundColor: theme.canvas }]}
+              style={[styles.page, { width: windowWidth, backgroundColor: theme.color.canvas }]}
             >
               <PlaceHome place={place} />
             </View>

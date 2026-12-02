@@ -1,11 +1,11 @@
 import { Ionicons } from "@expo/vector-icons";
 import type { ReactNode } from "react";
-import { Pressable, StyleSheet, Text, TextInput, type TextInputProps, View } from "react-native";
+import { Pressable, TextInput, type TextInputProps, View } from "react-native";
+import { type Theme, type ThemeColor, useKitTheme } from "@/kit-theme";
 import { copy } from "@/locales";
-import { useTypography } from "@/theme/brand-fonts";
-import type { ThemeColors } from "@/theme/tokens";
-import { radius, space } from "@/theme/tokens";
-import { useTheme } from "@/theme/use-theme";
+import { useKitFontsEnabled } from "@/theme/brand-fonts";
+import { Text } from "@/ui";
+import { textStyle } from "@/ui/text-style";
 
 export { Sheet, useSheetScroll } from "@/components/sheet";
 
@@ -24,26 +24,24 @@ function monogramFromLabel(label: string): string {
 }
 
 export function Mark({ label, size = "md" }: MarkProps) {
-  const theme = useTheme();
-  const typography = useTypography();
-  const dimension = size === "sm" ? 24 : 32;
+  const theme = useKitTheme();
+  const dimension = size === "sm" ? theme.space.xl : theme.space.xxl;
   const letters = monogramFromLabel(label);
 
   return (
     <View
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
-      style={[
-        styles.mark,
-        {
-          width: dimension,
-          height: dimension,
-          borderRadius: radius.sm,
-          backgroundColor: theme.fillSecondary,
-        },
-      ]}
+      style={{
+        alignItems: "center",
+        justifyContent: "center",
+        width: dimension,
+        height: dimension,
+        borderRadius: theme.radius.sm,
+        backgroundColor: theme.color.fillSecondary,
+      }}
     >
-      <Text style={[typography.caption, { color: theme.contentPrimary }]}>{letters}</Text>
+      <Text variant="caption">{letters}</Text>
     </View>
   );
 }
@@ -56,24 +54,37 @@ type SearchFieldProps = TextInputProps & {
 };
 
 export function SearchField({ variant, value, onClear, style, ...props }: SearchFieldProps) {
-  const theme = useTheme();
-  const typography = useTypography();
+  const theme = useKitTheme();
+  const fontsEnabled = useKitFontsEnabled();
 
   return (
     <View
       testID={`search-field-${variant}`}
-      style={[
-        styles.searchField,
-        {
-          borderColor: theme.borderSubtle,
-          backgroundColor: theme.surface,
-        },
-      ]}
+      style={{
+        flexDirection: "row",
+        alignItems: "center",
+        gap: theme.space.sm,
+        minHeight: theme.size.hitTarget,
+        borderWidth: 1,
+        borderRadius: theme.radius.pill,
+        paddingHorizontal: theme.space.lg,
+        borderColor: theme.color.borderSubtle,
+        backgroundColor: theme.color.surface,
+      }}
     >
-      <Ionicons name="search" size={18} color={theme.contentMuted} accessibilityElementsHidden />
+      <Ionicons
+        name="search"
+        size={18}
+        color={theme.color.contentSecondary}
+        accessibilityElementsHidden
+      />
       <TextInput
-        style={[typography.body, styles.searchInput, { color: theme.contentPrimary }, style]}
-        placeholderTextColor={theme.contentMuted}
+        style={[
+          textStyle(theme, { variant: "body", fontsEnabled }),
+          { flex: 1, paddingVertical: theme.space.sm },
+          style,
+        ]}
+        placeholderTextColor={theme.color.contentSecondary}
         autoCorrect={false}
         autoCapitalize="none"
         value={value}
@@ -84,9 +95,14 @@ export function SearchField({ variant, value, onClear, style, ...props }: Search
           accessibilityRole="button"
           accessibilityLabel={copy.catalog.picker.clearSearch}
           onPress={onClear}
-          style={styles.clearButton}
+          style={{
+            minWidth: theme.size.hitTarget,
+            minHeight: theme.size.hitTarget,
+            alignItems: "center",
+            justifyContent: "center",
+          }}
         >
-          <Ionicons name="close-circle" size={18} color={theme.contentMuted} />
+          <Ionicons name="close-circle" size={18} color={theme.color.contentSecondary} />
         </Pressable>
       ) : null}
     </View>
@@ -109,8 +125,7 @@ type SelectFieldProps = {
 };
 
 export function SelectField({ value, placeholder, onPress, disabled }: SelectFieldProps) {
-  const theme = useTheme();
-  const typography = useTypography();
+  const theme = useKitTheme();
   const displayValue = value ?? placeholder;
   const isEmpty = !value;
 
@@ -122,31 +137,34 @@ export function SelectField({ value, placeholder, onPress, disabled }: SelectFie
       disabled={disabled}
       onPress={onPress}
       style={({ pressed }) => [
-        styles.selectField,
         {
-          borderColor: theme.borderSubtle,
-          backgroundColor: theme.surface,
+          flexDirection: "row",
+          alignItems: "center",
+          gap: theme.space.md,
+          minHeight: theme.size.button,
+          paddingHorizontal: theme.space.lg,
+          paddingVertical: theme.space.sm,
+          borderWidth: 1,
+          borderRadius: theme.radius.md,
+          borderColor: theme.color.borderSubtle,
+          backgroundColor: theme.color.surface,
         },
-        pressed && !disabled && { backgroundColor: theme.fillSecondary },
+        pressed && !disabled && { backgroundColor: theme.color.fillSecondary },
         disabled && { opacity: 0.5 },
       ]}
     >
-      <Text
-        style={[
-          typography.body,
-          { color: isEmpty ? theme.contentMuted : theme.contentPrimary, flex: 1 },
-        ]}
-      >
-        {displayValue}
-      </Text>
-      <Ionicons name="chevron-forward" size={18} color={theme.contentMuted} />
+      <View style={{ flex: 1 }}>
+        <Text variant="body" color={isEmpty ? "contentSecondary" : "contentPrimary"}>
+          {displayValue}
+        </Text>
+      </View>
+      <Ionicons name="chevron-forward" size={18} color={theme.color.contentSecondary} />
     </Pressable>
   );
 }
 
 export function ListRow({ title, meta, selected, onPress, testID }: ListRowProps) {
-  const theme = useTheme();
-  const typography = useTypography();
+  const theme = useKitTheme();
 
   return (
     <Pressable
@@ -154,22 +172,32 @@ export function ListRow({ title, meta, selected, onPress, testID }: ListRowProps
       testID={testID}
       onPress={onPress}
       style={({ pressed }) => [
-        styles.listRow,
-        pressed && { backgroundColor: theme.fillSecondary },
-        selected && { backgroundColor: theme.fillSecondary },
+        {
+          flexDirection: "row",
+          alignItems: "center",
+          gap: theme.space.md,
+          minHeight: theme.size.hitTarget,
+          paddingVertical: theme.space.sm,
+          paddingHorizontal: theme.space.sm,
+          borderRadius: theme.radius.md,
+        },
+        pressed && { backgroundColor: theme.color.fillSecondary },
+        selected && { backgroundColor: theme.color.fillSecondary },
       ]}
     >
       <Mark label={title} />
-      <View style={styles.listRowBody}>
-        <Text style={[typography.body, { color: theme.contentPrimary }]}>{title}</Text>
+      <View style={{ flex: 1, gap: theme.space.xxs }}>
+        <Text variant="body">{title}</Text>
         {meta ? (
-          <Text style={[typography.caption, { color: theme.contentMuted }]}>{meta}</Text>
+          <Text variant="caption" color="contentSecondary">
+            {meta}
+          </Text>
         ) : null}
       </View>
       {selected ? (
-        <Ionicons name="checkmark" size={20} color={theme.contentPrimary} />
+        <Ionicons name="checkmark" size={20} color={theme.color.contentPrimary} />
       ) : (
-        <Ionicons name="chevron-forward" size={18} color={theme.contentMuted} />
+        <Ionicons name="chevron-forward" size={18} color={theme.color.contentSecondary} />
       )}
     </Pressable>
   );
@@ -184,19 +212,20 @@ type BannerProps = {
 };
 
 function getBannerToneStyles(
-  theme: ThemeColors,
+  color: ThemeColor,
   tone: BannerTone,
 ): { background: string; border: string } {
-  const background = theme.fillSecondary;
+  const background = color.fillSecondary;
   switch (tone) {
     case "danger":
-      return { background, border: theme.danger };
+      return { background, border: color.danger };
     case "warning":
-      return { background, border: theme.warning };
+      return { background, border: color.attention };
+    // `info` is not in the lock: a quiet neutral border stands in.
     case "info":
-      return { background, border: theme.info };
+      return { background, border: color.contentSecondary };
     case "success":
-      return { background, border: theme.success };
+      return { background, border: color.success };
     default: {
       const _exhaustive: never = tone;
       return _exhaustive;
@@ -205,75 +234,23 @@ function getBannerToneStyles(
 }
 
 export function Banner({ tone, message, action }: BannerProps) {
-  const theme = useTheme();
-  const typography = useTypography();
-  const toneStyle = getBannerToneStyles(theme, tone);
+  const theme: Theme = useKitTheme();
+  const toneStyle = getBannerToneStyles(theme.color, tone);
 
   return (
     <View
-      style={[
-        styles.banner,
-        { backgroundColor: toneStyle.background, borderColor: toneStyle.border },
-      ]}
+      style={{
+        borderWidth: 1,
+        borderRadius: theme.radius.md,
+        padding: theme.space.lg,
+        gap: theme.space.sm,
+        backgroundColor: toneStyle.background,
+        borderColor: toneStyle.border,
+      }}
       accessibilityRole="alert"
     >
-      <Text style={[typography.body, { color: theme.contentPrimary }]}>{message}</Text>
+      <Text variant="body">{message}</Text>
       {action}
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  mark: {
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  searchField: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: space.gapSm,
-    minHeight: 44,
-    borderWidth: 1,
-    borderRadius: radius.pill,
-    paddingHorizontal: space.insetMd,
-  },
-  searchInput: {
-    flex: 1,
-    paddingVertical: space.insetSm,
-  },
-  clearButton: {
-    minWidth: 44,
-    minHeight: 44,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  listRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: space.gapMd,
-    minHeight: 44,
-    paddingVertical: space.insetSm,
-    paddingHorizontal: space.insetSm,
-    borderRadius: radius.md,
-  },
-  listRowBody: {
-    flex: 1,
-    gap: 2,
-  },
-  selectField: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: space.gapMd,
-    minHeight: 52,
-    paddingHorizontal: space.insetMd,
-    paddingVertical: space.insetSm,
-    borderWidth: 1,
-    borderRadius: radius.md,
-  },
-  banner: {
-    borderWidth: 1,
-    borderRadius: radius.md,
-    padding: space.insetMd,
-    gap: space.gapSm,
-  },
-});

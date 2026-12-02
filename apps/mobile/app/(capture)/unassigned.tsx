@@ -1,5 +1,5 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   BackHandler,
   Image,
@@ -28,25 +28,17 @@ import {
 } from "@/capture/unassignedPhotos";
 import { usePersistedCaptureSession } from "@/capture/usePersistedCaptureSession";
 import { ConfirmSheet } from "@/components/account-ui";
-import {
-  CaptureOverviewHeader,
-  HEADER_FALLBACK_HEIGHT,
-} from "@/components/capture-overview-header";
+import { CaptureOverviewHeader, headerFallbackHeight } from "@/components/capture-overview-header";
 import { CaptureOverviewRow } from "@/components/capture-overview-row";
 import { Sheet } from "@/components/catalog-ui";
 import { BUTTON_DOCK_FADE_SCROLL_PADDING, Button, ButtonDock } from "@/components/ui";
+import { type Theme, useKitTheme } from "@/kit-theme";
 import { copy } from "@/locales";
 import { stickySize } from "@/prefs/stickySizeStore";
-import { useTypography } from "@/theme/brand-fonts";
-import { radius, space } from "@/theme/tokens";
-import { useTheme } from "@/theme/use-theme";
+import { useKitFontsEnabled } from "@/theme/brand-fonts";
+import { textStyle } from "@/ui/text-style";
 
 const COLUMNS = 2;
-const FILL_BUTTON_HEIGHT = 48;
-/** The fade dock's own scroll clearance covers one button; the other two add their height and gap. */
-const EXTRA_DOCK_BUTTONS = 2 * (FILL_BUTTON_HEIGHT + space.gapMd);
-const OUTLINE_WIDTH = 3;
-const BADGE_SIZE = 28;
 /** Share of the window the picker's list may take, so the Sheet's title and Annuller stay on screen. */
 const PICKER_LIST_SHARE = 0.4;
 
@@ -57,8 +49,9 @@ const PICKER_LIST_SHARE = 0.4;
  */
 export default function UnassignedPhotosScreen() {
   const router = useRouter();
-  const theme = useTheme();
-  const typography = useTypography();
+  const theme = useKitTheme();
+  const fontsEnabled = useKitFontsEnabled();
+  const styles = useMemo(() => unassignedStyles(theme), [theme]);
   const insets = useSafeAreaInsets();
   const { width: windowWidth, height: windowHeight } = useWindowDimensions();
   const { sessionId } = useLocalSearchParams<{ sessionId: string }>();
@@ -67,7 +60,7 @@ export default function UnassignedPhotosScreen() {
   const [leftBehind, setLeftBehind] = useState(0);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
-  const [headerHeight, setHeaderHeight] = useState(insets.top + HEADER_FALLBACK_HEIGHT);
+  const [headerHeight, setHeaderHeight] = useState(insets.top + headerFallbackHeight(theme));
 
   // Every way out goes through here: the chevron, Android back and an empty grid land on the
   // overview, a lost session on Samling. The guard keeps a press from racing the empty-grid exit
@@ -108,16 +101,18 @@ export default function UnassignedPhotosScreen() {
   );
 
   if (!sessionId || !state) {
-    return <View style={[styles.container, { backgroundColor: theme.canvas }]} />;
+    return <View style={[styles.container, { backgroundColor: theme.color.canvas }]} />;
   }
 
   const photos = state.unboundUris;
   const pickerRows = draftPickerRows(state);
   const dock = unassignedDock(selection.length, pickerRows.length > 0);
-  const cellWidth = (windowWidth - 2 * space.insetLg - (COLUMNS - 1) * space.gapMd) / COLUMNS;
-  const cellHeight = (cellWidth * 5) / 4;
+  const cellWidth = (windowWidth - 2 * theme.space.lg - (COLUMNS - 1) * theme.space.md) / COLUMNS;
+  const cellHeight = cellWidth / theme.size.tileAspect;
+  /** The fade dock's own scroll clearance covers one button; the other two add their height and gap. */
+  const extraDockButtons = 2 * (theme.size.button + theme.space.md);
   const dockPadding =
-    BUTTON_DOCK_FADE_SCROLL_PADDING + Math.max(insets.bottom, space.insetMd) + EXTRA_DOCK_BUTTONS;
+    BUTTON_DOCK_FADE_SCROLL_PADDING + Math.max(insets.bottom, theme.space.md) + extraDockButtons;
 
   // The selection is spent by every action; what a full jersey could not take stays loose.
   const finishAction = (next: typeof state | null) => {
@@ -147,11 +142,11 @@ export default function UnassignedPhotosScreen() {
   const deleteCopy = deleteConfirmCopy(selection.length);
 
   return (
-    <View style={[styles.container, { backgroundColor: theme.canvas }]}>
+    <View style={[styles.container, { backgroundColor: theme.color.canvas }]}>
       <ScrollView
         contentContainerStyle={[
           styles.content,
-          { paddingTop: headerHeight + space.insetSm, paddingBottom: dockPadding },
+          { paddingTop: headerHeight + theme.space.sm, paddingBottom: dockPadding },
         ]}
       >
         <View style={styles.grid}>
@@ -174,21 +169,27 @@ export default function UnassignedPhotosScreen() {
                 <Image
                   source={{ uri }}
                   accessibilityIgnoresInvertColors
-                  style={[styles.photo, { backgroundColor: theme.fillSecondary }]}
+                  style={[styles.photo, { backgroundColor: theme.color.fillSecondary }]}
                 />
                 {badge ? (
                   <>
                     <View
                       pointerEvents="none"
-                      style={[styles.outline, { borderColor: theme.fillPrimary }]}
+                      style={[styles.outline, { borderColor: theme.color.fillPrimary }]}
                     />
                     <View
                       pointerEvents="none"
                       accessibilityElementsHidden
                       importantForAccessibility="no-hide-descendants"
-                      style={[styles.badge, { backgroundColor: theme.fillPrimary }]}
+                      style={[styles.badge, { backgroundColor: theme.color.fillPrimary }]}
                     >
-                      <Text style={[typography.captionSm, { color: theme.contentInverse }]}>
+                      <Text
+                        style={textStyle(theme, {
+                          variant: "caption",
+                          color: "contentInverse",
+                          fontsEnabled,
+                        })}
+                      >
                         {badge}
                       </Text>
                     </View>
@@ -213,7 +214,11 @@ export default function UnassignedPhotosScreen() {
         {leftBehind > 0 ? (
           <Text
             testID="unassigned-cap-helper"
-            style={[typography.caption, { color: theme.contentMuted }]}
+            style={textStyle(theme, {
+              variant: "caption",
+              color: "contentSecondary",
+              fontsEnabled,
+            })}
           >
             {copy.capture.photos.capHelper}
           </Text>
@@ -250,7 +255,9 @@ export default function UnassignedPhotosScreen() {
         title={copy.capture.unassigned.addToJersey}
         onDismiss={() => setPickerOpen(false)}
       >
-        <Text style={[typography.caption, { color: theme.contentSecondary }]}>
+        <Text
+          style={textStyle(theme, { variant: "caption", color: "contentSecondary", fontsEnabled })}
+        >
           {selectedCaption(selection.length)}
         </Text>
         <ScrollView
@@ -288,40 +295,42 @@ export default function UnassignedPhotosScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
-  content: {
-    flexGrow: 1,
-    paddingHorizontal: space.insetLg,
-  },
-  grid: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: space.gapMd,
-  },
-  photo: {
-    width: "100%",
-    height: "100%",
-    borderRadius: radius.md,
-  },
-  outline: {
-    ...StyleSheet.absoluteFill,
-    borderWidth: OUTLINE_WIDTH,
-    borderRadius: radius.md,
-  },
-  badge: {
-    position: "absolute",
-    top: space.insetSm,
-    left: space.insetSm,
-    minWidth: BADGE_SIZE,
-    height: BADGE_SIZE,
-    borderRadius: radius.pill,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  pickerList: {
-    gap: space.gapMd,
-  },
-});
+function unassignedStyles(theme: Theme) {
+  return StyleSheet.create({
+    container: {
+      flex: 1,
+    },
+    content: {
+      flexGrow: 1,
+      paddingHorizontal: theme.space.lg,
+    },
+    grid: {
+      flexDirection: "row",
+      flexWrap: "wrap",
+      gap: theme.space.md,
+    },
+    photo: {
+      width: "100%",
+      height: "100%",
+      borderRadius: theme.radius.md,
+    },
+    outline: {
+      ...StyleSheet.absoluteFill,
+      borderWidth: theme.size.rail,
+      borderRadius: theme.radius.md,
+    },
+    badge: {
+      position: "absolute",
+      top: theme.space.sm,
+      left: theme.space.sm,
+      minWidth: theme.size.crest.md,
+      height: theme.size.crest.md,
+      borderRadius: theme.radius.pill,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    pickerList: {
+      gap: theme.space.md,
+    },
+  });
+}
