@@ -58,7 +58,7 @@ describe("which jersey asks", () => {
 
     expect(view.tiles.map((tile) => tile.question)).toEqual([null, "season", null]);
     expect(view.tiles.map((tile) => tile.pill)).toEqual([null, "Tjek sæson", null]);
-    expect(view.askingLine).toBe("1 trøje mangler et svar");
+    expect(view.askingLine).toBe("1 trøje mangler sæson");
     expect(view.firstAsking).toEqual({ draftId: state.drafts[1]!.id, question: "season" });
   });
 
