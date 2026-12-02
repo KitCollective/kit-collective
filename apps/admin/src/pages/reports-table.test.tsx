@@ -147,6 +147,14 @@ function control(name: string): HTMLElement {
   return found;
 }
 
+function closeButtonDisabled(): boolean {
+  const button = control("Close report");
+  if (!(button instanceof HTMLButtonElement)) {
+    throw new Error("Close report is not a button");
+  }
+  return button.disabled;
+}
+
 async function press(name: string) {
   await act(async () => control(name).click());
   await settle();
@@ -252,11 +260,11 @@ describe("Reports on User Data", () => {
     const before = reads.length;
 
     await press("Close report from @anna");
-    expect((control("Close report") as HTMLButtonElement).disabled).toBe(true);
+    expect(closeButtonDisabled()).toBe(true);
     await typeNote("  Hid the jersey  ");
-    expect((control("Close report") as HTMLButtonElement).disabled).toBe(true);
+    expect(closeButtonDisabled()).toBe(true);
     await pick("actioned");
-    expect((control("Close report") as HTMLButtonElement).disabled).toBe(false);
+    expect(closeButtonDisabled()).toBe(false);
     await press("Close report");
 
     expect(closes).toEqual([

@@ -5,6 +5,7 @@ import {
   adminReportListSchema,
   adminReportRowSchema,
   adminStaffAuditListSchema,
+  collectionReportConversationResponseSchema,
   identitySessionSchema,
 } from "@kit/api-contract";
 import { conversation, createDb, moderationReport, resetDatabase, user } from "@kit/db";
@@ -61,14 +62,14 @@ describe("Staff reads and closes reports", () => {
       payload: reason === undefined ? {} : { reason },
     });
     expect(response.statusCode, response.body).toBe(201);
-    return (JSON.parse(response.body) as { reportId: string }).reportId;
+    return collectionReportConversationResponseSchema.parse(JSON.parse(response.body)).reportId;
   }
 
   async function openConversation(a: Account, b: Account): Promise<string> {
-    const [lower, upper] = [a.id, b.id].sort();
+    const [lower, upper] = a.id < b.id ? [a.id, b.id] : [b.id, a.id];
     const [row] = await db
       .insert(conversation)
-      .values({ lowerCollectorId: lower as string, upperCollectorId: upper as string })
+      .values({ lowerCollectorId: lower, upperCollectorId: upper })
       .returning({ id: conversation.id });
     return row?.id ?? "";
   }
@@ -91,8 +92,8 @@ describe("Staff reads and closes reports", () => {
     return app.inject({
       method: "POST",
       url: `/v1/admin/reports/${id}/close`,
-      headers: { authorization: `Bearer ${as.token}` },
-      payload: payload as Record<string, unknown>,
+      headers: { authorization: `Bearer ${as.token}`, "content-type": "application/json" },
+      payload: JSON.stringify(payload),
     });
   }
 
