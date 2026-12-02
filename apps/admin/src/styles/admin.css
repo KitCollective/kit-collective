@@ -1808,3 +1808,22 @@ img.monogram-slot {
   outline: 2px solid var(--border-focus);
   outline-offset: 2px;
 }
+
+.audit-filters {
+  align-items: flex-end;
+}
+
+.data-table td .audit-actor {
+  min-height: 32px;
+  padding: 0;
+  font: inherit;
+}
+
+.data-table tbody tr.audit-details-row,
+.data-table tbody tr.audit-details-row:hover {
+  background: var(--surface);
+}
+
+.audit-details {
+  margin: 0;
+}
