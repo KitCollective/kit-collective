@@ -175,6 +175,18 @@ describe("runIdentityRead outcome lines", () => {
     expect(deps.applyReady).not.toHaveBeenCalled();
   });
 
+  it("logs a job where Vision found nothing as info, not an error, and settles idle", async () => {
+    const { deps, events } = harness({
+      fetchJob: vi.fn(async () => ({ jobId: JOB, status: "noop" as const })),
+    });
+    await run(deps);
+
+    expect(errorLines(events)).toEqual([]);
+    expect(events).toContain(`info ${PREFIX} job ${JOB} noop`);
+    expect(events.at(-1)).toBe("settleIdle");
+    expect(deps.applyReady).not.toHaveBeenCalled();
+  });
+
   it("names the apply stage when landing the ready job throws", async () => {
     const { deps, events } = harness({
       applyReady: vi.fn(async () => {

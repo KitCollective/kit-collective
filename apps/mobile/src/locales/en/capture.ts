@@ -159,6 +159,14 @@ export const capture: Copy["capture"] = {
       type: "Check type",
     },
     sameForAll: (count: number) => (count > 0 ? `Same for all ${count}` : "Same for all"),
+    sharedSummary: (size: string | null, condition: number | null) =>
+      size === null && condition === null
+        ? "Choose size and condition"
+        : [size ? `Size ${size}` : null, condition === null ? null : `Condition ${condition}`]
+            .filter(Boolean)
+            .join(" · "),
+    sharedOpen: "Show size and condition for all",
+    sharedClose: "Hide size and condition",
     tapHint: "Tap a jersey to fix it",
     hang: (count: number) =>
       count > 0 ? `Add ${jerseys(count)} to the rack` : "Add jerseys to the rack",
@@ -194,6 +202,7 @@ export const capture: Copy["capture"] = {
     question: "Which season is it from?",
     skip: "Skip",
     other: "Another season",
+    choose: "Choose season",
     unknown: "Don't know",
     choices: "Season",
     photoLabel: (position: number, total: number) => `Photo ${position} of ${total}`,

@@ -166,7 +166,13 @@ export async function runIdentityRead({
         continue;
       }
       if (job.status !== "ready") {
-        log.error(`${prefix} job ${jobId} ${job.status}`);
+        // Vision finding nothing is an answer, not a fault: only a failed job is an error.
+        const line = `${prefix} job ${jobId} ${job.status}`;
+        if (job.status === "failed") {
+          log.error(line);
+        } else {
+          log.info(line);
+        }
         settleIdle();
         return;
       }
