@@ -31,6 +31,13 @@ export function BidNoteSheet({ visible, note, onSave, onDismiss, onModalHide }: 
       avoidKeyboard
       onDismiss={onDismiss}
       onModalHide={onModalHide}
+      actions={
+        <Button
+          label={copy.search.bid.noteSave}
+          onPress={() => onSave(typed.trim())}
+          testID="bid-note-save"
+        />
+      }
     >
       <TextField
         label={copy.search.bid.noteTitle}
@@ -41,11 +48,6 @@ export function BidNoteSheet({ visible, note, onSave, onDismiss, onModalHide }: 
         multiline
         autoFocus
         testID="bid-note-input"
-      />
-      <Button
-        label={copy.search.bid.noteSave}
-        onPress={() => onSave(typed.trim())}
-        testID="bid-note-save"
       />
     </Sheet>
   );

@@ -2,7 +2,26 @@ import type { Theme } from "@/kit-theme/theme";
 
 export type SheetVariant = "form" | "confirm" | "door";
 
-export function sheetStyle(theme: Theme, { variant }: { variant: SheetVariant }) {
+/**
+ * How tall a sheet may be. At the usual sizes four fifths of the screen, as always; with large text
+ * the screen less the safe areas, so the content scrolls instead of running off (Large text, rule 9).
+ */
+export function sheetMaxHeight({
+  windowHeight,
+  insets,
+  largeText,
+}: {
+  windowHeight: number;
+  insets: { top: number; bottom: number };
+  largeText: boolean;
+}): number {
+  return largeText ? Math.max(0, windowHeight - insets.top - insets.bottom) : windowHeight * 0.8;
+}
+
+export function sheetStyle(
+  theme: Theme,
+  { variant, maxHeight }: { variant: SheetVariant; maxHeight?: number },
+) {
   return {
     scrim: { backgroundColor: theme.color.scrim },
     stage: { flex: 1, justifyContent: "flex-end" as const },
@@ -14,7 +33,7 @@ export function sheetStyle(theme: Theme, { variant }: { variant: SheetVariant })
       ...theme.elevation.overlay,
       ...(variant === "door"
         ? { flex: 1, marginTop: theme.space.xxxl }
-        : { maxHeight: "80%" as const }),
+        : { maxHeight: maxHeight ?? ("80%" as const) }),
     },
     grabberArea: { alignItems: "center" as const, paddingVertical: theme.space.md },
     grabber: {
@@ -33,6 +52,12 @@ export function sheetStyle(theme: Theme, { variant }: { variant: SheetVariant })
       paddingHorizontal: theme.space.lg + theme.space.xs,
       gap: theme.space.md,
       flexShrink: 1,
+    },
+    /** The primary action and its companions, under the scroll area and never scrolled away. */
+    dock: {
+      paddingHorizontal: theme.space.lg + theme.space.xs,
+      paddingTop: theme.space.md,
+      gap: theme.space.md,
     },
   };
 }

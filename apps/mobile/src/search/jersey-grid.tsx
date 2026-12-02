@@ -2,7 +2,9 @@ import { View } from "react-native";
 import { resolvePhotoUrl } from "@/api/collection";
 import { useKitTheme } from "@/kit-theme";
 import { JerseyTile } from "@/ui";
-import { jerseyGridStyle, jerseyPairs } from "./jersey-grid-style";
+import { gridColumns, inRows } from "@/ui/large-text";
+import { useLargeText } from "@/ui/use-large-text";
+import { jerseyGridStyle } from "./jersey-grid-style";
 import { searchTilePhotoSource } from "./search-tile-photo";
 import type { SearchTile } from "./search-view-model";
 
@@ -18,11 +20,12 @@ export function JerseyGrid({
   testID?: string;
 }) {
   const style = jerseyGridStyle(useKitTheme());
+  const columns = gridColumns(useLargeText().fontScale);
   const headers = accessToken ? { Authorization: `Bearer ${accessToken}` } : undefined;
 
   return (
     <View testID={testID} style={style.grid}>
-      {jerseyPairs(tiles).map((pair) => (
+      {inRows(tiles, columns).map((pair) => (
         <View key={pair[0]?.id} style={style.row}>
           {pair.map((tile) => (
             <JerseyTile
@@ -37,7 +40,7 @@ export function JerseyGrid({
               onPress={() => onOpen(tile.href)}
             />
           ))}
-          {pair.length === 1 ? <View style={style.cell} /> : null}
+          {columns === 2 && pair.length === 1 ? <View style={style.cell} /> : null}
         </View>
       ))}
     </View>

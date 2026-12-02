@@ -218,13 +218,11 @@ export function buildCollectionView(input: {
   return { teamKey, viewCounts, groups, noResult };
 }
 
-const TILES_PER_ROW = 2;
-
 /**
  * `numColumns={2}` cannot hold a heading, so the list is one flat array of heading and
- * two-tile rows. Every group starts on a new row.
+ * rows of `columns` tiles (two, one with large text). Every group starts on a new row.
  */
-export function toListRows(groups: CollectionGroup[]): CollectionListRow[] {
+export function toListRows(groups: CollectionGroup[], columns = 2): CollectionListRow[] {
   const rows: CollectionListRow[] = [];
   for (const group of groups) {
     if (group.label !== null) {
@@ -236,8 +234,8 @@ export function toListRows(groups: CollectionGroup[]): CollectionListRow[] {
         ...(group.filtered ? { filtered: true } : {}),
       });
     }
-    for (let index = 0; index < group.tiles.length; index += TILES_PER_ROW) {
-      const tiles = group.tiles.slice(index, index + TILES_PER_ROW);
+    for (let index = 0; index < group.tiles.length; index += columns) {
+      const tiles = group.tiles.slice(index, index + columns);
       rows.push({ kind: "row", key: `row-${tiles[0]?.id ?? index}`, tiles });
     }
   }

@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { View } from "react-native";
 import { useKitTheme } from "@/kit-theme";
 import { Text } from "@/ui";
+import { useLargeText } from "@/ui/use-large-text";
 import { pageIdentityStyle } from "./page-identity-style";
 
 export function PageIdentity({
@@ -20,7 +21,8 @@ export function PageIdentity({
   testID?: string;
   captionTestID?: string;
 }) {
-  const style = pageIdentityStyle(useKitTheme());
+  const { largeText } = useLargeText();
+  const style = pageIdentityStyle(useKitTheme(), { largeText });
 
   return (
     <View testID={testID} style={style.row}>

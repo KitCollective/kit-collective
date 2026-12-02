@@ -4,6 +4,7 @@ import { threadRowStyle } from "@/inbox/thread-row-style";
 import { useKitTheme } from "@/kit-theme";
 import { copy } from "@/locales";
 import { Avatar, JerseyPhoto, Pressable, Text } from "@/ui";
+import { useLargeText } from "@/ui/use-large-text";
 
 export type ThreadRowProps = {
   row: InboxRow;
@@ -29,7 +30,15 @@ export function ThreadRow({
   onPress,
   testID,
 }: ThreadRowProps) {
-  const style = threadRowStyle(useKitTheme(), { unread: row.unread, selected });
+  const { largeText } = useLargeText();
+  const style = threadRowStyle(useKitTheme(), { unread: row.unread, selected, largeText });
+  const amount = row.amountLabel ? (
+    <View style={style.amount}>
+      <Text variant="seasonMd" numberOfLines={1}>
+        {row.amountLabel}
+      </Text>
+    </View>
+  ) : null;
 
   return (
     <Pressable
@@ -71,14 +80,9 @@ export function ThreadRow({
             <Text variant="caption" color={style.snippetColor} numberOfLines={1}>
               {row.snippet}
             </Text>
+            {largeText ? amount : null}
           </View>
-          {row.amountLabel ? (
-            <View style={style.amount}>
-              <Text variant="seasonMd" numberOfLines={1}>
-                {row.amountLabel}
-              </Text>
-            </View>
-          ) : null}
+          {largeText ? null : amount}
           {row.unread ? (
             <View
               testID={testID ? `${testID}-unread` : undefined}
