@@ -1,6 +1,6 @@
 # 03 · A failed Take-down changes nothing, and bidders hear about a real one
 
-Status: built, not merged
+Status: merged on development 2026-12-02
 Blocked by: none
 write-scope: apps/api/src/admin/admin-collection.service.ts, apps/api/src/admin/admin.module.ts, apps/api/src/collection/**
 Stories: 4, 5

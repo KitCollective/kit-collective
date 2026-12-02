@@ -1,6 +1,6 @@
 # 10 · Saving the Offer asks first
 
-Status: built, not merged
+Status: merged on development 2026-12-02
 Blocked by: 08
 write-scope: apps/admin/src/pages/OfferDrillPage.tsx, apps/admin/src/pages/offer-confirm.test.tsx, apps/admin/src/components/ConfirmSheet.tsx, apps/admin/src/styles/admin.css
 Stories: 20

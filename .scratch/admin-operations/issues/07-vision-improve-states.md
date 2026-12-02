@@ -1,6 +1,6 @@
 # 07 · Vision improve has a state machine, and its tables page
 
-Status: built, not merged
+Status: merged on development 2026-12-02
 Blocked by: none
 write-scope: apps/api/src/admin/admin-vision*.ts, packages/api-contract/src/admin/vision-*.ts, apps/admin/src/pages/CollectorsPage.tsx, apps/admin/src/components/TablePagination.tsx
 Stories: 7, 21

@@ -1,7 +1,9 @@
 import { Module } from "@nestjs/common";
+import { AuditModule } from "../audit/audit.module.js";
 import { BillingModule } from "../billing/billing.module.js";
 import { CollectionModule } from "../collection/collection.module.js";
 import { IdentityModule } from "../identity/identity.module.js";
+import { AdminAuditController } from "./admin-audit.controller.js";
 import { AdminAuthController } from "./admin-auth.controller.js";
 import { AdminAuthGuard } from "./admin-auth.guard.js";
 import { AdminBillingController } from "./admin-billing.controller.js";
@@ -19,13 +21,14 @@ import {
 } from "./kit-fetch-run.service.js";
 
 @Module({
-  imports: [IdentityModule, CollectionModule, BillingModule],
+  imports: [IdentityModule, CollectionModule, BillingModule, AuditModule],
   controllers: [
     AdminCatalogController,
     AdminCollectionController,
     AdminVisionController,
     AdminBillingController,
     AdminAuthController,
+    AdminAuditController,
   ],
   providers: [
     AdminCatalogService,

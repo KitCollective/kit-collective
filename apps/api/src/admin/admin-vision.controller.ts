@@ -13,6 +13,8 @@ import {
   Query,
   UseGuards,
 } from "@nestjs/common";
+import { CurrentUser } from "../identity/current-user.decorator.js";
+import type { JwtPayload } from "../identity/identity.service.js";
 import { AdminAuthGuard } from "./admin-auth.guard.js";
 import { AdminVisionService } from "./admin-vision.service.js";
 
@@ -51,21 +53,21 @@ export class AdminVisionController {
 
   @Post("improve/:id/apply")
   @HttpCode(200)
-  applyImprove(@Param() params: Record<string, string>) {
+  applyImprove(@CurrentUser() actor: JwtPayload, @Param() params: Record<string, string>) {
     const parsed = adminVisionImproveIdParamSchema.safeParse({ id: params.id });
     if (!parsed.success) {
       throw new BadRequestException("Invalid vision improve id");
     }
-    return this.adminVisionService.applyImprove(parsed.data.id);
+    return this.adminVisionService.applyImprove(actor.sub, parsed.data.id);
   }
 
   @Post("improve/:id/dismiss")
   @HttpCode(200)
-  dismissImprove(@Param() params: Record<string, string>) {
+  dismissImprove(@CurrentUser() actor: JwtPayload, @Param() params: Record<string, string>) {
     const parsed = adminVisionImproveIdParamSchema.safeParse({ id: params.id });
     if (!parsed.success) {
       throw new BadRequestException("Invalid vision improve id");
     }
-    return this.adminVisionService.dismissImprove(parsed.data.id);
+    return this.adminVisionService.dismissImprove(actor.sub, parsed.data.id);
   }
 }

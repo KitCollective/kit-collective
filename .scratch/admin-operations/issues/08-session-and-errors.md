@@ -1,6 +1,6 @@
 # 08 · Session expiry, real sign out, readable errors
 
-Status: built, not merged
+Status: merged on development 2026-12-02
 Blocked by: none
 write-scope: apps/admin/package.json, pnpm-lock.yaml, apps/admin/src/api/**, apps/admin/src/auth/**, apps/admin/src/App.tsx, apps/admin/src/components/authenticated-image-cache*, apps/admin/src/components/AdminShell.tsx, apps/admin/src/pages/**
 Stories: 11, 12, 13, 19

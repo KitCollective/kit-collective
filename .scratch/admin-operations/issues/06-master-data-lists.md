@@ -1,6 +1,6 @@
 # 06 · Master data lists page in the database and accept only real filters
 
-Status: built, not merged
+Status: merged on development 2026-12-02
 Blocked by: none
 write-scope: apps/api/src/admin/admin-catalog*.ts, packages/api-contract/src/admin/catalog.ts, apps/admin/src/pages/MasterDataPage.tsx
 Stories: 8, 9

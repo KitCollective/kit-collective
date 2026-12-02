@@ -31,6 +31,7 @@ import {
 import { KIT_TYPE_LABELS_DA } from "@kit/domain";
 import { HttpException, HttpStatus, Inject, Injectable, NotFoundException } from "@nestjs/common";
 import { and, asc, count, desc, eq, exists, ilike, inArray, or } from "drizzle-orm";
+import { recordStaffAction } from "../audit/staff-audit.js";
 import { BillingService } from "../billing/billing.service.js";
 import { CollectionService, OBJECT_STORE } from "../collection/collection.service.js";
 import type { ObjectStoreAdapter } from "../collection/object-store.js";
@@ -169,9 +170,8 @@ export class AdminCollectionService {
     });
   }
 
-  async grantComp(userId: string, body: GrantCompRequest): Promise<Entitlement> {
-    await this.assertUserExists(userId);
-    return this.billingService.grantComp(userId, body);
+  async grantComp(actorId: string, userId: string, body: GrantCompRequest): Promise<Entitlement> {
+    return this.billingService.grantComp(actorId, userId, body);
   }
 
   async listCollectorJerseys(
@@ -375,7 +375,12 @@ export class AdminCollectionService {
     return bytes;
   }
 
-  async takeDownJersey(userId: string, jerseyId: string, reason?: string): Promise<void> {
+  async takeDownJersey(
+    actorId: string,
+    userId: string,
+    jerseyId: string,
+    reason: string,
+  ): Promise<void> {
     const [jerseyRow] = await this.db
       .select({
         id: userJersey.id,
@@ -399,10 +404,25 @@ export class AdminCollectionService {
     // Read before the delete: the mail names a jersey that is gone by the time it is sent.
     const clubLabel = (await this.resolveJerseySideLabels([jerseyRow])).get(jerseyRow.id);
 
-    const declined = await deleteUserJersey(this.db, this.objectStore, {
-      userJerseyId: jerseyId,
-      userId,
-    });
+    const declined = await deleteUserJersey(
+      this.db,
+      this.objectStore,
+      { userJerseyId: jerseyId, userId },
+      (tx) =>
+        recordStaffAction(tx, {
+          actorId,
+          action: "user_jersey.taken_down",
+          target: { type: "user", id: userId },
+          before: {
+            userJerseyId: jerseyId,
+            club: clubLabel ?? null,
+            season: jerseyRow.seasonLabel,
+            type: jerseyRow.type,
+          },
+          after: null,
+          reason,
+        }),
+    );
 
     if (clubLabel) {
       await this.notifyService.trySend({
@@ -456,6 +476,16 @@ export class AdminCollectionService {
           role: user.role,
           createdAt: user.createdAt,
         });
+      const before = targetIsAdmin ? "admin" : "user";
+      if (row && before !== body.role) {
+        await recordStaffAction(tx, {
+          actorId: actorUserId,
+          action: "staff_access.changed",
+          target: { type: "user", id: targetUserId },
+          before: { role: before },
+          after: { role: body.role },
+        });
+      }
       return row;
     });
 

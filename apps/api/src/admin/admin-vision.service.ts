@@ -21,6 +21,7 @@ import {
   NotFoundException,
 } from "@nestjs/common";
 import { and, asc, count, desc, eq, inArray, isNotNull, type SQL, sql } from "drizzle-orm";
+import { recordStaffAction } from "../audit/staff-audit.js";
 import { DB } from "../db/db.module.js";
 
 function pickAdminLabel(
@@ -236,23 +237,46 @@ export class AdminVisionService {
     });
   }
 
-  async applyImprove(id: string): Promise<AdminVisionImproveRow> {
+  async applyImprove(actorId: string, id: string): Promise<AdminVisionImproveRow> {
     const decided = await this.db.transaction(async (tx) => {
       const row = await this.decideImprove(
         tx,
         id,
         sql`(case when ${visionImprove.kind} = 'alias' then 'applied' else 'noted' end)::vision_improve_status`,
       );
-      if (row.kind === "alias") {
-        await this.applyAliasCatalogLabel(tx, row);
-      }
+      const alias = row.kind === "alias" ? await this.applyAliasCatalogLabel(tx, row) : null;
+      await recordStaffAction(tx, {
+        actorId,
+        action: "vision_improve.applied",
+        target: { type: "vision_improve", id: row.id },
+        before: { status: "proposed" },
+        after: alias
+          ? {
+              status: row.status,
+              aliasEntityType: alias.entityType,
+              aliasEntityId: alias.entityId,
+              aliasText: alias.text,
+            }
+          : { status: row.status },
+      });
       return row;
     });
     return this.improveRow(decided);
   }
 
-  async dismissImprove(id: string): Promise<AdminVisionImproveRow> {
-    return this.improveRow(await this.decideImprove(this.db, id, "dismissed"));
+  async dismissImprove(actorId: string, id: string): Promise<AdminVisionImproveRow> {
+    const decided = await this.db.transaction(async (tx) => {
+      const row = await this.decideImprove(tx, id, "dismissed");
+      await recordStaffAction(tx, {
+        actorId,
+        action: "vision_improve.dismissed",
+        target: { type: "vision_improve", id: row.id },
+        before: { status: "proposed" },
+        after: { status: row.status },
+      });
+      return row;
+    });
+    return this.improveRow(decided);
   }
 
   /** Moves a proposed row to `status`. The update takes the row lock, so one decision wins. */
@@ -283,10 +307,11 @@ export class AdminVisionService {
     return this.toImproveRow(row, await this.loadImproveSelectedLabels([row]));
   }
 
+  /** Writes the alias unless it is there already, and says which alias it is. */
   private async applyAliasCatalogLabel(
     db: Executor,
     row: ApplyAliasCatalogLabelInput,
-  ): Promise<void> {
+  ): Promise<{ entityType: string; entityId: string; text: string }> {
     const aliasText = row.text?.trim();
     const entityType = row.entityType;
     const entityId = row.entityId;
@@ -309,7 +334,7 @@ export class AdminVisionService {
       )
       .limit(1);
     if (existing.length > 0) {
-      return;
+      return { entityType, entityId, text: aliasText };
     }
     await db
       .insert(catalogLabel)
@@ -322,6 +347,7 @@ export class AdminVisionService {
         source: "admin",
       })
       .onConflictDoNothing();
+    return { entityType, entityId, text: aliasText };
   }
 
   private toImproveRow(

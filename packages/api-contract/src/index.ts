@@ -1,4 +1,12 @@
 export {
+  type AdminStaffAuditList,
+  type AdminStaffAuditQuery,
+  type AdminStaffAuditRow,
+  adminStaffAuditListSchema,
+  adminStaffAuditQuerySchema,
+  adminStaffAuditRowSchema,
+} from "./admin/audit.js";
+export {
   type AdminAuthEvents,
   type AuthSecurityDetection,
   type AuthSecurityDetections,

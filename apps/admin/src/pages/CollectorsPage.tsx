@@ -27,6 +27,7 @@ import { AuthenticatedImage } from "../components/AuthenticatedImage.js";
 import { HeaderSearch } from "../components/HeaderSearch.js";
 import { oneOf, useListAddress } from "../components/list-address.js";
 import { lastPage, pageParams, TablePagination } from "../components/TablePagination.js";
+import { AuditTable } from "./AuditTable.js";
 import { formatAuthDateTime, formatAuthEventKind } from "./auth-event-labels.js";
 
 const USER_DATA_TABLES = [
@@ -36,6 +37,7 @@ const USER_DATA_TABLES = [
   "auth-security",
   "vision-labels",
   "vision-improve",
+  "audit",
 ] as const;
 
 const FIELD_HIT_ORDER = VISION_EVAL_FIELD_HIT_KEYS;
@@ -56,6 +58,8 @@ function tableLabel(table: UserDataTable): string {
       return "Vision labels";
     case "vision-improve":
       return "Vision improve";
+    case "audit":
+      return "Audit";
     default: {
       const exhaustive: never = table;
       return exhaustive;
@@ -74,6 +78,7 @@ function tableSearchPlaceholder(table: UserDataTable): string | null {
     case "auth-security":
     case "vision-labels":
     case "vision-improve":
+    case "audit":
       return null;
     default: {
       const exhaustive: never = table;
@@ -95,6 +100,8 @@ function columnCount(table: UserDataTable): number {
     case "vision-labels":
       return 7;
     case "vision-improve":
+      return 6;
+    case "audit":
       return 6;
     default: {
       const exhaustive: never = table;
@@ -237,7 +244,12 @@ export function CollectorsPage() {
       { failure: "Failed to load Vision improve", revision: improveDecisions },
     ),
   };
-  const { data: list, error, loading } = lists[table];
+  // The Audit table reads its own list.
+  const {
+    data: list,
+    error,
+    loading,
+  } = table === "audit" ? { data: null, error: null, loading: false } : lists[table];
   const users = lists.user.data;
   const jerseys = lists.jersey.data;
   const authEvents = lists["auth-events"].data;
@@ -466,314 +478,326 @@ export function CollectorsPage() {
         ) : null}
       </div>
 
-      {error ? <div className="banner-error">{error}</div> : null}
-      {improveFailure && table === "vision-improve" ? (
-        <div className="banner-error">{improveFailure}</div>
-      ) : null}
-      {refreshFailure ? (
-        <div className="banner-error">
-          {`Auth security could not be refreshed. ${refreshFailure} These are the detections stored earlier.`}
-        </div>
-      ) : null}
+      {table === "audit" ? (
+        <AuditTable />
+      ) : (
+        <>
+          {error ? <div className="banner-error">{error}</div> : null}
+          {improveFailure && table === "vision-improve" ? (
+            <div className="banner-error">{improveFailure}</div>
+          ) : null}
+          {refreshFailure ? (
+            <div className="banner-error">
+              {`Auth security could not be refreshed. ${refreshFailure} These are the detections stored earlier.`}
+            </div>
+          ) : null}
 
-      <div className="data-table-wrap">
-        <table className="data-table">
-          <thead>
-            {table === "user" ? (
-              <tr>
-                <th className="data-table-mark" scope="col">
-                  Mark
-                </th>
-                <th scope="col">Email</th>
-                <th scope="col">Role</th>
-                <th className="data-table-numeric" scope="col">
-                  Jerseys
-                </th>
-                <th scope="col">Joined</th>
-              </tr>
-            ) : table === "jersey" ? (
-              <tr>
-                <th className="data-table-mark" scope="col">
-                  Thumb
-                </th>
-                <th scope="col">Club</th>
-                <th scope="col">Season</th>
-                <th scope="col">Type</th>
-                <th scope="col">User</th>
-              </tr>
-            ) : table === "auth-events" ? (
-              <tr>
-                <th scope="col">Kind</th>
-                <th scope="col">User</th>
-                <th scope="col">Provider</th>
-                <th scope="col">When</th>
-              </tr>
-            ) : table === "auth-security" ? (
-              <tr>
-                <th scope="col">Kind</th>
-                <th scope="col">Summary</th>
-                <th scope="col">User</th>
-                <th scope="col">When</th>
-              </tr>
-            ) : table === "vision-improve" ? (
-              <tr>
-                <th scope="col">Fingerprint</th>
-                <th className="data-table-numeric" scope="col">
-                  Count
-                </th>
-                <th scope="col">Suggested</th>
-                <th scope="col">Selected</th>
-                <th scope="col">Last seen</th>
-                <th scope="col">Actions</th>
-              </tr>
-            ) : (
-              <tr>
-                <th scope="col">Class</th>
-                <th scope="col">User action</th>
-                <th scope="col">Suggested</th>
-                <th scope="col">Selected</th>
-                <th className="data-table-numeric" scope="col">
-                  Latency
-                </th>
-                <th scope="col">Model</th>
-                <th scope="col">Field hits</th>
-              </tr>
-            )}
-          </thead>
-          <tbody>
-            {loading ? (
-              <tr>
-                <td colSpan={columns}>
-                  <div className="empty-state data-table-empty">
-                    Loading {tableLabel(table).toLowerCase()}…
-                  </div>
-                </td>
-              </tr>
-            ) : error ? (
-              <tr>
-                <td colSpan={columns}>
-                  <div className="empty-state data-table-empty">Could not be loaded.</div>
-                </td>
-              </tr>
-            ) : table === "user" && (!users || users.rows.length === 0) ? (
-              <tr>
-                <td colSpan={columns}>
-                  <div className="empty-state data-table-empty">
-                    <h2>{q ? "No users match" : "No users yet"}</h2>
-                    <p>{q ? "Try a different search." : "Registered users will appear here."}</p>
-                  </div>
-                </td>
-              </tr>
-            ) : table === "jersey" && (!jerseys || jerseys.rows.length === 0) ? (
-              <tr>
-                <td colSpan={columns}>
-                  <div className="empty-state data-table-empty">
-                    <h2>{q ? "No jerseys match" : "No jerseys yet"}</h2>
-                    <p>
-                      {q ? "Try a different search." : "Saved collector jerseys will appear here."}
-                    </p>
-                  </div>
-                </td>
-              </tr>
-            ) : table === "auth-events" && (!authEvents || authEvents.rows.length === 0) ? (
-              <tr>
-                <td colSpan={columns}>
-                  <div className="empty-state data-table-empty">
-                    <h2>No Auth events yet</h2>
-                    <p>Login, logout, failure, reset, and provider link will appear here.</p>
-                  </div>
-                </td>
-              </tr>
-            ) : table === "auth-security" && (!authSecurity || authSecurity.rows.length === 0) ? (
-              <tr>
-                <td colSpan={columns}>
-                  <div className="empty-state data-table-empty">
-                    <h2>No Auth security detections</h2>
-                    <p>Sentinel detections upserted into Postgres will appear here.</p>
-                  </div>
-                </td>
-              </tr>
-            ) : table === "vision-labels" && (!visionLabels || visionLabels.rows.length === 0) ? (
-              <tr>
-                <td colSpan={columns}>
-                  <div className="empty-state data-table-empty">
-                    <h2>
-                      {visionFiltersActive ? "No Vision labels match" : "No Vision labels yet"}
-                    </h2>
-                    <p>
-                      {visionFiltersActive
-                        ? "Try a different class or user action, or clear your filters."
-                        : "Identity Vision labels from collector Save will appear here."}
-                    </p>
-                    {visionFiltersActive ? (
-                      <button
-                        type="button"
-                        className="btn btn-tertiary"
-                        onClick={() => filterVisionLabels({ evalClass: "", userAction: "" })}
-                      >
-                        Clear filters
-                      </button>
-                    ) : null}
-                  </div>
-                </td>
-              </tr>
-            ) : table === "vision-improve" &&
-              (!visionImprove || visionImprove.rows.length === 0) ? (
-              <tr>
-                <td colSpan={columns}>
-                  <div className="empty-state data-table-empty">
-                    <h2>No Vision improve yet</h2>
-                    <p>
-                      Alias, coverage, and model proposals from collector Save will appear here.
-                    </p>
-                  </div>
-                </td>
-              </tr>
-            ) : table === "user" && users ? (
-              users.rows.map((row, rowIndex) => (
-                <tr
-                  key={row.id}
-                  tabIndex={rowIndex === focusedRowIndex ? 0 : -1}
-                  onClick={() => openUser(row)}
-                  onFocus={() => setFocusedRowIndex(rowIndex)}
-                  onKeyDown={(event) => handleUserRowKeyDown(event, row, rowIndex)}
-                >
-                  <td className="data-table-mark">
-                    <span className="monogram-slot">{row.monogram}</span>
-                  </td>
-                  <td className="data-table-primary">{row.email}</td>
-                  <td className="data-table-mono">{row.role}</td>
-                  <td className="data-table-mono data-table-numeric">{row.jerseyCount}</td>
-                  <td className="data-table-meta">{formatDate(row.createdAt)}</td>
-                </tr>
-              ))
-            ) : table === "auth-events" && authEvents ? (
-              authEvents.rows.map((row, rowIndex) => (
-                <tr
-                  key={row.id}
-                  tabIndex={rowIndex === focusedRowIndex ? 0 : -1}
-                  onFocus={() => setFocusedRowIndex(rowIndex)}
-                >
-                  <td className="data-table-primary">{formatAuthEventKind(row.kind)}</td>
-                  <td className="data-table-mono">{row.userId ?? "—"}</td>
-                  <td className="data-table-mono">{row.provider ?? "—"}</td>
-                  <td className="data-table-meta">{formatAuthDateTime(row.createdAt)}</td>
-                </tr>
-              ))
-            ) : table === "auth-security" && authSecurity ? (
-              authSecurity.rows.map((row, rowIndex) => (
-                <tr
-                  key={row.id}
-                  tabIndex={rowIndex === focusedRowIndex ? 0 : -1}
-                  onFocus={() => setFocusedRowIndex(rowIndex)}
-                >
-                  <td className="data-table-primary">{row.kind}</td>
-                  <td>{row.summary}</td>
-                  <td className="data-table-mono">{row.userId ?? "—"}</td>
-                  <td className="data-table-meta">{formatAuthDateTime(row.detectedAt)}</td>
-                </tr>
-              ))
-            ) : table === "vision-labels" && visionLabels ? (
-              visionLabels.rows.map((row: AdminVisionLabelRow, rowIndex) => (
-                <tr
-                  key={row.jobId}
-                  tabIndex={rowIndex === focusedRowIndex ? 0 : -1}
-                  onFocus={() => setFocusedRowIndex(rowIndex)}
-                >
-                  <td className="data-table-primary">{formatEvalClass(row.class)}</td>
-                  <td className="data-table-mono">{formatUserAction(row.userAction)}</td>
-                  <td>{formatIdentityLabels(row.suggested)}</td>
-                  <td>{formatIdentityLabels(row.selected)}</td>
-                  <td className="data-table-mono data-table-numeric">
-                    {formatLatency(row.latencyMs)}
-                  </td>
-                  <td className="data-table-mono">{row.model ?? "—"}</td>
-                  <td className="data-table-meta">{formatFieldHits(row.fieldHits)}</td>
-                </tr>
-              ))
-            ) : table === "vision-improve" && visionImprove ? (
-              visionImprove.rows.map((row: AdminVisionImproveRow, rowIndex) => {
-                const pending = pendingImproveId === row.id;
-                return (
-                  <tr
-                    key={row.id}
-                    tabIndex={rowIndex === focusedRowIndex ? 0 : -1}
-                    onFocus={() => setFocusedRowIndex(rowIndex)}
-                  >
-                    <td className="data-table-mono">{row.fingerprint}</td>
-                    <td className="data-table-mono data-table-numeric">{row.count}</td>
-                    <td>{formatIdentityLabels(row.suggested)}</td>
-                    <td>{formatIdentityLabels(row.selected)}</td>
-                    <td className="data-table-meta">{formatAuthDateTime(row.lastSeenAt)}</td>
-                    <td className="data-table-row-actions">
-                      {row.status === "proposed" ? (
-                        <div className="data-table-row-actions-cluster">
-                          <button
-                            type="button"
-                            className="btn btn-secondary"
-                            disabled={pendingImproveId !== null}
-                            aria-busy={pending}
-                            aria-label={`Apply ${row.fingerprint}`}
-                            onClick={() => {
-                              void mutateVisionImprove(row.id, "apply");
-                            }}
-                          >
-                            Apply
-                          </button>
+          <div className="data-table-wrap">
+            <table className="data-table">
+              <thead>
+                {table === "user" ? (
+                  <tr>
+                    <th className="data-table-mark" scope="col">
+                      Mark
+                    </th>
+                    <th scope="col">Email</th>
+                    <th scope="col">Role</th>
+                    <th className="data-table-numeric" scope="col">
+                      Jerseys
+                    </th>
+                    <th scope="col">Joined</th>
+                  </tr>
+                ) : table === "jersey" ? (
+                  <tr>
+                    <th className="data-table-mark" scope="col">
+                      Thumb
+                    </th>
+                    <th scope="col">Club</th>
+                    <th scope="col">Season</th>
+                    <th scope="col">Type</th>
+                    <th scope="col">User</th>
+                  </tr>
+                ) : table === "auth-events" ? (
+                  <tr>
+                    <th scope="col">Kind</th>
+                    <th scope="col">User</th>
+                    <th scope="col">Provider</th>
+                    <th scope="col">When</th>
+                  </tr>
+                ) : table === "auth-security" ? (
+                  <tr>
+                    <th scope="col">Kind</th>
+                    <th scope="col">Summary</th>
+                    <th scope="col">User</th>
+                    <th scope="col">When</th>
+                  </tr>
+                ) : table === "vision-improve" ? (
+                  <tr>
+                    <th scope="col">Fingerprint</th>
+                    <th className="data-table-numeric" scope="col">
+                      Count
+                    </th>
+                    <th scope="col">Suggested</th>
+                    <th scope="col">Selected</th>
+                    <th scope="col">Last seen</th>
+                    <th scope="col">Actions</th>
+                  </tr>
+                ) : (
+                  <tr>
+                    <th scope="col">Class</th>
+                    <th scope="col">User action</th>
+                    <th scope="col">Suggested</th>
+                    <th scope="col">Selected</th>
+                    <th className="data-table-numeric" scope="col">
+                      Latency
+                    </th>
+                    <th scope="col">Model</th>
+                    <th scope="col">Field hits</th>
+                  </tr>
+                )}
+              </thead>
+              <tbody>
+                {loading ? (
+                  <tr>
+                    <td colSpan={columns}>
+                      <div className="empty-state data-table-empty">
+                        Loading {tableLabel(table).toLowerCase()}…
+                      </div>
+                    </td>
+                  </tr>
+                ) : error ? (
+                  <tr>
+                    <td colSpan={columns}>
+                      <div className="empty-state data-table-empty">Could not be loaded.</div>
+                    </td>
+                  </tr>
+                ) : table === "user" && (!users || users.rows.length === 0) ? (
+                  <tr>
+                    <td colSpan={columns}>
+                      <div className="empty-state data-table-empty">
+                        <h2>{q ? "No users match" : "No users yet"}</h2>
+                        <p>
+                          {q ? "Try a different search." : "Registered users will appear here."}
+                        </p>
+                      </div>
+                    </td>
+                  </tr>
+                ) : table === "jersey" && (!jerseys || jerseys.rows.length === 0) ? (
+                  <tr>
+                    <td colSpan={columns}>
+                      <div className="empty-state data-table-empty">
+                        <h2>{q ? "No jerseys match" : "No jerseys yet"}</h2>
+                        <p>
+                          {q
+                            ? "Try a different search."
+                            : "Saved collector jerseys will appear here."}
+                        </p>
+                      </div>
+                    </td>
+                  </tr>
+                ) : table === "auth-events" && (!authEvents || authEvents.rows.length === 0) ? (
+                  <tr>
+                    <td colSpan={columns}>
+                      <div className="empty-state data-table-empty">
+                        <h2>No Auth events yet</h2>
+                        <p>Login, logout, failure, reset, and provider link will appear here.</p>
+                      </div>
+                    </td>
+                  </tr>
+                ) : table === "auth-security" &&
+                  (!authSecurity || authSecurity.rows.length === 0) ? (
+                  <tr>
+                    <td colSpan={columns}>
+                      <div className="empty-state data-table-empty">
+                        <h2>No Auth security detections</h2>
+                        <p>Sentinel detections upserted into Postgres will appear here.</p>
+                      </div>
+                    </td>
+                  </tr>
+                ) : table === "vision-labels" &&
+                  (!visionLabels || visionLabels.rows.length === 0) ? (
+                  <tr>
+                    <td colSpan={columns}>
+                      <div className="empty-state data-table-empty">
+                        <h2>
+                          {visionFiltersActive ? "No Vision labels match" : "No Vision labels yet"}
+                        </h2>
+                        <p>
+                          {visionFiltersActive
+                            ? "Try a different class or user action, or clear your filters."
+                            : "Identity Vision labels from collector Save will appear here."}
+                        </p>
+                        {visionFiltersActive ? (
                           <button
                             type="button"
                             className="btn btn-tertiary"
-                            disabled={pendingImproveId !== null}
-                            aria-busy={pending}
-                            aria-label={`Dismiss ${row.fingerprint}`}
-                            onClick={() => {
-                              void mutateVisionImprove(row.id, "dismiss");
-                            }}
+                            onClick={() => filterVisionLabels({ evalClass: "", userAction: "" })}
                           >
-                            Dismiss
+                            Clear filters
                           </button>
-                        </div>
-                      ) : null}
+                        ) : null}
+                      </div>
                     </td>
                   </tr>
-                );
-              })
-            ) : jerseys ? (
-              jerseys.rows.map((row, rowIndex) => (
-                <tr
-                  key={row.id}
-                  tabIndex={rowIndex === focusedRowIndex ? 0 : -1}
-                  onClick={() => openJersey(row)}
-                  onFocus={() => setFocusedRowIndex(rowIndex)}
-                  onKeyDown={(event) => handleJerseyRowKeyDown(event, row, rowIndex)}
-                >
-                  <td className="data-table-mark">
-                    {row.photoPath && token ? (
-                      <span className="thumb-slot">
-                        <AuthenticatedImage path={row.photoPath} token={token} />
-                      </span>
-                    ) : (
-                      <span className="thumb-slot" aria-hidden />
-                    )}
-                  </td>
-                  <td className="data-table-primary">{row.clubLabel || "—"}</td>
-                  <td className="data-table-mono">{row.seasonLabel}</td>
-                  <td className="data-table-mono">{row.type}</td>
-                  <td className="data-table-meta">{row.userEmail}</td>
-                </tr>
-              ))
-            ) : null}
-          </tbody>
-        </table>
-      </div>
+                ) : table === "vision-improve" &&
+                  (!visionImprove || visionImprove.rows.length === 0) ? (
+                  <tr>
+                    <td colSpan={columns}>
+                      <div className="empty-state data-table-empty">
+                        <h2>No Vision improve yet</h2>
+                        <p>
+                          Alias, coverage, and model proposals from collector Save will appear here.
+                        </p>
+                      </div>
+                    </td>
+                  </tr>
+                ) : table === "user" && users ? (
+                  users.rows.map((row, rowIndex) => (
+                    <tr
+                      key={row.id}
+                      tabIndex={rowIndex === focusedRowIndex ? 0 : -1}
+                      onClick={() => openUser(row)}
+                      onFocus={() => setFocusedRowIndex(rowIndex)}
+                      onKeyDown={(event) => handleUserRowKeyDown(event, row, rowIndex)}
+                    >
+                      <td className="data-table-mark">
+                        <span className="monogram-slot">{row.monogram}</span>
+                      </td>
+                      <td className="data-table-primary">{row.email}</td>
+                      <td className="data-table-mono">{row.role}</td>
+                      <td className="data-table-mono data-table-numeric">{row.jerseyCount}</td>
+                      <td className="data-table-meta">{formatDate(row.createdAt)}</td>
+                    </tr>
+                  ))
+                ) : table === "auth-events" && authEvents ? (
+                  authEvents.rows.map((row, rowIndex) => (
+                    <tr
+                      key={row.id}
+                      tabIndex={rowIndex === focusedRowIndex ? 0 : -1}
+                      onFocus={() => setFocusedRowIndex(rowIndex)}
+                    >
+                      <td className="data-table-primary">{formatAuthEventKind(row.kind)}</td>
+                      <td className="data-table-mono">{row.userId ?? "—"}</td>
+                      <td className="data-table-mono">{row.provider ?? "—"}</td>
+                      <td className="data-table-meta">{formatAuthDateTime(row.createdAt)}</td>
+                    </tr>
+                  ))
+                ) : table === "auth-security" && authSecurity ? (
+                  authSecurity.rows.map((row, rowIndex) => (
+                    <tr
+                      key={row.id}
+                      tabIndex={rowIndex === focusedRowIndex ? 0 : -1}
+                      onFocus={() => setFocusedRowIndex(rowIndex)}
+                    >
+                      <td className="data-table-primary">{row.kind}</td>
+                      <td>{row.summary}</td>
+                      <td className="data-table-mono">{row.userId ?? "—"}</td>
+                      <td className="data-table-meta">{formatAuthDateTime(row.detectedAt)}</td>
+                    </tr>
+                  ))
+                ) : table === "vision-labels" && visionLabels ? (
+                  visionLabels.rows.map((row: AdminVisionLabelRow, rowIndex) => (
+                    <tr
+                      key={row.jobId}
+                      tabIndex={rowIndex === focusedRowIndex ? 0 : -1}
+                      onFocus={() => setFocusedRowIndex(rowIndex)}
+                    >
+                      <td className="data-table-primary">{formatEvalClass(row.class)}</td>
+                      <td className="data-table-mono">{formatUserAction(row.userAction)}</td>
+                      <td>{formatIdentityLabels(row.suggested)}</td>
+                      <td>{formatIdentityLabels(row.selected)}</td>
+                      <td className="data-table-mono data-table-numeric">
+                        {formatLatency(row.latencyMs)}
+                      </td>
+                      <td className="data-table-mono">{row.model ?? "—"}</td>
+                      <td className="data-table-meta">{formatFieldHits(row.fieldHits)}</td>
+                    </tr>
+                  ))
+                ) : table === "vision-improve" && visionImprove ? (
+                  visionImprove.rows.map((row: AdminVisionImproveRow, rowIndex) => {
+                    const pending = pendingImproveId === row.id;
+                    return (
+                      <tr
+                        key={row.id}
+                        tabIndex={rowIndex === focusedRowIndex ? 0 : -1}
+                        onFocus={() => setFocusedRowIndex(rowIndex)}
+                      >
+                        <td className="data-table-mono">{row.fingerprint}</td>
+                        <td className="data-table-mono data-table-numeric">{row.count}</td>
+                        <td>{formatIdentityLabels(row.suggested)}</td>
+                        <td>{formatIdentityLabels(row.selected)}</td>
+                        <td className="data-table-meta">{formatAuthDateTime(row.lastSeenAt)}</td>
+                        <td className="data-table-row-actions">
+                          {row.status === "proposed" ? (
+                            <div className="data-table-row-actions-cluster">
+                              <button
+                                type="button"
+                                className="btn btn-secondary"
+                                disabled={pendingImproveId !== null}
+                                aria-busy={pending}
+                                aria-label={`Apply ${row.fingerprint}`}
+                                onClick={() => {
+                                  void mutateVisionImprove(row.id, "apply");
+                                }}
+                              >
+                                Apply
+                              </button>
+                              <button
+                                type="button"
+                                className="btn btn-tertiary"
+                                disabled={pendingImproveId !== null}
+                                aria-busy={pending}
+                                aria-label={`Dismiss ${row.fingerprint}`}
+                                onClick={() => {
+                                  void mutateVisionImprove(row.id, "dismiss");
+                                }}
+                              >
+                                Dismiss
+                              </button>
+                            </div>
+                          ) : null}
+                        </td>
+                      </tr>
+                    );
+                  })
+                ) : jerseys ? (
+                  jerseys.rows.map((row, rowIndex) => (
+                    <tr
+                      key={row.id}
+                      tabIndex={rowIndex === focusedRowIndex ? 0 : -1}
+                      onClick={() => openJersey(row)}
+                      onFocus={() => setFocusedRowIndex(rowIndex)}
+                      onKeyDown={(event) => handleJerseyRowKeyDown(event, row, rowIndex)}
+                    >
+                      <td className="data-table-mark">
+                        {row.photoPath && token ? (
+                          <span className="thumb-slot">
+                            <AuthenticatedImage path={row.photoPath} token={token} />
+                          </span>
+                        ) : (
+                          <span className="thumb-slot" aria-hidden />
+                        )}
+                      </td>
+                      <td className="data-table-primary">{row.clubLabel || "—"}</td>
+                      <td className="data-table-mono">{row.seasonLabel}</td>
+                      <td className="data-table-mono">{row.type}</td>
+                      <td className="data-table-meta">{row.userEmail}</td>
+                    </tr>
+                  ))
+                ) : null}
+              </tbody>
+            </table>
+          </div>
 
-      <TablePagination
-        label={table === "auth-security" ? "detections" : tableLabel(table).toLowerCase()}
-        page={page}
-        list={list}
-        loading={loading}
-        onPage={(next) => change({ page: next })}
-      />
+          <TablePagination
+            label={table === "auth-security" ? "detections" : tableLabel(table).toLowerCase()}
+            page={page}
+            list={list}
+            loading={loading}
+            onPage={(next) => change({ page: next })}
+          />
+        </>
+      )}
     </div>
   );
 }

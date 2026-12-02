@@ -84,12 +84,15 @@ export class AdminCollectionController {
 
   @Post(":userId/sessions/revoke")
   @HttpCode(204)
-  revokeCollectorSessions(@Param() params: Record<string, string>) {
+  revokeCollectorSessions(
+    @CurrentUser() actor: JwtPayload,
+    @Param() params: Record<string, string>,
+  ) {
     const parsed = adminCollectorUserIdParamSchema.safeParse({ userId: params.userId });
     if (!parsed.success) {
       throw new BadRequestException("Invalid user id");
     }
-    return this.identityService.revokeAllSessions(parsed.data.userId);
+    return this.identityService.revokeAllSessionsAsStaff(actor.sub, parsed.data.userId);
   }
 
   @Get(":userId/jerseys")
@@ -149,7 +152,11 @@ export class AdminCollectionController {
 
   @Delete(":userId/jerseys/:jerseyId")
   @HttpCode(204)
-  async takeDownJersey(@Param() params: Record<string, string>, @Body() body: unknown) {
+  async takeDownJersey(
+    @CurrentUser() actor: JwtPayload,
+    @Param() params: Record<string, string>,
+    @Body() body: unknown,
+  ) {
     const parsed = adminCollectorJerseyParamsSchema.safeParse({
       userId: params.userId,
       jerseyId: params.jerseyId,
@@ -159,9 +166,10 @@ export class AdminCollectionController {
     }
     const parsedBody = adminTakeDownRequestSchema.safeParse(body ?? {});
     if (!parsedBody.success) {
-      throw new BadRequestException("Invalid take-down reason");
+      throw new BadRequestException("Give a reason for the take-down, up to 500 characters.");
     }
     await this.adminCollectionService.takeDownJersey(
+      actor.sub,
       parsed.data.userId,
       parsed.data.jerseyId,
       parsedBody.data.reason,
@@ -191,7 +199,11 @@ export class AdminCollectionController {
 
   @Patch(":userId/entitlement/comp")
   @HttpCode(200)
-  grantComp(@Param() params: Record<string, string>, @Body() body: unknown) {
+  grantComp(
+    @CurrentUser() actor: JwtPayload,
+    @Param() params: Record<string, string>,
+    @Body() body: unknown,
+  ) {
     const parsedUser = adminCollectorUserIdParamSchema.safeParse({ userId: params.userId });
     if (!parsedUser.success) {
       throw new BadRequestException("Invalid user id");
@@ -200,6 +212,10 @@ export class AdminCollectionController {
     if (!parsedBody.success) {
       throw new BadRequestException("Invalid grant comp request");
     }
-    return this.adminCollectionService.grantComp(parsedUser.data.userId, parsedBody.data);
+    return this.adminCollectionService.grantComp(
+      actor.sub,
+      parsedUser.data.userId,
+      parsedBody.data,
+    );
   }
 }

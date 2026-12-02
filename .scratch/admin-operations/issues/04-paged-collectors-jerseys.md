@@ -1,6 +1,6 @@
 # 04 · Collectors and jerseys page in the database
 
-Status: built, not merged
+Status: merged on development 2026-12-02
 Blocked by: none
 write-scope: apps/api/src/admin/admin-collection*.ts, apps/api/src/admin/like-pattern.ts, packages/api-contract/src/admin/collectors.ts, apps/admin/src/pages/Collector*.tsx, apps/admin/src/components/**
 Stories: 6, 10

@@ -98,6 +98,7 @@ import {
 } from "@nestjs/common";
 import bcrypt from "bcryptjs";
 import { and, desc, eq, inArray, or, sql } from "drizzle-orm";
+import { recordStaffAction } from "../audit/staff-audit.js";
 import { BillingService } from "../billing/billing.service.js";
 import { collectorImageContentType } from "../collection/image-content-type.js";
 import { createMemoryObjectStore, type ObjectStoreAdapter } from "../collection/object-store.js";
@@ -883,6 +884,28 @@ export class IdentityService {
   async revokeAllSessions(userId: string): Promise<void> {
     await this.requireUser(userId);
     await this.db.delete(session).where(eq(session.userId, userId));
+  }
+
+  /**
+   * Staff ends every session of a User. The User's Auth events say a Staff member did it; the
+   * Staff audit log says who. Both are written with the delete, or none of it happens.
+   */
+  async revokeAllSessionsAsStaff(actorId: string, userId: string): Promise<void> {
+    await this.requireUser(userId);
+    await this.db.transaction(async (tx) => {
+      const ended = await tx
+        .delete(session)
+        .where(eq(session.userId, userId))
+        .returning({ id: session.id });
+      await tx.insert(authEvent).values({ userId, kind: "staff_revoke" });
+      await recordStaffAction(tx, {
+        actorId,
+        action: "sessions.revoked",
+        target: { type: "user", id: userId },
+        before: null,
+        after: { sessionsEnded: ended.length },
+      });
+    });
   }
 
   /** The stored detections. Reading them neither writes nor calls Sentinel. */
