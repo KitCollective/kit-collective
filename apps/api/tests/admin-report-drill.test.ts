@@ -181,13 +181,13 @@ describe("Staff reads one report with what it needs to decide it", () => {
 
     expect(facts).toEqual({
       id: reported.id,
-      handle: facts.handle,
+      handle: facts?.handle,
       aboutMe: "Collects Danish shirts",
       countryLabel: null,
       city: "Aarhus",
       avatarPath: null,
     });
-    expect(facts.handle).not.toBe("");
+    expect(facts?.handle).not.toBe("");
     const reportedPart = JSON.stringify(JSON.parse(response.body).reported);
     expect(reportedPart).not.toContain(reported.email);
     expect(response.body).not.toContain("+4512345678");
@@ -197,7 +197,7 @@ describe("Staff reads one report with what it needs to decide it", () => {
     await db.update(user).set({ showCity: false }).where(eq(user.id, reported.id));
     const id = await fileReport(reporter, reported, "Rude");
 
-    expect((await drill(id)).reported.city).toBeNull();
+    expect((await drill(id)).reported?.city).toBeNull();
   });
 
   it("lists the UserJerseys other Collectors can see, not Private ones", async () => {
@@ -232,6 +232,40 @@ describe("Staff reads one report with what it needs to decide it", () => {
       [second, "open"],
       [first, "dismissed"],
     ]);
+  });
+
+  it("reads a report whose reported Collector deleted their account", async () => {
+    const gone = await register("drill-gone@example.com");
+    const earlier = await fileReport(reporter, gone, "Earlier");
+    const id = await fileReport(otherReporter, gone, "Before they left");
+    const deleted = await app.inject({
+      method: "DELETE",
+      url: "/v1/identity/me",
+      headers: { authorization: `Bearer ${gone.token}` },
+    });
+    expect(deleted.statusCode).toBe(204);
+
+    const result = await drill(id);
+
+    expect(result.report.reported).toEqual({ id: gone.id, email: null, handle: null });
+    expect(result.reported).toBeNull();
+    expect(result.jerseys).toEqual({ total: 0, rows: [] });
+    expect(result.earlierReports.rows.map((row) => row.id)).toEqual([earlier]);
+  });
+
+  it("reads a report whose reporter deleted their account", async () => {
+    const gone = await register("drill-gone-reporter@example.com");
+    const id = await fileReport(gone, reported, "Before I left");
+    await app.inject({
+      method: "DELETE",
+      url: "/v1/identity/me",
+      headers: { authorization: `Bearer ${gone.token}` },
+    });
+
+    const result = await drill(id);
+
+    expect(result.report.reporter).toEqual({ id: gone.id, email: null, handle: null });
+    expect(result.reported?.id).toBe(reported.id);
   });
 
   it("has no earlier reports when this is the first one", async () => {

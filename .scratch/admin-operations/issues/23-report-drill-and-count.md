@@ -40,3 +40,5 @@ Not covered: the badge, the place-menu line, the avatar slot and the report pers
 Found in the browser and fixed: the primary button filled the panel's width (now `btn-primary--auto`), and the section's 16rem minimum height left a gap under the Collector block (a `section-block--compact` modifier). The badge uses the locked caption role (13/18 px).
 
 Tests in `admin-report-drill.test.ts` and `report-drill.test.tsx`; one more in `reports-table.test.tsx` (the Sheet starts empty for the next report). Checked in a browser against the real API: a report row opened its drill, the Private jersey was left out, earlier reports showed open and dismissed, and closing from the drill moved the count from 2 to 1 on the menu button, the chip and the place menu.
+
+Changed 2026-12-02 after the self-delete fix (#591): a report whose reported Collector deleted their account answers `reported: null` and no jerseys, with earlier reports still listed; the drill says "This collector deleted their account." and names either side "Deleted collector".

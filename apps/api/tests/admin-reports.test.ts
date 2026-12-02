@@ -177,6 +177,32 @@ describe("Staff reads and closes reports", () => {
   });
 
   describe("the queue", () => {
+    it.each(["reporter", "reported"] as const)(
+      "keeps a report whose %s deleted their account, without an e-mail or handle",
+      async (side) => {
+        const gone = await register(`reports-gone-${side}@example.com`);
+        const id =
+          side === "reporter"
+            ? await fileReport(gone, reported, "Before I left")
+            : await fileReport(reporter, gone, "About someone who left");
+        const deleted = await app.inject({
+          method: "DELETE",
+          url: "/v1/identity/me",
+          headers: { authorization: `Bearer ${gone.token}` },
+        });
+        expect(deleted.statusCode).toBe(204);
+
+        const { rows, total } = await reports();
+
+        expect(total).toBe(1);
+        expect(rows[0]?.id).toBe(id);
+        expect(rows[0]?.[side]).toEqual({ id: gone.id, email: null, handle: null });
+        expect((await close(id, { outcome: "dismissed", note: "Account gone" })).statusCode).toBe(
+          200,
+        );
+      },
+    );
+
     it("shows a report a Collector filed, with who, about whom and why", async () => {
       const id = await fileReport(reporter, reported, "Selling fakes");
 

@@ -66,6 +66,14 @@ function drillOf(id: string): AdminReportDrill | null {
     return null;
   }
   const earlier = reports.filter((row) => row.id !== id && row.reported.id === current.reported.id);
+  if (current.reported.handle === null) {
+    return {
+      report: current,
+      reported: null,
+      jerseys: { total: 0, rows: [] },
+      earlierReports: { total: earlier.length, rows: earlier },
+    };
+  }
   return {
     report: current,
     reported: {
@@ -289,6 +297,30 @@ describe("Report drill", () => {
     expect(page()).toContain("Actioned");
     expect(page()).toContain("Hid the jersey");
     expect(() => control("Close report")).toThrow();
+  });
+
+  it("says the reported Collector deleted their account, and still closes", async () => {
+    reports = [
+      report(1, { reported: { id: REPORTED, email: null, handle: null } }),
+      report(2, {
+        reporter: { id: report(2).reporter.id, email: null, handle: null },
+        reported: { id: REPORTED, email: null, handle: null },
+        reason: "Rude",
+      }),
+    ];
+    await open(`/collectors/reports/${report(1).id}`);
+
+    expect(page()).toContain("Report about Deleted collector");
+    expect(page()).toContain("This collector deleted their account.");
+    expect(page()).not.toContain("@null");
+    expect(page()).not.toContain("Jerseys other collectors can see");
+    expect(page()).toContain("Rude");
+    expect(() => control("Open collector Deleted collector")).toThrow();
+    expect(control("Open report from Deleted collector: Rude")).toBeTruthy();
+
+    await press("Close report");
+    await closeAs("dismissed", "Account gone");
+    expect(closes).toHaveLength(1);
   });
 
   it("says when the report does not exist", async () => {

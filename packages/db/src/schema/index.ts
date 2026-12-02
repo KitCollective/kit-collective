@@ -833,12 +833,10 @@ export const moderationReport = pgTable(
   "moderation_report",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    reporterId: uuid("reporter_id")
-      .notNull()
-      .references(() => user.id),
-    peerId: uuid("peer_id")
-      .notNull()
-      .references(() => user.id),
+    /** No foreign key: a report outlives the account that filed it (migration 0070). */
+    reporterId: uuid("reporter_id").notNull(),
+    /** No foreign key: a report outlives the account it is about (migration 0070). */
+    peerId: uuid("peer_id").notNull(),
     conversationId: uuid("conversation_id").references(() => conversation.id),
     reason: text("reason"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),

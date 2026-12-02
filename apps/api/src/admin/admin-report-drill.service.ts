@@ -21,6 +21,15 @@ export class AdminReportDrillService {
   async read(id: string): Promise<AdminReportDrill> {
     const report = await this.moderation.getReport(id);
     const peerId = report.reported.id;
+    // The reported Collector deleted their account: the report and earlier ones stay, nothing else.
+    if (report.reported.handle === null) {
+      return adminReportDrillSchema.parse({
+        report,
+        reported: null,
+        jerseys: { total: 0, rows: [] },
+        earlierReports: await this.moderation.listReportsAbout(peerId, id, FIRST_PAGE),
+      });
+    }
     // Read as the Collector reads their own peer view, so a block between Staff and them does
     // not hide the profile, and the facts are the ones other Collectors see.
     const [profile, jerseys, earlierReports] = await Promise.all([
