@@ -21,7 +21,7 @@ const AppearanceContext = createContext<AppearanceContextValue | null>(null);
 
 function resolveEffectiveScheme(
   appearance: AppearanceMode,
-  systemScheme: ColorSchemeName,
+  systemScheme: ColorSchemeName | null,
 ): ColorSchemeName {
   if (appearance === "system") {
     return systemScheme ?? "light";
@@ -52,7 +52,7 @@ export function AppearanceProvider({
   // The native layer (status bar, native tab bar, stack backgrounds, dynamic colours) follows the
   // Collector's choice too, not only the system scheme. "system" hands control back.
   useEffect(() => {
-    Appearance.setColorScheme(appearance === "system" ? "unspecified" : appearance);
+    Appearance.setColorScheme(appearance === "system" ? "auto" : appearance);
   }, [appearance]);
 
   const value = useMemo(

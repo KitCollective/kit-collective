@@ -51,7 +51,7 @@ describe("bulk overview wiring", () => {
     expect(overview).toContain("leaveOverviewSession");
     expect(overview).toContain("useConfirmExit(sessionId, state, isSessionResolved, leaveSession)");
     expect(overview).toContain('BackHandler.addEventListener("hardwareBackPress"');
-    expect(overview).toContain('addListener("beforeRemove"');
+    expect(overview).toContain('addListener("removed"');
     expect(read("../app/(capture)/confirm.tsx")).toContain("leaveOverviewSession(sessionId)");
   });
 

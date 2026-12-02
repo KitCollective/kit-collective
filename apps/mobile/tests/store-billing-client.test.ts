@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   createStoreBillingClient,
   getWebIapUnavailableMessage,
+  setExpoGoForTests,
   setPlatformOsForTests,
   setStoreBillingClientForTests,
 } from "../src/premium/store-billing-client";
@@ -79,6 +80,26 @@ describe("createStoreBillingClient web guard", () => {
     expect(client.iapAvailable).toBe(false);
     await expect(client.purchaseProduct("sku")).rejects.toThrow(getWebIapUnavailableMessage());
     await expect(client.restorePurchases()).rejects.toThrow(getWebIapUnavailableMessage());
+    expect(await client.fetchProductPrices([])).toEqual([]);
+  });
+});
+
+describe("createStoreBillingClient in Expo Go", () => {
+  beforeEach(() => {
+    setPlatformOsForTests("ios");
+    setExpoGoForTests(true);
+    setStoreBillingClientForTests(null);
+  });
+
+  afterEach(() => {
+    setPlatformOsForTests(null);
+    setExpoGoForTests(null);
+    setStoreBillingClientForTests(null);
+  });
+
+  it("returns the unavailable client without loading native IAP", async () => {
+    const client = createStoreBillingClient();
+    expect(client.iapAvailable).toBe(false);
     expect(await client.fetchProductPrices([])).toEqual([]);
   });
 });

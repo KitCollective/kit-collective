@@ -155,10 +155,11 @@ export default function CaptureOverviewScreen() {
     navigation.setOptions({ gestureEnabled: !undoing });
   }, [navigation, undoing]);
 
-  useEffect(
-    () => navigation.addListener("beforeRemove", () => leaveSession()),
-    [leaveSession, navigation],
-  );
+  useEffect(() => {
+    const unsubscribe = navigation.addListener("removed", () => leaveSession());
+    // "removed" fires around this screen's unmount, so the listener outlives the cleanup by a tick.
+    return () => queueMicrotask(unsubscribe);
+  }, [leaveSession, navigation]);
 
   if (!sessionId || !state) {
     return <Screen>{null}</Screen>;
