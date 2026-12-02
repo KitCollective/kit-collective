@@ -23,6 +23,7 @@ import {
   buildGroupingSuggestRequest,
   closeGroupingRun,
   groupingPollTick,
+  groupingTimeoutMs,
   shouldBeginGroupingStart,
 } from "@/capture/groupingSuggestRequest";
 import { parkSessionById, unparkSessionById } from "@/capture/parkedSession";
@@ -30,7 +31,6 @@ import { readPreparedPhotoBase64 } from "@/capture/photoBytes";
 import { useKitTheme } from "@/kit-theme";
 import { stickySize } from "@/prefs/stickySizeStore";
 
-const GROUPING_TIMEOUT_MS = 15_000;
 const GROUPING_POLL_INTERVAL_MS = 2_000;
 const GROUPING_START_TIMEOUT_MS = 30_000;
 /** Photos read and shrunk at once; a pile of sixteen in parallel stalls a slow device. */
@@ -114,6 +114,9 @@ export function useConfirmGrouping({
   /** The follow-up run for retried photos; polled apart so the rest of the session is not held. */
   const [followUpJobId, setFollowUpJobId] = useState<string | null>(null);
   const startedFingerprint = useRef<string | null>(null);
+  /** Photos the running job sorts: a big bulk add is given longer before "Vision svarede ikke". */
+  const sortingPhotoCount = useRef(0);
+  const followUpPhotoCount = useRef(0);
   const failedFingerprints = useRef(new Set<string>());
   const appliedJobId = useRef<string | null>(null);
   const snapshotRef = useRef<CaptureSessionState | null>(state);
@@ -202,6 +205,7 @@ export function useConfirmGrouping({
     setFailed(false);
     setAnalyzing(true);
 
+    sortingPhotoCount.current = snapshot.unboundUris.length;
     const underWay = resumableGroupingJob(snapshot, jobKey);
     if (underWay) {
       appliedJobId.current = null;
@@ -264,7 +268,7 @@ export function useConfirmGrouping({
       const tick = groupingPollTick({
         appState: AppState.currentState ?? null,
         onScreenMs,
-        timeoutMs: GROUPING_TIMEOUT_MS,
+        timeoutMs: groupingTimeoutMs(sortingPhotoCount.current),
       });
       if (tick === "wait") {
         return;
@@ -345,6 +349,7 @@ export function useConfirmGrouping({
     }
 
     retryingUploadRef.current = true;
+    followUpPhotoCount.current = uris.length;
     try {
       const outcome = await retryUploadFailures({
         uris,
@@ -385,7 +390,7 @@ export function useConfirmGrouping({
     const startedAt = Date.now();
 
     const poll = async () => {
-      if (Date.now() - startedAt >= GROUPING_TIMEOUT_MS) {
+      if (Date.now() - startedAt >= groupingTimeoutMs(followUpPhotoCount.current)) {
         // Vision did not answer; the photos were uploaded and wait in the pile.
         if (!cancelled) {
           setFollowUpJobId(null);
