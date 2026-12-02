@@ -82,6 +82,7 @@ describe("adminCollectorJerseyDrillSchema", () => {
             "/admin/collectors/550e8400-e29b-41d4-a716-446655440000/jerseys/550e8400-e29b-41d4-a716-446655440001/photos/550e8400-e29b-41d4-a716-446655440002",
         },
       ],
+      hiddenByStaff: null,
     };
     expect(adminCollectorJerseyDrillSchema.parse(drill)).toEqual(drill);
   });
