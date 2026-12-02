@@ -53,3 +53,9 @@ test("test files and files outside the app are not scanned", () => {
   assert.deepEqual(findFixedHeightViolations(sources, {}), []);
   assert.deepEqual(currentBaseline(sources), {});
 });
+
+test("a baseline above the base branch's fails, one at or below passes", () => {
+  const one = new Map([[row, "const a = { height: 1 };\n"]]);
+  assert.equal(findFixedHeightViolations(one, { [row]: 1 }, {}).length, 1);
+  assert.deepEqual(findFixedHeightViolations(one, { [row]: 1 }, { [row]: 2 }), []);
+});

@@ -71,7 +71,7 @@ export function Sheet({
     variant,
     maxHeight: sheetMaxHeight({ windowHeight, insets, largeText }),
   });
-  // With large text the content scrolls; the title and the dock never leave the sheet.
+  // With large text the content scrolls and the dock stays under it.
   const scrolls = avoidKeyboard || largeText;
   const drag = useSheetDismiss({ visible, onDismiss, reduceMotion: theme.motion.reduced });
 

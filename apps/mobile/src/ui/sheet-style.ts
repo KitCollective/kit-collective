@@ -15,12 +15,12 @@ export function sheetMaxHeight({
   insets: { top: number; bottom: number };
   largeText: boolean;
 }): number {
-  return largeText ? Math.max(0, windowHeight - insets.top - insets.bottom) : windowHeight * 0.8;
+  return largeText ? windowHeight - insets.top - insets.bottom : windowHeight * 0.8;
 }
 
 export function sheetStyle(
   theme: Theme,
-  { variant, maxHeight }: { variant: SheetVariant; maxHeight?: number },
+  { variant, maxHeight }: { variant: SheetVariant; maxHeight: number },
 ) {
   return {
     scrim: { backgroundColor: theme.color.scrim },
@@ -31,9 +31,7 @@ export function sheetStyle(
       borderTopRightRadius: theme.radius.xl,
       overflow: "hidden" as const,
       ...theme.elevation.overlay,
-      ...(variant === "door"
-        ? { flex: 1, marginTop: theme.space.xxxl }
-        : { maxHeight: maxHeight ?? ("80%" as const) }),
+      ...(variant === "door" ? { flex: 1, marginTop: theme.space.xxxl } : { maxHeight }),
     },
     grabberArea: { alignItems: "center" as const, paddingVertical: theme.space.md },
     grabber: {

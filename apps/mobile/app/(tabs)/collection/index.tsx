@@ -50,8 +50,7 @@ import { ProfilePrompt } from "@/profile-prompt/profile-prompt";
 import { securePromptStore } from "@/profile-prompt/secure-prompt-store";
 import { useStableSafeAreaInsets } from "@/theme/use-stable-safe-area-insets";
 import { Banner, EmptyState, Inset, Screen, Text } from "@/ui";
-import { gridColumns } from "@/ui/large-text";
-import { useLargeText } from "@/ui/use-large-text";
+import { useGridColumns } from "@/ui/use-large-text";
 
 export default function CollectionScreen() {
   return <PlacePagerScreen place="collection" />;
@@ -212,7 +211,7 @@ function CollectionHome() {
     () => buildCollectionView({ jerseys, teamKey, view: prefs.view, sort: prefs.sort }),
     [jerseys, teamKey, prefs.view, prefs.sort],
   );
-  const columns = gridColumns(useLargeText().fontScale);
+  const columns = useGridColumns();
   const listRows = useMemo(
     () => toListRows(collectionView.groups, columns),
     [collectionView.groups, columns],

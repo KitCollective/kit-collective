@@ -12,7 +12,7 @@ export function teamRowStyle(theme: Theme, { largeText = false }: { largeText?: 
           alignItems: "center" as const,
           gap: theme.space.sm,
         },
-    name: largeText ? { flex: 1 } : {},
+    name: largeText ? { flex: 1 } : undefined,
     list: { paddingHorizontal: theme.space.lg, gap: theme.space.sm },
   };
 }

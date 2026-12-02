@@ -15,8 +15,7 @@ import { FilteredEmpty } from "@/collection/filtered-empty";
 import { ViewSortSheet } from "@/collection/view-sort-sheet";
 import { copy } from "@/locales";
 import { EmptyState, Inset } from "@/ui";
-import { gridColumns } from "@/ui/large-text";
-import { useLargeText } from "@/ui/use-large-text";
+import { useGridColumns } from "@/ui/use-large-text";
 import type { Loaded } from "./use-loaded";
 
 type SideCollectionProps = {
@@ -43,7 +42,7 @@ export function SideCollection({
   const [view, setView] = useState<CollectionView>("all");
   const [sort, setSort] = useState<CollectionSort>("latest");
   const [viewSortOpen, setViewSortOpen] = useState(false);
-  const columns = gridColumns(useLargeText().fontScale);
+  const columns = useGridColumns();
 
   if (state.status === "loading") {
     return <CollectionLoading />;

@@ -16,6 +16,7 @@
  *   node scripts/check-mobile-fixed-height.mjs           check (CI)
  *   node scripts/check-mobile-fixed-height.mjs --write   rewrite the baseline to what the code has
  */
+import { execFileSync } from "node:child_process";
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -61,9 +62,17 @@ export function findFixedHeights(relPath, source) {
 /**
  * @param {Map<string, string>} fileSources path to source
  * @param {Record<string, number>} baseline fixed heights still allowed per file
+ * @param {Record<string, number> | null} previous the baseline on the base branch, if known
  */
-export function findFixedHeightViolations(fileSources, baseline) {
+export function findFixedHeightViolations(fileSources, baseline, previous = null) {
   const violations = [];
+  for (const [rel, allowed] of Object.entries(baseline)) {
+    if (previous && allowed > (previous[rel] ?? 0)) {
+      violations.push(
+        `${baselineFile}: ${rel} gained fixed heights — the baseline may only shrink`,
+      );
+    }
+  }
   for (const [rel, source] of [...fileSources].sort()) {
     if (!isScanned(rel)) continue;
     const lines = findFixedHeights(rel, source);
@@ -106,6 +115,17 @@ function loadFileSources(dir = mobileRoot, sources = new Map()) {
   return sources;
 }
 
+/** The baseline where this branch left the base branch; null before the file existed. */
+function baseBranchBaseline() {
+  const baseRef = process.env.BASE_REF ?? "origin/development";
+  const git = (args) => execFileSync("git", args, { encoding: "utf8", stdio: "pipe" }).trim();
+  try {
+    return JSON.parse(git(["show", `${git(["merge-base", baseRef, "HEAD"])}:${baselineFile}`]));
+  } catch {
+    return null;
+  }
+}
+
 function main(argv) {
   const sources = loadFileSources();
   if (argv[0] === "--write") {
@@ -113,7 +133,7 @@ function main(argv) {
     return;
   }
   const baseline = JSON.parse(readFileSync(baselineFile, "utf8"));
-  const violations = findFixedHeightViolations(sources, baseline);
+  const violations = findFixedHeightViolations(sources, baseline, baseBranchBaseline());
   if (violations.length > 0) {
     console.error("Mobile fixed-height ratchet failed:\n");
     for (const violation of violations) console.error(`  - ${violation}`);

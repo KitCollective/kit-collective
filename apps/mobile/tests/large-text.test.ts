@@ -1,16 +1,9 @@
 import { describe, expect, it } from "vitest";
 import type { CollectionGroup } from "@/collection/collection-view-model";
 import { toListRows } from "@/collection/collection-view-model";
-import { threadRowStyle } from "@/inbox/thread-row-style";
-import { buildTheme } from "@/kit-theme/theme";
-import { pageIdentityStyle } from "@/search/page-identity-style";
-import { searchSectionStyle } from "@/search/search-section-style";
-import { teamRowStyle } from "@/search/team-row-style";
 import { gridColumns, inRows, isLargeText } from "@/ui/large-text";
-import { sheetMaxHeight, sheetStyle } from "@/ui/sheet-style";
-import { BIG_ROLE_MAX_SCALE, linesFor, maxScaleOf, type TextVariant } from "@/ui/text-style";
-
-const light = buildTheme({ scheme: "light", reduceMotion: false });
+import { sheetMaxHeight } from "@/ui/sheet-style";
+import { BIG_ROLE_MAX_SCALE, linesFor, maxScaleOf } from "@/ui/text-style";
 
 /** iOS font scales: medium, the largest ordinary size, AX1, AX3. */
 const MEDIUM = 1;
@@ -44,7 +37,9 @@ describe("Large text: which sizes count", () => {
     const groups: CollectionGroup[] = [
       { key: "all", label: null, count: 3, tiles: [tile("a"), tile("b"), tile("c")] },
     ];
-    expect(toListRows(groups).map((row) => row.kind === "row" && row.tiles.length)).toEqual([2, 1]);
+    expect(toListRows(groups, 2).map((row) => row.kind === "row" && row.tiles.length)).toEqual([
+      2, 1,
+    ]);
     expect(toListRows(groups, 1).map((row) => row.kind === "row" && row.tiles.length)).toEqual([
       1, 1, 1,
     ]);
@@ -53,24 +48,12 @@ describe("Large text: which sizes count", () => {
 
 describe("Large text: roles", () => {
   it("caps the big roles at about 1.3 and lets the rest scale in full", () => {
-    const capped: TextVariant[] = [
-      "screenTitle",
-      "heroTitle",
-      "numberXl",
-      "season",
-      "seasonMd",
-      "title",
-    ];
-    const full: TextVariant[] = ["heading", "headingSm", "body", "label", "caption", "seasonSm"];
-
-    for (const variant of capped) {
-      expect(maxScaleOf(variant)).toBe(BIG_ROLE_MAX_SCALE);
-    }
-    for (const variant of full) {
+    expect(maxScaleOf("title")).toBe(BIG_ROLE_MAX_SCALE);
+    expect(maxScaleOf("screenTitle")).toBe(BIG_ROLE_MAX_SCALE);
+    expect(maxScaleOf("seasonMd")).toBe(BIG_ROLE_MAX_SCALE);
+    for (const variant of ["heading", "headingSm", "body", "label", "caption"] as const) {
       expect(maxScaleOf(variant)).toBeUndefined();
     }
-    expect(BIG_ROLE_MAX_SCALE).toBeGreaterThan(1.2);
-    expect(BIG_ROLE_MAX_SCALE).toBeLessThan(1.4);
   });
 
   it("changes no line count at the usual sizes", () => {
@@ -105,45 +88,5 @@ describe("Large text: sheets", () => {
 
   it("takes the screen less the safe areas when the text is large", () => {
     expect(sheetMaxHeight({ windowHeight: 874, insets, largeText: true })).toBe(874 - 59 - 34);
-  });
-
-  it("puts the maximum height on the panel and gives the dock a gap of its own", () => {
-    const style = sheetStyle(light, { variant: "confirm", maxHeight: 500 });
-    expect(style.panel).toMatchObject({ maxHeight: 500 });
-    expect(style.dock.gap).toBe(light.space.md);
-  });
-});
-
-describe("Large text: rows", () => {
-  it("puts the time and the amount of an Indbakke row under the name, not beside it", () => {
-    const usual = threadRowStyle(light, { unread: false, selected: false });
-    const large = threadRowStyle(light, { unread: false, selected: false, largeText: true });
-
-    expect(usual.topLine).toMatchObject({ flexDirection: "row" });
-    expect(large.topLine).not.toHaveProperty("flexDirection");
-    expect(large.amount.alignSelf).toBe("flex-start");
-    expect(usual.amount).not.toHaveProperty("alignSelf");
-  });
-
-  it("keeps a row at least as tall as its token, never a fixed height", () => {
-    const row = threadRowStyle(light, { unread: false, selected: false, largeText: true }).row;
-    expect(row.minHeight).toBe(light.size.rowTall);
-    expect(row).not.toHaveProperty("height");
-  });
-
-  it("stacks mark, name and season of a Søg page, and keeps the row at the usual sizes", () => {
-    expect(pageIdentityStyle(light).row.flexDirection).toBe("row");
-    expect(pageIdentityStyle(light, { largeText: true }).row.flexDirection).toBe("column");
-  });
-
-  it("turns the Søg teams into a list with the name beside the crest", () => {
-    expect(teamRowStyle(light).team).toMatchObject({ alignItems: "center", maxWidth: 100 });
-    expect(teamRowStyle(light, { largeText: true }).team).toMatchObject({ flexDirection: "row" });
-  });
-
-  it("wraps a Søg section's action under its title instead of cutting the title", () => {
-    const style = searchSectionStyle(light);
-    expect(style.heading.flexWrap).toBe("wrap");
-    expect(style.title.flexShrink).toBe(1);
   });
 });

@@ -58,7 +58,7 @@ describe("jersey grid", () => {
     expect(style.grid.paddingHorizontal).toBe(light.space.lg);
   });
 
-  it("pairs the tiles in order and leaves an odd last one alone", () => {
+  it("cuts the tiles into rows in order and leaves a short last row alone", () => {
     expect(inRows(["a", "b", "c"], 2)).toEqual([["a", "b"], ["c"]]);
     expect(inRows([], 2)).toEqual([]);
   });

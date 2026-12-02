@@ -2,8 +2,7 @@ import type { ReactElement } from "react";
 import { FlatList, View } from "react-native";
 import { useKitTheme } from "@/kit-theme";
 import { JerseyTile, type JerseyTileProps, Skeleton } from "@/ui";
-import { gridColumns } from "@/ui/large-text";
-import { useLargeText } from "@/ui/use-large-text";
+import { useGridColumns } from "@/ui/use-large-text";
 import { profileStyle } from "./profile-style";
 
 export type GridTile = Omit<JerseyTileProps, "onPress"> & { id: string; onPress?: () => void };
@@ -19,7 +18,7 @@ export function JerseyGrid({
   bottomInset: number;
 }) {
   const style = profileStyle(useKitTheme());
-  const columns = gridColumns(useLargeText().fontScale);
+  const columns = useGridColumns();
 
   return (
     <FlatList
