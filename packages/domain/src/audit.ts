@@ -1,9 +1,13 @@
 /** What a Staff audit record can say was done. Closed: a new Staff mutation adds its action here. */
-export const STAFF_AUDIT_ACTIONS = ["staff_access.changed"] as const;
+export const STAFF_AUDIT_ACTIONS = [
+  "staff_access.changed",
+  "entitlement.comp_granted",
+  "offer.changed",
+] as const;
 export type StaffAuditAction = (typeof STAFF_AUDIT_ACTIONS)[number];
 
 /** What a Staff action can be done to. */
-export const STAFF_AUDIT_TARGET_TYPES = ["user"] as const;
+export const STAFF_AUDIT_TARGET_TYPES = ["user", "offer"] as const;
 export type StaffAuditTargetType = (typeof STAFF_AUDIT_TARGET_TYPES)[number];
 
 /**

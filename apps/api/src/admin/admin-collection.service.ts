@@ -170,9 +170,8 @@ export class AdminCollectionService {
     });
   }
 
-  async grantComp(userId: string, body: GrantCompRequest): Promise<Entitlement> {
-    await this.assertUserExists(userId);
-    return this.billingService.grantComp(userId, body);
+  async grantComp(actorId: string, userId: string, body: GrantCompRequest): Promise<Entitlement> {
+    return this.billingService.grantComp(actorId, userId, body);
   }
 
   async listCollectorJerseys(

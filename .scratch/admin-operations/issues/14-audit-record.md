@@ -32,6 +32,6 @@ A role change records `staff_access.changed` with the role before and after, ins
 
 The read resolves the actor's and the target's e-mail at read time; a deleted one reads as null. The e-mail is not stored in the record.
 
-Not covered yet: the filters on action and target type, and the target label per target type, cannot be told apart while there is one action and one target type. Ticket 15 adds a second action and must test them. `CONTEXT.md` still says the audit log is "not built"; it is outside this write-scope.
+Not covered yet: the filters on action and target type, and the target label per target type, cannot be told apart while there is one action and one target type. Ticket 15 adds a second action and tests the filters; the label join is a guard against a shared id and stays untested. `CONTEXT.md` still says the audit log is "not built"; it is outside this write-scope.
 
 Tests in `admin-audit.test.ts`.

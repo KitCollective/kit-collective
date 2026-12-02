@@ -19,7 +19,7 @@ import {
   type VisionMatcherUsage,
   visionMatcherUsageSchema,
 } from "@kit/api-contract";
-import { entitlement, offer, visionLog } from "@kit/db";
+import { entitlement, offer, user, visionLog } from "@kit/db";
 import {
   entitlementSourceForIapPlatform,
   VISION_MATCHER_JERSEY_CAP,
@@ -37,6 +37,7 @@ import {
   UnprocessableEntityException,
 } from "@nestjs/common";
 import { and, eq, gt, isNull, lte, notInArray, or } from "drizzle-orm";
+import { recordStaffAction } from "../audit/staff-audit.js";
 import { entitlementGateIsOff } from "../config/entitlement-gate.js";
 import { DB, type DbToken } from "../db/db.module.js";
 import {
@@ -114,6 +115,9 @@ function toOfferView(row: {
   });
 }
 
+/** The Offer's fields Staff can change, in the order an audit record lists them. */
+const OFFER_FIELDS = ["monthProductId", "yearProductId", "trialEnabled", "trialDays"] as const;
+
 @Injectable()
 export class BillingService {
   constructor(
@@ -129,27 +133,34 @@ export class BillingService {
     return toOfferView(activeOffer);
   }
 
-  async updateOffer(body: OfferPatchRequest): Promise<Offer> {
+  async updateOffer(actorId: string, body: OfferPatchRequest): Promise<Offer> {
     const parsed = offerPatchRequestSchema.parse(body);
-    const [activeOffer] = await this.db.select().from(offer).limit(1);
-    if (!activeOffer) {
-      throw new ServiceUnavailableException("Offer is not configured");
-    }
+    const updated = await this.db.transaction(async (tx) => {
+      const [activeOffer] = await tx.select().from(offer).limit(1).for("update");
+      if (!activeOffer) {
+        throw new ServiceUnavailableException("Offer is not configured");
+      }
+      const [row] = await tx
+        .update(offer)
+        .set(parsed)
+        .where(eq(offer.id, activeOffer.id))
+        .returning();
+      if (!row) {
+        throw new ServiceUnavailableException("Could not update offer");
+      }
 
-    const [updated] = await this.db
-      .update(offer)
-      .set({
-        monthProductId: parsed.monthProductId,
-        yearProductId: parsed.yearProductId,
-        trialEnabled: parsed.trialEnabled,
-        trialDays: parsed.trialDays,
-      })
-      .where(eq(offer.id, activeOffer.id))
-      .returning();
-
-    if (!updated) {
-      throw new ServiceUnavailableException("Could not update offer");
-    }
+      const changed = OFFER_FIELDS.filter((field) => activeOffer[field] !== row[field]);
+      if (changed.length > 0) {
+        await recordStaffAction(tx, {
+          actorId,
+          action: "offer.changed",
+          target: { type: "offer", id: row.id },
+          before: Object.fromEntries(changed.map((field) => [field, activeOffer[field]])),
+          after: Object.fromEntries(changed.map((field) => [field, row[field]])),
+        });
+      }
+      return row;
+    });
 
     return toOfferView(updated);
   }
@@ -269,7 +280,7 @@ export class BillingService {
     return toEntitlementView(row, await this.listCountedIdentityDraftKeys(userId));
   }
 
-  async grantComp(userId: string, body: GrantCompRequest): Promise<Entitlement> {
+  async grantComp(actorId: string, userId: string, body: GrantCompRequest): Promise<Entitlement> {
     const parsed = grantCompRequestSchema.parse(body);
     const expires = new Date(parsed.expires);
     const now = new Date();
@@ -277,20 +288,55 @@ export class BillingService {
       throw new BadRequestException("Comp must expire in the future.");
     }
 
-    // One statement, so a store purchase cannot commit between the check and the write.
-    const [granted] = await this.db
-      .insert(entitlement)
-      .values({ userId, source: "comp", expires, trialUsed: false })
-      .onConflictDoUpdate({
-        target: entitlement.userId,
-        set: { source: "comp", expires, updatedAt: now },
-        setWhere: or(
-          isNull(entitlement.source),
-          notInArray(entitlement.source, ["iap_apple", "iap_google"]),
-          lte(entitlement.expires, now),
-        ),
-      })
-      .returning();
+    const granted = await this.db.transaction(async (tx) => {
+      // Comps for one Collector wait for each other, so each record's before is the one before it.
+      const [collector] = await tx
+        .select({ id: user.id })
+        .from(user)
+        .where(eq(user.id, userId))
+        .for("update");
+      if (!collector) {
+        throw new NotFoundException("User not found");
+      }
+      const [before] = await tx
+        .select({ source: entitlement.source, expires: entitlement.expires })
+        .from(entitlement)
+        .where(eq(entitlement.userId, userId));
+
+      // One statement, so a store purchase cannot commit between the check and the write.
+      const [row] = await tx
+        .insert(entitlement)
+        .values({ userId, source: "comp", expires, trialUsed: false })
+        .onConflictDoUpdate({
+          target: entitlement.userId,
+          set: { source: "comp", expires, updatedAt: now },
+          setWhere: or(
+            isNull(entitlement.source),
+            notInArray(entitlement.source, ["iap_apple", "iap_google"]),
+            lte(entitlement.expires, now),
+          ),
+        })
+        .returning();
+      if (!row) {
+        return undefined;
+      }
+
+      const was = {
+        source: before?.source ?? null,
+        expires: before?.expires?.toISOString() ?? null,
+      };
+      const is = { source: row.source, expires: row.expires?.toISOString() ?? null };
+      if (was.source !== is.source || was.expires !== is.expires) {
+        await recordStaffAction(tx, {
+          actorId,
+          action: "entitlement.comp_granted",
+          target: { type: "user", id: userId },
+          before: was,
+          after: is,
+        });
+      }
+      return row;
+    });
 
     if (!granted) {
       throw new HttpException(

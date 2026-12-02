@@ -191,7 +191,11 @@ export class AdminCollectionController {
 
   @Patch(":userId/entitlement/comp")
   @HttpCode(200)
-  grantComp(@Param() params: Record<string, string>, @Body() body: unknown) {
+  grantComp(
+    @CurrentUser() actor: JwtPayload,
+    @Param() params: Record<string, string>,
+    @Body() body: unknown,
+  ) {
     const parsedUser = adminCollectorUserIdParamSchema.safeParse({ userId: params.userId });
     if (!parsedUser.success) {
       throw new BadRequestException("Invalid user id");
@@ -200,6 +204,10 @@ export class AdminCollectionController {
     if (!parsedBody.success) {
       throw new BadRequestException("Invalid grant comp request");
     }
-    return this.adminCollectionService.grantComp(parsedUser.data.userId, parsedBody.data);
+    return this.adminCollectionService.grantComp(
+      actor.sub,
+      parsedUser.data.userId,
+      parsedBody.data,
+    );
   }
 }
