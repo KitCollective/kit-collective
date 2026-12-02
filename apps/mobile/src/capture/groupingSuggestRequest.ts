@@ -1,4 +1,5 @@
 import {
+  VISION_GROUPING_CHUNK_SIZE,
   type VisionGroupingSuggestRequest,
   visionGroupingSuggestRequestSchema,
 } from "@kit/api-contract";
@@ -32,6 +33,20 @@ export function buildGroupingSuggestRequest(input: {
     priorGroups: priorGroups.length > 0 ? priorGroups : undefined,
   });
   return parsed.success ? parsed.data : null;
+}
+
+/** On-screen wait per grouping call the API makes; a call of twenty photos takes about 4 s. */
+const GROUPING_WAIT_PER_CALL_MS = 15_000;
+/** However large the pile, "Vision svarede ikke" shows after this. The run still lands later. */
+const GROUPING_WAIT_CAP_MS = 180_000;
+
+/**
+ * How long the overview waits for Vision to sort `photoCount` photos. The API sorts a large pile
+ * in calls of `VISION_GROUPING_CHUNK_SIZE`, one after another, so the wait grows with the calls.
+ */
+export function groupingTimeoutMs(photoCount: number): number {
+  const calls = Math.max(1, Math.ceil(photoCount / VISION_GROUPING_CHUNK_SIZE));
+  return Math.min(calls * GROUPING_WAIT_PER_CALL_MS, GROUPING_WAIT_CAP_MS);
 }
 
 /**
