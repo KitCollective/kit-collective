@@ -82,7 +82,7 @@ export const settings = {
   },
   accountData: {
     title: "Mine data",
-    jerseys: (count: number) => (count === 1 ? "trøje i samlingen" : "trøjer i samlingen"),
+    jerseys: (count: number): string => (count === 1 ? "trøje i samlingen" : "trøjer i samlingen"),
     username: "Brugernavn",
     email: "E-mail",
     loadFailed: "Kunne ikke hente dine data.",

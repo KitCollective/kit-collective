@@ -4,6 +4,7 @@ import { fetchPrefs, updatePrefs } from "@/api/identity";
 import { useAuth } from "@/auth/AuthProvider";
 import { copy } from "@/locales";
 import { useAppearance } from "@/theme/appearance";
+import { applyLocale } from "./use-language";
 
 export function useIdentityPrefs() {
   const { accessToken } = useAuth();
@@ -25,6 +26,7 @@ export function useIdentityPrefs() {
       const next = await fetchPrefs(accessToken);
       setPrefs(next);
       setAppearance(next.appearance);
+      applyLocale(next.locale);
     } catch {
       setError(copy.prefs.loadFailed);
     } finally {
@@ -46,6 +48,9 @@ export function useIdentityPrefs() {
       setPrefs(next);
       if (update.appearance !== undefined) {
         setAppearance(next.appearance);
+      }
+      if (update.locale !== undefined) {
+        applyLocale(next.locale);
       }
       return next;
     },

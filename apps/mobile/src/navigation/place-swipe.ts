@@ -3,7 +3,7 @@ import { project } from "@/components/gesture-physics";
 export const PLACE_ORDER = ["collection", "inbox", "search", "wishlist", "profile"] as const;
 export type PlaceId = (typeof PLACE_ORDER)[number];
 
-export const INBOX_TABS = ["Beskeder", "Aktivitet"] as const;
+export const INBOX_TABS = ["messages", "activity"] as const;
 export type InboxTab = (typeof INBOX_TABS)[number];
 
 export const PLACE_HREFS = {
@@ -41,9 +41,9 @@ export function inboxTabAtIndex(index: number): InboxTab | null {
 export function inboxYieldsToPlaceSwipe(tab: InboxTab, direction: PlaceSwipeDirection): boolean {
   "worklet";
   if (direction === 1) {
-    return tab === "Aktivitet";
+    return tab === "activity";
   }
-  return tab === "Beskeder";
+  return tab === "messages";
 }
 
 /** Horizontal travel before a place / inbox pan activates. */

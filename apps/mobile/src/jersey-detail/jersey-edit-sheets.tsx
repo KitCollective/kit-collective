@@ -1,6 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
 import type { CollectionJersey } from "@kit/api-contract";
-import { JERSEY_SIZE_LABELS_DA, JERSEY_SIZES, KIT_TYPE_LABELS_DA, KIT_TYPES } from "@kit/domain";
+import { JERSEY_SIZES, KIT_TYPES } from "@kit/domain";
 import { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
@@ -163,14 +163,14 @@ function optionsFor(
     case "type":
       return KIT_TYPES.map((value) => ({
         key: value,
-        label: KIT_TYPE_LABELS_DA[value],
+        label: copy.labels.kitType[value],
         selected: jersey.type === value,
         edit: { kind: "type", value },
       }));
     case "size":
       return JERSEY_SIZES.map((value) => ({
         key: value,
-        label: JERSEY_SIZE_LABELS_DA[value],
+        label: copy.labels.size[value],
         selected: jersey.size === value,
         edit: { kind: "size", value },
       }));

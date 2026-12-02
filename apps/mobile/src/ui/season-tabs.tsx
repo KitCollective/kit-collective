@@ -7,6 +7,7 @@ import {
 } from "react-native";
 import Animated, { cubicBezier } from "react-native-reanimated";
 import { useKitTheme } from "@/kit-theme";
+import { localeTag } from "@/locales";
 import { pressStyle } from "./pressable-style";
 import { seasonItemStyle, seasonTabsStyle } from "./season-tabs-style";
 import { Text } from "./text";
@@ -52,7 +53,7 @@ export function SeasonTabs({ tabs, value, onChange, testID }: SeasonTabsProps) {
               >
                 {({ pressed }) => (
                   <View style={pressStyle(theme, { pressed })}>
-                    <Text {...text}>{tab.label.toLocaleUpperCase("da")}</Text>
+                    <Text {...text}>{tab.label.toLocaleUpperCase(localeTag())}</Text>
                   </View>
                 )}
               </NativePressable>

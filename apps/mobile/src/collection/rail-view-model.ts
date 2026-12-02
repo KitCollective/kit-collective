@@ -6,7 +6,7 @@ import {
   teamKeyOf,
   teamNameOf,
 } from "@/collection/collection-view-model";
-import { copy } from "@/locales";
+import { copy, localeTag } from "@/locales";
 
 /** Pure grouping for the rail (Stativ): decade from the season, league from the jersey's season. */
 export const RAIL_GROUPINGS = ["team", "decade", "league"] as const;
@@ -51,7 +51,7 @@ function compareOrder(left: Bucket["order"], right: Bucket["order"]): number {
   }
   return typeof left === "number" && typeof right === "number"
     ? left - right
-    : String(left).localeCompare(String(right), "da");
+    : String(left).localeCompare(String(right), localeTag());
 }
 
 /** Oldest season first on the rail; a season without a year hangs last. */

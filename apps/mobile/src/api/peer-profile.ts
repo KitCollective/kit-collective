@@ -4,7 +4,7 @@ import {
   type IdentityPeerProfile,
   identityPeerProfileSchema,
 } from "@kit/api-contract";
-import { copy } from "@/locales";
+import { copy, getLocale } from "@/locales";
 import { getApiBaseUrl } from "./config";
 
 async function requestJson(path: string, init: RequestInit = {}): Promise<Response> {
@@ -36,7 +36,7 @@ export async function fetchPeerProfileByHandle(
   const response = await requestJson(`/v1/identity/peers/by-handle/${encodeURIComponent(handle)}`, {
     headers: {
       Authorization: `Bearer ${accessToken}`,
-      "Accept-Language": "da",
+      "Accept-Language": getLocale(),
     },
   });
 
@@ -54,7 +54,7 @@ export async function fetchPeerJerseys(
   const response = await requestJson(`/v1/collection/peers/${peerId}/jerseys`, {
     headers: {
       Authorization: `Bearer ${accessToken}`,
-      "Accept-Language": "da",
+      "Accept-Language": getLocale(),
     },
   });
 

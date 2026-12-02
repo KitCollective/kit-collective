@@ -15,7 +15,7 @@ import {
   collectionSaveRequestSchema,
   collectionSaveResponseSchema,
 } from "@kit/api-contract";
-import { copy } from "@/locales";
+import { copy, getLocale } from "@/locales";
 import { getApiBaseUrl } from "./config";
 
 async function requestJson(path: string, init: RequestInit = {}): Promise<Response> {
@@ -48,7 +48,7 @@ export async function fetchCollectionJerseys(
   const response = await requestJson(`/v1/collection/jerseys${query}`, {
     headers: {
       Authorization: `Bearer ${accessToken}`,
-      "Accept-Language": "da",
+      "Accept-Language": getLocale(),
     },
   });
 
@@ -68,7 +68,7 @@ export async function saveUserJersey(
     method: "POST",
     headers: {
       Authorization: `Bearer ${accessToken}`,
-      "Accept-Language": "da",
+      "Accept-Language": getLocale(),
     },
     body: JSON.stringify(body),
   });
@@ -89,7 +89,7 @@ export async function updateUserJersey(
     method: "PATCH",
     headers: {
       Authorization: `Bearer ${accessToken}`,
-      "Accept-Language": "da",
+      "Accept-Language": getLocale(),
     },
     body: JSON.stringify(payload),
   });
@@ -112,7 +112,7 @@ export async function updateJerseyStory(
     method: "PATCH",
     headers: {
       Authorization: `Bearer ${accessToken}`,
-      "Accept-Language": "da",
+      "Accept-Language": getLocale(),
     },
     body: JSON.stringify(payload),
   });
@@ -136,7 +136,7 @@ export async function addUserJerseyPhoto(
     method: "POST",
     headers: {
       Authorization: `Bearer ${accessToken}`,
-      "Accept-Language": "da",
+      "Accept-Language": getLocale(),
     },
     body: JSON.stringify(body),
   });

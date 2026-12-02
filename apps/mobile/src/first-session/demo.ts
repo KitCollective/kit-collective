@@ -1,5 +1,5 @@
 import type { KitType } from "@kit/domain";
-import { KIT_TYPE_LABELS_DA } from "@kit/domain";
+
 import { BRAND_MOMENTS } from "@/first-session/brand-moments";
 import type { DemoExampleId } from "@/first-session/session";
 import { copy } from "@/locales";
@@ -42,7 +42,7 @@ export function demoRowValue(jersey: ExampleJersey, row: DemoRowKey): string {
     case "season":
       return jersey.seasonLabel;
     case "type":
-      return KIT_TYPE_LABELS_DA[jersey.type];
+      return copy.labels.kitType[jersey.type];
   }
 }
 

@@ -11,7 +11,7 @@ import {
   collectionReportConversationResponseSchema,
   collectionSendMessageResponseSchema,
 } from "@kit/api-contract";
-import { copy } from "@/locales";
+import { copy, getLocale } from "@/locales";
 import { getApiBaseUrl } from "./config";
 
 async function requestJson(path: string, init: RequestInit = {}): Promise<Response> {
@@ -40,7 +40,7 @@ export async function fetchConversations(accessToken: string): Promise<Collectio
   const response = await requestJson("/v1/collection/conversations", {
     headers: {
       Authorization: `Bearer ${accessToken}`,
-      "Accept-Language": "da",
+      "Accept-Language": getLocale(),
     },
   });
 
@@ -58,7 +58,7 @@ export async function fetchConversation(
   const response = await requestJson(`/v1/collection/conversations/${conversationId}`, {
     headers: {
       Authorization: `Bearer ${accessToken}`,
-      "Accept-Language": "da",
+      "Accept-Language": getLocale(),
     },
   });
 
@@ -78,7 +78,7 @@ export async function sendConversationMessage(
     method: "POST",
     headers: {
       Authorization: `Bearer ${accessToken}`,
-      "Accept-Language": "da",
+      "Accept-Language": getLocale(),
     },
     body: JSON.stringify(body),
   });
@@ -103,7 +103,7 @@ export async function sendPeerMessage(
     method: "POST",
     headers: {
       Authorization: `Bearer ${accessToken}`,
-      "Accept-Language": "da",
+      "Accept-Language": getLocale(),
     },
     body: JSON.stringify(body),
   });
@@ -123,7 +123,7 @@ export async function fetchPeerConversation(
   const response = await requestJson(`/v1/collection/peers/${peerId}/conversation`, {
     headers: {
       Authorization: `Bearer ${accessToken}`,
-      "Accept-Language": "da",
+      "Accept-Language": getLocale(),
     },
   });
 
@@ -148,7 +148,7 @@ export async function fetchConversationPeer(
   const response = await requestJson(`/v1/collection/conversations/${conversationId}/peer`, {
     headers: {
       Authorization: `Bearer ${accessToken}`,
-      "Accept-Language": "da",
+      "Accept-Language": getLocale(),
     },
   });
 
@@ -168,7 +168,7 @@ export async function reportConversation(
     method: "POST",
     headers: {
       Authorization: `Bearer ${accessToken}`,
-      "Accept-Language": "da",
+      "Accept-Language": getLocale(),
     },
     body: JSON.stringify(reason ? { reason } : {}),
   });
@@ -188,7 +188,7 @@ export async function blockConversation(
     method: "POST",
     headers: {
       Authorization: `Bearer ${accessToken}`,
-      "Accept-Language": "da",
+      "Accept-Language": getLocale(),
     },
   });
 
@@ -204,7 +204,7 @@ export async function hideConversation(accessToken: string, conversationId: stri
     method: "DELETE",
     headers: {
       Authorization: `Bearer ${accessToken}`,
-      "Accept-Language": "da",
+      "Accept-Language": getLocale(),
     },
   });
 

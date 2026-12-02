@@ -1,11 +1,11 @@
 import { type CollectionShowcaseJerseys, collectionShowcaseJerseysSchema } from "@kit/api-contract";
-import { copy } from "@/locales";
+import { copy, getLocale } from "@/locales";
 import { getApiBaseUrl } from "./config";
 
 async function requestJson(path: string, init: RequestInit = {}): Promise<Response> {
   const headers = new Headers(init.headers);
   if (!headers.has("Accept-Language")) {
-    headers.set("Accept-Language", "da");
+    headers.set("Accept-Language", getLocale());
   }
 
   return fetch(`${getApiBaseUrl()}${path}`, {

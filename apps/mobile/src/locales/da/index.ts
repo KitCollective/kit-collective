@@ -6,6 +6,7 @@ import { collection } from "./collection";
 import { firstSession } from "./first-session";
 import { inbox } from "./inbox";
 import { jerseyDetail } from "./jersey-detail";
+import { labels } from "./labels";
 import { navigation } from "./navigation";
 import { notify } from "./notify";
 import { prefs } from "./prefs";
@@ -27,6 +28,7 @@ export const da = {
   firstSession,
   inbox,
   jerseyDetail,
+  labels,
   navigation,
   notify,
   premium,

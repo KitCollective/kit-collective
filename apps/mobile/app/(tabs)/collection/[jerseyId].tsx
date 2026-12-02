@@ -55,7 +55,7 @@ import { JerseyStorySheet } from "@/jersey-detail/jersey-story-sheet";
 import { createVisibilityChoices } from "@/jersey-detail/jersey-visibility";
 import { loadOwnJersey } from "@/jersey-detail/own-jersey-load";
 import { PhotoStrip } from "@/jersey-detail/photo-strip";
-import { copy } from "@/locales";
+import { copy, getLocale } from "@/locales";
 import { readPlaceOverview, writePlaceOverview } from "@/navigation/place-overview-cache";
 import {
   Banner,
@@ -433,7 +433,7 @@ export default function JerseyDetailScreen() {
         // The squad and the patches are only needed to check what the jersey already carries.
         const [squad, patches] = await Promise.all([
           current.playerId
-            ? searchCatalogPlayers(accessToken, "", "da", {
+            ? searchCatalogPlayers(accessToken, "", getLocale(), {
                 clubId: sideId,
                 seasonId: season.id,
               }).then((response) => response.items)

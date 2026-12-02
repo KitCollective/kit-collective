@@ -7,7 +7,7 @@ import { pickerRowSquadNumber, resolvePlayerPickerRows } from "@/catalog/liveCat
 import { CatalogPickerModal } from "@/components/catalog-picker-modal";
 import { NumberEmblem } from "@/components/number-emblem";
 import { ListDangerRow } from "@/components/profile-ui";
-import { copy } from "@/locales";
+import { copy, getLocale } from "@/locales";
 import { useTypography } from "@/theme/brand-fonts";
 import { radius, space } from "@/theme/tokens";
 import { useTheme } from "@/theme/use-theme";
@@ -58,7 +58,7 @@ export function JerseyPlayerPicker({
       setLoading(true);
       setErrorMessage(null);
       try {
-        const response = await searchCatalogPlayers(accessToken, nextQuery, "da", {
+        const response = await searchCatalogPlayers(accessToken, nextQuery, getLocale(), {
           clubId: sideId,
           seasonId: jersey.seasonId,
         });

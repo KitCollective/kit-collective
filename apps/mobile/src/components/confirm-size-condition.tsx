@@ -1,4 +1,4 @@
-import { JERSEY_SIZE_LABELS_DA, JERSEY_SIZES, type JerseySize } from "@kit/domain";
+import { JERSEY_SIZES, type JerseySize } from "@kit/domain";
 import { selectDraftCondition, selectDraftSize } from "@/capture/captureSession";
 import type { CaptureJerseyDraft, CaptureSessionMutator } from "@/capture/captureSessionTypes";
 import { JerseyConditionScale } from "@/jersey-detail/jersey-condition-scale";
@@ -32,7 +32,7 @@ export function ConfirmSizeCondition({
             label={copy.capture.details.size}
             options={JERSEY_SIZES.map((value) => ({
               value,
-              label: JERSEY_SIZE_LABELS_DA[value],
+              label: copy.labels.size[value],
               testID: `detail-size-${value}`,
             }))}
             value={draft.sizeSelected && draft.size ? draft.size : ""}

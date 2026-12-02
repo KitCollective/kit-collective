@@ -1,5 +1,5 @@
 import type { VisionSuggestions } from "@kit/api-contract";
-import { KIT_TYPE_LABELS_DA } from "@kit/domain";
+
 import { copy } from "@/locales";
 import { canSave } from "./captureSession";
 import type { CaptureJerseyDraft } from "./captureSessionTypes";
@@ -79,7 +79,7 @@ function draftSide(draft: CaptureJerseyDraft): string | null {
 }
 
 function draftType(draft: CaptureJerseyDraft): string | null {
-  return draft.kitTypeSelected && draft.kitType ? KIT_TYPE_LABELS_DA[draft.kitType] : null;
+  return draft.kitTypeSelected && draft.kitType ? copy.labels.kitType[draft.kitType] : null;
 }
 
 function draftPlayer(draft: CaptureJerseyDraft): string | null {
@@ -146,7 +146,7 @@ export function resolveIdentityBlock(input: IdentityBlockInput): IdentityBlockMo
       guessSeason && input.seasonAlternative
         ? copy.capture.identity.seasonChoice(guessSeason, input.seasonAlternative)
         : guessSeason;
-    const guessType = guess.type ? KIT_TYPE_LABELS_DA[guess.type] : type;
+    const guessType = guess.type ? copy.labels.kitType[guess.type] : type;
     base = {
       kind: "low-confidence",
       label: copy.capture.identity.unsure,

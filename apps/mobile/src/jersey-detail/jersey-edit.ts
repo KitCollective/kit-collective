@@ -1,6 +1,6 @@
 import type { CollectionJersey, CollectionJerseyUpdate } from "@kit/api-contract";
 import type { JerseyCondition, JerseySize, KitType } from "@kit/domain";
-import { JERSEY_SIZE_LABELS_DA, KIT_TYPE_LABELS_DA } from "@kit/domain";
+
 import { jerseyTitle } from "@/jersey-detail/jersey-detail-view-model";
 import { copy } from "@/locales";
 import { conditionSpoken } from "./condition";
@@ -259,9 +259,9 @@ export type JerseyFactSheetCopy = {
 export function jerseyFactCurrentValue(key: JerseyFactKey, jersey: CollectionJersey): string {
   switch (key) {
     case "type":
-      return KIT_TYPE_LABELS_DA[jersey.type];
+      return copy.labels.kitType[jersey.type];
     case "size":
-      return JERSEY_SIZE_LABELS_DA[jersey.size];
+      return copy.labels.size[jersey.size];
     case "condition":
       return conditionSpoken(jersey.condition);
     case "badge":

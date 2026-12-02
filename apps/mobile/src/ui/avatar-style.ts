@@ -1,4 +1,5 @@
 import type { Theme } from "@/kit-theme/theme";
+import { localeTag } from "@/locales";
 
 export type AvatarSize = keyof Theme["size"]["avatar"];
 
@@ -20,5 +21,5 @@ export function avatarStyle(theme: Theme, { size }: { size: AvatarSize }) {
 }
 
 export function avatarInitial(name: string): string {
-  return name.trim().charAt(0).toLocaleUpperCase("da-DK") || "?";
+  return name.trim().charAt(0).toLocaleUpperCase(localeTag()) || "?";
 }
