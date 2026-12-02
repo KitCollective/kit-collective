@@ -3,6 +3,7 @@ import type { StoreBillingClient } from "./store-billing.js";
 
 type PlatformOs = "ios" | "android" | "web" | "windows" | "macos";
 
+/** No store to talk to: web, and Expo Go, which ships without the in-app purchase native code. */
 class WebStoreBillingClient implements StoreBillingClient {
   readonly iapAvailable = false;
 
@@ -40,6 +41,30 @@ function resolvePlatformOs(): PlatformOs {
   return Platform.OS;
 }
 
+let testExpoGo: boolean | null = null;
+
+export function setExpoGoForTests(expoGo: boolean | null): void {
+  testExpoGo = expoGo;
+}
+
+/**
+ * Loading `react-native-iap` in Expo Go throws (its NitroModules native module is not there), so
+ * the native billing module must not even be required there.
+ */
+function runsInExpoGo(): boolean {
+  if (testExpoGo !== null) {
+    return testExpoGo;
+  }
+
+  try {
+    // SAFETY: require returns expo-constants' own module shape; vitest cannot load it and lands in catch.
+    const constants = require("expo-constants") as typeof import("expo-constants");
+    return constants.default.executionEnvironment === constants.ExecutionEnvironment.StoreClient;
+  } catch {
+    return false;
+  }
+}
+
 export function getWebIapUnavailableMessage(): string {
   return copy.premium.errors.webUnavailable;
 }
@@ -49,7 +74,7 @@ export function createStoreBillingClient(): StoreBillingClient {
     return testOverride;
   }
 
-  if (resolvePlatformOs() === "web") {
+  if (resolvePlatformOs() === "web" || runsInExpoGo()) {
     return new WebStoreBillingClient();
   }
 

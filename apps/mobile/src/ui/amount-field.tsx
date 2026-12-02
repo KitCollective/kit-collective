@@ -1,5 +1,5 @@
 import type { Ref } from "react";
-import { Text as NativeText, TextInput, View } from "react-native";
+import { Text as NativeText, TextInput, type TextInputInstance, View } from "react-native";
 import { useKitTheme } from "@/kit-theme";
 import { useKitFontsEnabled } from "@/theme/brand-fonts";
 import { amountFieldStyle, amountLabel, sanitizeAmount } from "./amount-field-style";
@@ -14,7 +14,7 @@ export type AmountFieldProps = {
   autoFocus?: boolean;
   testID?: string;
   /** For a screen that brings the number pad back after something else had the keyboard. */
-  ref?: Ref<TextInput>;
+  ref?: Ref<TextInputInstance>;
 };
 
 export function AmountField({
