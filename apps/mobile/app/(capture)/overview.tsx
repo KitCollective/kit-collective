@@ -407,6 +407,12 @@ export default function CaptureOverviewScreen() {
           testID="overview-dock"
           title={view.dockTitle}
           hint={copy.capture.bulk.tapHint}
+          summary={copy.capture.bulk.sharedSummary(
+            view.size ? copy.labels.size[view.size] : null,
+            view.condition,
+          )}
+          openLabel={copy.capture.bulk.sharedOpen}
+          closeLabel={copy.capture.bulk.sharedClose}
           size={
             <SegmentedControl<JerseySize | "">
               kind="number"
