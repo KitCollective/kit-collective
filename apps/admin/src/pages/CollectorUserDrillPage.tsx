@@ -86,6 +86,7 @@ export function CollectorUserDrillPage() {
   const [focusedRowIndex, setFocusedRowIndex] = useState(0);
   const [revokeOpen, setRevokeOpen] = useState(false);
   const [revoking, setRevoking] = useState(false);
+  const [exporting, setExporting] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleteReason, setDeleteReason] = useState("");
   const [deleting, setDeleting] = useState(false);
@@ -237,6 +238,33 @@ export function CollectorUserDrillPage() {
     }
   }
 
+  /**
+   * Reads the export with the bearer and hands it over as a file, so no token ever sits in a URL.
+   * Each export is recorded, so Staff actions are read again.
+   */
+  async function exportCollector() {
+    if (!token || !userId) {
+      return;
+    }
+    setExporting(true);
+    setRoleError(null);
+    try {
+      const body = await apiFetch(`/admin/collectors/${userId}/export`, { token });
+      const file = new Blob([JSON.stringify(body, null, 2)], { type: "application/json" });
+      const address = URL.createObjectURL(file);
+      const link = document.createElement("a");
+      link.href = address;
+      link.download = `kitcollective-export-${userId}.json`;
+      link.click();
+      URL.revokeObjectURL(address);
+    } catch (failure) {
+      setRoleError(failure instanceof Error ? failure.message : "Failed to export the data");
+    } finally {
+      setStaffActions((count) => count + 1);
+      setExporting(false);
+    }
+  }
+
   async function confirmDeleteCollector() {
     if (!token || !userId) {
       return;
@@ -326,6 +354,14 @@ export function CollectorUserDrillPage() {
               onClick={() => setRevokeOpen(true)}
             >
               Revoke sessions
+            </button>
+            <button
+              type="button"
+              className="btn btn-secondary"
+              disabled={exporting}
+              onClick={() => void exportCollector()}
+            >
+              Export data
             </button>
             <button
               type="button"

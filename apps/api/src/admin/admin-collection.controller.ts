@@ -96,6 +96,16 @@ export class AdminCollectionController {
     return this.identityService.revokeAllSessionsAsStaff(actor.sub, parsed.data.userId);
   }
 
+  /** A Collector's data export on their request: what they get in the app, and recorded. */
+  @Get(":userId/export")
+  exportCollector(@CurrentUser() actor: JwtPayload, @Param() params: Record<string, string>) {
+    const parsed = adminCollectorUserIdParamSchema.safeParse({ userId: params.userId });
+    if (!parsed.success) {
+      throw new BadRequestException("Invalid user id");
+    }
+    return this.identityService.exportAccountData(parsed.data.userId, { actorId: actor.sub });
+  }
+
   /** Deletes a Collector on their request, through the same delete they run in the app. */
   @Delete(":userId")
   @HttpCode(204)

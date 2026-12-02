@@ -1103,7 +1103,22 @@ export class IdentityService {
     });
   }
 
-  async exportAccountData(userId: string): Promise<IdentityExport> {
+  /**
+   * The Collector's data export, for the Collector or for Staff on their request (`byStaff`). One
+   * implementation for both. A Staff export is recorded before anything is read: no record, no
+   * answer.
+   */
+  async exportAccountData(userId: string, byStaff?: { actorId: string }): Promise<IdentityExport> {
+    if (byStaff) {
+      await this.requireUser(userId);
+      await recordStaffAction(this.db, {
+        actorId: byStaff.actorId,
+        action: "user.exported",
+        target: { type: "user", id: userId },
+        before: null,
+        after: null,
+      });
+    }
     const [found] = await this.db
       .select({
         id: user.id,

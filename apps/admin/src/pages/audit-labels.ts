@@ -24,6 +24,8 @@ export function formatAuditAction(action: StaffAuditAction): string {
       return "Report closed";
     case "user.deleted":
       return "Account deleted";
+    case "user.exported":
+      return "Data exported";
     default: {
       const exhaustive: never = action;
       return exhaustive;
