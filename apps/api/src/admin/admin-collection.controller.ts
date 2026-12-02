@@ -84,12 +84,15 @@ export class AdminCollectionController {
 
   @Post(":userId/sessions/revoke")
   @HttpCode(204)
-  revokeCollectorSessions(@Param() params: Record<string, string>) {
+  revokeCollectorSessions(
+    @CurrentUser() actor: JwtPayload,
+    @Param() params: Record<string, string>,
+  ) {
     const parsed = adminCollectorUserIdParamSchema.safeParse({ userId: params.userId });
     if (!parsed.success) {
       throw new BadRequestException("Invalid user id");
     }
-    return this.identityService.revokeAllSessions(parsed.data.userId);
+    return this.identityService.revokeAllSessionsAsStaff(actor.sub, parsed.data.userId);
   }
 
   @Get(":userId/jerseys")

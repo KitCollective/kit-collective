@@ -14,6 +14,8 @@ export function formatAuthEventKind(kind: AuthEventKind): string {
       return "Provider link";
     case "lockout":
       return "Lockout";
+    case "staff_revoke":
+      return "Sessions ended by Staff";
     default: {
       const exhaustive: never = kind;
       return exhaustive;

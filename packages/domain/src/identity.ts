@@ -9,6 +9,8 @@ export const AUTH_EVENT_KINDS = [
   "reset",
   "provider_link",
   "lockout",
+  /** Staff ended every session of this User. */
+  "staff_revoke",
 ] as const;
 export type AuthEventKind = (typeof AUTH_EVENT_KINDS)[number];
 
