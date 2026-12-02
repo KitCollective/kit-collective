@@ -1,21 +1,18 @@
 import { Ionicons } from "@expo/vector-icons";
 import type { ComponentProps, ReactNode } from "react";
-import {
-  ActivityIndicator,
-  Pressable,
-  type PressableProps,
-  StyleSheet,
-  Text,
-  View,
-} from "react-native";
+import { ActivityIndicator, Pressable, type PressableProps, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { type ButtonWidth, buttonLayoutStyles } from "@/components/button-layout";
 import { FADE_SCRIM_HEIGHT, FadeScrim } from "@/components/fade-scrim";
-import { useTypography } from "@/theme/brand-fonts";
-import { space, type } from "@/theme/tokens";
-import { useTheme } from "@/theme/use-theme";
+import { type Theme, useKitTheme } from "@/kit-theme";
+import { buildTheme } from "@/kit-theme/theme";
+import { Text } from "@/ui";
+import type { TextColor } from "@/ui/text-style";
 
 type IoniconName = ComponentProps<typeof Ionicons>["name"];
+
+/** The scale is plain data, so module constants can read it without a hook. */
+const metrics = buildTheme({ scheme: "light", reduceMotion: false });
 
 type IconButtonProps = Omit<PressableProps, "children"> & {
   name: string;
@@ -36,17 +33,22 @@ export function IconButton({
   disabled,
   ...props
 }: IconButtonProps) {
-  const theme = useTheme();
-  const resolvedIconColor = iconColor ?? theme.contentPrimary;
+  const theme = useKitTheme();
+  const resolvedIconColor = iconColor ?? theme.color.contentPrimary;
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={name}
       disabled={disabled}
       style={({ pressed }) => [
-        styles.iconButton,
-        disabled && styles.disabled,
-        pressed && !disabled && styles.pressed,
+        {
+          minHeight: theme.size.hitTarget,
+          minWidth: theme.size.hitTarget,
+          alignItems: "center",
+          justifyContent: "center",
+        },
+        disabled && { opacity: 0.5 },
+        pressed && !disabled && { opacity: 0.9 },
       ]}
       {...props}
     >
@@ -78,23 +80,20 @@ export function Button({
   disabled,
   ...props
 }: ButtonProps) {
-  const theme = useTheme();
-  const typography = useTypography();
+  const theme = useKitTheme();
   const isDisabled = disabled || loading;
   const variantStyle = getVariantStyles(theme)[variant];
-  const labelStyle =
-    tone === "danger" && variant === "secondary"
-      ? { color: theme.danger }
-      : getLabelStyles(theme)[variant];
+  const labelColor: TextColor =
+    tone === "danger" && variant === "secondary" ? "danger" : LABEL_COLORS[variant];
 
   return (
     <Pressable
       accessibilityRole="button"
       style={({ pressed }) => [
-        buttonLayoutStyles(width),
+        buttonLayoutStyles(theme, width),
         variantStyle,
-        isDisabled && styles.disabled,
-        pressed && !isDisabled && styles.pressed,
+        isDisabled && { opacity: 0.5 },
+        pressed && !isDisabled && { opacity: 0.9 },
       ]}
       disabled={isDisabled}
       {...props}
@@ -102,12 +101,23 @@ export function Button({
       {loading ? (
         <ActivityIndicator color={getLoadingColor(theme, variant)} />
       ) : leading ? (
-        <View style={styles.buttonContent}>
+        <View
+          style={{
+            flexDirection: "row",
+            alignItems: "center",
+            justifyContent: "center",
+            gap: theme.space.sm,
+          }}
+        >
           {leading}
-          <Text style={[typography.label, labelStyle]}>{label}</Text>
+          <Text variant="label" color={labelColor}>
+            {label}
+          </Text>
         </View>
       ) : (
-        <Text style={[typography.label, labelStyle]}>{label}</Text>
+        <Text variant="label" color={labelColor}>
+          {label}
+        </Text>
       )}
     </Pressable>
   );
@@ -125,7 +135,11 @@ export const BUTTON_DOCK_FADE_SCRIM_HEIGHT = FADE_SCRIM_HEIGHT;
 
 /** Scroll clearance for fade overlay: scrim + dock chrome (helper + gap + fill button). Add safe-area bottom. */
 export const BUTTON_DOCK_FADE_SCROLL_PADDING =
-  BUTTON_DOCK_FADE_SCRIM_HEIGHT + space.insetMd + type.caption.lineHeight + space.gapMd + 48;
+  BUTTON_DOCK_FADE_SCRIM_HEIGHT +
+  metrics.space.lg +
+  metrics.type.caption.lineHeight +
+  metrics.space.md +
+  metrics.size.button;
 
 /**
  * Bottom-pinned footer actions region (docs/design-system.md → Layout → Footer actions).
@@ -133,20 +147,25 @@ export const BUTTON_DOCK_FADE_SCROLL_PADDING =
  */
 export function ButtonDock({ children, variant = "border" }: ButtonDockProps) {
   const insets = useSafeAreaInsets();
-  const theme = useTheme();
-  const bottomPadding = Math.max(insets.bottom, space.insetMd);
+  const theme = useKitTheme();
+  const bottomPadding = Math.max(insets.bottom, theme.space.lg);
+  const content = {
+    paddingHorizontal: theme.space.lg,
+    paddingTop: theme.space.lg,
+    gap: theme.space.md,
+  };
 
   if (variant === "fade") {
     return (
-      <View style={styles.dockFadeRoot} pointerEvents="box-none">
+      <View style={{ position: "absolute", left: 0, right: 0, bottom: 0 }} pointerEvents="box-none">
         <FadeScrim edge="bottom" />
         <View
           style={[
-            styles.dockContent,
+            content,
             {
-              paddingTop: space.insetSm,
+              paddingTop: theme.space.sm,
               paddingBottom: bottomPadding,
-              backgroundColor: theme.canvas,
+              backgroundColor: theme.color.canvas,
             },
           ]}
         >
@@ -159,12 +178,12 @@ export function ButtonDock({ children, variant = "border" }: ButtonDockProps) {
   return (
     <View
       style={[
-        styles.dock,
-        styles.dockBorder,
+        content,
         {
+          borderTopWidth: 1,
           paddingBottom: bottomPadding,
-          borderTopColor: theme.borderSubtle,
-          backgroundColor: theme.canvas,
+          borderTopColor: theme.color.borderSubtle,
+          backgroundColor: theme.color.canvas,
         },
       ]}
     >
@@ -180,16 +199,23 @@ type EmptyStateProps = {
 };
 
 export function EmptyState({ title, body, action }: EmptyStateProps) {
-  const theme = useTheme();
-  const typography = useTypography();
+  const theme = useKitTheme();
 
   return (
-    <View style={styles.emptyState}>
-      <Text style={[typography.section, { color: theme.contentPrimary, textAlign: "center" }]}>
+    <View
+      style={{
+        flex: 1,
+        alignItems: "center",
+        justifyContent: "center",
+        gap: theme.space.md,
+        paddingHorizontal: theme.space.lg,
+      }}
+    >
+      <Text variant="heading" align="center">
         {title}
       </Text>
       {body ? (
-        <Text style={[typography.body, { color: theme.contentMuted, textAlign: "center" }]}>
+        <Text variant="body" color="contentSecondary" align="center">
           {body}
         </Text>
       ) : null}
@@ -198,97 +224,40 @@ export function EmptyState({ title, body, action }: EmptyStateProps) {
   );
 }
 
-const styles = StyleSheet.create({
-  buttonContent: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: space.gapSm,
-  },
-  iconButton: {
-    minHeight: 44,
-    minWidth: 44,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  disabled: {
-    opacity: 0.5,
-  },
-  pressed: {
-    opacity: 0.9,
-  },
-  dock: {
-    paddingHorizontal: space.insetLg,
-    paddingTop: space.insetMd,
-    gap: space.gapMd,
-  },
-  dockBorder: {
-    borderTopWidth: 1,
-  },
-  dockFadeRoot: {
-    position: "absolute",
-    left: 0,
-    right: 0,
-    bottom: 0,
-  },
-  dockContent: {
-    paddingHorizontal: space.insetLg,
-    paddingTop: space.insetMd,
-    gap: space.gapMd,
-  },
-  emptyState: {
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
-    gap: space.gapMd,
-    paddingHorizontal: space.insetLg,
-  },
-});
-
-function getVariantStyles(theme: ReturnType<typeof useTheme>) {
+function getVariantStyles(theme: Theme) {
   return {
     primary: {
-      backgroundColor: theme.fillPrimary,
+      backgroundColor: theme.color.fillPrimary,
     },
     secondary: {
-      backgroundColor: theme.fillSecondary,
+      backgroundColor: theme.color.fillSecondary,
       borderWidth: 1,
-      borderColor: theme.borderSubtle,
+      borderColor: theme.color.borderSubtle,
     },
     tertiary: {
       backgroundColor: "transparent",
     },
     destructive: {
-      backgroundColor: theme.danger,
+      backgroundColor: theme.color.danger,
     },
   } as const;
 }
 
-function getLabelStyles(theme: ReturnType<typeof useTheme>) {
-  return {
-    primary: {
-      color: theme.contentInverse,
-    },
-    secondary: {
-      color: theme.contentPrimary,
-    },
-    tertiary: {
-      color: theme.contentPrimary,
-    },
-    destructive: {
-      color: theme.contentInverse,
-    },
-  } as const;
-}
+const LABEL_COLORS: Record<ButtonVariant, TextColor> = {
+  primary: "contentInverse",
+  secondary: "contentPrimary",
+  tertiary: "contentPrimary",
+  destructive: "contentInverse",
+};
 
-function getLoadingColor(theme: ReturnType<typeof useTheme>, variant: ButtonVariant): string {
+function getLoadingColor(theme: Theme, variant: ButtonVariant): string {
   switch (variant) {
     case "primary":
     case "destructive":
-      return theme.contentInverse;
+      return theme.color.contentInverse;
     case "secondary":
     case "tertiary":
-      return theme.contentPrimary;
+      return theme.color.contentPrimary;
     default: {
       const _exhaustive: never = variant;
       return _exhaustive;

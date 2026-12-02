@@ -9,6 +9,7 @@ import { fetchDiscoverHome, fetchDiscoverTypeahead } from "@/api/bidding";
 import { fetchCollectionJerseys } from "@/api/collection";
 import { useAuth } from "@/auth/AuthProvider";
 import { tabBarContentInset } from "@/components/tab-bar-metrics";
+import { useKitTheme } from "@/kit-theme";
 import { copy } from "@/locales";
 import { registerPlaceHome, useIsPlaceHomeLive } from "@/navigation/place-homes";
 import { readPlaceOverview, writePlaceOverview } from "@/navigation/place-overview-cache";
@@ -28,18 +29,18 @@ import {
 } from "@/search/search-view-model";
 import { TeamRow } from "@/search/team-row";
 import { TypeaheadHitRow } from "@/search/typeahead-hit-row";
-import { space } from "@/theme/tokens";
 import { useStableSafeAreaInsets } from "@/theme/use-stable-safe-area-insets";
 import { Inset, Screen, ScreenHeader } from "@/ui";
 
 export default function SearchScreen() {
   const { shelf } = useLocalSearchParams<{ shelf?: string }>();
+  const theme = useKitTheme();
   const insets = useStableSafeAreaInsets();
 
   // Se alle on the Åbne for bud shelf: a pushed entry of this route, so back returns to the home.
   if (shelf === "open-for-bid") {
     // No Tab bar below the root: only the home indicator to clear.
-    return <OpenForBidScreen bottomInset={Math.max(insets.bottom, space.insetMd)} />;
+    return <OpenForBidScreen bottomInset={Math.max(insets.bottom, theme.space.lg)} />;
   }
   return <PlacePagerScreen place="search" />;
 }

@@ -1,11 +1,9 @@
 import { Ionicons } from "@expo/vector-icons";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, View } from "react-native";
 import type { ToastConfig, ToastConfigParams } from "react-native-toast-message";
+import { useKitTheme } from "@/kit-theme";
 import { copy } from "@/locales";
-import { useTypography } from "@/theme/brand-fonts";
-import { radius, space } from "@/theme/tokens";
-import { useTheme } from "@/theme/use-theme";
-import { Toast as KitToast } from "@/ui";
+import { Toast as KitToast, Text } from "@/ui";
 
 /**
  * Custom props threaded through `Toast.show({ props })` for the danger toast.
@@ -22,46 +20,55 @@ export type DangerToastProps = {
  * than the library's stock look.
  */
 function DangerToast({ text1, props, hide }: ToastConfigParams<DangerToastProps>) {
-  const theme = useTheme();
-  const typography = useTypography();
+  const theme = useKitTheme();
   const onRetry = props?.onRetry;
 
   return (
     <View
       accessibilityRole="alert"
       style={[
-        styles.card,
         {
-          backgroundColor: theme.fillSecondary,
-          borderColor: theme.danger,
-          shadowColor: theme.contentPrimary,
+          flexDirection: "row",
+          alignItems: "center",
+          gap: theme.space.sm,
+          width: "90%",
+          borderWidth: 1,
+          borderRadius: theme.radius.md,
+          padding: theme.space.lg,
+          backgroundColor: theme.color.fillSecondary,
+          borderColor: theme.color.danger,
         },
+        theme.elevation.float,
       ]}
     >
       <Ionicons
         name="alert-circle"
         size={20}
-        color={theme.danger}
+        color={theme.color.danger}
         importantForAccessibility="no-hide-descendants"
       />
-      <Text
-        style={[typography.body, styles.message, { color: theme.contentPrimary }]}
-        numberOfLines={2}
-      >
-        {text1}
-      </Text>
+      <View style={{ flex: 1 }}>
+        <Text variant="body" numberOfLines={2}>
+          {text1 ?? ""}
+        </Text>
+      </View>
       {onRetry ? (
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={copy.ui.toast.retry}
-          hitSlop={8}
+          hitSlop={theme.space.sm}
           onPress={() => {
             onRetry();
             hide();
           }}
-          style={({ pressed }) => [styles.action, pressed && styles.actionPressed]}
+          style={({ pressed }) => [
+            { paddingHorizontal: theme.space.sm, paddingVertical: theme.space.xs },
+            pressed && { opacity: 0.6 },
+          ]}
         >
-          <Text style={[typography.label, { color: theme.danger }]}>{copy.ui.toast.retry}</Text>
+          <Text variant="label" color="danger">
+            {copy.ui.toast.retry}
+          </Text>
         </Pressable>
       ) : null}
     </View>
@@ -75,29 +82,3 @@ export const toastConfig: ToastConfig = {
   kitNeutral: ({ text1 }) => <KitToast message={text1 ?? ""} />,
   kitError: ({ text1 }) => <KitToast variant="error" message={text1 ?? ""} />,
 };
-
-const styles = StyleSheet.create({
-  card: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: space.gapSm,
-    width: "90%",
-    borderWidth: 1,
-    borderRadius: radius.md,
-    padding: space.insetMd,
-    shadowOpacity: 0.15,
-    shadowRadius: 12,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 4,
-  },
-  message: {
-    flex: 1,
-  },
-  action: {
-    paddingHorizontal: space.insetSm,
-    paddingVertical: 4,
-  },
-  actionPressed: {
-    opacity: 0.6,
-  },
-});

@@ -9,16 +9,7 @@ import {
   type UniversalPhotoRole,
 } from "@kit/domain";
 import { useCallback, useEffect, useRef, useState } from "react";
-import {
-  ActivityIndicator,
-  Animated,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from "react-native";
+import { ActivityIndicator, Animated, Pressable, ScrollView, TextInput, View } from "react-native";
 import { fetchClubSeasons, searchCatalogClubs } from "@/api/catalog";
 import { saveUserJersey } from "@/api/collection";
 import { fetchVisionJob, logVisionAction, startVisionSuggest } from "@/api/vision";
@@ -78,12 +69,12 @@ import { PhotoSlot } from "@/components/photo-slot";
 import { Button, ButtonDock } from "@/components/ui";
 import { shouldGateFirstSessionSave } from "@/first-session/first-session-entitlement";
 import { JerseyConditionScale } from "@/jersey-detail/jersey-condition-scale";
+import { useKitTheme } from "@/kit-theme";
 import { copy, getLocale } from "@/locales";
 import { markJerseySaved } from "@/session/addSession";
-import { useTypography } from "@/theme/brand-fonts";
-import { motion, radius, space } from "@/theme/tokens";
-import { useReduceMotion } from "@/theme/use-reduce-motion";
-import { useTheme } from "@/theme/use-theme";
+import { useKitFontsEnabled } from "@/theme/brand-fonts";
+import { Text } from "@/ui";
+import { jerseyDetailsStyle } from "./jersey-details-style";
 
 const MIN_CLUB_SEARCH_LENGTH = 2;
 const VISION_TIMEOUT_MS = 12_000;
@@ -104,9 +95,10 @@ export function JerseyDetailsScreen({
   onSaved,
   onJerseySavedInDump,
 }: JerseyDetailsScreenProps) {
-  const theme = useTheme();
-  const typography = useTypography();
-  const reduceMotion = useReduceMotion();
+  const theme = useKitTheme();
+  const fontsEnabled = useKitFontsEnabled();
+  const style = jerseyDetailsStyle(theme, fontsEnabled);
+  const reduceMotion = theme.motion.reduced;
   const sessionId = captureSessionId;
   const { accessToken, requestPremiumAccess } = useAuth();
   const { state, mutate } = usePersistedCaptureSession(sessionId);
@@ -325,10 +317,10 @@ export function JerseyDetailsScreen({
     }
     Animated.timing(suggestionOpacity, {
       toValue: 1,
-      duration: motion.fast,
+      duration: theme.motion.duration.quick,
       useNativeDriver: true,
     }).start();
-  }, [reduceMotion, suggestionOpacity]);
+  }, [reduceMotion, suggestionOpacity, theme.motion.duration.quick]);
 
   const applyVisionSuggestions = useCallback(
     async (job: VisionJobResponse) => {
@@ -934,12 +926,10 @@ export function JerseyDetailsScreen({
       : copy.firstSession.jerseyDetails.jersey;
 
   return (
-    <View style={[styles.container, { backgroundColor: theme.canvas }]}>
-      <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
-        <Text style={[typography.title, { color: theme.contentPrimary }]}>
-          {copy.firstSession.jerseyDetails.title}
-        </Text>
-        <Text style={[typography.body, { color: theme.contentMuted }]}>
+    <View style={style.container}>
+      <ScrollView contentContainerStyle={style.scrollContent} keyboardShouldPersistTaps="handled">
+        <Text variant="title">{copy.firstSession.jerseyDetails.title}</Text>
+        <Text variant="body" color="contentSecondary">
           {copy.firstSession.jerseyDetails.intro}
         </Text>
 
@@ -951,14 +941,12 @@ export function JerseyDetailsScreen({
           />
         ) : null}
 
-        <View style={styles.section}>
-          <Text style={[typography.label, { color: theme.contentPrimary }]}>
-            {copy.firstSession.jerseyDetails.photos}
-          </Text>
+        <View style={style.section}>
+          <Text variant="label">{copy.firstSession.jerseyDetails.photos}</Text>
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.photoRow}
+            contentContainerStyle={style.photoRow}
           >
             {UNIVERSAL_PHOTO_ROLES.map((role) => (
               <PhotoSlot
@@ -990,16 +978,16 @@ export function JerseyDetailsScreen({
             ) : null}
           </ScrollView>
           {photoCapMessage ? (
-            <Text style={[typography.caption, { color: theme.contentMuted }]}>
+            <Text variant="caption" color="contentSecondary">
               {photoCapMessage}
             </Text>
           ) : null}
           {photoList.length === 0 ? (
-            <Text style={[typography.caption, { color: theme.contentMuted }]}>
+            <Text variant="caption" color="contentSecondary">
               {copy.firstSession.jerseyDetails.photoRequired}
             </Text>
           ) : photoList.length < UNIVERSAL_PHOTO_ROLES.length ? (
-            <Text style={[typography.caption, { color: theme.contentMuted }]}>
+            <Text variant="caption" color="contentSecondary">
               {copy.firstSession.jerseyDetails.photosRecommended}
             </Text>
           ) : null}
@@ -1018,12 +1006,10 @@ export function JerseyDetailsScreen({
         {visionPolling ? (
           <View
             accessibilityLabel={copy.firstSession.jerseyDetails.suggestionLoading}
-            style={[styles.visionSkeleton, { backgroundColor: theme.surface }]}
+            style={style.visionSkeleton}
           >
-            <View style={[styles.visionSkeletonBar, { backgroundColor: theme.fillSecondary }]} />
-            <View
-              style={[styles.visionSkeletonBarShort, { backgroundColor: theme.fillSecondary }]}
-            />
+            <View style={style.visionSkeletonBar} />
+            <View style={style.visionSkeletonBarShort} />
           </View>
         ) : null}
 
@@ -1041,7 +1027,7 @@ export function JerseyDetailsScreen({
                 ].filter((part): part is string => Boolean(part)),
               )}
               action={
-                <View style={styles.visionActions}>
+                <View style={style.visionActions}>
                   <Button
                     label={copy.firstSession.jerseyDetails.useSuggestion}
                     variant="tertiary"
@@ -1072,10 +1058,8 @@ export function JerseyDetailsScreen({
           />
         ) : null}
 
-        <View style={styles.section}>
-          <Text style={[typography.label, { color: theme.contentPrimary }]}>
-            {copy.firstSession.jerseyDetails.club}
-          </Text>
+        <View style={style.section}>
+          <Text variant="label">{copy.firstSession.jerseyDetails.club}</Text>
           <ListRow
             title={selectedClub?.label ?? copy.firstSession.jerseyDetails.chooseClub}
             onPress={openClubSheet}
@@ -1084,10 +1068,8 @@ export function JerseyDetailsScreen({
         </View>
 
         {selectedClub ? (
-          <View style={styles.section}>
-            <Text style={[typography.label, { color: theme.contentPrimary }]}>
-              {copy.firstSession.jerseyDetails.season}
-            </Text>
+          <View style={style.section}>
+            <Text variant="label">{copy.firstSession.jerseyDetails.season}</Text>
             <ListRow
               title={selectedSeason?.label ?? copy.firstSession.jerseyDetails.chooseSeason}
               onPress={() => setSeasonSheetOpen(true)}
@@ -1096,11 +1078,9 @@ export function JerseyDetailsScreen({
           </View>
         ) : null}
 
-        <View style={styles.section}>
-          <Text style={[typography.label, { color: theme.contentPrimary }]}>
-            {copy.firstSession.jerseyDetails.type}
-          </Text>
-          <View style={styles.chipRow}>
+        <View style={style.section}>
+          <Text variant="label">{copy.firstSession.jerseyDetails.type}</Text>
+          <View style={style.chipRow}>
             {KIT_TYPES.map((value) => (
               <Chip
                 key={value}
@@ -1116,11 +1096,9 @@ export function JerseyDetailsScreen({
           </View>
         </View>
 
-        <View style={styles.section}>
-          <Text style={[typography.label, { color: theme.contentPrimary }]}>
-            {copy.firstSession.jerseyDetails.size}
-          </Text>
-          <View style={styles.chipRow}>
+        <View style={style.section}>
+          <Text variant="label">{copy.firstSession.jerseyDetails.size}</Text>
+          <View style={style.chipRow}>
             {JERSEY_SIZES.map((value) => (
               <Chip
                 key={value}
@@ -1135,11 +1113,9 @@ export function JerseyDetailsScreen({
           </View>
         </View>
 
-        <View style={styles.section}>
-          <Text style={[typography.label, { color: theme.contentPrimary }]}>
-            {copy.jerseyDetail.condition.title}
-          </Text>
-          <Text style={[typography.caption, { color: theme.contentSecondary }]}>
+        <View style={style.section}>
+          <Text variant="label">{copy.jerseyDetail.condition.title}</Text>
+          <Text variant="caption" color="contentSecondary">
             {copy.jerseyDetail.condition.hint}
           </Text>
           <JerseyConditionScale
@@ -1154,9 +1130,9 @@ export function JerseyDetailsScreen({
         <Pressable
           accessibilityRole="button"
           onPress={() => setDetailsSheetOpen(true)}
-          style={styles.detailsLink}
+          style={style.detailsLink}
         >
-          <Text style={[typography.label, { color: theme.contentSecondary }]}>
+          <Text variant="label" color="contentSecondary">
             {copy.firstSession.jerseyDetails.moreDetails}
           </Text>
         </Pressable>
@@ -1167,9 +1143,9 @@ export function JerseyDetailsScreen({
             accessibilityLabel={copy.firstSession.jerseyDetails.moreJerseys}
             accessibilityHint={copy.firstSession.jerseyDetails.moreJerseysHint}
             onPress={handleMoreJerseysInUpload}
-            style={styles.detailsLink}
+            style={style.detailsLink}
           >
-            <Text style={[typography.label, { color: theme.contentSecondary }]}>
+            <Text variant="label" color="contentSecondary">
               {copy.firstSession.jerseyDetails.moreJerseys}
             </Text>
           </Pressable>
@@ -1178,7 +1154,9 @@ export function JerseyDetailsScreen({
 
       <ButtonDock>
         {dockHelper ? (
-          <Text style={[typography.caption, { color: theme.contentMuted }]}>{dockHelper}</Text>
+          <Text variant="caption" color="contentSecondary">
+            {dockHelper}
+          </Text>
         ) : null}
         <Button
           label={saveLabel}
@@ -1233,7 +1211,7 @@ export function JerseyDetailsScreen({
         ) : null}
 
         {searching ? (
-          <ActivityIndicator color={theme.fillPrimary} style={styles.loader} />
+          <ActivityIndicator color={theme.color.fillPrimary} style={style.loader} />
         ) : (
           <ScrollView keyboardShouldPersistTaps="handled">
             {clubResults.map((club) => (
@@ -1254,7 +1232,7 @@ export function JerseyDetailsScreen({
         onDismiss={() => setSeasonSheetOpen(false)}
       >
         {loadingSeasons ? (
-          <ActivityIndicator color={theme.fillPrimary} style={styles.loader} />
+          <ActivityIndicator color={theme.color.fillPrimary} style={style.loader} />
         ) : (
           <ScrollView keyboardShouldPersistTaps="handled">
             {seasonResults.map((season) => (
@@ -1279,31 +1257,20 @@ export function JerseyDetailsScreen({
         title={copy.firstSession.jerseyDetails.moreDetails}
         onDismiss={() => setDetailsSheetOpen(false)}
       >
-        <Text style={[typography.label, { color: theme.contentPrimary }]}>
-          {copy.firstSession.jerseyDetails.notes}
-        </Text>
-        <Text style={[typography.caption, { color: theme.contentMuted }]}>
+        <Text variant="label">{copy.firstSession.jerseyDetails.notes}</Text>
+        <Text variant="caption" color="contentSecondary">
           {copy.firstSession.jerseyDetails.notesSessionOnly}
         </Text>
         <TextInput
           accessibilityLabel={copy.firstSession.jerseyDetails.notes}
           multiline
           placeholder={copy.firstSession.jerseyDetails.notesPlaceholder}
-          placeholderTextColor={theme.contentMuted}
+          placeholderTextColor={theme.color.contentSecondary}
           value={draft.notes}
           onChangeText={(text) => {
             mutate((current) => setDraftNotes(current, current.activeDraftId, text));
           }}
-          style={[
-            styles.notesInput,
-            typography.body,
-            {
-              color: theme.contentPrimary,
-              borderColor: theme.borderSubtle,
-              backgroundColor: theme.surface,
-              borderRadius: radius.sm,
-            },
-          ]}
+          style={style.notesInput}
         />
       </Sheet>
 
@@ -1327,57 +1294,3 @@ export function JerseyDetailsScreen({
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
-  scrollContent: {
-    padding: space.insetLg,
-    gap: space.gapLg,
-    paddingBottom: space.insetLg,
-  },
-  section: {
-    gap: space.gapSm,
-  },
-  photoRow: {
-    flexDirection: "row",
-    gap: space.gapSm,
-  },
-  chipRow: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: space.gapSm,
-  },
-  loader: {
-    paddingVertical: space.insetLg,
-  },
-  visionActions: {
-    flexDirection: "row",
-    gap: space.gapSm,
-  },
-  visionSkeleton: {
-    gap: space.gapSm,
-    paddingVertical: space.insetSm,
-  },
-  visionSkeletonBar: {
-    height: 12,
-    width: "72%",
-    borderRadius: radius.sm,
-  },
-  visionSkeletonBarShort: {
-    height: 12,
-    width: "44%",
-    borderRadius: radius.sm,
-  },
-  detailsLink: {
-    minHeight: 44,
-    justifyContent: "center",
-  },
-  notesInput: {
-    minHeight: 120,
-    borderWidth: 1,
-    padding: space.insetMd,
-    textAlignVertical: "top",
-  },
-});

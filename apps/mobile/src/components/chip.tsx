@@ -1,7 +1,6 @@
-import { Pressable, StyleSheet, Text } from "react-native";
-import { useTypography } from "@/theme/brand-fonts";
-import { radius, space } from "@/theme/tokens";
-import { useTheme } from "@/theme/use-theme";
+import { Pressable } from "react-native";
+import { useKitTheme } from "@/kit-theme";
+import { Text } from "@/ui";
 
 type ChipProps = {
   label: string;
@@ -19,8 +18,7 @@ export function Chip({
   accessibilityRole = "button",
   testID,
 }: ChipProps) {
-  const theme = useTheme();
-  const typography = useTypography();
+  const theme = useKitTheme();
 
   return (
     <Pressable
@@ -29,41 +27,22 @@ export function Chip({
       testID={testID}
       onPress={onPress}
       style={({ pressed }) => [
-        styles.chip,
         {
-          borderColor: theme.borderSubtle,
-          backgroundColor: theme.surface,
+          minHeight: theme.size.hitTarget,
+          borderRadius: theme.radius.pill,
+          borderWidth: 1,
+          paddingHorizontal: theme.space.lg,
+          alignItems: "center",
+          justifyContent: "center",
+          borderColor: selected ? theme.color.fillPrimary : theme.color.borderSubtle,
+          backgroundColor: selected ? theme.color.fillPrimary : theme.color.surface,
         },
-        selected && {
-          backgroundColor: theme.fillPrimary,
-          borderColor: theme.fillPrimary,
-        },
-        pressed && styles.chipPressed,
+        pressed && { opacity: 0.9 },
       ]}
     >
-      <Text
-        style={[
-          typography.labelSm,
-          { color: theme.contentPrimary },
-          selected && { color: theme.contentInverse },
-        ]}
-      >
+      <Text variant="label" color={selected ? "contentInverse" : "contentPrimary"}>
         {label}
       </Text>
     </Pressable>
   );
 }
-
-const styles = StyleSheet.create({
-  chip: {
-    minHeight: 44,
-    borderRadius: radius.pill,
-    borderWidth: 1,
-    paddingHorizontal: space.insetMd,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  chipPressed: {
-    opacity: 0.9,
-  },
-});

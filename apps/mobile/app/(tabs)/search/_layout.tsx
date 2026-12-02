@@ -1,12 +1,11 @@
 import { Stack } from "expo-router";
+import { useKitTheme } from "@/kit-theme";
 import { stackRouteMotion } from "@/navigation/stack-motion";
 import { FOREIGN_JERSEY_ROUTE, sitsAboveForeignJersey } from "@/search/foreign-jersey-route";
-import { useReduceMotion } from "@/theme/use-reduce-motion";
-import { useTheme } from "@/theme/use-theme";
 
 export default function SearchLayout() {
-  const theme = useTheme();
-  const reduceMotion = useReduceMotion();
+  const theme = useKitTheme();
+  const reduceMotion = theme.motion.reduced;
   return (
     <Stack
       screenOptions={({ route, navigation }) => {
@@ -15,7 +14,7 @@ export default function SearchLayout() {
         return {
           headerShown: false,
           animation: stackRouteMotion(route.name, reduceMotion),
-          contentStyle: { backgroundColor: theme.canvas },
+          contentStyle: { backgroundColor: theme.color.canvas },
           // Above the foreign detail every route is a modal anyway; name it, or iOS shows a page sheet.
           ...(sitsAboveForeignJersey(
             routes.map((candidate) => candidate.name),

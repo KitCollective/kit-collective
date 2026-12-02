@@ -18,7 +18,6 @@ import {
 import { PlaceSwipeProvider } from "@/navigation/place-swipe-context";
 import { tabBarHidden } from "@/navigation/tab-bar-visibility";
 import { useAppearanceOptional } from "@/theme/appearance";
-import { getThemeColors, type ThemeColors } from "@/theme/tokens";
 import { WishlistBadgeProvider } from "@/wishlist/wishlist-badge";
 
 /**
@@ -79,22 +78,14 @@ export default function TabsLayout() {
 
   // Liquid Glass has no JS color-scheme callback, so iOS resolves each token
   // natively via DynamicColor; Android takes the already-resolved token.
-  const light = getThemeColors("light");
-  const dark = getThemeColors("dark");
-  const resolved = getThemeColors(appearance?.effectiveScheme === "dark" ? "dark" : "light");
-  const nativeTabColor = (token: keyof ThemeColors) =>
-    Platform.OS === "ios"
-      ? DynamicColorIOS({ light: light[token], dark: dark[token] })
-      : resolved[token];
-  const tabContentStyle = { backgroundColor: nativeTabColor("canvas") };
-  // The bar's tint and labels come from the Trøjerummet theme; the places behind it move one by one.
   const lightKit = buildTheme({ scheme: "light", reduceMotion: false }).color;
   const darkKit = buildTheme({ scheme: "dark", reduceMotion: false }).color;
   const resolvedKit = appearance?.effectiveScheme === "dark" ? darkKit : lightKit;
-  const kitTabColor = (token: "contentPrimary" | "contentSecondary") =>
+  const kitTabColor = (token: "canvas" | "contentPrimary" | "contentSecondary") =>
     Platform.OS === "ios"
       ? DynamicColorIOS({ light: lightKit[token], dark: darkKit[token] })
       : resolvedKit[token];
+  const tabContentStyle = { backgroundColor: kitTabColor("canvas") };
   const tint = kitTabColor("contentPrimary");
   const label = kitTabColor("contentSecondary");
   const collectionIcon = useTabBarIconSrc("grid-outline", "grid");

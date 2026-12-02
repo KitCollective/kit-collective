@@ -1,5 +1,6 @@
 import { Logger } from "@nestjs/common";
 import { requireBetterAuthUrl } from "../config/better-auth-env.js";
+import { mailReplyTo } from "../config/mail-env.js";
 
 const logger = new Logger("EmailConfig");
 const warned = new Set<string>();
@@ -13,6 +14,8 @@ export type EmailConfig = {
   assetBaseUrl: string;
   supportAddress: string;
   legalLine: string;
+  /** The support address (`MAIL_REPLY_TO`) shown in the Email 2.0 footer; absent when unset. */
+  replyTo?: string;
 };
 
 function configured(key: string): string | undefined {
@@ -29,11 +32,13 @@ function configured(key: string): string | undefined {
 }
 
 export function readEmailConfig(): EmailConfig {
+  const replyTo = mailReplyTo();
   const explicit = process.env.EMAIL_ASSET_BASE_URL?.trim();
   const assetBaseUrl = (explicit || `${requireBetterAuthUrl()}/v1/email/assets`).replace(/\/$/, "");
   return {
     assetBaseUrl,
     supportAddress: configured("EMAIL_SUPPORT_ADDRESS") ?? SUPPORT_PLACEHOLDER,
     legalLine: configured("EMAIL_LEGAL_LINE") ?? LEGAL_PLACEHOLDER,
+    ...(replyTo ? { replyTo } : {}),
   };
 }

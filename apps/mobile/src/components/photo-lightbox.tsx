@@ -1,22 +1,14 @@
 import { Ionicons } from "@expo/vector-icons";
 import { PHOTO_ROLES, type PhotoRole } from "@kit/domain";
-import {
-  Image,
-  Modal,
-  Pressable,
-  StyleSheet,
-  Text,
-  TextInput,
-  useWindowDimensions,
-  View,
-} from "react-native";
+import { Image, Modal, Pressable, TextInput, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Chip } from "@/components/chip";
 import { Button, ButtonDock } from "@/components/ui";
+import { useKitTheme } from "@/kit-theme";
 import { copy } from "@/locales";
-import { useTypography } from "@/theme/brand-fonts";
-import { radius, space, withAlpha } from "@/theme/tokens";
-import { useTheme } from "@/theme/use-theme";
+import { useKitFontsEnabled } from "@/theme/brand-fonts";
+import { Text } from "@/ui";
+import { textStyle } from "@/ui/text-style";
 
 type PhotoLightboxProps = {
   visible: boolean;
@@ -42,15 +34,28 @@ export function PhotoLightbox({
   onChangeRole,
   onChangeLabel,
 }: PhotoLightboxProps) {
-  const theme = useTheme();
-  const typography = useTypography();
+  const theme = useKitTheme();
+  const fontsEnabled = useKitFontsEnabled();
   const insets = useSafeAreaInsets();
   const { width: windowWidth } = useWindowDimensions();
-  const previewWidth = Math.min(windowWidth - space.insetLg * 2, 360);
-  const previewHeight = (previewWidth * 5) / 4;
+  // The widest the preview grows: fifteen `xl` steps.
+  const previewMaxWidth = theme.space.xl * 15;
+  const previewWidth = Math.min(windowWidth - theme.space.xl * 2, previewMaxWidth);
+  const previewHeight = previewWidth / theme.size.tileAspect;
   const roleLabel =
     role === "other" ? label.trim() || copy.labels.photoRole.other : copy.labels.photoRole[role];
   const suggestionLabels = copy.capture.lightbox.suggestions;
+  const roleRow = {
+    width: "100%" as const,
+    gap: theme.space.sm,
+    alignItems: "center" as const,
+  };
+  const chipRow = {
+    flexDirection: "row" as const,
+    flexWrap: "wrap" as const,
+    justifyContent: "center" as const,
+    gap: theme.space.sm,
+  };
 
   return (
     <Modal
@@ -60,49 +65,69 @@ export function PhotoLightbox({
       onRequestClose={onDismiss}
       accessibilityViewIsModal
     >
-      <View style={[styles.root, { backgroundColor: theme.canvas, paddingTop: insets.top }]}>
-        <View style={styles.header}>
+      <View style={{ flex: 1, backgroundColor: theme.color.canvas, paddingTop: insets.top }}>
+        <View
+          style={{
+            paddingHorizontal: theme.space.lg,
+            paddingVertical: theme.space.sm,
+            minHeight: theme.size.hitTarget,
+            justifyContent: "center",
+          }}
+        >
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={copy.capture.common.close}
             onPress={onDismiss}
             style={({ pressed }) => [
-              styles.chromeButton,
-              { backgroundColor: withAlpha(theme.contentPrimary, 0.06) },
-              pressed && styles.chromePressed,
+              {
+                width: theme.size.hitTarget,
+                height: theme.size.hitTarget,
+                borderRadius: theme.radius.pill,
+                alignItems: "center",
+                justifyContent: "center",
+                backgroundColor: theme.color.fillTertiary,
+              },
+              pressed && { opacity: 0.85 },
             ]}
           >
             <Ionicons
               name="close"
               size={22}
-              color={theme.contentPrimary}
+              color={theme.color.contentPrimary}
               accessibilityElementsHidden
             />
           </Pressable>
         </View>
 
-        <View style={styles.body}>
+        <View
+          style={{
+            flex: 1,
+            alignItems: "center",
+            justifyContent: "center",
+            gap: theme.space.md,
+            paddingHorizontal: theme.space.xl,
+          }}
+        >
           <Image
             source={{ uri }}
-            style={[
-              styles.preview,
-              {
-                width: previewWidth,
-                height: previewHeight,
-                backgroundColor: theme.fillSecondary,
-                borderColor: theme.borderSubtle,
-              },
-            ]}
+            style={{
+              width: previewWidth,
+              height: previewHeight,
+              borderRadius: theme.radius.md,
+              borderWidth: 1,
+              backgroundColor: theme.color.fillSecondary,
+              borderColor: theme.color.borderSubtle,
+            }}
             accessibilityLabel={copy.capture.lightbox.imageLabel(roleLabel)}
             accessibilityIgnoresInvertColors
           />
-          <Text style={[typography.label, { color: theme.contentPrimary }]}>{roleLabel}</Text>
+          <Text variant="label">{roleLabel}</Text>
 
-          <View style={styles.roleRow}>
-            <Text style={[typography.caption, { color: theme.contentMuted }]}>
+          <View style={roleRow}>
+            <Text variant="caption" color="contentSecondary">
               {copy.capture.lightbox.changeRole}
             </Text>
-            <View style={styles.chipRow}>
+            <View style={chipRow}>
               {PHOTO_ROLES.map((candidate) => (
                 <Chip
                   key={candidate}
@@ -120,26 +145,31 @@ export function PhotoLightbox({
           </View>
 
           {role === "other" ? (
-            <View style={styles.roleRow}>
-              <Text style={[typography.caption, { color: theme.contentMuted }]}>
+            <View style={roleRow}>
+              <Text variant="caption" color="contentSecondary">
                 {copy.capture.lightbox.description}
               </Text>
               <TextInput
                 accessibilityLabel={copy.capture.lightbox.description}
                 placeholder={copy.capture.lightbox.descriptionPlaceholder}
-                placeholderTextColor={theme.contentMuted}
+                placeholderTextColor={theme.color.contentSecondary}
                 value={label}
                 onChangeText={onChangeLabel}
                 style={[
-                  styles.descriptionInput,
+                  textStyle(theme, { variant: "body", fontsEnabled }),
                   {
-                    color: theme.contentPrimary,
-                    borderColor: theme.borderSubtle,
-                    backgroundColor: theme.surface,
+                    width: "100%",
+                    borderWidth: 1,
+                    borderRadius: theme.radius.md,
+                    paddingHorizontal: theme.space.lg,
+                    paddingVertical: theme.space.sm,
+                    minHeight: theme.size.hitTarget,
+                    borderColor: theme.color.borderSubtle,
+                    backgroundColor: theme.color.surface,
                   },
                 ]}
               />
-              <View style={styles.chipRow}>
+              <View style={chipRow}>
                 {suggestionLabels.map((suggestion) => (
                   <Chip
                     key={suggestion}
@@ -171,55 +201,3 @@ export function PhotoLightbox({
     </Modal>
   );
 }
-
-const styles = StyleSheet.create({
-  root: {
-    flex: 1,
-  },
-  header: {
-    paddingHorizontal: space.insetMd,
-    paddingVertical: space.insetSm,
-    minHeight: 44,
-    justifyContent: "center",
-  },
-  chromeButton: {
-    width: 44,
-    height: 44,
-    borderRadius: radius.pill,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  chromePressed: {
-    opacity: 0.85,
-  },
-  body: {
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
-    gap: space.gapMd,
-    paddingHorizontal: space.insetLg,
-  },
-  preview: {
-    borderRadius: radius.md,
-    borderWidth: 1,
-  },
-  roleRow: {
-    width: "100%",
-    gap: space.gapSm,
-    alignItems: "center",
-  },
-  chipRow: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    justifyContent: "center",
-    gap: space.gapSm,
-  },
-  descriptionInput: {
-    width: "100%",
-    borderWidth: 1,
-    borderRadius: radius.md,
-    paddingHorizontal: space.insetMd,
-    paddingVertical: space.insetSm,
-    minHeight: 44,
-  },
-});

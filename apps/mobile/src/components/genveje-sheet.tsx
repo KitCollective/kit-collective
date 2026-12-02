@@ -1,11 +1,10 @@
 import type { CollectionJersey, CollectionShortcut } from "@kit/api-contract";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   type AccessibilityActionEvent,
   ActivityIndicator,
   ScrollView,
   StyleSheet,
-  Text,
   TextInput,
   View,
 } from "react-native";
@@ -44,13 +43,13 @@ import {
   shouldResetToAlleAfterGem,
 } from "@/components/genveje-sheet-logic";
 import { Button, IconButton } from "@/components/ui";
+import { type Theme, useKitTheme } from "@/kit-theme";
 import { copy } from "@/locales";
-import { useTypography } from "@/theme/brand-fonts";
-import { space } from "@/theme/tokens";
-import { useTheme } from "@/theme/use-theme";
+import { useKitFontsEnabled } from "@/theme/brand-fonts";
+import { Text } from "@/ui";
+import { textStyle } from "@/ui/text-style";
 
 const FACET_FIELDS: GenvejeFacetKind[] = ["country", "league", "club", "player"];
-const MANAGE_ROW_HEIGHT = 52;
 
 type ShortcutsSheetProps = {
   visible: boolean;
@@ -73,8 +72,10 @@ export function ShortcutsSheet({
   onShortcutSaved,
   onShortcutDeleted,
 }: ShortcutsSheetProps) {
-  const theme = useTheme();
-  const typography = useTypography();
+  const theme = useKitTheme();
+  const fontsEnabled = useKitFontsEnabled();
+  const styles = useMemo(() => shortcutsStyles(theme), [theme]);
+  const manageRowHeight = theme.size.button;
   const [mode, setMode] = useState<ShortcutsSheetMode>("list");
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -217,7 +218,7 @@ export function ShortcutsSheet({
         Math.max(
           0,
           current.startIndex +
-            Math.floor((current.offsetY + MANAGE_ROW_HEIGHT / 2) / MANAGE_ROW_HEIGHT),
+            Math.floor((current.offsetY + manageRowHeight / 2) / manageRowHeight),
         ),
       );
 
@@ -294,7 +295,7 @@ export function ShortcutsSheet({
         {mode === "list" ? (
           <View style={styles.listBody}>
             {loading || reordering ? (
-              <ActivityIndicator color={theme.fillPrimary} />
+              <ActivityIndicator color={theme.color.fillPrimary} />
             ) : (
               <ScrollView>
                 {orderedShortcuts.map((shortcut, index) => {
@@ -309,10 +310,8 @@ export function ShortcutsSheet({
                       dragOffsetY={dragOffsetY}
                       dragStartIndex={dragStartIndex}
                       dragCurrentIndex={dragCurrentIndex}
-                      themeContentMuted={theme.contentMuted}
-                      themeContentPrimary={theme.contentPrimary}
-                      typographyBody={typography.body}
-                      typographyMono={typography.mono}
+                      manageRowHeight={manageRowHeight}
+                      styles={styles}
                       onMove={(direction) => moveShortcut(index, direction)}
                       dragActive={dragActive}
                       onDragStart={() => {
@@ -338,15 +337,13 @@ export function ShortcutsSheet({
           </View>
         ) : (
           <View style={styles.formBody}>
-            <Text style={[typography.body, { color: theme.contentSecondary }]}>
+            <Text variant="body" color="contentSecondary">
               {copy.shortcuts.andHelper}
             </Text>
 
             {FACET_FIELDS.map((facetKind) => (
               <View key={facetKind} style={styles.field}>
-                <Text style={[typography.label, { color: theme.contentPrimary }]}>
-                  {resolveFacetFieldLabel(facetKind)}
-                </Text>
+                <Text variant="label">{resolveFacetFieldLabel(facetKind)}</Text>
                 <SelectField
                   value={facets[facetKind]?.label ?? null}
                   placeholder={resolveFacetPickerTitle(facetKind)}
@@ -356,21 +353,18 @@ export function ShortcutsSheet({
             ))}
 
             <View style={styles.field}>
-              <Text style={[typography.label, { color: theme.contentPrimary }]}>
-                {copy.shortcuts.nameLabel}
-              </Text>
+              <Text variant="label">{copy.shortcuts.nameLabel}</Text>
               <TextInput
                 style={[
                   styles.textInput,
-                  typography.body,
+                  textStyle(theme, { variant: "body", fontsEnabled }),
                   {
-                    color: theme.contentPrimary,
-                    borderColor: theme.borderSubtle,
-                    backgroundColor: theme.surface,
+                    borderColor: theme.color.borderSubtle,
+                    backgroundColor: theme.color.surface,
                   },
                 ]}
                 placeholder={copy.shortcuts.namePlaceholder}
-                placeholderTextColor={theme.contentMuted}
+                placeholderTextColor={theme.color.contentSecondary}
                 value={customName}
                 onChangeText={setCustomName}
               />
@@ -413,10 +407,8 @@ type ShortcutManageRowProps = {
   dragStartIndex: SharedValue<number>;
   dragCurrentIndex: SharedValue<number>;
   dragActive: SharedValue<number>;
-  themeContentMuted: string;
-  themeContentPrimary: string;
-  typographyBody: ReturnType<typeof useTypography>["body"];
-  typographyMono: ReturnType<typeof useTypography>["mono"];
+  manageRowHeight: number;
+  styles: ShortcutsStyles;
   onMove: (direction: -1 | 1) => void;
   onDragStart: () => void;
   onDragEnd: () => void;
@@ -430,10 +422,8 @@ function ShortcutManageRow({
   dragOffsetY,
   dragStartIndex,
   dragCurrentIndex,
-  themeContentMuted,
-  themeContentPrimary,
-  typographyBody,
-  typographyMono,
+  manageRowHeight,
+  styles,
   dragActive,
   onMove,
   onDragStart,
@@ -441,6 +431,7 @@ function ShortcutManageRow({
   onEdit,
   onDelete,
 }: ShortcutManageRowProps) {
+  const theme = useKitTheme();
   const animatedRowStyle = useAnimatedStyle(() => {
     if (!isDragging) {
       return {};
@@ -448,16 +439,17 @@ function ShortcutManageRow({
 
     const indexDelta = dragCurrentIndex.value - dragStartIndex.value;
     return {
-      transform: [{ translateY: dragOffsetY.value - indexDelta * MANAGE_ROW_HEIGHT }],
+      transform: [{ translateY: dragOffsetY.value - indexDelta * manageRowHeight }],
     };
-  }, [isDragging]);
+  }, [isDragging, manageRowHeight]);
 
   return (
     <Animated.View
       style={[styles.manageRow, isDragging && styles.manageRowDragging, animatedRowStyle]}
     >
       <ShortcutDragHandle
-        color={themeContentMuted}
+        color={theme.color.contentSecondary}
+        styles={styles}
         dragOffsetY={dragOffsetY}
         dragActive={dragActive}
         onMove={onMove}
@@ -469,18 +461,14 @@ function ShortcutManageRow({
         accessible
         accessibilityLabel={manageRowAccessibilityLabel(shortcut.name, shortcut.matchCount)}
       >
-        <Text
-          style={[typographyBody, { color: themeContentPrimary }]}
-          importantForAccessibility="no-hide-descendants"
-        >
-          {shortcut.name}
-        </Text>
-        <Text
-          style={[typographyMono, { color: themeContentMuted }]}
-          importantForAccessibility="no-hide-descendants"
-        >
-          {shortcut.matchCount}
-        </Text>
+        <View importantForAccessibility="no-hide-descendants">
+          <Text variant="body">{shortcut.name}</Text>
+        </View>
+        <View importantForAccessibility="no-hide-descendants">
+          <Text variant="caption" color="contentSecondary">
+            {shortcut.matchCount}
+          </Text>
+        </View>
       </View>
       <IconButton name={copy.shortcuts.edit} icon="create-outline" onPress={onEdit} />
       <IconButton name={copy.shortcuts.remove} icon="trash-outline" onPress={onDelete} />
@@ -490,6 +478,7 @@ function ShortcutManageRow({
 
 function ShortcutDragHandle({
   color,
+  styles,
   dragOffsetY,
   dragActive,
   onMove,
@@ -497,6 +486,7 @@ function ShortcutDragHandle({
   onDragEnd,
 }: {
   color: string;
+  styles: ShortcutsStyles;
   dragOffsetY: SharedValue<number>;
   dragActive: SharedValue<number>;
   onMove: (direction: -1 | 1) => void;
@@ -554,52 +544,56 @@ function ShortcutDragHandle({
   );
 }
 
-const styles = StyleSheet.create({
-  listBody: {
-    gap: space.gapMd,
-  },
-  formBody: {
-    gap: space.gapMd,
-  },
-  manageRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: space.gapSm,
-    minHeight: 44,
-    paddingVertical: space.insetSm,
-  },
-  manageRowDragging: {
-    zIndex: 1,
-    elevation: 2,
-    opacity: 0.92,
-  },
-  manageMain: {
-    flex: 1,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: space.gapMd,
-  },
-  field: {
-    gap: space.gapSm,
-  },
-  textInput: {
-    minHeight: 52,
-    borderWidth: 1,
-    borderRadius: 8,
-    paddingHorizontal: space.insetMd,
-    paddingVertical: space.insetSm,
-  },
-  dragHandle: {
-    minWidth: 44,
-    minHeight: 44,
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 4,
-  },
-  dragBar: {
-    width: 14,
-    height: 2,
-    borderRadius: 1,
-  },
-});
+type ShortcutsStyles = ReturnType<typeof shortcutsStyles>;
+
+function shortcutsStyles(theme: Theme) {
+  return StyleSheet.create({
+    listBody: {
+      gap: theme.space.md,
+    },
+    formBody: {
+      gap: theme.space.md,
+    },
+    manageRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: theme.space.sm,
+      minHeight: theme.size.hitTarget,
+      paddingVertical: theme.space.sm,
+    },
+    manageRowDragging: {
+      zIndex: 1,
+      ...theme.elevation.selected,
+    },
+    manageMain: {
+      flex: 1,
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      gap: theme.space.md,
+    },
+    field: {
+      gap: theme.space.sm,
+    },
+    textInput: {
+      minHeight: theme.size.button,
+      borderWidth: 1,
+      borderRadius: theme.radius.sm,
+      paddingHorizontal: theme.space.md,
+      paddingVertical: theme.space.sm,
+    },
+    dragHandle: {
+      // Hit-target floor (minWidth: 44, minHeight: 44) comes from theme.size.hitTarget.
+      minWidth: theme.size.hitTarget,
+      minHeight: theme.size.hitTarget,
+      alignItems: "center",
+      justifyContent: "center",
+      gap: theme.space.xs,
+    },
+    dragBar: {
+      width: theme.space.lg - theme.space.xxs,
+      height: theme.space.xxs,
+      borderRadius: theme.space.xxs / 2,
+    },
+  });
+}

@@ -1,20 +1,8 @@
-import type { ResolvedTypeRoles, TypeRoleStyle } from "@/theme/brand-fonts-resolve";
-import type { ThemeColors } from "@/theme/tokens";
+import type { Theme } from "@/kit-theme";
+import { type KitTextStyle, textStyle } from "@/ui/text-style";
 
 export type NumberEmblemSize = "md" | "lg";
 export type NumberEmblemState = "selected" | "rest" | "add";
-
-/** docs/design-system.md → Number emblem: radius 10 on both variants (not on the radius scale). */
-export const NUMBER_EMBLEM_RADIUS = 10;
-
-const TILE_SIZE: Record<NumberEmblemSize, number> = { md: 44, lg: 52 };
-const NUMERAL_ROLE: Record<NumberEmblemSize, "numeral32" | "numeral38"> = {
-  md: "numeral32",
-  lg: "numeral38",
-};
-
-/** Plus glyph on the add state. The lock gives no size or colour; flagged as a gap. */
-const ADD_ICON_SIZE = 24;
 
 export type NumberEmblemTileStyle = {
   width: number;
@@ -28,12 +16,10 @@ export type NumberEmblemTileStyle = {
   backgroundColor?: string;
 };
 
-export type NumberEmblemNumeralStyle = TypeRoleStyle & { color: string };
-
 export type NumberEmblemStyle = {
   tile: NumberEmblemTileStyle;
   /** Null on the add state: no numeral. */
-  numeral: NumberEmblemNumeralStyle | null;
+  numeral: KitTextStyle | null;
   /** Null unless the state is add. */
   icon: { size: number; color: string } | null;
   /** The tile is fixed; the numeral never follows Dynamic Type. */
@@ -41,16 +27,17 @@ export type NumberEmblemStyle = {
 };
 
 export function numberEmblemStyle(
+  theme: Theme,
   size: NumberEmblemSize,
   state: NumberEmblemState,
-  colors: ThemeColors,
-  typography: ResolvedTypeRoles,
+  fontsEnabled = true,
 ): NumberEmblemStyle {
-  const dimension = TILE_SIZE[size];
+  const dimension = size === "lg" ? theme.size.button : theme.size.hitTarget;
+  const variant = size === "lg" ? "season" : "seasonMd";
   const base = {
     width: dimension,
     height: dimension,
-    borderRadius: NUMBER_EMBLEM_RADIUS,
+    borderRadius: theme.radius.md,
     alignItems: "center",
     justifyContent: "center",
   } as const;
@@ -61,10 +48,10 @@ export function numberEmblemStyle(
         ...base,
         borderWidth: 1,
         borderStyle: "dashed",
-        borderColor: colors.borderSubtle,
+        borderColor: theme.color.borderSubtle,
       },
       numeral: null,
-      icon: { size: ADD_ICON_SIZE, color: colors.contentSecondary },
+      icon: { size: theme.space.xl, color: theme.color.contentSecondary },
       allowFontScaling: false,
     };
   }
@@ -74,12 +61,13 @@ export function numberEmblemStyle(
     tile: {
       ...base,
       borderWidth: 0,
-      backgroundColor: selected ? colors.fillPrimary : colors.fillSecondary,
+      backgroundColor: selected ? theme.color.fillPrimary : theme.color.fillSecondary,
     },
-    numeral: {
-      ...typography[NUMERAL_ROLE[size]],
-      color: selected ? colors.contentInverse : colors.contentPrimary,
-    },
+    numeral: textStyle(theme, {
+      variant,
+      color: selected ? "contentInverse" : "contentPrimary",
+      fontsEnabled,
+    }),
     icon: null,
     allowFontScaling: false,
   };
