@@ -25,6 +25,7 @@ import { buildSendBidSummary, sendBidNotice } from "@/search/send-bid-summary";
 import { useSearchLoad } from "@/search/use-search-load";
 import { useStableSafeAreaInsets } from "@/theme/use-stable-safe-area-insets";
 import { AmountField, Button, DrillHeader, Screen } from "@/ui";
+import { useLargeText } from "@/ui/use-large-text";
 
 export default function SendBidScreen() {
   const { jerseyId, returnTo } = useLocalSearchParams<{
@@ -34,6 +35,7 @@ export default function SendBidScreen() {
   const router = useRouter();
   const { accessToken } = useAuth();
   const insets = useStableSafeAreaInsets();
+  const { largeText } = useLargeText();
   const navigation = useNavigation();
   const [keyboardVisible, setKeyboardVisible] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -168,6 +170,9 @@ export default function SendBidScreen() {
 
   const primaryPhoto = peerJersey.photos[0];
   const notice = sendBidNotice({ ownerHandle: peerJersey.ownerHandle, error });
+  // With large text the explaining sentence would eat the screen above the button: it scrolls with
+  // the form. An error stays by the button, where it is seen.
+  const noticeInScroll = largeText && !notice.failed;
 
   return (
     <Screen testID="send-bid">
@@ -197,13 +202,14 @@ export default function SendBidScreen() {
             />
             <SendBidChips amount={amount} disabled={submitting} onChangeAmount={setAmount} />
             <SendBidNoteRow note={note} disabled={submitting} onEdit={openNote} />
+            {noticeInScroll ? <SendBidNotice {...notice} /> : null}
           </SendBidAmount>
         </SearchScroll>
         <SearchDock
           hairline={false}
           bottomPadding={sendBidDockBottomPadding(keyboardVisible, insets.bottom, false)}
         >
-          <SendBidNotice {...notice} />
+          {noticeInScroll ? null : <SendBidNotice {...notice} />}
           <Button
             label={submitButton.label}
             testID="bid-submit"

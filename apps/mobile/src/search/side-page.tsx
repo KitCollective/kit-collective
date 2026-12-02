@@ -5,7 +5,9 @@ import { resolvePhotoUrl } from "@/api/collection";
 import { useKitTheme } from "@/kit-theme";
 import { copy } from "@/locales";
 import { Crest, JerseyOfferTile, SeasonTabs, WishTile } from "@/ui";
-import { jerseyGridStyle, jerseyPairs } from "./jersey-grid-style";
+import { inRows } from "@/ui/large-text";
+import { useGridColumns } from "@/ui/use-large-text";
+import { jerseyGridStyle } from "./jersey-grid-style";
 import { PageIdentity } from "./page-identity";
 import { searchTilePhotoSource } from "./search-tile-photo";
 import { sideMarkPath } from "./search-view-model";
@@ -33,6 +35,7 @@ export function SidePageBody({
   onWish: (href: ReturnType<typeof sideWishHref>) => void;
 }) {
   const grid = jerseyGridStyle(useKitTheme());
+  const columns = useGridColumns();
   const [chosen, setChosen] = useState(ALL_SEASONS);
   const page = buildSidePage(drill);
   // A reload can take the chosen season's last jersey away.
@@ -70,9 +73,9 @@ export function SidePageBody({
         onChange={setChosen}
       />
       <View testID="side-page-grid" style={grid.grid}>
-        {jerseyPairs(cells).map((pair) => (
-          <View key={pair[0] === "wish" ? "wish" : pair[0]?.id} style={grid.row}>
-            {pair.map((card) =>
+        {inRows(cells, columns).map((rowCells) => (
+          <View key={rowCells[0] === "wish" ? "wish" : rowCells[0]?.id} style={grid.row}>
+            {rowCells.map((card) =>
               card === "wish" ? (
                 <WishTile
                   key="wish"
@@ -95,7 +98,7 @@ export function SidePageBody({
                 />
               ),
             )}
-            {pair.length === 1 ? <View style={grid.cell} /> : null}
+            {columns === 2 && rowCells.length === 1 ? <View style={grid.cell} /> : null}
           </View>
         ))}
       </View>

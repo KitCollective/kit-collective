@@ -1,5 +1,6 @@
 import type { CollectionJersey } from "@kit/api-contract";
 import { copy, localeTag } from "@/locales";
+import { inRows } from "@/ui/large-text";
 
 /**
  * Pure Samling view-model (docs/design-system.md, Revision 2026-11-28 → Collection, and
@@ -218,13 +219,11 @@ export function buildCollectionView(input: {
   return { teamKey, viewCounts, groups, noResult };
 }
 
-const TILES_PER_ROW = 2;
-
 /**
  * `numColumns={2}` cannot hold a heading, so the list is one flat array of heading and
- * two-tile rows. Every group starts on a new row.
+ * rows of `columns` tiles (two, one with large text). Every group starts on a new row.
  */
-export function toListRows(groups: CollectionGroup[]): CollectionListRow[] {
+export function toListRows(groups: CollectionGroup[], columns: 1 | 2): CollectionListRow[] {
   const rows: CollectionListRow[] = [];
   for (const group of groups) {
     if (group.label !== null) {
@@ -236,9 +235,8 @@ export function toListRows(groups: CollectionGroup[]): CollectionListRow[] {
         ...(group.filtered ? { filtered: true } : {}),
       });
     }
-    for (let index = 0; index < group.tiles.length; index += TILES_PER_ROW) {
-      const tiles = group.tiles.slice(index, index + TILES_PER_ROW);
-      rows.push({ kind: "row", key: `row-${tiles[0]?.id ?? index}`, tiles });
+    for (const tiles of inRows(group.tiles, columns)) {
+      rows.push({ kind: "row", key: `row-${tiles[0]?.id}`, tiles });
     }
   }
   return rows;

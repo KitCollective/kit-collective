@@ -50,6 +50,7 @@ import { ProfilePrompt } from "@/profile-prompt/profile-prompt";
 import { securePromptStore } from "@/profile-prompt/secure-prompt-store";
 import { useStableSafeAreaInsets } from "@/theme/use-stable-safe-area-insets";
 import { Banner, EmptyState, Inset, Screen, Text } from "@/ui";
+import { useGridColumns } from "@/ui/use-large-text";
 
 export default function CollectionScreen() {
   return <PlacePagerScreen place="collection" />;
@@ -210,7 +211,11 @@ function CollectionHome() {
     () => buildCollectionView({ jerseys, teamKey, view: prefs.view, sort: prefs.sort }),
     [jerseys, teamKey, prefs.view, prefs.sort],
   );
-  const listRows = useMemo(() => toListRows(collectionView.groups), [collectionView.groups]);
+  const columns = useGridColumns();
+  const listRows = useMemo(
+    () => toListRows(collectionView.groups, columns),
+    [collectionView.groups, columns],
+  );
 
   const dismissPrompt = () => {
     setProfilePromptState("dismissed");
@@ -379,6 +384,7 @@ function CollectionHome() {
           ) : (
             <CollectionGrid
               rows={listRows}
+              columns={columns}
               accessToken={accessToken}
               bottomInset={tabBarPadding}
               onOpen={openJerseyDetail}

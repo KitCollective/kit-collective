@@ -402,3 +402,7 @@ A slice whose PR head holds its slice flow (`apps/mobile/.maestro/slices/<KEY>.y
 ## Raw styling in the mobile app
 
 `scripts/check-mobile-design-tokens.mjs` fails on a numeric style value or a font name outside the theme modules. `scripts/mobile-style-baseline.json` counts the files that had them before Trøjerummet; the counts must match the code and may only shrink against the base branch.
+
+## Fixed height in the mobile app
+
+`scripts/check-mobile-fixed-height.mjs` (`pnpm check:mobile-fixed-height`) fails when a style object under `apps/mobile/app` or `apps/mobile/src` sets `height` (not `minHeight`, `maxHeight` or `lineHeight`) in a file that does not already hold that many in `scripts/mobile-fixed-height-baseline.json`. It enforces docs/design-system.md → Trøjerummet 7 → Large text, rule 2 (height is a minimum). It cannot tell a box with text from a box with an icon, a photo or a hairline, so it counts every fixed height instead of guessing: the baseline is what stood in the app on 2026-12-02, mostly icon boxes, avatars, crests, photos, rails and switches, with a few image sizes and theme tokens. Some in the capture flow (tab and header rows) may hold text and are follow-up work. The baseline may only shrink: a count above it fails, and so does a count below it until the baseline is lowered with `--write`. Tests: `scripts/tests/check-mobile-fixed-height.test.mjs`. Prevents repeating ticket 35's finding that six of nine screens broke at the largest accessibility text size. Tighten only.

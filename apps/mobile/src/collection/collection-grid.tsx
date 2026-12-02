@@ -7,13 +7,21 @@ import { JerseyTile, Text } from "@/ui";
 
 type CollectionGridProps = {
   rows: CollectionListRow[];
+  /** Tiles per row, the same number the rows were cut with. */
+  columns: 1 | 2;
   accessToken: string | null;
   /** Room for the native tab bar under the last row. */
   bottomInset: number;
   onOpen: (jerseyId: string) => void;
 };
 
-export function CollectionGrid({ rows, accessToken, bottomInset, onOpen }: CollectionGridProps) {
+export function CollectionGrid({
+  rows,
+  columns,
+  accessToken,
+  bottomInset,
+  onOpen,
+}: CollectionGridProps) {
   const style = collectionGridStyle(useKitTheme());
   const headers = accessToken ? { Authorization: `Bearer ${accessToken}` } : undefined;
 
@@ -56,7 +64,7 @@ export function CollectionGrid({ rows, accessToken, bottomInset, onOpen }: Colle
                 />
               );
             })}
-            {row.tiles.length === 1 ? <View style={style.cell} /> : null}
+            {row.tiles.length === 1 && columns === 2 ? <View style={style.cell} /> : null}
           </View>
         )
       }

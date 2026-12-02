@@ -26,6 +26,7 @@
     "check:kit-db-test-database-isolation": "node scripts/check-kit-db-test-database-isolation.mjs",
     "check:mobile-tab-bar": "node scripts/check-mobile-tab-bar.mjs",
     "check:mobile-design-tokens": "node scripts/check-mobile-design-tokens.mjs",
+    "check:mobile-fixed-height": "node scripts/check-mobile-fixed-height.mjs",
     "check:mobile-collection-ui-evidence": "node scripts/check-mobile-collection-ui-evidence.mjs",
     "check:mobile-drag-reorder": "node scripts/check-mobile-drag-reorder.mjs",
     "check:mobile-add-form-wiring": "node scripts/check-mobile-add-form-wiring.mjs",

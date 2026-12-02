@@ -6,12 +6,14 @@ export function searchSectionStyle(theme: Theme) {
     heading: {
       flexDirection: "row" as const,
       alignItems: "center" as const,
+      // With large text the action goes under the title instead of cutting it.
+      flexWrap: "wrap" as const,
       justifyContent: "space-between" as const,
       paddingHorizontal: theme.space.lg,
       // As tall as its Se alle, so headings with and without one sit alike.
       minHeight: theme.size.hitTarget,
     },
-    title: { flexDirection: "row" as const, gap: theme.space.xs },
+    title: { flexDirection: "row" as const, flexShrink: 1, gap: theme.space.xs },
     body: { paddingBottom: theme.space.xxl, gap: theme.space.lg },
     notice: {
       paddingHorizontal: theme.space.lg,
