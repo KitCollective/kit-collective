@@ -1,15 +1,10 @@
 import { Ionicons } from "@expo/vector-icons";
+import { useMemo } from "react";
 import { Image, Pressable, StyleSheet, Text, View } from "react-native";
 import type { OverviewRow } from "@/capture/captureOverview";
-import { useTypography } from "@/theme/brand-fonts";
-import { radius, space } from "@/theme/tokens";
-import { useTheme } from "@/theme/use-theme";
-
-const THUMB_WIDTH = space.insetLg * 2;
-const THUMB_HEIGHT = (THUMB_WIDTH * 5) / 4;
-/** One fixed width so the trailing status of every row starts on the same x. */
-const STATUS_WIDTH = space.insetLg * 4;
-const DOT_SIZE = space.insetSm;
+import { type Theme, useKitTheme } from "@/kit-theme";
+import { useKitFontsEnabled } from "@/theme/brand-fonts";
+import { textStyle } from "@/ui/text-style";
 
 type CaptureOverviewRowProps = {
   row: OverviewRow;
@@ -29,8 +24,9 @@ export function CaptureOverviewRow({
   onPress,
   disabled = false,
 }: CaptureOverviewRowProps) {
-  const theme = useTheme();
-  const typography = useTypography();
+  const theme = useKitTheme();
+  const fontsEnabled = useKitFontsEnabled();
+  const styles = useMemo(() => rowStyles(theme), [theme]);
   const saved = row.kind === "saved";
   const inert = saved || disabled;
 
@@ -56,40 +52,42 @@ export function CaptureOverviewRow({
         <Image
           source={{ uri: row.thumbUri }}
           accessibilityIgnoresInvertColors
-          style={[styles.thumb, { backgroundColor: theme.fillSecondary }]}
+          style={[styles.thumb, { backgroundColor: theme.color.fillSecondary }]}
         />
       ) : (
-        <View style={[styles.thumb, { backgroundColor: theme.fillSecondary }]} />
+        <View style={[styles.thumb, { backgroundColor: theme.color.fillSecondary }]} />
       )}
       <View style={styles.copy}>
-        <Text numberOfLines={1} style={[typography.headingSm, { color: theme.contentPrimary }]}>
+        <Text numberOfLines={1} style={textStyle(theme, { variant: "headingSm", fontsEnabled })}>
           {row.title}
         </Text>
-        <Text numberOfLines={1} style={[typography.mono, { color: theme.contentSecondary }]}>
+        <Text
+          numberOfLines={1}
+          style={textStyle(theme, { variant: "caption", color: "contentSecondary", fontsEnabled })}
+        >
           {row.meta}
         </Text>
       </View>
       <View style={styles.status} testID={`${testID}-status`}>
         {row.status === "check" ? (
-          <View style={[styles.dot, { backgroundColor: theme.warning }]} />
+          <View style={[styles.dot, { backgroundColor: theme.color.attention }]} />
         ) : null}
         {saved ? (
           <Ionicons
             name="checkmark-circle"
-            size={20}
-            color={theme.success}
+            size={theme.size.crest.sm}
+            color={theme.color.success}
             accessibilityElementsHidden
           />
         ) : null}
         {row.statusLabel ? (
           <Text
             numberOfLines={1}
-            style={[
-              typography.labelSm,
-              {
-                color: row.status === "check" ? theme.contentPrimary : theme.contentSecondary,
-              },
-            ]}
+            style={textStyle(theme, {
+              variant: "label",
+              color: row.status === "check" ? "contentPrimary" : "contentSecondary",
+              fontsEnabled,
+            })}
           >
             {row.statusLabel}
           </Text>
@@ -99,39 +97,45 @@ export function CaptureOverviewRow({
   );
 }
 
-const styles = StyleSheet.create({
-  row: {
-    minHeight: THUMB_HEIGHT,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: space.gapMd,
-  },
-  pressed: {
-    opacity: 0.9,
-  },
-  /** The lock names `opacity.disabled` but gives no value (no token either); 0.4 as Switch and List row lock it. */
-  dimmed: {
-    opacity: 0.4,
-  },
-  thumb: {
-    width: THUMB_WIDTH,
-    height: THUMB_HEIGHT,
-    borderRadius: radius.sm,
-  },
-  copy: {
-    flex: 1,
-    minWidth: 0,
-  },
-  status: {
-    width: STATUS_WIDTH,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "flex-end",
-    gap: space.gapSm,
-  },
-  dot: {
-    width: DOT_SIZE,
-    height: DOT_SIZE,
-    borderRadius: radius.pill,
-  },
-});
+function rowStyles(theme: Theme) {
+  const thumbWidth = theme.space.lg * 2;
+  const thumbHeight = thumbWidth / theme.size.tileAspect;
+
+  return StyleSheet.create({
+    row: {
+      minHeight: thumbHeight,
+      flexDirection: "row",
+      alignItems: "center",
+      gap: theme.space.md,
+    },
+    pressed: {
+      opacity: 0.9,
+    },
+    /** The lock names `opacity.disabled` but gives no value (no token either); 0.4 as Switch and List row lock it. */
+    dimmed: {
+      opacity: 0.4,
+    },
+    thumb: {
+      width: thumbWidth,
+      height: thumbHeight,
+      borderRadius: theme.radius.sm,
+    },
+    copy: {
+      flex: 1,
+      minWidth: 0,
+    },
+    /** One fixed width so the trailing status of every row starts on the same x. */
+    status: {
+      width: theme.space.lg * 4,
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "flex-end",
+      gap: theme.space.sm,
+    },
+    dot: {
+      width: theme.space.sm,
+      height: theme.space.sm,
+      borderRadius: theme.radius.pill,
+    },
+  });
+}

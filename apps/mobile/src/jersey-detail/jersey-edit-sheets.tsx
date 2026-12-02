@@ -1,4 +1,3 @@
-import { Ionicons } from "@expo/vector-icons";
 import type { CollectionJersey } from "@kit/api-contract";
 import { JERSEY_SIZES, KIT_TYPES } from "@kit/domain";
 import { useEffect, useRef, useState } from "react";
@@ -8,7 +7,6 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  Text,
   useWindowDimensions,
   View,
 } from "react-native";
@@ -26,10 +24,9 @@ import {
   seasonDecades,
   sortSeasonsNewestFirst,
 } from "@/jersey-detail/jersey-edit";
+import { useKitTheme } from "@/kit-theme";
 import { copy } from "@/locales";
-import { useTypography } from "@/theme/brand-fonts";
-import { space } from "@/theme/tokens";
-import { useTheme } from "@/theme/use-theme";
+import { Icon, Text } from "@/ui";
 
 type Option = { key: string; label: string; selected: boolean; edit: JerseyEdit };
 
@@ -62,8 +59,7 @@ export function JerseyFactSheet({
   onDismiss,
   onModalHide,
 }: FactSheetProps) {
-  const theme = useTheme();
-  const typography = useTypography();
+  const theme = useKitTheme();
   const lastKey = useRef<ChipFactKey>("type");
   if (factKey) {
     lastKey.current = factKey;
@@ -125,7 +121,7 @@ export function JerseyFactSheet({
       <View
         accessibilityRole="radiogroup"
         testID={`jersey-detail-sheet-${key}`}
-        style={styles.chips}
+        style={[styles.chips, { gap: theme.space.sm }]}
       >
         {options.map((option) => (
           <Chip
@@ -141,12 +137,16 @@ export function JerseyFactSheet({
           />
         ))}
       </View>
-      {key === "badge" && patchesLoading ? <ActivityIndicator color={theme.fillPrimary} /> : null}
+      {key === "badge" && patchesLoading ? (
+        <ActivityIndicator color={theme.color.fillPrimary} />
+      ) : null}
       {key === "badge" && patchesError ? (
-        <Text style={[typography.caption, { color: theme.contentMuted }]}>{patchesError}</Text>
+        <Text variant="caption" color="contentSecondary">
+          {patchesError}
+        </Text>
       ) : null}
       {key === "badge" && !patchesLoading && !patchesError && patches.length === 0 ? (
-        <Text style={[typography.caption, { color: theme.contentMuted }]}>
+        <Text variant="caption" color="contentSecondary">
           {copy.jerseyDetail.factSheet.noBadges}
         </Text>
       ) : null}
@@ -212,7 +212,6 @@ type SeasonSheetProps = {
   onModalHide: () => void;
 };
 
-const SEASON_ROW_MIN_HEIGHT = 56;
 const SEASON_LIST_MAX = 0.4;
 
 /**
@@ -229,8 +228,7 @@ export function JerseySeasonSheet({
   onDismiss,
   onModalHide,
 }: SeasonSheetProps) {
-  const theme = useTheme();
-  const typography = useTypography();
+  const theme = useKitTheme();
   const { height } = useWindowDimensions();
   const listRef = useRef<Animated.ScrollView>(null);
   const rowTops = useRef(new Map<string, number>());
@@ -311,21 +309,19 @@ export function JerseySeasonSheet({
             testID={`jersey-detail-season-option-${season.label}`}
             style={({ pressed }) => [
               styles.seasonRow,
-              (pressed || selected) && { backgroundColor: theme.fillSecondary },
+              {
+                minHeight: theme.size.row,
+                gap: theme.space.md,
+                paddingHorizontal: theme.space.sm,
+              },
+              (pressed || selected) && { backgroundColor: theme.color.fillSecondary },
             ]}
           >
             <Mark label={season.label} />
-            <Text style={[typography.body, styles.seasonLabel, { color: theme.contentPrimary }]}>
-              {season.label}
-            </Text>
-            {selected ? (
-              <Ionicons
-                name="checkmark"
-                size={20}
-                color={theme.contentPrimary}
-                accessibilityElementsHidden
-              />
-            ) : null}
+            <View style={styles.seasonLabel}>
+              <Text variant="body">{season.label}</Text>
+            </View>
+            {selected ? <Icon name="checkmark" /> : null}
           </Pressable>
         );
       })}
@@ -338,7 +334,7 @@ export function JerseySeasonSheet({
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.decades}
+          contentContainerStyle={{ gap: theme.space.sm, paddingBottom: theme.space.sm }}
           accessibilityLabel={copy.jerseyDetail.seasonSheet.jumpToDecade}
         >
           {decades.map((decade) => (
@@ -351,10 +347,14 @@ export function JerseySeasonSheet({
           ))}
         </ScrollView>
       ) : null}
-      {loading ? <ActivityIndicator color={theme.fillPrimary} /> : null}
-      {error ? <Text style={[typography.caption, { color: theme.danger }]}>{error}</Text> : null}
+      {loading ? <ActivityIndicator color={theme.color.fillPrimary} /> : null}
+      {error ? (
+        <Text variant="caption" color="danger">
+          {error}
+        </Text>
+      ) : null}
       {!loading && !error && seasons.length === 0 ? (
-        <Text style={[typography.caption, { color: theme.contentMuted }]}>
+        <Text variant="caption" color="contentSecondary">
           {copy.jerseyDetail.seasonSheet.empty}
         </Text>
       ) : null}
@@ -386,6 +386,7 @@ export function JerseyClubChangeSheet({
   onKeep,
   onModalHide,
 }: ClubChangeSheetProps) {
+  const theme = useKitTheme();
   const last = useRef<ClubChangeCopy | null>(null);
   if (copy) {
     last.current = copy;
@@ -400,14 +401,18 @@ export function JerseyClubChangeSheet({
       onModalHide={onModalHide}
     >
       {shown ? (
-        <View style={styles.changeBody} testID="jersey-detail-club-change">
-          <View accessible accessibilityLabel={shown.accessibilityLabel} style={styles.changeLists}>
+        <View style={{ gap: theme.space.lg }} testID="jersey-detail-club-change">
+          <View
+            accessible
+            accessibilityLabel={shown.accessibilityLabel}
+            style={{ gap: theme.space.md }}
+          >
             <ChangeList heading={shown.keptHeading} items={shown.kept} />
             {shown.reset.length > 0 ? (
               <ChangeList heading={shown.resetHeading} items={shown.reset} />
             ) : null}
           </View>
-          <View style={styles.actions}>
+          <View style={{ gap: theme.space.sm }}>
             <Button
               label={shown.confirmLabel}
               variant="primary"
@@ -430,13 +435,14 @@ export function JerseyClubChangeSheet({
 }
 
 function ChangeList({ heading, items }: { heading: string; items: readonly string[] }) {
-  const theme = useTheme();
-  const typography = useTypography();
+  const theme = useKitTheme();
 
   return (
-    <View style={styles.changeList}>
-      <Text style={[typography.caption, { color: theme.contentSecondary }]}>{heading}</Text>
-      <Text style={[typography.body, { color: theme.contentPrimary }]}>{items.join(" · ")}</Text>
+    <View style={{ gap: theme.space.sm }}>
+      <Text variant="caption" color="contentSecondary">
+        {heading}
+      </Text>
+      <Text variant="body">{items.join(" · ")}</Text>
     </View>
   );
 }
@@ -445,32 +451,12 @@ const styles = StyleSheet.create({
   chips: {
     flexDirection: "row",
     flexWrap: "wrap",
-    gap: space.gapSm,
-  },
-  decades: {
-    gap: space.gapSm,
-    paddingBottom: space.gapSm,
   },
   seasonRow: {
-    minHeight: SEASON_ROW_MIN_HEIGHT,
     flexDirection: "row",
     alignItems: "center",
-    gap: space.gapMd,
-    paddingHorizontal: space.insetSm,
   },
   seasonLabel: {
     flex: 1,
-  },
-  changeBody: {
-    gap: space.gapLg,
-  },
-  changeLists: {
-    gap: space.gapMd,
-  },
-  changeList: {
-    gap: space.gapSm,
-  },
-  actions: {
-    gap: space.gapSm,
   },
 });

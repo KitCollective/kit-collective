@@ -1,5 +1,5 @@
 import { Ionicons } from "@expo/vector-icons";
-import { useEffect, useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import Animated, {
   Easing,
@@ -10,11 +10,10 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 import type { CaptureJerseyDraft } from "@/capture/captureSessionTypes";
+import { type Theme, useKitTheme } from "@/kit-theme";
 import { copy } from "@/locales";
-import { useTypography } from "@/theme/brand-fonts";
-import { motion, radius, space, type } from "@/theme/tokens";
-import { useReduceMotion } from "@/theme/use-reduce-motion";
-import { useTheme } from "@/theme/use-theme";
+import { useKitFontsEnabled } from "@/theme/brand-fonts";
+import { textStyle } from "@/ui/text-style";
 
 type JerseyTabBarProps = {
   drafts: CaptureJerseyDraft[];
@@ -25,36 +24,40 @@ type JerseyTabBarProps = {
   showPhotoCount?: boolean;
 };
 
-const TAB_SIZE = 44;
-const BADGE_OUTSET = space.insetSm;
-const LOCK_EASE = Easing.bezier(0.4, 0, 0.2, 1);
-export const JERSEY_TAB_STEP = TAB_SIZE + space.gapSm;
+/** The lock's easing as a reanimated function (the same curve `theme.motion.easing.out` names). */
+function lockEase(theme: Theme) {
+  return Easing.bezier(...theme.motion.easing.out);
+}
+
+export function jerseyTabStep(theme: Theme): number {
+  return theme.size.hitTarget + theme.space.sm;
+}
 
 /** Width of the index with `count` jerseys plus the add circle, for the one-jersey header slot. */
-export function jerseyTabBarWidth(count: number): number {
-  return (count + 1) * TAB_SIZE + count * space.gapSm + BADGE_OUTSET;
+export function jerseyTabBarWidth(theme: Theme, count: number): number {
+  return (count + 1) * theme.size.hitTarget + count * theme.space.sm + theme.space.sm;
 }
 
-export function jerseyTabPillX(index: number): number {
-  return Math.max(0, index) * JERSEY_TAB_STEP;
+export function jerseyTabPillX(theme: Theme, index: number): number {
+  return Math.max(0, index) * jerseyTabStep(theme);
 }
 
-function tabEntering() {
+function tabEntering(theme: Theme) {
   return new Keyframe({
     0: {
       opacity: 0,
-      transform: [{ scale: 0.95 }],
+      transform: [{ scale: theme.motion.pressScale }],
     },
     100: {
       opacity: 1,
       transform: [{ scale: 1 }],
-      easing: LOCK_EASE,
+      easing: lockEase(theme),
     },
-  }).duration(motion.slow);
+  }).duration(theme.motion.duration.base);
 }
 
-function stripLayout() {
-  return LinearTransition.duration(motion.slow).easing(LOCK_EASE);
+function stripLayout(theme: Theme) {
+  return LinearTransition.duration(theme.motion.duration.base).easing(lockEase(theme));
 }
 
 export function JerseyTabBar({
@@ -64,14 +67,15 @@ export function JerseyTabBar({
   onAddJersey,
   showPhotoCount = true,
 }: JerseyTabBarProps) {
-  const theme = useTheme();
-  const typography = useTypography();
-  const reduceMotion = useReduceMotion();
+  const theme = useKitTheme();
+  const fontsEnabled = useKitFontsEnabled();
+  const reduceMotion = theme.motion.reduced;
+  const styles = useMemo(() => tabBarStyles(theme), [theme]);
   const selectedIndex = Math.max(
     0,
     drafts.findIndex((draft) => draft.id === activeDraftId),
   );
-  const pillX = useSharedValue(jerseyTabPillX(selectedIndex));
+  const pillX = useSharedValue(jerseyTabPillX(theme, selectedIndex));
   const pillMounted = useRef(false);
   const seenIdsRef = useRef<Set<string> | null>(null);
   if (seenIdsRef.current === null) {
@@ -85,14 +89,14 @@ export function JerseyTabBar({
   }, [drafts]);
 
   useEffect(() => {
-    const nextX = jerseyTabPillX(selectedIndex);
+    const nextX = jerseyTabPillX(theme, selectedIndex);
     if (!pillMounted.current || reduceMotion) {
       pillMounted.current = true;
       pillX.set(nextX);
       return;
     }
-    pillX.set(withTiming(nextX, { duration: motion.slow, easing: LOCK_EASE }));
-  }, [pillX, reduceMotion, selectedIndex]);
+    pillX.set(withTiming(nextX, { duration: theme.motion.duration.base, easing: lockEase(theme) }));
+  }, [pillX, reduceMotion, selectedIndex, theme]);
 
   const pillStyle = useAnimatedStyle(() => ({
     transform: [{ translateX: pillX.get() }],
@@ -118,8 +122,8 @@ export function JerseyTabBar({
             return (
               <Animated.View
                 key={draft.id}
-                entering={!reduceMotion && isNew ? tabEntering() : undefined}
-                layout={reduceMotion ? undefined : stripLayout()}
+                entering={!reduceMotion && isNew ? tabEntering(theme) : undefined}
+                layout={reduceMotion ? undefined : stripLayout(theme)}
                 style={styles.tabWrap}
               >
                 <Pressable
@@ -129,11 +133,11 @@ export function JerseyTabBar({
                   onPress={() => onSelectDraft(draft.id)}
                   style={({ pressed }) => [
                     styles.tab,
-                    { backgroundColor: theme.fillSecondary },
+                    { backgroundColor: theme.color.fillSecondary },
                     pressed && styles.pressed,
                   ]}
                 >
-                  <Text style={[typography.label, { color: theme.contentPrimary }]}>
+                  <Text style={textStyle(theme, { variant: "label", fontsEnabled })}>
                     {jerseyNumber}
                   </Text>
                 </Pressable>
@@ -142,19 +146,18 @@ export function JerseyTabBar({
                     style={[
                       styles.countBadge,
                       {
-                        backgroundColor: selected ? theme.surface : theme.fillPrimary,
-                        borderColor: theme.canvas,
+                        backgroundColor: selected ? theme.color.surface : theme.color.fillPrimary,
+                        borderColor: theme.color.canvas,
                       },
                     ]}
                     accessibilityElementsHidden
                   >
                     <Text
-                      style={[
-                        typography.captionSm,
-                        {
-                          color: selected ? theme.contentPrimary : theme.contentInverse,
-                        },
-                      ]}
+                      style={textStyle(theme, {
+                        variant: "caption",
+                        color: selected ? "contentPrimary" : "contentInverse",
+                        fontsEnabled,
+                      })}
                     >
                       {photoCount}
                     </Text>
@@ -167,12 +170,18 @@ export function JerseyTabBar({
           <Animated.View
             pointerEvents="none"
             accessibilityElementsHidden
-            style={[styles.pill, { backgroundColor: theme.fillPrimary }, pillStyle]}
+            style={[styles.pill, { backgroundColor: theme.color.fillPrimary }, pillStyle]}
           >
             <Animated.View style={[styles.inverseRow, inverseStyle]}>
               {drafts.map((draft, index) => (
                 <View key={`inverse-${draft.id}`} style={styles.inverseCell}>
-                  <Text style={[typography.label, { color: theme.contentInverse }]}>
+                  <Text
+                    style={textStyle(theme, {
+                      variant: "label",
+                      color: "contentInverse",
+                      fontsEnabled,
+                    })}
+                  >
                     {index + 1}
                   </Text>
                 </View>
@@ -181,7 +190,7 @@ export function JerseyTabBar({
           </Animated.View>
         </View>
 
-        <Animated.View key="add-jersey" layout={reduceMotion ? undefined : stripLayout()}>
+        <Animated.View key="add-jersey" layout={reduceMotion ? undefined : stripLayout(theme)}>
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={copy.capture.common.addJersey}
@@ -189,14 +198,14 @@ export function JerseyTabBar({
             onPress={onAddJersey}
             style={({ pressed }) => [
               styles.addButton,
-              { backgroundColor: theme.fillSecondary },
+              { backgroundColor: theme.color.fillSecondary },
               pressed && styles.pressed,
             ]}
           >
             <Ionicons
               name="add"
-              size={22}
-              color={theme.contentPrimary}
+              size={theme.space.xl}
+              color={theme.color.contentPrimary}
               accessibilityElementsHidden
             />
           </Pressable>
@@ -206,75 +215,81 @@ export function JerseyTabBar({
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    minHeight: TAB_SIZE + BADGE_OUTSET,
-  },
-  strip: {
-    gap: space.gapSm,
-    alignItems: "center",
-    paddingTop: BADGE_OUTSET,
-    paddingRight: BADGE_OUTSET,
-  },
-  tabTrack: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: space.gapSm,
-  },
-  pill: {
-    position: "absolute",
-    top: 0,
-    left: 0,
-    width: TAB_SIZE,
-    height: TAB_SIZE,
-    borderRadius: radius.pill,
-    overflow: "hidden",
-    zIndex: 1,
-  },
-  inverseRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: space.gapSm,
-  },
-  inverseCell: {
-    width: TAB_SIZE,
-    height: TAB_SIZE,
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  tabWrap: {
-    width: TAB_SIZE,
-    height: TAB_SIZE,
-  },
-  addButton: {
-    width: TAB_SIZE,
-    height: TAB_SIZE,
-    borderRadius: radius.pill,
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  tab: {
-    width: TAB_SIZE,
-    height: TAB_SIZE,
-    borderRadius: radius.pill,
-    justifyContent: "center",
-    alignItems: "center",
-    overflow: "hidden",
-  },
-  pressed: {
-    opacity: 0.9,
-    transform: [{ scale: 0.97 }],
-  },
-  countBadge: {
-    position: "absolute",
-    top: -BADGE_OUTSET,
-    right: -BADGE_OUTSET,
-    minWidth: type.captionSm.lineHeight,
-    height: type.captionSm.lineHeight,
-    borderRadius: radius.pill,
-    borderWidth: 1,
-    alignItems: "center",
-    justifyContent: "center",
-    zIndex: 2,
-  },
-});
+function tabBarStyles(theme: Theme) {
+  const tab = theme.size.hitTarget;
+  const outset = theme.space.sm;
+  const badge = theme.type.caption.lineHeight;
+
+  return StyleSheet.create({
+    container: {
+      minHeight: tab + outset,
+    },
+    strip: {
+      gap: theme.space.sm,
+      alignItems: "center",
+      paddingTop: outset,
+      paddingRight: outset,
+    },
+    tabTrack: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: theme.space.sm,
+    },
+    pill: {
+      position: "absolute",
+      top: 0,
+      left: 0,
+      width: tab,
+      height: tab,
+      borderRadius: theme.radius.pill,
+      overflow: "hidden",
+      zIndex: 1,
+    },
+    inverseRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: theme.space.sm,
+    },
+    inverseCell: {
+      width: tab,
+      height: tab,
+      justifyContent: "center",
+      alignItems: "center",
+    },
+    tabWrap: {
+      width: tab,
+      height: tab,
+    },
+    addButton: {
+      width: tab,
+      height: tab,
+      borderRadius: theme.radius.pill,
+      justifyContent: "center",
+      alignItems: "center",
+    },
+    tab: {
+      width: tab,
+      height: tab,
+      borderRadius: theme.radius.pill,
+      justifyContent: "center",
+      alignItems: "center",
+      overflow: "hidden",
+    },
+    pressed: {
+      opacity: 0.9,
+      transform: [{ scale: theme.motion.pressScale }],
+    },
+    countBadge: {
+      position: "absolute",
+      top: -outset,
+      right: -outset,
+      minWidth: badge,
+      height: badge,
+      borderRadius: theme.radius.pill,
+      borderWidth: 1,
+      alignItems: "center",
+      justifyContent: "center",
+      zIndex: 2,
+    },
+  });
+}

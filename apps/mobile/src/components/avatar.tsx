@@ -1,16 +1,9 @@
-import { Image, StyleSheet, Text, View } from "react-native";
+import { Image, View } from "react-native";
+import { useKitTheme } from "@/kit-theme";
 import { copy } from "@/locales";
-import { useTypography } from "@/theme/brand-fonts";
-import { radius } from "@/theme/tokens";
-import { useTheme } from "@/theme/use-theme";
+import { Text } from "@/ui";
 
 export type AvatarSize = "lg" | "md" | "sm";
-
-const AVATAR_SIZES: Record<AvatarSize, number> = {
-  lg: 64,
-  md: 56,
-  sm: 44,
-};
 
 type AvatarProps = {
   handle: string;
@@ -29,14 +22,24 @@ function initialsFromHandle(handle: string): string {
 
 /**
  * Avatar primitive (docs/design-system.md → Components → Avatar).
- * Photo or handle initials on fill.secondary — never the KC monogram.
+ * Photo or handle initials on a quiet fill — never the KC monogram.
  */
 export function Avatar({ handle, uri, uriHeaders, size = "lg" }: AvatarProps) {
-  const theme = useTheme();
-  const typography = useTypography();
-  const dimension = AVATAR_SIZES[size];
-  // The lock sets the fallback initials in `type.label` at `sm` and `type.heading-sm` above it.
-  const initialsStyle = size === "sm" ? typography.label : typography.headingSm;
+  const theme = useKitTheme();
+  const dimension = {
+    lg: theme.size.avatar.lg,
+    md: theme.size.row,
+    sm: theme.size.hitTarget,
+  }[size];
+  // The lock sets the fallback initials in `label` at `sm` and `headingSm` above it.
+  const initialsVariant = size === "sm" ? "label" : "headingSm";
+  const circle = {
+    width: dimension,
+    height: dimension,
+    borderRadius: theme.radius.pill,
+    overflow: "hidden" as const,
+    backgroundColor: theme.color.fillTertiary,
+  };
 
   if (uri) {
     return (
@@ -44,14 +47,7 @@ export function Avatar({ handle, uri, uriHeaders, size = "lg" }: AvatarProps) {
         accessibilityIgnoresInvertColors
         source={{ uri, headers: uriHeaders }}
         resizeMode="cover"
-        style={[
-          styles.circle,
-          {
-            width: dimension,
-            height: dimension,
-            backgroundColor: theme.fillSecondary,
-          },
-        ]}
+        style={circle}
       />
     );
   }
@@ -59,37 +55,9 @@ export function Avatar({ handle, uri, uriHeaders, size = "lg" }: AvatarProps) {
   return (
     <View
       accessibilityLabel={copy.profile.avatarFor(handle)}
-      style={[
-        styles.circle,
-        styles.initials,
-        {
-          width: dimension,
-          height: dimension,
-          backgroundColor: theme.fillSecondary,
-        },
-      ]}
+      style={[circle, { alignItems: "center", justifyContent: "center" }]}
     >
-      <Text
-        style={[
-          initialsStyle,
-          {
-            color: theme.contentPrimary,
-          },
-        ]}
-      >
-        {initialsFromHandle(handle)}
-      </Text>
+      <Text variant={initialsVariant}>{initialsFromHandle(handle)}</Text>
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  circle: {
-    borderRadius: radius.pill,
-    overflow: "hidden",
-  },
-  initials: {
-    alignItems: "center",
-    justifyContent: "center",
-  },
-});

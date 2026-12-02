@@ -10,17 +10,13 @@ const profileUiPath = "apps/mobile/src/components/profile-ui.tsx";
 
 const listPeerStubRowPattern = /export function ListPeerStubRow\([\s\S]*?\n\}/;
 
-const headingSmInitialPattern =
-  /<Text style=\{\[typography\.headingSm, \{ color: theme\.contentPrimary \}\]\}>\{initial\}<\/Text>/;
+const headingSmInitialPattern = /<Text variant="headingSm">\{initial\}<\/Text>/;
 
-const headingSmHandlePattern =
-  /<Text style=\{\[typography\.headingSm, \{ color: theme\.contentPrimary \}\]\}>\{handle\}<\/Text>/;
+const headingSmHandlePattern = /<Text variant="headingSm">\{handle\}<\/Text>/;
 
-const bodyOnHandlePattern =
-  /<Text style=\{\[typography\.body, \{ color: theme\.contentPrimary \}\]\}>\{handle\}<\/Text>/;
+const bodyOnHandlePattern = /<Text variant="body">\{handle\}<\/Text>/;
 
-const bodyOnInitialPattern =
-  /<Text style=\{\[typography\.body, \{ color: theme\.contentPrimary \}\]\}>\{initial\}<\/Text>/;
+const bodyOnInitialPattern = /<Text variant="body">\{initial\}<\/Text>/;
 
 export function checkMobilePeerStubTypography(overrides = {}) {
   const violations = [];
@@ -36,18 +32,18 @@ export function checkMobilePeerStubTypography(overrides = {}) {
 
   if (bodyOnHandlePattern.test(rowSource) || bodyOnInitialPattern.test(rowSource)) {
     violations.push(
-      `${profileUiPath}: ListPeerStubRow must use typography.headingSm for initial and handle (locked heading-sm per docs/design-system.md)`,
+      `${profileUiPath}: ListPeerStubRow must use the headingSm Text variant for initial and handle (locked heading-sm per docs/design-system.md)`,
     );
   }
 
   if (!headingSmInitialPattern.test(rowSource)) {
     violations.push(
-      `${profileUiPath}: ListPeerStubRow initial badge must use typography.headingSm`,
+      `${profileUiPath}: ListPeerStubRow initial badge must use the headingSm Text variant`,
     );
   }
 
   if (!headingSmHandlePattern.test(rowSource)) {
-    violations.push(`${profileUiPath}: ListPeerStubRow handle must use typography.headingSm`);
+    violations.push(`${profileUiPath}: ListPeerStubRow handle must use the headingSm Text variant`);
   }
 
   return violations;

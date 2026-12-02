@@ -1,6 +1,6 @@
 import type { CatalogPickerItem } from "@kit/api-contract";
-import { useCallback, useEffect, useState } from "react";
-import { ActivityIndicator, Modal, ScrollView, StyleSheet, Text, View } from "react-native";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { ActivityIndicator, Modal, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   searchCatalogClubs,
@@ -15,11 +15,9 @@ import {
   resolveFacetSearchPlaceholder,
 } from "@/components/genveje-sheet-logic";
 import { IconButton } from "@/components/ui";
+import { type Theme, useKitTheme } from "@/kit-theme";
 import { copy } from "@/locales";
-import { useTypography } from "@/theme/brand-fonts";
-import { space } from "@/theme/tokens";
-import { useReduceMotion } from "@/theme/use-reduce-motion";
-import { useTheme } from "@/theme/use-theme";
+import { Text } from "@/ui";
 
 type FacetPickerOverlayProps = {
   visible: boolean;
@@ -69,10 +67,9 @@ export function FacetPickerOverlay({
   onSelect,
   onDismiss,
 }: FacetPickerOverlayProps) {
-  const theme = useTheme();
-  const typography = useTypography();
+  const theme = useKitTheme();
+  const styles = useMemo(() => facetPickerStyles(theme), [theme]);
   const insets = useSafeAreaInsets();
-  const reduceMotion = useReduceMotion();
   const [query, setQuery] = useState("");
   const [searching, setSearching] = useState(false);
   const [searchError, setSearchError] = useState(false);
@@ -118,7 +115,7 @@ export function FacetPickerOverlay({
 
   return (
     <Modal
-      animationType={reduceMotion ? "none" : "slide"}
+      animationType={theme.motion.reduced ? "none" : "slide"}
       visible={visible}
       onRequestClose={onDismiss}
     >
@@ -126,7 +123,7 @@ export function FacetPickerOverlay({
         style={[
           styles.container,
           {
-            backgroundColor: theme.canvas,
+            backgroundColor: theme.color.canvas,
             paddingTop: insets.top,
             paddingBottom: insets.bottom,
           },
@@ -134,9 +131,9 @@ export function FacetPickerOverlay({
       >
         <View style={styles.header}>
           <IconButton name={copy.catalog.facet.back} icon="arrow-back" onPress={onDismiss} />
-          <Text style={[typography.title, { color: theme.contentPrimary, flex: 1 }]}>
-            {resolveFacetPickerTitle(facetKind)}
-          </Text>
+          <View style={styles.title}>
+            <Text variant="title">{resolveFacetPickerTitle(facetKind)}</Text>
+          </View>
           <IconButton name={copy.catalog.facet.close} icon="close" onPress={onDismiss} />
         </View>
 
@@ -151,19 +148,19 @@ export function FacetPickerOverlay({
           />
 
           {searchError ? (
-            <Text style={[typography.body, { color: theme.danger }]}>
+            <Text variant="body" color="danger">
               {copy.catalog.facet.searchFailed}
             </Text>
           ) : null}
 
           {showMostUsed ? (
-            <Text style={[typography.caption, { color: theme.contentMuted }]}>
+            <Text variant="caption" color="contentSecondary">
               {copy.catalog.facet.mostUsed}
             </Text>
           ) : null}
 
           {searching ? (
-            <ActivityIndicator color={theme.fillPrimary} style={styles.loader} />
+            <ActivityIndicator color={theme.color.fillPrimary} style={styles.loader} />
           ) : (
             <ScrollView keyboardShouldPersistTaps="handled">
               {rows.map((row) => (
@@ -185,23 +182,28 @@ export function FacetPickerOverlay({
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
-  header: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: space.gapSm,
-    paddingHorizontal: space.insetMd,
-    paddingBottom: space.insetMd,
-  },
-  body: {
-    flex: 1,
-    paddingHorizontal: space.insetLg,
-    gap: space.gapMd,
-  },
-  loader: {
-    marginTop: space.insetMd,
-  },
-});
+function facetPickerStyles(theme: Theme) {
+  return StyleSheet.create({
+    container: {
+      flex: 1,
+    },
+    header: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: theme.space.sm,
+      paddingHorizontal: theme.space.lg,
+      paddingBottom: theme.space.lg,
+    },
+    title: {
+      flex: 1,
+    },
+    body: {
+      flex: 1,
+      paddingHorizontal: theme.space.lg,
+      gap: theme.space.md,
+    },
+    loader: {
+      marginTop: theme.space.lg,
+    },
+  });
+}

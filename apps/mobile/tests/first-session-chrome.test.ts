@@ -35,10 +35,10 @@ describe("first-session visual host chrome", () => {
   });
 
   it("keeps boot loading a plain plate and never brings back the prize-jersey splash", () => {
-    const loading = readFirstSession("splash-loading.tsx");
+    const loading = `${readFirstSession("splash-loading.tsx")}\n${readFirstSession("splash-loading-style.ts")}`;
 
     expect(loading).toContain("ActivityIndicator");
-    expect(loading).toContain("color.fillPrimary");
+    expect(loading).toContain("color.canvas");
     expect(loading).not.toContain("SplashBackdrop");
     expect(loading).not.toContain("splash-prize-jersey");
   });

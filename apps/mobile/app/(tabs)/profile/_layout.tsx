@@ -1,18 +1,17 @@
 import { Stack } from "expo-router";
+import { useKitTheme } from "@/kit-theme";
 import { stackScreenMotion } from "@/navigation/stack-motion";
-import { useReduceMotion } from "@/theme/use-reduce-motion";
-import { useTheme } from "@/theme/use-theme";
 
 export default function ProfileLayout() {
-  const theme = useTheme();
-  const reduceMotion = useReduceMotion();
+  const theme = useKitTheme();
+  const reduceMotion = theme.motion.reduced;
 
   return (
     <Stack
       screenOptions={{
         headerShown: false,
         animation: stackScreenMotion(reduceMotion),
-        contentStyle: { backgroundColor: theme.canvas },
+        contentStyle: { backgroundColor: theme.color.canvas },
       }}
     >
       <Stack.Screen name="index" options={{ animation: "none" }} />

@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { StyleSheet } from "react-native";
 import Animated, {
   cancelAnimation,
@@ -10,12 +10,7 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 import { BRAND_MOMENTS } from "@/first-session/brand-moments";
-import { motion, radius, withAlpha } from "@/theme/tokens";
-import { useReduceMotion } from "@/theme/use-reduce-motion";
-import { useTheme } from "@/theme/use-theme";
-
-const LOCK_EASE = Easing.bezier(0.4, 0, 0.2, 1);
-const SCAN_LINE_HEIGHT = 2;
+import { type Theme, useKitTheme } from "@/kit-theme";
 
 type ConfirmScanLineProps = {
   /** True while the first identity read of this photo is running. */
@@ -31,8 +26,13 @@ type ConfirmScanLineProps = {
  * renders nothing, so the end state is the same.
  */
 export function ConfirmScanLine({ active, height }: ConfirmScanLineProps) {
-  const theme = useTheme();
-  const reduceMotion = useReduceMotion();
+  const theme = useKitTheme();
+  const reduceMotion = theme.motion.reduced;
+  const styles = useMemo(() => scanStyles(theme), [theme]);
+  const ease = useMemo(() => Easing.bezier(...theme.motion.easing.out), [theme]);
+  const scanLineHeight = theme.space.xxs;
+  const quick = theme.motion.duration.quick;
+  const base = theme.motion.duration.base;
   const scanY = useSharedValue(0);
   const scanOpacity = useSharedValue(0);
   const ringOpacity = useSharedValue(0);
@@ -44,13 +44,13 @@ export function ConfirmScanLine({ active, height }: ConfirmScanLineProps) {
     }
     if (active) {
       wasActive.current = true;
-      scanOpacity.set(withTiming(1, { duration: motion.fast }));
+      scanOpacity.set(withTiming(1, { duration: quick }));
       scanY.set(0);
       scanY.set(
         withRepeat(
-          withTiming(height - SCAN_LINE_HEIGHT, {
+          withTiming(height - scanLineHeight, {
             duration: BRAND_MOMENTS.visionAtWork.scanPassMs,
-            easing: LOCK_EASE,
+            easing: ease,
           }),
           -1,
           false,
@@ -59,17 +59,28 @@ export function ConfirmScanLine({ active, height }: ConfirmScanLineProps) {
       return;
     }
     cancelAnimation(scanY);
-    scanOpacity.set(withTiming(0, { duration: motion.fast }));
+    scanOpacity.set(withTiming(0, { duration: quick }));
     if (wasActive.current) {
       wasActive.current = false;
       ringOpacity.set(
         withSequence(
-          withTiming(1, { duration: motion.fast, easing: LOCK_EASE }),
-          withTiming(0, { duration: motion.base, easing: LOCK_EASE }),
+          withTiming(1, { duration: quick, easing: ease }),
+          withTiming(0, { duration: base, easing: ease }),
         ),
       );
     }
-  }, [active, height, reduceMotion, ringOpacity, scanOpacity, scanY]);
+  }, [
+    active,
+    base,
+    ease,
+    height,
+    quick,
+    reduceMotion,
+    ringOpacity,
+    scanLineHeight,
+    scanOpacity,
+    scanY,
+  ]);
 
   const scanStyle = useAnimatedStyle(() => ({
     opacity: scanOpacity.get(),
@@ -86,32 +97,30 @@ export function ConfirmScanLine({ active, height }: ConfirmScanLineProps) {
       <Animated.View
         pointerEvents="none"
         accessibilityElementsHidden
-        style={[
-          styles.scanLine,
-          { backgroundColor: withAlpha(theme.contentInverse, 0.8) },
-          scanStyle,
-        ]}
+        style={[styles.scanLine, { backgroundColor: theme.color.contentInverse }, scanStyle]}
       />
       <Animated.View
         pointerEvents="none"
         accessibilityElementsHidden
-        style={[styles.ring, { borderColor: theme.contentInverse }, ringStyle]}
+        style={[styles.ring, { borderColor: theme.color.contentInverse }, ringStyle]}
       />
     </>
   );
 }
 
-const styles = StyleSheet.create({
-  scanLine: {
-    position: "absolute",
-    left: 0,
-    right: 0,
-    top: 0,
-    height: SCAN_LINE_HEIGHT,
-  },
-  ring: {
-    ...StyleSheet.absoluteFill,
-    borderWidth: 2,
-    borderRadius: radius.md,
-  },
-});
+function scanStyles(theme: Theme) {
+  return StyleSheet.create({
+    scanLine: {
+      position: "absolute",
+      left: 0,
+      right: 0,
+      top: 0,
+      height: theme.space.xxs,
+    },
+    ring: {
+      ...StyleSheet.absoluteFill,
+      borderWidth: theme.space.xxs,
+      borderRadius: theme.radius.md,
+    },
+  });
+}
