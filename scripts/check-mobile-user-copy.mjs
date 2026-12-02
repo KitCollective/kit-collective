@@ -197,12 +197,22 @@ export function findUserCopyViolations(fileSources, baseline, previous = null) {
     if (literals.length > 0) found.set(rel, literals);
   }
 
+  for (const [rel, source] of fileSources) {
+    if (!isScanned(rel)) continue;
+    const labels = source.match(/\b[A-Z][A-Z_]*_LABELS_DA\b/);
+    if (labels) {
+      violations.push(
+        `${rel}: ${labels[0]} is Danish only — read the name from copy.labels (src/locales)`,
+      );
+    }
+  }
+
   for (const [rel, literals] of found) {
     const allowed = countOf(baseline[rel] ?? []);
     for (const { line, text } of literals) {
       const left = allowed.get(text) ?? 0;
       if (left === 0) {
-        violations.push(`${rel}:${line}: user-facing text "${text}" — move it to src/locales/da`);
+        violations.push(`${rel}:${line}: user-facing text "${text}" — move it to src/locales`);
       } else {
         allowed.set(text, left - 1);
       }

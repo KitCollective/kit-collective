@@ -1,5 +1,5 @@
 import type { CollectionJersey } from "@kit/api-contract";
-import { copy } from "@/locales";
+import { copy, localeTag } from "@/locales";
 
 /**
  * Pure Samling view-model (docs/design-system.md, Revision 2026-11-28 → Collection, and
@@ -162,7 +162,7 @@ function groupByClub(tiles: CollectionTile[]): CollectionGroup[] {
     byKey.set(key, group);
   }
   return [...byKey.values()].sort((left, right) =>
-    (left.label ?? "").localeCompare(right.label ?? "", "da"),
+    (left.label ?? "").localeCompare(right.label ?? "", localeTag()),
   );
 }
 

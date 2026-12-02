@@ -1,6 +1,6 @@
 import { type CatalogPickerItem, catalogSideId, type WishlistEntry } from "@kit/api-contract";
 import type { JerseySize, KitType } from "@kit/domain";
-import { JERSEY_SIZE_LABELS_DA, JERSEY_SIZES, KIT_TYPE_LABELS_DA, KIT_TYPES } from "@kit/domain";
+import { JERSEY_SIZES, KIT_TYPES } from "@kit/domain";
 import { copy } from "@/locales";
 
 export type WishlistSheetMode = "list" | "create" | "edit";
@@ -79,11 +79,11 @@ function buildChipOptions<T extends string>(
 }
 
 export function buildWishTypeOptions(selected: KitType | null): WishChipOption<KitType>[] {
-  return buildChipOptions(KIT_TYPES, KIT_TYPE_LABELS_DA, selected);
+  return buildChipOptions(KIT_TYPES, copy.labels.kitType, selected);
 }
 
 export function buildWishSizeOptions(selected: JerseySize | null): WishChipOption<JerseySize>[] {
-  return buildChipOptions(JERSEY_SIZES, JERSEY_SIZE_LABELS_DA, selected);
+  return buildChipOptions(JERSEY_SIZES, copy.labels.size, selected);
 }
 
 /** Puts a saved wish in the list at once, replacing its earlier version if it had one. */

@@ -1,0 +1,64 @@
+# Trøjerummet ticket 34: the language choice in Profil. English and Danish change the text without a
+# restart, and Danish is what a collector starts with.
+#
+#   apps/mobile/.maestro/run-local.sh slices/trojerummet-34.yaml
+#
+# design-sections: Profil · Valgt · Sprog
+#
+# FIXTURE (apps/api/src/e2e/test-data.fixture.ts): the Test Collector has Dansk saved as the language.
+appId: app.kitcollective.mobile
+name: trojerummet-34
+---
+- runFlow:
+    file: ../subflows/sign-in.yaml
+    env:
+      EMAIL: ${MAESTRO_COLLECTOR_EMAIL}
+- extendedWaitUntil:
+    visible:
+      id: crest-filter-bar
+    timeout: 15000
+- runFlow: ../subflows/settle.yaml
+# Danish first: the tab bar and the settings read Danish.
+- tapOn: "Profil"
+- tapOn:
+    id: profile-settings
+- scrollUntilVisible:
+    element:
+      id: settings-language
+- extendedWaitUntil:
+    visible: "Indstillinger"
+    timeout: 10000
+- takeScreenshot: kc__trojerummet-34__01-danish
+- tapOn:
+    id: settings-language
+- extendedWaitUntil:
+    visible:
+      id: language-sheet
+    timeout: 10000
+- runFlow: ../subflows/settle.yaml
+- takeScreenshot: kc__trojerummet-34__02-language-sheet
+# English: the open screen follows the choice at once, no restart.
+- tapOn: "English"
+- extendedWaitUntil:
+    visible: "Settings"
+    timeout: 10000
+- runFlow: ../subflows/settle.yaml
+- takeScreenshot: kc__trojerummet-34__03-english
+# The tab bar follows too.
+- scrollUntilVisible:
+    element:
+      id: settings-language
+- tapOn:
+    id: settings-language
+- extendedWaitUntil:
+    visible:
+      id: language-sheet
+    timeout: 10000
+- runFlow: ../subflows/settle.yaml
+- takeScreenshot: kc__trojerummet-34__04-language-sheet-english
+- tapOn: "Dansk"
+- extendedWaitUntil:
+    visible: "Indstillinger"
+    timeout: 10000
+- runFlow: ../subflows/settle.yaml
+- takeScreenshot: kc__trojerummet-34__05-danish-again

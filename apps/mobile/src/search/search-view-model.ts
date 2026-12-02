@@ -4,8 +4,8 @@ import type {
   CollectionDiscoverTypeahead,
   CollectionJersey,
 } from "@kit/api-contract";
-import { KIT_TYPE_LABELS_DA } from "@kit/domain";
-import { copy } from "@/locales";
+
+import { copy, localeTag } from "@/locales";
 
 /**
  * Pure Søg view-model (docs/design-system.md → Søg home and typeahead, and Revision
@@ -72,7 +72,7 @@ export function buildSearchTile(jersey: CollectionDiscoverJersey): SearchTile {
     href: `/(tabs)/search/${jersey.id}`,
     club: jersey.clubLabel,
     season: jersey.seasonLabel,
-    detail: KIT_TYPE_LABELS_DA[jersey.type],
+    detail: copy.labels.kitType[jersey.type],
     crestPath: sideMarkPath(jersey),
     photo: jersey.photos[0] ?? null,
   };
@@ -128,7 +128,10 @@ type CountedTeam = SearchTeam & { count: number };
 
 function mostFirst(teams: CountedTeam[]): SearchTeam[] {
   return teams
-    .sort((left, right) => right.count - left.count || left.label.localeCompare(right.label, "da"))
+    .sort(
+      (left, right) =>
+        right.count - left.count || left.label.localeCompare(right.label, localeTag()),
+    )
     .map(({ count: _count, ...team }) => team);
 }
 
@@ -364,7 +367,7 @@ export function buildSearchTypeahead(typeahead: CollectionDiscoverTypeahead): Se
     (left, right) =>
       left.rank - right.rank ||
       right.jerseyCount - left.jerseyCount ||
-      left.name.localeCompare(right.name, "da"),
+      left.name.localeCompare(right.name, localeTag()),
   );
 
   const tiles = (typeahead.jerseys ?? []).map(buildSearchTile);

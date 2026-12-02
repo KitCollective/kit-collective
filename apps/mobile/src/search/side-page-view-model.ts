@@ -2,7 +2,7 @@ import type {
   CollectionDiscoverCatalogDrill,
   CollectionDiscoverDrillJersey,
 } from "@kit/api-contract";
-import { JERSEY_SIZE_LABELS_DA, KIT_TYPE_LABELS_DA } from "@kit/domain";
+
 import { copy } from "@/locales";
 import { shortSeason } from "@/profile/profile-view-model";
 
@@ -48,8 +48,8 @@ function sideCard(jersey: CollectionDiscoverDrillJersey): SideCard {
     href: `/(tabs)/search/${jersey.id}`,
     seasonValue: jersey.seasonLabel,
     season: shortSeason(jersey.seasonLabel),
-    size: copy.search.bid.size(JERSEY_SIZE_LABELS_DA[jersey.size]),
-    detail: [KIT_TYPE_LABELS_DA[jersey.type], player].filter(Boolean).join(", "),
+    size: copy.search.bid.size(copy.labels.size[jersey.size]),
+    detail: [copy.labels.kitType[jersey.type], player].filter(Boolean).join(", "),
     owner: [jersey.ownerHandle, jersey.card?.ownerLocation].filter(Boolean).join(", "),
     openForBid: jersey.card?.openForBid ?? false,
     photo: jersey.photos[0] ?? null,

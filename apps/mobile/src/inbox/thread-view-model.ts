@@ -4,8 +4,8 @@ import type {
   CollectionConversationPeer,
   CollectionSendMessageRequest,
 } from "@kit/api-contract";
-import { JERSEY_SIZE_LABELS_DA, KIT_TYPE_LABELS_DA } from "@kit/domain";
-import { copy } from "@/locales";
+
+import { copy, localeTag } from "@/locales";
 
 /**
  * Pure thread view-model (docs/design-system.md → Conversation and Bid card, Revision
@@ -86,7 +86,7 @@ export function dayLabel(iso: string, now: Date = new Date()): string {
   if (day.toDateString() === yesterday.toDateString()) {
     return copy.inbox.thread.yesterday;
   }
-  return day.toLocaleDateString("da-DK", { day: "numeric", month: "long", year: "numeric" });
+  return day.toLocaleDateString(localeTag(), { day: "numeric", month: "long", year: "numeric" });
 }
 
 function jerseyTitle(jersey: MessageJersey): string {
@@ -111,7 +111,7 @@ function bidCardJersey(jersey: MessageJersey, role: Message["role"]): BidCardJer
     : null;
   return {
     title: jerseyTitle(jersey),
-    meta: `${KIT_TYPE_LABELS_DA[jersey.type]} · ${JERSEY_SIZE_LABELS_DA[jersey.size]}`,
+    meta: `${copy.labels.kitType[jersey.type]} · ${copy.labels.size[jersey.size]}`,
     thumbPath: id ? jersey.thumbUrl : null,
     href,
     unavailableLabel: id ? null : copy.inbox.thread.jerseyUnavailable,

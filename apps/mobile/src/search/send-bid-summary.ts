@@ -1,5 +1,5 @@
 import type { CollectionPeerJersey } from "@kit/api-contract";
-import { JERSEY_SIZE_LABELS_DA, KIT_TYPE_LABELS_DA } from "@kit/domain";
+
 import { copy } from "@/locales";
 
 export type SendBidSummary = {
@@ -33,8 +33,8 @@ export function buildSendBidSummary(
     title: jersey.clubLabel,
     season: jersey.seasonLabel,
     facts: [
-      player ?? KIT_TYPE_LABELS_DA[jersey.type],
-      copy.search.bid.size(JERSEY_SIZE_LABELS_DA[jersey.size]),
+      player ?? copy.labels.kitType[jersey.type],
+      copy.search.bid.size(copy.labels.size[jersey.size]),
       copy.jerseyDetail.condition.inList(jersey.condition),
     ].join(", "),
     byline: copy.search.bid.from(jersey.ownerHandle),

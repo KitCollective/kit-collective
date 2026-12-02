@@ -1,5 +1,5 @@
 import type { CatalogPickerItem, CollectionJersey, CollectionShortcut } from "@kit/api-contract";
-import { copy } from "@/locales";
+import { copy, localeTag } from "@/locales";
 
 export type ShortcutsSheetMode = "list" | "form";
 export type GenvejeFacetKind = "country" | "league" | "club" | "player";
@@ -181,7 +181,10 @@ type FacetFrequency = {
 
 function rankFacetFrequency(rows: FacetFrequency[]): CatalogPickerItem[] {
   return [...rows]
-    .sort((left, right) => right.count - left.count || left.label.localeCompare(right.label, "da"))
+    .sort(
+      (left, right) =>
+        right.count - left.count || left.label.localeCompare(right.label, localeTag()),
+    )
     .map((row) => ({ id: row.id, label: row.label }));
 }
 

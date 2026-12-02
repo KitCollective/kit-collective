@@ -1,4 +1,5 @@
 import type { Theme } from "@/kit-theme/theme";
+import { localeTag } from "@/locales";
 
 export type CrestSize = keyof Theme["size"]["crest"];
 
@@ -31,5 +32,5 @@ export function crestStyle(
 
 /** The text that stands in for a mark that is missing. */
 export function crestInitial(name: string): string {
-  return name.trim().charAt(0).toLocaleUpperCase("da-DK");
+  return name.trim().charAt(0).toLocaleUpperCase(localeTag());
 }

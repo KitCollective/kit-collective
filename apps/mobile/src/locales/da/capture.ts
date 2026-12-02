@@ -299,6 +299,8 @@ export const capture = {
     changeRole: "Skift rolle",
     description: "Beskrivelse",
     descriptionPlaceholder: "f.eks. Vaskemærke",
+    /** Quick descriptions offered under the field. */
+    suggestions: ["Vaskemærke", "ID-kode", "Slitage"],
     replace: "Erstat",
     delete: "Slet",
   },

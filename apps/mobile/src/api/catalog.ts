@@ -3,7 +3,7 @@ import {
   catalogClubSeasonsResponseSchema,
   catalogFacetSearchResponseSchema,
 } from "@kit/api-contract";
-import { copy } from "@/locales";
+import { copy, getLocale } from "@/locales";
 import { getApiBaseUrl } from "./config";
 
 async function authGet(path: string, accessToken: string): Promise<Response> {
@@ -14,7 +14,11 @@ async function authGet(path: string, accessToken: string): Promise<Response> {
   });
 }
 
-export async function searchCatalogClubs(accessToken: string, query: string, locale = "da") {
+export async function searchCatalogClubs(
+  accessToken: string,
+  query: string,
+  locale: string = getLocale(),
+) {
   const params = new URLSearchParams({ q: query, locale });
   const response = await authGet(`/v1/catalog/clubs/search?${params}`, accessToken);
 
@@ -25,7 +29,11 @@ export async function searchCatalogClubs(accessToken: string, query: string, loc
   return catalogClubSearchResponseSchema.parse(await response.json());
 }
 
-export async function searchCatalogCountries(accessToken: string, query: string, locale = "da") {
+export async function searchCatalogCountries(
+  accessToken: string,
+  query: string,
+  locale: string = getLocale(),
+) {
   const params = new URLSearchParams({ q: query, locale });
   const response = await authGet(`/v1/catalog/countries/search?${params}`, accessToken);
 
@@ -36,7 +44,11 @@ export async function searchCatalogCountries(accessToken: string, query: string,
   return catalogFacetSearchResponseSchema.parse(await response.json());
 }
 
-export async function searchCatalogLeagues(accessToken: string, query: string, locale = "da") {
+export async function searchCatalogLeagues(
+  accessToken: string,
+  query: string,
+  locale: string = getLocale(),
+) {
   const params = new URLSearchParams({ q: query, locale });
   const response = await authGet(`/v1/catalog/leagues/search?${params}`, accessToken);
 
@@ -50,7 +62,7 @@ export async function searchCatalogLeagues(accessToken: string, query: string, l
 export async function searchCatalogPlayers(
   accessToken: string,
   query: string,
-  locale = "da",
+  locale: string = getLocale(),
   scope?: { clubId?: string; seasonId?: string },
 ) {
   const params = new URLSearchParams({ locale });

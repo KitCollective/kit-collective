@@ -66,7 +66,7 @@ export const profile = {
   /** The Profil front: the collection is the identity. */
   front: {
     edit: "Rediger",
-    onRail: (count: number) => (count === 1 ? "trøje på stativet" : "trøjer på stativet"),
+    onRail: (count: number): string => (count === 1 ? "trøje på stativet" : "trøjer på stativet"),
     sides: (count: number) =>
       count === 1 ? "1 klub eller landshold" : `${count} klubber og landshold`,
     side: (name: string, jerseys: string) => `${name}, ${jerseys}`,

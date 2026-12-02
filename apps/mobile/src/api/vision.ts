@@ -7,7 +7,7 @@ import {
   visionLogResponseSchema,
   visionSuggestResponseSchema,
 } from "@kit/api-contract";
-import { copy } from "@/locales";
+import { copy, getLocale } from "@/locales";
 import { getApiBaseUrl } from "./config";
 
 async function requestJson(path: string, init: RequestInit = {}): Promise<Response> {
@@ -60,7 +60,7 @@ export async function startVisionSuggest(
     method: "POST",
     headers: {
       Authorization: `Bearer ${accessToken}`,
-      "Accept-Language": "da",
+      "Accept-Language": getLocale(),
     },
     body: JSON.stringify(payload),
   });
@@ -82,7 +82,7 @@ export async function fetchVisionJob(
   const response = await requestJson(`/v1/collection/vision/jobs/${jobId}`, {
     headers: {
       Authorization: `Bearer ${accessToken}`,
-      "Accept-Language": "da",
+      "Accept-Language": getLocale(),
     },
   });
 
@@ -116,7 +116,7 @@ export async function startUnsignedVisionSuggest(payload: VisionSuggestRequest):
   const response = await requestJson("/v1/collection/vision/suggest/unsigned", {
     method: "POST",
     headers: {
-      "Accept-Language": "da",
+      "Accept-Language": getLocale(),
     },
     body: JSON.stringify(payload),
   });
@@ -132,7 +132,7 @@ export async function startUnsignedVisionSuggest(payload: VisionSuggestRequest):
 export async function fetchUnsignedVisionJob(jobId: string): Promise<VisionJobResponse> {
   const response = await requestJson(`/v1/collection/vision/jobs/${jobId}/unsigned`, {
     headers: {
-      "Accept-Language": "da",
+      "Accept-Language": getLocale(),
     },
   });
 
