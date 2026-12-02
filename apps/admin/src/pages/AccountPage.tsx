@@ -1,41 +1,19 @@
-import { type AuthEvents, authEventsSchema } from "@kit/api-contract";
-import { useEffect, useState } from "react";
+import { authEventsSchema } from "@kit/api-contract";
+import { useState } from "react";
 import { apiFetch } from "../api/client.js";
+import { useApiResource } from "../api/use-api-resource.js";
 import { useAuth } from "../auth/AuthProvider.js";
 import { ConfirmSheet } from "../components/ConfirmSheet.js";
 import { formatAuthDateTime, formatAuthEventKind } from "./auth-event-labels.js";
 
 export function AccountPage() {
   const { token, logout } = useAuth();
-  const [events, setEvents] = useState<AuthEvents | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const events = useApiResource("/identity/auth-events", authEventsSchema, {
+    failure: "Failed to load Auth events",
+  });
+  const [revokeError, setRevokeError] = useState<string | null>(null);
   const [revokeOpen, setRevokeOpen] = useState(false);
   const [revoking, setRevoking] = useState(false);
-
-  useEffect(() => {
-    if (!token) {
-      return;
-    }
-    let cancelled = false;
-    apiFetch<AuthEvents>("/identity/auth-events", { token })
-      .then((body) => {
-        if (cancelled) {
-          return;
-        }
-        setEvents(authEventsSchema.parse(body));
-        setError(null);
-      })
-      .catch((fetchError) => {
-        if (cancelled) {
-          return;
-        }
-        setEvents(null);
-        setError(fetchError instanceof Error ? fetchError.message : "Failed to load Auth events");
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [token]);
 
   async function confirmRevoke() {
     if (!token) {
@@ -46,8 +24,8 @@ export function AccountPage() {
       await apiFetch("/identity/sessions/revoke-all", { token, method: "POST" });
       setRevokeOpen(false);
       logout();
-    } catch (revokeError) {
-      setError(revokeError instanceof Error ? revokeError.message : "Failed to revoke sessions");
+    } catch (failure) {
+      setRevokeError(failure instanceof Error ? failure.message : "Failed to revoke sessions");
     } finally {
       setRevoking(false);
     }
@@ -59,7 +37,9 @@ export function AccountPage() {
         <h2>Account</h2>
       </div>
 
-      {error ? <div className="banner-error">{error}</div> : null}
+      {(revokeError ?? events.error) ? (
+        <div className="banner-error">{revokeError ?? events.error}</div>
+      ) : null}
 
       <section className="section-block">
         <div className="toolbar toolbar--actions">
@@ -81,7 +61,15 @@ export function AccountPage() {
               </tr>
             </thead>
             <tbody>
-              {!events || events.events.length === 0 ? (
+              {!events.data ? (
+                <tr>
+                  <td colSpan={3}>
+                    <div className="empty-state data-table-empty">
+                      {events.loading ? "Loading Auth events…" : "Could not be loaded."}
+                    </div>
+                  </td>
+                </tr>
+              ) : events.data.events.length === 0 ? (
                 <tr>
                   <td colSpan={3}>
                     <div className="empty-state data-table-empty">
@@ -91,7 +79,7 @@ export function AccountPage() {
                   </td>
                 </tr>
               ) : (
-                events.events.map((row) => (
+                events.data.events.map((row) => (
                   <tr key={row.id}>
                     <td className="data-table-primary">{formatAuthEventKind(row.kind)}</td>
                     <td className="data-table-mono">{row.provider ?? "—"}</td>

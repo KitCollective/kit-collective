@@ -1,7 +1,7 @@
 import { type AdminKitDrill, adminKitDrillSchema } from "@kit/api-contract";
 import { type ReactNode, useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { apiFetch } from "../api/client.js";
+import { useApiResource } from "../api/use-api-resource.js";
 import { useAuth } from "../auth/AuthProvider.js";
 import { AuthenticatedImage } from "../components/AuthenticatedImage.js";
 import { prefetchAuthenticatedBlobs } from "../components/authenticated-image-cache.js";
@@ -147,23 +147,12 @@ export function KitDrillPage() {
   const { kitId } = useParams();
   const navigate = useNavigate();
   const { token } = useAuth();
-  const [kit, setKit] = useState<AdminKitDrill | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const { data: kit, error } = useApiResource(
+    kitId ? `/admin/catalog/kits/${kitId}` : null,
+    adminKitDrillSchema,
+    { failure: "Failed to load kit" },
+  );
   const [selectedPhotoId, setSelectedPhotoId] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (!token || !kitId) {
-      return;
-    }
-    setKit(null);
-    setError(null);
-    setSelectedPhotoId(null);
-    apiFetch<AdminKitDrill>(`/admin/catalog/kits/${kitId}`, { token })
-      .then((body) => setKit(adminKitDrillSchema.parse(body)))
-      .catch((fetchError) => {
-        setError(fetchError instanceof Error ? fetchError.message : "Failed to load kit");
-      });
-  }, [token, kitId]);
 
   useEffect(() => {
     if (!token || !kit) {

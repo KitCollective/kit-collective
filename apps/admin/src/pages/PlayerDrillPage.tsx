@@ -1,7 +1,6 @@
-import { type AdminPlayerDrill, adminPlayerDrillSchema } from "@kit/api-contract";
-import { useEffect, useState } from "react";
+import { adminPlayerDrillSchema } from "@kit/api-contract";
 import { useParams } from "react-router-dom";
-import { apiFetch } from "../api/client.js";
+import { useApiResource } from "../api/use-api-resource.js";
 import { useAuth } from "../auth/AuthProvider.js";
 import { BackLink } from "../components/BackLink.js";
 import { CatalogMark } from "../components/CatalogMark.js";
@@ -9,19 +8,15 @@ import { CatalogMark } from "../components/CatalogMark.js";
 export function PlayerDrillPage() {
   const { playerId } = useParams();
   const { token } = useAuth();
-  const [player, setPlayer] = useState<AdminPlayerDrill | null>(null);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (!token || !playerId) {
-      return;
-    }
-    apiFetch<AdminPlayerDrill>(`/admin/catalog/players/${playerId}`, { token })
-      .then((body) => setPlayer(adminPlayerDrillSchema.parse(body)))
-      .catch((fetchError) => {
-        setError(fetchError instanceof Error ? fetchError.message : "Failed to load player");
-      });
-  }, [token, playerId]);
+  const {
+    data: player,
+    error,
+    loading,
+  } = useApiResource(
+    playerId ? `/admin/catalog/players/${playerId}` : null,
+    adminPlayerDrillSchema,
+    { failure: "Failed to load player" },
+  );
 
   return (
     <div className="drill-page">
@@ -31,6 +26,7 @@ export function PlayerDrillPage() {
       </div>
 
       {error ? <div className="banner-error">{error}</div> : null}
+      {loading ? <p className="type-body">Loading player…</p> : null}
 
       {player ? (
         <section className="summary-panel">
