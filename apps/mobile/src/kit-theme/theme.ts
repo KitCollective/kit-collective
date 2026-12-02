@@ -176,6 +176,10 @@ function motionFor(reduceMotion: boolean) {
     pressScale: reduceMotion ? 1 : 0.97,
     /** Sorting: the crest fades in this long after its photo has arrived in the pile. */
     crestAfter: 80,
+    /** Bulk add (2026-12-02): a pile's side or season lands on its row. */
+    land: 160,
+    /** Bulk add (2026-12-02): a ready photo is laid on the deck, tilted up to this far. */
+    deck: { duration: 200, tiltDegrees: reduceMotion ? 0 : 8 },
     /** Skeleton loading pulse. Reduced motion holds it still. */
     pulse: { opacity: reduceMotion ? 1 : 0.5, duration: 900 },
     distance: reduceMotion

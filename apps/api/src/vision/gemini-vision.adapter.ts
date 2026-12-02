@@ -278,18 +278,23 @@ export class GeminiVisionAdapter implements VisionAdapter {
     const started = Date.now();
     const plannedCalls = Math.ceil(photos.length / VISION_GROUPING_CHUNK_SIZE);
     let callNumber = 0;
-    const outcome = await groupInChunks(photos, priorGroups, async (shown, carried) => {
-      callNumber += 1;
-      const answer = await this.groupOnce(shown, carried, transport);
-      if ("failure" in answer) {
-        // Counts and reasons only: never photo bytes, photo ids or the model's text.
-        this.logger.warn(
-          `Vision grouping call ${callNumber}/${plannedCalls} (${shown.length} photos) gave no groups: ${answer.failure}`,
-        );
-        return null;
-      }
-      return answer.groups;
-    });
+    const outcome = await groupInChunks(
+      photos,
+      priorGroups,
+      async (shown, carried) => {
+        callNumber += 1;
+        const answer = await this.groupOnce(shown, carried, transport);
+        if ("failure" in answer) {
+          // Counts and reasons only: never photo bytes, photo ids or the model's text.
+          this.logger.warn(
+            `Vision grouping call ${callNumber}/${plannedCalls} (${shown.length} photos) gave no groups: ${answer.failure}`,
+          );
+          return null;
+        }
+        return answer.groups;
+      },
+      { onPiles: options.onPiles },
+    );
 
     const latencyMs = Date.now() - started;
     if (!outcome) {

@@ -27,6 +27,7 @@ export type { Align, Justify, SpaceToken } from "./layout-style";
 export { ListRow, type ListRowProps } from "./list-row";
 export { Lockup } from "./lockup";
 export { MoveTarget, type MoveTargetProps, NewPileTarget } from "./move-target";
+export { PhotoDeck, type PhotoDeckProps } from "./photo-deck";
 export { PhotoStage, type PhotoStageProps } from "./photo-stage";
 export { PhotoThumb, type PhotoThumbProps } from "./photo-thumb";
 export { PickCell, type PickCellProps } from "./pick-cell";

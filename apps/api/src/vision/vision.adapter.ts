@@ -45,6 +45,8 @@ export type VisionGroupingPhotoInput = {
 
 export type VisionGroupingOptions = {
   priorGroups?: Array<{ photoIds: string[] }>;
+  /** The piles so far while a large pile is still being sorted (see `groupInChunks`). */
+  onPiles?: (groups: Array<{ photoIds: string[]; confidence: number }>) => Promise<void> | void;
 };
 
 export type VisionGroupingInferenceResult = {

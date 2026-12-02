@@ -197,7 +197,11 @@ describe("Confirm chrome", () => {
     expect(grouping).toContain("if (!accessToken || !sessionId)");
     expect(grouping).toContain("ensureSessionPhotoIds");
     expect(grouping).toContain("buildGroupingSuggestRequest");
-    expect(grouping).toContain("Promise.allSettled");
+    // Each photo is prepared on its own (tests/capture-prepare.test.ts holds the behaviour).
+    expect(grouping).toContain("prepareGroupingPhotos");
+    expect(readFileSync(join(__dirname, "../src/capture/groupingPrepare.ts"), "utf8")).toContain(
+      "Promise.allSettled",
+    );
     expect(grouping).toContain("closeGroupingRun");
     expect(grouping).toContain('applyGroupingClose("timeout"');
     expect(grouping).not.toContain("confirm.grouping");

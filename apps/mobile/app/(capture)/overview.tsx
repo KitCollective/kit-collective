@@ -26,13 +26,22 @@ import {
 } from "@/capture/captureSession";
 import { resolveVisionEnabled } from "@/capture/chooserVision";
 import { visionMatcherRemainingToOutOfQuota } from "@/capture/confirmVisionQuota";
+import { growingPileId } from "@/capture/groupingPrepare";
 import { failedUploadView, hungUpView } from "@/capture/hangBatch";
 import { HungUpScreen } from "@/capture/hung-up-screen";
 import { identityRunKey, isIdentityReadNeeded } from "@/capture/identityDraftQueue";
 import { visionRequestToken } from "@/capture/identitySuggestRequest";
 import { leaveOverviewSession, unparkSessionById } from "@/capture/parkedSession";
+import { PrepareScreen } from "@/capture/prepare-screen";
+import { clearPrepareHandoff, prepareHandoffFor } from "@/capture/prepareHandoff";
+import { prepareView } from "@/capture/preparePhotos";
 import { SortingScreen } from "@/capture/sorting-screen";
-import { sortingScreenShown, sortingView } from "@/capture/sortingPiles";
+import {
+  identityReadWaits,
+  sortingReadIds,
+  sortingScreenShown,
+  sortingView,
+} from "@/capture/sortingPiles";
 import { UploadFailedScreen } from "@/capture/upload-failed-screen";
 import { useConfirmExit } from "@/capture/use-confirm-exit";
 import { useConfirmGrouping } from "@/capture/use-confirm-grouping";
@@ -78,9 +87,18 @@ export default function CaptureOverviewScreen() {
   // Vision off means no grouping request leaves the device.
   const accessToken = visionRequestToken(sessionToken, visionEnabled);
   const { state, isSessionResolved, mutate, refresh } = usePersistedCaptureSession(sessionId);
-  const grouping = useConfirmGrouping({ accessToken, sessionId, state, mutate, reduceMotion });
+  // Straight from "Gør fotos klar" in the picker: its progress and condition answer go on here.
+  const [handoff] = useState(() => prepareHandoffFor(sessionId));
+  const grouping = useConfirmGrouping({
+    accessToken,
+    sessionId,
+    state,
+    mutate,
+    reduceMotion,
+    preparedFrom: handoff?.progress ?? null,
+  });
   const [sortedHere, setSortedHere] = useState(false);
-  const [questionClosed, setQuestionClosed] = useState(false);
+  const [questionClosed, setQuestionClosed] = useState(handoff?.questionClosed ?? false);
   useEffect(() => {
     if (grouping.analyzing) {
       setSortedHere(true);
@@ -91,12 +109,14 @@ export default function CaptureOverviewScreen() {
   const { hanging, undoing, hangUp } = hang;
   const captureChooser = useCaptureChooser();
 
-  // Each jersey is read once the piles have stopped moving. Reading pauses while another screen
-  // of the flow is on top, which reads its own.
+  // Each jersey is read as soon as its pile is placed, also while Vision is still sorting the
+  // rest; only the pile that may still grow waits. Reading pauses while another screen of the
+  // flow is on top, which reads its own.
   const visionOn =
     Boolean(accessToken) && !visionMatcherRemainingToOutOfQuota(entitlement?.visionMatcher);
+  const growing = state ? growingPileId(state, { analyzing: grouping.analyzing }) : null;
   const vision = useConfirmVision({
-    accessToken: focused && !grouping.analyzing && visionOn ? accessToken : null,
+    accessToken: focused && visionOn ? accessToken : null,
     sessionId,
     draft: null,
     sessionDrafts: state?.drafts ?? [],
@@ -106,7 +126,8 @@ export default function CaptureOverviewScreen() {
     setSelectedSeasonLabel: noop,
     onPremiumRequired: requestPremiumAccess,
     // A jersey with a club or national team already has the Collector's or Vision's answer.
-    skipDraft: hasCatalogSide,
+    skipDraft: (draft) => identityReadWaits(draft, growing),
+    queueKey: growing ?? "",
     onReadSaved: refresh,
   });
 
@@ -126,9 +147,14 @@ export default function CaptureOverviewScreen() {
       return;
     }
     claimedRef.current = true;
-    mutate((current) => markOverviewSession(current));
+    const answered = handoff?.condition ?? null;
+    mutate((current) => {
+      const claimed = markOverviewSession(current);
+      return answered === null ? claimed : answerSortingCondition(claimed, answered);
+    });
+    clearPrepareHandoff(sessionId);
     unparkSessionById(sessionId);
-  }, [mutate, sessionId, state]);
+  }, [handoff, mutate, sessionId, state]);
 
   // Every way out ends in the same exit: Luk, the parked tertiary button, Android back, and
   // any other removal of this screen. It parks the session, or clears it when nothing is left.
@@ -167,6 +193,11 @@ export default function CaptureOverviewScreen() {
   }
 
   const analyzing = grouping.analyzing;
+  const sortingReads = sortingReadIds(state.drafts, {
+    visionOn,
+    settledKeys: vision.settledKeys,
+    inFlightDraftId: vision.inFlightDraftId,
+  });
   const readingIds = new Set(
     state.drafts
       .filter(
@@ -233,6 +264,19 @@ export default function CaptureOverviewScreen() {
     }
   };
 
+  if (grouping.prepare) {
+    return (
+      <PrepareScreen
+        view={prepareView(grouping.prepare)}
+        condition={state.sortingCondition ?? null}
+        questionClosed={questionClosed}
+        onCondition={(condition) => mutate((current) => answerSortingCondition(current, condition))}
+        onCloseQuestion={() => setQuestionClosed(true)}
+        onClose={exitToCollection}
+      />
+    );
+  }
+
   const sorting = sortingScreenShown({
     analyzing,
     sortedHere,
@@ -242,7 +286,7 @@ export default function CaptureOverviewScreen() {
   if (sorting) {
     return (
       <SortingScreen
-        view={sortingView(state, { analyzing })}
+        view={sortingView(state, { analyzing, reading: sortingReads })}
         analyzing={analyzing}
         accepted={grouping.accepted}
         condition={state.sortingCondition ?? null}

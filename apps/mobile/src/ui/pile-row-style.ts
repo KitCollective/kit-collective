@@ -12,6 +12,15 @@ function pileMotion(theme: Theme) {
       duration: duration.base,
     },
     crest: { from: { opacity: 0 }, delay: travel + crestAfter, duration: duration.quick },
+    /** A new pile's row rises in under its photo (2026-12-02). */
+    row: reduced
+      ? null
+      : {
+          from: { opacity: 0, transform: [{ translateY: theme.space.md }] },
+          duration: duration.quick,
+        },
+    /** The side or season lands on a row already there (2026-12-02): it fades in. */
+    land: reduced ? null : { from: { opacity: 0 }, duration: theme.motion.land },
   };
 }
 
@@ -48,6 +57,15 @@ export function pileRowStyle(theme: Theme) {
     waiting: { ...photo, left: 0, opacity: 0.5 },
     image: { width: "100%" as const, height: "100%" as const, borderRadius: theme.radius.xs },
     crest: { width: theme.size.crest.md },
+    /** Where the crest will be while Vision reads the jersey. */
+    crestSlot: {
+      width: theme.size.crest.md,
+      aspectRatio: 1,
+      borderRadius: theme.radius.pill,
+      borderWidth: 1.5,
+      borderStyle: "dashed" as const,
+      borderColor: theme.color.contentDisabled,
+    },
     text: { flex: 1, gap: theme.space.xxs },
     waitingText: { flex: 1, gap: theme.space.sm },
     motion: pileMotion(theme),
