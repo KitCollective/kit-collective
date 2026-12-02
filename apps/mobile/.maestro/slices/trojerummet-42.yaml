@@ -71,12 +71,11 @@ name: trojerummet-42
       id: typeahead-list
     timeout: 15000
 - hideKeyboard
-- scrollUntilVisible:
-    element:
-      id: jersey-tile-e2e00000-0000-4000-8000-000000000105
-    optional: true
+# One tile per row with large text: the hit may sit under the fold, and a scroll that starts on it
+# opens it. So the tap is optional and the wait below decides.
 - tapOn:
     id: jersey-tile-e2e00000-0000-4000-8000-000000000105
+    optional: true
 - extendedWaitUntil:
     visible:
       id: foreign-jersey-detail
