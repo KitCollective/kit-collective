@@ -4,7 +4,7 @@ import Animated from "react-native-reanimated";
 import { useKitTheme } from "@/kit-theme";
 import { Crest } from "./crest";
 import { pileRowStyle } from "./pile-row-style";
-import { Skeleton } from "./skeleton";
+import { StatusPill } from "./status-pill";
 import { Text } from "./text";
 
 export type PileRowProps = {
@@ -17,6 +17,8 @@ export type PileRowProps = {
   crestName?: string | null;
   /** Vision is reading the jersey: a dashed crest slot and a grey title. */
   reading?: boolean;
+  /** What the Collector has to choose, shown where the season would be ("Vælg hold"). */
+  asks?: string | null;
   /** Front first; at most two are drawn. */
   photoUris: string[];
   testID?: string;
@@ -33,6 +35,7 @@ export function PileRow({
   seasonPending = false,
   crestName,
   reading = false,
+  asks = null,
   photoUris,
   testID,
 }: PileRowProps) {
@@ -50,7 +53,7 @@ export function PileRow({
     <View
       testID={testID}
       accessible
-      accessibilityLabel={[title, season, meta].filter(Boolean).join(", ")}
+      accessibilityLabel={[title, season ?? asks, meta].filter(Boolean).join(", ")}
       style={style.row}
     >
       <Animated.View
@@ -130,28 +133,11 @@ export function PileRow({
             <Text variant="seasonSm">{season}</Text>
           )}
         </Animated.View>
+      ) : asks ? (
+        <Animated.View key={asks} style={landing(true)}>
+          <StatusPill label={asks} testID={testID ? `${testID}-asks` : undefined} />
+        </Animated.View>
       ) : null}
-    </View>
-  );
-}
-
-/** The pile that is still being read. */
-export function PileRowWaiting({ photoUri }: { photoUri: string }) {
-  const theme = useKitTheme();
-  const style = pileRowStyle(theme);
-
-  return (
-    <View style={style.row} accessibilityElementsHidden importantForAccessibility="no">
-      <View style={style.stack}>
-        <View style={style.waiting}>
-          <Image source={{ uri: photoUri }} style={style.image} accessibilityIgnoresInvertColors />
-        </View>
-      </View>
-      <View style={style.crest} />
-      <View style={style.waitingText}>
-        <Skeleton shape="line" />
-        <Skeleton shape="line" />
-      </View>
     </View>
   );
 }

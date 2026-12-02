@@ -53,8 +53,6 @@ export function pileRowStyle(theme: Theme) {
     },
     front: { ...photo, left: 0, transform: [{ rotate: "-4deg" }] },
     back: { ...photo, left: theme.space.lg, top: theme.space.sm, transform: [{ rotate: "6deg" }] },
-    /** The next photo, not placed yet. */
-    waiting: { ...photo, left: 0, opacity: 0.5 },
     image: { width: "100%" as const, height: "100%" as const, borderRadius: theme.radius.xs },
     crest: { width: theme.size.crest.md },
     /** Where the crest will be while Vision reads the jersey. */
@@ -67,7 +65,6 @@ export function pileRowStyle(theme: Theme) {
       borderColor: theme.color.contentDisabled,
     },
     text: { flex: 1, gap: theme.space.xxs },
-    waitingText: { flex: 1, gap: theme.space.sm },
     motion: pileMotion(theme),
   };
 }
