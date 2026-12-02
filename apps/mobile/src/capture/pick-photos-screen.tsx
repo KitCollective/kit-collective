@@ -1,3 +1,4 @@
+import type { JerseyCondition } from "@kit/domain";
 import { LinearGradient } from "expo-linear-gradient";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { FlatList, View } from "react-native";
@@ -10,11 +11,20 @@ import {
   type PickerTab,
   pickButtonLabel,
   pickedAfterLeavingToday,
+  sortsPicked,
   toggleAllPicked,
   togglePicked,
 } from "@/capture/ownPicker";
 import { galleryMultiSelectQuality } from "@/capture/photoBytes";
 import type { LibraryAlbum, LibraryPhoto, PhotoLibrary } from "@/capture/photoLibraryTypes";
+import { PrepareScreen } from "@/capture/prepare-screen";
+import { handOffPrepare } from "@/capture/prepareHandoff";
+import {
+  type PrepareProgress,
+  photoReady,
+  prepareView,
+  startPrepare,
+} from "@/capture/preparePhotos";
 import { useKitTheme } from "@/kit-theme";
 import { copy } from "@/locales";
 import {
@@ -41,6 +51,8 @@ type PickPhotosScreenProps = {
   onPicked: (uris: string[]) => void;
   onCamera: () => void;
   onClose: () => void;
+  /** Vision will sort what is picked: "Sortér" then opens "Gør fotos klar" (board Bulk 1½). */
+  sortsWithVision: boolean;
 };
 
 async function toJpeg(uri: string): Promise<string> {
@@ -53,7 +65,13 @@ async function toJpeg(uri: string): Promise<string> {
 }
 
 /** Board Bulk 1 · Vælg fotos: everything from today is chosen already. */
-export function PickPhotosScreen({ library, onPicked, onCamera, onClose }: PickPhotosScreenProps) {
+export function PickPhotosScreen({
+  library,
+  onPicked,
+  onCamera,
+  onClose,
+  sortsWithVision,
+}: PickPhotosScreenProps) {
   const theme = useKitTheme();
   const grid = pickGridStyle(theme);
   const scroll = captureScrollStyle(theme);
@@ -72,6 +90,12 @@ export function PickPhotosScreen({ library, onPicked, onCamera, onClose }: PickP
   const [albumPhotos, setAlbumPhotos] = useState<LibraryPhoto[]>([]);
   const [exporting, setExporting] = useState(false);
   const [failed, setFailed] = useState(0);
+  /** "Gør fotos klar" while the photos are copied, with the condition asked meanwhile. */
+  const [prepare, setPrepare] = useState<PrepareProgress | null>(null);
+  const [condition, setCondition] = useState<JerseyCondition | null>(null);
+  const [questionClosed, setQuestionClosed] = useState(false);
+  const answer = useRef({ condition, questionClosed });
+  answer.current = { condition, questionClosed };
   /** False until the Collector chooses or unchooses a photo themself. */
   const touched = useRef(false);
   const loadingRecent = useRef(false);
@@ -140,9 +164,21 @@ export function PickPhotosScreen({ library, onPicked, onCamera, onClose }: PickP
   };
 
   const confirm = async () => {
+    const preparing = sortsWithVision && sortsPicked(picked.length);
     setExporting(true);
     setFailed(0);
-    const result = await exportPickedPhotos(picked, { fileUri: library.fileUri, toJpeg });
+    let progress = startPrepare(picked.length, { withExport: true });
+    setPrepare(preparing ? progress : null);
+    const result = await exportPickedPhotos(picked, {
+      fileUri: library.fileUri,
+      toJpeg,
+      onExported: (uri) => {
+        progress = photoReady(progress, "exported", uri);
+        if (preparing && mounted.current) {
+          setPrepare(progress);
+        }
+      },
+    });
     if (!mounted.current) {
       return;
     }
@@ -150,10 +186,26 @@ export function PickPhotosScreen({ library, onPicked, onCamera, onClose }: PickP
       setPicked((current) => current.filter((id) => !result.failed.includes(id)));
       setFailed(result.failed.length);
       setExporting(false);
+      setPrepare(null);
       return;
     }
+    // A run that is not sorted by Vision leaves nothing for the overview to go on with.
+    handOffPrepare(preparing ? { sessionId: null, progress, ...answer.current } : null);
     onPicked(result.uris);
   };
+
+  if (prepare) {
+    return (
+      <PrepareScreen
+        view={prepareView(prepare)}
+        condition={condition}
+        questionClosed={questionClosed}
+        onCondition={setCondition}
+        onCloseQuestion={() => setQuestionClosed(true)}
+        onClose={onClose}
+      />
+    );
+  }
 
   const showAlbumList = tab === "albums" && album === null;
   const photos = tab === "today" ? (today ?? []) : tab === "recent" ? recent : albumPhotos;

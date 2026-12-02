@@ -16,19 +16,24 @@ export type CaptureLanding = {
   params: { sessionId: string };
 };
 
+/** Vision will sort a bulk add: it is switched on, signed in and not out of reads. */
+export function useCaptureVisionOn(): boolean {
+  const { accessToken: sessionToken, entitlement } = useAuth();
+  const visionRemembered = useVisionSwitch();
+  const visionEnabled = resolveVisionEnabled(visionRemembered, entitlement?.visionMatcher);
+  return visionOnForCapture({
+    accessToken: visionRequestToken(sessionToken, visionEnabled),
+    outOfQuota: visionMatcherRemainingToOutOfQuota(entitlement?.visionMatcher),
+  });
+}
+
 /**
  * Where a freshly captured session lands. Four or more photos with Vision on open the bulk
  * overview; four or more with Vision off open the photos without a jersey; three or fewer go
  * straight to Confirm.
  */
 export function useCaptureLanding(): (sessionId: string) => CaptureLanding {
-  const { accessToken: sessionToken, entitlement } = useAuth();
-  const visionRemembered = useVisionSwitch();
-  const visionEnabled = resolveVisionEnabled(visionRemembered, entitlement?.visionMatcher);
-  const visionOn = visionOnForCapture({
-    accessToken: visionRequestToken(sessionToken, visionEnabled),
-    outOfQuota: visionMatcherRemainingToOutOfQuota(entitlement?.visionMatcher),
-  });
+  const visionOn = useCaptureVisionOn();
 
   return useCallback(
     (sessionId) => {

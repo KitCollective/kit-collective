@@ -108,6 +108,10 @@ export const visionJobResponseSchema = z
     /** Raw model national-team hint when `catalogMiss` — editable search seed, not a catalog id. */
     nationalTeamHint: z.string().min(1).optional(),
     suggestions: visionSuggestionsSchema.optional(),
+    /**
+     * A grouping job's piles. On `ready` the final piles; on `pending` the piles a large
+     * grouping has found so far (they only grow, and no photo moves to another pile).
+     */
     grouping: visionGroupingSuggestionsSchema.optional(),
   })
   .strict();

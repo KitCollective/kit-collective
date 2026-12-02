@@ -288,4 +288,69 @@ describe("a grouping job where one call fails", () => {
     expect(ids).toContain(input[0]?.photoId);
     expect(ids).not.toContain(input[input.length - 1]?.photoId);
   });
+
+  it("shows the piles found so far while later calls are still running", async () => {
+    await db
+      .insert(user)
+      .values({ id: COLLECTOR_ID, email: "g@example.com", handle: "g", passwordHash: "x" });
+    const input = photos(VISION_GROUPING_CHUNK_SIZE * 2);
+    let releaseSecond: () => void = () => undefined;
+    const secondAsked = new Promise<void>((resolveAsked) => {
+      vi.stubGlobal("fetch", async (_url: string, init?: RequestInit) => {
+        const call = readCall(init);
+        const firstCall = !call.priorGroups.length;
+        if (!firstCall) {
+          resolveAsked();
+          await new Promise<void>((resolve) => {
+            releaseSecond = resolve;
+          });
+        }
+        return new Response(
+          JSON.stringify({
+            choices: [{ message: { content: JSON.stringify({ groups: eachOnItsOwn(call) }) } }],
+          }),
+        );
+      });
+    });
+    // SAFETY: a job without a session never sends a push, so the gate is never asked.
+    const notice = new SortingNoticeService(db, {} as PushGate);
+    const service = new VisionService(db, new GeminiVisionAdapter(db), notice);
+    const jobId = await service.createJob(COLLECTOR_ID, { kind: "grouping" });
+
+    const processing = service.processJob({
+      jobId,
+      userId: COLLECTOR_ID,
+      kind: "grouping",
+      groupingPhotos: input,
+    });
+    await secondAsked;
+    const partial = await service.getJob(COLLECTOR_ID, jobId);
+    releaseSecond();
+    await processing;
+    const done = await service.getJob(COLLECTOR_ID, jobId);
+
+    expect(partial?.status).toBe("pending");
+    const partialIds = groupedIds(
+      (partial?.grouping?.groups ?? []).map((group) => ({ ...group, confidence: 0 })),
+    );
+    expect(partialIds).toEqual(
+      input.slice(0, VISION_GROUPING_CHUNK_SIZE).map((photo) => photo.photoId),
+    );
+    expect(done?.status).toBe("ready");
+    expect(done?.grouping?.groups.flatMap((group) => group.photoIds)).toHaveLength(input.length);
+  });
+
+  it("gives an old app nothing new: a job with no piles yet is pending without grouping", async () => {
+    await db
+      .insert(user)
+      .values({ id: COLLECTOR_ID, email: "g@example.com", handle: "g", passwordHash: "x" });
+    // SAFETY: getJob on a grouping job never asks the push gate.
+    const notice = new SortingNoticeService(db, {} as PushGate);
+    const service = new VisionService(db, new GeminiVisionAdapter(db), notice);
+    const jobId = await service.createJob(COLLECTOR_ID, { kind: "grouping" });
+
+    const job = await service.getJob(COLLECTOR_ID, jobId);
+
+    expect(job).toEqual({ jobId, status: "pending", kind: "grouping" });
+  });
 });

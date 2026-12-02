@@ -7,12 +7,20 @@ import { pickWithBestGalleryPicker } from "@/capture/ownPicker";
 import { photoLibrary } from "@/capture/photoLibrary";
 import type { PhotoLibrary } from "@/capture/photoLibraryTypes";
 import { PickPhotosScreen } from "@/capture/pick-photos-screen";
+import { PrepareScreen } from "@/capture/prepare-screen";
+import {
+  handOffPrepare,
+  type PrepareHandoff,
+  preparingHandoff,
+  stampPrepareHandoff,
+} from "@/capture/prepareHandoff";
+import { prepareView } from "@/capture/preparePhotos";
 import {
   scheduleUploadWhenPresented,
   type TransitionNavigation,
 } from "@/capture/upload-capture-presentation";
 import { runUploadCapture, startUploadCaptureWhenPresented } from "@/capture/uploadCaptureSession";
-import { useCaptureLanding } from "@/capture/use-capture-landing";
+import { useCaptureLanding, useCaptureVisionOn } from "@/capture/use-capture-landing";
 import { copy } from "@/locales";
 import { readReduceMotion } from "@/theme/use-reduce-motion";
 
@@ -29,6 +37,9 @@ export default function CaptureLoadingRoute() {
   const router = useRouter();
   const navigation = useNavigation<CaptureTransitionNavigation>();
   const landingFor = useCaptureLanding();
+  const visionOn = useCaptureVisionOn();
+  /** "Gør fotos klar" stays up while the picked photos become a session. */
+  const [handoff, setHandoff] = useState<PrepareHandoff | null>(null);
   // The effect below runs once; keep the latest landing rule without re-running it.
   const landingForRef = useRef(landingFor);
   landingForRef.current = landingFor;
@@ -63,6 +74,7 @@ export default function CaptureLoadingRoute() {
                 library,
                 done: (uris) => {
                   setOwnPicker(null);
+                  setHandoff(uris ? preparingHandoff() : null);
                   resolve(uris);
                 },
               });
@@ -86,9 +98,11 @@ export default function CaptureLoadingRoute() {
       dismissSourcePicker: dismissUploadSourcePicker,
       onResult: (result) => {
         if (result.status === "cancelled") {
+          handOffPrepare(null);
           router.dismiss();
           return;
         }
+        stampPrepareHandoff(result.sessionId);
         router.replace(landingForRef.current(result.sessionId));
       },
     });
@@ -106,6 +120,25 @@ export default function CaptureLoadingRoute() {
         onPicked={(uris) => ownPicker.done(uris)}
         onClose={() => ownPicker.done(null)}
         onCamera={() => router.replace({ pathname: "/(capture)/capture", params })}
+        sortsWithVision={visionOn}
+      />
+    );
+  }
+
+  if (handoff) {
+    // The answer goes on with the photos: the overview picks it up from the handoff.
+    const answer = (patch: Partial<PrepareHandoff>) => {
+      const next = { ...handoff, ...patch };
+      handOffPrepare(next);
+      setHandoff(next);
+    };
+    return (
+      <PrepareScreen
+        view={prepareView(handoff.progress)}
+        condition={handoff.condition}
+        questionClosed={handoff.questionClosed}
+        onCondition={(condition) => answer({ condition })}
+        onCloseQuestion={() => answer({ questionClosed: true })}
       />
     );
   }

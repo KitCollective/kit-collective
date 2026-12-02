@@ -56,11 +56,16 @@ export function toggleAllPicked(picked: string[], shown: string[]): string[] {
   return [...picked, ...shown.filter((id) => !picked.includes(id))];
 }
 
+/** Four or more photos are sorted into jerseys; fewer go straight to one jersey. */
+export function sortsPicked(count: number): boolean {
+  return count >= SORTED_FROM;
+}
+
 export function pickButtonLabel(count: number): string {
   if (count === 0) {
     return copy.capture.pick.choose;
   }
-  return count >= SORTED_FROM ? copy.capture.pick.sort(count) : copy.capture.pick.use(count);
+  return sortsPicked(count) ? copy.capture.pick.sort(count) : copy.capture.pick.use(count);
 }
 
 /**
@@ -69,13 +74,22 @@ export function pickButtonLabel(count: number): string {
  */
 export async function exportPickedPhotos(
   ids: string[],
-  deps: { fileUri: (id: string) => Promise<string>; toJpeg: (uri: string) => Promise<string> },
+  deps: {
+    fileUri: (id: string) => Promise<string>;
+    toJpeg: (uri: string) => Promise<string>;
+    /** Each copied photo as soon as it is done, for "Gør fotos klar". */
+    onExported?: (uri: string) => void;
+  },
 ): Promise<{ uris: string[]; failed: string[] }> {
   const uris: string[] = [];
   const failed: string[] = [];
   for (const batch of inBatches(ids, EXPORT_BATCH)) {
     const results = await Promise.allSettled(
-      batch.map(async (id) => deps.toJpeg(await deps.fileUri(id))),
+      batch.map(async (id) => {
+        const uri = await deps.toJpeg(await deps.fileUri(id));
+        deps.onExported?.(uri);
+        return uri;
+      }),
     );
     for (const [index, result] of results.entries()) {
       if (result.status === "fulfilled") {

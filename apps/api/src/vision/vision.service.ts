@@ -166,7 +166,10 @@ export class VisionService {
       } else {
         const result = await this.adapter.inferGrouping(
           photos,
-          { priorGroups: payload.groupingPriorGroups },
+          {
+            priorGroups: payload.groupingPriorGroups,
+            onPiles: (groups) => this.savePilesSoFar(payload.jobId, groups),
+          },
           { userId: payload.userId },
         );
         const resolved = resolveGroupingStatus(result);
@@ -207,6 +210,24 @@ export class VisionService {
       }
     } catch {
       // Fail open — grouping must not block Save.
+    }
+  }
+
+  /**
+   * The piles a large grouping has found so far, kept on the job while it is still pending, so
+   * the app can start on them before the last call answers. The final write replaces them.
+   */
+  private async savePilesSoFar(
+    jobId: string,
+    groups: Array<{ photoIds: string[]; confidence: number }>,
+  ): Promise<void> {
+    try {
+      await this.db
+        .update(visionLog)
+        .set({ groupingResult: serializeGroupingResult({ groups }), updatedAt: new Date() })
+        .where(and(eq(visionLog.id, jobId), eq(visionLog.status, "pending")));
+    } catch {
+      // Fail open: the piles still arrive with the finished job.
     }
   }
 
@@ -277,10 +298,17 @@ export class VisionService {
     }
 
     if (row.status !== "ready") {
+      // A large grouping shows the piles found so far while it runs. Older apps wait for
+      // `ready` and never read `grouping` on a pending job.
+      const sofar =
+        row.kind === "grouping" && row.status === "pending"
+          ? parseGroupingResult(row.groupingResult)
+          : null;
       return {
         jobId: row.id,
         status: row.status,
         kind: row.kind,
+        ...(sofar ? { grouping: sofar } : {}),
       };
     }
 
