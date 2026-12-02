@@ -33,6 +33,7 @@ describe("Large text: which sizes count", () => {
   });
 
   it("starts the Samling rows one tile wide with large text", () => {
+    // SAFETY: toListRows only counts tiles and reads no field except id, so a bare id stands in for a full tile.
     const tile = (id: string) => ({ id }) as never;
     const groups: CollectionGroup[] = [
       { key: "all", label: null, count: 3, tiles: [tile("a"), tile("b"), tile("c")] },
