@@ -1,4 +1,4 @@
-import { IdentityAuthError } from "@/auth/identity-auth-error";
+import { IdentityAuthError, isAccountSuspendedError } from "@/auth/identity-auth-error";
 import { copy } from "@/locales";
 
 /** Digits in the e-mail sign-in code. Mirrors `IDENTITY_CODE_LENGTH` in the API contract. */
@@ -19,15 +19,19 @@ export function isCompleteCode(code: string): boolean {
   return code.length === CODE_LENGTH;
 }
 
-export type CodeFailure = "wrong" | "expired" | "throttled" | "failed";
+export type CodeFailure = "wrong" | "expired" | "throttled" | "suspended" | "failed";
 
 /**
  * What the collector sees after a code was refused: 401 is a wrong code, 410 an expired one (or
- * none), 429 too many attempts. Anything else, such as no connection, is not the code's fault.
+ * none), 429 too many attempts, and `ACCOUNT_SUSPENDED` a suspended account. Anything else, such
+ * as no connection, is not the code's fault.
  */
 export function codeFailureFromError(error: unknown): CodeFailure {
   if (!(error instanceof IdentityAuthError)) {
     return "failed";
+  }
+  if (isAccountSuspendedError(error)) {
+    return "suspended";
   }
   if (error.status === 401) {
     return "wrong";
