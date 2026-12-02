@@ -1,7 +1,12 @@
 import { z } from "zod";
 import { identityRoleSchema } from "./session.js";
 
-export const IDENTITY_ROLE_ERROR_CODES = ["SELF_DEMOTE", "LAST_ADMIN_DEMOTE"] as const;
+export const IDENTITY_ROLE_ERROR_CODES = [
+  "SELF_DEMOTE",
+  "LAST_ADMIN_DEMOTE",
+  "SELF_DELETE",
+  "LAST_ADMIN_DELETE",
+] as const;
 
 export type IdentityRoleErrorCode = (typeof IDENTITY_ROLE_ERROR_CODES)[number];
 

@@ -126,6 +126,11 @@ export const adminTakeDownRequestSchema = z
   .object({ reason: z.string().trim().min(1).max(500) })
   .strict();
 
+/** Staff deletes a Collector on request; the reason goes to the audit log. */
+export const adminCollectorDeleteRequestSchema = z
+  .object({ reason: z.string().trim().min(1).max(500) })
+  .strict();
+
 export const adminCollectorJerseyPhotoSchema = z
   .object({
     id: z.string().uuid(),

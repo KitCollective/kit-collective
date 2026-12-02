@@ -1,4 +1,5 @@
 import {
+  adminCollectorDeleteRequestSchema,
   adminCollectorJerseyParamsSchema,
   adminCollectorPhotoParamsSchema,
   adminCollectorPhotoVariantQuerySchema,
@@ -93,6 +94,28 @@ export class AdminCollectionController {
       throw new BadRequestException("Invalid user id");
     }
     return this.identityService.revokeAllSessionsAsStaff(actor.sub, parsed.data.userId);
+  }
+
+  /** Deletes a Collector on their request, through the same delete they run in the app. */
+  @Delete(":userId")
+  @HttpCode(204)
+  async deleteCollector(
+    @CurrentUser() actor: JwtPayload,
+    @Param() params: Record<string, string>,
+    @Body() body: unknown,
+  ) {
+    const parsed = adminCollectorUserIdParamSchema.safeParse({ userId: params.userId });
+    if (!parsed.success) {
+      throw new BadRequestException("Invalid user id");
+    }
+    const parsedBody = adminCollectorDeleteRequestSchema.safeParse(body ?? {});
+    if (!parsedBody.success) {
+      throw new BadRequestException("Give a reason for the delete, up to 500 characters.");
+    }
+    await this.identityService.deleteAccount(parsed.data.userId, {
+      actorId: actor.sub,
+      reason: parsedBody.data.reason,
+    });
   }
 
   @Get(":userId/jerseys")

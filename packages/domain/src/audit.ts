@@ -9,6 +9,7 @@ export const STAFF_AUDIT_ACTIONS = [
   "vision_improve.dismissed",
   "kit_fetch.started",
   "report.closed",
+  "user.deleted",
 ] as const;
 export type StaffAuditAction = (typeof STAFF_AUDIT_ACTIONS)[number];
 

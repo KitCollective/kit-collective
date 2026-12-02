@@ -86,6 +86,10 @@ export function CollectorUserDrillPage() {
   const [focusedRowIndex, setFocusedRowIndex] = useState(0);
   const [revokeOpen, setRevokeOpen] = useState(false);
   const [revoking, setRevoking] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [deleteReason, setDeleteReason] = useState("");
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   useEffect(() => {
     if (jerseys) {
@@ -233,6 +237,27 @@ export function CollectorUserDrillPage() {
     }
   }
 
+  async function confirmDeleteCollector() {
+    if (!token || !userId) {
+      return;
+    }
+    setDeleting(true);
+    setDeleteError(null);
+    try {
+      await apiFetch(`/admin/collectors/${userId}`, {
+        token,
+        method: "DELETE",
+        body: JSON.stringify({ reason: deleteReason.trim() }),
+      });
+      setDeleteOpen(false);
+      navigate("/collectors");
+    } catch (failure) {
+      setDeleteError(failure instanceof Error ? failure.message : "Failed to delete the account");
+    } finally {
+      setDeleting(false);
+    }
+  }
+
   const roleSheetTitle = pendingRole === "admin" ? "Grant Staff access?" : "Remove Staff access?";
   const roleSheetDescription =
     pendingRole === "admin"
@@ -301,6 +326,17 @@ export function CollectorUserDrillPage() {
               onClick={() => setRevokeOpen(true)}
             >
               Revoke sessions
+            </button>
+            <button
+              type="button"
+              className="btn btn-destructive"
+              onClick={() => {
+                setDeleteReason("");
+                setDeleteError(null);
+                setDeleteOpen(true);
+              }}
+            >
+              Delete account
             </button>
             {collector.role === "user" ? (
               <button
@@ -473,6 +509,35 @@ export function CollectorUserDrillPage() {
         }}
         onConfirm={() => void confirmRevokeSessions()}
       />
+
+      <ConfirmSheet
+        open={deleteOpen}
+        title="Delete this account?"
+        description={`This deletes ${collector?.email ?? "this collector"}, their jerseys, wishes and Conversations, as when they delete their account in the app. It cannot be undone. They get the account-deleted mail, and the reason is kept in the audit log.`}
+        confirmLabel="Delete account"
+        confirming={deleting}
+        confirmDisabled={deleteReason.trim().length === 0}
+        onClose={() => {
+          if (!deleting) {
+            setDeleteOpen(false);
+          }
+        }}
+        onConfirm={() => void confirmDeleteCollector()}
+      >
+        {deleteError ? <div className="banner-error">{deleteError}</div> : null}
+        <div className="field">
+          <label htmlFor="delete-collector-reason">Reason</label>
+          <textarea
+            id="delete-collector-reason"
+            value={deleteReason}
+            maxLength={500}
+            rows={3}
+            required
+            disabled={deleting}
+            onChange={(event) => setDeleteReason(event.target.value)}
+          />
+        </div>
+      </ConfirmSheet>
 
       <GrantCompSheet
         open={grantCompOpen}

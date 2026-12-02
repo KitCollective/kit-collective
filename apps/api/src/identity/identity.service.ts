@@ -31,6 +31,7 @@ import {
   type IdentityPrefsUpdate,
   type IdentityProfileUpdate,
   type IdentityRole,
+  type IdentityRoleErrorCode,
   type IdentitySession,
   type IdentityVerifyResponse,
   identityAccountUpdateSchema,
@@ -53,6 +54,7 @@ import {
   identityPrefsSchema,
   identityPrefsUpdateSchema,
   identityProfileUpdateSchema,
+  identityRoleErrorSchema,
   identitySessionSchema,
   identitySocialLoginSchema,
   identityVerifyRequestSchema,
@@ -93,13 +95,15 @@ import {
   ConflictException,
   forwardRef,
   GoneException,
+  HttpException,
+  HttpStatus,
   Inject,
   Injectable,
   NotFoundException,
   UnauthorizedException,
 } from "@nestjs/common";
 import bcrypt from "bcryptjs";
-import { and, desc, eq, inArray, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, or, sql } from "drizzle-orm";
 import { recordStaffAction } from "../audit/staff-audit.js";
 import { BillingService } from "../billing/billing.service.js";
 import { collectorImageContentType } from "../collection/image-content-type.js";
@@ -190,6 +194,14 @@ function hasR2Config(): boolean {
       process.env.R2_BUCKET &&
       process.env.R2_ACCESS_KEY_ID &&
       process.env.R2_SECRET_ACCESS_KEY,
+  );
+}
+
+/** A refused delete that would leave no Staff account, with the same shape as a refused demote. */
+function throwStaffGuard(code: IdentityRoleErrorCode, message: string): never {
+  throw new HttpException(
+    { statusCode: HttpStatus.CONFLICT, ...identityRoleErrorSchema.parse({ code, message }) },
+    HttpStatus.CONFLICT,
   );
 }
 
@@ -1173,12 +1185,24 @@ export class IdentityService {
     await this.db.update(user).set({ passwordHash }).where(eq(user.id, userId));
   }
 
-  async deleteAccount(userId: string): Promise<void> {
+  /**
+   * Deletes an account, by the Collector themselves or by Staff on their request (`byStaff`). One
+   * implementation for both. Refuses the last Staff account, and Staff deleting themselves here;
+   * the Staff rows are locked while it counts, so two deletes cannot each leave the other as the
+   * last one.
+   */
+  async deleteAccount(
+    userId: string,
+    byStaff?: { actorId: string; reason: string },
+  ): Promise<void> {
     const [account] = await this.db
       .select({ email: user.email })
       .from(user)
       .where(eq(user.id, userId))
       .limit(1);
+    if (byStaff && !account) {
+      throw new NotFoundException("User not found");
+    }
     // Composed before the data is removed; it carries the address and nothing else.
     const deliverConfirmation = account
       ? this.notifyService.prepare({ kind: "account-deleted", to: account.email, data: {} })
@@ -1201,6 +1225,32 @@ export class IdentityService {
     const conversationIds = participantConversations.map((row) => row.id);
 
     await this.db.transaction(async (tx) => {
+      const staffIds = (
+        await tx
+          .select({ id: user.id })
+          .from(user)
+          .where(eq(user.role, "admin"))
+          .orderBy(asc(user.id))
+          .for("update")
+      ).map((row) => row.id);
+      const isStaff = staffIds.includes(userId);
+      if (byStaff && byStaff.actorId === userId) {
+        throwStaffGuard("SELF_DELETE", "You cannot delete your own account from Admin.");
+      }
+      if (isStaff && staffIds.length <= 1) {
+        throwStaffGuard("LAST_ADMIN_DELETE", "At least one Staff access account must remain.");
+      }
+      if (byStaff) {
+        await recordStaffAction(tx, {
+          actorId: byStaff.actorId,
+          action: "user.deleted",
+          target: { type: "user", id: userId },
+          before: { role: isStaff ? "admin" : "user" },
+          after: null,
+          reason: byStaff.reason,
+        });
+      }
+
       if (conversationIds.length > 0) {
         await tx
           .delete(conversationMessage)
