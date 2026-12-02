@@ -69,7 +69,13 @@ export function DrillHeader({
 
   return (
     <View testID={testID} style={style.drill}>
-      <IconButton icon={backIcon} label={backLabel} onPress={onBack} testID={backTestID} />
+      <IconButton
+        variant="soft"
+        icon={backIcon}
+        label={backLabel}
+        onPress={onBack}
+        testID={backTestID}
+      />
       <View style={style.drillTitle}>
         <Text variant="heading" accessibilityRole="header" numberOfLines={2}>
           {title}

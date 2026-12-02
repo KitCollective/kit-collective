@@ -19,6 +19,13 @@ export function moveTargetStyle(theme: Theme, { canTake }: { canTake: boolean })
       minHeight: theme.size.hitTarget,
     },
     title: { flex: 1 },
+    // "Flyt hertil" reads as a button, not as a caption.
+    take: {
+      paddingHorizontal: theme.space.md,
+      paddingVertical: theme.space.xs,
+      borderRadius: theme.radius.pill,
+      backgroundColor: theme.color.fillSecondary,
+    },
     photos: { flexDirection: "row" as const, flexWrap: "wrap" as const, gap: theme.space.sm },
     empty: {
       minHeight: theme.size.rowTall,

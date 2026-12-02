@@ -5,7 +5,9 @@ import {
   exportPickedPhotos,
   loadOpening,
   pickButtonLabel,
+  pickedAfterLeavingToday,
   pickWithBestGalleryPicker,
+  toggleAllPicked,
   togglePicked,
 } from "../src/capture/ownPicker";
 import type { PhotoLibrary, PhotoQuery } from "../src/capture/photoLibraryTypes";
@@ -78,6 +80,26 @@ describe("what is chosen when the picker opens", () => {
 
     expect(opening.picked).toEqual([]);
     expect(opening.tab).toBe("recent");
+  });
+});
+
+describe("leaving Today without touching its preselection", () => {
+  it("drops the photos that were only chosen for the Collector", () => {
+    expect(pickedAfterLeavingToday(["a", "b"], { touched: false })).toEqual([]);
+  });
+
+  it("keeps them once the Collector has chosen or unchosen a photo", () => {
+    expect(pickedAfterLeavingToday(["a"], { touched: true })).toEqual(["a"]);
+  });
+});
+
+describe("choosing every photo shown", () => {
+  it("adds the ones not chosen yet, after what is chosen, in the order shown", () => {
+    expect(toggleAllPicked(["x", "b"], ["a", "b", "c"])).toEqual(["x", "b", "a", "c"]);
+  });
+
+  it("takes them all out when every one is chosen, and leaves other picks alone", () => {
+    expect(toggleAllPicked(["x", "a", "b"], ["a", "b"])).toEqual(["x"]);
   });
 });
 

@@ -7,6 +7,8 @@ import {
   loadOpening,
   type PickerTab,
   pickButtonLabel,
+  pickedAfterLeavingToday,
+  toggleAllPicked,
   togglePicked,
 } from "@/capture/ownPicker";
 import { galleryMultiSelectQuality } from "@/capture/photoBytes";
@@ -66,6 +68,8 @@ export function PickPhotosScreen({ library, onPicked, onCamera, onClose }: PickP
   const [albumPhotos, setAlbumPhotos] = useState<LibraryPhoto[]>([]);
   const [exporting, setExporting] = useState(false);
   const [failed, setFailed] = useState(0);
+  /** False until the Collector chooses or unchooses a photo themself. */
+  const touched = useRef(false);
   const loadingRecent = useRef(false);
   const recentEnded = useRef(false);
 
@@ -154,13 +158,15 @@ export function PickPhotosScreen({ library, onPicked, onCamera, onClose }: PickP
     <Screen testID="capture-pick" safeBottom>
       <Inline justify="between">
         <IconButton
+          variant="soft"
           icon="close"
           label={copy.capture.common.close}
           testID="pick-close"
           onPress={onClose}
         />
         <Button
-          variant="text"
+          size="compact"
+          icon="camera-outline"
           label={copy.capture.pick.camera}
           testID="pick-camera"
           onPress={onCamera}
@@ -180,6 +186,10 @@ export function PickPhotosScreen({ library, onPicked, onCamera, onClose }: PickP
         tabs={tabs}
         value={tab}
         onChange={(next) => {
+          if (tab === "today" && next !== "today") {
+            setPicked((current) => pickedAfterLeavingToday(current, { touched: touched.current }));
+            touched.current = true;
+          }
           setTab(next);
           setAlbum(null);
         }}
@@ -191,6 +201,29 @@ export function PickPhotosScreen({ library, onPicked, onCamera, onClose }: PickP
           value={album.title}
           onPress={() => setAlbum(null)}
         />
+      ) : null}
+      {!showAlbumList && tab !== "recent" && photos.length > 0 ? (
+        <Inline justify="end">
+          <Button
+            size="compact"
+            icon="checkmark-circle-outline"
+            testID="pick-all"
+            label={
+              photos.every((photo) => picked.includes(photo.id))
+                ? copy.capture.pick.unpickAll
+                : copy.capture.pick.pickAll
+            }
+            onPress={() => {
+              touched.current = true;
+              setPicked((current) =>
+                toggleAllPicked(
+                  current,
+                  photos.map((photo) => photo.id),
+                ),
+              );
+            }}
+          />
+        </Inline>
       ) : null}
       {showAlbumList ? (
         <FlatList
@@ -242,7 +275,10 @@ export function PickPhotosScreen({ library, onPicked, onCamera, onClose }: PickP
               uri={item.id}
               label={copy.capture.pick.photoLabel(index + 1, photos.length)}
               picked={picked.includes(item.id)}
-              onPress={() => setPicked((current) => togglePicked(current, item.id))}
+              onPress={() => {
+                touched.current = true;
+                setPicked((current) => togglePicked(current, item.id));
+              }}
             />
           )}
         />
