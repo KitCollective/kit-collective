@@ -1,5 +1,6 @@
 export { AmountField, type AmountFieldProps } from "./amount-field";
 export { ApplyToAllDock, type ApplyToAllDockProps } from "./apply-to-all-dock";
+export { AttentionBar, type AttentionBarProps } from "./attention-bar";
 export { Avatar, type AvatarProps } from "./avatar";
 export { Banner, type BannerProps } from "./banner";
 export { BulkGrid } from "./bulk-grid";

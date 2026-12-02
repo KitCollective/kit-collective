@@ -43,7 +43,7 @@ describe("openrouter vision transport", () => {
     expect(resolveVisionTransport()).toBe("noop");
   });
 
-  it("pins Google providers, denies data collection, and keeps thinking off", () => {
+  it("pins Google providers, denies data collection, and keeps thinking at its floor", () => {
     const body = buildOpenRouterIdentityBody([
       { role: "front", bytes: Uint8Array.from([0xff, 0xd8, 0xff]) },
     ]);
@@ -53,7 +53,8 @@ describe("openrouter vision transport", () => {
     expect(body.provider.allow_fallbacks).toBe(false);
     expect(body.provider.data_collection).toBe("deny");
     expect(body.provider.sort).toBe("latency");
-    expect(body.reasoning.enabled).toBe(false);
+    expect(body.model).toBe("google/gemini-3.5-flash-lite");
+    expect(body.reasoning).toEqual({ effort: "low" });
     expect(body.response_format).toEqual({ type: "json_object" });
     const userMessage = body.messages.find((message) => message.role === "user");
     expect(userMessage?.role).toBe("user");

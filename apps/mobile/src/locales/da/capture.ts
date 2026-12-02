@@ -87,6 +87,8 @@ export const capture = {
     body: "Forsider, rygge og mærker. Rækkefølgen er ligegyldig.",
     allAlbums: "Alle albums",
     noAlbums: "Ingen albums",
+    pickAll: "Vælg alle",
+    unpickAll: "Fravælg alle",
     noPhotosToday: "Ingen fotos fra i dag",
     photoLabel: (position: number, total: number) => `Foto ${position} af ${total}`,
     failed: (count: number) =>
@@ -132,9 +134,14 @@ export const capture = {
   },
   bulk: {
     title: jerseys,
-    fixPiles: "Ret bunker",
-    asking: (count: number) => `${jerseys(count)} mangler et svar`,
-    checkNow: "Tjek nu",
+    fixPiles: "Flyt fotos",
+    asking: (count: number, missing: "piles" | "side" | "season" | "type" | null) =>
+      `${jerseys(count)} mangler ${
+        { piles: "et svar", side: "klub", season: "sæson", type: "type", none: "et svar" }[
+          missing ?? "none"
+        ]
+      }`,
+    checkNow: "Tjek",
     reading: (count: number) => `Vision læser ${jerseys(count)}`,
     hung: (count: number) => `${jerseys(count)} er hængt op`,
     seasonUnknown: "Sæson ?",

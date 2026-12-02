@@ -106,7 +106,10 @@ export function bulkOverviewView(
   return {
     title: copy.capture.bulk.title(tiles.length),
     tiles,
-    askingLine: asking.length > 0 ? copy.capture.bulk.asking(asking.length) : null,
+    askingLine:
+      asking.length > 0
+        ? copy.capture.bulk.asking(asking.length, common(asking.map((entry) => entry.question)))
+        : null,
     firstAsking: first?.question ? { draftId: first.draftId, question: first.question } : null,
     readingLine: readingCount > 0 ? copy.capture.bulk.reading(readingCount) : null,
     hungLine: hungCount > 0 ? copy.capture.bulk.hung(hungCount) : null,

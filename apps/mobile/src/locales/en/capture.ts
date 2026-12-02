@@ -88,6 +88,8 @@ export const capture: Copy["capture"] = {
     body: "Fronts, backs and labels. The order doesn't matter.",
     allAlbums: "All albums",
     noAlbums: "No albums",
+    pickAll: "Select all",
+    unpickAll: "Deselect all",
     noPhotosToday: "No photos from today",
     photoLabel: (position: number, total: number) => `Photo ${position} of ${total}`,
     failed: (count: number) =>
@@ -133,9 +135,18 @@ export const capture: Copy["capture"] = {
   },
   bulk: {
     title: jerseys,
-    fixPiles: "Fix piles",
-    asking: (count: number) => `${jerseys(count)} waiting for an answer`,
-    checkNow: "Check now",
+    fixPiles: "Move photos",
+    asking: (count: number, missing: "piles" | "side" | "season" | "type" | null) =>
+      `${jerseys(count)} ${count === 1 ? "needs" : "need"} ${
+        {
+          piles: "an answer",
+          side: "a club",
+          season: "a season",
+          type: "a type",
+          none: "an answer",
+        }[missing ?? "none"]
+      }`,
+    checkNow: "Check",
     reading: (count: number) => `Vision is reading ${jerseys(count)}`,
     hung: (count: number) => `${jerseys(count)} added to the rack`,
     seasonUnknown: "Season ?",

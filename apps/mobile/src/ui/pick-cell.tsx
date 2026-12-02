@@ -1,4 +1,5 @@
-import { Image, Pressable as NativePressable, View } from "react-native";
+import { Image } from "expo-image";
+import { Pressable as NativePressable, View } from "react-native";
 import { useKitTheme } from "@/kit-theme";
 import { Icon } from "./icon";
 import { pickCellStyle } from "./pick-cell-style";
@@ -26,7 +27,14 @@ export function PickCell({ uri, picked, label, onPress, testID }: PickCellProps)
       onPress={onPress}
       style={style.cell}
     >
-      <Image source={{ uri }} style={style.image} accessibilityIgnoresInvertColors />
+      {/* expo-image draws the iPhone library's ph:// addresses and decodes them at tile size. */}
+      <Image
+        source={{ uri }}
+        style={style.image}
+        contentFit="cover"
+        recyclingKey={uri}
+        accessibilityIgnoresInvertColors
+      />
       <View style={style.mark}>
         {picked ? <Icon name="checkmark" size="sm" color="contentPrimary" /> : null}
       </View>

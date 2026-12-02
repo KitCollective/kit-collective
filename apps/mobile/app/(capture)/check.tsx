@@ -81,13 +81,15 @@ export default function CheckSeasonScreen() {
     <Screen testID="capture-check" safeBottom>
       <Inline justify="between">
         <IconButton
+          variant="soft"
           icon="chevron-back"
           label={copy.capture.common.back}
           testID="check-back"
           onPress={() => router.back()}
         />
         <Button
-          variant="text"
+          size="compact"
+          trailingIcon="chevron-forward"
           label={copy.capture.seasonCheck.skip}
           testID="check-skip"
           onPress={pass}
@@ -139,14 +141,15 @@ export default function CheckSeasonScreen() {
           )}
           <Inline justify="between">
             <Button
-              variant="text"
+              size="compact"
+              trailingIcon="chevron-forward"
               label={copy.capture.seasonCheck.other}
               testID="check-other-season"
               disabled={!seasons.seasons}
               onPress={() => setAllOpen(true)}
             />
             <Button
-              variant="text"
+              size="compact"
               label={copy.capture.seasonCheck.unknown}
               testID="check-unknown"
               onPress={pass}

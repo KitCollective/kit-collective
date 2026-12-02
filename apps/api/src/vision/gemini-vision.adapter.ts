@@ -41,16 +41,16 @@ import { VisionCatalogMapper } from "./vision-catalog-mapper.js";
 import { encodeVisionEvalRaw } from "./vision-confidence.js";
 import { type CatalogSideKind, scoreLabelMatch } from "./vision-kit-lock.js";
 import {
-  catalogCoversReading,
+  catalogCoversFirstLook,
+  firmSeasonHint,
   resolveCatalogMatch,
+  SAME_SEASON_FLOOR,
   type SideKitCandidate,
   seasonSuggestionsFrom,
 } from "./vision-season-match.js";
 
 const GEMINI_MODEL = "gemini-2.5-flash-lite";
 const GEMINI_TIMEOUT_MS = 15_000;
-/** A season label that starts the same as the read one ("2014" for "2014/15"). */
-const LABEL_MATCH_FLOOR = 85;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object";
@@ -115,7 +115,7 @@ function seasonIdForLabel(
   }
   return candidates
     .map((row) => ({ seasonId: row.seasonId, score: scoreLabelMatch(row.seasonLabel, seasonHint) }))
-    .filter((row) => row.score >= LABEL_MATCH_FLOOR)
+    .filter((row) => row.score >= SAME_SEASON_FLOOR)
     .sort((left, right) => right.score - left.score)[0]?.seasonId;
 }
 
@@ -167,8 +167,8 @@ export class GeminiVisionAdapter implements VisionAdapter {
       } else if (!mapped?.catalogKitId) {
         const candidates = await this.mapper.listObservableKitHits(structured);
         // Kits from another era would only overwrite what the first look read.
-        const reading = { seasonHint: structured.seasonHint };
-        if (candidates.length > 1 && catalogCoversReading(candidates, reading)) {
+        const covered = catalogCoversFirstLook(candidates, structured);
+        if (candidates.length > 1 && covered.season) {
           const refineText =
             transport === "openrouter"
               ? await this.completeOpenRouter(
@@ -182,7 +182,7 @@ export class GeminiVisionAdapter implements VisionAdapter {
               {
                 ...structured,
                 seasonHint: refined.seasonHint ?? structured.seasonHint,
-                kitType: refined.kitType ?? structured.kitType,
+                kitType: (covered.kitType && refined.kitType) || structured.kitType,
               },
               { amongKitIds: candidates.map((candidate) => candidate.kitId) },
             );
@@ -190,7 +190,12 @@ export class GeminiVisionAdapter implements VisionAdapter {
               mapped = second;
             }
           }
-        } else if (mapped?.playerId && mapped.clubId && !mapped.seasonId) {
+        } else if (
+          mapped?.playerId &&
+          mapped.clubId &&
+          !mapped.seasonId &&
+          !firmSeasonHint(structured)
+        ) {
           try {
             const squadController = new AbortController();
             const squadTimeout = setTimeout(() => squadController.abort(), GEMINI_TIMEOUT_MS);
@@ -295,8 +300,8 @@ export class GeminiVisionAdapter implements VisionAdapter {
       manufacturerHint: hints.manufacturerHint,
       playerId: mapped.playerId,
     });
-    const reading = { seasonId: mapped.seasonId, seasonHint: hints.seasonHint };
-    if (candidates.length === 0 || !catalogCoversReading(candidates, reading)) {
+    const covered = catalogCoversFirstLook(candidates, hints, mapped.seasonId);
+    if (!covered.season) {
       return null;
     }
 
@@ -340,14 +345,15 @@ export class GeminiVisionAdapter implements VisionAdapter {
     }
 
     const { lock } = outcome;
+    const keepsType = !covered.kitType && outcome.type !== mapped.type;
     const sameSeason = lock?.seasonId === mapped.seasonId;
     const patch =
       lock && !sameSeason ? await this.mapper.resolvePatch(lock.seasonId, hints.patchHint) : null;
     return {
       ...mapped,
-      type: outcome.type,
+      type: keepsType ? mapped.type : outcome.type,
       seasonId: lock?.seasonId,
-      catalogKitId: lock?.catalogKitId,
+      catalogKitId: keepsType ? undefined : lock?.catalogKitId,
       patchId: sameSeason && lock ? mapped.patchId : patch?.patchId,
       seasonSuggestions: lock
         ? undefined
@@ -355,7 +361,7 @@ export class GeminiVisionAdapter implements VisionAdapter {
       confidences: {
         ...mapped.confidences,
         overall: mapped.confidences?.overall ?? 0,
-        kitType: outcome.typeConfidence,
+        kitType: keepsType ? mapped.confidences?.kitType : outcome.typeConfidence,
         season: lock?.confidence,
         badge: sameSeason && lock ? mapped.confidences?.badge : patch?.score,
       },
