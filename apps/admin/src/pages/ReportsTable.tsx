@@ -33,6 +33,11 @@ function formatStatus(status: ReportStatus): string {
   }
 }
 
+/** A Collector in a report: their handle, or "Deleted collector" once their account is gone. */
+export function reportPartyName(party: AdminReportRow["reporter"]): string {
+  return party.handle ? `@${party.handle}` : "Deleted collector";
+}
+
 /** Reports Collectors filed, one status at a time; open ones can be closed with a note. */
 export function ReportsTable() {
   const navigate = useNavigate();
@@ -156,16 +161,20 @@ export function ReportsTable() {
               data.rows.map((row) => (
                 <tr key={row.id} className="report-row">
                   <td className="data-table-meta">{formatAuthDateTime(row.createdAt)}</td>
-                  <td>{`@${row.reporter.handle}`}</td>
+                  <td>{reportPartyName(row.reporter)}</td>
                   <td>
-                    <button
-                      type="button"
-                      className="btn btn-tertiary"
-                      aria-label={`Open @${row.reported.handle}`}
-                      onClick={() => navigate(`/collectors/${row.reported.id}`)}
-                    >
-                      {`@${row.reported.handle}`}
-                    </button>
+                    {row.reported.handle ? (
+                      <button
+                        type="button"
+                        className="btn btn-tertiary"
+                        aria-label={`Open ${reportPartyName(row.reported)}`}
+                        onClick={() => navigate(`/collectors/${row.reported.id}`)}
+                      >
+                        {reportPartyName(row.reported)}
+                      </button>
+                    ) : (
+                      reportPartyName(row.reported)
+                    )}
                   </td>
                   <td className="data-table-primary">{row.reason ?? "—"}</td>
                   <td>{row.conversationId ? "Conversation" : "Profile"}</td>
@@ -174,7 +183,7 @@ export function ReportsTable() {
                       <button
                         type="button"
                         className="btn btn-secondary"
-                        aria-label={`Close report from @${row.reporter.handle}`}
+                        aria-label={`Close report from ${reportPartyName(row.reporter)}`}
                         onClick={() => startClose(row)}
                       >
                         Close

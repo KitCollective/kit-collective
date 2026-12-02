@@ -215,20 +215,23 @@ export class ModerationService {
   }
 
   private selectReports() {
-    return this.db
-      .select({
-        report: moderationReport,
-        reporterEmail: reporterUser.email,
-        reporterHandle: reporterUser.handle,
-        reportedEmail: reportedUser.email,
-        reportedHandle: reportedUser.handle,
-        closedByEmail: closingUser.email,
-      })
-      .from(moderationReport)
-      .innerJoin(reporterUser, eq(reporterUser.id, moderationReport.reporterId))
-      .innerJoin(reportedUser, eq(reportedUser.id, moderationReport.peerId))
-      .leftJoin(closingUser, eq(closingUser.id, moderationReport.closedBy))
-      .$dynamic();
+    return (
+      this.db
+        .select({
+          report: moderationReport,
+          reporterEmail: reporterUser.email,
+          reporterHandle: reporterUser.handle,
+          reportedEmail: reportedUser.email,
+          reportedHandle: reportedUser.handle,
+          closedByEmail: closingUser.email,
+        })
+        .from(moderationReport)
+        // Left joins: a report stays when either Collector deleted their account.
+        .leftJoin(reporterUser, eq(reporterUser.id, moderationReport.reporterId))
+        .leftJoin(reportedUser, eq(reportedUser.id, moderationReport.peerId))
+        .leftJoin(closingUser, eq(closingUser.id, moderationReport.closedBy))
+        .$dynamic()
+    );
   }
 
   private async resolveConversationPeerId(userId: string, conversationId: string): Promise<string> {
@@ -255,10 +258,10 @@ export class ModerationService {
 
 type ReportSelection = {
   report: typeof moderationReport.$inferSelect;
-  reporterEmail: string;
-  reporterHandle: string;
-  reportedEmail: string;
-  reportedHandle: string;
+  reporterEmail: string | null;
+  reporterHandle: string | null;
+  reportedEmail: string | null;
+  reportedHandle: string | null;
   closedByEmail: string | null;
 };
 

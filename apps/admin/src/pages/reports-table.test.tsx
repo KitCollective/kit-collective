@@ -299,6 +299,21 @@ describe("Reports on User Data", () => {
     expect(document.querySelector<HTMLTextAreaElement>("#report-close-note")?.value).toBe("Hid it");
   });
 
+  it("names a Collector who deleted their account as deleted, with no link to open", async () => {
+    rows = [
+      report(1, { reporter: { id: report(1).reporter.id, email: null, handle: null } }),
+      report(2, { reported: { id: REPORTED, email: null, handle: null } }),
+    ];
+    await open();
+
+    const [first, second] = bodyRows().map(cells);
+    expect(first?.[1]).toBe("Deleted collector");
+    expect(second?.[2]).toBe("Deleted collector");
+    expect(host.textContent).not.toContain("@null");
+    expect(() => control("Open Deleted collector")).toThrow();
+    expect(control("Close report from Deleted collector")).toBeTruthy();
+  });
+
   it("opens the reported Collector from the row", async () => {
     await open();
 
