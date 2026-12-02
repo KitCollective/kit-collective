@@ -1,7 +1,7 @@
 import type { Theme } from "@/kit-theme/theme";
 import { copy } from "@/locales";
 
-export function jerseyTileStyle(theme: Theme) {
+export function jerseyTileStyle(theme: Theme, { largeText = false }: { largeText?: boolean } = {}) {
   return {
     container: { flex: 1, gap: theme.space.sm },
     pill: { position: "absolute" as const, top: theme.space.sm, left: theme.space.sm },
@@ -14,8 +14,14 @@ export function jerseyTileStyle(theme: Theme) {
       backgroundColor: theme.color.fillPrimary,
     },
     caption: { gap: theme.space.xxs },
-    leadRow: { flexDirection: "row" as const, alignItems: "center" as const, gap: theme.space.xs },
-    club: { flex: 1 },
+    // With large text half a screen holds one word, not a crest, a club and a season.
+    leadRow: {
+      flexDirection: largeText ? ("column" as const) : ("row" as const),
+      alignItems: largeText ? ("flex-start" as const) : ("center" as const),
+      gap: theme.space.xs,
+    },
+    club: largeText ? {} : { flex: 1 },
+    clubLines: largeText ? undefined : 1,
   };
 }
 

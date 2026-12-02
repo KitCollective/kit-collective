@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
+  adjustedBidAmount,
   bidSentToastMessage,
   normalizeBidAmountInput,
   ownBidRowCopy,
   sendBidButton,
   sendBidButtonLabel,
+  sendBidRequest,
 } from "../src/search/bid-rules";
 
 describe("bid amount input (KIT-291)", () => {
@@ -63,5 +65,39 @@ describe("own bid row copy (KIT-291)", () => {
 describe("bid sent toast (KIT-291)", () => {
   it("names the Handle the bid went to", () => {
     expect(bidSentToastMessage("freja_e2e")).toBe("Dit bud er sendt til freja_e2e");
+  });
+});
+
+describe("bid adjust chips (ticket 40)", () => {
+  const large = "1000000";
+
+  it.each([
+    ["", null, "50", "100"],
+    ["1", null, "51", "101"],
+    ["49", null, "99", "149"],
+    ["50", null, "100", "150"],
+    ["51", "1", "101", "151"],
+    [large, "999950", "1000050", "1000100"],
+  ])("from %j: minus 50, plus 50, plus 100", (amount, minus, plus, plusMore) => {
+    expect(adjustedBidAmount(amount, -50)).toBe(minus);
+    expect(adjustedBidAmount(amount, 50)).toBe(plus);
+    expect(adjustedBidAmount(amount, 100)).toBe(plusMore);
+  });
+
+  it("disables a plus chip rather than printing a number it cannot count", () => {
+    expect(adjustedBidAmount(String(Number.MAX_SAFE_INTEGER), 50)).toBeNull();
+  });
+});
+
+describe("send bid request (ticket 40)", () => {
+  it("carries the note, trimmed", () => {
+    expect(sendBidRequest("350", "  Kan hente i Aarhus ")).toEqual({
+      amountDkk: 350,
+      bidNote: "Kan hente i Aarhus",
+    });
+  });
+
+  it.each(["", "   ", "\n "])("sends no note for %j", (note) => {
+    expect(sendBidRequest("350", note)).toEqual({ amountDkk: 350 });
   });
 });

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { collectionHeaderStyle } from "@/collection/collection-header-style";
 import { buildTheme } from "@/kit-theme/theme";
 import { buttonStyle } from "@/ui/button-style";
 import { crestInitial, crestStyle } from "@/ui/crest-style";
@@ -6,6 +7,7 @@ import { emptyStateStyle } from "@/ui/empty-state-style";
 import { iconButtonStyle } from "@/ui/icon-button-style";
 import { jerseyPhotoImageStyle, jerseyPhotoStyle } from "@/ui/jersey-photo-style";
 import { jerseyTileBadge, jerseyTileLabel, jerseyTileStyle } from "@/ui/jersey-tile-style";
+import { isLargeText } from "@/ui/large-text";
 import { pressStyle } from "@/ui/pressable-style";
 import { screenHeaderStyle } from "@/ui/screen-header-style";
 import { skeletonStyle } from "@/ui/skeleton-style";
@@ -199,9 +201,43 @@ describe("jersey tile", () => {
     }
   });
 
+  it("keeps club and season on one line at ordinary text sizes", () => {
+    const style = jerseyTileStyle(light);
+    expect(style.leadRow.flexDirection).toBe("row");
+    expect(style.clubLines).toBe(1);
+  });
+
+  it("stacks club and season with large text, so neither is cut off", () => {
+    const style = jerseyTileStyle(light, { largeText: true });
+    expect(style.leadRow).toMatchObject({ flexDirection: "column", alignItems: "flex-start" });
+    expect(style.clubLines).toBeUndefined();
+    expect(style.club).not.toHaveProperty("flex");
+  });
+
   it("shares its column and keeps the pill on the photo", () => {
     const style = jerseyTileStyle(light);
     expect(style.container.flex).toBe(1);
     expect(style.pill).toMatchObject({ position: "absolute", top: 8, left: 8 });
+  });
+});
+
+describe("large text", () => {
+  it("starts above the largest ordinary iOS size", () => {
+    expect(isLargeText(1)).toBe(false);
+    expect(isLargeText(1.353)).toBe(false);
+    expect(isLargeText(1.786)).toBe(true);
+  });
+
+  it("puts the Samling switch and add button under the title", () => {
+    expect(collectionHeaderStyle(light).row.flexDirection).toBe("row");
+    expect(collectionHeaderStyle(light, { largeText: true }).row).toMatchObject({
+      flexDirection: "column",
+      alignItems: "stretch",
+    });
+    expect(collectionHeaderStyle(light, { largeText: true }).controls.flexWrap).toBe("wrap");
+  });
+
+  it("lets a screen title shrink inside its header instead of breaking mid-word", () => {
+    expect(screenHeaderStyle(light).titleText).toEqual({ flexShrink: 1 });
   });
 });

@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { type ReactNode, useEffect, useRef } from "react";
 
 type ConfirmSheetProps = {
   open: boolean;
@@ -8,6 +8,9 @@ type ConfirmSheetProps = {
   onClose: () => void;
   onConfirm: () => void;
   confirming?: boolean;
+  /** The weight of the confirm button; most confirmations take something away. */
+  confirmTone?: "destructive" | "primary";
+  children?: ReactNode;
 };
 
 const FOCUSABLE_SELECTOR =
@@ -21,9 +24,16 @@ export function ConfirmSheet({
   onClose,
   onConfirm,
   confirming = false,
+  confirmTone = "destructive",
+  children,
 }: ConfirmSheetProps) {
   const panelRef = useRef<HTMLDivElement>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
+  const onCloseRef = useRef(onClose);
+
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
 
   useEffect(() => {
     if (!open) {
@@ -35,7 +45,7 @@ export function ConfirmSheet({
 
     function onKeyDown(event: KeyboardEvent) {
       if (event.key === "Escape") {
-        onClose();
+        onCloseRef.current();
         return;
       }
 
@@ -83,7 +93,7 @@ export function ConfirmSheet({
       document.removeEventListener("keydown", onKeyDown);
       previousFocusRef.current?.focus();
     };
-  }, [open, onClose]);
+  }, [open]);
 
   if (!open) {
     return null;
@@ -106,6 +116,7 @@ export function ConfirmSheet({
       >
         <h2>{title}</h2>
         <p className="type-body">{description}</p>
+        {children}
         <div className="toolbar">
           <button
             type="button"
@@ -117,7 +128,7 @@ export function ConfirmSheet({
           </button>
           <button
             type="button"
-            className="btn btn-destructive btn-primary--auto"
+            className={`btn btn-${confirmTone} btn-primary--auto`}
             onClick={onConfirm}
             disabled={confirming}
           >

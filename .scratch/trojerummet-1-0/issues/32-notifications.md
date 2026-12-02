@@ -1,6 +1,6 @@
 # 32 · Notification switches that work
 
-Status: built (not pushed; wording and the missing master switch approved 2026-11-30; the screen is not seen on a device)
+Status: landed on development (wording and the missing master switch approved 2026-11-30; the screen is not seen on a device)
 Milestone: 6 · Profil og privatliv
 Blocked by: 26, 29, 31
 write-scope: apps/mobile/app/(tabs)/profile/**, apps/api/src/notify/**, packages/db/**, packages/api-contract/src/identity/**

@@ -1,18 +1,25 @@
 import { type Href, useLocalSearchParams, useNavigation, useRouter } from "expo-router";
-import { useCallback, useEffect, useState } from "react";
-import { Keyboard, Platform } from "react-native";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Keyboard, Platform, type TextInput } from "react-native";
 import { BiddingFetchError, fetchPeerJersey, sendBid } from "@/api/bidding";
 import { resolvePhotoUrl } from "@/api/collection";
 import { useAuth } from "@/auth/AuthProvider";
 import { copy } from "@/locales";
-import { normalizeBidAmountInput, sendBidButton } from "@/search/bid-rules";
+import { BidNoteSheet } from "@/search/bid-note-sheet";
+import { normalizeBidAmountInput, sendBidButton, sendBidRequest } from "@/search/bid-rules";
 import { rememberBidSent } from "@/search/bid-sent-handoff";
 import { sitsDirectlyAboveForeignJerseyOf } from "@/search/foreign-jersey-route";
 import { DockedBody, SearchDock } from "@/search/search-dock";
 import { SearchScroll } from "@/search/search-section";
 import { SearchFailureBanner, SearchLoading, SearchNotice } from "@/search/search-states";
 import { sendBidDockBottomPadding } from "@/search/send-bid-layout";
-import { SendBidAmount, SendBidNotice, SendBidSummaryRow } from "@/search/send-bid-parts";
+import {
+  SendBidAmount,
+  SendBidChips,
+  SendBidNoteRow,
+  SendBidNotice,
+  SendBidSummaryRow,
+} from "@/search/send-bid-parts";
 import { sendBidExit } from "@/search/send-bid-return";
 import { buildSendBidSummary, sendBidNotice } from "@/search/send-bid-summary";
 import { useSearchLoad } from "@/search/use-search-load";
@@ -31,6 +38,9 @@ export default function SendBidScreen() {
   const [keyboardVisible, setKeyboardVisible] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [amount, setAmount] = useState("");
+  const [note, setNote] = useState("");
+  const [noteOpen, setNoteOpen] = useState(false);
+  const amountInput = useRef<TextInput>(null);
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
@@ -67,7 +77,20 @@ export default function SendBidScreen() {
     );
   });
 
-  const parsedAmount = Number.parseInt(amount, 10);
+  // The number pad and the note's text keyboard take turns.
+  const openNote = () => {
+    Keyboard.dismiss();
+    setNoteOpen(true);
+  };
+  const showNumberPad = () => amountInput.current?.focus();
+  const closeNote = () => {
+    setNoteOpen(false);
+    // Only iOS says when the Modal has left; elsewhere the next frame is after it.
+    if (Platform.OS !== "ios") {
+      requestAnimationFrame(showNumberPad);
+    }
+  };
+
   const submitButton = sendBidButton(amount);
   const canSubmit = !submitButton.disabled && !submitting;
 
@@ -79,7 +102,7 @@ export default function SendBidScreen() {
     setSubmitting(true);
     setError(null);
     try {
-      await sendBid(accessToken, jerseyId, { amountDkk: parsedAmount });
+      await sendBid(accessToken, jerseyId, sendBidRequest(amount, note));
       const exit = sendBidExit(returnTo);
       if (exit.kind === "back") {
         // The detail under this screen shows the Toast once, when it regains focus.
@@ -164,6 +187,7 @@ export default function SendBidScreen() {
           />
           <SendBidAmount>
             <AmountField
+              ref={amountInput}
               testID="bid-amount"
               label={copy.search.bid.yourBid}
               unit={copy.search.bid.unit}
@@ -171,6 +195,8 @@ export default function SendBidScreen() {
               onChangeValue={(text) => setAmount(normalizeBidAmountInput(text))}
               autoFocus
             />
+            <SendBidChips amount={amount} disabled={submitting} onChangeAmount={setAmount} />
+            <SendBidNoteRow note={note} disabled={submitting} onEdit={openNote} />
           </SendBidAmount>
         </SearchScroll>
         <SearchDock
@@ -187,6 +213,16 @@ export default function SendBidScreen() {
           />
         </SearchDock>
       </DockedBody>
+      <BidNoteSheet
+        visible={noteOpen}
+        note={note}
+        onSave={(next) => {
+          setNote(next);
+          closeNote();
+        }}
+        onDismiss={closeNote}
+        onModalHide={showNumberPad}
+      />
     </Screen>
   );
 }

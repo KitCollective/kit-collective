@@ -1,9 +1,10 @@
-import { type ImageSourcePropType, View } from "react-native";
+import { type ImageSourcePropType, useWindowDimensions, View } from "react-native";
 import { useKitTheme } from "@/kit-theme";
 import { Crest } from "./crest";
 import { Icon } from "./icon";
 import { JerseyPhoto } from "./jersey-photo";
 import { jerseyTileBadge, jerseyTileLabel, jerseyTileStyle } from "./jersey-tile-style";
+import { isLargeText } from "./large-text";
 import { Pressable } from "./pressable";
 import { StatusPill } from "./status-pill";
 import { Text } from "./text";
@@ -37,7 +38,8 @@ export function JerseyTile({
   testID,
 }: JerseyTileProps) {
   const theme = useKitTheme();
-  const style = jerseyTileStyle(theme);
+  const { fontScale } = useWindowDimensions();
+  const style = jerseyTileStyle(theme, { largeText: isLargeText(fontScale) });
   const badge = jerseyTileBadge({ isPrivate, pill });
 
   return (
@@ -64,16 +66,16 @@ export function JerseyTile({
           <View style={style.leadRow}>
             <Crest uri={crestUri} headers={crestHeaders} name={club} plate />
             <View style={style.club}>
-              <Text variant="headingSm" numberOfLines={1}>
+              <Text variant="headingSm" numberOfLines={style.clubLines}>
                 {club}
               </Text>
             </View>
-            <Text variant="seasonSm" numberOfLines={1}>
+            <Text variant="seasonSm" numberOfLines={style.clubLines}>
               {season}
             </Text>
           </View>
           {detail ? (
-            <Text variant="caption" color="contentSecondary" numberOfLines={1}>
+            <Text variant="caption" color="contentSecondary" numberOfLines={style.clubLines}>
               {detail}
             </Text>
           ) : null}

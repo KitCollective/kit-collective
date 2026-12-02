@@ -60,6 +60,22 @@ function detail(messages: CollectionConversationMessage[]): CollectionConversati
 }
 
 describe("bidCardState (Bid card, Revision 2026-10-10)", () => {
+  it("shows the Bid note on the card and reads it aloud", () => {
+    const card = bidCardState(bid({ text: "Kan hente i Aarhus" }), PEER);
+
+    expect(card.bidNote).toBe("Kan hente i Aarhus");
+    expect(card.accessibility.card).toContain("300 kr, Note: Kan hente i Aarhus, Afventer svar");
+    expect(threadItems(detail([bid({ text: "Kan hente i Aarhus" })])).map((i) => i.type)).toEqual([
+      "date",
+      "bid",
+    ]);
+  });
+
+  it("has no note on a bid without one", () => {
+    expect(bidCardState(bid(), PEER).bidNote).toBeNull();
+    expect(bidCardState(bid(), PEER).accessibility.card).not.toContain("Note:");
+  });
+
   it("gives an incoming pending Bud the answer actions, start-aligned", () => {
     const card = bidCardState(bid(), PEER);
 

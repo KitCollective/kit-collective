@@ -1,6 +1,6 @@
 # 30 · Profile front and edit
 
-Status: built, not landed
+Status: landed on development
 Milestone: 6 · Profil og privatliv
 Blocked by: 06
 write-scope: apps/mobile/app/(tabs)/profile/**, apps/mobile/src/profile/**, apps/mobile/src/ui/**

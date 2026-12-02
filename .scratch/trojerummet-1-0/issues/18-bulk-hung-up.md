@@ -1,6 +1,6 @@
 # 18 · Bulk: hung up, undo and failed uploads
 
-Status: ready
+Status: landed on development
 Milestone: 3 · Start og tilføj mange
 Blocked by: 17
 write-scope: apps/mobile/app/(capture)/**, apps/mobile/src/capture/**, apps/api/src/collection/**, packages/api-contract/src/collection/**
