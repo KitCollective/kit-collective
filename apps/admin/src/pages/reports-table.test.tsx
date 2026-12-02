@@ -42,6 +42,7 @@ const report = (index: number, over: Partial<AdminReportRow> = {}): AdminReportR
   reported: { id: REPORTED, email: "b@example.com", handle: "bo" },
   reason: "Selling fakes",
   conversationId: null,
+  userJersey: null,
   status: "open",
   closedBy: null,
   closedAt: null,
@@ -61,8 +62,14 @@ let host: HTMLElement;
 let root: Root;
 let router: ReturnType<typeof createMemoryRouter>;
 
+let photoReads: { path: string; auth: string | null }[] = [];
+
 async function answer(url: URL, init?: RequestInit): Promise<Response> {
   const path = url.pathname.replace(/^.*\/v1/, "");
+  if (path.includes("/photos/")) {
+    photoReads.push({ path, auth: new Headers(init?.headers).get("authorization") });
+    return new Response(new Blob(["jpeg"], { type: "image/jpeg" }), { status: 200 });
+  }
   if (path === "/identity/me") {
     return json(STAFF);
   }
@@ -116,6 +123,7 @@ async function open(entry = "/collectors?table=reports") {
       <Route element={<AdminShell />}>
         <Route path="/collectors" element={<CollectorsPage />} />
         <Route path="/collectors/:userId" element={<p>Collector page</p>} />
+        <Route path="/collectors/:userId/jerseys/:jerseyId" element={<p>Jersey page</p>} />
       </Route>,
     ),
     { initialEntries: [entry] },
@@ -329,6 +337,36 @@ describe("Reports on User Data", () => {
     expect(host.textContent).not.toContain("@null");
     expect(() => control("Open Deleted collector")).toThrow();
     expect(control("Close report from Deleted collector")).toBeTruthy();
+  });
+
+  it("shows the jersey a report was filed from, opens it, and says when it is gone", async () => {
+    const JERSEY = "00000000-0000-4000-9000-0000000000e1";
+    const photoPath = `/admin/collectors/${REPORTED}/jerseys/${JERSEY}/photos/p1`;
+    photoReads = [];
+    rows = [
+      report(1, {
+        userJersey: {
+          id: JERSEY,
+          row: {
+            id: JERSEY,
+            clubLabel: "FC Copenhagen",
+            seasonLabel: "2024/25",
+            type: "away",
+            photoPath,
+          },
+        },
+      }),
+      report(2, { userJersey: { id: JERSEY, row: null } }),
+    ];
+    await open();
+
+    const [first, second] = bodyRows().map(cells);
+    expect(first?.[4]).toBe("FC Copenhagen · 2024/25 · away");
+    expect(second?.[4]).toBe("Jersey removed");
+    expect(photoReads).toEqual([{ path: photoPath, auth: "Bearer staff-token" }]);
+
+    await press("Open jersey FC Copenhagen 2024/25 away");
+    expect(router.state.location.pathname).toBe(`/collectors/${REPORTED}/jerseys/${JERSEY}`);
   });
 
   it("opens the reported Collector from the row", async () => {

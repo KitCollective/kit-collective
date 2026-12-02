@@ -838,6 +838,8 @@ export const moderationReport = pgTable(
     /** No foreign key: a report outlives the account it is about (migration 0070). */
     peerId: uuid("peer_id").notNull(),
     conversationId: uuid("conversation_id").references(() => conversation.id),
+    /** The jersey it was filed from. No foreign key: the report outlives the jersey (0072). */
+    userJerseyId: uuid("user_jersey_id"),
     reason: text("reason"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     status: reportStatusEnum("status").notNull().default("open"),

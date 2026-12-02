@@ -1,5 +1,5 @@
 import { type AdminReportDrill, adminReportDrillSchema } from "@kit/api-contract";
-import { Injectable } from "@nestjs/common";
+import { Injectable, NotFoundException } from "@nestjs/common";
 import { IdentityService } from "../identity/identity.service.js";
 import { ModerationService } from "../moderation/moderation.service.js";
 import { AdminCollectionService } from "./admin-collection.service.js";
@@ -19,7 +19,10 @@ export class AdminReportDrillService {
   ) {}
 
   async read(id: string): Promise<AdminReportDrill> {
-    const report = await this.moderation.getReport(id);
+    const [report] = await this.collection.nameReportJerseys([await this.moderation.getReport(id)]);
+    if (!report) {
+      throw new NotFoundException("Report not found");
+    }
     const peerId = report.reported.id;
     // The reported Collector deleted their account: the report and earlier ones stay, nothing else.
     if (report.reported.handle === null) {

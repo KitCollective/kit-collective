@@ -8,7 +8,7 @@ import { AuthenticatedImage } from "../components/AuthenticatedImage.js";
 import { BackLink } from "../components/BackLink.js";
 import { CloseReportSheet } from "../components/CloseReportSheet.js";
 import { formatAuthDateTime } from "./auth-event-labels.js";
-import { formatReportStatus, reportName, reportPartyName } from "./report-labels.js";
+import { formatReportStatus, reportName, reportOrigin, reportPartyName } from "./report-labels.js";
 
 /** One report with the reported Collector, their visible jerseys and earlier reports. */
 export function ReportDrillPage() {
@@ -60,7 +60,24 @@ export function ReportDrillPage() {
               </div>
               <div>
                 <dt>From</dt>
-                <dd className="type-mono">{report.conversationId ? "Conversation" : "Profile"}</dd>
+                <dd className="type-mono">
+                  {report.userJersey?.row ? (
+                    <button
+                      type="button"
+                      className="btn btn-tertiary"
+                      aria-label={`Open reported jersey ${report.userJersey.row.clubLabel || "—"} ${report.userJersey.row.seasonLabel} ${report.userJersey.row.type}`}
+                      onClick={() =>
+                        navigate(
+                          `/collectors/${report.reported.id}/jerseys/${report.userJersey?.id}`,
+                        )
+                      }
+                    >
+                      {reportOrigin(report)}
+                    </button>
+                  ) : (
+                    reportOrigin(report)
+                  )}
+                </dd>
               </div>
             </dl>
             <p className="type-body report-reason">{report.reason ?? "No reason given."}</p>

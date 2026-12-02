@@ -140,3 +140,8 @@ export function moderationConfirm(action: ModerationAction, handle: string) {
     confirmLabel: words.confirmLabel,
   };
 }
+
+/** What Rapportér sends: from a jersey's detail it names that jersey, from a profile nothing. */
+export function reportPeerBody(userJerseyId: string | null): { userJerseyId?: string } {
+  return userJerseyId ? { userJerseyId } : {};
+}

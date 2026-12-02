@@ -24,3 +24,18 @@ export function reportPartyName(party: AdminReportRow["reporter"]): string {
 export function reportName(report: AdminReportRow): string {
   return `Open report from ${reportPartyName(report.reporter)}: ${report.reason ?? "no reason"}`;
 }
+
+type ReportJerseyRow = NonNullable<NonNullable<AdminReportRow["userJersey"]>["row"]>;
+
+/** A reported jersey in one line: club or national team, season and type. */
+export function reportJerseyLabel(row: ReportJerseyRow): string {
+  return `${row.clubLabel || "—"} · ${row.seasonLabel} · ${row.type}`;
+}
+
+/** Where a report came from, in words, when it names no jersey. */
+export function reportOrigin(report: AdminReportRow): string {
+  if (report.userJersey) {
+    return report.userJersey.row ? reportJerseyLabel(report.userJersey.row) : "Jersey removed";
+  }
+  return report.conversationId ? "Conversation" : "Profile";
+}

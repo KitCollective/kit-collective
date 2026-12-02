@@ -43,6 +43,7 @@ const report = (index: number, over: Partial<AdminReportRow> = {}): AdminReportR
   reported: { id: REPORTED, email: "b@example.com", handle: "bo" },
   reason: "Selling fakes",
   conversationId: null,
+  userJersey: null,
   status: "open",
   closedBy: null,
   closedAt: null,
@@ -321,6 +322,22 @@ describe("Report drill", () => {
     await press("Close report");
     await closeAs("dismissed", "Account gone");
     expect(closes).toHaveLength(1);
+  });
+
+  it("says which jersey the report was filed from and opens it", async () => {
+    reports = [
+      report(1, {
+        userJersey: {
+          id: JERSEY,
+          row: { id: JERSEY, clubLabel: "FC Copenhagen", seasonLabel: "2024/25", type: "home" },
+        },
+      }),
+    ];
+    await open(`/collectors/reports/${report(1).id}`);
+
+    expect(page()).toContain("FC Copenhagen · 2024/25 · home");
+    await press("Open reported jersey FC Copenhagen 2024/25 home");
+    expect(router.state.location.pathname).toBe(`/collectors/${REPORTED}/jerseys/${JERSEY}`);
   });
 
   it("says when the report does not exist", async () => {

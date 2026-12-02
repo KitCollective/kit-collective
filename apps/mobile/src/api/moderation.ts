@@ -31,7 +31,7 @@ export class ModerationFetchError extends Error {
 export async function reportPeer(
   accessToken: string,
   peerId: string,
-  body: { reason?: string },
+  body: { reason?: string; userJerseyId?: string },
 ): Promise<void> {
   const payload = collectionReportPeerRequestSchema.parse(body);
   const response = await requestJson(`/v1/moderation/peers/${peerId}/report`, {

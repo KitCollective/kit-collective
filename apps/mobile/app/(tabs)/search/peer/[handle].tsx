@@ -187,6 +187,7 @@ export default function PeerProfileScreen() {
           accessToken={accessToken}
           peerId={profile.id}
           handle={profile.handle}
+          userJerseyId={null}
         />
       ) : null}
     </Screen>

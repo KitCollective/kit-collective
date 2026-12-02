@@ -262,6 +262,7 @@ export default function ForeignJerseyDetailScreen() {
         accessToken={accessToken}
         peerId={peerJersey.ownerId}
         handle={peerJersey.ownerHandle}
+        userJerseyId={peerJersey.id}
         testIDPrefix="foreign-jersey"
       />
     </Screen>

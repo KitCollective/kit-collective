@@ -10,9 +10,10 @@ import {
   collectionBlockConversationResponseSchema,
   collectionReportConversationRequestSchema,
   collectionReportConversationResponseSchema,
+  collectionReportPeerRequestSchema,
 } from "@kit/api-contract";
 import type { Db } from "@kit/db";
-import { conversation, moderationBlock, moderationReport, user } from "@kit/db";
+import { conversation, moderationBlock, moderationReport, user, userJersey } from "@kit/db";
 import {
   BadRequestException,
   ConflictException,
@@ -115,18 +116,28 @@ export class ModerationService {
     conversationId: string,
     rawBody: unknown,
   ): Promise<CollectionReportConversationResponse> {
-    const body = collectionReportConversationRequestSchema.parse(rawBody);
+    const body = parseOr400(collectionReportConversationRequestSchema, rawBody);
     const peerId = await this.resolveConversationPeerId(userId, conversationId);
-    return this.reportPeer(userId, peerId, body, conversationId);
+    return this.fileReport(userId, peerId, body.reason, { conversationId });
   }
 
+  /** A report on a Collector, from their profile, or from one of their jerseys, which it names. */
   async reportPeer(
     userId: string,
     peerId: string,
     rawBody: unknown,
-    conversationId?: string,
   ): Promise<CollectionReportConversationResponse> {
-    const body = collectionReportConversationRequestSchema.parse(rawBody);
+    const body = parseOr400(collectionReportPeerRequestSchema, rawBody);
+    return this.fileReport(userId, peerId, body.reason, { userJerseyId: body.userJerseyId });
+  }
+
+  private async fileReport(
+    userId: string,
+    peerId: string,
+    rawReason: string | undefined,
+    from: { conversationId?: string; userJerseyId?: string },
+  ): Promise<CollectionReportConversationResponse> {
+    const reason = rawReason?.trim() || null;
 
     if (peerId === userId) {
       throw new BadRequestException("Cannot report yourself");
@@ -142,13 +153,32 @@ export class ModerationService {
       throw new NotFoundException("Peer not found");
     }
 
+    // The jersey must be the reported Collector's and one the reporter could see.
+    if (from.userJerseyId) {
+      const [jersey] = await this.db
+        .select({ id: userJersey.id })
+        .from(userJersey)
+        .where(
+          and(
+            eq(userJersey.id, from.userJerseyId),
+            eq(userJersey.userId, peerId),
+            eq(userJersey.private, false),
+          ),
+        )
+        .limit(1);
+      if (!jersey) {
+        throw new BadRequestException("That jersey is not one of this Collector's to report.");
+      }
+    }
+
     const [inserted] = await this.db
       .insert(moderationReport)
       .values({
         reporterId: userId,
         peerId,
-        conversationId: conversationId ?? null,
-        reason: body.reason?.trim() || null,
+        conversationId: from.conversationId ?? null,
+        userJerseyId: from.userJerseyId ?? null,
+        reason,
       })
       .returning({ id: moderationReport.id, createdAt: moderationReport.createdAt });
 
@@ -159,7 +189,7 @@ export class ModerationService {
     if (!(await this.reportedJustBefore(userId, peerId, inserted.id, inserted.createdAt))) {
       await this.staffAlert.reportFiled({
         id: inserted.id,
-        reason: body.reason?.trim() || null,
+        reason,
         filedAt: inserted.createdAt,
       });
     }
@@ -337,9 +367,23 @@ function toReportRow({ report, ...people }: ReportSelection): AdminReportRow {
     reported: { id: report.peerId, email: people.reportedEmail, handle: people.reportedHandle },
     reason: report.reason,
     conversationId: report.conversationId,
+    // The admin layer names the jersey; the row is null until it does, as for a removed one.
+    userJersey: report.userJerseyId ? { id: report.userJerseyId, row: null } : null,
     status: report.status,
     closedBy: report.closedBy ? { id: report.closedBy, email: people.closedByEmail } : null,
     closedAt: report.closedAt?.toISOString() ?? null,
     note: report.note,
   };
+}
+
+/** A request body that does not fit the contract is a 400, not a 500. */
+function parseOr400<T>(
+  schema: { safeParse: (body: unknown) => { success: true; data: T } | { success: false } },
+  body: unknown,
+): T {
+  const parsed = schema.safeParse(body ?? {});
+  if (!parsed.success) {
+    throw new BadRequestException("Invalid report");
+  }
+  return parsed.data;
 }

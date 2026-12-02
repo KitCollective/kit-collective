@@ -7,10 +7,12 @@ import {
   type AdminCollectorQuery,
   type AdminCollectorUser,
   type AdminPageQuery,
+  type AdminReportRow,
   type AdminRoleUpdateRequest,
   adminCollectorJerseyDrillSchema,
   adminCollectorJerseyIndexSchema,
   adminCollectorJerseyListSchema,
+  adminCollectorJerseyRowSchema,
   adminCollectorListSchema,
   adminCollectorUserSchema,
   type Entitlement,
@@ -535,6 +537,57 @@ export class AdminCollectionService {
     if (!found) {
       throw new NotFoundException("User not found");
     }
+  }
+
+  /**
+   * Names the jersey each report was filed from: club or national team, season, type and first
+   * photo. A jersey that is gone keeps `row: null`.
+   */
+  async nameReportJerseys<T extends AdminReportRow>(reports: T[]): Promise<T[]> {
+    const ids = [
+      ...new Set(
+        reports.map((report) => report.userJersey?.id).filter((id): id is string => Boolean(id)),
+      ),
+    ];
+    if (ids.length === 0) {
+      return reports;
+    }
+    const rows = await this.db
+      .select({
+        id: userJersey.id,
+        userId: userJersey.userId,
+        clubId: userJersey.clubId,
+        nationalTeamId: userJersey.nationalTeamId,
+        seasonLabel: season.label,
+        type: userJersey.type,
+      })
+      .from(userJersey)
+      .innerJoin(season, eq(userJersey.seasonId, season.id))
+      .where(inArray(userJersey.id, ids));
+    const labels = await this.resolveJerseySideLabels(rows);
+    const photos = await this.firstPhotoPathByJersey(
+      rows.map((row) => ({ jerseyId: row.id, userId: row.userId })),
+    );
+    const named = new Map(
+      rows.map((row) => [
+        row.id,
+        adminCollectorJerseyRowSchema.parse({
+          id: row.id,
+          clubLabel: labels.get(row.id) ?? "",
+          seasonLabel: row.seasonLabel,
+          type: row.type,
+          photoPath: photos.get(row.id),
+        }),
+      ]),
+    );
+    return reports.map((report) =>
+      report.userJersey
+        ? {
+            ...report,
+            userJersey: { id: report.userJersey.id, row: named.get(report.userJersey.id) ?? null },
+          }
+        : report,
+    );
   }
 
   private async resolveJerseySideLabels(

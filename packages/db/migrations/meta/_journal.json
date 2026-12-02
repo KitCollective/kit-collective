@@ -505,6 +505,13 @@
       "when": 1789750000000,
       "tag": "0071_moderation_report_status",
       "breakpoints": true
+    },
+    {
+      "idx": 72,
+      "version": "7",
+      "when": 1789760000000,
+      "tag": "0072_report_user_jersey",
+      "breakpoints": true
     }
   ]
 }

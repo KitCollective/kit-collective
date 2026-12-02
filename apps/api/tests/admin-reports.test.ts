@@ -217,6 +217,7 @@ describe("Staff reads and closes reports", () => {
           reported: { id: reported.id, email: reported.email, handle: rows[0]?.reported.handle },
           reason: "Selling fakes",
           conversationId: null,
+          userJersey: null,
           status: "open",
           closedBy: null,
           closedAt: null,

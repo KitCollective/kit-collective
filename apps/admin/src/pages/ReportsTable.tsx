@@ -2,12 +2,14 @@ import { type AdminReportRow, adminReportListSchema, REPORT_STATUSES } from "@ki
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useApiResource } from "../api/use-api-resource.js";
+import { useAuth } from "../auth/AuthProvider.js";
 import { useAdminChrome } from "../components/AdminShell.js";
+import { AuthenticatedImage } from "../components/AuthenticatedImage.js";
 import { CloseReportSheet } from "../components/CloseReportSheet.js";
 import { oneOf, useListAddress } from "../components/list-address.js";
 import { lastPage, pageParams, TablePagination } from "../components/TablePagination.js";
 import { formatAuthDateTime } from "./auth-event-labels.js";
-import { formatReportStatus, reportName, reportPartyName } from "./report-labels.js";
+import { formatReportStatus, reportName, reportOrigin, reportPartyName } from "./report-labels.js";
 
 const COLUMNS = 6;
 
@@ -15,6 +17,7 @@ const COLUMNS = 6;
 export function ReportsTable() {
   const navigate = useNavigate();
   const { reportsChanged } = useAdminChrome();
+  const { token } = useAuth();
   const { params: address, page, change } = useListAddress();
   const status = oneOf(REPORT_STATUSES, address.get("report_status")) ?? "open";
   const [revision, setRevision] = useState(0);
@@ -135,7 +138,28 @@ export function ReportsTable() {
                     )}
                   </td>
                   <td className="data-table-primary">{row.reason ?? "—"}</td>
-                  <td>{row.conversationId ? "Conversation" : "Profile"}</td>
+                  <td>
+                    {row.userJersey?.row ? (
+                      <button
+                        type="button"
+                        className="btn btn-tertiary"
+                        aria-label={`Open jersey ${row.userJersey.row.clubLabel || "—"} ${row.userJersey.row.seasonLabel} ${row.userJersey.row.type}`}
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          navigate(`/collectors/${row.reported.id}/jerseys/${row.userJersey?.id}`);
+                        }}
+                      >
+                        {row.userJersey.row.photoPath && token ? (
+                          <span className="thumb-slot">
+                            <AuthenticatedImage path={row.userJersey.row.photoPath} token={token} />
+                          </span>
+                        ) : null}
+                        {reportOrigin(row)}
+                      </button>
+                    ) : (
+                      reportOrigin(row)
+                    )}
+                  </td>
                   {row.status === "open" ? (
                     <td className="data-table-row-actions">
                       <button

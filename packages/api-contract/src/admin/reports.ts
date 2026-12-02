@@ -1,6 +1,10 @@
 import { REPORT_OUTCOMES, REPORT_STATUSES } from "@kit/domain";
 import { z } from "zod";
-import { adminCollectorJerseyListSchema, adminPageQuerySchema } from "./collectors.js";
+import {
+  adminCollectorJerseyListSchema,
+  adminCollectorJerseyRowSchema,
+  adminPageQuerySchema,
+} from "./collectors.js";
 
 export type { ReportOutcome, ReportStatus } from "@kit/domain";
 export { REPORT_OUTCOMES, REPORT_STATUSES };
@@ -33,6 +37,14 @@ export const adminReportRowSchema = z
     reason: z.string().nullable(),
     /** The Conversation the report was filed from, or null when it was filed from a profile. */
     conversationId: z.string().uuid().nullable(),
+    /**
+     * The jersey the report was filed from, or null when it was filed from a profile or a
+     * Conversation. `row` is null once the jersey is gone.
+     */
+    userJersey: z
+      .object({ id: z.string().uuid(), row: adminCollectorJerseyRowSchema.nullable() })
+      .strict()
+      .nullable(),
     status: reportStatusSchema,
     /** Who closed it. `email` is null once that Staff account is deleted. */
     closedBy: z
