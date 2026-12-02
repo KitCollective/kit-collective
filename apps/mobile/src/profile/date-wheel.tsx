@@ -4,6 +4,7 @@ import {
   type NativeScrollEvent,
   type NativeSyntheticEvent,
   ScrollView,
+  type ScrollViewInstance,
   View,
 } from "react-native";
 import { performHaptic, useKitTheme } from "@/kit-theme";
@@ -27,7 +28,7 @@ export function WheelColumn({
 }) {
   const theme = useKitTheme();
   const style = wheelStyle(theme);
-  const scroll = useRef<ScrollView>(null);
+  const scroll = useRef<ScrollViewInstance>(null);
   const index = Math.max(
     0,
     items.findIndex((item) => item.value === value),

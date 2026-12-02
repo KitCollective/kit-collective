@@ -4,6 +4,10 @@ import { Platform } from "react-native";
 import { copy } from "@/locales";
 import type { PushNative, PushPermission } from "./push-device";
 
+// A push that arrives while the app is open is not shown. Since SDK 58 expo-notifications shows it
+// unless the app opts out.
+Notifications.setNotificationHandler(null);
+
 function permissionOf(response: Notifications.NotificationPermissionsStatus): PushPermission {
   if (response.granted) {
     return "granted";
