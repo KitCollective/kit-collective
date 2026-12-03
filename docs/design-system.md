@@ -164,8 +164,8 @@ Every component: variants and states listed here; hit target ≥ 44; an accessib
 | `WishTile` *(2026-12-01)* | a grid cell the size of a `JerseyTile`: the neutral wish jersey (one grey outline of a jersey on a hanger, drawn once; no club colours, no crest, no player, no number; decided 2026-12-01), a title in `seasonMd`, uppercase and one `caption` line. Grey is the Ønsker idea: a wish is grey until it is found |
 | `JerseyHeader` | crest, club, type and player, season |
 | `FactsRow` | up to four free columns: large value, caption. No box |
-| `ConditionScale` | 1–10, tap or drag; "1 er slidt, 10 er som ny". Display "8" with "Stand af 10", or "stand 8" in lists |
-| `SizeSegment` | XS–XXL |
+| `ConditionScale` | Five stars with halves, 1–10 stored; tap or drag; number and one word under the stars; "stand 8" in lists *(until 2026-12-03 a 1–10 number row with "1 er slidt, 10 er som ny"; superseded by Revision 2026-12-03 · Opstramning)* |
+| `SizeSegment` | XS–XXL, `SegmentedControl` `number` `grow`; the one size picker (Ønsker adds "Alle" first) |
 | `PhotoStrip` | edge-to-edge photos (back, details, signature) |
 | `OwnerRow`, `ThreadRow`, `ChatBubble`, `BidCard`, `MessageComposer` | as in the current lock, restyled. `ThreadRow` `jerseyBids` *(2026-12-01)*: one row for all incoming pending bids on one jersey. `ThreadRow` `bid` *(2026-12-01)*: one waiting bid on the screen a `jerseyBids` row opens. See Changes 2026-12-01, second set |
 | `WishMatch`, `WishRow` | match is a large photo; searching is a hairline row |
@@ -348,6 +348,33 @@ This revision **supersedes** the "Collection" line in Changes above (title with 
 - Three-column density for large collections is not drawn.
 - How "Ny" behaves across many imports in a row is not decided. Proposal: the latest hang-up only.
 
+**Revision 2026-12-03 · Opstramning** (approved by Nicklas; board "Forslag · Opstramning · topbarer, faner, stand og mærker (udkast)", sections 1, 3 and 4, Paper page 20; section 2, the tab bar, is locked under Tab bar → Revision 2026-12-03). It wins over the older lines it names.
+
+*1 · One rule for the top row.* The round button and the title share one row; there is never an empty row above a title.
+- **Root place** (the five tabs): no back or close. Title (`screenTitle`) and at most one action on the same row (`ScreenHeader` `tab`).
+- **Sub-page** (one step down inside a tab): back chevron left, then the side's `Crest` 40 when there is one, then the title, on one row (`DrillHeader`). This replaces the catalog drills (club, national team, kit, player), the peer profile and Vælg sæson, which put back on its own row above a `PageIdentity` block. The 52 crest under a separate back row goes; Samling 2.1's side page already follows this row.
+- **Presented over the tabs** (capture screens, sheets, a full-screen modal such as the foreign jersey): close (X) left, title, and at most one compact action right, on one row. Capture screens that stack X above `screenTitle` (overview, check, piles, pick photos, offline, upload failed, camera denied) move to this row.
+- **Exception**: the Ét flow stage keeps back + progress on one row and the title under it. That row is not empty, so it stands.
+- **One button**: every back and close is `IconButton` `soft`. The plain variant (conversation, se-som-andre, code screen), `onPhoto` back on a full-screen modal, `arrow-back`, and hand-built `Pressable` buttons go. The code screen's back moves from the bottom to the top row.
+- Revision 2026-12-02 rule 2 stays; this adds where the button sits.
+
+*3 · Condition with stars, one size picker.*
+- **`ConditionScale`** becomes five stars with halves: 1–10 stays the stored value (½ star = 1). Each star is 44pt, so it is tapped or dragged; a drag fills across the stars. Under the stars: the number in `seasonSm` style ("9/10") and one word: 1–2 Slidt, 3–4 Brugt, 5–6 God, 7–8 Meget god, 9 Næsten som ny, 10 Som ny. The word says it is the jersey's condition, not a review. Unset shows five outline stars and "Vælg stand".
+- **Motion**: each half step is a `selection` haptic; the star under the finger scales to 1.1 and settles (`spring.snappy`, no overshoot); number and word cross-fade. Reduced motion: no scale, fade only. Screen reader: adjustable, value "9 af 10, næsten som ny".
+- This replaces the 1–10 number row, the "1 er slidt, 10 er som ny" hint, the Trøjerummet 6 row "thumb follows the finger; number grows 1.15", and the accessibility-floor note on 35pt cells. Lists still read "stand 9".
+- **`SizeSegment`** is the one size picker: `SegmentedControl` `number` `grow`, XS–XXL. Chips for size (first-session details, the own-jersey edit sheet) and the wishlist's own radio group move to it; Ønsker adds "Alle" as the first segment.
+
+*4 · Even crests, short copy.*
+- **Crests**: the transparent margin of every mark is trimmed when the mark is stored, so marks fill the `Crest` box alike. Sizes stay 20, 28, 40, 52; `crest.xs` 16 is unused and may go. Every `Crest` that has a side passes its mark: capture and wishlist crests that today show only a letter are a bug, not a style.
+- **Copy as buttons** on root places:
+  - The profile prompt banner becomes one chip, "Udfyld profil ›", with a quiet close.
+  - The offline banner becomes a small pill, "Offline", with a `warning` dot; its message moves to the pill's accessibility hint.
+  - "Bud kan lande i Indbakke i baggrunden" is removed.
+  - Ønsker without Plus: one heading ("Få besked, når den dukker op") and the button; the explaining sentence goes.
+  - Empty states: one line and one button.
+
+*Open:* the code-side crest trim (at ingest or in a one-off script over existing marks) is for the spec to decide.
+
 ### Trøjerummet 6: motion
 
 Gate: tab switches and keyboard do not animate; screen transitions are the platform's; lists do not animate in; only `transform` and `opacity` (a childless absolute element may animate width).
@@ -357,7 +384,7 @@ Gate: tab switches and keyboard do not animate; screen transitions are the platf
 | Sorting | photo travels to its pile; crest fades in 80 ms later | none |
 | Hung up | up to 8 jerseys drop 24pt and swing ±3°, 45 ms apart, under 700 ms | landing, then success |
 | Rail | tapped jersey comes forward, neighbours give way | commit |
-| Condition | thumb follows the finger; number grows 1.15 | step |
+| Condition | fill follows the finger across the stars; star under the finger scales to 1.1; number and word cross-fade *(until 2026-12-03 "thumb follows the finger; number grows 1.15")* | selection per half step |
 | Found wish | grey to colour 600 ms; underline draws. Once per match | success |
 | Bid accepted | buttons crossfade to status; system line rises 8pt | success |
 | Paywall (2026-11-30) | the trial sheet opens on the rail; a drawn jersey drops 24pt onto it and swings ±3° once, under 700 ms. No bundled photo | none |
@@ -463,7 +490,7 @@ These replace the 2026-10-09 first-session brand moments where they overlap; the
 Verify on a real device in a release build.
 
 ### Trøjerummet 7: accessibility floor
-WCAG AA for text and essential controls; 44pt targets (`ConditionScale` cells are about 35pt wide, so drag and an adjustable accessibility role are required); Dynamic Type without clipped heights; screen-reader name with value and state; reduce motion.
+WCAG AA for text and essential controls; 44pt targets (`ConditionScale` stars are 44pt; drag and an adjustable accessibility role stay required); Dynamic Type without clipped heights; screen-reader name with value and state; reduce motion.
 
 **Large text** *(decided 2026-12-02, Nicklas; ticket 35 saw six of nine screens broken at `accessibility-extra-large`)*
 1. **Guaranteed range.** Every screen is fully usable, nothing lost and every control reachable, from the smallest size up to `accessibility-extra-large` (AX3). At AX4 and AX5 it stays readable and reachable by scrolling; it need not look finished.
@@ -1205,7 +1232,7 @@ Flag missing context; do not invent values, tokens, variants, or rules.
 
 **Accessibility**: Label associated. Name = label + current value or “ikke valgt”. Hit target = full 52px row (≥ 44).
 
-**Composition**: Ny genvej body inside the Genveje Sheet. Press → full-screen facet picker (Search field + List row + Mark). Not used for kit type / size / condition (those are Chip `single-select`).
+**Composition**: Ny genvej body inside the Genveje Sheet. Press → full-screen facet picker (Search field + List row + Mark). Not used for kit type / size / condition (those are Chip `single-select`). *(Size and condition: superseded 2026-12-03 by `SizeSegment` and the star `ConditionScale`, Revision 2026-12-03 · Opstramning.)*
 
 **Unsupported**: Typing a club name as catalog truth. Native `<select>` / spinner as the product picker. Opening Genveje from the tab-bar plus.
 
@@ -1995,7 +2022,7 @@ Status: `locked` (Revision 2026-10-10, decided by Nicklas). Paper page *04 Samli
 6. **Fact rows**: Type, Størrelse, Stand, Badge as label-left / value-right List rows. No Note row in 1.0 (decided 2026-10-10). An unset optional fact reads **Tilføj** in `content.muted`.
 7. **Settings**: **Åben for bud** and **Privat** as List rows with a Switch and one helper line each. Private turns bids off and disables that Switch, with the helper saying why. *(Superseded 2026-12-01 by Nicklas on surfaces that follow Trøjerummet: one three-step control under the title block; see Trøjerummet 5 → Changes 2026-12-01.)*
 
-**Editing**: every fact is its own target; there is no Rediger screen. Type, size, condition and badge open a Sheet `form` with Chip `single-select`; season opens a Sheet with the club's seasons and decade chips; a tap saves and closes. Player and club open the full-screen picker. Changing **club** is the only edit that asks first: a Sheet lists what is kept and what is reset (player, and badge when it no longer applies) with `primary` **Skift til *klub*** and `tertiary` **Behold *klub***. Changing season keeps the player only if he was in that squad.
+**Editing**: every fact is its own target; there is no Rediger screen. Type, size, condition and badge open a Sheet `form` with Chip `single-select`; *(Size and condition: superseded 2026-12-03 by `SizeSegment` and the star `ConditionScale`, Revision 2026-12-03 · Opstramning.)* season opens a Sheet with the club's seasons and decade chips; a tap saves and closes. Player and club open the full-screen picker. Changing **club** is the only edit that asks first: a Sheet lists what is kept and what is reset (player, and badge when it no longer applies) with `primary` **Skift til *klub*** and `tertiary` **Behold *klub***. Changing season keeps the player only if he was in that squad.
 
 **More** opens a Sheet of List rows: Tilføj eller skift fotos, and **Slet trøjen** in `danger`. Delete asks in a Sheet `confirm` that shows the jersey and says what happens to its photos and bids; the `destructive` Button lives only there.
 
@@ -2101,7 +2128,7 @@ Status: `locked` (Revision 2026-10-10, decided by Nicklas). Paper page *07 Ønsk
 4. The Ønsker tab badge counts unseen matches. Opening the tab marks them seen.
 5. No wishes yet: `title` **Ingen ønsker endnu** and Button `primary` **Nyt ønske**.
 
-**Nyt ønske / Rediger ønske** (stack screen, Tab bar hidden): Back + title. **Klub eller landshold** and **Sæson** as label-left / value-right rows that open the full-screen picker; **Type** and **Størrelse** as Chip `single-select` with **Alle** first. A `fill.secondary` row shows up to two thumbs and ***n* trøjer matcher lige nu** as soon as one facet is set (**Ingen matcher lige nu** without thumbs when none do). Button dock: `primary` **Gem ønske**, disabled until one of club, national team, season or type is set. The OS push prompt follows the first saved wish, as before.
+**Nyt ønske / Rediger ønske** (stack screen, Tab bar hidden): Back + title. **Klub eller landshold** and **Sæson** as label-left / value-right rows that open the full-screen picker; **Type** and **Størrelse** as Chip `single-select` with **Alle** first. *(Size and condition: superseded 2026-12-03 by `SizeSegment` and the star `ConditionScale`, Revision 2026-12-03 · Opstramning.)* A `fill.secondary` row shows up to two thumbs and ***n* trøjer matcher lige nu** as soon as one facet is set (**Ingen matcher lige nu** without thumbs when none do). Button dock: `primary` **Gem ønske**, disabled until one of club, national team, season or type is set. The OS push prompt follows the first saved wish, as before.
 
 **Lapsed** (Entitlement expired): a `fill.secondary` card first in the list, **Plus er udløbet**, **Du får ikke besked om nye trøjer.**, Button `primary` **Fortsæt** (opens the paywall Sheet). Wish rows stay, without matches and More; each has a `tertiary` **Slet**. No add button.
 
@@ -2264,7 +2291,7 @@ Also approved 2026-11-30 and unchanged: the inbox preview line of 08 is **Fra *h
 
 **Revision 2026-10-09** (decided by Nicklas; drawn in Paper, page *03 Tilføj trøje*, artboards *Add jersey / Proposal 01–06*). Where this block and the numbered composition below disagree, **this block wins** until `/to-design` rewrites the composition. The benchmark is the Uber one: the recommended answer is already selected, and one black button finishes.
 
-1. **Size and condition live on the hub.** The two Chip `single-select` groups (Størrelse, Stand) sit directly on Confirm, under the identity block, each with a `type.label` heading. The **Detaljer** drill remains only for the optional Badge and Noter, reached from one quiet row (**Badge og noter · valgfrit**, trailing chevron). No Detaljer donut.
+1. **Size and condition live on the hub.** The two Chip `single-select` groups (Størrelse, Stand) sit directly on Confirm, under the identity block, each with a `type.label` heading. *(Size and condition: superseded 2026-12-03 by `SizeSegment` and the star `ConditionScale`, Revision 2026-12-03 · Opstramning.)* The **Detaljer** drill remains only for the optional Badge and Noter, reached from one quiet row (**Badge og noter · valgfrit**, trailing chevron). No Detaljer donut.
 2. **Identity is the headline.** The Vision result replaces the Data card, its donut and the green banner: a `captionSm` line (**Fundet af Vision**, `success`, small spark), the club or national team in `display`, then season · kit type · player in `mono`, with a `fill.secondary` pill **Ret** on the trailing edge. The whole block opens the **Data** drill. **Empty** (Vision off, or no result; Paper *Add jersey / Gap 01*): the label reads **Vision er slået fra** (or **Vision fandt ikke trøjen**) in `content.secondary`, the headline **Vælg klub og sæson** in `content.muted`, the `mono` line **Klub · sæson · type**, and the trailing pill is **Vælg** in `fill.primary` instead of the `fill.secondary` **Ret** — it is the next required action. Size and condition stay usable; **Gem** stays disabled.
 3. **Low confidence** uses the same block, not a separate strip: label **Vision er ikke sikker** (`content.secondary`), the guess in `content.muted` with a question mark, alternatives spelled out in `mono`, then two pills — **Brug forslaget** (`fill.primary`) and **Vælg selv** (`fill.secondary`). Nothing is pre-selected and **Gem** stays disabled until one is pressed.
 4. **Vision in flight** fills the same block: label **Vision læser trøjen**, each fact appears as it lands, the rest are `fill.secondary` placeholder bars. Size and condition are usable meanwhile. The scan line and crest ring from *Brand moments* run on the front photo **once per photo**, never on a re-open.
