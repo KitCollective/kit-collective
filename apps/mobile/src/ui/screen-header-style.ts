@@ -1,5 +1,21 @@
 import type { Theme } from "@/kit-theme/theme";
 
+/**
+ * How a DrillHeader sets its title. A page about a side or a collector (a mark or a line under the
+ * name) carries the name in print, fitted to the row; any other sub-page keeps the heading.
+ */
+export function drillHeaderTitle({
+  hasMark,
+  hasCaption,
+}: {
+  hasMark: boolean;
+  hasCaption: boolean;
+}) {
+  return hasMark || hasCaption
+    ? { variant: "screenTitleSm" as const, numberOfLines: 1, fit: true }
+    : { variant: "heading" as const, numberOfLines: 2, fit: false };
+}
+
 export function screenHeaderStyle(theme: Theme) {
   return {
     container: {
@@ -24,6 +40,13 @@ export function screenHeaderStyle(theme: Theme) {
       paddingHorizontal: theme.space.xs,
       paddingBottom: theme.space.sm,
       gap: theme.space.xs,
+    },
+    /** The crest or avatar and the title, beside the back button. */
+    drillIdentity: {
+      flex: 1,
+      flexDirection: "row" as const,
+      alignItems: "center" as const,
+      gap: theme.space.md,
     },
     drillTitle: { flex: 1 },
   };
