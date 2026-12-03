@@ -12,7 +12,7 @@ export type ButtonProps = {
   spokenName?: string;
   onPress: () => void;
   variant?: ButtonVariant;
-  /** `compact` is secondary unless `primary` is asked for. */
+  /** `compact` is secondary unless `primary` is asked for; `small` sits inside a bar. */
   size?: ButtonSize;
   disabled?: boolean;
   /** Off, with a label that names what is still missing. */
@@ -55,7 +55,7 @@ export function Button({
         <>
           {leading}
           {icon ? <Icon name={icon} color={style.labelColor} size="sm" /> : null}
-          <Text variant="label" color={style.labelColor} align="center">
+          <Text variant={style.labelVariant} color={style.labelColor} align="center">
             {label}
           </Text>
           {trailingIcon ? <Icon name={trailingIcon} color={style.labelColor} size="sm" /> : null}

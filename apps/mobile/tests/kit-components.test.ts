@@ -59,6 +59,19 @@ describe("buttonStyle", () => {
       expect(container).not.toHaveProperty("height");
     }
   });
+
+  it("has a small pill that sits inside an attention bar with room around it", () => {
+    const small = buttonStyle(light, { variant: "primary", state: "rest", size: "small" });
+    const compact = buttonStyle(light, { variant: "primary", state: "rest", size: "compact" });
+    expect(small.container.minHeight).toBe(light.size.buttonSmall);
+    expect(small.container.minHeight).toBeLessThan(compact.container.minHeight);
+    expect(small.container.minHeight).toBeLessThanOrEqual(
+      light.size.hitTarget - 2 * light.space.xs,
+    );
+    expect(small.container.backgroundColor).toBe(light.color.fillPrimary);
+    expect(small.labelVariant).toBe("headingSm");
+    expect(small.target?.minHeight).toBe(light.size.hitTarget);
+  });
 });
 
 describe("iconButtonStyle", () => {

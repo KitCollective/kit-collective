@@ -133,7 +133,7 @@ Every component: variants and states listed here; hit target ≥ 44; an accessib
 | `Text` | the type roles | colour by semantic name only; scales with Dynamic Type |
 | `Stack`, `Inline`, `Inset`, `Screen`, `Divider` | spacing by token | no other layout styling on screens |
 | `Pressable` | — | press scale, haptic by token |
-| `Button` | primary, secondary, destructive, text; size default or `compact` *(2026-12-01)* | disabled, loading; one primary per screen. `compact` is a `secondary` pill 40 high with a 44 hit target, for one quiet action beside an identity (Profil: **Rediger**) |
+| `Button` | primary, secondary, destructive, text; size default, `compact` *(2026-12-01)* or `small` *(2026-12-03)* | disabled, loading; one primary per screen. `compact` is a `secondary` pill 40 high with a 44 hit target, for one quiet action beside an identity (Profil: **Rediger**). `small` is a pill `size.buttonSmall` (32) high with `headingSm` label and `space.md` sides, still a 44 hit target; it is the one action inside a bar (`AttentionBar`), so the bar keeps air around it |
 | `IconButton` | plain, soft *(2026-12-02)*, filled, onPhoto | `soft` is round on `fillSecondary`: every close and back button |
 | `Icon` | one set | no text glyphs as icons |
 | `Switch` | — | on = `fillPrimary` |
@@ -144,7 +144,7 @@ Every component: variants and states listed here; hit target ≥ 44; an accessib
 | `ScreenHeader` | tab (screenTitle + count + action), drill (back + title) | |
 | `Sheet` | form, confirm, door | grabber, drag to dismiss |
 | `Toast`, `Banner` | neutral, error; offline | |
-| `AttentionBar` *(2026-12-02)* | — | `attention` fill, alert icon, one message, one compact primary button. Only when something on the screen waits for the user; absent otherwise |
+| `AttentionBar` *(2026-12-02)* | — | `attention` fill, alert icon, one message, one `small` primary button *(was `compact` until 2026-12-03: it filled the bar)*. Only when something on the screen waits for the user; absent otherwise |
 | `Skeleton` | shaped like content | opacity pulse |
 | `Avatar` | 32, 48, 64 | initial fallback |
 | `Crest` | club, league, nationalTeam; sizes | text fallback; light plate in dark mode when the mark needs it |
@@ -188,7 +188,7 @@ Decided by Nicklas 2026-12-02 after testing on a phone: loose text did not read 
 3. **A further choice under a row of options is a pill**: `Button` `compact` (Anden sæson, Ved ikke, Vælg alle, Ret on the bid note, Flyt hertil).
 4. **A message that needs an answer is an `AttentionBar`**, not a line of text with a link: "1 trøje mangler sæson" with **Tjek**. The message names what is missing when every waiting jersey misses the same thing.
 
-Stays text: the third choice under two full-width buttons (Se samlingen, Annuller) and `ListRow` with a chevron. `Button` `compact` is secondary; it is primary only inside an `AttentionBar`.
+Stays text: the third choice under two full-width buttons (Se samlingen, Annuller) and `ListRow` with a chevron. `Button` `compact` is secondary. The action inside an `AttentionBar` is `Button` `small`, primary.
 
 Copy: **Ret bunker** on the overview is now **Flyt fotos** (the screen it opens keeps its title); **Tjek nu** is **Tjek**.
 
@@ -477,7 +477,7 @@ WCAG AA for text and essential controls; 44pt targets (`ConditionScale` cells ar
 9. **Sheets.** Maximum height is the screen minus the safe areas, the content scrolls, and the primary action sits in a pinned dock under the scroll area and is never off screen. A button's height is `minHeight`; its label may wrap.
 10. **Tab bar.** The native tab bar keeps its own size.
 11. **Hit targets** stay at least 44 and grow with their content, never shrink.
-12. **Proof.** A ticket that changes a screen lists what it saw at medium and at AX3, with screenshots. A Device flow sets the size with `content_size`. "Not seen at AX3" is stated, not implied.
+12. **Proof.** A ticket that changes a screen lists what it saw at medium and at AX3, with screenshots. A Device flow sets the size with `content_size` and sets it back to `large` when it ends; a simulator left at AX3 makes every later check look broken. "Not seen at AX3" is stated, not implied.
 
 ### Trøjerummet 8: deferred and open
 - `web` and `admin` keep their current rules. *(Until 2026-12-01 this line also said that e-mail keeps the old palette and the identity wash; superseded by Revision 2026-12-01, see Patterns → Transactional e-mail.)*
