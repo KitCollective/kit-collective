@@ -631,7 +631,7 @@ A reversible state Staff sets on one UserJersey, with a reason. Other Collectors
 _Avoid_: setting the owner's `private` from Staff; calling it unpublish or soft delete; using Take-down when the decision may be reversed
 
 **Suspended**:
-A reversible state Staff sets on a User, with a reason. The Collector cannot sign in, their Auth sessions are revoked and their mail and push stop. For other Collectors it works as a block does. Not a deletion. Nobody suspends themselves or the last Staff account that is not suspended. Staff suspends and lifts it on the Collector drill and the report drill in Admin (ADR-0074). Suspending also declines every pending Bid in their Conversations, and a lift reopens none. Built 2026-12-02.
+A reversible state Staff sets on a User, with a reason. The Collector cannot sign in, their Auth sessions are revoked and their mail and push stop, all but the sign-in code, which is how they learn that sign-in is refused. For other Collectors it works as a block does. Not a deletion. Nobody suspends themselves or the last Staff account that is not suspended. Staff suspends and lifts it on the Collector drill and the report drill in Admin (ADR-0074). Suspending also declines every pending Bid in their Conversations, and a lift reopens none. Built 2026-12-02.
 _Avoid_: ban, disable or deactivate as terms; deleting the Collector; a separate visibility rule beside the block
 
 **Report** (UI: **Rapportér**):
