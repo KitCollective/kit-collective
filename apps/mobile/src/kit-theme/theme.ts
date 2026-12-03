@@ -116,6 +116,8 @@ const space = { xxs: 2, xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32, xxxl: 48 
 const size = {
   hitTarget: 44,
   button: 52,
+  /** A small pill inside a bar: an AttentionBar's one action. Kept 44 to tap by its target. */
+  buttonSmall: 32,
   row: 56,
   rowTall: 72,
   tileAspect: 4 / 5,
