@@ -2,10 +2,12 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { View } from "react-native";
 import Animated, {
   Easing,
+  FadeIn,
   useAnimatedStyle,
   useSharedValue,
   withTiming,
 } from "react-native-reanimated";
+import { scheduleOnRN } from "react-native-worklets";
 import { type FlowStep, flowFraction, headerBack } from "@/capture/stageHeader";
 import { useKitTheme } from "@/kit-theme";
 import { copy } from "@/locales";
@@ -123,9 +125,7 @@ export function StageHeader({
             {trackWidth > 0 ? <Animated.View style={[style.fill, fillMove]} /> : null}
           </View>
         </Inline>
-        <Text variant="screenTitleSm" accessibilityRole="header" numberOfLines={2}>
-          {title}
-        </Text>
+        <CrossfadeTitle title={title} />
         <Inline justify="between" align="start" gap="sm" wrap>
           {line ? (
             <Text variant="caption" color="contentSecondary" testID={lineTestID}>
@@ -138,5 +138,83 @@ export function StageHeader({
         </Inline>
       </Stack>
     </Inset>
+  );
+}
+
+/**
+ * A new title crossfades over the old one (200 ms), with no moment of empty title between them.
+ * The outgoing title lies over the new one and only fades, so the line height never jumps.
+ */
+function CrossfadeTitle({ title }: { title: string }) {
+  const theme = useKitTheme();
+  const [shown, setShown] = useState<{ title: string; previous: string | null; turn: number }>(
+    () => ({ title, previous: null, turn: 0 }),
+  );
+  if (shown.title !== title) {
+    setShown((current) => ({ title, previous: current.title, turn: current.turn + 1 }));
+  }
+  const reduced = theme.motion.reduced;
+  const fade = theme.motion.duration.base;
+  const easing = Easing.bezier(...theme.motion.easing.out);
+
+  return (
+    <View>
+      <Animated.View
+        key={`in-${shown.turn}`}
+        entering={shown.turn === 0 || reduced ? undefined : FadeIn.duration(fade).easing(easing)}
+      >
+        <Text variant="screenTitleSm" accessibilityRole="header" numberOfLines={2}>
+          {shown.title}
+        </Text>
+      </Animated.View>
+      {shown.previous !== null && !reduced ? (
+        <OutgoingTitle
+          key={`out-${shown.turn}`}
+          title={shown.previous}
+          duration={Math.round(fade * 0.8)}
+          onGone={() =>
+            setShown((current) =>
+              current.turn === shown.turn ? { ...current, previous: null } : current,
+            )
+          }
+        />
+      ) : null}
+    </View>
+  );
+}
+
+function OutgoingTitle({
+  title,
+  duration,
+  onGone,
+}: {
+  title: string;
+  duration: number;
+  onGone: () => void;
+}) {
+  const theme = useKitTheme();
+  const opacity = useSharedValue(1);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: fades once, when the title is replaced.
+  useEffect(() => {
+    opacity.set(
+      withTiming(0, { duration, easing: Easing.bezier(...theme.motion.easing.out) }, (finished) => {
+        if (finished) {
+          scheduleOnRN(onGone);
+        }
+      }),
+    );
+  }, []);
+  const fade = useAnimatedStyle(() => ({ opacity: opacity.get() }));
+  return (
+    <Animated.View
+      pointerEvents="none"
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+      style={[{ position: "absolute", top: 0, left: 0, right: 0 }, fade]}
+    >
+      <Text variant="screenTitleSm" numberOfLines={2}>
+        {title}
+      </Text>
+    </Animated.View>
   );
 }
