@@ -76,7 +76,8 @@ function sceneStyle(theme: Theme) {
     card: {
       position: "absolute" as const,
       width: cardWidth,
-      height: cardHeight,
+      // Holds a photo, no text: its size comes from the width and the tile's shape.
+      aspectRatio: theme.size.tileAspect,
       borderRadius: theme.radius.md,
       borderWidth: theme.size.rail,
       borderColor: theme.color.surface,
@@ -89,7 +90,7 @@ function sceneStyle(theme: Theme) {
       top: theme.space.sm,
       right: theme.space.sm,
       width: theme.size.crest.md,
-      height: theme.size.crest.md,
+      aspectRatio: 1,
       borderRadius: theme.radius.pill,
       backgroundColor: theme.color.surface,
       alignItems: "center" as const,
@@ -161,11 +162,11 @@ export function StageScene({
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
       onLayout={(event) => {
-        const { width, height } = event.nativeEvent.layout;
+        const measured = event.nativeEvent.layout;
         setSize((current) =>
-          current && current.width === width && current.height === height
+          current && current.width === measured.width && current.height === measured.height
             ? current
-            : { width, height },
+            : measured,
         );
       }}
     >
