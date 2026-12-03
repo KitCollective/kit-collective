@@ -23,10 +23,17 @@ export class NotifyService {
     private readonly moderation: ModerationService,
   ) {}
 
+  /**
+   * No mail reaches a Suspended User (ADR-0074), but the sign-in code: typing it is how a
+   * suspended Collector learns that sign-in is refused, and it answers the same for any e-mail.
+   */
+  private async withheld(event: MailEvent): Promise<boolean> {
+    return event.kind !== "code" && (await isSuspended(this.db, { email: event.to }));
+  }
+
   async send(event: MailEvent): Promise<void> {
     const { subject, preheader, html, text } = composeMail(event);
-    // No mail reaches a Suspended User (ADR-0074).
-    if (await isSuspended(this.db, { email: event.to })) {
+    if (await this.withheld(event)) {
       return;
     }
     await this.mailer.send({ to: event.to, subject, preheader, html, text });
@@ -40,7 +47,7 @@ export class NotifyService {
     const { subject, preheader, html, text } = composeMail(event);
     return async () => {
       try {
-        if (await isSuspended(this.db, { email: event.to })) {
+        if (await this.withheld(event)) {
           return;
         }
         await this.mailer.send({ to: event.to, subject, preheader, html, text });

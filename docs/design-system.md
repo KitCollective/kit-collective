@@ -6,7 +6,7 @@ Agents apply this file. Flag missing context; do not invent values, tokens, vari
 **Surfaces in scope**: `mobile` (deep), `web` (thin, share/OG), `admin` (operator dashboard), `email` (transactional mail, Revision 2026-12-01, which supersedes Revision 2026-10-10; see Patterns → Transactional e-mail). `api` is out of this lock.
 **Modes**: Lock 2026-08-22. Gap 2026-08-23 (`admin`). Gap 2026-08-23 (`mobile` collection chrome + brand type). Gap 2026-08-23 (`mobile` Tilføj trøje Confirm — one screen, not Stamdata/Detaljer tabs). Gap 2026-08-24 (brand kit SVG files + admin header/login/favicon placement). Gap 2026-08-28 (`mobile` Indbakke — slot 4 envelope, Beskeder | Aktivitet, thread, send-bud). Gap 2026-08-28 (`mobile` own Profil — identity, favorites, settings under Profil, Switch, Avatar, log-out Sheet). Gap 2026-09-04 (`mobile` collection empty: title + shirt diagram + hug `Tilføj trøje`; tab bar Lunar capsule — compact height `space.inset.lg × 2 + space.inset.md`, center plus CTA is a solid oval and the active well is a contained wider-than-tall glass background that follows a swipe, magnifies only while dragged, then hops to the nearest place, `radius.pill`, `space.inset.md` sides, `space.inset.lg` bottom). Gap 2026-09-04 (`mobile` well travel hard-clamped to the first and last place — no overshoot; capture Chooser is a Sheet `form` from the plus with single-choice icon + title + helper rows, nothing preselected, and a Næste / Annuller dock — one face shared with the post-Save re-entry, not a full-screen place). Gap 2026-09-05 (`mobile` bottom navigation switched to Expo Router `NativeTabs` — native system Liquid Glass; five labelled tabs in order Samling · Indbakke · Søg **center** · Ønsker · Profil; capture moved to the Samling header action, no center-plus tab; Ønsker is now its own tab; the native bar stays on detail drills (native default, no hide-on-drill) and the capture flow moved to a `(capture)` modal group over the tabs — **supersedes** the 2026-09-04 Lunar capsule + well + center-plus entries). Gap 2026-09-05 (`mobile` Tilføj trøje Chooser — the single-choice + Næste / Annuller dock is replaced by **direct-action rows**: each row commits its source on tap with a trailing `chevron`, no commit button and no “vælg en mulighed” caption; the row **Upload filer** is renamed **Upload billeder** and the caption is trimmed; the top-left Luk chrome button is dropped in favour of a footer `tertiary` **Annuller**; the system picker launches only after the Sheet's Modal has fully dismissed — **supersedes** the 2026-09-04 single-choice / Næste Chooser entry). Gap 2026-09-05 (`mobile` Confirm redesign — Photo lightbox + fade Button dock + one-layer club/season pickers). Gap 2026-09-05 (`mobile` photo roles — four universal Confirm slots Forside / Bagside / Venstre / Højre plus many optional Andet photos with a free Beskrivelse, max 10 photos per jersey; repeat camera is shoot-first with a filmstrip, no role overlay; gallery branch ≤10 → one jersey, >10 → bulk; **supersedes** “roles stay three” and the same-day deferred photo-role row). Gap 2026-09-05 (`mobile` Confirm Data/Detaljer drills — **supersedes** the same-day Identitet/Tilstand cards: the Confirm hub keeps photos, Vision, and **Gem**; two Chooser-style rows (**Data**, **Detaljer**) lead with a 44px progress donut (`fill.primary` on `fill.secondary` track) and a trailing chevron; **Data** is a stack page for club, season, kit type, optional player/batch/notes; **Detaljer** is a stack page for size and condition; each drill has chevron-back left of the title and **Gem** in a fade dock; not tabs and not a numbered stepper). Gap 2026-09-06 (`mobile` Confirm hub chrome — pinned **Bekræft** title with inverted fade/blur; jersey index squares with a leading circular add; framed photo viewer with on-image role captions; unbound strip below the viewer, no **Flere trøjer i denne upload**). Gap 2026-09-06 (`mobile` Confirm photos — recategorise is tap + lightbox only; long-press drag is out — **supersedes** the same-day drag-swap lock). Gap 2026-09-06 (`mobile` Confirm Data/Detaljer hub cards — each section is its own bordered box; the 44px donut shows `n/n` in `type.monoSm` and strokes `warning` while incomplete then `fill.primary` when complete; the caption swaps to a one-line filled overview; optional **Noter** moves onto the **Detaljer** drill — **supersedes** the same-day hub Noter field and the hairline-grouped pair of rows). Gap 2026-09-06 (`mobile` Confirm Data/Detaljer facts — **supersedes** the same-day bordered boxes and one-line ` · ` caption: no outer card; a wrapping row of compact `radius.pill` capsules (`captionSm`) shows each field; filled = `fill.secondary` + `content.primary`; empty = dashed `border.subtle` + placeholder (`Klub` / `Sæson` / `Type` / `Spiller` / `Størrelse` / `Stand`); Spiller is optional preview, not a Save-required hub field). Gap 2026-09-06 (`mobile` Confirm Detaljer drill — size and condition sit unframed on canvas, no `surface` group or hairline; **Noter** uses the same `type.label` heading as Størrelse / Stand, with muted **Valgfrit** (`caption` / `content.muted`) beside the title, not as helper under the box). Gap 2026-09-06 (`mobile` Confirm hub Data/Detaljer boxed again — **supersedes** the same-day facts gap for **row chrome** only: hub **Data** and **Detaljer** are each their own `surface` bordered box (`border.subtle`, `radius.md`); fact capsules stay inside; Detaljer drill size/condition stay unframed). Gap 2026-09-06 (`mobile` Confirm hub Data/Detaljer last in the column — **supersedes** the same-day boxed-again **placement** only: the two cards sit just above fade **Gem**, equal height, side-by-side (`flexDirection: row`, `alignItems: stretch`); a flex spacer holds them down when the photo belts are short; they remain the last scrolled block when the belts grow). Gap 2026-09-06 (`mobile` Confirm hub Data/Detaljer stacked full width — **supersedes** the same-day side-by-side **layout** only: the two cards are full-width and **stacked** in a column just above fade **Gem**, sharing one `minHeight` (measured to the taller **Data** card) so they read as an equal pair; the shorter **Detaljer** card centres its content in that height; each card is one vertically-centred row of donut + title/capsules column + trailing chevron, so both donuts and both chevrons align as a pair; the flex spacer and bottom-anchoring are unchanged. Also: **no** Save-block helper string over the hub **Gem** (the donuts + dashed capsules carry the missing-field signal; enablement unchanged); and the sandbox strip tucks under the photo viewer at `space.gapMd` instead of the column's `space.gapLg`). Gap 2026-09-06 (`mobile` Confirm hub exit — the pinned **Bekræft** header gains a top-left circular **Luk** (X) chrome button (`withAlpha(content.primary, 0.06)` disc, `radius.pill`, hit 44) beside the title; tapping it `router.replace`s to `/(tabs)/collection`, dismissing the `(capture)` modal to Samling, and the local draft persists — no discard prompt). Gap 2026-09-06 (`mobile` Confirm **AI Vision Analyzer banner** — a persistent status strip in the Vision slot under the sandbox, above the flex spacer and the Data/Detaljer cards, with four states `inactive` / `out-of-quota` / `analyzing` / `success`: a static AI icon (`sparkles`) leads the `type.body` text; `analyzing` adds a trailing `ActivityIndicator` and a light-blue skeleton tint composed from the `info` token via `withAlpha` (no invented hex); `success` uses the Banner `success` tone (green) — sanctioned here because Banner already locks `tone: success`, and it is **not** the donut, which stays "never `success` green". **Flagged gaps** (do not silently resolve): the Banner primitive locks a plain `fill.secondary` background with no leading icon, no trailing accessory, and no neutral tone — this banner needs a leading-icon + trailing-accessory + `info`-tint variant, and a neutral `inactive` (`border.subtle`) state; and the Danish-first copy `AI Vision analyserer …` is provisional pending a locked product string. The banner never gates **Gem** — Save never waits on Vision). Gap 2026-09-06 (`mobile` **Toast** — a new animated bottom-anchored feedback primitive, one global `ToastHost` mounted at the app root above the tabs and the `(capture)` modal group. It floats above the current screen's bottom chrome (native tab bar or a Button dock) using safe-area insets plus a reserved dock-clearance height, slides up + fades in with Reanimated (opacity-only under reduced motion), auto-dismisses per toast, stacks newest-at-bottom with a cap of 3, and swipe-dismisses. Tone maps to the locked `danger` / `warning` / `info` / `success` tokens (accent border + leading Ionicon, never color alone); chrome is composed from `surface.raised` + `radius.md` + the `elevation.overlay` whisper shadow. The **save-failure** path (`Kunne ikke gemme trøjen` + **Prøv igen**) now fires a `danger` toast instead of the inline `danger` Banner on Confirm and first-session details. **Flagged gaps** (do not silently resolve): (1) the Banner primitive is locked as persistent/until-dismissed and its **Unsupported** line forbids "a toast on top of **Gemt**" — that bars a *success* toast over the saved state; this gap adds an explicit allowance for an **error** toast for *save failure*, which is a different surface and not the success-over-Gemt case; and (2) there is no discrete dock-height token, so the toast reuses `BUTTON_DOCK_FADE_SCROLL_PADDING` (+ safe-area bottom) as the Confirm dock clearance and `tabBarContentInset` for the native tab bar — flag if the lock wants a named dock-height token). Gap 2026-09-06 (`mobile` **Toast → standard library** — **supersedes** the same-day bespoke Toast host: the hand-rolled Reanimated-in-`Modal` `ToastHost` would not render at runtime in Expo Go, so it is replaced by **`react-native-toast-message@2.5.0`** (pure-JS, no native module / config plugin / rebuild — safe in Expo Go and dev clients). A small custom `error` config renderer keeps the app danger chrome (`fill.secondary` bg, 1px `danger` border, `alert-circle`, **Prøv igen**). Two hosts mount at the app root and inside the `(capture)` fullScreenModal group (library ref-priority stack routes to the topmost), bottom-anchored via `useSafeAreaInsets` + dock clearance. **Accepted deviations** from the bespoke lock (chose reliability over pixel-match): single visible toast (no 3-deep stack), library-default swipe + spring/fade motion instead of the tuned slide-up. Save stays fire-and-forget). Gap 2026-09-06 (`mobile` **Capture loading transition + single Confirm exit** — two fixes to the capture flow's navigation seams. (1) The Upload billeder branch no longer opens the system picker inline over a blank Samling: it pushes a `(capture)/loading` route (fade, same as the camera screen) that shows a canvas + centred `ActivityIndicator` + one Danish caption (`Åbner dine billeder …`, then `Forbereder trøjen …`), launches the picker only after the native-stack **`transitionEnd`** enter event fires (the canonical "this screen is fully presented and top-most" signal; reduced motion enters with `animation: "none"` and uses a double-`requestAnimationFrame` paint tick instead, plus a last-resort timeout backstop) — **not** inline on mount and **not** on an `InteractionManager` tick, which clears before the native modal presentation finishes so the picker opened while Samling was still the top view controller. That keeps the "picker only after the Chooser Sheet's Modal dismissed" invariant *and* makes the loading screen the visible top surface before the OS picker presents on top of it — and then **replaces itself** with Confirm on a pick (single same-stack transition) or **dismisses** the modal on cancel. It is not the branded splash plate and not the Vision analysing screen, and Save never waits on it. (2) Confirm's **Luk** and the redirect-away effect now share one guarded `router.dismissTo("/(tabs)/collection")` (idempotent via an `exitedRef`), **superseding** the same-day Luk `router.replace` — a `replace` from inside the fullScreenModal stacked a fresh tabs screen on top of the closing modal, so exit double-hopped; `dismissTo` pops the modal to Samling in one transition. The drills' redirect-away uses the same `dismissTo`. **Flagged gap** (do not silently resolve): the loading captions `Åbner dine billeder …` / `Forbereder trøjen …` are provisional pending a locked product string). Gap 2026-09-13 (`mobile` Confirm + Søg NationalTeam sibling — catalog picker and Confirm Data treat Club and NationalTeam as siblings, not a Club kind. Overlay title/placeholder is **Vælg klub eller landshold** / **Søg klub eller landshold**; hub capsule placeholder stays **Klub** (side name, including Danmark, sits in that slot). Save-required side is Club xor NationalTeam. Søg typeahead and catalog drill include NationalTeam as its own landing (identity + UserJersey grid), sibling of Club. **Flagged**: Confirm hi-fi still shows club-only picker chrome; do not invent a second Data row or a Landshold chip group. Samling tile `heading-sm` stays the side label.) Light is the default canvas. Dark is a full token mode on `mobile` and `web` that follows the system appearance. `admin` is **light only** this gap — do not invent a dark admin canvas.
 **Owner**: Nicklas
-**Latest revision**: 2026-12-02, Bulk add while Vision works (`mobile` motion on "Gør fotos klar" and the sorting screen, decided by Nicklas; see Trøjerummet 6). Before that: 2026-12-01, Transactional e-mail 2.0 (`email`), and 2026-12-01, Trøjerummet (`mobile`): own Profil front, the three-step Jersey visibility on own jersey, and the Club page under Søg, then Send bud (adjust chips, Bid note) and Indbakke (one row per jersey under Venter på dit svar), decided by Nicklas; see Trøjerummet 5 → Changes 2026-12-01 and its second set. The same day Nicklas settled most of their open points and five points of Transactional e-mail (sender, mail 10, 11, 12, the legal sender line); each is marked "decided 2026-12-01" where it sits. Before that: 2026-11-30, Logo: brand kit v2.0 "Skjoldet" replaces brand kit v1.0 (the KC plate) on every surface, decided by Nicklas; see Foundations → Logo. Before that: 2026-11-28, Trøjerummet (`mobile`), below.
+**Latest revision**: 2026-12-03, Samling 2.1 (`mobile` collection: calmer header with a tool row, side chips with counts, tile status pills, a filter sheet, and a side page with owned and missing seasons, decided by Nicklas; see Trøjerummet 5). The same day: Ét flow (`mobile` add flow: one stage in five beats with a choreographer, the header row with back and one progress bar, and the motion and haptic rules from the animation skills, decided by Nicklas; see Trøjerummet 6). Before that: 2026-12-02, Fra bunke til trøjer (`mobile` sorting screen: the deck that becomes jerseys, decided by Nicklas; see Trøjerummet 6), and the same day Bulk add while Vision works (`mobile` motion on "Gør fotos klar" and the sorting screen, decided by Nicklas; see Trøjerummet 6). Before that: 2026-12-01, Transactional e-mail 2.0 (`email`), and 2026-12-01, Trøjerummet (`mobile`): own Profil front, the three-step Jersey visibility on own jersey, and the Club page under Søg, then Send bud (adjust chips, Bid note) and Indbakke (one row per jersey under Venter på dit svar), decided by Nicklas; see Trøjerummet 5 → Changes 2026-12-01 and its second set. The same day Nicklas settled most of their open points and five points of Transactional e-mail (sender, mail 10, 11, 12, the legal sender line); each is marked "decided 2026-12-01" where it sits. Before that: 2026-11-30, Logo: brand kit v2.0 "Skjoldet" replaces brand kit v1.0 (the KC plate) on every surface, decided by Nicklas; see Foundations → Logo. Before that: 2026-11-28, Trøjerummet (`mobile`), below.
 
 **Taste (locked)**: Vinted for layout and scanability (grid, short captions, search, chips, tab bar) — not for marketplace mechanics. Uber Base for grayscale structure, components, and quiet motion — not for copying UberMove or importing Base Web. One cyan→violet identity wash as garnish, Premier League Fantasy–adjacent, never as chrome that competes with a jersey photo.
 
@@ -83,6 +83,7 @@ Removed: `identityWash*` on mobile (and, since Revision 2026-12-01, on `email`),
 | Role | Face | Size / line | Use |
 | --- | --- | --- | --- |
 | `screenTitle` | Saira Extra Condensed 800, uppercase | 48/48 | tab titles |
+| `screenTitleSm` *(2026-12-03)* | same, uppercase | 44/44 | page titles on the add flow's stage (all five beats of "Ét flow"); since 2026-12-03 the progress bar sits on the row above the title, beside the back button |
 | `heroTitle` | same | 68/64 | welcome, hung-up |
 | `numberXl` | same | 52/52 | fact values, amounts |
 | `season` | same | 44/44 | beside a club name |
@@ -132,7 +133,7 @@ Every component: variants and states listed here; hit target ≥ 44; an accessib
 | `Text` | the type roles | colour by semantic name only; scales with Dynamic Type |
 | `Stack`, `Inline`, `Inset`, `Screen`, `Divider` | spacing by token | no other layout styling on screens |
 | `Pressable` | — | press scale, haptic by token |
-| `Button` | primary, secondary, destructive, text; size default or `compact` *(2026-12-01)* | disabled, loading; one primary per screen. `compact` is a `secondary` pill 40 high with a 44 hit target, for one quiet action beside an identity (Profil: **Rediger**) |
+| `Button` | primary, secondary, destructive, text; size default, `compact` *(2026-12-01)* or `small` *(2026-12-03)* | disabled, loading; one primary per screen. `compact` is a `secondary` pill 40 high with a 44 hit target, for one quiet action beside an identity (Profil: **Rediger**). `small` is a pill `size.buttonSmall` (32) high with `headingSm` label and `space.md` sides, still a 44 hit target; it is the one action inside a bar (`AttentionBar`), so the bar keeps air around it |
 | `IconButton` | plain, soft *(2026-12-02)*, filled, onPhoto | `soft` is round on `fillSecondary`: every close and back button |
 | `Icon` | one set | no text glyphs as icons |
 | `Switch` | — | on = `fillPrimary` |
@@ -143,7 +144,7 @@ Every component: variants and states listed here; hit target ≥ 44; an accessib
 | `ScreenHeader` | tab (screenTitle + count + action), drill (back + title) | |
 | `Sheet` | form, confirm, door | grabber, drag to dismiss |
 | `Toast`, `Banner` | neutral, error; offline | |
-| `AttentionBar` *(2026-12-02)* | — | `attention` fill, alert icon, one message, one compact primary button. Only when something on the screen waits for the user; absent otherwise |
+| `AttentionBar` *(2026-12-02)* | — | `attention` fill, alert icon, one message, one `small` primary button *(was `compact` until 2026-12-03: it filled the bar)*. Only when something on the screen waits for the user; absent otherwise |
 | `Skeleton` | shaped like content | opacity pulse |
 | `Avatar` | 32, 48, 64 | initial fallback |
 | `Crest` | club, league, nationalTeam; sizes | text fallback; light plate in dark mode when the mark needs it |
@@ -163,8 +164,8 @@ Every component: variants and states listed here; hit target ≥ 44; an accessib
 | `WishTile` *(2026-12-01)* | a grid cell the size of a `JerseyTile`: the neutral wish jersey (one grey outline of a jersey on a hanger, drawn once; no club colours, no crest, no player, no number; decided 2026-12-01), a title in `seasonMd`, uppercase and one `caption` line. Grey is the Ønsker idea: a wish is grey until it is found |
 | `JerseyHeader` | crest, club, type and player, season |
 | `FactsRow` | up to four free columns: large value, caption. No box |
-| `ConditionScale` | 1–10, tap or drag; "1 er slidt, 10 er som ny". Display "8" with "Stand af 10", or "stand 8" in lists |
-| `SizeSegment` | XS–XXL |
+| `ConditionScale` | Five stars with halves, 1–10 stored; tap or drag; number and one word under the stars; "stand 8" in lists *(until 2026-12-03 a 1–10 number row with "1 er slidt, 10 er som ny"; superseded by Revision 2026-12-03 · Opstramning)* |
+| `SizeSegment` | XS–XXL, `SegmentedControl` `number` `grow`; the one size picker (Ønsker adds "Alle" first) |
 | `PhotoStrip` | edge-to-edge photos (back, details, signature) |
 | `OwnerRow`, `ThreadRow`, `ChatBubble`, `BidCard`, `MessageComposer` | as in the current lock, restyled. `ThreadRow` `jerseyBids` *(2026-12-01)*: one row for all incoming pending bids on one jersey. `ThreadRow` `bid` *(2026-12-01)*: one waiting bid on the screen a `jerseyBids` row opens. See Changes 2026-12-01, second set |
 | `WishMatch`, `WishRow` | match is a large photo; searching is a hairline row |
@@ -187,7 +188,7 @@ Decided by Nicklas 2026-12-02 after testing on a phone: loose text did not read 
 3. **A further choice under a row of options is a pill**: `Button` `compact` (Anden sæson, Ved ikke, Vælg alle, Ret on the bid note, Flyt hertil).
 4. **A message that needs an answer is an `AttentionBar`**, not a line of text with a link: "1 trøje mangler sæson" with **Tjek**. The message names what is missing when every waiting jersey misses the same thing.
 
-Stays text: the third choice under two full-width buttons (Se samlingen, Annuller) and `ListRow` with a chevron. `Button` `compact` is secondary; it is primary only inside an `AttentionBar`.
+Stays text: the third choice under two full-width buttons (Se samlingen, Annuller) and `ListRow` with a chevron. `Button` `compact` is secondary. The action inside an `AttentionBar` is `Button` `small`, primary.
 
 Copy: **Ret bunker** on the overview is now **Flyt fotos** (the screen it opens keeps its title); **Tjek nu** is **Tjek**.
 
@@ -198,7 +199,7 @@ Screens follow page 20, row by row: start and add, collection, search and bid, i
 Changes from the current lock:
 - **Collection shortcuts** are removed; the crest filter bar is the only quick filter (2026-11-29).
 - **Welcome** follows page 20 and replaces the first-session welcome (2026-11-29). **Flow** (2026-11-30, decided by Nicklas): "Kom i gang" starts with the Collector's own photo and its analysis, with the Kom i gang sheet after; a jersey on the rail opens the try-it result; "Jeg har allerede en konto" opens the sheet. The jersey wall and "Brug mit eget foto" are gone.
-- **Collection**: title with raised count; crest filter bar replaces shortcut chips and the facts block; Gitter/Stativ switch.
+- **Collection**: title with raised count; crest filter bar replaces shortcut chips and the facts block; Gitter/Stativ switch. *(Superseded 2026-12-03 by "Samling 2.1" below.)*
 - **Own jersey**: photo, `JerseyHeader`, `VisibilityControl`, bid row, `FactsRow`, `PhotoStrip`. No player block, no label box. *(Until 2026-12-01 this line ended "`PhotoStrip`, switches" and had no `VisibilityControl`; superseded by Nicklas, see Changes 2026-12-01.)*
 - **Bulk add**: select all → piles form while a condition question is offered → overview with "Samme for alle" → check only the uncertain → fix piles by tap-then-tap → hung up, with undo.
 - **Search**: league logos without boxes; team crests with names; underline tabs.
@@ -299,6 +300,81 @@ Decided 2026-12-01 (Nicklas), after this set was written: the Bid note lives on 
 - *The bids on one jersey*, not drawn: the screen after the last bid is answered, a deleted jersey, loading and error. The board draws "stand 8" in the summary, which Send bud's summary does not show; it is approved as drawn.
 - *The time on a grouped row and the count beside the heading*, which the build keeps from the older lock, are not on the board. Keep or drop is not decided; they stay as built.
 
+**Revision 2026-12-03 · Samling 2.1** (approved by Nicklas)
+
+Boards on page 20:
+- "Forslag · Samling 2.1 · roligere top, filtre og klubsæsoner": A, B and C.
+- "Efter ophængning · tre destinationer", phone 1: Samling after a hang-up.
+
+This revision **supersedes** the "Collection" line in Changes above (title with raised count, crest filter bar, Gitter/Stativ switch in the header).
+
+*A · Samling*
+- **Header:** "Samling" in `screenTitle` with the capture button (`add`) on the right. The raised count goes.
+- **Summary line:** under the header, one `caption` line in `content.secondary` with the collection facts as text: "N trøjer · N hold · ældste fra YYYY". No stat cards, no charts.
+- **Tool row:** one row of `fill.secondary` pills, 40pt high:
+  - a search field "Søg i samlingen", which searches only the Collector's own jerseys. Søg stays its own place for everything else;
+  - a sort pill ("Nyeste ▾": Nyeste, Ældste sæson, Hold A–Å);
+  - a filter `IconButton`;
+  - a view `IconButton` that switches Gitter ⇄ Stativ.
+  - An active filter shows as a removable chip at the end of the row.
+- **Side chips** replace the crest filter bar and its "+n":
+  - "Alle N" (selected, `fill.primary`), then one chip per Side with crest, name and count, sides with the most jerseys first. The row scrolls horizontally.
+  - A tap on a side chip opens that side's page (C), not a filtered grid.
+- **Tiles** keep the 4:5 photo and the caption (side name in `heading-sm`, season in `seasonSm`, player in `caption`). A tile shows at most one status pill top-left, in this priority:
+  - "Ny": `fill.primary`; it lasts until the next visit to Samling, after a hang-up.
+  - "N bud": the bid colour, as today.
+  - "Mangler sæson" or "Mangler hold": `warning`. The season slot then shows "–" in `content.muted`.
+- **After a hang-up:** the new jerseys come first, marked "Ny". One line under the side chips reads "N mangler · gør dem færdige ›" while the session has unfinished jerseys, and leads to the check flow. No toast.
+
+*B · Filtre*
+- **The sheet:** the filter `IconButton` opens a `Sheet` "Filtrér", with "Nulstil" on the right. It has three groups of `filter` chips:
+  - **Årti**: 90'erne, 00'erne, 10'erne, 20'erne.
+  - **Type**: Hjemme, Ude, Tredje, Målmand.
+  - **Vis kun**: Åben for bud, Med spillertryk, Signeret, Mangler data.
+- **Primary button:** "Vis N trøjer", with N live before the tap.
+- **Exception to the lock:** this sheet is the one sanctioned place for kit-type chips on Samling. It **supersedes** "Kit-type chips (Hjemme/Ude/Tredje) on Samling" under Chip → Unsupported, for this sheet only, never as a row on the screen.
+
+*C · Klubside (Side page)*
+- **Header:** opened from a side chip. One row holds the back button, the crest and the side name (`screenTitleSm`).
+- **Progress:** under the header, "N/M" in `seasonMd` (owned in `content.primary`, total in `content.muted`), the span in `caption` ("hjemmetrøjer fra 2002 til 2014"), and a progress bar.
+- **Seasons:** a three-column grid of the side's seasons in order.
+  - An owned season shows the jersey photo and the season in `seasonSm`, and opens the jersey.
+  - A missing season shows an empty `fill.secondary` tile with a hanger outline, the season in `content.muted`, and "+ Ønsk". A tap creates a Wish for that side and season.
+- **Data:** it needs the side's season master data (Track B). Until that exists for a side, the page shows only the owned jerseys, without N/M or missing seasons.
+
+*Unchanged:* Stativ keeps its rail and grouping; only its switch moves into the tool row. Empty Samling stays as locked.
+
+*Open:*
+- Three-column density for large collections is not drawn.
+- How "Ny" behaves across many imports in a row is not decided. Proposal: the latest hang-up only.
+
+**Revision 2026-12-03 · Opstramning** (approved by Nicklas; board "Forslag · Opstramning · topbarer, faner, stand og mærker (udkast)", sections 1, 3 and 4, Paper page 20; section 2, the tab bar, is locked under Tab bar → Revision 2026-12-03). It wins over the older lines it names.
+
+*1 · One rule for the top row.* The round button and the title share one row; there is never an empty row above a title.
+- **Root place** (the five tabs): no back or close. Title (`screenTitle`) and at most one action on the same row (`ScreenHeader` `tab`).
+- **Sub-page** (one step down inside a tab): back chevron left, then the side's `Crest` 40 when there is one, then the title, on one row (`DrillHeader`). This replaces the catalog drills (club, national team, kit, player), the peer profile and Vælg sæson, which put back on its own row above a `PageIdentity` block. The 52 crest under a separate back row goes; Samling 2.1's side page already follows this row.
+- **Presented over the tabs** (capture screens, sheets, a full-screen modal such as the foreign jersey): close (X) left, title, and at most one compact action right, on one row. Capture screens that stack X above `screenTitle` (overview, check, piles, pick photos, offline, upload failed, camera denied) move to this row.
+- **Exception**: the Ét flow stage keeps back + progress on one row and the title under it. That row is not empty, so it stands.
+- **One button**: every back and close is `IconButton` `soft`. The plain variant (conversation, se-som-andre, code screen), `onPhoto` back on a full-screen modal, `arrow-back`, and hand-built `Pressable` buttons go. The code screen's back moves from the bottom to the top row.
+- Revision 2026-12-02 rule 2 stays; this adds where the button sits.
+
+*3 · Condition with stars, one size picker.*
+- **`ConditionScale`** becomes five stars with halves: 1–10 stays the stored value (½ star = 1). Each star is 44pt, so it is tapped or dragged; a drag fills across the stars. Under the stars: the number in `seasonSm` style ("9/10") and one word: 1–2 Slidt, 3–4 Brugt, 5–6 God, 7–8 Meget god, 9 Næsten som ny, 10 Som ny. The word says it is the jersey's condition, not a review. Unset shows five outline stars and "Vælg stand".
+- **Motion**: each half step is a `selection` haptic; the star under the finger scales to 1.1 and settles (`spring.snappy`, no overshoot); number and word cross-fade. Reduced motion: no scale, fade only. Screen reader: adjustable, value "9 af 10, næsten som ny".
+- This replaces the 1–10 number row, the "1 er slidt, 10 er som ny" hint, the Trøjerummet 6 row "thumb follows the finger; number grows 1.15", and the accessibility-floor note on 35pt cells. Lists still read "stand 9".
+- **`SizeSegment`** is the one size picker: `SegmentedControl` `number` `grow`, XS–XXL. Chips for size (first-session details, the own-jersey edit sheet) and the wishlist's own radio group move to it; Ønsker adds "Alle" as the first segment.
+
+*4 · Even crests, short copy.*
+- **Crests**: the transparent margin of every mark is trimmed when the mark is stored, so marks fill the `Crest` box alike. Sizes stay 20, 28, 40, 52; `crest.xs` 16 is unused and may go. Every `Crest` that has a side passes its mark: capture and wishlist crests that today show only a letter are a bug, not a style.
+- **Copy as buttons** on root places:
+  - The profile prompt banner becomes one chip, "Udfyld profil ›", with a quiet close.
+  - The offline banner becomes a small pill, "Offline", with a `warning` dot; its message moves to the pill's accessibility hint.
+  - "Bud kan lande i Indbakke i baggrunden" is removed.
+  - Ønsker without Plus: one heading ("Få besked, når den dukker op") and the button; the explaining sentence goes.
+  - Empty states: one line and one button.
+
+*Open:* the code-side crest trim (at ingest or in a one-off script over existing marks) is for the spec to decide.
+
 ### Trøjerummet 6: motion
 
 Gate: tab switches and keyboard do not animate; screen transitions are the platform's; lists do not animate in; only `transform` and `opacity` (a childless absolute element may animate width).
@@ -308,7 +384,7 @@ Gate: tab switches and keyboard do not animate; screen transitions are the platf
 | Sorting | photo travels to its pile; crest fades in 80 ms later | none |
 | Hung up | up to 8 jerseys drop 24pt and swing ±3°, 45 ms apart, under 700 ms | landing, then success |
 | Rail | tapped jersey comes forward, neighbours give way | commit |
-| Condition | thumb follows the finger; number grows 1.15 | step |
+| Condition | fill follows the finger across the stars; star under the finger scales to 1.1; number and word cross-fade *(until 2026-12-03 "thumb follows the finger; number grows 1.15")* | selection per half step |
 | Found wish | grey to colour 600 ms; underline draws. Once per match | success |
 | Bid accepted | buttons crossfade to status; system line rises 8pt | success |
 | Paywall (2026-11-30) | the trial sheet opens on the rail; a drawn jersey drops 24pt onto it and swings ±3° once, under 700 ms. No bundled photo | none |
@@ -322,14 +398,99 @@ Gate: tab switches and keyboard do not animate; screen transitions are the platf
 | Side lands on a pile | the dashed crest slot of "Læser trøjen" gives way to the crest, which fades in, and the grey title gives way to the side name in `content.primary`, fading in, 160 ms (`motion.land`). Opacity only, no colour animation | switches without animation |
 | Season lands | "Finder sæson" (`caption`, `content.secondary`) gives way to the season in `seasonSm`, fading in, 160 ms. The year does not count up | switches without animation |
 
-The sorting title stands still while Vision sorts; "N trøjer fundet" under the progress bar counts the piles. Not built from the board: the small photo that flies off toward Vision on "Gør fotos klar" (flag before adding).
+The sorting title stands still while Vision sorts; "N trøjer fundet" under the progress bar counts the piles. Not built from the board: the small photo that flies off toward Vision on "Gør fotos klar" (flag before adding). *(The title and the line under the bar are superseded by "Fra bunke til trøjer" below.)*
+
+**Revision 2026-12-02 · Fra bunke til trøjer** (approved by Nicklas; storyboard "Storyboard · Bulk · 1 Bunken" to "4 Landingen" on page 20 and the prototype `fra-bunke-til-troejer.html`). The sorting screen shows the wait as a deck that becomes jerseys. It follows Vision's real answers (grouping chunks, identity reads) and holds them back only for the first jersey's moment. Jerseys found but not landed stay in the deck, also after sorting has ended.
+
+| Beat | Behaviour | Reduce motion |
+| --- | --- | --- |
+| 1 Bunken | every photo not on a row yet lies in one deck (only the top six are drawn, each a little askew). The top photo riffles out and back (150 ms each way, then a pause) while Vision reads | the deck stands still |
+| 2 Samlingen | when a jersey is found, its photos leave the deck and stack (380 ms); the deck steps back, smaller, above the list | no movement; the row appears |
+| 3 Forvandlingen | the first jersey of a run only, and only once Vision has read it (revised 2026-12-03): the first jersey read gets the moment, and after 8 s without a read the run goes on without it. The stack straightens (170 ms), turns away in depth to edge-on (150 ms, a quarter turn with perspective, not a squeeze) and the card turns in from the other side (220 ms), showing what the read delivered. The card holds about 1 s, and no row lands behind it meanwhile | not shown |
+| 4 Landingen | the card flies to the top of the list, shrinks and fades (360 ms), and the row's photos grow in where it landed (revised 2026-12-03: they no longer rise from below). New rows land at the top, and the rows under them glide down (`motion.duration.base`) instead of jumping | the row appears at the top |
+| 5 Resten i fart | later jerseys fly from the deck straight to the top row (280 ms), one after another. Six may wait their turn (revised 2026-12-03 from three: about two seconds of rows); older ones land at once once the first jersey's moment is over | rows appear at once |
+
+Header: the title is "Finder dine trøjer" until the first jersey has landed, then "N trøjer fundet"; under the bar "Bladrer i N fotos", then "N fotos tilbage", then "Alle N fotos er sorteret", with "X af N" photos on the right. A row only shows what Vision (or the Collector) has delivered: after the read, a jersey without a side is "Ukendt trøje" with the `StatusPill` "Vælg hold", and one without a season shows "Vælg sæson". Tokens: `motion.pileToJersey`. Only `transform` and `opacity` move, on the UI thread (Reanimated). Not built from the prototype: the "Se overblikket" button rising at the end; the condition question stays the way on.
+
+**Revision 2026-12-03 · Ét flow, one stage, five beats** (approved by Nicklas)
+
+Sources:
+- Storyboard "Storyboard · Ét flow · v2 · med reaktioner" on page 20.
+- Prototype https://claude.ai/artifact/BZA3hSn673ANmtTVhY1Qyj, version 7.
+- Research, market comparison and the review against the animation skills `animate-expo`, `expo-animation` and `improve-animations`: `.scratch/Research/bulk-flow-motion.md`.
+
+This revision **supersedes** "Bulk add while Vision works" and "Fra bunke til trøjer" above. The deck, the landing queue and the tokens stay; the per-screen choreography is replaced.
+
+*One stage.*
+- "Gør fotos klar" and the sorting screen become one screen. The photos the Collector picked are the same elements from the pile to the collection; no beat restarts or swaps screens.
+- Single and bulk adding share the stage. With one photo, beat 3 is skipped.
+
+*Header.*
+- One row holds the round back button (left) and one progress bar for the whole flow, which never resets (Duolingo pattern; no empty row above the title). The bar's fill:
+
+  | Beat | Fill |
+  | --- | --- |
+  | Getting ready | 0–40 % |
+  | Sorting | 40–55 % |
+  | Reading | 55–95 % |
+  | Done | 100 % |
+
+- Under that row, the title (`screenTitleSm`) and one counter line.
+- While Vision works, back means "Fortsæt i baggrunden": the work continues and nothing is lost. On the finished screen the back button fades away.
+
+*After beat 5.*
+- **Nothing reaches the collection before "Hæng N trøjer op".** Until then every jersey is a draft in the capture session, which survives closing the app.
+- **The finished screen's buttons:**
+  - Primary "Se trøjerne" goes to Samling with the new jerseys first.
+  - Secondary "N mangler · gør dem færdige" appears only when there are unfinished jerseys. It opens them one at a time in the existing check flow, then returns.
+  - A quiet third line "N fotos uden trøje" appears only when there are loose photos, and goes to `unassigned`.
+- **Unfinished jerseys and loose photos stay in the session.** Leaving parks it as today (`overviewLeaveAction`), shown on Samling as a "Fortsæt" row with count and age.
+- **A save that fails** counts as not hung. The finished screen shows "N kom ikke op · Prøv igen" as a row instead of stopping the moment. Offline stops the batch and keeps the rest as drafts (`hangUpJerseys`).
+
+| Beat | Title | Behaviour | Reduce motion |
+| --- | --- | --- | --- |
+| 1 Valgt | "N fotos valgt" | The picked photos lift a little (`easing.out`, 200 ms), then fly one by one in a gentle arc onto one pile (`easing.inOut`, ≤ 350 ms each, ~180 ms apart). Each settles from 1.02 (180 ms). Counter "X af N i bunken" | the photos fade into the pile |
+| 2 Gør klar | "Gør N fotos klar" | The pile breathes (scale 1 → 1.015, 2 s loop). The top photo gets a tick (0.9 → 1, 200 ms, `easing.out`) and goes to the back. "X af N" counts photos ready | the pile stands still; only the number changes |
+| 3 Finder og sorterer | "Finder dine trøjer" | While grouping runs, the same pile keeps breathing, and a sheet rises to use the wait. It asks condition (`ConditionScale`), then size for most of the jerseys (both shared, `applySharedCondition` / `applySharedSize`), with "Spring over" and "Sortér selv i stedet". Kit type is not asked: Vision suggests it per jersey. After 5 s one line appears: "Vi kigger på kraver og sponsorer…". When the groups arrive, the loop finishes its cycle, then each photo flies to its stack (≤ 350 ms, `easing.inOut`). A stack is named once one of its jerseys is read | stacks appear; names switch without movement |
+| 4 Læser | "Læser dine trøjer" | Stacks become rows in place, without reordering. A row resolves where it stands: the crest fades in from 0.9 (200 ms, no overshoot), and the text and counter update. A doubtful row (season or kit type) shows 2–3 suggestions inline (none preselected); the list makes room with a layout transition, not a height animation. Under the jersey rows: "N fotos uden trøje" (to the existing sorting place, `unassigned`) and a failed-upload row with "Prøv igen", as on today's overview. Bottom: primary "Hæng N trøjer op" (N = the jerseys that can be saved, `canSave`) and quiet "Fortsæt i baggrunden" | rows switch without movement |
+| 5 Hængt op | "N trøjer hængt op" | The hang-up itself, started by the Collector's tap on "Hæng N trøjer op". Rows let go (text fades out from the bottom up). The jerseys being saved gather in an arc into one stack while the saves run one at a time (`hangUpJerseys`); unfinished jerseys and loose photos fade away and stay as drafts. The stack fans out only once the saves have answered (the only spring with overshoot: dampingRatio 0.8), and the big number counts up to the jerseys actually saved (~0.7 s). Then the best find ("Ældste trøje …") and the buttons appear. "Se trøjerne" can be tapped as soon as the fan starts; a tap jumps to the end state. This replaces the separate "Hængt op" screen and its drop-and-swing (Trøjerummet 6, "Hung up") for this flow | fades and the counter only |
+
+*Choreographer* (the backend fills a queue; the screen empties it at its own pace):
+1. The backend starts on "Sortér" and never waits for the screen. Beat 1 needs no data.
+2. Every number on screen is metered: one step per ~0.5 s, never jumping or going backwards. The floor shrinks with volume, so the screen never holds back what Vision has found (about 8 s at most for "Gør klar").
+3. Answers land one at a time (~0.3 s for stack names, ~0.45 s for rows). Beyond `LANDING_BACKLOG` (6), the backlog lands at once.
+4. A beat ends only when three things hold: its backend step is done, its minimum time on screen has passed, and its loop has finished the current cycle.
+5. A second grouping wave (more than 20 photos) only adds stacks and rows; it never re-sorts.
+6. A failure or timeout lands as an "Ukendt trøje" row through the same queue, never as a toast.
+
+*Motion rules* (the animation skills, binding on this flow):
+- Easing, durations and springs come only from `theme.motion`: `easing.out` for enter and exit, `easing.inOut` for movement across the screen, and no ease-in anywhere. One move is ≤ 350 ms (≤ 700 ms in beat 5). Calm comes from rests and staggers between moves, not from slow moves.
+- No overshoot outside the beat 5 fan, and nothing scales up from less than 0.9.
+- Only `transform` and `opacity` animate. Cards have one fixed size and use `scale`, not `width`/`height`. Rows move with `translateY` or a layout transition.
+- Every move runs on the UI thread (Reanimated `withTiming`/`withSequence`); the JS thread only feeds the queue. The breathing loop is a Reanimated CSS animation stopped at a cycle boundary.
+- Title changes crossfade over 200 ms, with a 2px blur on the outgoing text.
+
+*Haptics* (only what the Collector causes, plus success):
+
+| Moment | Haptic |
+| --- | --- |
+| Tap on "Sortér" | `impactAsync(Light)`, same frame as the lift |
+| Choosing a season suggestion | `selectionAsync()` |
+| The saves have answered and the big number lands | `notificationAsync(Success)`; `notificationAsync(Error)` instead when none got up |
+| Rows, stacks, the gather | none |
+
+*Verify.* Feel is judged in a release or TestFlight build on the slowest phone we support, with 7, 30 and 100 photos, not in Expo Go. Check that `CADisableMinimumFrameDurationOnPhone` is set (120 fps).
+
+*Open.*
+- Decided 2026-12-03: sure jerseys are saved only by the Collector's tap on "Hæng N trøjer op". There is no automatic save.
+- Not drawn yet: the Live Activity for "Fortsæt i baggrunden" (native build), and club set progress on the finished screen (needs season master data).
 
 Everyday: press 0.97; segment and switch 180 ms; filter underline 220 ms; sheet spring; toast in 200 / out 150; skeleton pulse.
 These replace the 2026-10-09 first-session brand moments where they overlap; the Vision scan moment stays.
 Verify on a real device in a release build.
 
 ### Trøjerummet 7: accessibility floor
-WCAG AA for text and essential controls; 44pt targets (`ConditionScale` cells are about 35pt wide, so drag and an adjustable accessibility role are required); Dynamic Type without clipped heights; screen-reader name with value and state; reduce motion.
+WCAG AA for text and essential controls; 44pt targets (`ConditionScale` stars are 44pt; drag and an adjustable accessibility role stay required); Dynamic Type without clipped heights; screen-reader name with value and state; reduce motion.
 
 **Large text** *(decided 2026-12-02, Nicklas; ticket 35 saw six of nine screens broken at `accessibility-extra-large`)*
 1. **Guaranteed range.** Every screen is fully usable, nothing lost and every control reachable, from the smallest size up to `accessibility-extra-large` (AX3). At AX4 and AX5 it stays readable and reachable by scrolling; it need not look finished.
@@ -343,7 +504,7 @@ WCAG AA for text and essential controls; 44pt targets (`ConditionScale` cells ar
 9. **Sheets.** Maximum height is the screen minus the safe areas, the content scrolls, and the primary action sits in a pinned dock under the scroll area and is never off screen. A button's height is `minHeight`; its label may wrap.
 10. **Tab bar.** The native tab bar keeps its own size.
 11. **Hit targets** stay at least 44 and grow with their content, never shrink.
-12. **Proof.** A ticket that changes a screen lists what it saw at medium and at AX3, with screenshots. A Device flow sets the size with `content_size`. "Not seen at AX3" is stated, not implied.
+12. **Proof.** A ticket that changes a screen lists what it saw at medium and at AX3, with screenshots. A Device flow sets the size with `content_size` and sets it back to `large` when it ends; a simulator left at AX3 makes every later check look broken. "Not seen at AX3" is stated, not implied.
 
 ### Trøjerummet 8: deferred and open
 - `web` and `admin` keep their current rules. *(Until 2026-12-01 this line also said that e-mail keeps the old palette and the identity wash; superseded by Revision 2026-12-01, see Patterns → Transactional e-mail.)*
@@ -583,7 +744,7 @@ Status: `locked` (Gap 2026-10-09: brand moments in the first session)
 | `motion.slow` | 400ms | Rare: large contextual reveal (empty → first tile) |
 | Easing | `cubic-bezier(0.4, 0, 0.2, 1)` | Default in/out |
 
-**Usage**: Animate opacity and transform only. Stack push/pop uses the platform push (`animation: default`) from `stackScreenMotion` so every **drill** feels the same; reduced-motion is a fade with no travel. Parent overview **index** screens use `animation: none` (`stackRouteMotion`) so a tab jump after a finger-swipe does not play a second sideshift behind the pager. Tap on the bottom nav has no extra animation (the OS owns the switch). On the five **parent overview** homes only, a horizontal pager follows the finger between places; those homes are prefetched so the destination is already painted. After the finger lifts, the row settles with `motion.base` (no bounce), then `router.navigate` hops the Liquid Glass pill. Native tab `contentStyle` is canvas so attach is not a white React Navigation flash. All five overview homes stay mounted in each pager (changing pager children snaps native to index 0). On blur, neighbour pages stay in the tree on the same render — a `useEffect` hold is one frame too late and paints the host page while NativeTabs still shows the outgoing tab. After `PLACE_PAGER_HOLD_AFTER_BLUR_MS` (450) the outgoing pager parks on its host page off-screen. InteractionManager is too early for that park. Indbakke’s Beskeder | Aktivitet consume that swipe until the inner edge, then the pager continues to Søg or Samling. Other moments that earn motion: shutter feedback, sheet present/dismiss, Vision suggestion fade-in, Top tabs underline, and the collection empty shirt diagram. No bounce, no confetti. No auto-playing loops on load except a loading indicator and the collection empty diagram (transform only; reduced-motion = still).
+**Usage**: Animate opacity and transform only. Stack push/pop uses the platform push (`animation: default`) from `stackScreenMotion` so every **drill** feels the same; reduced-motion is a fade with no travel. Parent overview **index** screens use `animation: none` (`stackRouteMotion`) so a tab jump after a finger-swipe does not play a second sideshift behind the pager. Tap on the bottom nav has no extra animation (the OS owns the switch) *(superseded 2026-12-03: a tap moves the row like a swipe; see Tab bar → Revision 2026-12-03)*. On the five **parent overview** homes only, a horizontal pager follows the finger between places; those homes are prefetched so the destination is already painted. After the finger lifts, the row settles with `motion.base` (no bounce), then `router.navigate` hops the Liquid Glass pill. Native tab `contentStyle` is canvas so attach is not a white React Navigation flash. All five overview homes stay mounted in each pager (changing pager children snaps native to index 0). On blur, neighbour pages stay in the tree on the same render — a `useEffect` hold is one frame too late and paints the host page while NativeTabs still shows the outgoing tab. After `PLACE_PAGER_HOLD_AFTER_BLUR_MS` (450) the outgoing pager parks on its host page off-screen. InteractionManager is too early for that park. Indbakke’s Beskeder | Aktivitet consume that swipe until the inner edge, then the pager continues to Søg or Samling. Other moments that earn motion: shutter feedback, sheet present/dismiss, Vision suggestion fade-in, Top tabs underline, and the collection empty shirt diagram. No bounce, no confetti. No auto-playing loops on load except a loading indicator and the collection empty diagram (transform only; reduced-motion = still).
 
 **Relationships**: Reduced-motion still states use the same layouts at rest.
 
@@ -765,7 +926,7 @@ Expo cannot read SVG for icons and splash, so `apps/mobile/assets/brand/` also h
 - `admin` favicon: **favicon**.
 - `admin` operator profile: circular letters from the operator **email**, not the product shield.
 - Club / season / user identity rows: catalog **Mark** / letter monogram from stamdata. Never the product logo. Never emoji. Never `KitPhoto` as a crest. Honour rows use the same Mark `md` slot (trophy or competition badge when stored).
-- Collector Samling header: **Samling + count + capture (Tilføj trøje)** — no wordmark, no product shield, no lockup. Tab bar has no logo. Jersey tiles have no logo.
+- Collector Samling header: **Samling + count + capture (Tilføj trøje)** — no wordmark, no product shield, no lockup. Tab bar has no logo, except the Samling tab icon, which is the mark Skjoldet (Tab bar → Revision 2026-12-03). Jersey tiles have no logo.
 - Welcome (first session) / mobile login (when wired): lockup; black on light canvas, white on dark. There are no onboarding slides (Gap 2026-10-09: first session 1.0).
 - Native splash screen (`mobile`, before the app has loaded): the shield alone, centred; **mark-black** on `#FFFFFF` in light, **mark-white** on `#121315` in dark (the Trøjerummet `canvas` values). No wordmark, no motion.
 - Share / Open Graph: jersey dominates; wordmark or shield in the wash strip only.
@@ -1071,7 +1232,7 @@ Flag missing context; do not invent values, tokens, variants, or rules.
 
 **Accessibility**: Label associated. Name = label + current value or “ikke valgt”. Hit target = full 52px row (≥ 44).
 
-**Composition**: Ny genvej body inside the Genveje Sheet. Press → full-screen facet picker (Search field + List row + Mark). Not used for kit type / size / condition (those are Chip `single-select`).
+**Composition**: Ny genvej body inside the Genveje Sheet. Press → full-screen facet picker (Search field + List row + Mark). Not used for kit type / size / condition (those are Chip `single-select`). *(Size and condition: superseded 2026-12-03 by `SizeSegment` and the star `ConditionScale`, Revision 2026-12-03 · Opstramning.)*
 
 **Unsupported**: Typing a club name as catalog truth. Native `<select>` / spinner as the product picker. Opening Genveje from the tab-bar plus.
 
@@ -1389,6 +1550,14 @@ Flag missing context; do not invent values, tokens, variants, or rules.
 
 Status: `locked` (Gap 2026-09-05: switched to Expo Router `NativeTabs` — native system Liquid Glass. **Supersedes** the 2026-09-04 Lunar floating capsule + draggable magnifying well + center-plus CTA, and the 2026-08-28 hide-on-drill rule).
 
+**Revision 2026-12-03 · Skjoldet i midten, kun ikoner** (decided by Nicklas; board "Forslag · Opstramning · topbarer, faner, stand og mærker (udkast)", section 2, Paper page 20). This revision wins over the anatomy table, "Søg is the center tab", "Labels are shown", the 2026-09-05 Modes line and the two **Unsupported** items it names below.
+
+1. **Order**: Søg · Indbakke · **Samling** · Ønsker · Profil. Samling is the center tab (slot 3) and stays the app home after login (`index.tsx` still lands on `/(tabs)/collection`). The swipe row follows the same order.
+2. **Samling icon**: the brand mark **Skjoldet** (`assets/brand/kitcollective-mark-black.svg`, see Logo) replaces `grid`, drawn as a template image at the same size as the other icons so `tintColor` still applies. The other four keep their icons. This is the one place the mark appears in the tab bar; the "Tab bar has no logo" line under Logo is superseded for this slot only.
+3. **No labels**: the bar shows icons only. Each tab keeps its Danish name as the accessibility label (Samling, Indbakke, Søg, Ønsker, Profil), so screen readers and the iOS long-press large-content viewer still name it. Hide the visible label with the NativeTabs label `hidden` option, not by an empty string.
+4. **Same motion for tap and swipe**: a tap on a tab moves the overview row exactly as a swipe would: the target slides in from its side, the current one slides out, with the swipe's settle curve. A jump of more than one place (Søg → Samling) slides the target in directly; the places between are not shown. Reduced motion: a cross-fade, no travel. This supersedes "Tap on the bottom nav has no extra animation" under Motion. **Flagged gap**: NativeTabs owns the tap; whether a tab press can be intercepted to drive the pager first must be proven on a simulator before it is built. If it cannot, the tap stays native and this rule is reported back, not faked.
+5. **Swipe lock**: a horizontal gesture that starts on content that scrolls sideways (side chips, Stativet, a photo carousel) moves that content only. The tab swipe takes over only when that content is at its edge and the finger keeps going. Everywhere else the swipe still moves one place at a time.
+
 **Purpose**: Switch the app’s five primary collector places using the **native system tab bar**, so iOS 26 renders true Liquid Glass for free. Capture is **not** a tab — it is the Samling header action (Patterns → Capture session).
 
 **Anatomy**: `NativeTabs` from `expo-router/unstable-native-tabs`. The OS draws the bar: iOS 26+ = Liquid Glass derived from the content behind it; iOS 18 and earlier = system blur; Android = Material bottom bar. It is a **full-width system bar**, not a floating capsule. Five tabs, left → right, each an icon **+ Danish label** (native HIG):
@@ -1420,7 +1589,7 @@ Søg is the **center** tab (slot 3 of five). Labels are shown. Selected vs unsel
 
 **Composition**: `mobile` collector chrome only. Public Astro and `admin` do not use it. Screens still pad scroll content to clear the native bar via `tabBarContentInset(safeAreaBottom)`; `FlatList` auto-inset support is limited, so keep the explicit bottom inset.
 
-**Unsupported**: A custom floating capsule or a draggable / magnifying “well” (superseded — the OS owns the bar now). A center plus / FAB as a tab or inside the bar. Capture as a tab (`add` / `capture` trigger). Reordering Søg out of the center. Showing the bar below a root place. “Discovery” as the product name for slot 3 (label is Søg). A sixth tab (Android caps at five). Icon-only with no labels. Use on `admin` (Top tabs).
+**Unsupported**: A custom floating capsule or a draggable / magnifying “well” (superseded — the OS owns the bar now). A center plus / FAB as a tab or inside the bar. Capture as a tab (`add` / `capture` trigger). Showing the bar below a root place. A sixth tab (Android caps at five). A tab without an accessibility label. Use on `admin` (Top tabs). *(Until 2026-12-03 this line also listed "Reordering Søg out of the center", "Discovery as the product name for slot 3" and "Icon-only with no labels"; superseded by the revision above.)*
 
 **Example** *(not a rule)*: On Indbakke, the envelope tab is selected with a Liquid Glass pill and a badge “2”; the other four sit muted. On Samling, the grid tab is selected and the capture button sits at the top-right of the header.
 
@@ -1853,7 +2022,7 @@ Status: `locked` (Revision 2026-10-10, decided by Nicklas). Paper page *04 Samli
 6. **Fact rows**: Type, Størrelse, Stand, Badge as label-left / value-right List rows. No Note row in 1.0 (decided 2026-10-10). An unset optional fact reads **Tilføj** in `content.muted`.
 7. **Settings**: **Åben for bud** and **Privat** as List rows with a Switch and one helper line each. Private turns bids off and disables that Switch, with the helper saying why. *(Superseded 2026-12-01 by Nicklas on surfaces that follow Trøjerummet: one three-step control under the title block; see Trøjerummet 5 → Changes 2026-12-01.)*
 
-**Editing**: every fact is its own target; there is no Rediger screen. Type, size, condition and badge open a Sheet `form` with Chip `single-select`; season opens a Sheet with the club's seasons and decade chips; a tap saves and closes. Player and club open the full-screen picker. Changing **club** is the only edit that asks first: a Sheet lists what is kept and what is reset (player, and badge when it no longer applies) with `primary` **Skift til *klub*** and `tertiary` **Behold *klub***. Changing season keeps the player only if he was in that squad.
+**Editing**: every fact is its own target; there is no Rediger screen. Type, size, condition and badge open a Sheet `form` with Chip `single-select`; *(Size and condition: superseded 2026-12-03 by `SizeSegment` and the star `ConditionScale`, Revision 2026-12-03 · Opstramning.)* season opens a Sheet with the club's seasons and decade chips; a tap saves and closes. Player and club open the full-screen picker. Changing **club** is the only edit that asks first: a Sheet lists what is kept and what is reset (player, and badge when it no longer applies) with `primary` **Skift til *klub*** and `tertiary` **Behold *klub***. Changing season keeps the player only if he was in that squad.
 
 **More** opens a Sheet of List rows: Tilføj eller skift fotos, and **Slet trøjen** in `danger`. Delete asks in a Sheet `confirm` that shows the jersey and says what happens to its photos and bids; the `destructive` Button lives only there.
 
@@ -1959,7 +2128,7 @@ Status: `locked` (Revision 2026-10-10, decided by Nicklas). Paper page *07 Ønsk
 4. The Ønsker tab badge counts unseen matches. Opening the tab marks them seen.
 5. No wishes yet: `title` **Ingen ønsker endnu** and Button `primary` **Nyt ønske**.
 
-**Nyt ønske / Rediger ønske** (stack screen, Tab bar hidden): Back + title. **Klub eller landshold** and **Sæson** as label-left / value-right rows that open the full-screen picker; **Type** and **Størrelse** as Chip `single-select` with **Alle** first. A `fill.secondary` row shows up to two thumbs and ***n* trøjer matcher lige nu** as soon as one facet is set (**Ingen matcher lige nu** without thumbs when none do). Button dock: `primary` **Gem ønske**, disabled until one of club, national team, season or type is set. The OS push prompt follows the first saved wish, as before.
+**Nyt ønske / Rediger ønske** (stack screen, Tab bar hidden): Back + title. **Klub eller landshold** and **Sæson** as label-left / value-right rows that open the full-screen picker; **Type** and **Størrelse** as Chip `single-select` with **Alle** first. *(Size and condition: superseded 2026-12-03 by `SizeSegment` and the star `ConditionScale`, Revision 2026-12-03 · Opstramning.)* A `fill.secondary` row shows up to two thumbs and ***n* trøjer matcher lige nu** as soon as one facet is set (**Ingen matcher lige nu** without thumbs when none do). Button dock: `primary` **Gem ønske**, disabled until one of club, national team, season or type is set. The OS push prompt follows the first saved wish, as before.
 
 **Lapsed** (Entitlement expired): a `fill.secondary` card first in the list, **Plus er udløbet**, **Du får ikke besked om nye trøjer.**, Button `primary` **Fortsæt** (opens the paywall Sheet). Wish rows stay, without matches and More; each has a `tertiary` **Slet**. No add button.
 
@@ -2122,7 +2291,7 @@ Also approved 2026-11-30 and unchanged: the inbox preview line of 08 is **Fra *h
 
 **Revision 2026-10-09** (decided by Nicklas; drawn in Paper, page *03 Tilføj trøje*, artboards *Add jersey / Proposal 01–06*). Where this block and the numbered composition below disagree, **this block wins** until `/to-design` rewrites the composition. The benchmark is the Uber one: the recommended answer is already selected, and one black button finishes.
 
-1. **Size and condition live on the hub.** The two Chip `single-select` groups (Størrelse, Stand) sit directly on Confirm, under the identity block, each with a `type.label` heading. The **Detaljer** drill remains only for the optional Badge and Noter, reached from one quiet row (**Badge og noter · valgfrit**, trailing chevron). No Detaljer donut.
+1. **Size and condition live on the hub.** The two Chip `single-select` groups (Størrelse, Stand) sit directly on Confirm, under the identity block, each with a `type.label` heading. *(Size and condition: superseded 2026-12-03 by `SizeSegment` and the star `ConditionScale`, Revision 2026-12-03 · Opstramning.)* The **Detaljer** drill remains only for the optional Badge and Noter, reached from one quiet row (**Badge og noter · valgfrit**, trailing chevron). No Detaljer donut.
 2. **Identity is the headline.** The Vision result replaces the Data card, its donut and the green banner: a `captionSm` line (**Fundet af Vision**, `success`, small spark), the club or national team in `display`, then season · kit type · player in `mono`, with a `fill.secondary` pill **Ret** on the trailing edge. The whole block opens the **Data** drill. **Empty** (Vision off, or no result; Paper *Add jersey / Gap 01*): the label reads **Vision er slået fra** (or **Vision fandt ikke trøjen**) in `content.secondary`, the headline **Vælg klub og sæson** in `content.muted`, the `mono` line **Klub · sæson · type**, and the trailing pill is **Vælg** in `fill.primary` instead of the `fill.secondary` **Ret** — it is the next required action. Size and condition stay usable; **Gem** stays disabled.
 3. **Low confidence** uses the same block, not a separate strip: label **Vision er ikke sikker** (`content.secondary`), the guess in `content.muted` with a question mark, alternatives spelled out in `mono`, then two pills — **Brug forslaget** (`fill.primary`) and **Vælg selv** (`fill.secondary`). Nothing is pre-selected and **Gem** stays disabled until one is pressed.
 4. **Vision in flight** fills the same block: label **Vision læser trøjen**, each fact appears as it lands, the rest are `fill.secondary` placeholder bars. Size and condition are usable meanwhile. The scan line and crest ring from *Brand moments* run on the front photo **once per photo**, never on a re-open.

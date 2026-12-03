@@ -1,10 +1,9 @@
 import type { JerseyCondition } from "@kit/domain";
-import { View } from "react-native";
 import type { PrepareView } from "@/capture/preparePhotos";
 import { SortingConditionPanel } from "@/capture/sorting-condition-panel";
-import { useKitTheme } from "@/kit-theme";
+import { StageHeader } from "@/capture/stage-header";
 import { copy } from "@/locales";
-import { IconButton, Inline, Inset, PhotoDeck, ProgressBar, Screen, Stack, Text } from "@/ui";
+import { Inset, PhotoDeck, Screen, Stack, Text } from "@/ui";
 
 type PrepareScreenProps = {
   view: PrepareView;
@@ -28,47 +27,24 @@ export function PrepareScreen({
   onCloseQuestion,
   onClose,
 }: PrepareScreenProps) {
-  const theme = useKitTheme();
   return (
     <Screen testID="capture-prepare" safeBottom={questionClosed}>
-      <Inset x="lg">
-        <Inline justify="between" align="center">
-          {onClose ? (
-            <IconButton
-              variant="soft"
-              icon="close"
-              label={copy.capture.common.close}
-              testID="prepare-close"
-              onPress={onClose}
-            />
-          ) : (
-            // Keeps the title where it is when the close button comes back.
-            <View style={{ minHeight: theme.size.hitTarget }} />
-          )}
-        </Inline>
-      </Inset>
-      <Inset x="lg">
-        <Stack gap="md">
-          <Text variant="season" accessibilityRole="header" numberOfLines={2}>
-            {view.title}
-          </Text>
-          <Stack gap="xs" testID="prepare-progress">
-            <ProgressBar
-              done={view.done}
-              total={view.total}
-              label={copy.capture.prepare.progressLabel}
-            />
-            <Inline justify="between" align="start" gap="sm" wrap>
-              <Text variant="caption" color="contentSecondary">
-                {copy.capture.prepare.caption}
-              </Text>
-              <Text variant="caption" color="contentSecondary" testID="prepare-counter">
-                {view.counter}
-              </Text>
-            </Inline>
-          </Stack>
-        </Stack>
-      </Inset>
+      {/*
+        Leaving here does not keep the preparing going (the overview parks the session, the picker
+        drops the export), so back is "Luk", not "Fortsæt i baggrunden".
+      */}
+      <StageHeader
+        step={{ beat: "prepare", done: view.done, total: view.total }}
+        working={false}
+        title={view.title}
+        line={copy.capture.prepare.caption}
+        counter={view.counter}
+        progressLabel={copy.capture.prepare.progressLabel}
+        onBack={onClose}
+        backTestID="prepare-close"
+        testID="prepare-progress"
+        counterTestID="prepare-counter"
+      />
       <Inset x="lg" fill>
         <Stack fill gap="xl" align="center" justify="center">
           <PhotoDeck

@@ -58,3 +58,4 @@ UI is reviewed against `docs/design-system.md`.
 - A red test that fails on an import or a missing export proves nothing about the behavior. Make the assertion fail.
 - Running only your new file. The package suite is what catches the regression next door.
 - A red check that was red before your change. Prove it on the base commit before you call it pre-existing.
+- Leaving a simulator at a large text size. The size is set for the whole simulator, so every later screenshot looks blown up and gets mistaken for a layout bug. After an AX3 check, reset it in the same step: `xcrun simctl ui <udid> content_size large`. Check with `xcrun simctl ui <udid> content_size` before you judge a screenshot.
