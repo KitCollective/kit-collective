@@ -62,23 +62,21 @@ export function SeasonPickerOverlay({
       titleMark={sideName ? <Crest name={sideName} size="lg" /> : undefined}
       titleCaption={sideName}
       header={
-        <>
-          {decades.length > 1 && activeDecade ? (
-            <Inline>
-              <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-                <TextTabs
-                  tabs={decades.map((decade) => ({
-                    value: decade.key,
-                    label: decade.label,
-                    testID: `season-decade-${decade.key}`,
-                  }))}
-                  value={activeDecade}
-                  onChange={setTab}
-                />
-              </ScrollView>
-            </Inline>
-          ) : null}
-        </>
+        decades.length > 1 && activeDecade ? (
+          <Inline>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+              <TextTabs
+                tabs={decades.map((decade) => ({
+                  value: decade.key,
+                  label: decade.label,
+                  testID: `season-decade-${decade.key}`,
+                }))}
+                value={activeDecade}
+                onChange={setTab}
+              />
+            </ScrollView>
+          </Inline>
+        ) : null
       }
       renderRow={(item, row) => (
         <ChoiceRow

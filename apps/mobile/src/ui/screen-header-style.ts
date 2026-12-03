@@ -34,12 +34,13 @@ export function screenHeaderStyle(theme: Theme) {
     },
     /** Lets the title be fitted to the row, so a word is never split. */
     titleText: { flexShrink: 1 },
+    // The back button keeps the screen's inset, as on a tab place's header.
     drill: {
       flexDirection: "row" as const,
       alignItems: "center" as const,
-      paddingHorizontal: theme.space.xs,
+      paddingHorizontal: theme.space.lg,
       paddingBottom: theme.space.sm,
-      gap: theme.space.xs,
+      gap: theme.space.md,
     },
     /** The crest or avatar and the title, beside the back button. */
     drillIdentity: {

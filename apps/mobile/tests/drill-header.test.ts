@@ -28,6 +28,9 @@ describe("DrillHeader: back, crest and title share one row", () => {
     const style = screenHeaderStyle(light);
     expect(style.drill.flexDirection).toBe("row");
     expect(style.drill.alignItems).toBe("center");
+    // Board "Opstramning · Søg · Landshold · Danmark": back at the screen's inset, 12 to the crest.
+    expect(style.drill.paddingHorizontal).toBe(light.space.lg);
+    expect(style.drill.gap).toBe(light.space.md);
     expect(style.drillIdentity).toMatchObject({
       flex: 1,
       flexDirection: "row",
