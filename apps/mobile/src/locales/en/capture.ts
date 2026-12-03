@@ -116,6 +116,12 @@ export const capture: Copy["capture"] = {
   stage: {
     /** The add flow header's back while Vision works on: leaving does not stop it. */
     continueInBackground: "Continue in background",
+    /** Beat 1: the picked photos fly onto the pile. */
+    picked: (count: number) => `${photos(count)} picked`,
+    inPile: (placed: number, total: number) => `${placed} of ${total} in the pile`,
+    /** Beat 3: one line after 5 s of grouping. */
+    waitLine: "Looking at collars and sponsors…",
+    sizeQuestion: "What size are most of them?",
   },
   sorting: {
     byHand: "Sort manually instead",

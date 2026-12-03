@@ -115,6 +115,12 @@ export const capture = {
   stage: {
     /** The add flow header's back while Vision works on: leaving does not stop it. */
     continueInBackground: "Fortsæt i baggrunden",
+    /** Beat 1: the picked photos fly onto the pile. */
+    picked: (count: number) => `${photos(count)} valgt`,
+    inPile: (placed: number, total: number) => `${placed} af ${total} i bunken`,
+    /** Beat 3: one line after 5 s of grouping. */
+    waitLine: "Vi kigger på kraver og sponsorer…",
+    sizeQuestion: "Hvilken størrelse er de fleste i?",
   },
   sorting: {
     byHand: "Sortér selv i stedet",
