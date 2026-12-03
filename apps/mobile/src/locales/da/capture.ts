@@ -112,6 +112,10 @@ export const capture = {
     caption: "Fotos gøres mindre og sendes til Vision",
     answerMeanwhile: "Du kan svare på stand imens",
   },
+  stage: {
+    /** The add flow header's back while Vision works on: leaving does not stop it. */
+    continueInBackground: "Fortsæt i baggrunden",
+  },
   sorting: {
     byHand: "Sortér selv i stedet",
     byHandShort: "Sortér selv",
