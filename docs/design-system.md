@@ -477,7 +477,7 @@ WCAG AA for text and essential controls; 44pt targets (`ConditionScale` cells ar
 9. **Sheets.** Maximum height is the screen minus the safe areas, the content scrolls, and the primary action sits in a pinned dock under the scroll area and is never off screen. A button's height is `minHeight`; its label may wrap.
 10. **Tab bar.** The native tab bar keeps its own size.
 11. **Hit targets** stay at least 44 and grow with their content, never shrink.
-12. **Proof.** A ticket that changes a screen lists what it saw at medium and at AX3, with screenshots. A Device flow sets the size with `content_size`. "Not seen at AX3" is stated, not implied.
+12. **Proof.** A ticket that changes a screen lists what it saw at medium and at AX3, with screenshots. A Device flow sets the size with `content_size` and sets it back to `large` when it ends; a simulator left at AX3 makes every later check look broken. "Not seen at AX3" is stated, not implied.
 
 ### Trøjerummet 8: deferred and open
 - `web` and `admin` keep their current rules. *(Until 2026-12-01 this line also said that e-mail keeps the old palette and the identity wash; superseded by Revision 2026-12-01, see Patterns → Transactional e-mail.)*
