@@ -6,17 +6,17 @@ import { captureScrollStyle } from "@/capture/capture-style";
 import type { LandingMode } from "@/capture/landingQueue";
 import { SortingConditionPanel } from "@/capture/sorting-condition-panel";
 import type { SortingView } from "@/capture/sortingPiles";
+import { StageHeader } from "@/capture/stage-header";
+import { sortingFlowStep } from "@/capture/stageHeader";
 import { useKitTheme } from "@/kit-theme";
 import { copy } from "@/locales";
 import { useSortingNotice } from "@/notify/use-sorting-notice";
 import {
   Button,
-  IconButton,
   Inline,
   Inset,
   LandingJersey,
   PileRow,
-  ProgressBar,
   Screen,
   SortingDeck,
   Stack,
@@ -75,64 +75,48 @@ export function SortingScreen({
 
   return (
     <Screen testID="capture-sorting" safeBottom={questionClosed}>
-      <Inset x="lg">
-        <Inline justify="between" align="center">
-          <IconButton
-            variant="soft"
-            icon="close"
-            label={copy.capture.common.close}
-            testID="overview-close"
-            onPress={onClose}
-          />
-          {analyzing ? (
-            <Button
-              size="compact"
-              icon="hand-left-outline"
-              label={copy.capture.sorting.byHandShort}
-              testID="overview-tertiary"
-              onPress={onSortByHand}
-            />
-          ) : null}
-        </Inline>
-      </Inset>
-      <Inset x="lg">
-        <Stack gap="md">
-          <Text variant="screenTitleSm" accessibilityRole="header" numberOfLines={2}>
-            {view.title}
-          </Text>
-          <Stack gap="xs" testID="overview-progress">
-            <ProgressBar
-              done={view.placed}
-              total={view.total}
-              label={copy.capture.sorting.progressLabel}
-            />
-            <Inline justify="between" align="start" gap="sm" wrap>
-              <Text variant="caption" color="contentSecondary" testID="sorting-line">
-                {view.line}
-              </Text>
-              <Text variant="caption" color="contentSecondary">
-                {view.counter}
-              </Text>
-            </Inline>
-          </Stack>
-          {analyzing && notice === "offer" ? (
-            <Inline>
+      {/* Once Vision has the photos, leaving goes on in the background; before that it parks. */}
+      <StageHeader
+        step={sortingFlowStep(view)}
+        working={analyzing && accepted}
+        title={view.title}
+        line={view.line}
+        counter={view.counter}
+        progressLabel={copy.capture.sorting.progressLabel}
+        onBack={onClose}
+        backTestID="overview-close"
+        testID="overview-progress"
+        lineTestID="sorting-line"
+      />
+      {analyzing ? (
+        <Inset x="lg">
+          <Stack gap="sm">
+            <Inline gap="sm" wrap>
               <Button
                 size="compact"
-                icon="notifications-outline"
-                label={copy.capture.sorting.askForNotice}
-                testID="sorting-ask-notice"
-                onPress={turnOn}
+                icon="hand-left-outline"
+                label={copy.capture.sorting.byHandShort}
+                testID="overview-tertiary"
+                onPress={onSortByHand}
               />
+              {notice === "offer" ? (
+                <Button
+                  size="compact"
+                  icon="notifications-outline"
+                  label={copy.capture.sorting.askForNotice}
+                  testID="sorting-ask-notice"
+                  onPress={turnOn}
+                />
+              ) : null}
             </Inline>
-          ) : null}
-          {analyzing && accepted && notice === "on" ? (
-            <Text variant="caption" color="contentSecondary" testID="sorting-can-close">
-              {copy.capture.sorting.canClose}
-            </Text>
-          ) : null}
-        </Stack>
-      </Inset>
+            {accepted && notice === "on" ? (
+              <Text variant="caption" color="contentSecondary" testID="sorting-can-close">
+                {copy.capture.sorting.canClose}
+              </Text>
+            ) : null}
+          </Stack>
+        </Inset>
+      ) : null}
       <View style={scroll.fill} onLayout={(event) => setStageWidth(event.nativeEvent.layout.width)}>
         {view.deck.length > 0 || landing ? <View style={stage.slot} /> : null}
         <ScrollView style={scroll.fill} contentContainerStyle={scroll.content}>

@@ -113,6 +113,10 @@ export const capture: Copy["capture"] = {
     caption: "Photos are made smaller and sent to Vision",
     answerMeanwhile: "You can answer the condition meanwhile",
   },
+  stage: {
+    /** The add flow header's back while Vision works on: leaving does not stop it. */
+    continueInBackground: "Continue in background",
+  },
   sorting: {
     byHand: "Sort manually instead",
     byHandShort: "Sort by hand",
