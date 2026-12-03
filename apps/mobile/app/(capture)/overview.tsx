@@ -47,6 +47,7 @@ import { useConfirmExit } from "@/capture/use-confirm-exit";
 import { useConfirmGrouping } from "@/capture/use-confirm-grouping";
 import { useConfirmVision } from "@/capture/use-confirm-vision";
 import { useHangUp } from "@/capture/use-hang-up";
+import { useLandingQueue } from "@/capture/use-landing-queue";
 import { usePersistedCaptureSession } from "@/capture/usePersistedCaptureSession";
 import { SessionSummaryRow } from "@/components/session-summary-row";
 import { JerseyConditionScale } from "@/jersey-detail/jersey-condition-scale";
@@ -115,6 +116,10 @@ export default function CaptureOverviewScreen() {
   const visionOn =
     Boolean(accessToken) && !visionMatcherRemainingToOutOfQuota(entitlement?.visionMatcher);
   const growing = state ? growingPileId(state, { analyzing: grouping.analyzing }) : null;
+  // Found jerseys land as rows one by one, never slower than Vision finds them.
+  const pileIds = (state?.drafts ?? [])
+    .filter((draft) => draft.photos.length > 0)
+    .map((draft) => draft.id);
   const vision = useConfirmVision({
     accessToken: focused && visionOn ? accessToken : null,
     sessionId,
@@ -129,6 +134,16 @@ export default function CaptureOverviewScreen() {
     skipDraft: (draft) => identityReadWaits(draft, growing),
     queueKey: growing ?? "",
     onReadSaved: refresh,
+  });
+  const sortingReads = sortingReadIds(state?.drafts ?? [], {
+    visionOn,
+    settledKeys: vision.settledKeys,
+    inFlightDraftIds: vision.inFlightDraftIds,
+  });
+  const landings = useLandingQueue(pileIds, {
+    reduced: reduceMotion,
+    sorting: grouping.analyzing || sortingReads.size > 0,
+    reading: sortingReads,
   });
 
   // Back from Confirm, Tjek or Ret bunker: pick up what changed there.
@@ -193,11 +208,6 @@ export default function CaptureOverviewScreen() {
   }
 
   const analyzing = grouping.analyzing;
-  const sortingReads = sortingReadIds(state.drafts, {
-    visionOn,
-    settledKeys: vision.settledKeys,
-    inFlightDraftId: vision.inFlightDraftId,
-  });
   const readingIds = new Set(
     state.drafts
       .filter(
@@ -286,7 +296,18 @@ export default function CaptureOverviewScreen() {
   if (sorting) {
     return (
       <SortingScreen
-        view={sortingView(state, { analyzing, reading: sortingReads })}
+        view={sortingView(state, {
+          analyzing,
+          reading: sortingReads,
+          landed: landings.queue.landed,
+          playing: landings.queue.playing?.draftId ?? null,
+        })}
+        landingMode={
+          landings.queue.playing && landings.queue.playing.mode !== "instant"
+            ? landings.queue.playing.mode
+            : null
+        }
+        onLanded={landings.landed}
         analyzing={analyzing}
         accepted={grouping.accepted}
         condition={state.sortingCondition ?? null}

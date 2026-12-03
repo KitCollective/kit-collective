@@ -112,15 +112,31 @@ export const capture = {
     caption: "Fotos gøres mindre og sendes til Vision",
     answerMeanwhile: "Du kan svare på stand imens",
   },
+  stage: {
+    /** The add flow header's back while Vision works on: leaving does not stop it. */
+    continueInBackground: "Fortsæt i baggrunden",
+    /** Beat 1: the picked photos fly onto the pile. */
+    picked: (count: number) => `${photos(count)} valgt`,
+    inPile: (placed: number, total: number) => `${placed} af ${total} i bunken`,
+    /** Beat 3: one line after 5 s of grouping. */
+    waitLine: "Vi kigger på kraver og sponsorer…",
+    sizeQuestion: "Hvilken størrelse er de fleste i?",
+  },
   sorting: {
     byHand: "Sortér selv i stedet",
     byHandShort: "Sortér selv",
     conditionQuestion: "Hvilken stand er de fleste i?",
     progressLabel: "Sorterer fotos",
-    sortingTitle: (count: number) => `Sorterer ${photos(count)}`,
     found: (count: number) => `${jerseys(count)} fundet`,
     readingJersey: "Læser trøjen",
     findingSeason: "Finder sæson",
+    findingTitle: "Finder dine trøjer",
+    leafing: (count: number) => `Bladrer i ${photos(count)}`,
+    photosLeft: (count: number) => `${photos(count)} tilbage`,
+    allSorted: (count: number) => `Alle ${photos(count)} er sorteret`,
+    unknownJersey: "Ukendt trøje",
+    chooseSide: "Vælg hold",
+    chooseSeason: "Vælg sæson",
     counter: (placed: number, total: number) => `${placed} af ${total}`,
     skip: "Spring over",
     done: "Færdig",

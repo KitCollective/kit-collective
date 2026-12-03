@@ -92,31 +92,66 @@ describe("a condition answered while sorting", () => {
 });
 
 describe("piles while Vision sorts", () => {
-  it("names the photo count until the first pile", () => {
+  it("leafs through every photo until the first jersey is found", () => {
     const view = sortingView(session(), { analyzing: true });
 
-    expect(view.title).toBe("Sorterer 6 fotos");
-    expect(view.found).toBeNull();
+    expect(view.title).toBe("Finder dine trøjer");
+    expect(view.line).toBe("Bladrer i 6 fotos");
     expect(view.counter).toBe("0 af 6");
     expect(view.piles).toEqual([]);
-    expect(view.waitingUri).toBe(URIS[0]);
+    expect(view.landing).toBeNull();
+    expect(view.deck).toEqual(URIS);
   });
 
-  it("adds a pile as photos are recognised and moves them out of the waiting pile", () => {
+  it("counts the jerseys found in the title and the photos left under the bar", () => {
     const view = sortingView(recognised(session(), 0, 2), { analyzing: true });
 
-    expect(view.title).toBe("Sorterer 6 fotos");
-    expect(view.found).toBe("1 trøje fundet");
+    expect(view.title).toBe("1 trøje fundet");
+    expect(view.line).toBe("4 fotos tilbage");
     expect(view.counter).toBe("2 af 6");
     expect(view.piles).toHaveLength(1);
     expect(view.piles[0]).toMatchObject({
-      title: "Trøje 1",
+      title: "Ukendt trøje",
+      asks: "Vælg hold",
       meta: "2 fotos",
       season: null,
       crestName: null,
       photoUris: [URIS[0], URIS[1]],
     });
-    expect(view.waitingUri).toBe(URIS[2]);
+    expect(view.deck).toEqual(URIS.slice(2));
+  });
+
+  it("says every photo is sorted once none is left", () => {
+    const view = sortingView(recognised(session(), 0, 6), { analyzing: true });
+
+    expect(view.line).toBe("Alle 6 fotos er sorteret");
+  });
+
+  it("puts the newest jersey at the top and keeps a waiting one's photos in the deck", () => {
+    const state = recognised(recognised(recognised(session(), 0, 2), 2, 3), 3, 4);
+    const [first, second, third] = state.drafts.map((draft) => draft.id);
+
+    const view = sortingView(state, {
+      analyzing: true,
+      landed: [second!, first!],
+      playing: null,
+    });
+
+    expect(view.piles.map((pile) => pile.draftId)).toEqual([second, first]);
+    expect(view.title).toBe("2 trøjer fundet");
+    expect(view.deck).toEqual([...URIS.slice(4), URIS[3]]);
+    expect(view.landing).toBeNull();
+    expect(
+      sortingView(state, { analyzing: true, landed: [first!], playing: third! }).landing?.draftId,
+    ).toBe(third);
+  });
+
+  it("shows at most six photos in the deck", () => {
+    const many = createCaptureSession(
+      Array.from({ length: 20 }, (_, index) => `file:///photos/many-${index}.jpg`),
+    );
+
+    expect(sortingView(many, { analyzing: true }).deck).toHaveLength(6);
   });
 
   it("names the club, player and season a pile already knows", () => {
@@ -140,12 +175,22 @@ describe("piles while Vision sorts", () => {
     });
   });
 
-  it("drops the waiting pile and says what was found once sorting has ended", () => {
+  it("keeps found jerseys that have not landed in the deck after sorting has ended", () => {
+    const state = recognised(recognised(session(), 0, 2), 2, 3);
+    const [first] = state.drafts.map((draft) => draft.id);
+
+    const view = sortingView(state, { analyzing: false, landed: [], playing: null });
+
+    expect(view.deck).toEqual(URIS.slice(0, 3));
+    expect(view.title).toBe("Finder dine trøjer");
+    expect(sortingView(state, { analyzing: false, landed: [first!] }).deck).toEqual([URIS[2]]);
+  });
+
+  it("empties the deck and says what was found once sorting has ended", () => {
     const view = sortingView(recognised(session(), 0, 2), { analyzing: false });
 
     expect(view.title).toBe("1 trøje fundet");
-    expect(view.found).toBeNull();
-    expect(view.waitingUri).toBeNull();
+    expect(view.deck).toEqual([]);
   });
 });
 
@@ -194,9 +239,28 @@ describe("a pile while Vision reads its jersey", () => {
     );
   });
 
-  it("falls back to Trøje n when the read is over and found no side", () => {
+  it("says Ukendt trøje and Vælg hold when the read is over and found no side", () => {
     expect(sortingView(one(), { analyzing: true }).piles[0]).toEqual(
-      expect.objectContaining({ title: "Trøje 1", reading: false, seasonPending: false }),
+      expect.objectContaining({
+        title: "Ukendt trøje",
+        asks: "Vælg hold",
+        reading: false,
+        seasonPending: false,
+      }),
+    );
+  });
+
+  it("asks Vælg sæson when the read found the side but no season", () => {
+    expect(sortingView(named(one(), null), { analyzing: true }).piles[0]).toEqual(
+      expect.objectContaining({ title: "Arsenal", season: null, asks: "Vælg sæson" }),
+    );
+  });
+
+  it("asks nothing while the jersey is still being read", () => {
+    const state = one();
+
+    expect(sortingView(state, { analyzing: true, reading: reading(state) }).piles[0]?.asks).toBe(
+      null,
     );
   });
 });
@@ -231,14 +295,14 @@ describe("identity reads while Vision is still sorting", () => {
       ...sortingReadIds(state.drafts, {
         visionOn: true,
         settledKeys: settled,
-        inFlightDraftId: null,
+        inFlightDraftIds: new Set<string>(),
       }),
     ]).toEqual([first?.id]);
     expect(
       sortingReadIds(state.drafts, {
         visionOn: false,
         settledKeys: new Set(),
-        inFlightDraftId: null,
+        inFlightDraftIds: new Set<string>(),
       }).size,
     ).toBe(0);
   });
@@ -252,10 +316,10 @@ describe("identity reads while Vision is still sorting", () => {
     }));
     const input = { visionOn: true, settledKeys: new Set<string>() };
 
-    expect([...sortingReadIds(named, { ...input, inFlightDraftId: named[0]!.id })]).toEqual([
-      named[0]!.id,
-    ]);
-    expect(sortingReadIds(named, { ...input, inFlightDraftId: null }).size).toBe(0);
+    expect([
+      ...sortingReadIds(named, { ...input, inFlightDraftIds: new Set([named[0]!.id]) }),
+    ]).toEqual([named[0]!.id]);
+    expect(sortingReadIds(named, { ...input, inFlightDraftIds: new Set<string>() }).size).toBe(0);
   });
 });
 

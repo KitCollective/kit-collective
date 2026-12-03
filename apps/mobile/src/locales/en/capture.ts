@@ -113,15 +113,31 @@ export const capture: Copy["capture"] = {
     caption: "Photos are made smaller and sent to Vision",
     answerMeanwhile: "You can answer the condition meanwhile",
   },
+  stage: {
+    /** The add flow header's back while Vision works on: leaving does not stop it. */
+    continueInBackground: "Continue in background",
+    /** Beat 1: the picked photos fly onto the pile. */
+    picked: (count: number) => `${photos(count)} picked`,
+    inPile: (placed: number, total: number) => `${placed} of ${total} in the pile`,
+    /** Beat 3: one line after 5 s of grouping. */
+    waitLine: "Looking at collars and sponsors…",
+    sizeQuestion: "What size are most of them?",
+  },
   sorting: {
     byHand: "Sort manually instead",
     byHandShort: "Sort by hand",
     conditionQuestion: "What condition are most of them in?",
     progressLabel: "Sorting photos",
-    sortingTitle: (count: number) => `Sorting ${photos(count)}`,
     found: (count: number) => `${jerseys(count)} found`,
     readingJersey: "Reading the jersey",
     findingSeason: "Finding the season",
+    findingTitle: "Finding your jerseys",
+    leafing: (count: number) => `Leafing through ${photos(count)}`,
+    photosLeft: (count: number) => `${photos(count)} left`,
+    allSorted: (count: number) => `All ${photos(count)} sorted`,
+    unknownJersey: "Unknown jersey",
+    chooseSide: "Choose team",
+    chooseSeason: "Choose season",
     counter: (placed: number, total: number) => `${placed} of ${total}`,
     skip: "Skip",
     done: "Done",

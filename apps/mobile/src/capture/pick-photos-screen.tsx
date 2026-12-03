@@ -53,7 +53,15 @@ type PickPhotosScreenProps = {
   onClose: () => void;
   /** Vision will sort what is picked: "Sortér" then opens "Gør fotos klar" (board Bulk 1½). */
   sortsWithVision: boolean;
+  /**
+   * The add flow's one stage takes over at "Sortér": the picked photos (by their library ids, which
+   * also draw them) and how far their copying has come. Null when the copying failed and the
+   * picker is back. Without it the picker shows "Gør fotos klar" itself.
+   */
+  onPreparing?: (preparing: PickedPreparing | null) => void;
 };
+
+export type PickedPreparing = { ids: string[]; progress: PrepareProgress };
 
 async function toJpeg(uri: string): Promise<string> {
   const jpeg = await expoPhotoManipulatorAdapter.manipulateAsync(uri, [], {
@@ -71,6 +79,7 @@ export function PickPhotosScreen({
   onCamera,
   onClose,
   sortsWithVision,
+  onPreparing,
 }: PickPhotosScreenProps) {
   const theme = useKitTheme();
   const grid = pickGridStyle(theme);
@@ -168,14 +177,22 @@ export function PickPhotosScreen({
     setExporting(true);
     setFailed(0);
     let progress = startPrepare(picked.length, { withExport: true });
-    setPrepare(preparing ? progress : null);
+    const ids = picked;
+    const show = (next: PrepareProgress | null) => {
+      if (onPreparing) {
+        onPreparing(next ? { ids, progress: next } : null);
+      } else {
+        setPrepare(next);
+      }
+    };
+    show(preparing ? progress : null);
     const result = await exportPickedPhotos(picked, {
       fileUri: library.fileUri,
       toJpeg,
       onExported: (uri) => {
         progress = photoReady(progress, "exported", uri);
         if (preparing && mounted.current) {
-          setPrepare(progress);
+          show(progress);
         }
       },
     });
@@ -186,7 +203,7 @@ export function PickPhotosScreen({
       setPicked((current) => current.filter((id) => !result.failed.includes(id)));
       setFailed(result.failed.length);
       setExporting(false);
-      setPrepare(null);
+      show(null);
       return;
     }
     // A run that is not sorted by Vision leaves nothing for the overview to go on with.

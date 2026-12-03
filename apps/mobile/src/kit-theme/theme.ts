@@ -96,6 +96,8 @@ function role(
 
 const type = {
   screenTitle: role(face.print, 48, 48, true),
+  /** The add flow's wait screens (Gør fotos klar, sorting): a page title that leaves room for the progress. */
+  screenTitleSm: role(face.print, 44, 44, true),
   heroTitle: role(face.print, 68, 64, true),
   numberXl: role(face.print, 52, 52),
   season: role(face.print, 44, 44),
@@ -114,6 +116,8 @@ const space = { xxs: 2, xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32, xxxl: 48 
 const size = {
   hitTarget: 44,
   button: 52,
+  /** A small pill inside a bar: an AttentionBar's one action. Kept 44 to tap by its target. */
+  buttonSmall: 32,
   row: 56,
   rowTall: 72,
   tileAspect: 4 / 5,
@@ -180,6 +184,19 @@ function motionFor(reduceMotion: boolean) {
     land: 160,
     /** Bulk add (2026-12-02): a ready photo is laid on the deck, tilted up to this far. */
     deck: { duration: 200, tiltDegrees: reduceMotion ? 0 : 8 },
+    /** Bulk add (2026-12-02): "Fra bunke til trøjer", the beats of a jersey leaving the deck, in ms. */
+    pileToJersey: {
+      riffle: 150,
+      gather: 380,
+      settle: 520,
+      straighten: 170,
+      flip: 150,
+      open: 220,
+      hold: 1000,
+      fly: 360,
+      fastFly: 280,
+      fastStagger: 60,
+    },
     /** Skeleton loading pulse. Reduced motion holds it still. */
     pulse: { opacity: reduceMotion ? 1 : 0.5, duration: 900 },
     distance: reduceMotion
