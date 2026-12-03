@@ -26,6 +26,6 @@ Live session: every API module now calls `apiFetch` (`src/api/api-fetch.ts`) ins
 
 Text: `auth.suspended` in `locales/da` and `locales/en`, a proposal for Nicklas to approve. It says the account is suspended and how to reach KitCollective, not why. It names the support address when `SUPPORT_EMAIL` is set; today it is null, so it says "Kontakt KitCollective".
 
-Not as written in the criteria: the app has no password sign-in and no Apple button, so those screens do not exist. The sign-in code cannot reach the message today: since 28 no mail reaches a Suspended User, so a suspended Collector never gets a code to type. The code screen handles the answer if a code was mailed before the suspension.
+Not as written in the criteria: the app has no password sign-in and no Apple button, so those screens do not exist. The sign-in code reaches the message: 28 still mails the code to a Suspended User (Nicklas, 2026-12-02), so a suspended Collector types it and the code screen shows the Banner.
 
 Tests: `account-suspended.test.ts` (8). 13 mutations, all caught.
