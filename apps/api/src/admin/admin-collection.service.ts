@@ -6,6 +6,10 @@ import {
   type AdminCollectorPhotoVariantQuery,
   type AdminCollectorQuery,
   type AdminCollectorUser,
+  type AdminConversationDrill,
+  type AdminConversationJersey,
+  type AdminConversationList,
+  type AdminConversationQuery,
   type AdminPageQuery,
   type AdminReportRow,
   type AdminRoleUpdateRequest,
@@ -16,6 +20,8 @@ import {
   adminCollectorJerseyRowSchema,
   adminCollectorListSchema,
   adminCollectorUserSchema,
+  adminConversationDrillSchema,
+  adminConversationListSchema,
   type Entitlement,
   type GrantCompRequest,
   type IdentityRoleErrorCode,
@@ -59,6 +65,11 @@ import { alias } from "drizzle-orm/pg-core";
 import { recordStaffAction } from "../audit/staff-audit.js";
 import { BillingService } from "../billing/billing.service.js";
 import { CollectionService, OBJECT_STORE } from "../collection/collection.service.js";
+import {
+  listConversationsForStaff,
+  readConversationForStaff,
+  type StaffConversationJersey,
+} from "../collection/conversation-staff-read.js";
 import type { ObjectStoreAdapter } from "../collection/object-store.js";
 import { resolveStoredPhotoBytes } from "../collection/photo-variant-resolve.js";
 import { declinePendingBudsOfCollector } from "../collection/user-jersey-buds.js";
@@ -103,6 +114,10 @@ function monogramFromEmail(email: string): string {
 
 const hidingStaff = alias(user, "hiding_staff");
 const suspendingStaff = alias(user, "suspending_staff");
+
+/** One key per club or national team, so a side is named once however many jerseys carry it. */
+const sideKey = (jersey: StaffConversationJersey) =>
+  jersey.clubId ? `club:${jersey.clubId}` : `team:${jersey.nationalTeamId ?? ""}`;
 
 @Injectable()
 export class AdminCollectionService {
@@ -733,6 +748,58 @@ export class AdminCollectionService {
     if (!found) {
       throw new NotFoundException("User not found");
     }
+  }
+
+  /** Conversations for Staff, without message text (ticket 32). */
+  async listConversations(query: AdminConversationQuery): Promise<AdminConversationList> {
+    const list = await listConversationsForStaff(this.db, query);
+    const name = await this.conversationJerseyNamer(
+      list.rows.flatMap((row) => [row.userJersey, row.latestBid?.userJersey ?? null]),
+    );
+    return adminConversationListSchema.parse({
+      total: list.total,
+      rows: list.rows.map((row) => ({
+        ...row,
+        userJersey: row.userJersey ? name(row.userJersey) : null,
+        latestBid: row.latestBid
+          ? { ...row.latestBid, userJersey: name(row.latestBid.userJersey) }
+          : null,
+      })),
+    });
+  }
+
+  /** One Conversation for Staff with its Bids and reports; its messages stay closed. */
+  async readConversation(conversationId: string): Promise<AdminConversationDrill> {
+    const drill = await readConversationForStaff(this.db, conversationId);
+    if (!drill) {
+      throw new NotFoundException("Conversation not found");
+    }
+    const name = await this.conversationJerseyNamer(drill.bids.map((bid) => bid.userJersey));
+    return adminConversationDrillSchema.parse({
+      ...drill,
+      bids: drill.bids.map((bid) => ({ ...bid, userJersey: name(bid.userJersey) })),
+    });
+  }
+
+  /** Names the club or national team of each jersey a Conversation mentions. */
+  private async conversationJerseyNamer(
+    jerseys: Array<StaffConversationJersey | null>,
+  ): Promise<(jersey: StaffConversationJersey) => AdminConversationJersey> {
+    const sides = jerseys
+      .filter((jersey): jersey is StaffConversationJersey => jersey !== null)
+      .map((jersey) => ({
+        id: sideKey(jersey),
+        clubId: jersey.clubId,
+        nationalTeamId: jersey.nationalTeamId,
+      }));
+    const labels = await this.resolveJerseySideLabels(sides);
+    return (jersey) => ({
+      id: jersey.id,
+      ownerId: jersey.ownerId,
+      clubLabel: labels.get(sideKey(jersey)) ?? "",
+      seasonLabel: jersey.seasonLabel,
+      type: jersey.type,
+    });
   }
 
   /**

@@ -125,6 +125,20 @@ export {
   adminTakeDownRequestSchema,
 } from "./admin/collectors.js";
 export {
+  type AdminConversationBid,
+  type AdminConversationDrill,
+  type AdminConversationJersey,
+  type AdminConversationList,
+  type AdminConversationQuery,
+  type AdminConversationRow,
+  adminConversationBidSchema,
+  adminConversationDrillSchema,
+  adminConversationIdParamSchema,
+  adminConversationListSchema,
+  adminConversationQuerySchema,
+  adminConversationRowSchema,
+} from "./admin/conversations.js";
+export {
   type AdminReportCloseRequest,
   type AdminReportDrill,
   type AdminReportList,
