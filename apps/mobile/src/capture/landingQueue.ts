@@ -21,12 +21,22 @@ export type LandingQueue = {
 export type LandingOptions = {
   /** Reduce motion: every jersey lands at once, as a change of state. */
   reduced: boolean;
-  /** Vision is still sorting. Once it has ended, nothing gets the full moment. */
+  /** Vision is still sorting or reading. Once it has ended, nothing gets the full moment. */
   sorting: boolean;
+  /** Jerseys whose read has not landed. The full moment shows a read jersey, so it waits. */
+  reading: ReadonlySet<string>;
+  /** The first read took too long: the run goes on without its full moment. */
+  heroWaitOver: boolean;
 };
 
-/** Jerseys that may wait their turn; the oldest beyond this land at once. */
-export const LANDING_BACKLOG = 3;
+/** How long the first jersey may wait for its read before the run lands without the moment. */
+export const HERO_WAIT_MS = 8000;
+
+/**
+ * Jerseys that may wait their turn; the oldest beyond this land at once. A fast landing takes
+ * about a third of a second, so six is about two seconds of rows arriving one by one.
+ */
+export const LANDING_BACKLOG = 6;
 
 /** How long each path takes on screen, in ms (the prototype's beats). */
 const DURATION: Record<LandingMode, number> = { hero: 2800, fast: 700, instant: 0 };
@@ -83,10 +93,31 @@ export function landingFinished(queue: LandingQueue, options: LandingOptions): L
   );
 }
 
+/** The full moment is still to come, and waits for a read jersey: nothing lands before it. */
+export function waitsForHero(queue: LandingQueue, options: LandingOptions): boolean {
+  return !queue.heroPlayed && options.sorting && !options.reduced && !options.heroWaitOver;
+}
+
 function advance(queue: LandingQueue, options: LandingOptions): LandingQueue {
   let next = queue;
-  // A long queue would make the animation the wait itself: the oldest land at once.
-  const limit = options.reduced ? 0 : LANDING_BACKLOG;
+  if (!next.playing && waitsForHero(next, options)) {
+    // The prototype turns the first jersey into its card with crest, side and season, so the
+    // moment goes to the first jersey Vision has read, and the rest wait behind it.
+    const hero = next.waiting.find((id) => !options.reading.has(id));
+    if (hero === undefined) {
+      return next;
+    }
+    return {
+      ...next,
+      waiting: next.waiting.filter((id) => id !== hero),
+      playing: { draftId: hero, mode: "hero" },
+      heroPlayed: true,
+    };
+  }
+  // A long queue would make the animation the wait itself: the oldest land at once. Not while
+  // the first jersey has its moment: a row appearing behind the card would take the eye from it.
+  const heroPlaying = next.playing?.mode === "hero";
+  const limit = options.reduced ? 0 : heroPlaying ? Number.POSITIVE_INFINITY : LANDING_BACKLOG;
   while (next.waiting.length > limit) {
     const [oldest, ...rest] = next.waiting;
     if (oldest === undefined) {
@@ -101,6 +132,5 @@ function advance(queue: LandingQueue, options: LandingOptions): LandingQueue {
   if (draftId === undefined) {
     return next;
   }
-  const mode: LandingMode = !next.heroPlayed && options.sorting ? "hero" : "fast";
-  return { ...next, waiting: rest, playing: { draftId, mode }, heroPlayed: true };
+  return { ...next, waiting: rest, playing: { draftId, mode: "fast" }, heroPlayed: true };
 }

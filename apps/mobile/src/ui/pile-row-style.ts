@@ -5,10 +5,10 @@ function pileMotion(theme: Theme) {
   const { reduced, duration, crestAfter } = theme.motion;
   const travel = reduced ? 0 : duration.base;
   return {
+    // The jersey flies down from the deck and shrinks onto its row, so its photos grow in where
+    // it lands rather than rising from below, against the way it came.
     photo: {
-      from: reduced
-        ? { opacity: 0 }
-        : { opacity: 0, transform: [{ translateY: theme.size.rowTall }] },
+      from: reduced ? { opacity: 0 } : { opacity: 0, transform: [{ scale: 0.6 }] },
       duration: duration.base,
     },
     crest: { from: { opacity: 0 }, delay: travel + crestAfter, duration: duration.quick },

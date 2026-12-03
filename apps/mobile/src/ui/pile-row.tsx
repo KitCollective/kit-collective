@@ -1,5 +1,6 @@
+import { Image } from "expo-image";
 import { useRef } from "react";
-import { Image, View } from "react-native";
+import { View } from "react-native";
 import Animated from "react-native-reanimated";
 import { useKitTheme } from "@/kit-theme";
 import { Crest } from "./crest";
@@ -66,12 +67,26 @@ export function PileRow({
       >
         {back ? (
           <View style={style.back}>
-            <Image source={{ uri: back }} style={style.image} accessibilityIgnoresInvertColors />
+            <Image
+              source={{ uri: back }}
+              contentFit="cover"
+              cachePolicy="memory-disk"
+              transition={0}
+              style={style.image}
+              accessibilityIgnoresInvertColors
+            />
           </View>
         ) : null}
         {front ? (
           <View style={style.front}>
-            <Image source={{ uri: front }} style={style.image} accessibilityIgnoresInvertColors />
+            <Image
+              source={{ uri: front }}
+              contentFit="cover"
+              cachePolicy="memory-disk"
+              transition={0}
+              style={style.image}
+              accessibilityIgnoresInvertColors
+            />
           </View>
         ) : null}
       </Animated.View>

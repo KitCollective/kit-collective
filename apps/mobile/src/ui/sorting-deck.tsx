@@ -1,5 +1,6 @@
+import { Image } from "expo-image";
 import { useEffect, useMemo } from "react";
-import { Image, View } from "react-native";
+import { View } from "react-native";
 import Animated, {
   cancelAnimation,
   Easing,
@@ -114,7 +115,14 @@ export function SortingDeck({ uris, small, riffling, stageWidth }: SortingDeckPr
                 ],
               }}
             >
-              <Image source={{ uri }} style={style.image} accessibilityIgnoresInvertColors />
+              <Image
+                source={{ uri }}
+                contentFit="cover"
+                cachePolicy="memory-disk"
+                transition={0}
+                style={style.image}
+                accessibilityIgnoresInvertColors
+              />
             </View>
           </Animated.View>
         );

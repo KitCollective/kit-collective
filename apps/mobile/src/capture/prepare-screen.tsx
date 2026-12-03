@@ -49,7 +49,7 @@ export function PrepareScreen({
       </Inset>
       <Inset x="lg">
         <Stack gap="md">
-          <Text variant="season" accessibilityRole="header" numberOfLines={2}>
+          <Text variant="screenTitleSm" accessibilityRole="header" numberOfLines={2}>
             {view.title}
           </Text>
           <Stack gap="xs" testID="prepare-progress">

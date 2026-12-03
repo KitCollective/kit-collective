@@ -96,6 +96,8 @@ function role(
 
 const type = {
   screenTitle: role(face.print, 48, 48, true),
+  /** The add flow's wait screens (Gør fotos klar, sorting): a page title that leaves room for the progress. */
+  screenTitleSm: role(face.print, 44, 44, true),
   heroTitle: role(face.print, 68, 64, true),
   numberXl: role(face.print, 52, 52),
   season: role(face.print, 44, 44),

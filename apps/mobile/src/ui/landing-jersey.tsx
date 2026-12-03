@@ -1,5 +1,8 @@
+// expo-image keeps each decoded photo in memory, so the photo that leaves the deck is drawn at
+// once in its flight and on its row, never as an empty frame for a moment.
+import { Image } from "expo-image";
 import { useEffect, useMemo } from "react";
-import { Image, View } from "react-native";
+import { View } from "react-native";
 import Animated, {
   Easing,
   useAnimatedStyle,
@@ -13,6 +16,9 @@ import { Crest } from "./crest";
 import { sortingStageStyle } from "./sorting-stage-style";
 import { StatusPill } from "./status-pill";
 import { Text } from "./text";
+
+/** Depth of the stack's turn into a card, in points: far enough that it turns, not warps. */
+const TURN_PERSPECTIVE = 900;
 
 export type LandingJerseyProps = {
   /** "hero" for the run's first jersey, "fast" for the rest. */
@@ -97,16 +103,23 @@ export function LandingJersey(props: LandingJerseyProps) {
     const fly = { duration: beats.fly, easing: Easing.bezier(0.4, 0, 0.2, 1) };
     cardY.set(withDelay(shown, withTiming(style.rowMiddle - cardHeight / 2, fly)));
     cardScale.set(withDelay(shown, withTiming(0.3, fly)));
-    cardOpacity.set(withDelay(shown, withTiming(0, fly, landed)));
+    // The card stays solid for the first half of its flight and fades in the second, so it hands
+    // over to the row growing in where it lands instead of leaving an empty moment between them.
+    const fade = { duration: beats.fly / 2, easing: Easing.in(Easing.quad) };
+    cardOpacity.set(withDelay(shown + beats.fly / 2, withTiming(0, fade, landed)));
   }, []);
 
+  // The turn is a real quarter turn in depth: the stack turns away, the card turns in. A flat
+  // scaleX reads as the photo being squeezed into a sliver.
   const stackStyle = useAnimatedStyle(() => ({
-    opacity: stackOpacity.get(),
+    // Edge-on, the stack is gone: no hairline left standing where the card opens.
+    opacity: stackFlip.get() > 0 ? stackOpacity.get() : 0,
     transform: [
+      { perspective: TURN_PERSPECTIVE },
       { translateX: stackX.get() },
       { translateY: stackY.get() },
       { scale: stackScale.get() },
-      { scaleX: stackFlip.get() },
+      { rotateY: `${(1 - stackFlip.get()) * 90}deg` },
     ],
   }));
   const frontStyle = useAnimatedStyle(() => ({
@@ -118,9 +131,10 @@ export function LandingJersey(props: LandingJerseyProps) {
   const cardStyle = useAnimatedStyle(() => ({
     opacity: cardFlip.get() > 0 ? cardOpacity.get() : 0,
     transform: [
+      { perspective: TURN_PERSPECTIVE },
       { translateY: cardY.get() },
       { scale: cardScale.get() },
-      { scaleX: cardFlip.get() },
+      { rotateY: `${(cardFlip.get() - 1) * 90}deg` },
     ],
   }));
 
@@ -146,7 +160,14 @@ export function LandingJersey(props: LandingJerseyProps) {
               style={[{ position: "absolute" }, index === 0 ? backStyle : frontStyle]}
             >
               <View style={style.photo}>
-                <Image source={{ uri }} style={style.image} accessibilityIgnoresInvertColors />
+                <Image
+                  source={{ uri }}
+                  contentFit="cover"
+                  cachePolicy="memory-disk"
+                  transition={0}
+                  style={style.image}
+                  accessibilityIgnoresInvertColors
+                />
               </View>
             </Animated.View>
           ) : null,
@@ -157,6 +178,9 @@ export function LandingJersey(props: LandingJerseyProps) {
           {front ? (
             <Image
               source={{ uri: front }}
+              contentFit="cover"
+              cachePolicy="memory-disk"
+              transition={0}
               style={style.cardPhoto}
               accessibilityIgnoresInvertColors
             />

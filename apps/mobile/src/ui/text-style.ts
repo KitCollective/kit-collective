@@ -40,6 +40,7 @@ export type KitTextStyle = {
 export const BIG_ROLE_MAX_SCALE = 1.3;
 const cappedVariants: readonly TextVariant[] = [
   "screenTitle",
+  "screenTitleSm",
   "heroTitle",
   "numberXl",
   "season",

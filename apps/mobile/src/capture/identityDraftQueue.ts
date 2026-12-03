@@ -41,6 +41,44 @@ export function nextQueuedIdentityDraft(
   );
 }
 
+/**
+ * Identity reads that run at once. Each read is seconds of Vision, so a run of seven jerseys one
+ * after the other leaves the last one reading for half a minute. The API runs eight jobs at once.
+ */
+export const IDENTITY_PARALLEL_READS = 3;
+
+/** How many reads are running now, shared by every pump of one screen. */
+export type IdentityReadSlots = { running: number };
+
+/**
+ * Starts reads while there is room: `start` begins the next one, or returns null when nothing is
+ * left to read now. Each read that ends calls `onSettled`, which pumps again. Returns how many
+ * reads this call started.
+ */
+export function pumpIdentityReads(
+  slots: IdentityReadSlots,
+  limit: number,
+  start: () => Promise<unknown> | null,
+  onSettled: () => void,
+): number {
+  let started = 0;
+  while (slots.running < limit) {
+    const read = start();
+    if (!read) {
+      break;
+    }
+    slots.running += 1;
+    started += 1;
+    void read
+      .catch(() => undefined)
+      .finally(() => {
+        slots.running -= 1;
+        onSettled();
+      });
+  }
+  return started;
+}
+
 export const IDENTITY_TIMEOUT_ERROR = "IDENTITY_TIMEOUT";
 
 /** Photo prepare, POST, and poll share one budget so a hang cannot lock Confirm on jersey 1. */
@@ -87,6 +125,19 @@ export function shouldSyncIdentityChrome(
   activeDraftId: string | null,
 ): boolean {
   return inFlightDraftId !== null && inFlightDraftId === activeDraftId;
+}
+
+export function withDraftId(ids: ReadonlySet<string>, draftId: string): ReadonlySet<string> {
+  return new Set(ids).add(draftId);
+}
+
+export function withoutDraftId(ids: ReadonlySet<string>, draftId: string): ReadonlySet<string> {
+  if (!ids.has(draftId)) {
+    return ids;
+  }
+  const next = new Set(ids);
+  next.delete(draftId);
+  return next;
 }
 
 /** Kick the queue when a jersey gains photos, not on tab switches. */

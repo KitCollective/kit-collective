@@ -115,7 +115,9 @@ export function sortingView(
     total,
     piles: rows.map((draft) => pile(draft, reading.has(draft.id))),
     landing: landingDraft ? pile(landingDraft, reading.has(landingDraft.id)) : null,
-    deck: analyzing ? [...state.unboundUris, ...waitingPhotos].slice(0, DECK_PHOTOS) : [],
+    // Jerseys found but not yet landed stay in the deck after sorting, so the first jersey's
+    // wait for its read never leaves the stage empty. Loose photos only count while Vision sorts.
+    deck: [...(analyzing ? state.unboundUris : []), ...waitingPhotos].slice(0, DECK_PHOTOS),
   };
 }
 
@@ -134,7 +136,11 @@ export function identityReadWaits(draft: CaptureJerseyDraft, growingId: string |
  */
 export function sortingReadIds(
   drafts: readonly CaptureJerseyDraft[],
-  input: { visionOn: boolean; settledKeys: ReadonlySet<string>; inFlightDraftId: string | null },
+  input: {
+    visionOn: boolean;
+    settledKeys: ReadonlySet<string>;
+    inFlightDraftIds: ReadonlySet<string>;
+  },
 ): Set<string> {
   if (!input.visionOn) {
     return new Set();
@@ -145,7 +151,7 @@ export function sortingReadIds(
         (draft) =>
           isIdentityReadNeeded(draft) &&
           !input.settledKeys.has(identityRunKey(draft)) &&
-          (!hasCatalogSide(draft) || input.inFlightDraftId === draft.id),
+          (!hasCatalogSide(draft) || input.inFlightDraftIds.has(draft.id)),
       )
       .map((draft) => draft.id),
   );
