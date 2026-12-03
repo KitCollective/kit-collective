@@ -38,6 +38,14 @@ export const HERO_WAIT_MS = 8000;
  */
 export const LANDING_BACKLOG = 6;
 
+/**
+ * How many of the waiting jerseys land at once, oldest first, so that no more than the backlog
+ * waits its turn. With reduce motion nothing waits. Shared with `stageChoreographer.ts`.
+ */
+export function backlogOverflow(waiting: number, reduced: boolean): number {
+  return Math.max(0, waiting - (reduced ? 0 : LANDING_BACKLOG));
+}
+
 /** How long each path takes on screen, in ms (the prototype's beats). */
 const DURATION: Record<LandingMode, number> = { hero: 2800, fast: 700, instant: 0 };
 
@@ -117,13 +125,16 @@ function advance(queue: LandingQueue, options: LandingOptions): LandingQueue {
   // A long queue would make the animation the wait itself: the oldest land at once. Not while
   // the first jersey has its moment: a row appearing behind the card would take the eye from it.
   const heroPlaying = next.playing?.mode === "hero";
-  const limit = options.reduced ? 0 : heroPlaying ? Number.POSITIVE_INFINITY : LANDING_BACKLOG;
-  while (next.waiting.length > limit) {
-    const [oldest, ...rest] = next.waiting;
-    if (oldest === undefined) {
-      break;
-    }
-    next = { ...next, landed: [oldest, ...next.landed], waiting: rest, heroPlayed: true };
+  const overflow =
+    heroPlaying && !options.reduced ? 0 : backlogOverflow(next.waiting.length, options.reduced);
+  if (overflow > 0) {
+    const atOnce = next.waiting.slice(0, overflow);
+    next = {
+      ...next,
+      landed: [...atOnce.reverse(), ...next.landed],
+      waiting: next.waiting.slice(overflow),
+      heroPlayed: true,
+    };
   }
   if (next.playing || next.waiting.length === 0) {
     return next;
