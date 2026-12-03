@@ -1,9 +1,12 @@
-import { View } from "react-native";
+import { Text as NativeText, View } from "react-native";
 import { useKitTheme } from "@/kit-theme";
+import { useKitFontsEnabled } from "@/theme/brand-fonts";
 import { Button, type ButtonProps } from "./button";
 import { IconButton } from "./icon-button";
-import { presentedHeaderStyle } from "./presented-header-style";
+import { presentedHeaderStyle, presentedTitleStyle } from "./presented-header-style";
 import { Text } from "./text";
+import { maxScaleOf } from "./text-style";
+import { useLargeText } from "./use-large-text";
 
 export type PresentedHeaderProps = {
   /** None on a screen whose heading sits with its content (Tjek: the question under the photo). */
@@ -39,9 +42,13 @@ export function PresentedHeader({
   captionTestID,
   testID,
 }: PresentedHeaderProps) {
-  const style = presentedHeaderStyle(useKitTheme());
+  const theme = useKitTheme();
+  const fontsEnabled = useKitFontsEnabled();
+  const { largeText } = useLargeText();
+  const style = presentedHeaderStyle(theme);
+  const actionButton = action ? <Button size="compact" {...action} /> : null;
 
-  return (
+  const row = (
     <View testID={testID} style={style.row}>
       <IconButton
         variant="soft"
@@ -52,15 +59,17 @@ export function PresentedHeader({
       />
       {title ? (
         <View style={style.title}>
-          <Text
-            variant="screenTitle"
+          {/* The one place a title is fitted: it shares its row with the button and the action. */}
+          <NativeText
             accessibilityRole="header"
             numberOfLines={1}
             adjustsFontSizeToFit
+            maxFontSizeMultiplier={maxScaleOf("screenTitle")}
             testID={titleTestID}
+            style={presentedTitleStyle(theme, fontsEnabled)}
           >
             {title}
-          </Text>
+          </NativeText>
           {caption ? (
             <Text
               variant="caption"
@@ -75,7 +84,18 @@ export function PresentedHeader({
       ) : (
         <View style={style.spacer} />
       )}
-      {action ? <Button size="compact" {...action} /> : null}
+      {largeText ? null : actionButton}
+    </View>
+  );
+
+  if (!largeText || !actionButton) {
+    return row;
+  }
+  // With large text the pill grows until it would squeeze the title out of the row.
+  return (
+    <View>
+      {row}
+      <View style={style.wrappedAction}>{actionButton}</View>
     </View>
   );
 }

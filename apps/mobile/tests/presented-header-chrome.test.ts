@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { buildTheme } from "../src/kit-theme/theme";
-import { presentedHeaderStyle } from "../src/ui/presented-header-style";
+import { presentedHeaderStyle, presentedTitleStyle } from "../src/ui/presented-header-style";
 
 // Source-text checks: these screens are wiring with no seam to call. The row's own layout is
 // checked through its style function.
@@ -36,11 +36,42 @@ describe("presented-over top row (Opstramning rule 1)", () => {
 
     expect(source).toMatch(/<IconButton\s+variant="soft"/);
     expect(source).toMatch(
-      /variant="screenTitle"\s+accessibilityRole="header"\s+numberOfLines=\{1\}\s+adjustsFontSizeToFit/,
+      /accessibilityRole="header"\s+numberOfLines=\{1\}\s+adjustsFontSizeToFit\s+maxFontSizeMultiplier=\{maxScaleOf\("screenTitle"\)\}/,
     );
     expect(source).toContain('<Button size="compact" {...action} />');
     // The button comes first, the action last.
-    expect(source.indexOf("<IconButton")).toBeLessThan(source.indexOf("<Button size"));
+    expect(source.indexOf("<IconButton")).toBeLessThan(
+      source.indexOf("{largeText ? null : actionButton}"),
+    );
+  });
+
+  it("moves the action to a line of its own with large text (Large text, rule 6)", () => {
+    const source = read("src/ui/presented-header.tsx");
+
+    expect(source).toContain("{largeText ? null : actionButton}");
+    expect(source).toContain("<View style={style.wrappedAction}>{actionButton}</View>");
+  });
+
+  it("keeps the fitted title's capitals centred: the printed face's natural line, margins equal", () => {
+    const theme = buildTheme({ scheme: "light", reduceMotion: false });
+    const title = presentedTitleStyle(theme, true);
+    const role = theme.type.screenTitle;
+
+    expect(title.fontFamily).toBe(role.fontFamily);
+    expect(title.fontSize).toBe(role.fontSize);
+    expect(title.textTransform).toBe("uppercase");
+    expect(title.lineHeight).toBeUndefined();
+    expect(title.marginTop).toBeUndefined();
+    expect(title.marginBottom).toBeUndefined();
+    // The natural line less the overhang on both sides is the role's own height.
+    const natural = Math.ceil(role.fontSize * 1.574);
+    expect(natural + 2 * Number(title.marginVertical)).toBe(role.lineHeight);
+  });
+
+  it("falls back to the system face's own style when the brand faces did not load", () => {
+    const theme = buildTheme({ scheme: "light", reduceMotion: false });
+
+    expect(presentedTitleStyle(theme, false).lineHeight).toBe(theme.type.screenTitle.lineHeight);
   });
 
   it("lays the row out from theme space, with the title taking the room between", () => {
