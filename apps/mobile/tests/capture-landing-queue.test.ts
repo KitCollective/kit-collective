@@ -54,11 +54,12 @@ describe("jerseys landing on the sorting screen", () => {
   it("never lets a long queue hold back what Vision has found: the backlog lands at once", () => {
     const ids = Array.from({ length: LANDING_BACKLOG + 5 }, (_, index) => `j${index}`);
     let queue = found(emptyLandingQueue(), ["first"]);
+    queue = landingFinished(queue, moving);
     queue = found(queue, ["first", ...ids]);
 
     expect(queue.waiting.length).toBeLessThanOrEqual(LANDING_BACKLOG);
-    expect(queue.landed).toEqual(["j4", "j3", "j2", "j1", "j0"]);
-    expect(queue.playing?.draftId).toBe("first");
+    expect(queue.landed).toEqual(["j4", "j3", "j2", "j1", "j0", "first"]);
+    expect(queue.playing?.draftId).toBe("j5");
   });
 
   it("keeps the full moment when many jerseys arrive at once, the rest landing after it", () => {
@@ -69,6 +70,19 @@ describe("jerseys landing on the sorting screen", () => {
     queue = landingFinished(queue, moving);
     expect(queue.waiting.length).toBeLessThanOrEqual(LANDING_BACKLOG);
     expect(queue.playing?.mode).toBe("fast");
+  });
+
+  it("lands no row behind the first jersey while it has its moment", () => {
+    const ids = Array.from({ length: LANDING_BACKLOG + 4 }, (_, index) => `j${index}`);
+    let queue = found(emptyLandingQueue(), ["j0"]);
+    queue = found(queue, ids);
+
+    expect(queue.playing).toEqual({ draftId: "j0", mode: "hero" });
+    expect(queue.landed).toEqual([]);
+
+    queue = landingFinished(queue, moving);
+    expect(queue.landed).toContain("j0");
+    expect(queue.waiting.length).toBeLessThanOrEqual(LANDING_BACKLOG);
   });
 
   it("turns the first jersey into its card only once Vision has read it", () => {

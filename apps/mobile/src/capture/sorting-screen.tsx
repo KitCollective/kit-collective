@@ -1,6 +1,7 @@
 import type { JerseyCondition } from "@kit/domain";
 import { useState } from "react";
 import { ScrollView, View } from "react-native";
+import Animated, { Easing, LinearTransition } from "react-native-reanimated";
 import { captureScrollStyle } from "@/capture/capture-style";
 import type { LandingMode } from "@/capture/landingQueue";
 import { SortingConditionPanel } from "@/capture/sorting-condition-panel";
@@ -65,6 +66,12 @@ export function SortingScreen({
   const { notice, turnOn } = useSortingNotice();
   const [stageWidth, setStageWidth] = useState(0);
   const landing = view.landing;
+  // A new row at the top moves the rows under it down in one glide, not a jump.
+  const rowsMove = theme.motion.reduced
+    ? undefined
+    : LinearTransition.duration(theme.motion.duration.base).easing(
+        Easing.bezier(...theme.motion.easing.out),
+      );
 
   return (
     <Screen testID="capture-sorting" safeBottom={questionClosed}>
@@ -131,18 +138,19 @@ export function SortingScreen({
         <ScrollView style={scroll.fill} contentContainerStyle={scroll.content}>
           <Inset x="lg">
             {view.piles.map((pile, index) => (
-              <PileRow
-                key={pile.draftId}
-                testID={`sorting-pile-${index}`}
-                title={pile.title}
-                meta={pile.meta}
-                season={pile.season}
-                seasonPending={pile.seasonPending}
-                crestName={pile.crestName}
-                reading={pile.reading}
-                asks={pile.asks}
-                photoUris={pile.photoUris}
-              />
+              <Animated.View key={pile.draftId} layout={rowsMove}>
+                <PileRow
+                  testID={`sorting-pile-${index}`}
+                  title={pile.title}
+                  meta={pile.meta}
+                  season={pile.season}
+                  seasonPending={pile.seasonPending}
+                  crestName={pile.crestName}
+                  reading={pile.reading}
+                  asks={pile.asks}
+                  photoUris={pile.photoUris}
+                />
+              </Animated.View>
             ))}
           </Inset>
         </ScrollView>

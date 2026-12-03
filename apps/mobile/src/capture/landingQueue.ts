@@ -32,8 +32,11 @@ export type LandingOptions = {
 /** How long the first jersey may wait for its read before the run lands without the moment. */
 export const HERO_WAIT_MS = 8000;
 
-/** Jerseys that may wait their turn; the oldest beyond this land at once. */
-export const LANDING_BACKLOG = 3;
+/**
+ * Jerseys that may wait their turn; the oldest beyond this land at once. A fast landing takes
+ * about a third of a second, so six is about two seconds of rows arriving one by one.
+ */
+export const LANDING_BACKLOG = 6;
 
 /** How long each path takes on screen, in ms (the prototype's beats). */
 const DURATION: Record<LandingMode, number> = { hero: 2800, fast: 700, instant: 0 };
@@ -111,8 +114,10 @@ function advance(queue: LandingQueue, options: LandingOptions): LandingQueue {
       heroPlayed: true,
     };
   }
-  // A long queue would make the animation the wait itself: the oldest land at once.
-  const limit = options.reduced ? 0 : LANDING_BACKLOG;
+  // A long queue would make the animation the wait itself: the oldest land at once. Not while
+  // the first jersey has its moment: a row appearing behind the card would take the eye from it.
+  const heroPlaying = next.playing?.mode === "hero";
+  const limit = options.reduced ? 0 : heroPlaying ? Number.POSITIVE_INFINITY : LANDING_BACKLOG;
   while (next.waiting.length > limit) {
     const [oldest, ...rest] = next.waiting;
     if (oldest === undefined) {
