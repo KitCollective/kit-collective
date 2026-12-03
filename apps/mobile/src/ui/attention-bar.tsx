@@ -24,7 +24,7 @@ export function AttentionBar({ message, action, testID }: AttentionBarProps) {
           {message}
         </Text>
       </View>
-      <Button size="compact" variant="primary" {...action} />
+      <Button size="small" variant="primary" {...action} />
     </View>
   );
 }

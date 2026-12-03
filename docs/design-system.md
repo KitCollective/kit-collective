@@ -133,7 +133,7 @@ Every component: variants and states listed here; hit target ≥ 44; an accessib
 | `Text` | the type roles | colour by semantic name only; scales with Dynamic Type |
 | `Stack`, `Inline`, `Inset`, `Screen`, `Divider` | spacing by token | no other layout styling on screens |
 | `Pressable` | — | press scale, haptic by token |
-| `Button` | primary, secondary, destructive, text; size default or `compact` *(2026-12-01)* | disabled, loading; one primary per screen. `compact` is a `secondary` pill 40 high with a 44 hit target, for one quiet action beside an identity (Profil: **Rediger**) |
+| `Button` | primary, secondary, destructive, text; size default, `compact` *(2026-12-01)* or `small` *(2026-12-03)* | disabled, loading; one primary per screen. `compact` is a `secondary` pill 40 high with a 44 hit target, for one quiet action beside an identity (Profil: **Rediger**). `small` is a pill `size.buttonSmall` (32) high with `headingSm` label and `space.md` sides, still a 44 hit target; it is the one action inside a bar (`AttentionBar`), so the bar keeps air around it |
 | `IconButton` | plain, soft *(2026-12-02)*, filled, onPhoto | `soft` is round on `fillSecondary`: every close and back button |
 | `Icon` | one set | no text glyphs as icons |
 | `Switch` | — | on = `fillPrimary` |
@@ -144,7 +144,7 @@ Every component: variants and states listed here; hit target ≥ 44; an accessib
 | `ScreenHeader` | tab (screenTitle + count + action), drill (back + title) | |
 | `Sheet` | form, confirm, door | grabber, drag to dismiss |
 | `Toast`, `Banner` | neutral, error; offline | |
-| `AttentionBar` *(2026-12-02)* | — | `attention` fill, alert icon, one message, one compact primary button. Only when something on the screen waits for the user; absent otherwise |
+| `AttentionBar` *(2026-12-02)* | — | `attention` fill, alert icon, one message, one `small` primary button *(was `compact` until 2026-12-03: it filled the bar)*. Only when something on the screen waits for the user; absent otherwise |
 | `Skeleton` | shaped like content | opacity pulse |
 | `Avatar` | 32, 48, 64 | initial fallback |
 | `Crest` | club, league, nationalTeam; sizes | text fallback; light plate in dark mode when the mark needs it |
@@ -188,7 +188,7 @@ Decided by Nicklas 2026-12-02 after testing on a phone: loose text did not read 
 3. **A further choice under a row of options is a pill**: `Button` `compact` (Anden sæson, Ved ikke, Vælg alle, Ret on the bid note, Flyt hertil).
 4. **A message that needs an answer is an `AttentionBar`**, not a line of text with a link: "1 trøje mangler sæson" with **Tjek**. The message names what is missing when every waiting jersey misses the same thing.
 
-Stays text: the third choice under two full-width buttons (Se samlingen, Annuller) and `ListRow` with a chevron. `Button` `compact` is secondary; it is primary only inside an `AttentionBar`.
+Stays text: the third choice under two full-width buttons (Se samlingen, Annuller) and `ListRow` with a chevron. `Button` `compact` is secondary. The action inside an `AttentionBar` is `Button` `small`, primary.
 
 Copy: **Ret bunker** on the overview is now **Flyt fotos** (the screen it opens keeps its title); **Tjek nu** is **Tjek**.
 
