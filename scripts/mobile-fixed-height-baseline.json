@@ -22,7 +22,7 @@
   "apps/mobile/src/components/number-emblem-style.ts": 1,
   "apps/mobile/src/components/photo-lightbox.tsx": 2,
   "apps/mobile/src/components/photo-slot.tsx": 2,
-  "apps/mobile/src/components/profile-ui.tsx": 5,
+  "apps/mobile/src/components/profile-ui.tsx": 4,
   "apps/mobile/src/components/session-summary-row.tsx": 1,
   "apps/mobile/src/components/sheet.tsx": 2,
   "apps/mobile/src/first-session/jersey-details-style.ts": 1,
