@@ -175,6 +175,17 @@ describe("piles while Vision sorts", () => {
     });
   });
 
+  it("keeps found jerseys that have not landed in the deck after sorting has ended", () => {
+    const state = recognised(recognised(session(), 0, 2), 2, 3);
+    const [first] = state.drafts.map((draft) => draft.id);
+
+    const view = sortingView(state, { analyzing: false, landed: [], playing: null });
+
+    expect(view.deck).toEqual(URIS.slice(0, 3));
+    expect(view.title).toBe("Finder dine trøjer");
+    expect(sortingView(state, { analyzing: false, landed: [first!] }).deck).toEqual([URIS[2]]);
+  });
+
   it("empties the deck and says what was found once sorting has ended", () => {
     const view = sortingView(recognised(session(), 0, 2), { analyzing: false });
 
@@ -284,14 +295,14 @@ describe("identity reads while Vision is still sorting", () => {
       ...sortingReadIds(state.drafts, {
         visionOn: true,
         settledKeys: settled,
-        inFlightDraftId: null,
+        inFlightDraftIds: new Set<string>(),
       }),
     ]).toEqual([first?.id]);
     expect(
       sortingReadIds(state.drafts, {
         visionOn: false,
         settledKeys: new Set(),
-        inFlightDraftId: null,
+        inFlightDraftIds: new Set<string>(),
       }).size,
     ).toBe(0);
   });
@@ -305,10 +316,10 @@ describe("identity reads while Vision is still sorting", () => {
     }));
     const input = { visionOn: true, settledKeys: new Set<string>() };
 
-    expect([...sortingReadIds(named, { ...input, inFlightDraftId: named[0]!.id })]).toEqual([
-      named[0]!.id,
-    ]);
-    expect(sortingReadIds(named, { ...input, inFlightDraftId: null }).size).toBe(0);
+    expect([
+      ...sortingReadIds(named, { ...input, inFlightDraftIds: new Set([named[0]!.id]) }),
+    ]).toEqual([named[0]!.id]);
+    expect(sortingReadIds(named, { ...input, inFlightDraftIds: new Set<string>() }).size).toBe(0);
   });
 });
 

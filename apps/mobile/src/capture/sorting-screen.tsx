@@ -90,7 +90,7 @@ export function SortingScreen({
       </Inset>
       <Inset x="lg">
         <Stack gap="md">
-          <Text variant="season" accessibilityRole="header" numberOfLines={2}>
+          <Text variant="screenTitleSm" accessibilityRole="header" numberOfLines={2}>
             {view.title}
           </Text>
           <Stack gap="xs" testID="overview-progress">
@@ -150,7 +150,7 @@ export function SortingScreen({
           <SortingDeck
             uris={view.deck}
             small={view.piles.length > 0 || landing !== null}
-            riffling={analyzing && landing === null}
+            riffling={landing === null}
             stageWidth={stageWidth}
           />
         ) : null}

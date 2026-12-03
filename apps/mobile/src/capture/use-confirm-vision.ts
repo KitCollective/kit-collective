@@ -25,16 +25,21 @@ import {
   setConfirmManualEditsDraft,
 } from "@/capture/confirmManualEdits";
 import {
+  IDENTITY_PARALLEL_READS,
   IDENTITY_TIMEOUT_ERROR,
+  type IdentityReadSlots,
   identityQueueFingerprint,
   identityRunKey,
   identitySettledSnapshot,
   isIdentityReadNeeded,
   nextQueuedIdentityDraft,
+  pumpIdentityReads,
   raceWithTimeout,
   remainingIdentityBudget,
   shouldAttemptIdentityQueue,
   shouldSyncIdentityChrome,
+  withDraftId,
+  withoutDraftId,
 } from "@/capture/identityDraftQueue";
 import {
   EMPTY_IDENTITY_DRAFT_STATE,
@@ -271,10 +276,12 @@ export function useConfirmVision({
   const sessionDraftsRef = useRef(sessionDrafts);
   sessionDraftsRef.current = sessionDrafts;
   const prevQueueFingerprintRef = useRef<string | null>(null);
-  const identityLoopActiveRef = useRef(false);
-  const identityKickAgainRef = useRef(false);
   const identityUnmountedRef = useRef(false);
-  const [inFlightDraftId, setInFlightDraftId] = useState<string | null>(null);
+  /** Reads running now, up to IDENTITY_PARALLEL_READS. */
+  const identitySlotsRef = useRef<IdentityReadSlots>({ running: 0 });
+  /** The latest pump, so a read that ends starts the next with this render's token. */
+  const pumpIdentityRef = useRef<() => void>(() => undefined);
+  const [inFlightDraftIds, setInFlightDraftIds] = useState<ReadonlySet<string>>(() => new Set());
   /** Jerseys whose identity read has finished, found or not. Drives "Vision fandt ikke trøjen". */
   const [settledDraftIds, setSettledDraftIds] = useState<ReadonlySet<string>>(() => new Set());
   /** Jerseys whose offline screen the collector has left to fill in by hand. */
@@ -370,9 +377,10 @@ export function useConfirmVision({
   const draftId = draft?.id ?? null;
   const queueFingerprint = identityQueueFingerprint(sessionDrafts);
 
+  const activeInFlight = draftId !== null && inFlightDraftIds.has(draftId);
   useEffect(() => {
-    setPolling(inFlightDraftId !== null && inFlightDraftId === draftId);
-  }, [draftId, inFlightDraftId]);
+    setPolling(activeInFlight);
+  }, [activeInFlight]);
 
   useEffect(() => {
     identityUnmountedRef.current = false;
@@ -405,11 +413,6 @@ export function useConfirmVision({
       return;
     }
 
-    if (identityLoopActiveRef.current) {
-      identityKickAgainRef.current = true;
-      return;
-    }
-
     const startJob = async (payload: VisionSuggestRequest) => {
       const { startVisionSuggest, VisionPremiumRequiredError } = await loadVisionApi();
       return startVisionSuggest(accessToken, payload).catch(async (error) => {
@@ -424,20 +427,21 @@ export function useConfirmVision({
       });
     };
 
-    const runQueuedDraft = async () => {
+    /** Claims the next jersey and starts its read; null when there is none to read now. */
+    const startQueuedDraft = (): Promise<void> | null => {
       const next = nextDraft();
       if (!next) {
-        return false;
+        return null;
       }
       const key = identityRunKey(next);
       const release = claimIdentityRead(key);
       if (!release) {
-        return false;
+        return null;
       }
       ownReadsRef.current.add(key);
       startedIdentityKeysRef.current.add(key);
       snapshotsByDraftRef.current.delete(next.id);
-      setInFlightDraftId(next.id);
+      setInFlightDraftIds((current) => withDraftId(current, next.id));
       const syncChrome = () => shouldSyncIdentityChrome(next.id, draftRef.current?.id ?? null);
       resetIdentity(next.id);
       resetConfirmManualEdits(next.id);
@@ -451,80 +455,53 @@ export function useConfirmVision({
         const snapshot = identitySettledSnapshot();
         snapshotsByDraftRef.current.set(next.id, snapshot);
       };
-      try {
-        await runIdentityRead({
-          draftId: next.id,
-          buildRequest: () =>
-            buildIdentitySuggestRequest(
-              sessionDraftsRef.current.find((entry) => entry.id === next.id) ?? next,
-            ),
-          startJob,
-          fetchJob: async (nextJobId) =>
-            (await loadVisionApi()).fetchVisionJob(accessToken, nextJobId),
-          onJobStarted: (nextJobId) => {
-            if (syncChrome()) {
-              setJobId(nextJobId);
-              setPolling(true);
-            }
-          },
-          applyReady: (job) => applySuggestionsRef.current(job, next.id, key),
-          settleIdle,
-          onOffline: () => setOfflineDraftIds((current) => new Set(current).add(next.id)),
-          log: defaultIdentityRunLog,
-        });
-      } finally {
+      return runIdentityRead({
+        draftId: next.id,
+        buildRequest: () =>
+          buildIdentitySuggestRequest(
+            sessionDraftsRef.current.find((entry) => entry.id === next.id) ?? next,
+          ),
+        startJob,
+        fetchJob: async (nextJobId) =>
+          (await loadVisionApi()).fetchVisionJob(accessToken, nextJobId),
+        onJobStarted: (nextJobId) => {
+          if (syncChrome()) {
+            setJobId(nextJobId);
+            setPolling(true);
+          }
+        },
+        applyReady: (job) => applySuggestionsRef.current(job, next.id, key),
+        settleIdle,
+        onOffline: () => setOfflineDraftIds((current) => new Set(current).add(next.id)),
+        log: defaultIdentityRunLog,
+      }).finally(() => {
         release();
         ownReadsRef.current.delete(key);
         setSettledKeys((current) => new Set(current).add(key));
         setSettledDraftIds((current) => new Set(current).add(next.id));
-        setInFlightDraftId((current) => (current === next.id ? null : current));
+        setInFlightDraftIds((current) => withoutDraftId(current, next.id));
         if (syncChrome()) {
           setPolling(false);
         }
-      }
-      return true;
+      });
     };
 
-    const launchIdentityLoop = (debounce: boolean) => {
-      if (identityUnmountedRef.current) {
+    const pump = () => {
+      if (identityUnmountedRef.current || !activeRef.current) {
         return;
       }
-      if (identityLoopActiveRef.current) {
-        identityKickAgainRef.current = true;
-        return;
-      }
-      identityLoopActiveRef.current = true;
-      void (async () => {
-        if (debounce) {
-          await new Promise((resolve) => setTimeout(resolve, VISION_IDENTITY_DEBOUNCE_MS));
-        }
-        try {
-          while (!identityUnmountedRef.current && activeRef.current) {
-            const ran = await runQueuedDraft();
-            if (ran) {
-              continue;
-            }
-            if (identityKickAgainRef.current) {
-              identityKickAgainRef.current = false;
-              continue;
-            }
-            break;
-          }
-        } finally {
-          identityLoopActiveRef.current = false;
-          if (
-            !identityUnmountedRef.current &&
-            activeRef.current &&
-            (identityKickAgainRef.current || Boolean(nextDraft()))
-          ) {
-            identityKickAgainRef.current = false;
-            launchIdentityLoop(false);
-          }
-        }
-      })();
+      pumpIdentityReads(identitySlotsRef.current, IDENTITY_PARALLEL_READS, startQueuedDraft, () =>
+        pumpIdentityRef.current(),
+      );
     };
+    pumpIdentityRef.current = pump;
 
-    launchIdentityLoop(true);
+    // A burst of new piles settles before the first read starts; later changes go straight on.
+    if (identitySlotsRef.current.running === 0) {
+      setTimeout(() => pumpIdentityRef.current(), VISION_IDENTITY_DEBOUNCE_MS);
+    } else {
+      pump();
+    }
   }, [
     accessToken,
     elsewhereCount,
@@ -567,10 +544,10 @@ export function useConfirmVision({
         if (appliedJobId.current === job.jobId) {
           return;
         }
-        if (!inFlightDraftId) {
+        if (!draftId || !activeInFlight) {
           return;
         }
-        await applySuggestions(job, inFlightDraftId);
+        await applySuggestions(job, draftId);
       } catch {
         if (!cancelled) {
           setPolling(false);
@@ -585,7 +562,7 @@ export function useConfirmVision({
       cancelled = true;
       clearInterval(interval);
     };
-  }, [accessToken, applySuggestions, inFlightDraftId, jobId, polling]);
+  }, [accessToken, activeInFlight, applySuggestions, draftId, jobId, polling]);
 
   const applySuggestion = useCallback(async () => {
     if (!suggestion?.suggestions || !accessToken || !draftRef.current) {
@@ -698,8 +675,8 @@ export function useConfirmVision({
       ...sessionDrafts.filter((entry) => !isIdentityReadNeeded(entry)).map((entry) => entry.id),
     ]),
     settledKeys,
-    /** The jersey whose read is running now, on any tab. */
-    inFlightDraftId,
+    /** The jerseys whose read is running now, on any tab. */
+    inFlightDraftIds,
     applySuggestion,
     dismissSuggestion: () => {
       const current = draftRef.current;

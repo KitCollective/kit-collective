@@ -83,6 +83,7 @@ Removed: `identityWash*` on mobile (and, since Revision 2026-12-01, on `email`),
 | Role | Face | Size / line | Use |
 | --- | --- | --- | --- |
 | `screenTitle` | Saira Extra Condensed 800, uppercase | 48/48 | tab titles |
+| `screenTitleSm` *(2026-12-03)* | same, uppercase | 44/44 | page titles on the add flow's wait screens (Gør fotos klar, sorting), where the progress sits under the title |
 | `heroTitle` | same | 68/64 | welcome, hung-up |
 | `numberXl` | same | 52/52 | fact values, amounts |
 | `season` | same | 44/44 | beside a club name |

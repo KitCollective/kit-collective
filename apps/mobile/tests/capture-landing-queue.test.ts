@@ -8,7 +8,8 @@ import {
   piecesFound,
 } from "../src/capture/landingQueue";
 
-const moving = { reduced: false, sorting: true };
+const noReads = new Set<string>();
+const moving = { reduced: false, sorting: true, reading: noReads, heroWaitOver: false };
 
 function found(queue: LandingQueue, ids: string[], options = moving): LandingQueue {
   return piecesFound(queue, ids, options);
@@ -60,14 +61,48 @@ describe("jerseys landing on the sorting screen", () => {
     expect(queue.playing?.draftId).toBe("first");
   });
 
-  it("skips the full moment when many jerseys arrive at once", () => {
+  it("keeps the full moment when many jerseys arrive at once, the rest landing after it", () => {
     const ids = Array.from({ length: LANDING_BACKLOG + 2 }, (_, index) => `j${index}`);
+    let queue = found(emptyLandingQueue(), ids);
+    expect(queue.playing).toEqual({ draftId: "j0", mode: "hero" });
 
-    expect(found(emptyLandingQueue(), ids).playing?.mode).toBe("fast");
+    queue = landingFinished(queue, moving);
+    expect(queue.waiting.length).toBeLessThanOrEqual(LANDING_BACKLOG);
+    expect(queue.playing?.mode).toBe("fast");
+  });
+
+  it("turns the first jersey into its card only once Vision has read it", () => {
+    const reading = { ...moving, reading: new Set(["a", "b"]) };
+    let queue = found(emptyLandingQueue(), ["a", "b"], reading);
+    expect(queue.playing).toBeNull();
+    expect(queue.landed).toEqual([]);
+
+    queue = found(queue, ["a", "b"], { ...moving, reading: new Set(["b"]) });
+    expect(queue.playing).toEqual({ draftId: "a", mode: "hero" });
+  });
+
+  it("gives the moment to the first jersey read, and lands nothing before it", () => {
+    const ids = Array.from({ length: LANDING_BACKLOG + 3 }, (_, index) => `j${index}`);
+    const allReading = { ...moving, reading: new Set(ids) };
+    let queue = found(emptyLandingQueue(), ids, allReading);
+    expect(queue.landed).toEqual([]);
+    expect(queue.waiting).toEqual(ids);
+
+    const j2Read = { ...moving, reading: new Set(ids.filter((id) => id !== "j2")) };
+    queue = found(queue, ids, j2Read);
+    expect(queue.playing).toEqual({ draftId: "j2", mode: "hero" });
+  });
+
+  it("goes on without the moment when the first read takes too long", () => {
+    const reading = { ...moving, reading: new Set(["a", "b"]) };
+    let queue = found(emptyLandingQueue(), ["a", "b"], reading);
+    queue = found(queue, ["a", "b"], { ...reading, heroWaitOver: true });
+
+    expect(queue.playing).toEqual({ draftId: "a", mode: "fast" });
   });
 
   it("only changes state under reduce motion: every jersey lands at once", () => {
-    const reduced = { reduced: true, sorting: true };
+    const reduced = { ...moving, reduced: true };
     const queue = found(emptyLandingQueue(), ["a", "b"], reduced);
 
     expect(queue.playing).toBeNull();
@@ -75,7 +110,7 @@ describe("jerseys landing on the sorting screen", () => {
   });
 
   it("does not hold the rows back once sorting has ended with nothing playing", () => {
-    const done = { reduced: false, sorting: false };
+    const done = { ...moving, sorting: false };
     const queue = found(emptyLandingQueue(), ["a", "b"], done);
 
     expect(queue.playing?.mode).toBe("fast");
