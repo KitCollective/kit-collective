@@ -31,11 +31,11 @@ import {
   Banner,
   Button,
   Icon,
-  IconButton,
   Inline,
   Inset,
   ListRow,
   PickCell,
+  PresentedHeader,
   Pressable,
   Screen,
   Text,
@@ -229,29 +229,18 @@ export function PickPhotosScreen({
 
   return (
     <Screen testID="capture-pick">
-      <Inset x="lg">
-        <Inline justify="between">
-          <IconButton
-            variant="soft"
-            icon="close"
-            label={copy.capture.common.close}
-            testID="pick-close"
-            onPress={onClose}
-          />
-          <Button
-            size="compact"
-            icon="camera-outline"
-            label={copy.capture.pick.camera}
-            testID="pick-camera"
-            onPress={onCamera}
-          />
-        </Inline>
-      </Inset>
-      <Inset x="lg">
-        <Text variant="screenTitle" accessibilityRole="header">
-          {copy.capture.pick.title}
-        </Text>
-      </Inset>
+      <PresentedHeader
+        title={copy.capture.pick.title}
+        onClose={onClose}
+        closeLabel={copy.capture.common.close}
+        closeTestID="pick-close"
+        action={{
+          icon: "camera-outline",
+          label: copy.capture.pick.camera,
+          testID: "pick-camera",
+          onPress: onCamera,
+        }}
+      />
       <TextTabs
         tabs={tabs}
         value={tab}

@@ -1,0 +1,110 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import { buildTheme } from "../src/kit-theme/theme";
+import { presentedHeaderStyle } from "../src/ui/presented-header-style";
+
+// Source-text checks: these screens are wiring with no seam to call. The row's own layout is
+// checked through its style function.
+const read = (path: string): string => readFileSync(join(__dirname, "..", path), "utf8");
+
+/** Screens presented over the tabs that stacked the close button above `screenTitle`. */
+const presented = [
+  "app/(capture)/overview.tsx",
+  "app/(capture)/check.tsx",
+  "app/(capture)/piles.tsx",
+  "src/capture/pick-photos-screen.tsx",
+  "src/capture/offline-photos-screen.tsx",
+  "src/capture/upload-failed-screen.tsx",
+  "src/capture/camera-denied-screen.tsx",
+  "src/components/capture-overview-header.tsx",
+  "src/components/facet-picker-overlay.tsx",
+];
+
+describe("presented-over top row (Opstramning rule 1)", () => {
+  it.each(presented)("%s puts close, title and its one action in PresentedHeader", (path) => {
+    const source = read(path);
+
+    expect(source).toContain("<PresentedHeader");
+    // No second title row under the button.
+    expect(source).not.toContain('variant="screenTitle"');
+    expect(source).not.toMatch(/<IconButton[^>]*icon="(close|chevron-back|arrow-back)"/s);
+  });
+
+  it("renders the button soft, the title as one fitted header line and the action compact", () => {
+    const source = read("src/ui/presented-header.tsx");
+
+    expect(source).toMatch(/<IconButton\s+variant="soft"/);
+    expect(source).toMatch(
+      /variant="screenTitle"\s+accessibilityRole="header"\s+numberOfLines=\{1\}\s+adjustsFontSizeToFit/,
+    );
+    expect(source).toContain('<Button size="compact" {...action} />');
+    // The button comes first, the action last.
+    expect(source.indexOf("<IconButton")).toBeLessThan(source.indexOf("<Button size"));
+  });
+
+  it("lays the row out from theme space, with the title taking the room between", () => {
+    const theme = buildTheme({ scheme: "light", reduceMotion: false });
+    const style = presentedHeaderStyle(theme);
+
+    expect(style.row).toMatchObject({
+      flexDirection: "row",
+      alignItems: "center",
+      gap: theme.space.md,
+      paddingHorizontal: theme.space.lg,
+    });
+    expect(style.title).toEqual({ flex: 1, minWidth: 0 });
+  });
+
+  it("replaces the overview header's hand-built Pressable", () => {
+    expect(read("src/components/capture-overview-header.tsx")).not.toContain("Pressable");
+  });
+
+  it("keeps the Ét flow stage header as the locked exception", () => {
+    expect(read("src/capture/stage-header.tsx")).not.toContain("PresentedHeader");
+  });
+});
+
+describe("one round button for back and close", () => {
+  it.each([
+    "src/inbox/conversation-chrome.tsx",
+    "app/(tabs)/profile/se-som-andre.tsx",
+    "src/search/foreign-jersey-photos.tsx",
+    "src/first-session/code-screen.tsx",
+  ])("%s uses IconButton soft for back and close", (path) => {
+    const buttons = read(path).match(/<IconButton[\s\S]*?\/>/g) ?? [];
+    const leaving = buttons.filter((button) =>
+      /icon="(close|chevron-back|arrow-back)"/.test(button),
+    );
+
+    expect(leaving.length).toBeGreaterThan(0);
+    for (const button of leaving) {
+      expect(button).toContain('variant="soft"');
+    }
+  });
+
+  it("closes the foreign jersey, a full-screen modal, with a cross", () => {
+    const source = read("src/search/foreign-jersey-photos.tsx");
+    const back = source.slice(0, source.indexOf('testID="jersey-detail-back"'));
+
+    expect(back.slice(back.lastIndexOf("<IconButton"))).toContain('icon="close"');
+  });
+
+  it("drops the facet overlay's arrow back, which did what its close did", () => {
+    const source = read("src/components/facet-picker-overlay.tsx");
+
+    expect(source).not.toContain("arrow-back");
+    expect(source).not.toContain('from "@/components/ui"');
+  });
+
+  it("moves the code screen's back to the top row, before the title", () => {
+    const source = read("src/first-session/code-screen.tsx");
+
+    expect(source.indexOf('testID="code-back"')).toBeLessThan(
+      source.indexOf('testID="code-title"'),
+    );
+    expect(source.indexOf('testID="code-back"')).toBeLessThan(
+      source.indexOf('testID="code-input"'),
+    );
+  });
+});
