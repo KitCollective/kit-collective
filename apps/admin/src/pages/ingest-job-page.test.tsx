@@ -254,6 +254,25 @@ describe("An ingest job's page (ticket 35)", () => {
     expect(summaryText()).toContain("More than three 403s");
   });
 
+  it("says why a job stopped in words, not the stored code", async () => {
+    const reasons: [string, string][] = [
+      ["paused_by_admin", "Paused by Staff."],
+      ["cancelled_by_admin", "Cancelled by Staff."],
+      ["retry", "Queued again by Staff."],
+      ["credit_cap_reached", "Paused: the job reached its credit cap."],
+      ["firecrawl_payment_required", "Paused: Firecrawl needs payment."],
+      ["firecrawl_auth_failed", "Paused: Firecrawl refused our key."],
+    ];
+    for (const [code, sentence] of reasons) {
+      current = job(1, { status: "paused", statusReason: code });
+      await open();
+      expect(summaryText()).toContain(sentence);
+      expect(summaryText()).not.toContain(code);
+      await act(async () => root.unmount());
+      root = createRoot(host);
+    }
+  });
+
   it("offers only Retry on a failed job", async () => {
     current = job(1, { status: "failed" });
     await open();
