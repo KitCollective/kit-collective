@@ -112,7 +112,14 @@ export function CatalogDrillScreen({
           title={copy.search.drill.failedTitle}
         />
       ) : !drill ? (
-        <SearchNotice title={copy.search.notFoundTitle} body={copy.search.drill.notFoundBody} />
+        <SearchNotice
+          title={copy.search.drill.notFound}
+          action={{
+            label: copy.search.back,
+            onPress: () => router.back(),
+            testID: "catalog-drill-not-found-back",
+          }}
+        />
       ) : drill.kind === "club" || drill.kind === "national_team" ? (
         <SearchScroll bottomInset={contentPaddingBottom}>
           <SidePageBody

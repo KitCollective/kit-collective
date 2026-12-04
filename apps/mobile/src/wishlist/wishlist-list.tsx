@@ -50,9 +50,6 @@ export function WishLapsedNotice({
       <Text variant="title" accessibilityRole="header">
         {card.title}
       </Text>
-      <Text variant="body" color="contentSecondary">
-        {card.body}
-      </Text>
       <View style={style.lapsedAction}>
         <Button label={card.buttonLabel} testID="wishlist-lapsed-continue" onPress={onContinue} />
       </View>

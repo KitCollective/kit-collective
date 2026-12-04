@@ -1,4 +1,5 @@
 import { Pressable as NativePressable, View } from "react-native";
+import { useMarks } from "@/catalog/use-mark";
 import { useKitTheme } from "@/kit-theme";
 import { Crest, Text } from "@/ui";
 import { pressStyle } from "@/ui/pressable-style";
@@ -17,6 +18,7 @@ export type FactsRowProps = {
 export function FactsRow({ facts, disabled = false, onPress }: FactsRowProps) {
   const theme = useKitTheme();
   const style = factsRowStyle(theme);
+  const marks = useMarks();
 
   return (
     <View style={style.row}>
@@ -25,7 +27,8 @@ export function FactsRow({ facts, disabled = false, onPress }: FactsRowProps) {
         const { key } = fact;
 
         if (key === "league") {
-          // The owner's list carries no league mark yet: the crest shows its letter.
+          // A league without a stored mark answers 404 and the crest keeps its letter.
+          const mark = marks(fact.markPath ?? null);
           return (
             <View
               key={key}
@@ -34,7 +37,7 @@ export function FactsRow({ facts, disabled = false, onPress }: FactsRowProps) {
               accessibilityLabel={fact.accessibilityLabel}
               style={[style.column, style.markColumn]}
             >
-              <Crest name={fact.value} size="xl" />
+              <Crest uri={mark.uri} headers={mark.headers} name={fact.value} size="xl" />
               <Text variant="caption" color="contentSecondary">
                 {fact.caption}
               </Text>

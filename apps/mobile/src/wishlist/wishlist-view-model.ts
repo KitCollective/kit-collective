@@ -40,7 +40,7 @@ export type FoundWishView = WishRowView & {
   bidRoute: string;
 };
 
-export type WishlistLapsedCard = { title: string; body: string; buttonLabel: string };
+export type WishlistLapsedCard = { title: string; buttonLabel: string };
 
 export type WishlistViewModel = {
   page: "empty" | "list";

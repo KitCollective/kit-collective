@@ -34,7 +34,6 @@ export const wishlist: Copy["wishlist"] = {
   list: {
     lapsedCard: {
       title: "Plus has expired",
-      body: "You won't be notified about new jerseys.",
       buttonLabel: "Continue",
     },
     searchingHeading: "Still looking",

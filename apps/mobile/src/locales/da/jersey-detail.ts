@@ -48,7 +48,6 @@ export const jerseyDetail = {
   },
   loadError: {
     title: "Vi kan ikke hente trøjen",
-    body: "Den er der stadig. Prøv igen om lidt.",
     retry: "Prøv igen",
   },
   add: "Tilføj",

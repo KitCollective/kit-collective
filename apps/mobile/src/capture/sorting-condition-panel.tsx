@@ -49,7 +49,7 @@ export function SortingConditionPanel({
       importantForAccessibility={sortByHandGone ? "no-hide-descendants" : "auto"}
     >
       <Button
-        variant="text"
+        size="compact"
         label={copy.capture.sorting.byHand}
         testID="sorting-by-hand"
         onPress={onSortByHand}

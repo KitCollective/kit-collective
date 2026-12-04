@@ -582,7 +582,6 @@ export default function JerseyDetailScreen() {
         <Inset y="xxl">
           <EmptyState
             title={copy.jerseyDetail.loadError.title}
-            body={copy.jerseyDetail.loadError.body}
             action={{
               label: copy.jerseyDetail.loadError.retry,
               onPress: retryLoad,
