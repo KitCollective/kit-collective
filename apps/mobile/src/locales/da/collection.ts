@@ -1,20 +1,29 @@
-import type { CollectionSort, CollectionView } from "@/collection/collection-view-model";
+import type { CollectionFilterType, CollectionShowOnly } from "@/collection/collection-filter";
+import type { CollectionSort } from "@/collection/collection-view-model";
 import type { CollectionLayout } from "@/collection/collection-view-prefs";
 import type { RailGrouping } from "@/collection/rail-view-model";
 
-const views: Record<CollectionView, string> = {
-  all: "Alle",
-  open: "Åbne for bud",
-  bids: "Med bud",
-  private: "Private",
+const sorts: Record<CollectionSort, string> = {
+  newest: "Nyeste",
+  oldestSeason: "Ældste sæson",
+  sideAZ: "Hold A–Å",
 };
 
-const sorts: Record<CollectionSort, string> = {
-  latest: "Senest tilføjet",
-  club: "Klub A–Å",
-  seasonNewest: "Sæson nyeste først",
-  seasonOldest: "Sæson ældste først",
+const filterTypes: Record<CollectionFilterType, string> = {
+  home: "Hjemme",
+  away: "Ude",
+  third: "Tredje",
+  gk: "Målmand",
 };
+
+const showOnly: Record<CollectionShowOnly, string> = {
+  openForBids: "Åben for bud",
+  playerPrint: "Med spillertryk",
+  signed: "Signeret",
+  missingData: "Mangler data",
+};
+
+const decade = (shortYear: string) => `${shortYear}’erne`;
 
 const layouts: Record<CollectionLayout, string> = {
   grid: "Gitter",
@@ -52,24 +61,48 @@ export const collection = {
     hint: "Du ser samlingen, som den så ud sidst.",
   },
   loading: "Henter din samling",
-  views,
+  /** Samling 2.1: "N trøjer · N hold · ældste fra YYYY". */
+  summary: {
+    jerseys: (count: number) => `${count} ${count === 1 ? "trøje" : "trøjer"}`,
+    sides: (count: number) => `${count} hold`,
+    oldestFrom: (year: number) => `ældste fra ${year}`,
+    separator: " · ",
+  },
+  search: {
+    placeholder: "Søg i samlingen",
+  },
   sorts,
+  /** The sheet "Filtrér" (Samling 2.1 → B Filtre). */
+  filter: {
+    title: "Filtrér",
+    reset: "Nulstil",
+    show: (count: number) => `Vis ${count} ${count === 1 ? "trøje" : "trøjer"}`,
+    groups: {
+      decade: "Årti",
+      type: "Type",
+      showOnly: "Vis kun",
+    },
+    decade: (start: number) => decade(String(start % 100).padStart(2, "0")),
+    types: filterTypes,
+    showOnly,
+    remove: (label: string) => `Fjern filter ${label}`,
+  },
   layouts,
   railGroupings,
   rail: {
     unknownDecade: "Ukendt årti",
-    decade: (shortYear: string) => `${shortYear}’erne`,
+    decade,
     noLeague: "Uden liga",
   },
   tile: {
+    new: "Ny",
     bids: (count: number) => `${count} bud`,
+    missingSeason: "Mangler sæson",
+    missingSide: "Mangler hold",
     private: "Privat",
   },
   noResult: {
-    all: (team: string | null) => `Ingen ${jerseysOf(team)}`,
-    open: (team: string | null) => `Ingen ${jerseysOf(team)} åbne for bud`,
-    bids: (team: string | null) => `Ingen ${jerseysOf(team)} med bud`,
-    private: (team: string | null) => `Ingen private ${jerseysOf(team)}`,
+    title: (team: string | null) => `Ingen ${jerseysOf(team)} fundet`,
     showAll: "Vis alle trøjer",
   },
   crestFilter: {
@@ -81,6 +114,7 @@ export const collection = {
     view: "Vis",
     sort: "Sortér",
   },
-  clearView: (label: string) => `Ryd visning ${label}`,
+  /** The active filter chip's remove action until slice 2 replaces `ActiveViewChip`. */
+  clearView: (label: string) => `Fjern filter ${label}`,
   favoritesMeta: (count: number) => `${count} trøjer`,
 };

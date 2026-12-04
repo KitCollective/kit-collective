@@ -6,6 +6,13 @@ import { fetchCollectionJerseys } from "@/api/collection";
 import { useAuth } from "@/auth/AuthProvider";
 import { useCaptureChooser } from "@/capture/capture-chooser";
 import { ActiveViewChip } from "@/collection/active-view-chip";
+import {
+  activeFilters,
+  type CollectionShowOnly,
+  NO_COLLECTION_FILTERS,
+  showOnlyOptions,
+  toggleFilter,
+} from "@/collection/collection-filter";
 import { CollectionGrid } from "@/collection/collection-grid";
 import { CollectionLoading } from "@/collection/collection-loading";
 import { isUnreachable, retryWhileOffline } from "@/collection/collection-offline";
@@ -13,7 +20,6 @@ import { CollectionOfflinePill } from "@/collection/collection-offline-pill";
 import {
   buildCollectionView,
   type CollectionSort,
-  type CollectionView,
   crestFilters,
   samlingState,
   toListRows,
@@ -200,14 +206,21 @@ function CollectionHome() {
       void storeCollectionViewPrefs(securePromptStore, userId, next);
     }
   };
-  const selectView = (view: CollectionView) => changePrefs({ ...prefs, view });
+  const toggleShowOnly = (value: CollectionShowOnly) =>
+    changePrefs({ ...prefs, filters: toggleFilter(prefs.filters, { group: "showOnly", value }) });
   const selectSort = (sort: CollectionSort) => changePrefs({ ...prefs, sort });
   const selectLayout = (layout: CollectionLayout) => changePrefs({ ...prefs, layout });
 
   const crests = useMemo(() => crestFilters(jerseys), [jerseys]);
   const collectionView = useMemo(
-    () => buildCollectionView({ jerseys, teamKey, view: prefs.view, sort: prefs.sort }),
-    [jerseys, teamKey, prefs.view, prefs.sort],
+    () =>
+      buildCollectionView({
+        jerseys,
+        sideKey: teamKey,
+        filters: prefs.filters,
+        sort: prefs.sort,
+      }),
+    [jerseys, teamKey, prefs.filters, prefs.sort],
   );
   const columns = useGridColumns();
   const listRows = useMemo(
@@ -235,7 +248,7 @@ function CollectionHome() {
 
   const showAll = () => {
     setTeamKey(null);
-    selectView("all");
+    changePrefs({ ...prefs, filters: NO_COLLECTION_FILTERS });
   };
 
   const retry = () => {
@@ -338,17 +351,20 @@ function CollectionHome() {
         <>
           <CrestFilterBar
             crests={crests}
-            selected={collectionView.teamKey}
+            selected={collectionView.sideKey}
             accessToken={accessToken}
             onSelect={setTeamKey}
             onViewControlPress={() => setViewSortOpen(true)}
           />
-          {prefs.view === "all" ? null : (
+          {activeFilters(prefs.filters).map((filter) => (
             <ActiveViewChip
-              label={copy.collection.views[prefs.view]}
-              onClear={() => selectView("all")}
+              key={filter.key}
+              label={filter.label}
+              onClear={() =>
+                changePrefs({ ...prefs, filters: toggleFilter(prefs.filters, filter) })
+              }
             />
-          )}
+          ))}
           {collectionView.noResult ? (
             <FilteredEmpty title={collectionView.noResult.title} onClear={showAll} />
           ) : (
@@ -362,10 +378,9 @@ function CollectionHome() {
           )}
           <ViewSortSheet
             visible={viewSortOpen}
-            view={prefs.view}
             sort={prefs.sort}
-            viewCounts={collectionView.viewCounts}
-            onSelectView={selectView}
+            showOnly={showOnlyOptions(collectionView.beforeFilters, prefs.filters)}
+            onToggleShowOnly={toggleShowOnly}
             onSelectSort={selectSort}
             onDismiss={() => setViewSortOpen(false)}
           />

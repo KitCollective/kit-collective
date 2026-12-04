@@ -1,21 +1,30 @@
-import type { CollectionSort, CollectionView } from "@/collection/collection-view-model";
+import type { CollectionFilterType, CollectionShowOnly } from "@/collection/collection-filter";
+import type { CollectionSort } from "@/collection/collection-view-model";
 import type { CollectionLayout } from "@/collection/collection-view-prefs";
 import type { RailGrouping } from "@/collection/rail-view-model";
 import type { Copy } from "../index";
 
-const views: Record<CollectionView, string> = {
-  all: "All",
-  open: "Open for bids",
-  bids: "With bids",
-  private: "Private",
+const sorts: Record<CollectionSort, string> = {
+  newest: "Newest",
+  oldestSeason: "Oldest season",
+  sideAZ: "Team A–Z",
 };
 
-const sorts: Record<CollectionSort, string> = {
-  latest: "Recently added",
-  club: "Club A–Z",
-  seasonNewest: "Season, newest first",
-  seasonOldest: "Season, oldest first",
+const filterTypes: Record<CollectionFilterType, string> = {
+  home: "Home",
+  away: "Away",
+  third: "Third",
+  gk: "Goalkeeper",
 };
+
+const showOnly: Record<CollectionShowOnly, string> = {
+  openForBids: "Open for bids",
+  playerPrint: "With player print",
+  signed: "Signed",
+  missingData: "Missing data",
+};
+
+const decade = (shortYear: string) => `${shortYear}s`;
 
 const layouts: Record<CollectionLayout, string> = {
   grid: "Grid",
@@ -52,24 +61,46 @@ export const collection: Copy["collection"] = {
     hint: "You're seeing the collection as it was last time.",
   },
   loading: "Loading your collection",
-  views,
+  summary: {
+    jerseys: (count: number) => `${count} ${count === 1 ? "jersey" : "jerseys"}`,
+    sides: (count: number) => `${count} ${count === 1 ? "team" : "teams"}`,
+    oldestFrom: (year: number) => `oldest from ${year}`,
+    separator: " · ",
+  },
+  search: {
+    placeholder: "Search the collection",
+  },
   sorts,
+  filter: {
+    title: "Filter",
+    reset: "Reset",
+    show: (count: number) => `Show ${count} ${count === 1 ? "jersey" : "jerseys"}`,
+    groups: {
+      decade: "Decade",
+      type: "Type",
+      showOnly: "Show only",
+    },
+    decade: (start: number) => decade(String(start % 100).padStart(2, "0")),
+    types: filterTypes,
+    showOnly,
+    remove: (label: string) => `Remove filter ${label}`,
+  },
   layouts,
   railGroupings,
   rail: {
     unknownDecade: "Unknown decade",
-    decade: (shortYear: string) => `${shortYear}s`,
+    decade,
     noLeague: "No league",
   },
   tile: {
+    new: "New",
     bids: (count: number) => `${count} ${count === 1 ? "bid" : "bids"}`,
+    missingSeason: "Missing season",
+    missingSide: "Missing team",
     private: "Private",
   },
   noResult: {
-    all: (team: string | null) => `No ${jerseysOf(team)}`,
-    open: (team: string | null) => `No ${jerseysOf(team)} open for bids`,
-    bids: (team: string | null) => `No ${jerseysOf(team)} with bids`,
-    private: (team: string | null) => `No private ${jerseysOf(team)}`,
+    title: (team: string | null) => `No ${jerseysOf(team)} found`,
     showAll: "Show all jerseys",
   },
   crestFilter: {
@@ -81,6 +112,7 @@ export const collection: Copy["collection"] = {
     view: "View",
     sort: "Sort",
   },
-  clearView: (label: string) => `Clear view ${label}`,
+  /** The active filter chip's remove action until slice 2 replaces `ActiveViewChip`. */
+  clearView: (label: string) => `Remove filter ${label}`,
   favoritesMeta: (count: number) => `${count} ${count === 1 ? "jersey" : "jerseys"}`,
 };

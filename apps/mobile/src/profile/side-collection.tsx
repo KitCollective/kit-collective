@@ -1,12 +1,18 @@
 import type { CollectionJersey } from "@kit/api-contract";
 import { useState } from "react";
 import { ActiveViewChip } from "@/collection/active-view-chip";
+import {
+  activeFilters,
+  type CollectionFilters,
+  NO_COLLECTION_FILTERS,
+  showOnlyOptions,
+  toggleFilter,
+} from "@/collection/collection-filter";
 import { CollectionGrid } from "@/collection/collection-grid";
 import { CollectionLoading } from "@/collection/collection-loading";
 import {
   buildCollectionView,
   type CollectionSort,
-  type CollectionView,
   crestFilters,
   toListRows,
 } from "@/collection/collection-view-model";
@@ -39,8 +45,8 @@ export function SideCollection({
   bottomInset,
   onOpen,
 }: SideCollectionProps) {
-  const [view, setView] = useState<CollectionView>("all");
-  const [sort, setSort] = useState<CollectionSort>("latest");
+  const [filters, setFilters] = useState<CollectionFilters>(NO_COLLECTION_FILTERS);
+  const [sort, setSort] = useState<CollectionSort>("newest");
   const [viewSortOpen, setViewSortOpen] = useState(false);
   const columns = useGridColumns();
 
@@ -60,24 +66,28 @@ export function SideCollection({
   }
 
   const jerseys = state.value;
-  const collection = buildCollectionView({ jerseys, teamKey, view, sort });
+  const collection = buildCollectionView({ jerseys, sideKey: teamKey, filters, sort });
   const showAll = () => {
     onSelectSide(null);
-    setView("all");
+    setFilters(NO_COLLECTION_FILTERS);
   };
 
   return (
     <>
       <CrestFilterBar
         crests={crestFilters(jerseys)}
-        selected={collection.teamKey}
+        selected={collection.sideKey}
         accessToken={accessToken}
         onSelect={onSelectSide}
         onViewControlPress={() => setViewSortOpen(true)}
       />
-      {view === "all" ? null : (
-        <ActiveViewChip label={copy.collection.views[view]} onClear={() => setView("all")} />
-      )}
+      {activeFilters(filters).map((filter) => (
+        <ActiveViewChip
+          key={filter.key}
+          label={filter.label}
+          onClear={() => setFilters(toggleFilter(filters, filter))}
+        />
+      ))}
       {collection.noResult ? (
         <FilteredEmpty title={collection.noResult.title} onClear={showAll} />
       ) : (
@@ -91,10 +101,11 @@ export function SideCollection({
       )}
       <ViewSortSheet
         visible={viewSortOpen}
-        view={view}
         sort={sort}
-        viewCounts={collection.viewCounts}
-        onSelectView={setView}
+        showOnly={showOnlyOptions(collection.beforeFilters, filters)}
+        onToggleShowOnly={(value) =>
+          setFilters(toggleFilter(filters, { group: "showOnly", value }))
+        }
         onSelectSort={setSort}
         onDismiss={() => setViewSortOpen(false)}
       />
