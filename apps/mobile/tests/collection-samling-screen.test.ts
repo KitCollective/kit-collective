@@ -116,6 +116,14 @@ describe("Samling's tool row and side chips", () => {
     }
   });
 
+  it("opens Filtrér from the filter button, counting over the grid before its filters", () => {
+    const toolRow = read("src/collection/collection-tool-row.tsx");
+    expect(screen()).toContain("filterBase={collectionView.beforeFilters}");
+    expect(toolRow).toContain('testID="collection-filter"');
+    expect(toolRow).toContain("<FilterSheet");
+    expect(toolRow).toContain("onFiltersChange(filterSheet.draft);");
+  });
+
   it("offers to clear a filter that finds nothing", () => {
     expect(screen()).toContain("<FilteredEmpty");
     expect(screen()).toContain("onClear={showAll}");

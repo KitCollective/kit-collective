@@ -360,6 +360,7 @@ function CollectionHome() {
             onLayoutChange={selectLayout}
             filters={prefs.filters}
             onFiltersChange={changeFilters}
+            filterBase={collectionView.beforeFilters}
           />
           <SideChips chips={chips} accessToken={accessToken} onOpenSide={openSide} />
           {collectionView.noResult ? (
