@@ -1,5 +1,7 @@
 /** The seams between the picked photos and Vision grouping: prepare, partial piles. Pure. */
+import type { VisionGroupingOpenRequest } from "@kit/api-contract";
 import { inBatches, splitPreparedPhotos } from "./captureOverview";
+import { isUuid } from "./captureSession";
 import type { CaptureSessionState } from "./captureSessionTypes";
 
 /** Photos read and shrunk at once; a pile of sixteen in parallel stalls a slow device. */
@@ -29,6 +31,27 @@ export async function prepareGroupingPhotos(
     );
   }
   return splitPreparedPhotos(uris, prepared);
+}
+
+/**
+ * The request that opens a grouping job, or null when there is nothing to sort: one lone photo
+ * with no jersey to join. Ids that are not uuids are left out, as the API would refuse them.
+ */
+export function groupingOpenRequest(input: {
+  sessionId: string;
+  photoCount: number;
+  priorGroups: Array<{ photoIds: string[] }>;
+}): VisionGroupingOpenRequest | null {
+  const priorGroups = input.priorGroups
+    .map((group) => ({ photoIds: group.photoIds.filter((photoId) => isUuid(photoId)) }))
+    .filter((group) => group.photoIds.length > 0);
+  if (input.photoCount < 1 || (input.photoCount < 2 && priorGroups.length === 0)) {
+    return null;
+  }
+  return {
+    ...(isUuid(input.sessionId) ? { sessionId: input.sessionId } : {}),
+    ...(priorGroups.length > 0 ? { priorGroups } : {}),
+  };
 }
 
 /** Batches waiting behind the one being sent before making photos small pauses for the upload. */

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createCaptureSession } from "../src/capture/captureSession";
-import { uploadGroupingInBatches } from "../src/capture/groupingPrepare";
+import { groupingOpenRequest, uploadGroupingInBatches } from "../src/capture/groupingPrepare";
 
 const URIS = Array.from({ length: 23 }, (_, index) => `file:///photos/p-${index}.jpg`);
 
@@ -48,7 +48,7 @@ describe("uploading the photos for grouping in small batches", () => {
     });
 
     expect(batches.every((batch) => batch.length <= 5)).toBe(true);
-    expect(batches.flat()).toEqual(URIS.map((uri) => state.photoIdByUri![uri]));
+    expect(batches.flat()).toEqual(URIS.map((uri) => state.photoIdByUri?.[uri]));
     expect(outcome).toEqual({ uploadedUris: URIS, failedUris: [] });
   });
 
@@ -117,5 +117,34 @@ describe("uploading the photos for grouping in small batches", () => {
     expect(counted).toEqual(firstBatch);
     expect(outcome.uploadedUris).toEqual(firstBatch);
     expect(outcome.failedUris).toEqual([URIS[2], URIS[6], URIS[7], URIS[8], URIS[9]]);
+  });
+});
+
+describe("opening a grouping job", () => {
+  const SESSION = "0b7c1e2a-4d5f-4a6b-8c9d-0e1f2a3b4c5d";
+  const PRIOR = "1c8d2f3b-5e6a-4b7c-9dae-1f2a3b4c5d6e";
+
+  it("needs two photos, or one photo and a jersey to join", () => {
+    expect(groupingOpenRequest({ sessionId: SESSION, photoCount: 1, priorGroups: [] })).toBeNull();
+    expect(
+      groupingOpenRequest({
+        sessionId: SESSION,
+        photoCount: 1,
+        priorGroups: [{ photoIds: [PRIOR] }],
+      }),
+    ).toEqual({ sessionId: SESSION, priorGroups: [{ photoIds: [PRIOR] }] });
+    expect(groupingOpenRequest({ sessionId: SESSION, photoCount: 2, priorGroups: [] })).toEqual({
+      sessionId: SESSION,
+    });
+  });
+
+  it("drops ids that are not uuids rather than failing the job", () => {
+    expect(
+      groupingOpenRequest({
+        sessionId: "local-1",
+        photoCount: 3,
+        priorGroups: [{ photoIds: ["file:///a.jpg"] }, { photoIds: [PRIOR, "x"] }],
+      }),
+    ).toEqual({ priorGroups: [{ photoIds: [PRIOR] }] });
   });
 });
