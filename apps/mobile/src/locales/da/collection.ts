@@ -117,4 +117,19 @@ export const collection = {
   /** The active filter chip's remove action until slice 2 replaces `ActiveViewChip`. */
   clearView: (label: string) => `Fjern filter ${label}`,
   favoritesMeta: (count: number) => `${count} trøjer`,
+  /** Samling 2.1 C: the side page (`app/(tabs)/collection/side/[sideKey].tsx`). */
+  sidePage: {
+    back: "Tilbage til samlingen",
+    owned: "Dine trøjer",
+    seasons: {
+      span: (from: number, to: number) =>
+        from === to ? `hjemmetrøjer fra ${from}` : `hjemmetrøjer fra ${from} til ${to}`,
+      progress: (owned: number, total: number) => `${owned} af ${total} hjemmetrøjer`,
+      owned: (season: string) => `Hjemmetrøjen fra ${season}`,
+      wish: "+ Ønsk",
+      wished: "Ønsket",
+      wishLabel: (season: string) => `Ønsk hjemmetrøjen fra ${season}`,
+      wishedLabel: (season: string) => `Hjemmetrøjen fra ${season} er på din ønskeliste`,
+    },
+  },
 };
