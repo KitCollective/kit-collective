@@ -6,6 +6,7 @@ import {
   adminIngestJobIdParamSchema,
   adminIngestJobItemQuerySchema,
   adminIngestJobQuerySchema,
+  adminIngestMappingQuerySchema,
   adminIngestOrganizationIdParamSchema,
   adminIngestOrganizationQuerySchema,
   adminIngestStartRequestSchema,
@@ -50,6 +51,15 @@ export class AdminIngestController {
   @Get("budget")
   budget() {
     return this.ingest.adminBudget();
+  }
+
+  @Get("mappings")
+  mappings(@Query() query: Record<string, string | string[] | undefined>) {
+    const parsed = adminIngestMappingQuerySchema.safeParse(query);
+    if (!parsed.success) {
+      throw new BadRequestException("Invalid mappings query");
+    }
+    return this.ingest.adminMappings(parsed.data);
   }
 
   @Get("coverage")

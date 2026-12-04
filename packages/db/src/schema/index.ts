@@ -1604,10 +1604,13 @@ export const externalRef = pgTable(
     source: text("source").notNull(),
     entityKind: text("entity_kind", { enum: EXTERNAL_REF_ENTITY_KINDS }).notNull(),
     externalId: text("external_id").notNull(),
-    internalId: uuid("internal_id").notNull(),
+    /** Null exactly when the value is dropped: it means nothing in master data (0075). */
+    internalId: uuid("internal_id"),
+    dropped: boolean("dropped").notNull().default(false),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [
+    check("external_ref_dropped_check", sql`${table.dropped} = (${table.internalId} IS NULL)`),
     uniqueIndex("external_ref_source_kind_value_unique").on(
       table.source,
       table.entityKind,

@@ -317,3 +317,39 @@ export const adminIngestCoverageDrillSchema = z
 export type AdminIngestCoverageDrill = z.infer<typeof adminIngestCoverageDrillSchema>;
 
 export const adminIngestOrganizationIdParamSchema = z.object({ id: z.string().uuid() }).strict();
+
+/** Source values and what they mean in master data (ticket 39). */
+export const INGEST_MAPPING_KINDS = ["competition", "manufacturer"] as const;
+export const INGEST_MAPPING_VIEWS = ["unmapped", "mapped", "dropped"] as const;
+
+export const adminIngestMappingQuerySchema = adminPageQuerySchema.extend({
+  kind: z.enum(INGEST_MAPPING_KINDS).optional(),
+  view: z.enum(INGEST_MAPPING_VIEWS).default("unmapped"),
+});
+
+export type AdminIngestMappingQuery = z.infer<typeof adminIngestMappingQuerySchema>;
+
+export const adminIngestMappingRowSchema = z
+  .object({
+    kind: z.enum(INGEST_MAPPING_KINDS),
+    /** What a mapping is stored under: the FKA id, or `name:` and the lower-case name. */
+    key: z.string(),
+    /** The value as the source spells it; null for a stored mapping no issue has named. */
+    name: z.string().nullable(),
+    fkaId: z.string().nullable(),
+    /** Source pages that carry the value. */
+    pages: z.number().int().nonnegative(),
+    /** Open issues waiting on it. */
+    openIssues: z.number().int().nonnegative(),
+    mapsTo: z.object({ id: z.string().uuid(), name: z.string().nullable() }).strict().nullable(),
+    dropped: z.boolean(),
+  })
+  .strict();
+
+export type AdminIngestMappingRow = z.infer<typeof adminIngestMappingRowSchema>;
+
+export const adminIngestMappingListSchema = z
+  .object({ rows: z.array(adminIngestMappingRowSchema), total: z.number().int().nonnegative() })
+  .strict();
+
+export type AdminIngestMappingList = z.infer<typeof adminIngestMappingListSchema>;

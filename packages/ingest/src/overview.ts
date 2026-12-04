@@ -238,6 +238,102 @@ export async function kitsWithImageBySeason(
   return new Map(result.rows.map((row) => [row.label, row.kits]));
 }
 
+/** The source values a mapping can be made for (ticket 39). */
+export const MAPPING_KINDS = ["competition", "manufacturer"] as const;
+export type MappingKind = (typeof MAPPING_KINDS)[number];
+export type MappingView = "unmapped" | "mapped" | "dropped";
+
+export type MappingRow = {
+  kind: MappingKind;
+  /** The key a mapping is stored under: the FKA id, or `name:` and the lower-case name. */
+  key: string;
+  name: string | null;
+  fkaId: string | null;
+  pages: number;
+  openIssues: number;
+  mapsTo: { id: string; name: string | null } | null;
+  dropped: boolean;
+};
+
+/**
+ * Every competition and manufacturer value the ingest could not map, and every stored mapping,
+ * with how many source pages carry it (the pages of the issues that name it). Unmapped means an
+ * issue still waits on it and no mapping is stored; Mapped and Dropped are the stored mappings.
+ */
+export async function listMappings(
+  db: Queryable,
+  filter: { kind?: MappingKind; view: MappingView; limit: number; offset: number },
+): Promise<{ rows: MappingRow[]; total: number }> {
+  const result = await db.query<{
+    kind: MappingKind;
+    key: string;
+    name: string | null;
+    pages: number;
+    open_issues: number;
+    internal_id: string | null;
+    target_name: string | null;
+    dropped: boolean | null;
+    total: number;
+  }>(
+    `WITH named AS (
+       SELECT CASE i.code WHEN 'unmapped_competition' THEN 'competition' ELSE 'manufacturer' END AS kind,
+              COALESCE(NULLIF(i.details->>'fkaId', ''), 'name:' || lower(i.details->>'name')) AS key,
+              i.details->>'name' AS name, i.source_url_id, i.resolved_at
+       FROM ingest_issue i
+       WHERE i.code IN ('unmapped_competition', 'unmapped_manufacturer') AND i.details ? 'name'
+     ),
+     seen AS (
+       SELECT kind, key, min(name) AS name,
+              count(DISTINCT source_url_id)::int AS pages,
+              count(*) FILTER (WHERE resolved_at IS NULL)::int AS open_issues
+       FROM named GROUP BY kind, key
+     ),
+     stored AS (
+       SELECT entity_kind AS kind, external_id AS key, internal_id, dropped
+       FROM external_ref
+       WHERE source = 'fka' AND entity_kind IN ('competition', 'manufacturer')
+     ),
+     joined AS (
+       SELECT COALESCE(s.kind, r.kind) AS kind, COALESCE(s.key, r.key) AS key, s.name,
+              COALESCE(s.pages, 0) AS pages, COALESCE(s.open_issues, 0) AS open_issues,
+              r.internal_id, r.dropped, (r.key IS NOT NULL) AS is_stored
+       FROM seen s FULL JOIN stored r ON r.kind = s.kind AND r.key = s.key
+     )
+     SELECT j.kind, j.key, j.name, j.pages, j.open_issues, j.internal_id, j.dropped,
+            CASE j.kind
+              WHEN 'competition' THEN (SELECT c.name FROM competition c WHERE c.id = j.internal_id)
+              ELSE (SELECT cl.text FROM catalog_label cl
+                    WHERE cl.entity_type = 'manufacturer' AND cl.entity_id = j.internal_id
+                      AND cl.kind = 'label'
+                    ORDER BY CASE cl.locale WHEN 'en' THEN 0 WHEN 'mul' THEN 1 ELSE 2 END LIMIT 1)
+            END AS target_name,
+            count(*) OVER ()::int AS total
+     FROM joined j
+     WHERE ($1::text IS NULL OR j.kind = $1)
+       AND CASE $2::text
+             WHEN 'unmapped' THEN NOT j.is_stored AND j.open_issues > 0
+             WHEN 'mapped' THEN j.is_stored AND NOT j.dropped
+             ELSE j.is_stored AND j.dropped
+           END
+     ORDER BY j.pages DESC, j.name NULLS LAST, j.key
+     LIMIT $3 OFFSET $4`,
+    [filter.kind ?? null, filter.view, filter.limit, filter.offset],
+  );
+  return {
+    total: result.rows[0]?.total ?? 0,
+    rows: result.rows.map((row) => ({
+      kind: row.kind,
+      key: row.key,
+      name: row.name,
+      fkaId: row.key.startsWith("name:") ? null : row.key,
+      pages: row.pages,
+      openIssues: row.open_issues,
+      mapsTo: row.internal_id ? { id: row.internal_id, name: row.target_name } : null,
+      dropped: row.dropped === true,
+    })),
+  };
+}
+
 /** The same numbers for one organization, split per season. Null if the organization does not exist. */
 export async function clubDetail(
   db: Queryable,

@@ -388,6 +388,10 @@ _Avoid_: storing Track/Training as `special`; merging two homes that differ only
 A competition-specific NationalTeam roster (e.g. World Cup 2010 final 23) as distinct from the calendar-year NationalTeam kader on Transfermarkt. Hierarchy proof still uses the NT season grain; the WC-only cut stays open until a clean vendor page is confirmed.
 _Avoid_: treating every calendar-2010 Denmark kader row as a WC starter; inventing FIWC participants from empty HTML
 
+**Mapping**:
+What one source value means in master data: an FKA competition or manufacturer, by its FKA id or, without one, its name, mapped to a competition or a manufacturer, or marked dropped when it means nothing (a training kit's competition, say). Stored in `external_ref`; a dropped mapping has no internal id (migration 0075). Staff reads them under Ingest → Mappings in Admin: Unmapped (an open ingest issue still waits on the value), Mapped and Dropped, the value carried by most source pages first (ticket 39, built 2026-12-04). Mapping a value from Admin is ticket 40.
+_Avoid_: a list of dropped values apart from the mappings; mapping a value to a thing of another kind
+
 **Human-only ingest**:
 Football Data Seed issues stay `ready-for-human` only. Not `ready-for-agent`. Planner does not claim. Humans implement so hierarchy, join, and writes are done carefully.
 _Avoid_: `ready-for-agent` on this project's slices; PI dispatch on Football Data Seed; treating this label here as a missing-info wait
