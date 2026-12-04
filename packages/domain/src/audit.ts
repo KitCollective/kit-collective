@@ -13,6 +13,8 @@ export const STAFF_AUDIT_ACTIONS = [
   "user_jersey.restored",
   "user.suspended",
   "user.suspension_lifted",
+  "user.deleted",
+  "user.exported",
 ] as const;
 export type StaffAuditAction = (typeof STAFF_AUDIT_ACTIONS)[number];
 
