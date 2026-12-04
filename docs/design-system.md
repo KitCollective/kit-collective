@@ -639,6 +639,37 @@ Everyday: press 0.97; segment and switch 180 ms; filter underline 220 ms; sheet 
 These replace the 2026-10-09 first-session brand moments where they overlap; the Vision scan moment stays.
 Verify on a real device in a release build.
 
+**Revision 2026-12-04 · Ét flow · upload først, løbende trøjer** (approved by Nicklas after testing 104 photos on his iPhone)
+
+It changes the order of work behind the stage, how beats hand over, and leaving. The beats, motion rules and haptics of "Ét flow, one stage, five beats" stay unless named here.
+
+*Why.* With 104 photos the app closed at the move from "Gør klar" to sorting (all thumbs went inline in one request), the Collector waited for every photo before anything was sorted, and could not leave while photos were being made ready.
+
+*Order of work.*
+1. **Upload first.** After "Sortér", each photo is made small on the phone and uploaded to the server in small batches. The stage's "Gør klar" counter counts photos uploaded. No request carries more than one batch of photo data.
+2. **The server groups in batches.** Grouping starts as soon as the first batch of 20 is uploaded, not after the last. Each batch gets the stacks found so far as prior groups, so a back in a later batch can join its front from an earlier one. Batches never re-sort earlier stacks; a later batch may only add photos to a stack or start new ones.
+3. **Reading follows grouping per stack.** A stack is read as soon as it is grouped, not after all grouping ends.
+
+*Beats hand over early.*
+- **Rule 4 of the choreographer changes for beats 2–4:** a beat ends when its minimum time on screen has passed, its loop has finished the cycle, **and either its backend step is done or the next beat has enough to show**: beat 3 starts when the first stacks exist; beat 4 starts when **3 jerseys are read** (or all are, if fewer). The rest land through the same queue as they come; rows never reorder. *(Until 2026-12-04 a beat waited for its whole backend step.)*
+- The counter line says what is still arriving ("12 af 34 trøjer læst"); the progress bar keeps its beat ranges and fills with the work done, never backwards.
+- "Hæng N trøjer op" counts only the ready jerseys; it can be tapped before the rest are read. Jerseys still being read stay as drafts.
+
+*Leaving while it works ("Gå ud – vi giver besked").*
+- Leaving is allowed **once every photo is uploaded**. Before that, back means "Luk", as today, and the stage says the upload must finish first.
+- After upload, the back button reads "Gå ud – vi giver besked". **If push is not allowed**, a tap opens a sheet that asks for it first ("Slå beskeder til, så siger vi til, når dine trøjer er klar") with primary "Slå beskeder til" and quiet "Bliv her". Without push the Collector stays on the stage; there is no way out that loses the notice. *(Decided by Nicklas 2026-12-04: push is required before leaving.)*
+- The server sends **one push when the jerseys are ready to approve** (all read, or all that will be read): "Dine trøjer er klar · Hæng N op". It opens the stage at beat 4. The existing "Bunkerne er klar" push for sorting is replaced by this one for this flow.
+- On Samling the parked session shows as today ("Fortsæt"), with "N klar til at hænge op" when there are ready jerseys.
+
+*Grouping quality.*
+- Front and back of the same jersey must land in one stack. Vision compares colours and pattern, sponsor, collar, crest and kit maker, and treats a back with name and number as the back of a front with the same kit, not as a new jersey. Measured on a fixed test set of the Collector's own photos (`.scratch/vision-qa`); a change ships only if it does not lower the share of correct stacks.
+
+*Calm header.* The rule "one row holds back and the progress bar, title under it" holds for every beat, including the first and second, where today the back button sits alone under the bar. Titles are short enough for one line at large text ("Gør fotos klar", "Finder trøjer", "Læser trøjer"); the number moves to the counter line. In the condition sheet, "Spring over" and "Sortér selv i stedet" are compact pills (Revision 2026-12-02).
+
+*Open.*
+- Whether the per-stack read is a separate call per stack or batched per grouping batch is for the spec.
+- The Live Activity stays out of scope.
+
 ### Trøjerummet 7: accessibility floor
 WCAG AA for text and essential controls; 44pt targets (`ConditionScale` stars are 44pt; drag and an adjustable accessibility role stay required); Dynamic Type without clipped heights; screen-reader name with value and state; reduce motion.
 
