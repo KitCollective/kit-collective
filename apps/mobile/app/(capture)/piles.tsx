@@ -81,9 +81,8 @@ export default function PilesScreen() {
       <PresentedHeader
         title={copy.capture.piles.title}
         onClose={() => router.back()}
-        closeLabel={copy.capture.common.back}
-        closeIcon="chevron-back"
-        closeTestID="piles-back"
+        closeLabel={copy.capture.common.close}
+        closeTestID="piles-close"
         action={{
           icon: "arrow-undo-outline",
           label: copy.capture.piles.undo,

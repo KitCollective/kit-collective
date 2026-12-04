@@ -26,7 +26,7 @@ import { SearchScroll } from "@/search/search-section";
 import { SearchFailureBanner, SearchLoading } from "@/search/search-states";
 import { type SearchFailure, searchFailure } from "@/search/search-view-model";
 import { useStableSafeAreaInsets } from "@/theme/use-stable-safe-area-insets";
-import { Button, Crest, DrillHeader, Screen, Text } from "@/ui";
+import { Button, Crest, PresentedHeader, Screen, Text } from "@/ui";
 
 export default function ForeignJerseyDetailScreen() {
   const { jerseyId } = useLocalSearchParams<{ jerseyId: string }>();
@@ -134,11 +134,12 @@ export default function ForeignJerseyDetailScreen() {
   if (!peerJersey || !view) {
     return (
       <Screen testID={loading ? "foreign-jersey-loading" : "foreign-jersey-not-found"}>
-        <DrillHeader
-          // Not found is said on the back button's row; loading and a failure carry no title.
-          title={loading || failure ? "" : copy.search.notFoundTitle}
-          backLabel={copy.search.back}
-          onBack={() => router.back()}
+        {/* A full-screen modal closes with a cross; not found is said on its row. */}
+        <PresentedHeader
+          title={loading || failure ? undefined : copy.search.notFoundTitle}
+          onClose={() => router.back()}
+          closeLabel={copy.ui.sheet.close}
+          closeTestID="foreign-jersey-close"
         />
         {loading ? (
           <SearchLoading />

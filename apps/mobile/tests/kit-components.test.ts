@@ -76,7 +76,7 @@ describe("buttonStyle", () => {
 
 describe("iconButtonStyle", () => {
   it.each(both)("is a full hit target in every variant (%s)", (_name, theme) => {
-    for (const variant of ["plain", "filled", "onPhoto"] as const) {
+    for (const variant of ["plain", "soft", "filled"] as const) {
       const { container } = iconButtonStyle(theme, { variant });
       expect(container.width).toBeGreaterThanOrEqual(44);
       expect(container.height).toBeGreaterThanOrEqual(44);
@@ -85,8 +85,9 @@ describe("iconButtonStyle", () => {
       container: { backgroundColor: theme.color.fillPrimary },
       iconColor: "contentInverse",
     });
-    expect(iconButtonStyle(theme, { variant: "onPhoto" }).container.backgroundColor).toBe(
-      theme.color.surface,
+    // Back, close and the actions on a jersey photo share the soft look (Opstramning rule 1).
+    expect(iconButtonStyle(theme, { variant: "soft" }).container.backgroundColor).toBe(
+      theme.color.fillSecondary,
     );
   });
 });

@@ -88,9 +88,8 @@ export default function CheckSeasonScreen() {
     <Screen testID="capture-check" safeBottom>
       <PresentedHeader
         onClose={() => router.back()}
-        closeLabel={copy.capture.common.back}
-        closeIcon="chevron-back"
-        closeTestID="check-back"
+        closeLabel={copy.capture.common.close}
+        closeTestID="check-close"
         action={{
           trailingIcon: "chevron-forward",
           label: copy.capture.seasonCheck.skip,
@@ -128,9 +127,11 @@ export default function CheckSeasonScreen() {
             <Inline gap="sm" justify="between" wrap>
               <Text variant="body">{copy.capture.seasonCheck.failed}</Text>
               <Button
-                variant="text"
+                size="compact"
+                icon="refresh"
                 label={copy.capture.seasonCheck.retry}
                 onPress={seasons.retry}
+                testID="check-retry"
               />
             </Inline>
           ) : seasons.seasons ? (

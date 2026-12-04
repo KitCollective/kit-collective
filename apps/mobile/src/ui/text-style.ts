@@ -91,6 +91,29 @@ const printLineEm = 1.39;
 /** Descender plus half a capital: from the bottom of a line to the middle of its capitals. */
 const printCapMiddleEm = 0.439 + 0.688 / 2;
 
+/**
+ * How far below the top of a text's box the middle of its first line sits, at this Dynamic Type
+ * scale. For the printed face that is the middle of its capitals, which `textStyle` places with
+ * its margins; the margins do not scale, the line does. A button or mark beside a title that may
+ * wrap is centred on this line (Large text, rule 4).
+ */
+export function firstLineMiddle(
+  theme: Theme,
+  {
+    variant,
+    fontScale,
+    fontsEnabled = true,
+  }: { variant: TextVariant; fontScale: number; fontsEnabled?: boolean },
+): number {
+  const role = theme.type[variant];
+  const scale = Math.min(fontScale, maxScaleOf(variant) ?? fontScale);
+  const style = textStyle(theme, { variant, fontsEnabled });
+  if (style.marginTop === undefined) {
+    return (scale * style.lineHeight) / 2;
+  }
+  return style.marginTop + scale * (style.lineHeight - role.fontSize * printCapMiddleEm);
+}
+
 /** No height here on purpose: text must be free to grow with Dynamic Type. */
 export function textStyle(
   theme: Theme,

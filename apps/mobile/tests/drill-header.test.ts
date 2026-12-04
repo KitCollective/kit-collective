@@ -14,12 +14,12 @@ describe("DrillHeader: back, crest and title share one row", () => {
     expect(drillHeaderTitle({ hasMark: false, hasCaption: false })).toEqual({
       variant: "heading",
       numberOfLines: 2,
-      fit: false,
     });
   });
 
-  it("gives a page about a side or a collector the print title, fitted to the row", () => {
-    const page = { variant: "screenTitleSm", numberOfLines: 1, fit: true };
+  it("gives a page about a side or a collector the print title, wrapping instead of shrinking", () => {
+    // Large text, rule 4: a title wraps onto a second line; it is not fitted to one.
+    const page = { variant: "screenTitleSm", numberOfLines: 2 };
     expect(drillHeaderTitle({ hasMark: true, hasCaption: false })).toEqual(page);
     expect(drillHeaderTitle({ hasMark: false, hasCaption: true })).toEqual(page);
   });
@@ -27,14 +27,15 @@ describe("DrillHeader: back, crest and title share one row", () => {
   it("sets the crest and the title side by side on the back button's row", () => {
     const style = screenHeaderStyle(light);
     expect(style.drill.flexDirection).toBe("row");
-    expect(style.drill.alignItems).toBe("center");
+    // Top-aligned, so the back button stays on the title's first line when it wraps.
+    expect(style.drill.alignItems).toBe("flex-start");
     // Board "Opstramning · Søg · Landshold · Danmark": back at the screen's inset, 12 to the crest.
     expect(style.drill.paddingHorizontal).toBe(light.space.lg);
     expect(style.drill.gap).toBe(light.space.md);
     expect(style.drillIdentity).toMatchObject({
       flex: 1,
       flexDirection: "row",
-      alignItems: "center",
+      alignItems: "flex-start",
       gap: light.space.md,
     });
   });

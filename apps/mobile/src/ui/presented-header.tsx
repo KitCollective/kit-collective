@@ -1,11 +1,10 @@
-import { Text as NativeText, View } from "react-native";
+import { View } from "react-native";
 import { useKitTheme } from "@/kit-theme";
-import { useKitFontsEnabled } from "@/theme/brand-fonts";
 import { Button, type ButtonProps } from "./button";
 import { IconButton, type IconButtonProps } from "./icon-button";
-import { presentedHeaderStyle, presentedTitleStyle } from "./presented-header-style";
+import { presentedHeaderStyle } from "./presented-header-style";
 import { Text } from "./text";
-import { maxScaleOf } from "./text-style";
+import { useFirstLineSlots } from "./use-first-line-slots";
 import { useLargeText } from "./use-large-text";
 
 export type PresentedHeaderProps = {
@@ -49,33 +48,33 @@ export function PresentedHeader({
   testID,
 }: PresentedHeaderProps) {
   const theme = useKitTheme();
-  const fontsEnabled = useKitFontsEnabled();
   const { largeText } = useLargeText();
   const style = presentedHeaderStyle(theme);
+  const slots = useFirstLineSlots("screenTitle");
   const actionButton = action ? <Button size="compact" {...action} /> : null;
 
   const row = (
     <View testID={testID} style={style.row}>
-      <IconButton
-        variant="soft"
-        icon={closeIcon}
-        label={closeLabel}
-        onPress={onClose}
-        testID={closeTestID}
-      />
+      <View style={slots.slot}>
+        <IconButton
+          variant="soft"
+          icon={closeIcon}
+          label={closeLabel}
+          onPress={onClose}
+          testID={closeTestID}
+        />
+      </View>
       {title ? (
-        <View style={style.title}>
-          {/* The one place a title is fitted: it shares its row with the button and the action. */}
-          <NativeText
+        <View style={[style.title, slots.title]}>
+          {/* A long title wraps under itself; the buttons stay on its first line. */}
+          <Text
+            variant="screenTitle"
             accessibilityRole="header"
-            numberOfLines={1}
-            adjustsFontSizeToFit
-            maxFontSizeMultiplier={maxScaleOf("screenTitle")}
+            numberOfLines={2}
             testID={titleTestID}
-            style={presentedTitleStyle(theme, fontsEnabled)}
           >
             {title}
-          </NativeText>
+          </Text>
           {caption ? (
             <Text
               variant="caption"
@@ -90,8 +89,12 @@ export function PresentedHeader({
       ) : (
         <View style={style.spacer} />
       )}
-      {largeText ? null : actionButton}
-      {iconAction ? <IconButton variant="soft" {...iconAction} /> : null}
+      {largeText || !actionButton ? null : <View style={slots.slot}>{actionButton}</View>}
+      {iconAction ? (
+        <View style={slots.slot}>
+          <IconButton variant="soft" {...iconAction} />
+        </View>
+      ) : null}
     </View>
   );
 

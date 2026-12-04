@@ -62,6 +62,7 @@ export function PaywallSheet({
     >
       <View style={view.pitch ? style.closeAlone : style.close}>
         <IconButton
+          variant="soft"
           icon="close"
           label={copy.premium.sheet.close}
           onPress={onDismiss}
