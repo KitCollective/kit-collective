@@ -13,6 +13,9 @@ import {
   type AdminIngestJobRow,
   type AdminIngestMappingList,
   type AdminIngestMappingQuery,
+  type AdminIngestMappingSaveRequest,
+  type AdminIngestMappingSaveResult,
+  type AdminIngestMappingTargetList,
   type AdminIngestOrganizationList,
   type AdminIngestStartPreview,
   type AdminIngestStartRequest,
@@ -24,6 +27,8 @@ import {
   adminIngestJobListSchema,
   adminIngestJobRowSchema,
   adminIngestMappingListSchema,
+  adminIngestMappingSaveResultSchema,
+  adminIngestMappingTargetListSchema,
   adminIngestOrganizationListSchema,
   adminIngestStartPreviewSchema,
   type IngestJobControl,
@@ -37,6 +42,7 @@ import {
   clubsOverviewPage,
   controlIngestJob,
   createIngestJob,
+  createIngestJobIn,
   creditBudget,
   getIngestJob,
   getIngestJobForAdmin,
@@ -56,6 +62,7 @@ import {
   listIssues,
   listIssuesPage,
   listMappings,
+  MAX_URLS_PER_REQUEST,
   openIssueCounts,
   parseJobScope,
   resolveIssue,
@@ -521,6 +528,154 @@ export class IngestService {
         offset: query.offset,
       }),
     );
+  }
+
+  /** Competitions or manufacturers by name, to map a value to (ticket 40). */
+  async adminMappingTargets(
+    kind: "competition" | "manufacturer",
+    q: string,
+  ): Promise<AdminIngestMappingTargetList> {
+    const pattern = `%${q.replace(/[\\%_]/g, (char) => `\\${char}`)}%`;
+    const result =
+      kind === "competition"
+        ? await this.pool.query<{ id: string; name: string }>(
+            "SELECT id, name FROM competition WHERE name ILIKE $1 ORDER BY name, id LIMIT 20",
+            [pattern],
+          )
+        : await this.pool.query<{ id: string; name: string }>(
+            `SELECT DISTINCT ON (m.id) m.id, cl.text AS name
+             FROM manufacturer m
+             JOIN catalog_label cl ON cl.entity_type = 'manufacturer' AND cl.entity_id = m.id
+               AND cl.kind = 'label'
+             WHERE cl.text ILIKE $1
+             ORDER BY m.id, CASE cl.locale WHEN 'en' THEN 0 WHEN 'mul' THEN 1 ELSE 2 END
+             LIMIT 20`,
+            [pattern],
+          );
+    return adminIngestMappingTargetListSchema.parse({
+      rows: [...result.rows].sort((a, b) => a.name.localeCompare(b.name)),
+    });
+  }
+
+  /**
+   * Staff maps a source value to a competition or manufacturer, or marks it dropped (ticket 40).
+   * One transaction stores the mapping, resolves the open issues that waited on the value, queues
+   * their pages to be parsed again (no credits), makes a manufacturer value an alias of the
+   * manufacturer, and records it in the audit log.
+   */
+  async adminSaveMapping(
+    actorId: string,
+    request: AdminIngestMappingSaveRequest,
+  ): Promise<AdminIngestMappingSaveResult> {
+    const code = request.kind === "competition" ? "unmapped_competition" : "unmapped_manufacturer";
+    const targetId = request.target.type === "map" ? request.target.id : null;
+    return inTransaction(this.pool, async (tx) => {
+      if (targetId) {
+        const target =
+          request.kind === "competition"
+            ? await tx.query("SELECT 1 FROM competition WHERE id = $1", [targetId])
+            : await tx.query("SELECT 1 FROM manufacturer WHERE id = $1", [targetId]);
+        if (target.rows.length === 0) {
+          throw new BadRequestException(`That is not a ${request.kind} in master data.`);
+        }
+      }
+      const before = await tx.query<{ internal_id: string | null; dropped: boolean }>(
+        `SELECT internal_id, dropped FROM external_ref
+         WHERE source = 'fka' AND entity_kind = $1 AND external_id = $2 FOR UPDATE`,
+        [request.kind, request.key],
+      );
+      const saved = await tx.query<{ id: string }>(
+        `INSERT INTO external_ref (source, entity_kind, external_id, internal_id, dropped)
+         VALUES ('fka', $1, $2, $3, $4)
+         ON CONFLICT (source, entity_kind, external_id)
+           DO UPDATE SET internal_id = EXCLUDED.internal_id, dropped = EXCLUDED.dropped
+         RETURNING id`,
+        [request.kind, request.key, targetId, targetId === null],
+      );
+      const resolved = await tx.query<{ source_url_id: string | null; name: string | null }>(
+        `UPDATE ingest_issue SET resolved_at = now(), resolved_by = $1, resolution = $2
+         WHERE resolved_at IS NULL AND code = $3 AND details ? 'name'
+           AND COALESCE(NULLIF(details->>'fkaId', ''), 'name:' || lower(details->>'name')) = $4
+         RETURNING source_url_id, details->>'name' AS name`,
+        [actorId, targetId ? "Mapped in Admin" : "Dropped in Admin", code, request.key],
+      );
+      const pageIds = [
+        ...new Set(resolved.rows.map((row) => row.source_url_id).filter((id) => id !== null)),
+      ];
+      let jobId: string | null = null;
+      let pagesQueued = 0;
+      if (pageIds.length > 0) {
+        const urls = await tx.query<{ url: string }>(
+          "SELECT url FROM source_url WHERE id = ANY($1::uuid[]) ORDER BY url",
+          [pageIds],
+        );
+        for (let start = 0; start < urls.rows.length; start += MAX_URLS_PER_REQUEST) {
+          const chunk = urls.rows.slice(start, start + MAX_URLS_PER_REQUEST).map((row) => row.url);
+          try {
+            const job = await createIngestJobIn(tx, {
+              scope: { kind: "urls", urls: chunk },
+              mode: "reparse",
+              requestedBy: actorId,
+            });
+            jobId ??= job.id;
+            pagesQueued += job.itemTotal;
+          } catch (error) {
+            // A page with no archived copy cannot be parsed again; it waits for the next fetch.
+            if (!(error instanceof JobRequestError && error.code === "empty_scope")) {
+              throw error;
+            }
+          }
+        }
+      }
+      if (request.kind === "manufacturer" && targetId) {
+        const names = new Set(
+          resolved.rows.map((row) => row.name).filter((name): name is string => Boolean(name)),
+        );
+        if (names.size === 0) {
+          const named = await tx.query<{ name: string }>(
+            `SELECT details->>'name' AS name FROM ingest_issue
+             WHERE code = $1 AND details ? 'name'
+               AND COALESCE(NULLIF(details->>'fkaId', ''), 'name:' || lower(details->>'name')) = $2
+             LIMIT 1`,
+            [code, request.key],
+          );
+          for (const row of named.rows) {
+            names.add(row.name);
+          }
+        }
+        for (const name of names) {
+          await tx.query(
+            `INSERT INTO catalog_label (entity_type, entity_id, locale, kind, text, source)
+             SELECT 'manufacturer', $1, 'mul', 'alias', $2, 'admin'
+             WHERE NOT EXISTS (
+               SELECT 1 FROM catalog_label
+               WHERE entity_type = 'manufacturer' AND entity_id = $1 AND kind = 'alias'
+                 AND lower(text) = lower($2))`,
+            [targetId, name],
+          );
+        }
+      }
+      const prior = before.rows[0];
+      await recordStaffActionOnConnection(tx, {
+        actorId,
+        action: "ingest_mapping.saved",
+        target: { type: "ingest_mapping", id: saved.rows[0]?.id ?? null },
+        before: prior ? { mapsTo: prior.internal_id, dropped: prior.dropped } : null,
+        after: {
+          kind: request.kind,
+          key: request.key,
+          mapsTo: targetId,
+          dropped: targetId === null,
+          issuesResolved: resolved.rows.length,
+          pagesQueued,
+        },
+      });
+      return adminIngestMappingSaveResultSchema.parse({
+        issuesResolved: resolved.rows.length,
+        pagesQueued,
+        jobId,
+      });
+    });
   }
 
   /** Clubs and national teams by name, to pick a job's scope (ticket 36). */

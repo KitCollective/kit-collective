@@ -1,13 +1,17 @@
 import {
+  type AdminIngestMappingRow,
+  type AdminIngestMappingSaveResult,
   adminIngestMappingListSchema,
   INGEST_MAPPING_KINDS,
   INGEST_MAPPING_VIEWS,
 } from "@kit/api-contract";
+import { useState } from "react";
 import { useApiResource } from "../api/use-api-resource.js";
 import { oneOf, useListAddress } from "../components/list-address.js";
-import { pageParams, TablePagination } from "../components/TablePagination.js";
+import { MapValueSheet } from "../components/MapValueSheet.js";
+import { lastPage, pageParams, TablePagination } from "../components/TablePagination.js";
 
-const COLUMNS = 5;
+const COLUMNS = 6;
 
 function formatMappingView(view: (typeof INGEST_MAPPING_VIEWS)[number]): string {
   switch (view) {
@@ -28,11 +32,22 @@ function formatMappingKind(kind: (typeof INGEST_MAPPING_KINDS)[number]): string 
   return kind === "competition" ? "Competition" : "Manufacturer";
 }
 
+function savedSentence({ issuesResolved, pagesQueued }: AdminIngestMappingSaveResult): string {
+  const issues = `${issuesResolved} ${issuesResolved === 1 ? "issue" : "issues"} resolved`;
+  if (pagesQueued === 0) {
+    return `${issues}, no pages to parse again.`;
+  }
+  return `${issues}, ${pagesQueued} ${pagesQueued === 1 ? "page" : "pages"} queued to parse again.`;
+}
+
 /** Source values and what they mean in master data, the most-carried first (ticket 39). */
 export function IngestMappingsTable() {
   const { params: address, page, change } = useListAddress();
   const view = oneOf(INGEST_MAPPING_VIEWS, address.get("mapping")) ?? "unmapped";
   const kind = oneOf(INGEST_MAPPING_KINDS, address.get("kind"));
+  const [revision, setRevision] = useState(0);
+  const [mapping, setMapping] = useState<AdminIngestMappingRow | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
 
   const query = pageParams(page);
   query.set("view", view);
@@ -40,8 +55,19 @@ export function IngestMappingsTable() {
   const { data, error, loading } = useApiResource(
     `/admin/ingest/mappings?${query}`,
     adminIngestMappingListSchema,
-    { failure: "Failed to load the mappings" },
+    { failure: "Failed to load the mappings", revision },
   );
+
+  function saved(result: AdminIngestMappingSaveResult) {
+    const name = mapping?.name ?? mapping?.key ?? "The value";
+    setMapping(null);
+    setNotice(`${name} saved. ${savedSentence(result)}`);
+    // A mapped value leaves Unmapped; when it was the last on the page, show the page before.
+    if (view === "unmapped" && data && data.rows.length === 1 && page > 0) {
+      change({ page: Math.min(page - 1, lastPage(data.total - 1)) });
+    }
+    setRevision((value) => value + 1);
+  }
 
   return (
     <>
@@ -78,6 +104,11 @@ export function IngestMappingsTable() {
       </div>
 
       {error ? <div className="banner-error">{error}</div> : null}
+      {notice ? (
+        <div className="banner-success" role="status">
+          {notice}
+        </div>
+      ) : null}
 
       <div className="data-table-wrap">
         <table className="data-table">
@@ -88,6 +119,7 @@ export function IngestMappingsTable() {
               <th scope="col">Pages</th>
               <th scope="col">Waiting issues</th>
               <th scope="col">Means</th>
+              <th scope="col" aria-label="Actions" />
             </tr>
           </thead>
           <tbody>
@@ -127,6 +159,19 @@ export function IngestMappingsTable() {
                   <td className="data-table-mono">{row.pages}</td>
                   <td className="data-table-mono">{row.openIssues}</td>
                   <td>{row.dropped ? "Dropped" : (row.mapsTo?.name ?? "—")}</td>
+                  <td className="data-table-row-actions">
+                    <button
+                      type="button"
+                      className="btn btn-secondary"
+                      aria-label={`Map ${row.name ?? row.key}`}
+                      onClick={() => {
+                        setNotice(null);
+                        setMapping(row);
+                      }}
+                    >
+                      {view === "unmapped" ? "Map" : "Change"}
+                    </button>
+                  </td>
                 </tr>
               ))
             )}
@@ -141,6 +186,8 @@ export function IngestMappingsTable() {
         loading={loading}
         onPage={(next) => change({ page: next })}
       />
+
+      <MapValueSheet value={mapping} onCancel={() => setMapping(null)} onSaved={saved} />
     </>
   );
 }

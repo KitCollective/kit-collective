@@ -534,7 +534,8 @@ export async function resolveIssue(
   if (input.mapping) {
     await db.query(
       `INSERT INTO external_ref (source, entity_kind, external_id, internal_id) VALUES ($1,$2,$3,$4)
-       ON CONFLICT (source, entity_kind, external_id) DO UPDATE SET internal_id = EXCLUDED.internal_id`,
+       ON CONFLICT (source, entity_kind, external_id)
+         DO UPDATE SET internal_id = EXCLUDED.internal_id, dropped = false`,
       [
         input.mapping.source,
         input.mapping.entityKind,

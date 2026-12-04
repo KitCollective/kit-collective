@@ -353,3 +353,43 @@ export const adminIngestMappingListSchema = z
   .strict();
 
 export type AdminIngestMappingList = z.infer<typeof adminIngestMappingListSchema>;
+
+/** What a mapping can mean (ticket 40). */
+export const adminIngestMappingTargetQuerySchema = z
+  .object({ kind: z.enum(INGEST_MAPPING_KINDS), q: z.string().trim().min(1).max(100) })
+  .strict();
+
+export const adminIngestMappingTargetListSchema = z
+  .object({
+    rows: z.array(z.object({ id: z.string().uuid(), name: z.string() }).strict()),
+  })
+  .strict();
+
+export type AdminIngestMappingTargetList = z.infer<typeof adminIngestMappingTargetListSchema>;
+
+/** Map a value to a thing of its own kind, or mark it dropped. */
+export const adminIngestMappingSaveRequestSchema = z
+  .object({
+    kind: z.enum(INGEST_MAPPING_KINDS),
+    key: z.string().trim().min(1).max(300),
+    target: z.discriminatedUnion("type", [
+      z.object({ type: z.literal("map"), id: z.string().uuid() }).strict(),
+      z.object({ type: z.literal("dropped") }).strict(),
+    ]),
+  })
+  .strict();
+
+export type AdminIngestMappingSaveRequest = z.infer<typeof adminIngestMappingSaveRequestSchema>;
+
+export const adminIngestMappingSaveResultSchema = z
+  .object({
+    /** Open issues that waited on the value and are now resolved. */
+    issuesResolved: z.number().int().nonnegative(),
+    /** Their source pages, queued to be parsed again; it costs no credits. */
+    pagesQueued: z.number().int().nonnegative(),
+    /** The reparse job, when one was queued. */
+    jobId: z.string().uuid().nullable(),
+  })
+  .strict();
+
+export type AdminIngestMappingSaveResult = z.infer<typeof adminIngestMappingSaveResultSchema>;

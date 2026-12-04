@@ -185,90 +185,103 @@ export async function createIngestJob(
    */
   alongside?: (tx: TransactionClient, created: JobSummary & { id: string }) => Promise<void>,
 ): Promise<JobSummary> {
+  return inTransaction(source, (tx) => createIngestJobIn(tx, request, alongside)).catch(
+    (error: unknown) => {
+      if (error instanceof DryRunRollback) {
+        return error.summary;
+      }
+      throw error;
+    },
+  );
+}
+
+/**
+ * The job itself, written on a transaction the caller holds: Admin queues a reparse in the same
+ * transaction as the mapping that caused it (ticket 40). A dry run throws `DryRunRollback`, which
+ * the caller's transaction must roll back.
+ */
+export async function createIngestJobIn(
+  tx: TransactionClient,
+  request: CreateJobRequest,
+  alongside?: (tx: TransactionClient, created: JobSummary & { id: string }) => Promise<void>,
+): Promise<JobSummary> {
   if (request.maxCredits !== undefined && request.maxCredits !== null && request.maxCredits <= 0) {
     throw new JobRequestError("maxCredits must be positive", "invalid_max_credits");
   }
-  return inTransaction(source, async (tx) => {
-    const { ids, unknownUrls } = await resolveScopeUrlIds(tx, request.scope);
-    let eligible: { id: string; raw_page_id: string | null }[];
-    if (request.mode === "fetch") {
-      const rows = await tx.query<{ id: string; raw_page_id: string | null }>(
-        `SELECT su.id, NULL::uuid AS raw_page_id FROM source_url su
+  const { ids, unknownUrls } = await resolveScopeUrlIds(tx, request.scope);
+  let eligible: { id: string; raw_page_id: string | null }[];
+  if (request.mode === "fetch") {
+    const rows = await tx.query<{ id: string; raw_page_id: string | null }>(
+      `SELECT su.id, NULL::uuid AS raw_page_id FROM source_url su
          WHERE su.id = ANY($1::uuid[])
            AND su.status <> 'ignored'
            AND ($2::boolean OR su.status <> 'fetched')`,
-        [ids, request.refetch === true],
-      );
-      eligible = rows.rows;
-    } else {
-      const rows = await tx.query<{ id: string; raw_page_id: string | null }>(
-        `SELECT su.id,
+      [ids, request.refetch === true],
+    );
+    eligible = rows.rows;
+  } else {
+    const rows = await tx.query<{ id: string; raw_page_id: string | null }>(
+      `SELECT su.id,
                 (SELECT rp.id FROM raw_page rp WHERE rp.source_url_id = su.id AND rp.http_status = 200
                  ORDER BY rp.fetched_at DESC LIMIT 1) AS raw_page_id
          FROM source_url su WHERE su.id = ANY($1::uuid[])`,
-        [ids],
-      );
-      eligible = rows.rows.filter((row) => row.raw_page_id !== null);
-    }
-    const creditsEstimated = request.mode === "fetch" ? eligible.length * CREDITS_PER_PAGE : 0;
-    const summary: JobSummary = {
-      id: null,
-      dryRun: request.dryRun === true,
-      mode: request.mode,
-      scope: request.scope,
-      status: request.dryRun ? "dry_run" : "queued",
-      itemTotal: eligible.length,
-      creditsEstimated,
-      maxCredits: request.maxCredits ?? null,
-      unknownUrls,
-    };
-    if (request.dryRun) {
-      // A dry run must leave no trace — not even registered single URLs.
-      throw new DryRunRollback(summary);
-    }
-    if (eligible.length === 0) {
-      throw new JobRequestError("Scope resolved to no eligible URLs", "empty_scope");
-    }
-    const job = await tx.query<{ id: string }>(
-      `INSERT INTO ingest_job (scope_kind, scope, mode, status, requested_by, idempotency_key, callback_url,
+      [ids],
+    );
+    eligible = rows.rows.filter((row) => row.raw_page_id !== null);
+  }
+  const creditsEstimated = request.mode === "fetch" ? eligible.length * CREDITS_PER_PAGE : 0;
+  const summary: JobSummary = {
+    id: null,
+    dryRun: request.dryRun === true,
+    mode: request.mode,
+    scope: request.scope,
+    status: request.dryRun ? "dry_run" : "queued",
+    itemTotal: eligible.length,
+    creditsEstimated,
+    maxCredits: request.maxCredits ?? null,
+    unknownUrls,
+  };
+  if (request.dryRun) {
+    // A dry run must leave no trace — not even registered single URLs.
+    throw new DryRunRollback(summary);
+  }
+  if (eligible.length === 0) {
+    throw new JobRequestError("Scope resolved to no eligible URLs", "empty_scope");
+  }
+  const job = await tx.query<{ id: string }>(
+    `INSERT INTO ingest_job (scope_kind, scope, mode, status, requested_by, idempotency_key, callback_url,
                                max_credits, credits_estimated, item_total)
        VALUES ($1,$2,$3,'queued',$4,$5,$6,$7,$8,$9) RETURNING id`,
-      [
-        request.scope.kind,
-        JSON.stringify(request.scope),
-        request.mode,
-        request.requestedBy ?? null,
-        request.idempotencyKey ?? null,
-        request.callbackUrl ?? null,
-        request.maxCredits ?? null,
-        creditsEstimated,
-        eligible.length,
-      ],
-    );
-    const jobId = requireRow(job.rows, "ingest_job").id;
-    await tx.query(
-      `INSERT INTO ingest_job_item (job_id, source_url_id, status, raw_page_id)
+    [
+      request.scope.kind,
+      JSON.stringify(request.scope),
+      request.mode,
+      request.requestedBy ?? null,
+      request.idempotencyKey ?? null,
+      request.callbackUrl ?? null,
+      request.maxCredits ?? null,
+      creditsEstimated,
+      eligible.length,
+    ],
+  );
+  const jobId = requireRow(job.rows, "ingest_job").id;
+  await tx.query(
+    `INSERT INTO ingest_job_item (job_id, source_url_id, status, raw_page_id)
        SELECT $1, e.id, $2::ingest_item_status, e.raw_page_id
        FROM unnest($3::uuid[], $4::uuid[]) AS e(id, raw_page_id)`,
-      [
-        jobId,
-        request.mode === "fetch" ? "pending" : "fetched",
-        eligible.map((row) => row.id),
-        eligible.map((row) => row.raw_page_id),
-      ],
-    );
-    const created = { ...summary, id: jobId };
-    await alongside?.(tx, created);
-    return created;
-  }).catch((error: unknown) => {
-    if (error instanceof DryRunRollback) {
-      return error.summary;
-    }
-    throw error;
-  });
+    [
+      jobId,
+      request.mode === "fetch" ? "pending" : "fetched",
+      eligible.map((row) => row.id),
+      eligible.map((row) => row.raw_page_id),
+    ],
+  );
+  const created = { ...summary, id: jobId };
+  await alongside?.(tx, created);
+  return created;
 }
 
-class DryRunRollback extends Error {
+export class DryRunRollback extends Error {
   constructor(readonly summary: JobSummary) {
     super("dry run");
   }
