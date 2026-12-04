@@ -31,6 +31,87 @@ export async function prepareGroupingPhotos(
   return splitPreparedPhotos(uris, prepared);
 }
 
+/** Batches waiting behind the one being sent before making photos small pauses for the upload. */
+const UPLOAD_BATCHES_AHEAD = 2;
+
+export type GroupingUploadOutcome = {
+  /** Photos the server has, in the order they went. */
+  uploadedUris: string[];
+  /** Photos that could not be made small or whose batch did not go through (Prøv igen). */
+  failedUris: string[];
+};
+
+/**
+ * Makes the photos small and uploads them in batches of `batchSize` as they are ready, so the
+ * server can sort the first ones while the rest are still on the phone. One batch is sent at a
+ * time, and making photos small pauses when a slow upload falls behind, so only a few batches of
+ * photo data are ever held at once. A photo counts (`onUploaded`) when its batch is uploaded.
+ */
+export async function uploadGroupingInBatches(
+  state: CaptureSessionState,
+  uris: string[],
+  deps: {
+    batchSize: number;
+    read: (uri: string) => Promise<string>;
+    send: (photos: PreparedGroupingPhoto[]) => Promise<void>;
+    onUploaded?: (uri: string) => void;
+  },
+): Promise<GroupingUploadOutcome> {
+  const uploaded: string[] = [];
+  const failed = new Set<string>();
+  let ready: Array<{ uri: string; photo: PreparedGroupingPhoto }> = [];
+  let sending: Promise<void> = Promise.resolve();
+  let queued = 0;
+
+  const queue = (batch: typeof ready) => {
+    queued += 1;
+    sending = sending.then(async () => {
+      try {
+        await deps.send(batch.map((entry) => entry.photo));
+        for (const { uri } of batch) {
+          uploaded.push(uri);
+          deps.onUploaded?.(uri);
+        }
+      } catch {
+        for (const { uri } of batch) {
+          failed.add(uri);
+        }
+      } finally {
+        queued -= 1;
+      }
+    });
+  };
+
+  for (const group of inBatches(uris, GROUPING_PREPARE_BATCH)) {
+    if (queued > UPLOAD_BATCHES_AHEAD) {
+      await sending;
+    }
+    const results = await Promise.allSettled(
+      group.map(async (uri) => ({
+        photoId: state.photoIdByUri?.[uri] ?? "",
+        contentBase64: await deps.read(uri),
+      })),
+    );
+    for (const [index, uri] of group.entries()) {
+      const result = results[index];
+      if (result?.status === "fulfilled") {
+        ready.push({ uri, photo: result.value });
+      } else {
+        failed.add(uri);
+      }
+    }
+    while (ready.length >= deps.batchSize) {
+      queue(ready.slice(0, deps.batchSize));
+      ready = ready.slice(deps.batchSize);
+    }
+  }
+  if (ready.length > 0) {
+    queue(ready);
+  }
+  await sending;
+  return { uploadedUris: uploaded, failedUris: uris.filter((uri) => failed.has(uri)) };
+}
+
 /**
  * The piles of a result that still change something: a pile whose photos all have their jersey
  * already was placed by an earlier look at the same run.
