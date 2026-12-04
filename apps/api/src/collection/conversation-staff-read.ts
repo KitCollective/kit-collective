@@ -14,8 +14,9 @@ import { alias } from "drizzle-orm/pg-core";
 import { containsPattern } from "../admin/like-pattern.js";
 
 /**
- * What Staff may know about a Conversation without reading it (ADR-0075 proposed): who, which
- * UserJersey, the Bids, counts and reports. Nothing here selects `body` or `image_object_key`.
+ * What Staff may know about a Conversation without reading it (ADR-0075): who, which UserJersey,
+ * the Bids, counts and reports. Only `openConversationForStaff`, behind a report and an audit
+ * record, selects `body`.
  */
 
 const lower = alias(user, "conversation_lower");
@@ -165,7 +166,10 @@ async function bidsOf(db: Db, conversationIds: string[]) {
   });
 }
 
-async function messageCounts(db: Db, conversationIds: string[]): Promise<Map<string, number>> {
+async function messageCounts(
+  db: Pick<Db, "select">,
+  conversationIds: string[],
+): Promise<Map<string, number>> {
   const rows = await db
     .select({ id: conversationMessage.conversationId, total: count() })
     .from(conversationMessage)
@@ -303,4 +307,86 @@ export async function readConversationForStaff(
       reporterHandle: report.reporterHandle,
     })),
   };
+}
+
+export type StaffConversationMessage = {
+  id: string;
+  senderId: string;
+  kind: "text" | "image" | "bid" | "system";
+  text: string | null;
+  hasPhoto: boolean;
+  bidAmountDkk: number | null;
+  bidStatus: "pending" | "accepted" | "declined" | null;
+  createdAt: string;
+};
+
+export type StaffConversationOpening =
+  | { status: "missing" }
+  | { status: "unreported" }
+  | { status: "open"; reportId: string; messages: StaffConversationMessage[] };
+
+/**
+ * Opens a Conversation's messages for Staff, only when a report names it (ADR-0075). `record`
+ * runs in the same transaction before any message is read, so a read that cannot be recorded
+ * answers nothing.
+ */
+export async function openConversationForStaff(
+  db: Db,
+  conversationId: string,
+  record: (
+    tx: Pick<Db, "insert">,
+    facts: { reportId: string; messageCount: number },
+  ) => Promise<void>,
+): Promise<StaffConversationOpening> {
+  return db.transaction(async (tx) => {
+    const [found] = await tx
+      .select({ id: conversation.id })
+      .from(conversation)
+      .where(eq(conversation.id, conversationId))
+      .limit(1);
+    if (!found) {
+      return { status: "missing" };
+    }
+    const [report] = await tx
+      .select({ id: moderationReport.id })
+      .from(moderationReport)
+      .where(eq(moderationReport.conversationId, conversationId))
+      .orderBy(desc(moderationReport.createdAt), desc(moderationReport.id))
+      .limit(1);
+    if (!report) {
+      return { status: "unreported" };
+    }
+    const counts = await messageCounts(tx, [conversationId]);
+    await record(tx, { reportId: report.id, messageCount: counts.get(conversationId) ?? 0 });
+
+    const rows = await tx
+      .select({
+        id: conversationMessage.id,
+        senderId: conversationMessage.senderId,
+        kind: conversationMessage.kind,
+        body: conversationMessage.body,
+        imageObjectKey: conversationMessage.imageObjectKey,
+        bidAmountDkk: conversationMessage.bidAmountDkk,
+        bidStatus: conversationMessage.bidStatus,
+        createdAt: conversationMessage.createdAt,
+      })
+      .from(conversationMessage)
+      .where(eq(conversationMessage.conversationId, conversationId))
+      .orderBy(conversationMessage.createdAt, conversationMessage.id);
+    return {
+      status: "open",
+      reportId: report.id,
+      messages: rows.map((row) => ({
+        id: row.id,
+        senderId: row.senderId,
+        kind: row.kind,
+        text: row.body,
+        // Only that there is one: the photo's key and bytes stay out of Staff's answer.
+        hasPhoto: row.imageObjectKey !== null,
+        bidAmountDkk: row.bidAmountDkk,
+        bidStatus: row.bidStatus,
+        createdAt: row.createdAt.toISOString(),
+      })),
+    };
+  });
 }

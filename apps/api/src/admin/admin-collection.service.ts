@@ -9,6 +9,7 @@ import {
   type AdminConversationDrill,
   type AdminConversationJersey,
   type AdminConversationList,
+  type AdminConversationMessages,
   type AdminConversationQuery,
   type AdminPageQuery,
   type AdminReportRow,
@@ -22,6 +23,7 @@ import {
   adminCollectorUserSchema,
   adminConversationDrillSchema,
   adminConversationListSchema,
+  adminConversationMessagesSchema,
   type Entitlement,
   type GrantCompRequest,
   type IdentityRoleErrorCode,
@@ -42,6 +44,7 @@ import {
 import { KIT_TYPE_LABELS_DA } from "@kit/domain";
 import {
   ConflictException,
+  ForbiddenException,
   HttpException,
   HttpStatus,
   Inject,
@@ -67,6 +70,7 @@ import { BillingService } from "../billing/billing.service.js";
 import { CollectionService, OBJECT_STORE } from "../collection/collection.service.js";
 import {
   listConversationsForStaff,
+  openConversationForStaff,
   readConversationForStaff,
   type StaffConversationJersey,
 } from "../collection/conversation-staff-read.js";
@@ -778,6 +782,39 @@ export class AdminCollectionService {
     return adminConversationDrillSchema.parse({
       ...drill,
       bids: drill.bids.map((bid) => ({ ...bid, userJersey: name(bid.userJersey) })),
+    });
+  }
+
+  /**
+   * Opens a reported Conversation's messages (ADR-0075). The audit record is written first, in the
+   * same transaction, so a read that cannot be recorded answers nothing.
+   */
+  async readConversationMessages(
+    actorId: string,
+    conversationId: string,
+    reason: string,
+  ): Promise<AdminConversationMessages> {
+    const opening = await openConversationForStaff(this.db, conversationId, (tx, facts) =>
+      recordStaffAction(tx, {
+        actorId,
+        action: "conversation.read",
+        target: { type: "conversation", id: conversationId },
+        before: null,
+        after: { reportId: facts.reportId, messageCount: facts.messageCount },
+        reason,
+      }),
+    );
+    if (opening.status === "missing") {
+      throw new NotFoundException("Conversation not found");
+    }
+    if (opening.status === "unreported") {
+      throw new ForbiddenException(
+        "Staff can only read a Conversation that a report names, and no report names this one.",
+      );
+    }
+    return adminConversationMessagesSchema.parse({
+      reportId: opening.reportId,
+      messages: opening.messages,
     });
   }
 

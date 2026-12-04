@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import {
   adminConversationDrillSchema,
   adminConversationListSchema,
+  adminConversationMessagesSchema,
   adminStaffAuditListSchema,
   collectionReportConversationResponseSchema,
   collectionSaveResponseSchema,
@@ -374,5 +375,152 @@ describe("Admin Conversations without message text", () => {
     await get(`/v1/admin/conversations/${annaBo}`);
     await get(`/v1/admin/conversations/${cyBo}`);
     expect(await auditTotal()).toBe(before);
+  });
+
+  describe("opening a reported Conversation's messages (ticket 33, ADR-0075)", () => {
+    function openMessages(id: string, payload: unknown, who: Account = staff) {
+      return app.inject({
+        method: "POST",
+        url: `/v1/admin/conversations/${id}/messages`,
+        headers: { ...as(who), "content-type": "application/json" },
+        payload: JSON.stringify(payload),
+      });
+    }
+
+    async function records() {
+      const response = await get("/v1/admin/audit?action=conversation.read");
+      return adminStaffAuditListSchema.parse(JSON.parse(response.body)).rows;
+    }
+
+    it("refuses without a session, for a Collector, and for an unknown Conversation", async () => {
+      const anonymous = await app.inject({
+        method: "POST",
+        url: `/v1/admin/conversations/${cyBo}/messages`,
+        payload: { reason: "Checking the report" },
+      });
+      expect(anonymous.statusCode).toBe(401);
+      expect((await openMessages(cyBo, { reason: "x" }, cy)).statusCode).toBe(403);
+      expect((await openMessages("not-a-uuid", { reason: "x" })).statusCode).toBe(400);
+      const unknown = await openMessages("00000000-0000-4000-8000-000000000033", {
+        reason: "Checking",
+      });
+      expect(unknown.statusCode).toBe(404);
+      expect(await records()).toEqual([]);
+    });
+
+    it("refuses a missing or empty reason, and writes nothing", async () => {
+      for (const payload of [{}, { reason: "" }, { reason: "   " }, { reason: "x".repeat(501) }]) {
+        const response = await openMessages(cyBo, payload);
+        expect(response.statusCode, JSON.stringify(payload)).toBe(400);
+        for (const secret of SECRETS) {
+          expect(response.body).not.toContain(secret);
+        }
+      }
+      expect(await records()).toEqual([]);
+    });
+
+    it("refuses a Conversation no report names, with a sentence, and writes nothing", async () => {
+      const response = await openMessages(annaBo, { reason: "Curious" });
+      expect(response.statusCode).toBe(403);
+      expect(JSON.parse(response.body).message).toMatch(/report/i);
+      for (const secret of SECRETS) {
+        expect(response.body).not.toContain(secret);
+      }
+      expect(await records()).toEqual([]);
+    });
+
+    it("answers a reported Conversation's messages and records the read first", async () => {
+      const response = await openMessages(cyBo, { reason: "Checking the report" });
+      expect(response.statusCode, response.body).toBe(200);
+      const answer = adminConversationMessagesSchema.parse(JSON.parse(response.body));
+      expect(answer.reportId).toBe(reportId);
+      expect(answer.messages).toEqual([
+        {
+          id: expect.any(String),
+          senderId: cy.id,
+          kind: "text",
+          text: SECRETS[1],
+          hasPhoto: false,
+          bidAmountDkk: null,
+          bidStatus: null,
+          createdAt: expect.any(String),
+        },
+      ]);
+
+      const [record] = await records();
+      expect(record).toMatchObject({
+        actor: { id: staff.id },
+        action: "conversation.read",
+        target: { type: "conversation", id: cyBo },
+        reason: "Checking the report",
+        after: { reportId, messageCount: 1 },
+      });
+      // The record says that Staff read, never what.
+      expect(JSON.stringify(record)).not.toContain(SECRETS[1]);
+    });
+
+    it("writes a record for every read", async () => {
+      const before = (await records()).length;
+      await openMessages(cyBo, { reason: "Second look" });
+      await openMessages(cyBo, { reason: "Third look" });
+      const after = await records();
+      expect(after).toHaveLength(before + 2);
+      expect(after.slice(0, 2).map((row) => row.reason)).toEqual(["Third look", "Second look"]);
+    });
+
+    it("answers no messages when the record cannot be written", async () => {
+      await pool.query(`
+        CREATE FUNCTION refuse_audit() RETURNS trigger LANGUAGE plpgsql AS $$
+        BEGIN RAISE EXCEPTION 'audit is down'; END $$;
+        CREATE TRIGGER refuse_audit BEFORE INSERT ON staff_audit
+        FOR EACH ROW EXECUTE FUNCTION refuse_audit();
+      `);
+      try {
+        const response = await openMessages(cyBo, { reason: "While the log is down" });
+        expect(response.statusCode).toBe(500);
+        expect(response.body).not.toContain(SECRETS[1]);
+      } finally {
+        await pool.query("DROP TRIGGER refuse_audit ON staff_audit; DROP FUNCTION refuse_audit();");
+      }
+    });
+
+    it("answers every kind in order: a photo only as there, a Bid with its amount", async () => {
+      const report = await app.inject({
+        method: "POST",
+        url: `/v1/moderation/conversations/${annaBo}/report`,
+        headers: as(bo),
+        payload: { reason: "Lowball" },
+      });
+      expect(report.statusCode, report.body).toBe(201);
+
+      // A second, newer report: the read rests on the newest one.
+      const newer = await app.inject({
+        method: "POST",
+        url: `/v1/moderation/conversations/${annaBo}/report`,
+        headers: as(anna),
+        payload: { reason: "Rude" },
+      });
+      expect(newer.statusCode, newer.body).toBe(201);
+      const newerId = collectionReportConversationResponseSchema.parse(
+        JSON.parse(newer.body),
+      ).reportId;
+
+      const response = await openMessages(annaBo, { reason: "Checking the bids" });
+      expect(response.statusCode, response.body).toBe(200);
+      const { messages, reportId: restsOn } = adminConversationMessagesSchema.parse(
+        JSON.parse(response.body),
+      );
+      expect(restsOn).toBe(newerId);
+      expect(messages.map((message) => [message.kind, message.text, message.hasPhoto])).toEqual([
+        ["text", SECRETS[0], false],
+        ["image", null, true],
+        ["bid", null, false],
+        ["bid", null, false],
+        ["text", SECRETS[2], false],
+      ]);
+      expect(messages.map((message) => message.bidAmountDkk)).toEqual([null, null, 400, 450, null]);
+      expect(messages[2]?.bidStatus).toBe("declined");
+      expect(response.body).not.toContain("conversation/");
+    });
   });
 });

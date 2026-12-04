@@ -296,6 +296,19 @@ a {
   margin: var(--space-gap-md) 0;
 }
 
+.message-log {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-gap-md);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.message-log-item p {
+  margin: 0;
+}
+
 .place-tile-count {
   color: var(--content-secondary);
   font-size: 13px;
