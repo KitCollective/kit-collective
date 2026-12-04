@@ -41,6 +41,7 @@ const row = (index: number, over: Partial<AdminCollectorRow> = {}): AdminCollect
 });
 
 const DENMARK = "00000000-0000-4000-9100-000000000045";
+const SCOTLAND = "00000000-0000-4000-9100-000000000046";
 
 let reads: URLSearchParams[];
 let revokes: string[];
@@ -87,6 +88,7 @@ async function answer(url: URL, init?: RequestInit): Promise<Response> {
         ],
         country: [
           { value: DENMARK, label: "Denmark", code: "DK", count: 2 },
+          { value: SCOTLAND, label: null, code: "GB-SCT", count: 1 },
           { value: "none", label: null, code: null, count: 1 },
         ],
         role: [
@@ -426,6 +428,8 @@ describe("The Collectors table (ticket 43)", () => {
         element?.querySelector("img.flag")?.getAttribute("src") ?? null;
       expect(flagOf(item("Denmark2"))).toMatch(/dk\.svg/);
       expect(flagOf(item("No country1"))).toBeNull();
+      // A country with no name yet is named by its code, not its id.
+      expect(flagOf(item("GB-SCT1"))).toMatch(/gb-sct\.svg/);
       await click(item("Denmark2"));
       expect(last()?.getAll("plan")).toEqual(["comp"]);
       expect(last()?.getAll("country")).toEqual([DENMARK]);

@@ -242,7 +242,8 @@ export function CollectorsTable() {
             label: "Country",
             values: (data?.facets.country ?? []).map((facet) => ({
               value: facet.value,
-              label: facet.value === "none" ? "No country" : (facet.label ?? facet.value),
+              label:
+                facet.value === "none" ? "No country" : (facet.label ?? facet.code ?? facet.value),
               flag: facet.code,
               count: facet.count,
             })),

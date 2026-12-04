@@ -62,6 +62,13 @@ const ROWS: Record<string, AdminStamdataRow[]> = {
       countryCode: "NO",
       markPath: `/admin/catalog/national-teams/${id(4)}/mark`,
     },
+    {
+      entityType: "national_team",
+      id: id(7),
+      label: "Scotland men",
+      monogram: "SM",
+      countryCode: "GB-SCT",
+    },
   ],
   league: [
     {
@@ -267,6 +274,10 @@ describe("Clubs and teams on the shared data table (ticket 47)", () => {
     // A national team with a stored mark shows the mark, not the flag.
     expect(norway?.querySelector("img.flag--mark")).toBeNull();
     expect(norway?.querySelector(".monogram-slot")).not.toBeNull();
+    // A country with no name yet is named by its code, never as no country.
+    const scotland = bodyRows()[2];
+    expect(scotland?.querySelector(".data-table-meta")?.textContent).toBe("GB-SCT");
+    expect(flagOf(scotland?.querySelector(".data-table-meta"))).toMatch(/gb-sct\.svg/);
     // There is no national team record page yet: the row stays put.
     await click(denmark);
     expect(router.state.location.pathname).toBe("/clubs");

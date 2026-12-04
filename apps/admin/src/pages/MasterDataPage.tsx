@@ -84,8 +84,12 @@ function columns(list: CatalogList, token: string | null): DataTableColumn<Admin
         <div>
           <div className="data-table-primary">{mark(row.label)}</div>
           <div className="data-table-meta">
-            {row.countryLabel ? (
-              <CountryName code={row.countryCode ?? null} name={row.countryLabel} />
+            {row.countryLabel || row.countryCode ? (
+              // A country with no name yet is named by its code, never as no country.
+              <CountryName
+                code={row.countryCode ?? null}
+                name={row.countryLabel ?? row.countryCode ?? ""}
+              />
             ) : (
               "No country"
             )}
