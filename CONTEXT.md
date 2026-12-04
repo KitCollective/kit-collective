@@ -646,6 +646,22 @@ _Avoid_: hiding anything because a Report exists; telling the reported Collector
 The append-only record of Staff actions: who, what, on whom or what, before, after, why and when. Opening a reported Conversation is an action. Not the Auth events, which record what the User did. Built 2026-12-02 for every Staff action in Admin; Staff reads it under Audit in Admin.
 _Avoid_: editing or deleting a record; message text or photo bytes in a record; calling Auth events the audit log
 
+**Product event**:
+One thing a Collector did in the app, sent to PostHog only while their Analyse consent is on: a business event from Nest (`jersey_saved`, `bid_sent`) or a UI event from the app (a screen, a step left). Named `object_action` in the past tense; its properties are ids, numbers and closed values (ADR-0078).
+_Avoid_: tracking without consent; free text, e-mail, handle, message text or photo URLs as properties; counting from PostHog what the database already counts
+
+**Event catalogue**:
+The list in code of every Product event and its properties, each tied to the product question it answers. An event not in it is not sent.
+_Avoid_: tracking every tap; an event added straight into a screen
+
+**Error report**:
+What Sentry receives when the app or the API fails: the error, the release and the user id, never personal data or a session replay. Sent without consent, since it is needed to run the app (ADR-0078).
+_Avoid_: e-mail, handle, IP, message text or photos in a report; reporting from Admin or the web
+
+**Product health**:
+A System place in Admin that shows a fixed set of numbers Nest reads from Sentry and PostHog: top errors, drop-off per step of adding a jersey and searches that found nothing, each linking out. Not an embedded dashboard (ADR-0078).
+_Avoid_: PostHog or Sentry keys in Admin; a second count of what the database counts
+
 **Signal**:
 One dated piece of raw evidence about collectors or the market (a quote, a review, a metric shift, a Vision eval result). Lives in Notion, owned by Nicklas. Not `signal-up`, which is an agent filing an out-of-scope finding as a Linear Triage issue. A `signal-up` issue may be the source of a Signal, never the reverse.
 _Avoid_: calling a `signal-up` issue a Signal; a Signal as a ticket or a spec; rewriting the quote into an opinion; names or profiles of private persons on a Signal
