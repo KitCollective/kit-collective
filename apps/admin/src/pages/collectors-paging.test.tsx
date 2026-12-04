@@ -72,6 +72,7 @@ function answer(url: URL): unknown {
         ...page(url, totals.users, collectorRow),
         totalAll: totals.users,
         views: { all: totals.users, plan: 0, suspended: 0 },
+        facets: { plan: [], country: [], role: [] },
       };
     case "/admin/collectors/jerseys":
       return page(url, totals.jerseys, (index) => ({

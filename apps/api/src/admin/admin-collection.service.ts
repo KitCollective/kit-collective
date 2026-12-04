@@ -143,16 +143,37 @@ export class AdminCollectionService {
     const search = query.q ? containsPattern(query.q) : null;
     const onPlan = sql`e.source IS NOT NULL AND (e.expires IS NULL OR e.expires > now())`;
     const suspended = sql`u.suspended_at IS NOT NULL`;
+    const planOf = sql`CASE WHEN ${onPlan} THEN e.source::text ELSE 'none' END`;
+    const countryOf = sql`COALESCE(u.country_id::text, 'none')`;
+    const roleOf = sql`u.role::text`;
     const inView = { all: sql`TRUE`, plan: onPlan, suspended }[query.view];
+    const filters = { plan: query.plan, country: query.country, role: query.role };
+    const filterOn = { plan: planOf, country: countryOf, role: roleOf };
+    type Filter = keyof typeof filters;
+    /** The search and every filter but `except`, ANDed; values within one filter are ORed. */
+    const matching = (except?: Filter) =>
+      sql.join(
+        [
+          sql`(${search}::text IS NULL OR u.email ILIKE ${search} OR u.handle ILIKE ${search})`,
+          ...(Object.keys(filters) as Filter[])
+            .filter((name) => name !== except && filters[name].length > 0)
+            .map(
+              (name) =>
+                sql`${filterOn[name]} IN (${sql.join(
+                  filters[name].map((value) => sql`${value}`),
+                  sql`, `,
+                )})`,
+            ),
+        ],
+        sql` AND `,
+      );
+    const from = sql`FROM "user" u LEFT JOIN entitlement e ON e.user_id = u.id`;
     const orderBy = {
       joined: sql`u.created_at`,
       jerseys: sql`jersey_count`,
       email: sql`u.email`,
     }[query.sort];
     const direction = query.direction === "asc" ? sql`ASC` : sql`DESC`;
-    const matches = sql`FROM "user" u
-      LEFT JOIN entitlement e ON e.user_id = u.id
-      WHERE (${search}::text IS NULL OR u.email ILIKE ${search} OR u.handle ILIKE ${search})`;
 
     const rows = await this.db.execute<{
       id: string;
@@ -167,22 +188,59 @@ export class AdminCollectionService {
               CASE WHEN ${onPlan} THEN e.source ELSE NULL END AS plan,
               ${suspended} AS suspended,
               (SELECT count(*)::int FROM user_jersey j WHERE j.user_id = u.id) AS jersey_count
-       ${matches} AND ${inView}
+       ${from} WHERE ${matching()} AND ${inView}
        ORDER BY ${orderBy} ${direction}, u.id ${direction}
        LIMIT ${query.limit} OFFSET ${query.offset}`);
     const counts = await this.db.execute<{ all: number; plan: number; suspended: number }>(
       sql`SELECT count(*)::int AS all,
                  (count(*) FILTER (WHERE ${onPlan}))::int AS plan,
                  (count(*) FILTER (WHERE ${suspended}))::int AS suspended
-          ${matches}`,
+          ${from} WHERE ${matching()}`,
     );
+    const facet = (name: Filter) =>
+      this.db.execute<{ value: string; count: number }>(
+        sql`SELECT ${filterOn[name]} AS value, count(*)::int AS count
+            ${from} WHERE ${matching(name)} AND ${inView}
+            GROUP BY 1 ORDER BY (${filterOn[name]} = 'none'), 1`,
+      );
+    const [planFacet, countryFacet, roleFacet] = await Promise.all([
+      facet("plan"),
+      facet("country"),
+      facet("role"),
+    ]);
+    const countryIds = countryFacet.rows
+      .map((row) => row.value)
+      .filter((value) => value !== "none");
+    const countryLabels = countryIds.length
+      ? await this.db.execute<{ id: string; label: string }>(
+          sql`SELECT DISTINCT ON (entity_id) entity_id::text AS id, text AS label
+              FROM catalog_label
+              WHERE entity_type = 'country' AND kind = 'label'
+                AND entity_id::text IN (${sql.join(
+                  countryIds.map((value) => sql`${value}`),
+                  sql`, `,
+                )})
+              ORDER BY entity_id, CASE locale WHEN 'en' THEN 0 WHEN 'da' THEN 1 ELSE 2 END`,
+        )
+      : { rows: [] };
+    const labelOf = new Map(countryLabels.rows.map((row) => [row.id, row.label]));
     const [everyone] = await this.db.select({ total: count() }).from(user);
     const views = counts.rows[0] ?? { all: 0, plan: 0, suspended: 0 };
+    const facets = {
+      plan: planFacet.rows,
+      country: countryFacet.rows.map((row) => ({
+        value: row.value,
+        label: labelOf.get(row.value) ?? null,
+        count: row.count,
+      })),
+      role: roleFacet.rows,
+    };
 
     return adminCollectorListSchema.parse({
       total: views[query.view],
       totalAll: everyone?.total ?? 0,
       views,
+      facets,
       rows: rows.rows.map((row) => ({
         id: row.id,
         email: row.email,

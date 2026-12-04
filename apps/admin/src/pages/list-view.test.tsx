@@ -113,6 +113,7 @@ async function answer(url: URL): Promise<Response> {
         })),
         totalAll: total,
         views: { all: total, plan: 0, suspended: 0 },
+        facets: { plan: [], country: [], role: [] },
       });
     case "/admin/collectors/jerseys":
     case `/admin/collectors/${OWNER}/jerseys`:

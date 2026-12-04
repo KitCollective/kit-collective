@@ -188,4 +188,70 @@ describe("Admin collectors table", () => {
     expect(byEmail.rows.map((row) => row.email)).toEqual(["bo@example.com", "carl@example.com"]);
     expect(byEmail.total).toBe(6);
   });
+
+  it("filters by plan, country and role: OR within one, AND across, with a count per value", async () => {
+    const country = await pool.query<{ id: string }>("SELECT id FROM country ORDER BY id LIMIT 1");
+    const dk = country.rows[0]?.id ?? "";
+    await pool.query(`UPDATE "user" SET country_id = $1 WHERE id = ANY($2::uuid[])`, [
+      dk,
+      [ids.anna, ids.carl],
+    ]);
+    const label = await pool.query<{ text: string }>(
+      `SELECT text FROM catalog_label WHERE entity_type = 'country' AND entity_id = $1 AND kind = 'label'
+       ORDER BY CASE locale WHEN 'en' THEN 0 WHEN 'da' THEN 1 ELSE 2 END LIMIT 1`,
+      [dk],
+    );
+
+    const handles = async (query: string) => (await list(query)).rows.map((row) => row.handle);
+    expect(await handles("?plan=comp")).toEqual(["anna_kits"]);
+    expect(await handles("?plan=comp&plan=iap_apple")).toEqual(["carl_kits", "anna_kits"]);
+    expect((await list("?plan=none")).total).toBe(4);
+    expect(await handles(`?plan=iap_apple&country=${dk}`)).toEqual(["carl_kits"]);
+    expect(await handles("?country=none&role=user&view=suspended")).toEqual(["dina_kits"]);
+    expect((await list("?role=admin")).rows.map((row) => row.email)).toEqual([
+      "table-staff@example.com",
+    ]);
+
+    const all = await list();
+    expect(all.facets.plan).toEqual([
+      { value: "comp", count: 1 },
+      { value: "iap_apple", count: 1 },
+      { value: "none", count: 4 },
+    ]);
+    expect(all.facets.country).toEqual([
+      { value: dk, label: label.rows[0]?.text ?? null, count: 2 },
+      { value: "none", label: null, count: 4 },
+    ]);
+    expect(all.facets.role).toEqual([
+      { value: "admin", count: 1 },
+      { value: "user", count: 5 },
+    ]);
+
+    // A filter's own counts ignore it; the others follow it.
+    const comp = await list("?plan=comp");
+    expect(comp.facets.plan).toEqual(all.facets.plan);
+    expect(comp.facets.country).toEqual([
+      { value: dk, label: label.rows[0]?.text ?? null, count: 1 },
+    ]);
+    expect(comp.views).toEqual({ all: 1, plan: 1, suspended: 0 });
+    // The counts follow the search and the view too.
+    expect((await list("?q=carl")).facets.plan).toEqual([{ value: "iap_apple", count: 1 }]);
+    expect((await list("?view=suspended")).facets.plan).toEqual([{ value: "none", count: 1 }]);
+  });
+
+  it("lists no plan last, after every source", async () => {
+    // bo's lapsed trial becomes live; "trial" sorts after "none" by name, yet "none" stays last.
+    await pool.query(
+      `UPDATE entitlement SET expires = now() + interval '3 days' WHERE user_id = $1`,
+      [ids.bo],
+    );
+    const { facets } = await list();
+    expect(facets.plan.map((facet) => facet.value)).toEqual(["comp", "iap_apple", "trial", "none"]);
+  });
+
+  it("refuses a value no filter has", async () => {
+    expect((await get("/v1/admin/collectors?plan=gold")).statusCode).toBe(400);
+    expect((await get("/v1/admin/collectors?country=denmark")).statusCode).toBe(400);
+    expect((await get("/v1/admin/collectors?role=owner")).statusCode).toBe(400);
+  });
 });

@@ -1,4 +1,6 @@
 import {
+  ADMIN_COLLECTOR_PLAN_VALUES,
+  ADMIN_COLLECTOR_ROLE_VALUES,
   ADMIN_COLLECTOR_SORTS,
   ADMIN_COLLECTOR_VIEWS,
   type AdminCollectorRow,
@@ -25,12 +27,25 @@ const VIEW_LABELS: Record<(typeof ADMIN_COLLECTOR_VIEWS)[number], string> = {
   suspended: "Suspended",
 };
 
-const PLAN_LABELS: Record<NonNullable<AdminCollectorRow["plan"]>, string> = {
+const PLAN_LABELS: Record<(typeof ADMIN_COLLECTOR_PLAN_VALUES)[number], string> = {
   comp: "Comp",
   trial: "Trial",
   iap_apple: "Apple",
   iap_google: "Google",
+  none: "No plan",
 };
+
+const ROLE_LABELS: Record<(typeof ADMIN_COLLECTOR_ROLE_VALUES)[number], string> = {
+  user: "Collector",
+  admin: "Staff",
+};
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** A filter's chosen values from the address, comma separated; values it cannot have are dropped. */
+function chosen(raw: string | null, allowed: (value: string) => boolean): string[] {
+  return (raw ?? "").split(",").filter((value) => value && allowed(value));
+}
 
 function initials(row: AdminCollectorRow): string {
   return row.handle.slice(0, 2).toUpperCase() || row.monogram;
@@ -63,9 +78,7 @@ function columns(): DataTableColumn<AdminCollectorRow>[] {
     {
       key: "plan",
       header: "Plan",
-      cell: (row) => (
-        <span className="status-pill">{row.plan ? PLAN_LABELS[row.plan] : "No plan"}</span>
-      ),
+      cell: (row) => <span className="status-pill">{PLAN_LABELS[row.plan ?? "none"]}</span>,
     },
     {
       key: "status",
@@ -105,6 +118,13 @@ export function CollectorsTable() {
   const sortKey = oneOf(ADMIN_COLLECTOR_SORTS, address.get("sort"));
   const direction = oneOf(SORT_DIRECTIONS, address.get("direction")) ?? "asc";
   const sort: SortState = sortKey ? { key: sortKey, direction } : null;
+  const plans = chosen(address.get("plan"), (value) =>
+    (ADMIN_COLLECTOR_PLAN_VALUES as readonly string[]).includes(value),
+  );
+  const countries = chosen(address.get("country"), (value) => value === "none" || UUID.test(value));
+  const roles = chosen(address.get("role"), (value) =>
+    (ADMIN_COLLECTOR_ROLE_VALUES as readonly string[]).includes(value),
+  );
   const [revision, setRevision] = useState(0);
   const [revoking, setRevoking] = useState<AdminCollectorRow | null>(null);
   const [revokeBusy, setRevokeBusy] = useState(false);
@@ -116,6 +136,9 @@ export function CollectorsTable() {
   });
   if (q) query.set("q", q);
   if (view !== "all") query.set("view", view);
+  for (const value of plans) query.append("plan", value);
+  for (const value of countries) query.append("country", value);
+  for (const value of roles) query.append("role", value);
   if (sort) {
     query.set("sort", sort.key);
     query.set("direction", sort.direction);
@@ -202,6 +225,42 @@ export function CollectorsTable() {
             onChange={(next) => change({ set: { view: next === "all" ? null : next } })}
           />
         }
+        filters={[
+          {
+            key: "plan",
+            label: "Plan",
+            values: (data?.facets.plan ?? []).map((facet) => ({
+              value: facet.value,
+              label: PLAN_LABELS[facet.value],
+              count: facet.count,
+            })),
+            selected: plans,
+            onChange: (next) => change({ set: { plan: next.join(",") || null } }),
+          },
+          {
+            key: "country",
+            label: "Country",
+            values: (data?.facets.country ?? []).map((facet) => ({
+              value: facet.value,
+              label: facet.value === "none" ? "No country" : (facet.label ?? facet.value),
+              count: facet.count,
+            })),
+            selected: countries,
+            onChange: (next) => change({ set: { country: next.join(",") || null } }),
+          },
+          {
+            key: "role",
+            label: "Role",
+            values: (data?.facets.role ?? []).map((facet) => ({
+              value: facet.value,
+              label: ROLE_LABELS[facet.value],
+              count: facet.count,
+            })),
+            selected: roles,
+            onChange: (next) => change({ set: { role: next.join(",") || null } }),
+          },
+        ]}
+        onClearFilters={() => change({ set: { plan: null, country: null, role: null } })}
         empty={{
           title:
             view === "all"
