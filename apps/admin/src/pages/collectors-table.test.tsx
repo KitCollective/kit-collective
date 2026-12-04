@@ -40,6 +40,8 @@ const row = (index: number, over: Partial<AdminCollectorRow> = {}): AdminCollect
   ...over,
 });
 
+const DENMARK = "00000000-0000-4000-9100-000000000045";
+
 let reads: URLSearchParams[];
 let revokes: string[];
 let fail: boolean;
@@ -78,6 +80,20 @@ async function answer(url: URL, init?: RequestInit): Promise<Response> {
       total: q === "nobody" ? 0 : total,
       totalAll: 312,
       views: { all: total, plan: 1, suspended: 1 },
+      facets: {
+        plan: [
+          { value: "comp", count: 1 },
+          { value: "none", count: 2 },
+        ],
+        country: [
+          { value: DENMARK, label: "Denmark", count: 2 },
+          { value: "none", label: null, count: 1 },
+        ],
+        role: [
+          { value: "admin", count: 1 },
+          { value: "user", count: 2 },
+        ],
+      },
       rows,
     });
   }
@@ -362,5 +378,89 @@ describe("The Collectors table (ticket 43)", () => {
     await click(button("Retry"));
     expect(reads.length).toBeGreaterThan(before);
     expect(bodyRows()).toHaveLength(3);
+  });
+
+  describe("Filters with counts (ticket 44)", () => {
+    const items = () =>
+      [...document.querySelectorAll<HTMLButtonElement>('[role="menu"] button')].map(
+        (item) => item.textContent,
+      );
+    const filterButton = () =>
+      [...host.querySelectorAll<HTMLButtonElement>(".data-table-filters button")].find(
+        (b) => b.textContent === "Filter",
+      );
+    const item = (text: string) =>
+      [...document.querySelectorAll<HTMLButtonElement>('[role="menu"] button')].find(
+        (b) => b.textContent === text,
+      );
+    const tokens = () =>
+      [...host.querySelectorAll(".filter-token-values")].map((token) => token.textContent);
+
+    it("lists each filter's values with their row counts, and ORs the chosen values", async () => {
+      await open("/collectors?page=3");
+      await click(filterButton());
+      expect(items()).toEqual(["Plan", "Country", "Role"]);
+      await click(item("Plan"));
+      expect(items()).toEqual(["Comp1", "No plan2"]);
+      await click(item("Comp1"));
+      expect(last()?.getAll("plan")).toEqual(["comp"]);
+      expect(last()?.get("offset")).toBe("0");
+      expect(item("Comp1")?.getAttribute("aria-checked")).toBe("true");
+      await click(item("No plan2"));
+      expect(last()?.getAll("plan")).toEqual(["comp", "none"]);
+      expect(router.state.location.search).toContain("plan=comp%2Cnone");
+      expect(tokens()).toEqual(["PlanComp, No plan"]);
+      // A chosen value is chosen off again from the same list.
+      await click(item("Comp1"));
+      expect(last()?.getAll("plan")).toEqual(["none"]);
+      expect(tokens()).toEqual(["PlanNo plan"]);
+    });
+
+    it("ANDs filters, reopens a token's list, removes one, and clears all with two or more", async () => {
+      await open("/collectors?plan=comp");
+      expect(button("Clear all")).toBeUndefined();
+      await click(filterButton());
+      await click(item("Country"));
+      await click(item("Denmark2"));
+      expect(last()?.getAll("plan")).toEqual(["comp"]);
+      expect(last()?.getAll("country")).toEqual([DENMARK]);
+      expect(tokens()).toEqual(["PlanComp", "CountryDenmark"]);
+
+      await click(button("Plan: Comp"));
+      expect(items()).toEqual(["Comp1", "No plan2"]);
+
+      await click(button("Remove the Country filter"));
+      expect(last()?.has("country")).toBe(false);
+      expect(tokens()).toEqual(["PlanComp"]);
+
+      await click(filterButton());
+      await click(item("Role"));
+      await click(item("Staff1"));
+      await click(button("Clear all"));
+      expect(last()?.has("plan")).toBe(false);
+      expect(last()?.has("role")).toBe(false);
+      expect(tokens()).toEqual([]);
+    });
+
+    it("closes a filter list with Esc or a click outside", async () => {
+      await open();
+      await click(filterButton());
+      expect(items()).toEqual(["Plan", "Country", "Role"]);
+      await key(document.body, { key: "Escape" });
+      expect(items()).toEqual([]);
+      await click(filterButton());
+      await click(item("Plan"));
+      await act(async () => {
+        document.body.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+      });
+      expect(items()).toEqual([]);
+    });
+
+    it("keeps the filters in the address over a reload, and drops values no filter has", async () => {
+      await open(`/collectors?plan=trial,gold&role=admin&country=${DENMARK},somewhere`);
+      expect(last()?.getAll("plan")).toEqual(["trial"]);
+      expect(last()?.getAll("role")).toEqual(["admin"]);
+      expect(last()?.getAll("country")).toEqual([DENMARK]);
+    });
   });
 });

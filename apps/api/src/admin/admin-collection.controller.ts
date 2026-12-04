@@ -33,6 +33,11 @@ import { IdentityService } from "../identity/identity.service.js";
 import { AdminAuthGuard } from "./admin-auth.guard.js";
 import { AdminCollectionService } from "./admin-collection.service.js";
 
+/** One or many values of a repeatable query parameter. */
+function listOf(value: string | string[] | undefined): string[] {
+  return value === undefined ? [] : Array.isArray(value) ? value : [value];
+}
+
 @Controller("admin/collectors")
 @UseGuards(AdminAuthGuard)
 export class AdminCollectionController {
@@ -48,6 +53,10 @@ export class AdminCollectionController {
       view: query.view,
       sort: query.sort,
       direction: query.direction,
+      // A filter may be repeated: `plan=comp&plan=trial`.
+      plan: listOf(query.plan),
+      country: listOf(query.country),
+      role: listOf(query.role),
       limit: query.limit,
       offset: query.offset,
     });
@@ -64,6 +73,10 @@ export class AdminCollectionController {
       view: query.view,
       sort: query.sort,
       direction: query.direction,
+      // A filter may be repeated: `plan=comp&plan=trial`.
+      plan: listOf(query.plan),
+      country: listOf(query.country),
+      role: listOf(query.role),
       limit: query.limit,
       offset: query.offset,
     });

@@ -21,11 +21,19 @@ export const ADMIN_COLLECTOR_VIEWS = ["all", "plan", "suspended"] as const;
 export const ADMIN_COLLECTOR_SORTS = ["joined", "jerseys", "email"] as const;
 export const SORT_DIRECTIONS = ["asc", "desc"] as const;
 
+/** A Collector's plan for a filter: the live Entitlement's source, or `none` (ticket 44). */
+export const ADMIN_COLLECTOR_PLAN_VALUES = [...ENTITLEMENT_SOURCES, "none"] as const;
+export const ADMIN_COLLECTOR_ROLE_VALUES = ["user", "admin"] as const;
+
 export const adminCollectorQuerySchema = adminPageQuerySchema.extend({
   q: z.string().trim().optional(),
   view: z.enum(ADMIN_COLLECTOR_VIEWS).default("all"),
   sort: z.enum(ADMIN_COLLECTOR_SORTS).default("joined"),
   direction: z.enum(SORT_DIRECTIONS).default("desc"),
+  /** Filters: values within one are OR, filters are AND (ticket 44). */
+  plan: z.array(z.enum(ADMIN_COLLECTOR_PLAN_VALUES)).default([]),
+  country: z.array(z.union([z.string().uuid(), z.literal("none")])).default([]),
+  role: z.array(z.enum(ADMIN_COLLECTOR_ROLE_VALUES)).default([]),
 });
 
 export type AdminCollectorQuery = z.infer<typeof adminCollectorQuerySchema>;
@@ -55,6 +63,22 @@ export const adminCollectorListSchema = z
     totalAll: z.number().int().nonnegative(),
     /** Rows matching the search in each view. */
     views: z.object({ all: count, plan: count, suspended: count }).strict(),
+    /** Each filter's values with their count under the search, the view and the other filters. */
+    facets: z
+      .object({
+        plan: z.array(z.object({ value: z.enum(ADMIN_COLLECTOR_PLAN_VALUES), count }).strict()),
+        country: z.array(
+          z
+            .object({
+              value: z.union([z.string().uuid(), z.literal("none")]),
+              label: z.string().nullable(),
+              count,
+            })
+            .strict(),
+        ),
+        role: z.array(z.object({ value: z.enum(ADMIN_COLLECTOR_ROLE_VALUES), count }).strict()),
+      })
+      .strict(),
     rows: z.array(adminCollectorRowSchema),
   })
   .strict();
