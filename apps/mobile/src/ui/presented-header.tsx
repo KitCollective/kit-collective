@@ -2,7 +2,7 @@ import { Text as NativeText, View } from "react-native";
 import { useKitTheme } from "@/kit-theme";
 import { useKitFontsEnabled } from "@/theme/brand-fonts";
 import { Button, type ButtonProps } from "./button";
-import { IconButton } from "./icon-button";
+import { IconButton, type IconButtonProps } from "./icon-button";
 import { presentedHeaderStyle, presentedTitleStyle } from "./presented-header-style";
 import { Text } from "./text";
 import { maxScaleOf } from "./text-style";
@@ -21,6 +21,11 @@ export type PresentedHeaderProps = {
   closeTestID?: string;
   /** At most one, as a `compact` pill. */
   action?: Pick<ButtonProps, "label" | "icon" | "trailingIcon" | "onPress" | "disabled" | "testID">;
+  /**
+   * The one action as a soft round button instead, where a pill would crowd a long title
+   * (Vælg fotos: Kamera). Not together with `action`.
+   */
+  iconAction?: Pick<IconButtonProps, "icon" | "label" | "onPress" | "testID">;
   titleTestID?: string;
   captionTestID?: string;
   testID?: string;
@@ -38,6 +43,7 @@ export function PresentedHeader({
   closeIcon = "close",
   closeTestID,
   action,
+  iconAction,
   titleTestID,
   captionTestID,
   testID,
@@ -85,6 +91,7 @@ export function PresentedHeader({
         <View style={style.spacer} />
       )}
       {largeText ? null : actionButton}
+      {iconAction ? <IconButton variant="soft" {...iconAction} /> : null}
     </View>
   );
 

@@ -91,6 +91,18 @@ describe("presented-over top row (Opstramning rule 1)", () => {
     expect(read("src/components/capture-overview-header.tsx")).not.toContain("Pressable");
   });
 
+  it("puts Vælg fotos' camera in the row as a soft round button and drops the count (2026-12-04)", () => {
+    const source = read("src/capture/pick-photos-screen.tsx");
+    const header = read("src/ui/presented-header.tsx");
+
+    expect(source).toMatch(
+      /iconAction=\{\{\s+icon: "camera-outline",\s+label: copy\.capture\.pick\.camera/,
+    );
+    expect(source).not.toContain("copy.capture.pick.count");
+    expect(source).toMatch(/<Inline[^>]*\bwrap>/);
+    expect(header).toContain('{iconAction ? <IconButton variant="soft" {...iconAction} /> : null}');
+  });
+
   it("keeps the Ét flow stage header as the locked exception", () => {
     expect(read("src/capture/stage-header.tsx")).not.toContain("PresentedHeader");
   });
