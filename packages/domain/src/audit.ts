@@ -21,6 +21,7 @@ export const STAFF_AUDIT_ACTIONS = [
   "ingest_job.resumed",
   "ingest_job.cancelled",
   "ingest_job.retried",
+  "ingest_issue.resolved",
 ] as const;
 export type StaffAuditAction = (typeof STAFF_AUDIT_ACTIONS)[number];
 
@@ -34,6 +35,7 @@ export const STAFF_AUDIT_TARGET_TYPES = [
   "user_jersey",
   "conversation",
   "ingest_job",
+  "ingest_issue",
 ] as const;
 export type StaffAuditTargetType = (typeof STAFF_AUDIT_TARGET_TYPES)[number];
 

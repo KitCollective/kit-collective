@@ -1,4 +1,7 @@
 import {
+  adminIngestIssueIdParamSchema,
+  adminIngestIssueQuerySchema,
+  adminIngestIssueResolveRequestSchema,
   adminIngestJobIdParamSchema,
   adminIngestJobItemQuerySchema,
   adminIngestJobQuerySchema,
@@ -45,6 +48,33 @@ export class AdminIngestController {
   @Get("budget")
   budget() {
     return this.ingest.adminBudget();
+  }
+
+  @Get("issues")
+  issues(@Query() query: Record<string, string | string[] | undefined>) {
+    const parsed = adminIngestIssueQuerySchema.safeParse(query);
+    if (!parsed.success) {
+      throw new BadRequestException("Invalid ingest issues query");
+    }
+    return this.ingest.adminIssues(parsed.data);
+  }
+
+  @Post("issues/:id/resolve")
+  @HttpCode(204)
+  async resolveIssue(
+    @CurrentUser() actor: JwtPayload,
+    @Param() params: Record<string, string>,
+    @Body() body: unknown,
+  ) {
+    const id = adminIngestIssueIdParamSchema.safeParse({ id: params.id });
+    if (!id.success) {
+      throw new BadRequestException("Invalid issue id");
+    }
+    const parsed = adminIngestIssueResolveRequestSchema.safeParse(body ?? {});
+    if (!parsed.success) {
+      throw new BadRequestException("Write a resolution of up to 500 characters.");
+    }
+    await this.ingest.adminResolveIssue(actor.sub, id.data.id, parsed.data);
   }
 
   @Get("organizations")
