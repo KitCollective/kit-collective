@@ -5,11 +5,16 @@ import {
   draftResumeLabel,
   draftResumeRowStyle,
   draftResumeTarget,
+  unfinishedLine,
 } from "@/collection/draft-resume-row-style";
 import { useKitTheme } from "@/kit-theme";
-import { Pressable, Text } from "@/ui";
+import { Icon, Pressable, Text } from "@/ui";
 
-/** What Gør resten færdig senere left behind; gone once the session is finished or discarded. */
+/**
+ * What Gør resten færdig senere left behind; gone once the session is finished or discarded.
+ * Unfinished jerseys read as one line, "N mangler · gør dem færdige ›"; loose photos alone keep
+ * the card. No toast.
+ */
 export function DraftResumeRow() {
   const router = useRouter();
   const style = draftResumeRowStyle(useKitTheme());
@@ -17,6 +22,26 @@ export function DraftResumeRow() {
 
   if (!row) {
     return null;
+  }
+
+  const line = unfinishedLine(row);
+  if (line) {
+    return (
+      <View style={style.outer}>
+        <Pressable
+          testID="collection-unfinished-line"
+          accessibilityLabel={line.label}
+          onPress={() => router.push(draftResumeTarget(row))}
+        >
+          <View style={style.line}>
+            <View style={style.lineText}>
+              <Text variant="label">{line.text}</Text>
+            </View>
+            <Icon name="chevron-forward" size="sm" color="contentPrimary" />
+          </View>
+        </Pressable>
+      </View>
+    );
   }
 
   return (

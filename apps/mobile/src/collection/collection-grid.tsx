@@ -4,6 +4,7 @@ import { collectionGridStyle } from "@/collection/collection-grid-style";
 import type { CollectionListRow } from "@/collection/collection-view-model";
 import { useKitTheme } from "@/kit-theme";
 import { JerseyTile, Text } from "@/ui";
+import { TILE_PILL_TONES } from "@/ui/jersey-tile-style";
 
 type CollectionGridProps = {
   rows: CollectionListRow[];
@@ -58,6 +59,7 @@ export function CollectionGrid({
                   season={tile.season}
                   detail={tile.detail}
                   pill={tile.pill}
+                  pillTone={tile.status ? TILE_PILL_TONES[tile.status] : undefined}
                   isPrivate={tile.isPrivate}
                   onPress={() => onOpen(tile.id)}
                   testID={`jersey-tile-${tile.id}`}

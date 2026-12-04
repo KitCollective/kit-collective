@@ -139,4 +139,9 @@ export const collection: Copy["collection"] = {
       wishedLabel: (season: string) => `The home jersey from ${season} is on your wishlist`,
     },
   },
+  afterHangUp: {
+    unfinished: (count: number) => `${count} to go · finish them`,
+    unfinishedLabel: (count: number) =>
+      count === 1 ? "1 jersey to go. Finish it" : `${count} jerseys to go. Finish them`,
+  },
 };

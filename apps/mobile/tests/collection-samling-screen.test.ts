@@ -62,7 +62,9 @@ describe("Samling's rail", () => {
 
 describe("Samling's draft and offline states", () => {
   it("resumes a parked capture in every state that has a header", () => {
-    expect(screen().match(/<DraftResumeRow \/>/g)).toHaveLength(3);
+    // Error, empty, and the populated screen twice: under the tool row (Stativ) and under the
+    // side chips (Gitter), where "N mangler" sits after a hang-up.
+    expect(screen().match(/<DraftResumeRow \/>/g)).toHaveLength(4);
   });
 
   it("says when there is no connection and keeps the jerseys on screen", () => {
