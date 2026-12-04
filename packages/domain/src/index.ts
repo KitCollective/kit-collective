@@ -243,7 +243,11 @@ export {
   europeanCountryByIso3166,
 } from "./countries.js";
 export {
+  AUTH_DETECTION_SEVERITIES,
+  AUTH_DETECTION_STATES,
   AUTH_EVENT_KINDS,
+  type AuthDetectionSeverity,
+  type AuthDetectionState,
   type AuthEventKind,
   HANDLE_MAX_LENGTH,
   HANDLE_MIN_LENGTH,

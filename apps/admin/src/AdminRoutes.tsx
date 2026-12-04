@@ -24,6 +24,7 @@ import { ReportDrillPage } from "./pages/ReportDrillPage.js";
 import { ResetCompletePage } from "./pages/ResetCompletePage.js";
 import { ResetRequestPage } from "./pages/ResetRequestPage.js";
 import { SeasonDrillPage } from "./pages/SeasonDrillPage.js";
+import { SecurityPage } from "./pages/SecurityPage.js";
 import { VerifyPage } from "./pages/VerifyPage.js";
 
 /** An address of the old shell opens where its page now lives (ticket 41). */
@@ -59,10 +60,7 @@ export const adminRoutes = (
           element={<CollectorsPage key="vision" tables={["vision-labels", "vision-improve"]} />}
         />
         <Route path="/ingest" element={<IngestPage />} />
-        <Route
-          path="/security"
-          element={<CollectorsPage key="security" tables={["auth-events", "auth-security"]} />}
-        />
+        <Route path="/security" element={<SecurityPage />} />
         <Route path="/audit" element={<CollectorsPage key="audit" tables={["audit"]} />} />
 
         <Route path="/stamdata" element={<Moved otherwise={<Navigate to="/clubs" replace />} />} />

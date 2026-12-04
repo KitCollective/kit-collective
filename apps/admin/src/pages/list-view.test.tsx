@@ -346,20 +346,18 @@ describe("Search belongs to one table", () => {
     expect(reads.at(-1)).toBe("/admin/collectors/jerseys?limit=50&offset=0");
   });
 
-  it.each(["Auth events", "Auth security", "Vision labels", "Vision improve"])(
-    "has no field on %s",
-    async (table) => {
-      await open("/collectors?q=row");
-      expect(field()).not.toBeNull();
-      await press(table);
-      expect(field()).toBeNull();
-      expect(reads.join()).not.toContain("q=");
-    },
-  );
+  // Auth events and Auth security moved to the Security place with its own search (ticket 49).
+  it.each(["Vision labels", "Vision improve"])("has no field on %s", async (table) => {
+    await open("/collectors?q=row");
+    expect(field()).not.toBeNull();
+    await press(table);
+    expect(field()).toBeNull();
+    expect(reads.join()).not.toContain("q=");
+  });
 
   it("sends no search to a table without one, whatever the address says", async () => {
-    await open("/collectors?table=auth-events&q=row");
-    expect(openingReads).toContain("/admin/auth/events?limit=50&offset=0");
+    await open("/collectors?table=vision-labels&q=row");
+    expect(openingReads).toContain("/admin/vision/labels?limit=50&offset=0");
     expect(openingReads.join()).not.toContain("q=");
     expect(field()).toBeNull();
   });
@@ -479,7 +477,7 @@ describe("The address holds the view", () => {
 
     await type("row");
     await pause();
-    await press("Auth events");
+    await press("Vision labels");
     await back();
     expect(field()?.value).toBe("row");
   });

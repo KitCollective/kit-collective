@@ -2555,6 +2555,12 @@ img.monogram-slot {
   color: var(--content-secondary);
 }
 
+/* Ticket 49: Security. A medium detection's severity pill; the tone at alpha 0.12, as danger. */
+.status-pill--warning {
+  background: color-mix(in srgb, var(--warning) 12%, transparent);
+  color: var(--warning);
+}
+
 /* Ticket 50: the Offer place. Rows of the two store products and the trial in the main column, and
  * what the Offer touches as label-over-value details in the right rail (docs/design-system.md,
  * Revision 2026-12-04: record page, lines not boxes). */

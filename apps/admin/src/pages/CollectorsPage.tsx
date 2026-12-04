@@ -4,20 +4,18 @@ import {
   type AdminVisionLabelFieldHits,
   type AdminVisionLabelIdentity,
   type AdminVisionLabelRow,
-  adminAuthEventsSchema,
   adminCollectorJerseyIndexSchema,
   adminCollectorListSchema,
   adminVisionImproveRowSchema,
   adminVisionImprovesSchema,
   adminVisionLabelsSchema,
-  authSecurityDetectionsSchema,
   VISION_EVAL_CLASSES,
   VISION_EVAL_FIELD_HIT_KEYS,
   VISION_USER_ACTIONS,
   type VisionEvalClass,
   type VisionUserAction,
 } from "@kit/api-contract";
-import { type KeyboardEvent, useEffect, useRef, useState } from "react";
+import { type KeyboardEvent, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { apiFetch } from "../api/client.js";
 import { useApiResource } from "../api/use-api-resource.js";
@@ -30,7 +28,7 @@ import { Sheet } from "../components/Sheet.js";
 import { lastPage, pageParams, TablePagination } from "../components/TablePagination.js";
 import { useToast } from "../components/Toast.js";
 import { AuditTable } from "./AuditTable.js";
-import { formatAuthDateTime, formatAuthEventKind } from "./auth-event-labels.js";
+import { formatAuthDateTime } from "./auth-event-labels.js";
 import { CollectorsTable } from "./CollectorsTable.js";
 import { ConversationsTable } from "./ConversationsTable.js";
 import { ReportsTable } from "./ReportsTable.js";
@@ -38,8 +36,6 @@ import { ReportsTable } from "./ReportsTable.js";
 const USER_DATA_TABLES = [
   "user",
   "jersey",
-  "auth-events",
-  "auth-security",
   "vision-labels",
   "vision-improve",
   "audit",
@@ -57,10 +53,6 @@ function tableLabel(table: UserDataTable): string {
       return "Users";
     case "jersey":
       return "Jerseys";
-    case "auth-events":
-      return "Auth events";
-    case "auth-security":
-      return "Auth security";
     case "vision-labels":
       return "Vision labels";
     case "vision-improve":
@@ -86,8 +78,6 @@ function tableSearchPlaceholder(table: UserDataTable): string | null {
       return null;
     case "jersey":
       return "Search jerseys";
-    case "auth-events":
-    case "auth-security":
     case "vision-labels":
     case "vision-improve":
     case "audit":
@@ -108,10 +98,6 @@ function columnCount(table: UserDataTable): number {
       return 5;
     case "jersey":
       return 5;
-    case "auth-events":
-      return 4;
-    case "auth-security":
-      return 4;
     case "vision-labels":
       return 7;
     case "vision-improve":
@@ -167,16 +153,6 @@ function formatLatency(latencyMs: number | null | undefined): string {
   return latencyMs == null ? "—" : `${latencyMs} ms`;
 }
 
-/** Asks the API to pull Sentinel. Answers why it failed, or null. */
-async function refreshAuthSecurity(token: string): Promise<string | null> {
-  try {
-    await apiFetch("/admin/auth/security/refresh", { token, method: "POST" });
-    return null;
-  } catch (error) {
-    return error instanceof Error ? error.message : "The request failed.";
-  }
-}
-
 /**
  * A place's User Data tables (ticket 41: Reports, Security, Vision Matcher …). Without `tables` the
  * page shows every table behind chips, as the old User Data place did.
@@ -202,17 +178,6 @@ export function CollectorsPage({ tables }: { tables?: readonly UserDataTable[] }
   const toast = useToast();
   const [improveFailure, setImproveFailure] = useState<string | null>(null);
   const [improveDecisions, setImproveDecisions] = useState(0);
-  const [refreshFailure, setRefreshFailure] = useState<string | null>(null);
-  // One refresh per opening of the Auth security tab, whatever re-reads follow.
-  const securityRefresh = useRef<Promise<string | null> | null>(null);
-
-  useEffect(() => {
-    if (table !== "auth-security") {
-      securityRefresh.current = null;
-      setRefreshFailure(null);
-    }
-  }, [table]);
-
   function pathOf(shown: UserDataTable, path: string): string | null {
     if (table !== shown) {
       return null;
@@ -238,29 +203,6 @@ export function CollectorsPage({ tables }: { tables?: readonly UserDataTable[] }
       adminCollectorJerseyIndexSchema,
       { failure: "Failed to load jerseys" },
     ),
-    "auth-events": useApiResource(
-      pathOf("auth-events", "/admin/auth/events"),
-      adminAuthEventsSchema,
-      { failure: "Failed to load Auth events" },
-    ),
-    "auth-security": useApiResource(
-      pathOf("auth-security", "/admin/auth/security"),
-      authSecurityDetectionsSchema,
-      {
-        failure: "Failed to load Auth security",
-        before: async () => {
-          if (!token) {
-            return;
-          }
-          securityRefresh.current ??= refreshAuthSecurity(token);
-          const refresh = securityRefresh.current;
-          const failure = await refresh;
-          if (securityRefresh.current === refresh) {
-            setRefreshFailure(failure);
-          }
-        },
-      },
-    ),
     "vision-labels": useApiResource(
       pathOf("vision-labels", "/admin/vision/labels"),
       adminVisionLabelsSchema,
@@ -281,8 +223,6 @@ export function CollectorsPage({ tables }: { tables?: readonly UserDataTable[] }
     ? { data: null, error: null, loading: false }
     : lists[table];
   const jerseys = lists.jersey.data;
-  const authEvents = lists["auth-events"].data;
-  const authSecurity = lists["auth-security"].data;
   const visionLabels = lists["vision-labels"].data;
   const visionImprove = lists["vision-improve"].data;
 
@@ -521,11 +461,6 @@ export function CollectorsPage({ tables }: { tables?: readonly UserDataTable[] }
       ) : (
         <>
           {error ? <div className="banner-error">{error}</div> : null}
-          {refreshFailure ? (
-            <div className="banner-error">
-              {`Auth security could not be refreshed. ${refreshFailure} These are the detections stored earlier.`}
-            </div>
-          ) : null}
 
           <div className="data-table-wrap">
             <table className="data-table">
@@ -539,20 +474,6 @@ export function CollectorsPage({ tables }: { tables?: readonly UserDataTable[] }
                     <th scope="col">Season</th>
                     <th scope="col">Type</th>
                     <th scope="col">User</th>
-                  </tr>
-                ) : table === "auth-events" ? (
-                  <tr>
-                    <th scope="col">Kind</th>
-                    <th scope="col">User</th>
-                    <th scope="col">Provider</th>
-                    <th scope="col">When</th>
-                  </tr>
-                ) : table === "auth-security" ? (
-                  <tr>
-                    <th scope="col">Kind</th>
-                    <th scope="col">Summary</th>
-                    <th scope="col">User</th>
-                    <th scope="col">When</th>
                   </tr>
                 ) : table === "vision-improve" ? (
                   <tr>
@@ -607,25 +528,6 @@ export function CollectorsPage({ tables }: { tables?: readonly UserDataTable[] }
                       </div>
                     </td>
                   </tr>
-                ) : table === "auth-events" && (!authEvents || authEvents.rows.length === 0) ? (
-                  <tr>
-                    <td colSpan={columns}>
-                      <div className="empty-state data-table-empty">
-                        <h2>No Auth events yet</h2>
-                        <p>Login, logout, failure, reset, and provider link will appear here.</p>
-                      </div>
-                    </td>
-                  </tr>
-                ) : table === "auth-security" &&
-                  (!authSecurity || authSecurity.rows.length === 0) ? (
-                  <tr>
-                    <td colSpan={columns}>
-                      <div className="empty-state data-table-empty">
-                        <h2>No Auth security detections</h2>
-                        <p>Sentinel detections upserted into Postgres will appear here.</p>
-                      </div>
-                    </td>
-                  </tr>
                 ) : table === "vision-labels" &&
                   (!visionLabels || visionLabels.rows.length === 0) ? (
                   <tr>
@@ -663,32 +565,6 @@ export function CollectorsPage({ tables }: { tables?: readonly UserDataTable[] }
                       </div>
                     </td>
                   </tr>
-                ) : table === "auth-events" && authEvents ? (
-                  authEvents.rows.map((row, rowIndex) => (
-                    <tr
-                      key={row.id}
-                      tabIndex={rowIndex === focusedRowIndex ? 0 : -1}
-                      onFocus={() => setFocusedRowIndex(rowIndex)}
-                    >
-                      <td className="data-table-primary">{formatAuthEventKind(row.kind)}</td>
-                      <td className="data-table-mono">{row.userId ?? "—"}</td>
-                      <td className="data-table-mono">{row.provider ?? "—"}</td>
-                      <td className="data-table-meta">{formatAuthDateTime(row.createdAt)}</td>
-                    </tr>
-                  ))
-                ) : table === "auth-security" && authSecurity ? (
-                  authSecurity.rows.map((row, rowIndex) => (
-                    <tr
-                      key={row.id}
-                      tabIndex={rowIndex === focusedRowIndex ? 0 : -1}
-                      onFocus={() => setFocusedRowIndex(rowIndex)}
-                    >
-                      <td className="data-table-primary">{row.kind}</td>
-                      <td>{row.summary}</td>
-                      <td className="data-table-mono">{row.userId ?? "—"}</td>
-                      <td className="data-table-meta">{formatAuthDateTime(row.detectedAt)}</td>
-                    </tr>
-                  ))
                 ) : table === "vision-labels" && visionLabels ? (
                   visionLabels.rows.map((row: AdminVisionLabelRow, rowIndex) => (
                     <tr
@@ -786,7 +662,7 @@ export function CollectorsPage({ tables }: { tables?: readonly UserDataTable[] }
           </div>
 
           <TablePagination
-            label={table === "auth-security" ? "detections" : tableLabel(table).toLowerCase()}
+            label={tableLabel(table).toLowerCase()}
             page={page}
             list={list}
             loading={loading}

@@ -1,4 +1,5 @@
 import { authSecurityDetectionSchema } from "@kit/api-contract";
+import { AUTH_DETECTION_SEVERITIES, type AuthDetectionSeverity } from "@kit/domain";
 import {
   type SentinelAdapter,
   type SentinelDetection,
@@ -15,6 +16,11 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function readString(value: unknown): string | null {
   return typeof value === "string" && value.length > 0 ? value : null;
+}
+
+function readSeverity(value: unknown): AuthDetectionSeverity | null {
+  const named = readString(value)?.toLowerCase();
+  return AUTH_DETECTION_SEVERITIES.find((severity) => severity === named) ?? null;
 }
 
 function parseDetection(value: unknown): SentinelDetection | null {
@@ -38,6 +44,7 @@ function parseDetection(value: unknown): SentinelDetection | null {
     kind,
     userId,
     summary,
+    severity: readSeverity(value.severity),
     detectedAt,
   };
 }

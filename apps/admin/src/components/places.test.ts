@@ -67,7 +67,8 @@ describe("Admin places", () => {
     ["/collectors", "?table=vision-labels&class=correct", "/vision?class=correct"],
     ["/collectors", "?table=vision-improve", "/vision?table=vision-improve"],
     ["/collectors", "?table=auth-events", "/security"],
-    ["/collectors", "?table=auth-security", "/security?table=auth-security"],
+    ["/collectors", "?table=auth-security", "/security?view=detections"],
+    ["/collectors", "?table=auth-security&page=2", "/security?page=2&view=detections"],
     ["/collectors/offers", "", "/offer"],
   ])("sends %s%s to %s", (pathname, search, address) => {
     expect(legacyAddress(pathname, search)).toBe(address);
