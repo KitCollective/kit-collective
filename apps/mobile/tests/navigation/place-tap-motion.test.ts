@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   placeFromTabName,
@@ -96,5 +98,18 @@ describe("swipe lock (Tab bar revision 2026-12-03, rule 5)", () => {
     expect(placeSwipeLockYields(40, true, false, true)).toBe(false);
     expect(placeSwipeLockYields(40, true, true, false)).toBe(true);
     expect(placeSwipeLockYields(0, true, true, true)).toBe(false);
+  });
+});
+
+describe("sideways rows on the place homes", () => {
+  // Source-text test: these rows are wiring with no other seam.
+  it.each([
+    "src/collection/crest-filter-bar.tsx",
+    "src/collection/jersey-rail.tsx",
+    "src/search/team-row.tsx",
+  ])("%s scrolls through SwipeLockedScrollView, not a bare horizontal ScrollView", (file) => {
+    const source = readFileSync(join(__dirname, "../..", file), "utf8");
+    expect(source).toContain("<SwipeLockedScrollView");
+    expect(source).not.toMatch(/<ScrollView[^>]*\bhorizontal\b/);
   });
 });
