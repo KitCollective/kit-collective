@@ -102,10 +102,6 @@ a {
   padding: var(--space-inset-lg) var(--space-inset-md) var(--space-inset-md);
 }
 
-.rail-brand .brand-logo--lockup {
-  width: 148px;
-}
-
 .rail-places {
   display: flex;
   flex: 1;
@@ -295,6 +291,10 @@ a {
   max-width: 100%;
   height: auto;
   overflow: visible;
+}
+
+.rail-brand .brand-logo--lockup {
+  width: 148px;
 }
 
 .header-search {
