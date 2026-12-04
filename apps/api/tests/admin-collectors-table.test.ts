@@ -200,11 +200,18 @@ describe("Admin collectors table", () => {
       dk,
       [ids.anna, ids.carl],
     ]);
-    const label = await pool.query<{ text: string }>(
-      `SELECT text FROM catalog_label WHERE entity_type = 'country' AND entity_id = $1 AND kind = 'label'
-       ORDER BY CASE locale WHEN 'en' THEN 0 WHEN 'da' THEN 1 ELSE 2 END LIMIT 1`,
+    // The country's English name wins over its Danish one.
+    await pool.query(
+      "DELETE FROM catalog_label WHERE entity_type = 'country' AND entity_id = $1 AND kind = 'label'",
       [dk],
     );
+    await pool.query(
+      `INSERT INTO catalog_label (entity_type, entity_id, locale, kind, text, source)
+       VALUES ('country', $1, 'da', 'label', 'Testland da', 'seed'),
+              ('country', $1, 'en', 'label', 'Testland en', 'seed')`,
+      [dk],
+    );
+    const label = { rows: [{ text: "Testland en" }] };
 
     const handles = async (query: string) => (await list(query)).rows.map((row) => row.handle);
     expect(await handles("?plan=comp")).toEqual(["anna_kits"]);

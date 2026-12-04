@@ -65,12 +65,13 @@ describe("The catalog lists in the database (ticket 47)", () => {
     entityType: "country" | "club" | "league" | "player" | "national_team",
     entityId: string,
     text: string,
+    kind: "label" | "alias" = "label",
   ) {
     await db.insert(catalogLabel).values({
       entityType,
       entityId,
       locale: "en",
-      kind: "label",
+      kind,
       text,
       source: "seed",
     });
@@ -117,6 +118,8 @@ describe("The catalog lists in the database (ticket 47)", () => {
     }
     const dk = ids.dk ?? "";
     const no = ids.no ?? "";
+    // Found by a name it is also known by, not only its shown one.
+    await label("country", no, "Norge", "alias");
 
     for (const [key, countryId, text] of [
       ["superliga", dk, "Testliga"],
@@ -161,6 +164,8 @@ describe("The catalog lists in the database (ticket 47)", () => {
       ).id;
       await label("national_team", ids[key] ?? "", text);
     }
+    // A national team with no name yet is not listed and not counted.
+    await db.insert(nationalTeam).values({ countryId: dk, gender: "women" });
     await db.insert(catalogMark).values({
       entityType: "national_team",
       entityId: ids.norwayTeam ?? "",
@@ -175,6 +180,37 @@ describe("The catalog lists in the database (ticket 47)", () => {
       clubId: ids.bodo ?? "",
       seasonId: ids.eliteserienSeason ?? "",
     });
+    // Copenhagen in a second Superliga season: still one club in that league's count.
+    const later = await one(
+      db
+        .insert(season)
+        .values({
+          leagueId: ids.superliga ?? "",
+          label: "2025/26",
+          startsOn: "2025-07-01",
+          endsOn: "2026-06-30",
+          calendarKind: "split_year",
+        })
+        .returning(),
+    );
+    await db.insert(teamSeason).values({ clubId: ids.fck ?? "", seasonId: later.id });
+    await db.insert(playerClubSeason).values({
+      playerId: ids.player,
+      clubId: ids.fck ?? "",
+      seasonId: later.id,
+    });
+    ids.danishPlayer = (
+      await one(db.insert(player).values({ primaryCountryId: dk }).returning())
+    ).id;
+    await label("player", ids.danishPlayer, "Dansk Spiller");
+    await db.insert(playerClubSeason).values({
+      playerId: ids.danishPlayer,
+      clubId: ids.fck ?? "",
+      seasonId: later.id,
+    });
+    // A player with no country counts in no country.
+    ids.stateless = (await one(db.insert(player).values({}).returning())).id;
+    await label("player", ids.stateless, "Stateless Spiller");
   });
 
   afterAll(async () => {
@@ -284,13 +320,69 @@ describe("The catalog lists in the database (ticket 47)", () => {
 
   it("answers players with country and league facets", async () => {
     const page = await list(`entityType=player&q=test player`);
-    expect(page.totalAll).toBe(1);
+    // All three named players, of which the search matches one.
+    expect(page.total).toBe(1);
+    expect(page.totalAll).toBe(3);
     expect(page.views).toBeUndefined();
     expect(page.facets).toEqual({
       country: [{ value: ids.no, label: "Testway", code: "NO", count: 1 }],
-      league: [{ value: ids.eliteserien, label: "Testserien", count: 1 }],
+      league: [
+        { value: ids.superliga, label: "Testliga", count: 1 },
+        { value: ids.eliteserien, label: "Testserien", count: 1 },
+      ],
     });
     expect(page.rows[0]?.countryCode).toBe("NO");
+  });
+
+  it("keeps every filter's own values while it filters, on every list", async () => {
+    const both = [
+      { value: ids.dk, label: "Testmark", code: "DK", count: 1 },
+      { value: ids.no, label: "Testway", code: "NO", count: 1 },
+    ];
+    // A league filter on clubs narrows the clubs, not the league list.
+    const liga = await list(`entityType=club&leagueIds=${ids.superliga}`);
+    expect(liga.rows.map((row) => row.label)).toEqual(["Copenhagen Test", "Midtjylland Test"]);
+    expect(liga.facets.league).toEqual([
+      { value: ids.superliga, label: "Testliga", count: 2 },
+      { value: ids.eliteserien, label: "Testserien", count: 1 },
+    ]);
+
+    const teams = await list(`entityType=national_team&countryIds=${ids.no}`);
+    expect(teams.facets.country).toEqual(both);
+
+    const leagues = await list(`entityType=league&countryIds=${ids.no}`);
+    expect(leagues.rows.map((row) => row.label)).toEqual(["Testserien"]);
+    expect(leagues.facets.country).toEqual(both);
+
+    const players = await list(`entityType=player&countryIds=${ids.no}`);
+    expect(players.rows.map((row) => row.label)).toEqual(["Test Player"]);
+    expect(players.facets.country).toEqual(both);
+    const inLeague = await list(`entityType=player&leagueIds=${ids.eliteserien}`);
+    expect(inLeague.rows.map((row) => row.label)).toEqual(["Test Player"]);
+    // The Danish player is in Superliga only, so the league filter's own list still counts him.
+    expect(inLeague.facets.league).toEqual([
+      { value: ids.superliga, label: "Testliga", count: 2 },
+      { value: ids.eliteserien, label: "Testserien", count: 1 },
+    ]);
+  });
+
+  it("finds a national team by its own name or its country's, and counts only named ones", async () => {
+    expect((await list("entityType=national_team&q=testway men")).rows.map((r) => r.label)).toEqual(
+      ["Testway men"],
+    );
+    expect((await list("entityType=national_team&q=norge")).rows.map((r) => r.label)).toEqual([
+      "Testway men",
+    ]);
+    expect((await list("entityType=national_team")).totalAll).toBe(2);
+  });
+
+  it("lists a player without a country under no country", async () => {
+    const page = await list("entityType=player");
+    expect(page.totalAll).toBe(3);
+    expect(page.facets.country).toEqual([
+      { value: ids.dk, label: "Testmark", code: "DK", count: 1 },
+      { value: ids.no, label: "Testway", code: "NO", count: 1 },
+    ]);
   });
 
   it("serves a national team's mark to Staff, and refuses a bad id", async () => {

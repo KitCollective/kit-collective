@@ -206,16 +206,12 @@ function countryCodeSubquery(countryIdColumn: SQLWrapper) {
 }
 
 /** A filter's values in the order Staff reads them: by name, the unnamed last. */
-function byLabel<Value extends { value: string | null; label: string | null }>(
-  values: Value[],
-): Value[] {
-  return values
-    .filter((entry) => entry.value !== null)
-    .sort(
-      (left, right) =>
-        (left.label ?? "\uffff").localeCompare(right.label ?? "\uffff") ||
-        String(left.value).localeCompare(String(right.value)),
-    );
+function byLabel<Value extends { value: string; label: string | null }>(values: Value[]): Value[] {
+  return values.sort(
+    (left, right) =>
+      (left.label ?? "\uffff").localeCompare(right.label ?? "\uffff") ||
+      left.value.localeCompare(right.value),
+  );
 }
 
 /** True when any label or alias of the entity matches the pattern. */
