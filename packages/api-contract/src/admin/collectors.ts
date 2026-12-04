@@ -72,6 +72,8 @@ export const adminCollectorListSchema = z
             .object({
               value: z.union([z.string().uuid(), z.literal("none")]),
               label: z.string().nullable(),
+              /** The country's ISO 3166 alpha-2 code, for its flag; null for no country. */
+              code: z.string().nullable(),
               count,
             })
             .strict(),

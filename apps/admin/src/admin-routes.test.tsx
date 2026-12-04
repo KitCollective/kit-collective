@@ -128,7 +128,8 @@ describe("Admin addresses (ticket 41)", () => {
   it("shows one Master Data table per place, without the old table tabs", async () => {
     await open("/competitions");
     expect(host.querySelector('[role="tablist"][aria-label="Master Data tables"]')).toBeNull();
-    expect(host.textContent).toContain("leagues");
+    // The place is Competitions since the shared table (ticket 47).
+    expect(host.textContent).toContain("competitions");
   });
 
   it("keeps a drill page at its address", async () => {

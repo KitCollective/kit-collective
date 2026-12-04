@@ -60,6 +60,8 @@ describe("Admin places", () => {
     ["/stamdata", "?table=club&q=celtic", "/clubs?q=celtic"],
     ["/stamdata", "?table=league&page=2", "/competitions?page=2"],
     ["/stamdata", "?table=player", "/players"],
+    // The filters' old names become the shared table's (ticket 47).
+    ["/stamdata", "?table=player&countryIds=a,b&leagueIds=c", "/players?country=a%2Cb&league=c"],
     ["/collectors", "?table=reports&page=3", "/reports?page=3"],
     ["/collectors", "?table=conversations&q=anna", "/conversations?q=anna"],
     ["/collectors", "?table=jersey", "/jerseys"],

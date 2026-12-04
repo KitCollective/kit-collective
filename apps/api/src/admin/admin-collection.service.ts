@@ -211,25 +211,28 @@ export class AdminCollectionService {
       .map((row) => row.value)
       .filter((value) => value !== "none");
     const countryLabels = countryIds.length
-      ? await this.db.execute<{ id: string; label: string }>(
-          sql`SELECT DISTINCT ON (entity_id) entity_id::text AS id, text AS label
-              FROM catalog_label
-              WHERE entity_type = 'country' AND kind = 'label'
-                AND entity_id::text IN (${sql.join(
-                  countryIds.map((value) => sql`${value}`),
-                  sql`, `,
-                )})
-              ORDER BY entity_id, CASE locale WHEN 'en' THEN 0 WHEN 'da' THEN 1 ELSE 2 END`,
+      ? await this.db.execute<{ id: string; label: string | null; code: string }>(
+          sql`SELECT c.id::text AS id, c.iso3166 AS code,
+                (SELECT text FROM catalog_label
+                  WHERE entity_type = 'country' AND kind = 'label' AND entity_id = c.id
+                  ORDER BY CASE locale WHEN 'en' THEN 0 WHEN 'da' THEN 1 ELSE 2 END
+                  LIMIT 1) AS label
+              FROM country c
+              WHERE c.id::text IN (${sql.join(
+                countryIds.map((value) => sql`${value}`),
+                sql`, `,
+              )})`,
         )
       : { rows: [] };
-    const labelOf = new Map(countryLabels.rows.map((row) => [row.id, row.label]));
+    const countryOfId = new Map(countryLabels.rows.map((row) => [row.id, row]));
     const [everyone] = await this.db.select({ total: count() }).from(user);
     const views = counts.rows[0] ?? { all: 0, plan: 0, suspended: 0 };
     const facets = {
       plan: planFacet.rows,
       country: countryFacet.rows.map((row) => ({
         value: row.value,
-        label: labelOf.get(row.value) ?? null,
+        label: countryOfId.get(row.value)?.label ?? null,
+        code: countryOfId.get(row.value)?.code ?? null,
         count: row.count,
       })),
       role: roleFacet.rows,

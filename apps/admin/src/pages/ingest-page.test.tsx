@@ -230,6 +230,46 @@ describe("The Ingest place (ticket 34)", () => {
     expect(text()).not.toContain("Could not be loaded.");
   });
 
+  it("switches Jobs, Issues, Coverage and Mappings with a Segmented control (ticket 47)", async () => {
+    await open("/ingest?status=paused_blocked");
+    const options = () =>
+      [...host.querySelectorAll<HTMLButtonElement>(".segmented-option")].map((option) => [
+        option.textContent,
+        option.getAttribute("aria-pressed"),
+      ]);
+    expect(options()).toEqual([
+      ["Jobs", "true"],
+      ["Issues", "false"],
+      ["Coverage", "false"],
+      ["Mappings", "false"],
+    ]);
+    expect(host.querySelector(".chip-group")).toBeNull();
+    const issues = [...host.querySelectorAll<HTMLButtonElement>(".segmented-option")].find(
+      (option) => option.textContent === "Issues",
+    );
+    await act(async () => issues?.click());
+    await settle();
+    // A view keeps none of the other view's filters.
+    expect(router.state.location.search).toBe("?view=issues");
+  });
+
+  it("shows the budget as label over value, not tiles (ticket 47)", async () => {
+    await open();
+    const panel = host.querySelector('section[aria-label="Credit budget"]');
+    expect(panel?.classList.contains("summary-panel")).toBe(false);
+    expect(panel?.querySelector(".stats-row")).toBeNull();
+    const details = [...(panel?.querySelectorAll("dl.ingest-budget > div") ?? [])].map((pair) => [
+      pair.querySelector("dt")?.textContent,
+      pair.querySelector("dd")?.textContent,
+    ]);
+    expect(details).toEqual([
+      ["Remaining this month", "2960 credits"],
+      ["Used this month", "40 credits"],
+      ["Monthly budget", "3000 credits"],
+      ["Active jobs", String(budget.activeJobs)],
+    ]);
+  });
+
   it("does not look empty when the jobs could not be read", async () => {
     failing = true;
     await open();

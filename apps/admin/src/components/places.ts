@@ -107,6 +107,17 @@ export function legacyAddress(pathname: string, search: string): string | null {
   }
   if (pathname === "/stamdata") {
     params.delete("table");
+    // The shared table names its filters country and league (ticket 47).
+    for (const [old, name] of [
+      ["countryIds", "country"],
+      ["leagueIds", "league"],
+    ] as const) {
+      const value = params.get(old);
+      params.delete(old);
+      if (value) {
+        params.set(name, value);
+      }
+    }
     return withSearch(MASTER_DATA_TABLES[table ?? "club"] ?? "/clubs", params);
   }
   if (pathname === "/collectors" && table !== null) {

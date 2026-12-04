@@ -28,6 +28,7 @@ import {
   kit,
   kitPhoto,
   league,
+  nationalTeam,
   player,
   playerClubSeason,
   playerPhoto,
@@ -140,6 +141,10 @@ function leagueMarkPath(leagueId: string): string {
   return `/admin/catalog/leagues/${leagueId}/mark`;
 }
 
+function nationalTeamMarkPath(nationalTeamId: string): string {
+  return `/admin/catalog/national-teams/${nationalTeamId}/mark`;
+}
+
 function honourMarkPath(honourId: string): string {
   return `/admin/catalog/honours/${honourId}/mark`;
 }
@@ -168,6 +173,45 @@ function countryLabelSubquery(entityIdColumn: SQLWrapper) {
       and country_label.entity_id = ${entityIdColumn}
       and country_label.kind = 'label'
   )`;
+}
+
+/** A list filter whose values are counted without itself. */
+type ListFacet = "country" | "league";
+
+/** The label a list shows for an entity: English, else language-neutral. */
+function entityLabelSubquery(entityType: CatalogEntityType, entityIdColumn: SQLWrapper) {
+  // `kind = 'label'` stands alone so the lookup can use the partial index.
+  return sql<string | null>`(
+    select coalesce(
+      max(case when shown_label.locale = 'en' then shown_label.text end),
+      max(case when shown_label.locale = 'mul' then shown_label.text end)
+    )
+    from catalog_label as shown_label
+    where shown_label.entity_type = ${entityType}
+      and shown_label.entity_id = ${entityIdColumn}
+      and shown_label.kind = 'label'
+  )`;
+}
+
+/** True when a list shows the entity: it has an English or language-neutral label. */
+function shownLabel(entityType: CatalogEntityType, entityIdColumn: SQLWrapper): SQL {
+  return sql`coalesce(${entityLabelSubquery(entityType, entityIdColumn)}, '') <> ''`;
+}
+
+/** The country's ISO 3166 alpha-2 code, for its flag. */
+function countryCodeSubquery(countryIdColumn: SQLWrapper) {
+  return sql<
+    string | null
+  >`(select ${country.iso3166} from ${country} where ${country.id} = ${countryIdColumn})`;
+}
+
+/** A filter's values in the order Staff reads them: by name, the unnamed last. */
+function byLabel<Value extends { value: string; label: string | null }>(values: Value[]): Value[] {
+  return values.sort(
+    (left, right) =>
+      (left.label ?? "\uffff").localeCompare(right.label ?? "\uffff") ||
+      left.value.localeCompare(right.value),
+  );
 }
 
 /** True when any label or alias of the entity matches the pattern. */
@@ -207,6 +251,9 @@ export class AdminCatalogService {
     }
     if (entityType === "player") {
       return this.listPlayerPage(query, searchPattern);
+    }
+    if (entityType === "national_team") {
+      return this.listNationalTeamPage(query, searchPattern);
     }
     return this.listClubPage(query, searchPattern);
   }
@@ -421,7 +468,7 @@ export class AdminCatalogService {
   }
 
   async getCatalogMarkBytes(
-    entityType: "club" | "league" | "honour",
+    entityType: "club" | "league" | "honour" | "national_team",
     entityId: string,
   ): Promise<{ bytes: Uint8Array; contentType: string }> {
     const [row] = await this.db
@@ -819,13 +866,18 @@ export class AdminCatalogService {
     });
   }
 
-  private async listClubPage(
+  /** The clubs that match, except one filter when its own values are counted (ticket 47). */
+  private clubConditions(
     query: AdminStamdataQuery,
     searchPattern: string | null,
-  ): Promise<AdminStamdataList> {
-    const conditions: (SQL | undefined)[] = [
-      query.countryIds ? inArray(club.countryId, query.countryIds) : undefined,
-      query.leagueIds
+    except?: ListFacet,
+  ): (SQL | undefined)[] {
+    return [
+      shownLabel("club", club.id),
+      query.countryIds && except !== "country"
+        ? inArray(club.countryId, query.countryIds)
+        : undefined,
+      query.leagueIds && except !== "league"
         ? sql`exists (
           select 1 from ${teamSeason}
           inner join ${season} on ${teamSeason.seasonId} = ${season.id}
@@ -853,57 +905,38 @@ export class AdminCatalogService {
           )
         : undefined,
     ];
-
-    const listed = this.db
-      .select({
-        id: club.id,
-        label: listedLabel.as("label"),
-        countryId: club.countryId,
-      })
-      .from(club)
-      .innerJoin(
-        catalogLabel,
-        and(eq(catalogLabel.entityType, "club"), eq(catalogLabel.entityId, club.id)),
-      )
-      .where(and(...conditions))
-      .groupBy(club.id)
-      .having(sql`${listedLabel} <> ''`)
-      .as("listed");
-    const [counted] = await this.db.select({ total: count() }).from(listed);
-    const rows = await this.db
-      .select({
-        id: listed.id,
-        label: listed.label,
-        countryLabel: countryLabelSubquery(listed.countryId),
-      })
-      .from(listed)
-      .orderBy(asc(listed.label), asc(listed.id))
-      .limit(pageLimit(query))
-      .offset(pageOffset(query));
-
-    const markPaths = await this.catalogMarkPaths(
-      "club",
-      rows.map((row) => row.id),
-    );
-    return adminStamdataListSchema.parse({
-      total: counted?.total ?? 0,
-      rows: rows.map((row) => ({
-        entityType: "club" as const,
-        id: row.id,
-        label: row.label,
-        monogram: monogramFromLabel(row.label),
-        countryLabel: row.countryLabel ?? undefined,
-        markPath: markPaths.get(row.id),
-      })),
-    });
   }
 
-  private async listLeaguePage(
+  /** The national teams that match: by country and search; they have no league. */
+  private nationalTeamConditions(
     query: AdminStamdataQuery,
     searchPattern: string | null,
-  ): Promise<AdminStamdataList> {
-    const conditions: (SQL | undefined)[] = [
-      query.countryIds ? inArray(league.countryId, query.countryIds) : undefined,
+    except?: ListFacet,
+  ): (SQL | undefined)[] {
+    return [
+      shownLabel("national_team", nationalTeam.id),
+      query.countryIds && except !== "country"
+        ? inArray(nationalTeam.countryId, query.countryIds)
+        : undefined,
+      searchPattern
+        ? or(
+            labelMatches("national_team", nationalTeam.id, searchPattern),
+            labelMatches("country", nationalTeam.countryId, searchPattern),
+          )
+        : undefined,
+    ];
+  }
+
+  private leagueConditions(
+    query: AdminStamdataQuery,
+    searchPattern: string | null,
+    except?: ListFacet,
+  ): (SQL | undefined)[] {
+    return [
+      shownLabel("league", league.id),
+      query.countryIds && except !== "country"
+        ? inArray(league.countryId, query.countryIds)
+        : undefined,
       searchPattern
         ? or(
             labelMatches("league", league.id, searchPattern),
@@ -911,58 +944,19 @@ export class AdminCatalogService {
           )
         : undefined,
     ];
-
-    const listed = this.db
-      .select({
-        id: league.id,
-        label: listedLabel.as("label"),
-        countryId: league.countryId,
-      })
-      .from(league)
-      .innerJoin(
-        catalogLabel,
-        and(eq(catalogLabel.entityType, "league"), eq(catalogLabel.entityId, league.id)),
-      )
-      .where(and(...conditions))
-      .groupBy(league.id)
-      .having(sql`${listedLabel} <> ''`)
-      .as("listed");
-    const [counted] = await this.db.select({ total: count() }).from(listed);
-    const rows = await this.db
-      .select({
-        id: listed.id,
-        label: listed.label,
-        countryLabel: countryLabelSubquery(listed.countryId),
-      })
-      .from(listed)
-      .orderBy(asc(listed.label), asc(listed.id))
-      .limit(pageLimit(query))
-      .offset(pageOffset(query));
-
-    const markPaths = await this.catalogMarkPaths(
-      "league",
-      rows.map((row) => row.id),
-    );
-    return adminStamdataListSchema.parse({
-      total: counted?.total ?? 0,
-      rows: rows.map((row) => ({
-        entityType: "league" as const,
-        id: row.id,
-        label: row.label,
-        monogram: monogramFromLabel(row.label),
-        countryLabel: row.countryLabel ?? undefined,
-        markPath: markPaths.get(row.id),
-      })),
-    });
   }
 
-  private async listPlayerPage(
+  private playerConditions(
     query: AdminStamdataQuery,
     searchPattern: string | null,
-  ): Promise<AdminStamdataList> {
-    const conditions: (SQL | undefined)[] = [
-      query.countryIds ? inArray(player.primaryCountryId, query.countryIds) : undefined,
-      query.leagueIds
+    except?: ListFacet,
+  ): (SQL | undefined)[] {
+    return [
+      shownLabel("player", player.id),
+      query.countryIds && except !== "country"
+        ? inArray(player.primaryCountryId, query.countryIds)
+        : undefined,
+      query.leagueIds && except !== "league"
         ? sql`exists (
           select 1 from ${playerClubSeason}
           inner join ${season} on ${playerClubSeason.seasonId} = ${season.id}
@@ -982,7 +976,260 @@ export class AdminCatalogService {
           )
         : undefined,
     ];
+  }
 
+  /**
+   * The rows of Clubs and teams each view would show under the search and the country; the view
+   * on screen already has its count, so only the other one is read.
+   */
+  private async teamViews(
+    query: AdminStamdataQuery,
+    searchPattern: string | null,
+    shown: { view: "club" | "national_team"; total: number },
+  ): Promise<{ club: number; national_team: number }> {
+    if (shown.view === "club") {
+      const [teams] = await this.db
+        .select({ total: count() })
+        .from(nationalTeam)
+        .where(
+          and(...this.nationalTeamConditions({ ...query, leagueIds: undefined }, searchPattern)),
+        );
+      return { club: shown.total, national_team: teams?.total ?? 0 };
+    }
+    const [clubs] = await this.db
+      .select({ total: count() })
+      .from(club)
+      .where(and(...this.clubConditions(query, searchPattern)));
+    return { club: clubs?.total ?? 0, national_team: shown.total };
+  }
+
+  private async listClubPage(
+    query: AdminStamdataQuery,
+    searchPattern: string | null,
+  ): Promise<AdminStamdataList> {
+    const listed = this.db
+      .select({
+        id: club.id,
+        label: listedLabel.as("label"),
+        countryId: club.countryId,
+      })
+      .from(club)
+      .innerJoin(
+        catalogLabel,
+        and(eq(catalogLabel.entityType, "club"), eq(catalogLabel.entityId, club.id)),
+      )
+      .where(and(...this.clubConditions(query, searchPattern)))
+      .groupBy(club.id)
+      .having(sql`${listedLabel} <> ''`)
+      .as("listed");
+    const [counted] = await this.db.select({ total: count() }).from(listed);
+    const rows = await this.db
+      .select({
+        id: listed.id,
+        label: listed.label,
+        countryLabel: countryLabelSubquery(listed.countryId),
+        countryCode: countryCodeSubquery(listed.countryId),
+      })
+      .from(listed)
+      .orderBy(asc(listed.label), asc(listed.id))
+      .limit(pageLimit(query))
+      .offset(pageOffset(query));
+
+    const [all] = await this.db
+      .select({ total: count() })
+      .from(club)
+      .where(shownLabel("club", club.id));
+    const countryFacet = await this.db
+      .select({
+        value: club.countryId,
+        label: countryLabelSubquery(club.countryId),
+        code: country.iso3166,
+        count: count(),
+      })
+      .from(club)
+      .innerJoin(country, eq(country.id, club.countryId))
+      .where(and(...this.clubConditions(query, searchPattern, "country")))
+      .groupBy(club.countryId, country.iso3166);
+    const leagueFacet = await this.db
+      .select({
+        value: sql<string>`${season.leagueId}`,
+        label: entityLabelSubquery("league", season.leagueId),
+        count: sql<number>`count(distinct ${club.id})::int`,
+      })
+      .from(club)
+      .innerJoin(teamSeason, eq(teamSeason.clubId, club.id))
+      .innerJoin(season, eq(season.id, teamSeason.seasonId))
+      .where(
+        and(isNotNull(season.leagueId), ...this.clubConditions(query, searchPattern, "league")),
+      )
+      .groupBy(season.leagueId);
+    const markPaths = await this.catalogMarkPaths(
+      "club",
+      rows.map((row) => row.id),
+    );
+    const total = counted?.total ?? 0;
+    const views = await this.teamViews(query, searchPattern, { view: "club", total });
+    return adminStamdataListSchema.parse({
+      total,
+      totalAll: all?.total ?? 0,
+      views,
+      facets: { country: byLabel(countryFacet), league: byLabel(leagueFacet) },
+      rows: rows.map((row) => ({
+        entityType: "club" as const,
+        id: row.id,
+        label: row.label,
+        monogram: monogramFromLabel(row.label),
+        countryLabel: row.countryLabel ?? undefined,
+        countryCode: row.countryCode ?? undefined,
+        markPath: markPaths.get(row.id),
+      })),
+    });
+  }
+
+  private async listNationalTeamPage(
+    query: AdminStamdataQuery,
+    searchPattern: string | null,
+  ): Promise<AdminStamdataList> {
+    const listed = this.db
+      .select({
+        id: nationalTeam.id,
+        label: listedLabel.as("label"),
+        countryId: nationalTeam.countryId,
+      })
+      .from(nationalTeam)
+      .innerJoin(
+        catalogLabel,
+        and(
+          eq(catalogLabel.entityType, "national_team"),
+          eq(catalogLabel.entityId, nationalTeam.id),
+        ),
+      )
+      .where(and(...this.nationalTeamConditions(query, searchPattern)))
+      .groupBy(nationalTeam.id)
+      .having(sql`${listedLabel} <> ''`)
+      .as("listed");
+    const rows = await this.db
+      .select({
+        id: listed.id,
+        label: listed.label,
+        countryLabel: countryLabelSubquery(listed.countryId),
+        countryCode: countryCodeSubquery(listed.countryId),
+      })
+      .from(listed)
+      .orderBy(asc(listed.label), asc(listed.id))
+      .limit(pageLimit(query))
+      .offset(pageOffset(query));
+    const [counted] = await this.db.select({ total: count() }).from(listed);
+
+    const [all] = await this.db
+      .select({ total: count() })
+      .from(nationalTeam)
+      .where(shownLabel("national_team", nationalTeam.id));
+    const countryFacet = await this.db
+      .select({
+        value: nationalTeam.countryId,
+        label: countryLabelSubquery(nationalTeam.countryId),
+        code: country.iso3166,
+        count: count(),
+      })
+      .from(nationalTeam)
+      .innerJoin(country, eq(country.id, nationalTeam.countryId))
+      .where(and(...this.nationalTeamConditions(query, searchPattern, "country")))
+      .groupBy(nationalTeam.countryId, country.iso3166);
+    const markPaths = await this.catalogMarkPaths(
+      "national_team",
+      rows.map((row) => row.id),
+    );
+    const total = counted?.total ?? 0;
+    const views = await this.teamViews(query, searchPattern, { view: "national_team", total });
+    return adminStamdataListSchema.parse({
+      total,
+      totalAll: all?.total ?? 0,
+      views,
+      facets: { country: byLabel(countryFacet) },
+      rows: rows.map((row) => ({
+        entityType: "national_team" as const,
+        id: row.id,
+        label: row.label,
+        monogram: monogramFromLabel(row.label),
+        countryLabel: row.countryLabel ?? undefined,
+        countryCode: row.countryCode ?? undefined,
+        markPath: markPaths.get(row.id),
+      })),
+    });
+  }
+
+  private async listLeaguePage(
+    query: AdminStamdataQuery,
+    searchPattern: string | null,
+  ): Promise<AdminStamdataList> {
+    const listed = this.db
+      .select({
+        id: league.id,
+        label: listedLabel.as("label"),
+        countryId: league.countryId,
+      })
+      .from(league)
+      .innerJoin(
+        catalogLabel,
+        and(eq(catalogLabel.entityType, "league"), eq(catalogLabel.entityId, league.id)),
+      )
+      .where(and(...this.leagueConditions(query, searchPattern)))
+      .groupBy(league.id)
+      .having(sql`${listedLabel} <> ''`)
+      .as("listed");
+    const [counted] = await this.db.select({ total: count() }).from(listed);
+    const rows = await this.db
+      .select({
+        id: listed.id,
+        label: listed.label,
+        countryLabel: countryLabelSubquery(listed.countryId),
+        countryCode: countryCodeSubquery(listed.countryId),
+      })
+      .from(listed)
+      .orderBy(asc(listed.label), asc(listed.id))
+      .limit(pageLimit(query))
+      .offset(pageOffset(query));
+
+    const [all] = await this.db
+      .select({ total: count() })
+      .from(league)
+      .where(shownLabel("league", league.id));
+    const countryFacet = await this.db
+      .select({
+        value: sql<string>`${league.countryId}`,
+        label: countryLabelSubquery(league.countryId),
+        code: country.iso3166,
+        count: count(),
+      })
+      .from(league)
+      .innerJoin(country, eq(country.id, league.countryId))
+      .where(and(...this.leagueConditions(query, searchPattern, "country")))
+      .groupBy(league.countryId, country.iso3166);
+    const markPaths = await this.catalogMarkPaths(
+      "league",
+      rows.map((row) => row.id),
+    );
+    return adminStamdataListSchema.parse({
+      total: counted?.total ?? 0,
+      totalAll: all?.total ?? 0,
+      facets: { country: byLabel(countryFacet) },
+      rows: rows.map((row) => ({
+        entityType: "league" as const,
+        id: row.id,
+        label: row.label,
+        monogram: monogramFromLabel(row.label),
+        countryLabel: row.countryLabel ?? undefined,
+        countryCode: row.countryCode ?? undefined,
+        markPath: markPaths.get(row.id),
+      })),
+    });
+  }
+
+  private async listPlayerPage(
+    query: AdminStamdataQuery,
+    searchPattern: string | null,
+  ): Promise<AdminStamdataList> {
     const listed = this.db
       .select({
         id: player.id,
@@ -995,7 +1242,7 @@ export class AdminCatalogService {
         catalogLabel,
         and(eq(catalogLabel.entityType, "player"), eq(catalogLabel.entityId, player.id)),
       )
-      .where(and(...conditions))
+      .where(and(...this.playerConditions(query, searchPattern)))
       .groupBy(player.id)
       .having(sql`${listedLabel} <> ''`)
       .as("listed");
@@ -1006,15 +1253,46 @@ export class AdminCatalogService {
         label: listed.label,
         dateOfBirth: listed.dateOfBirth,
         countryLabel: countryLabelSubquery(listed.countryId),
+        countryCode: countryCodeSubquery(listed.countryId),
       })
       .from(listed)
       .orderBy(asc(listed.label), asc(listed.id))
       .limit(pageLimit(query))
       .offset(pageOffset(query));
 
+    const [all] = await this.db
+      .select({ total: count() })
+      .from(player)
+      .where(shownLabel("player", player.id));
+    const countryFacet = await this.db
+      .select({
+        value: sql<string>`${player.primaryCountryId}`,
+        label: countryLabelSubquery(player.primaryCountryId),
+        code: country.iso3166,
+        count: count(),
+      })
+      .from(player)
+      .innerJoin(country, eq(country.id, player.primaryCountryId))
+      .where(and(...this.playerConditions(query, searchPattern, "country")))
+      .groupBy(player.primaryCountryId, country.iso3166);
+    const leagueFacet = await this.db
+      .select({
+        value: sql<string>`${season.leagueId}`,
+        label: entityLabelSubquery("league", season.leagueId),
+        count: sql<number>`count(distinct ${player.id})::int`,
+      })
+      .from(player)
+      .innerJoin(playerClubSeason, eq(playerClubSeason.playerId, player.id))
+      .innerJoin(season, eq(season.id, playerClubSeason.seasonId))
+      .where(
+        and(isNotNull(season.leagueId), ...this.playerConditions(query, searchPattern, "league")),
+      )
+      .groupBy(season.leagueId);
     const photoPaths = await this.playerPhotoPaths(rows.map((row) => row.id));
     return adminStamdataListSchema.parse({
       total: counted?.total ?? 0,
+      totalAll: all?.total ?? 0,
+      facets: { country: byLabel(countryFacet), league: byLabel(leagueFacet) },
       rows: rows.map((row) => ({
         entityType: "player" as const,
         id: row.id,
@@ -1022,13 +1300,14 @@ export class AdminCatalogService {
         monogram: monogramFromLabel(row.label),
         markPath: photoPaths.get(row.id),
         countryLabel: row.countryLabel ?? undefined,
+        countryCode: row.countryCode ?? undefined,
         dateOfBirth: row.dateOfBirth ?? null,
       })),
     });
   }
 
   private async catalogMarkPaths(
-    entityType: "club" | "league" | "honour",
+    entityType: "club" | "league" | "honour" | "national_team",
     ids: string[],
   ): Promise<Map<string, string>> {
     const paths = new Map<string, string>();
@@ -1039,12 +1318,12 @@ export class AdminCatalogService {
       .select({ entityId: catalogMark.entityId })
       .from(catalogMark)
       .where(and(eq(catalogMark.entityType, entityType), inArray(catalogMark.entityId, ids)));
-    const toPath =
-      entityType === "club"
-        ? clubMarkPath
-        : entityType === "league"
-          ? leagueMarkPath
-          : honourMarkPath;
+    const toPath = {
+      club: clubMarkPath,
+      league: leagueMarkPath,
+      honour: honourMarkPath,
+      national_team: nationalTeamMarkPath,
+    }[entityType];
     for (const row of rows) {
       paths.set(row.entityId, toPath(row.entityId));
     }

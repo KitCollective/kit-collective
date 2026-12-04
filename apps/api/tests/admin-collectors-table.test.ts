@@ -190,17 +190,28 @@ describe("Admin collectors table", () => {
   });
 
   it("filters by plan, country and role: OR within one, AND across, with a count per value", async () => {
-    const country = await pool.query<{ id: string }>("SELECT id FROM country ORDER BY id LIMIT 1");
+    const country = await pool.query<{ id: string; iso3166: string }>(
+      "SELECT id, iso3166 FROM country ORDER BY id LIMIT 1",
+    );
     const dk = country.rows[0]?.id ?? "";
+    // The country's ISO 3166 code, for its flag (Admin 2.0 · 5, Flag).
+    const code = country.rows[0]?.iso3166 ?? null;
     await pool.query(`UPDATE "user" SET country_id = $1 WHERE id = ANY($2::uuid[])`, [
       dk,
       [ids.anna, ids.carl],
     ]);
-    const label = await pool.query<{ text: string }>(
-      `SELECT text FROM catalog_label WHERE entity_type = 'country' AND entity_id = $1 AND kind = 'label'
-       ORDER BY CASE locale WHEN 'en' THEN 0 WHEN 'da' THEN 1 ELSE 2 END LIMIT 1`,
+    // The country's English name wins over its Danish one.
+    await pool.query(
+      "DELETE FROM catalog_label WHERE entity_type = 'country' AND entity_id = $1 AND kind = 'label'",
       [dk],
     );
+    await pool.query(
+      `INSERT INTO catalog_label (entity_type, entity_id, locale, kind, text, source)
+       VALUES ('country', $1, 'da', 'label', 'Testland da', 'seed'),
+              ('country', $1, 'en', 'label', 'Testland en', 'seed')`,
+      [dk],
+    );
+    const label = { rows: [{ text: "Testland en" }] };
 
     const handles = async (query: string) => (await list(query)).rows.map((row) => row.handle);
     expect(await handles("?plan=comp")).toEqual(["anna_kits"]);
@@ -219,8 +230,8 @@ describe("Admin collectors table", () => {
       { value: "none", count: 4 },
     ]);
     expect(all.facets.country).toEqual([
-      { value: dk, label: label.rows[0]?.text ?? null, count: 2 },
-      { value: "none", label: null, count: 4 },
+      { value: dk, label: label.rows[0]?.text ?? null, code, count: 2 },
+      { value: "none", label: null, code: null, count: 4 },
     ]);
     expect(all.facets.role).toEqual([
       { value: "admin", count: 1 },
@@ -231,7 +242,7 @@ describe("Admin collectors table", () => {
     const comp = await list("?plan=comp");
     expect(comp.facets.plan).toEqual(all.facets.plan);
     expect(comp.facets.country).toEqual([
-      { value: dk, label: label.rows[0]?.text ?? null, count: 1 },
+      { value: dk, label: label.rows[0]?.text ?? null, code, count: 1 },
     ]);
     expect(comp.views).toEqual({ all: 1, plan: 1, suspended: 0 });
     // The counts follow the search and the view too.

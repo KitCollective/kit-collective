@@ -217,9 +217,12 @@ describe("Master data lists page in the database", () => {
       ["no search", ""],
       ["a search on the label", "&q=filler"],
       ["a search on the country", "&q=testmark"],
-    ])("reads one page and one count with %s", async (_name, extra) => {
+    ])("reads a fixed number of statements, never one per row, with %s", async (_name, extra) => {
+      // The page and its count, every row of the list, each filter's counts (ticket 47), and on
+      // Clubs and teams the other view's count.
+      const expected = { club: 6, league: 4, player: 5 }[type];
       const { statements, mostRows } = await measure(`entityType=${type}&limit=20${extra}`);
-      expect(statements).toBe(2);
+      expect(statements).toBe(expected);
       expect(mostRows).toBe(20);
     });
 
@@ -232,8 +235,13 @@ describe("Master data lists page in the database", () => {
     });
 
     it("answers an empty list when nothing it lists matches", async () => {
-      expect(await list(`entityType=${type}&q=nothing-matches`)).toEqual({ total: 0, rows: [] });
-      expect(await list(`entityType=${type}&q=hidden`)).toEqual({ total: 0, rows: [] });
+      for (const q of ["nothing-matches", "hidden"]) {
+        const page = await list(`entityType=${type}&q=${q}`);
+        expect(page.total).toBe(0);
+        expect(page.rows).toEqual([]);
+        expect(page.totalAll).toBe(LISTED);
+        expect(page.facets.country).toEqual([]);
+      }
     });
 
     it("filters by country", async () => {

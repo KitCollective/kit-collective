@@ -13,30 +13,31 @@ const masterDataSource = readFileSync("apps/admin/src/pages/MasterDataPage.tsx",
 // Admin's routes live in AdminRoutes.tsx since the Admin 2.0 shell (ticket 41).
 const appSource = readFileSync("apps/admin/src/AdminRoutes.tsx", "utf8");
 
-const openRowStart = masterDataSource.indexOf("function openRow");
-const openRowEnd = masterDataSource.indexOf("function handleRowKeyDown", openRowStart);
+// Since ticket 47 a row opens through recordPath, one case per list type.
+const openRowStart = masterDataSource.indexOf("function recordPath");
+const openRowEnd = masterDataSource.indexOf("\n}\n", openRowStart);
 if (openRowStart === -1 || openRowEnd === -1) {
-  violations.push("apps/admin/src/pages/MasterDataPage.tsx: function openRow not found");
+  violations.push("apps/admin/src/pages/MasterDataPage.tsx: function recordPath not found");
 } else {
   const openRowBody = masterDataSource.slice(openRowStart, openRowEnd);
 
   const entityTypesMatch = catalogSource.match(
-    /ADMIN_STAMDATA_LIST_ENTITY_TYPES\s*=\s*\[([\s\S]*?)\]\s*as const/,
+    /ADMIN_CATALOG_LIST_ENTITY_TYPES\s*=\s*\[([\s\S]*?)\]\s*as const/,
   );
   if (!entityTypesMatch) {
     violations.push(
-      "packages/api-contract/src/admin/catalog.ts: ADMIN_STAMDATA_LIST_ENTITY_TYPES not found",
+      "packages/api-contract/src/admin/catalog.ts: ADMIN_CATALOG_LIST_ENTITY_TYPES not found",
     );
   } else {
     const entityTypes = [...entityTypesMatch[1].matchAll(/"([^"]+)"/g)].map((match) => match[1]);
 
     for (const entityType of entityTypes) {
-      const navigates = new RegExp(`entityType === "${entityType}"[\\s\\S]*?navigate\\(`).test(
+      const navigates = new RegExp(`case "${entityType}":\\s*return \`/stamdata/`).test(
         openRowBody,
       );
       if (!navigates) {
         violations.push(
-          `apps/admin/src/pages/MasterDataPage.tsx: openRow missing navigate() for "${entityType}"`,
+          `apps/admin/src/pages/MasterDataPage.tsx: recordPath has no /stamdata/ page for "${entityType}"`,
         );
       }
     }
@@ -70,7 +71,8 @@ const dataTablePages = [
 
 for (const pagePath of dataTablePages) {
   const pageSource = readFileSync(pagePath, "utf8");
-  if (!pageSource.includes("data-table")) {
+  // A page on the shared DataTable component (ticket 47) gets the header and states from it.
+  if (!pageSource.includes('className="data-table"')) {
     continue;
   }
 

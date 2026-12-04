@@ -15,6 +15,7 @@
   --danger: #b42318;
   --warning: #b54708;
   --scrim: rgb(0 0 0 / 40%);
+  --radius-flag: 2px;
   --radius-xs: 4px;
   --radius-sm: 8px;
   --radius-md: 12px;
@@ -2553,6 +2554,52 @@ img.monogram-slot {
 .filter-token-remove {
   padding-right: var(--space-inset-md);
   color: var(--content-secondary);
+}
+
+/* Flag (Admin 2.0 · 5): 4:3, a 1 px edge so a mostly white flag holds its shape on white. */
+.flag {
+  display: inline-block;
+  flex-shrink: 0;
+  width: 16px;
+  height: 12px;
+  border-radius: var(--radius-flag);
+  box-shadow: 0 0 0 1px var(--border-subtle);
+  object-fit: cover;
+}
+
+.flag--mark {
+  width: 32px;
+  height: 24px;
+}
+
+.country-name {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-gap-sm);
+}
+
+/* A list with no record page yet: its rows are read, not opened. */
+.data-table tbody tr.data-table-row--static {
+  cursor: default;
+}
+
+/* Ticket 47: the Ingest budget as label-over-value details above the views, not tiles. */
+.ingest-budget {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-gap-md) var(--space-inset-lg);
+  margin: 0 0 var(--space-inset-lg);
+}
+
+.ingest-budget dt {
+  color: var(--content-secondary);
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 18px;
+}
+
+.ingest-budget dd {
+  margin: 0;
 }
 
 /* Ticket 49: Security. A medium detection's severity pill; the tone at alpha 0.12, as danger. */

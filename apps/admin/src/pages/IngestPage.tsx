@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useApiResource } from "../api/use-api-resource.js";
 import { oneOf, useListAddress } from "../components/list-address.js";
+import { Segmented } from "../components/Segmented.js";
 import { StartIngestJob } from "../components/StartIngestJob.js";
 import { pageParams, TablePagination } from "../components/TablePagination.js";
 import { formatAuthDateTime } from "./auth-event-labels.js";
@@ -19,6 +20,8 @@ import {
 } from "./ingest-labels.js";
 
 const COLUMNS = 6;
+
+const INGEST_VIEWS = ["jobs", "issues", "coverage", "mappings"] as const;
 
 const VIEW_LABELS = {
   jobs: "Jobs",
@@ -55,10 +58,10 @@ export function IngestPage() {
 
   return (
     <div className="list-page">
-      <section className="summary-panel" aria-label="Credit budget">
+      <section aria-label="Credit budget">
         {budget.error ? <div className="banner-error">{budget.error}</div> : null}
         {budget.data ? (
-          <dl className="stats-row">
+          <dl className="ingest-budget">
             <div>
               <dt>Remaining this month</dt>
               <dd className="type-mono">
@@ -87,36 +90,28 @@ export function IngestPage() {
         ) : null}
       </section>
 
-      <fieldset className="chip-group toolbar-chips">
-        <legend className="chip-group-legend">Ingest views</legend>
-        {(["jobs", "issues", "coverage", "mappings"] as const).map((value) => (
-          <button
-            key={value}
-            type="button"
-            className="chip"
-            aria-pressed={view === value}
-            // A view keeps none of the other view's filters.
-            onClick={() =>
-              change({
-                set: {
-                  view: value === "jobs" ? null : value,
-                  status: null,
-                  open: null,
-                  code: null,
-                  severity: null,
-                  stage: null,
-                  coverage: null,
-                  kind: null,
-                  country: null,
-                  mapping: null,
-                },
-              })
-            }
-          >
-            {VIEW_LABELS[value]}
-          </button>
-        ))}
-      </fieldset>
+      <Segmented
+        label="Ingest views"
+        value={view}
+        options={INGEST_VIEWS.map((value) => ({ value, label: VIEW_LABELS[value] }))}
+        // A view keeps none of the other view's filters.
+        onChange={(value) =>
+          change({
+            set: {
+              view: value === "jobs" ? null : value,
+              status: null,
+              open: null,
+              code: null,
+              severity: null,
+              stage: null,
+              coverage: null,
+              kind: null,
+              country: null,
+              mapping: null,
+            },
+          })
+        }
+      />
 
       {view === "issues" ? (
         <IngestIssuesTable />
