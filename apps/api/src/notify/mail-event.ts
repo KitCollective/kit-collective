@@ -74,6 +74,12 @@ export type MailEvent =
         wish?: string;
       };
     }
+  /** To each Staff account when a Collector files a report. No handle or e-mail address. */
+  | {
+      kind: "report-filed";
+      to: string;
+      data: { reportUrl: string; reason: string | null; filedAt: Date };
+    }
   /** @deprecated Password-era mail, kept only while the admin app signs in through the API. */
   | { kind: "verify"; to: string; data: { url: string } }
   /** @deprecated Password-era mail, kept only while the admin app signs in through the API. */

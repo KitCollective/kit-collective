@@ -23,12 +23,14 @@ import { useNavigate } from "react-router-dom";
 import { apiFetch } from "../api/client.js";
 import { useApiResource } from "../api/use-api-resource.js";
 import { useAuth } from "../auth/AuthProvider.js";
+import { useAdminChrome } from "../components/AdminShell.js";
 import { AuthenticatedImage } from "../components/AuthenticatedImage.js";
 import { HeaderSearch } from "../components/HeaderSearch.js";
 import { oneOf, useListAddress } from "../components/list-address.js";
 import { lastPage, pageParams, TablePagination } from "../components/TablePagination.js";
 import { AuditTable } from "./AuditTable.js";
 import { formatAuthDateTime, formatAuthEventKind } from "./auth-event-labels.js";
+import { ConversationsTable } from "./ConversationsTable.js";
 import { ReportsTable } from "./ReportsTable.js";
 
 const USER_DATA_TABLES = [
@@ -40,6 +42,7 @@ const USER_DATA_TABLES = [
   "vision-improve",
   "audit",
   "reports",
+  "conversations",
 ] as const;
 
 const FIELD_HIT_ORDER = VISION_EVAL_FIELD_HIT_KEYS;
@@ -64,6 +67,8 @@ function tableLabel(table: UserDataTable): string {
       return "Audit";
     case "reports":
       return "Reports";
+    case "conversations":
+      return "Conversations";
     default: {
       const exhaustive: never = table;
       return exhaustive;
@@ -85,6 +90,8 @@ function tableSearchPlaceholder(table: UserDataTable): string | null {
     case "audit":
     case "reports":
       return null;
+    case "conversations":
+      return "Search by handle";
     default: {
       const exhaustive: never = table;
       return exhaustive;
@@ -108,6 +115,7 @@ function columnCount(table: UserDataTable): number {
       return 6;
     case "audit":
     case "reports":
+    case "conversations":
       return 6;
     default: {
       const exhaustive: never = table;
@@ -167,6 +175,7 @@ async function refreshAuthSecurity(token: string): Promise<string | null> {
 }
 
 export function CollectorsPage() {
+  const { openReports } = useAdminChrome();
   const { token } = useAuth();
   const navigate = useNavigate();
   const { params: address, page, q: addressSearch, change } = useListAddress();
@@ -250,12 +259,12 @@ export function CollectorsPage() {
       { failure: "Failed to load Vision improve", revision: improveDecisions },
     ),
   };
-  // The Audit and Reports tables read their own lists.
+  // The Audit, Reports and Conversations tables read their own lists.
   const {
     data: list,
     error,
     loading,
-  } = table === "audit" || table === "reports"
+  } = table === "audit" || table === "reports" || table === "conversations"
     ? { data: null, error: null, loading: false }
     : lists[table];
   const users = lists.user.data;
@@ -414,6 +423,11 @@ export function CollectorsPage() {
               type="button"
               className="chip"
               aria-pressed={table === entityType}
+              aria-label={
+                entityType === "reports" && openReports
+                  ? `${tableLabel(entityType)}, ${openReports} open`
+                  : undefined
+              }
               onClick={() => {
                 // A search belongs to the table it was typed for.
                 change({ set: { table: entityType, q: null } });
@@ -422,6 +436,11 @@ export function CollectorsPage() {
               }}
             >
               {tableLabel(entityType)}
+              {entityType === "reports" && openReports ? (
+                <span className="count-badge count-badge--inline" aria-hidden="true">
+                  {openReports}
+                </span>
+              ) : null}
             </button>
           ))}
           <button
@@ -490,6 +509,8 @@ export function CollectorsPage() {
         <AuditTable />
       ) : table === "reports" ? (
         <ReportsTable />
+      ) : table === "conversations" ? (
+        <ConversationsTable />
       ) : (
         <>
           {error ? <div className="banner-error">{error}</div> : null}

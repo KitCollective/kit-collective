@@ -22,6 +22,14 @@ export function formatAuditAction(action: StaffAuditAction): string {
       return "Fetch kits started";
     case "report.closed":
       return "Report closed";
+    case "user_jersey.hidden":
+      return "Jersey hidden";
+    case "user_jersey.restored":
+      return "Jersey restored";
+    case "user.suspended":
+      return "Collector suspended";
+    case "user.suspension_lifted":
+      return "Suspension lifted";
     case "user.deleted":
       return "Account deleted";
     default: {
@@ -43,6 +51,8 @@ export function formatAuditTargetType(type: StaffAuditTargetType): string {
       return "Club";
     case "report":
       return "Report";
+    case "user_jersey":
+      return "Jersey";
     default: {
       const exhaustive: never = type;
       return exhaustive;
@@ -73,6 +83,9 @@ export function auditTargetPath(target: Target): string | null {
       return null;
     case "report":
       return "/collectors?table=reports";
+    // The record names the jersey, not its owner, so there is no drill address to open.
+    case "user_jersey":
+      return null;
     default: {
       const exhaustive: never = target.type;
       return exhaustive;

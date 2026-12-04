@@ -83,6 +83,12 @@ export const jerseyDetail = {
     `${title}, ${closeUp ? `${closeUp}, ` : ""}foto ${position} af ${total}`,
   addPhoto: "Tilføj foto",
   photoAddError: "Fotoet kunne ikke tilføjes. Prøv igen.",
+  /** On the owner's jersey when Staff hid it (ADR-0074). Proposed text: Nicklas to approve. */
+  hiddenByStaff: {
+    title: "Skjult af KitCollective",
+    message:
+      "Andre samlere kan ikke se trøjen, uanset hvad du vælger under Synlighed. Skriv til os under Hjælp og kontakt, hvis du har spørgsmål.",
+  },
   /** Jersey visibility: one choice in three steps (CONTEXT.md). */
   visibility: {
     label: "Synlighed",

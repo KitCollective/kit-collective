@@ -7,6 +7,7 @@ import { useAuth } from "../auth/AuthProvider.js";
 import { AuthenticatedImage } from "../components/AuthenticatedImage.js";
 import { BackLink } from "../components/BackLink.js";
 import { ConfirmSheet } from "../components/ConfirmSheet.js";
+import { formatAuthDateTime } from "./auth-event-labels.js";
 
 export function CollectorJerseyDrillPage() {
   const { userId, jerseyId } = useParams();
@@ -16,6 +17,7 @@ export function CollectorJerseyDrillPage() {
     data: jersey,
     error,
     loading,
+    replace: showJersey,
   } = useApiResource(
     userId && jerseyId ? `/admin/collectors/${userId}/jerseys/${jerseyId}` : null,
     adminCollectorJerseyDrillSchema,
@@ -25,6 +27,38 @@ export function CollectorJerseyDrillPage() {
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [takingDown, setTakingDown] = useState(false);
   const [reason, setReason] = useState("");
+  const [hideAction, setHideAction] = useState<"hide" | "restore" | null>(null);
+  const [hideReason, setHideReason] = useState("");
+  const [hiding, setHiding] = useState(false);
+  const [hideError, setHideError] = useState<string | null>(null);
+
+  function startHide(action: "hide" | "restore") {
+    setHideAction(action);
+    setHideReason("");
+    setHideError(null);
+  }
+
+  /** Hides the jersey from other Collectors, or restores it; the answer is the drill again. */
+  async function confirmHide() {
+    if (!token || !userId || !jerseyId || !hideAction) {
+      return;
+    }
+    setHiding(true);
+    setHideError(null);
+    try {
+      const body = await apiFetch(`/admin/collectors/${userId}/jerseys/${jerseyId}/${hideAction}`, {
+        token,
+        method: "POST",
+        body: JSON.stringify({ reason: hideReason.trim() }),
+      });
+      showJersey(adminCollectorJerseyDrillSchema.parse(body));
+      setHideAction(null);
+    } catch (failure) {
+      setHideError(failure instanceof Error ? failure.message : "Failed to change the jersey");
+    } finally {
+      setHiding(false);
+    }
+  }
 
   async function confirmTakeDown() {
     if (!token || !userId || !jerseyId) {
@@ -92,7 +126,30 @@ export function CollectorJerseyDrillPage() {
               </div>
             </dl>
 
+            {jersey.hiddenByStaff ? (
+              <p className="type-body">
+                {`Hidden by Staff: ${jersey.hiddenByStaff.by.email ?? "Deleted Staff"}, ${formatAuthDateTime(jersey.hiddenByStaff.at)}. Other collectors do not see it.`}
+              </p>
+            ) : null}
+
             <div className="toolbar toolbar--actions">
+              {jersey.hiddenByStaff ? (
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  onClick={() => startHide("restore")}
+                >
+                  Restore
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  onClick={() => startHide("hide")}
+                >
+                  Hide
+                </button>
+              )}
               <button
                 type="button"
                 className="btn btn-destructive"
@@ -108,6 +165,40 @@ export function CollectorJerseyDrillPage() {
           </section>
         </>
       ) : null}
+
+      <ConfirmSheet
+        open={hideAction !== null}
+        title={hideAction === "restore" ? "Restore this jersey?" : "Hide this jersey?"}
+        description={
+          hideAction === "restore"
+            ? "Other collectors see it again wherever they would see it before. The reason is kept in the audit log."
+            : "Other collectors no longer see it, as if it were Private; the owner still does. Nothing is deleted, and the owner's own setting does not change. The reason is kept in the audit log."
+        }
+        confirmLabel={hideAction === "restore" ? "Restore" : "Hide"}
+        confirmTone="primary"
+        confirming={hiding}
+        confirmDisabled={hideReason.trim().length === 0}
+        onClose={() => {
+          if (!hiding) {
+            setHideAction(null);
+          }
+        }}
+        onConfirm={() => void confirmHide()}
+      >
+        {hideError ? <div className="banner-error">{hideError}</div> : null}
+        <div className="field">
+          <label htmlFor="hide-jersey-reason">Reason</label>
+          <textarea
+            id="hide-jersey-reason"
+            value={hideReason}
+            maxLength={500}
+            rows={3}
+            required
+            disabled={hiding}
+            onChange={(event) => setHideReason(event.target.value)}
+          />
+        </div>
+      </ConfirmSheet>
 
       <ConfirmSheet
         open={confirmOpen}

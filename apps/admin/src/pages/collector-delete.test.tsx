@@ -60,6 +60,7 @@ async function answer(url: URL, init?: RequestInit): Promise<Response> {
       createdAt: "2026-01-01T00:00:00.000Z",
       monogram: "CO",
       entitlement,
+      suspended: null,
     });
   }
   if (path === `/admin/collectors/${COLLECTOR}/auth-events`) {

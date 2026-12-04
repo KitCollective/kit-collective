@@ -10,12 +10,12 @@ import { copy } from "@/locales";
 import {
   Button,
   Crest,
-  IconButton,
   Inline,
   Inset,
   ListRow,
   PhotoStage,
   PhotoThumb,
+  PresentedHeader,
   Screen,
   SeasonChoice,
   Sheet,
@@ -57,7 +57,10 @@ export default function CheckSeasonScreen() {
 
   const side = draft.clubLabel ?? draft.nationalTeamLabel ?? "";
   const suggestedId = draft.identityRead?.suggestion?.suggestions?.seasonId ?? null;
-  const choices = seasons.seasons ? seasonChoices(seasons.seasons, suggestedId) : [];
+  const offer = draft.identityRead?.seasonOffer;
+  const offeredIds =
+    offer && offer.sideId === sideId ? offer.seasons.map((season) => season.seasonId) : [];
+  const choices = seasons.seasons ? seasonChoices(seasons.seasons, suggestedId, offeredIds) : [];
   const photo = draft.photos[photoIndex] ?? draft.photos[0];
 
   const next = () => {
@@ -79,20 +82,18 @@ export default function CheckSeasonScreen() {
 
   return (
     <Screen testID="capture-check" safeBottom>
-      <Inline justify="between">
-        <IconButton
-          icon="chevron-back"
-          label={copy.capture.common.back}
-          testID="check-back"
-          onPress={() => router.back()}
-        />
-        <Button
-          variant="text"
-          label={copy.capture.seasonCheck.skip}
-          testID="check-skip"
-          onPress={pass}
-        />
-      </Inline>
+      <PresentedHeader
+        onClose={() => router.back()}
+        closeLabel={copy.capture.common.back}
+        closeIcon="chevron-back"
+        closeTestID="check-back"
+        action={{
+          trailingIcon: "chevron-forward",
+          label: copy.capture.seasonCheck.skip,
+          testID: "check-skip",
+          onPress: pass,
+        }}
+      />
 
       <Inset x="lg" fill>
         <Stack gap="md" fill>
@@ -129,28 +130,39 @@ export default function CheckSeasonScreen() {
               />
             </Inline>
           ) : seasons.seasons ? (
-            <SeasonChoice
-              options={choices}
-              onChoose={answer}
-              label={copy.capture.seasonCheck.choices}
-            />
+            choices.length > 0 ? (
+              <SeasonChoice
+                options={choices}
+                onChoose={answer}
+                label={copy.capture.seasonCheck.choices}
+              />
+            ) : null
           ) : (
             <Skeleton shape="line" />
           )}
-          <Inline justify="between">
-            <Button
-              variant="text"
-              label={copy.capture.seasonCheck.other}
-              testID="check-other-season"
-              disabled={!seasons.seasons}
-              onPress={() => setAllOpen(true)}
-            />
-            <Button
-              variant="text"
-              label={copy.capture.seasonCheck.unknown}
-              testID="check-unknown"
-              onPress={pass}
-            />
+          <Inline gap="sm">
+            <Stack fill>
+              <Button
+                variant={choices.length > 0 ? "secondary" : "primary"}
+                icon="list-outline"
+                label={
+                  choices.length > 0
+                    ? copy.capture.seasonCheck.other
+                    : copy.capture.seasonCheck.choose
+                }
+                testID="check-other-season"
+                disabled={!seasons.seasons}
+                onPress={() => setAllOpen(true)}
+              />
+            </Stack>
+            <Stack fill>
+              <Button
+                variant="secondary"
+                label={copy.capture.seasonCheck.unknown}
+                testID="check-unknown"
+                onPress={pass}
+              />
+            </Stack>
           </Inline>
         </Stack>
       </Inset>

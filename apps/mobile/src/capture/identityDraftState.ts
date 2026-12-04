@@ -1,6 +1,14 @@
-import type { VisionFieldPreselect, VisionJobResponse } from "@kit/api-contract";
-import { applyIdentitySuggestion, suggestedCatalogSideId } from "@/capture/captureSession";
-import type { CaptureJerseyDraft, CaptureSessionMutator } from "@/capture/captureSessionTypes";
+import type { VisionFieldPreselect, VisionJobResponse, VisionSuggestions } from "@kit/api-contract";
+import {
+  applyIdentitySuggestion,
+  catalogSideId,
+  suggestedCatalogSideId,
+} from "@/capture/captureSession";
+import type {
+  CaptureJerseyDraft,
+  CaptureSessionMutator,
+  DraftSeasonOffer,
+} from "@/capture/captureSessionTypes";
 import { resolveVisionCatalogMissHint } from "@/capture/catalogMissHint";
 import { isIdentityReadNeeded } from "@/capture/identityDraftQueue";
 import {
@@ -16,6 +24,8 @@ export type IdentityDraftState = {
   applied: boolean;
   catalogMiss: boolean;
   catalogMissHint: string | null;
+  /** Vision found the side but not the season: what Confirm offers under it. */
+  seasonOffer?: DraftSeasonOffer | null;
 };
 
 export type IdentityDraftStates = Readonly<Record<string, IdentityDraftState>>;
@@ -25,6 +35,7 @@ export const EMPTY_IDENTITY_DRAFT_STATE: IdentityDraftState = {
   applied: false,
   catalogMiss: false,
   catalogMissHint: null,
+  seasonOffer: null,
 };
 
 /**
@@ -35,8 +46,8 @@ export function identityStateFromDraft(draft: CaptureJerseyDraft | null): Identi
   if (!draft?.identityRead || isIdentityReadNeeded(draft)) {
     return EMPTY_IDENTITY_DRAFT_STATE;
   }
-  const { suggestion, applied, catalogMiss, catalogMissHint } = draft.identityRead;
-  return { suggestion, applied, catalogMiss, catalogMissHint };
+  const { suggestion, applied, catalogMiss, catalogMissHint, seasonOffer } = draft.identityRead;
+  return { suggestion, applied, catalogMiss, catalogMissHint, seasonOffer };
 }
 
 /** The state of one jersey. A jersey Vision has not touched has the empty state. */
@@ -84,6 +95,7 @@ export function landingFadesIn(draftId: string, activeDraftId: string | null): b
 function hasPreselectFields(fieldPreselect: VisionFieldPreselect | undefined): boolean {
   return Boolean(
     fieldPreselect?.club ||
+      fieldPreselect?.nationalTeam ||
       fieldPreselect?.season ||
       fieldPreselect?.type ||
       fieldPreselect?.player ||
@@ -102,6 +114,25 @@ function hasSuggestFields(job: VisionJobResponse): boolean {
       job.clubHint ||
       job.nationalTeamHint,
   );
+}
+
+/** The seasons to offer once the collector accepts a guess that carries no season. */
+export function seasonOfferFromAccepted(suggestions: VisionSuggestions): DraftSeasonOffer | null {
+  const sideId = catalogSideId(suggestions);
+  return sideId && !suggestions.seasonId
+    ? { sideId, seasons: suggestions.seasonSuggestions ?? [] }
+    : null;
+}
+
+/** A season is not asked about as a guess once its side is settled: the offer asks instead. */
+function withoutPendingSeason(job: VisionJobResponse): VisionJobResponse | null {
+  const {
+    seasonId: _seasonId,
+    seasonLabel: _seasonLabel,
+    catalogKitId: _catalogKitId,
+    ...suggestions
+  } = job.suggestions ?? {};
+  return Object.keys(suggestions).length > 0 ? { ...job, suggestions } : null;
 }
 
 export type LandIdentityResultInput = {
@@ -182,7 +213,15 @@ export async function landIdentityResult({
       }
     }
 
-    const suggestOnlyJob = buildSuggestOnlyVisionJob(job, manualEdits());
+    let suggestOnlyJob = buildSuggestOnlyVisionJob(job, manualEdits());
+    const edited = manualEdits();
+    if (suggestedSideId && !fieldPreselect.season && !edited.club && !edited.season) {
+      patchIdentity(currentDraftId, {
+        applied: true,
+        seasonOffer: { sideId: suggestedSideId, seasons: suggestions.seasonSuggestions ?? [] },
+      });
+      suggestOnlyJob = suggestOnlyJob && withoutPendingSeason(suggestOnlyJob);
+    }
     if (suggestOnlyJob) {
       patchIdentity(currentDraftId, identityLandingPatch({ kind: "suggest", job: suggestOnlyJob }));
       return;

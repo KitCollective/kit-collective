@@ -1,3 +1,4 @@
+import { adminReportListSchema } from "@kit/api-contract";
 import {
   type KeyboardEvent,
   type ReactNode,
@@ -7,6 +8,7 @@ import {
   useState,
 } from "react";
 import { Outlet, useLocation, useNavigate, useOutletContext } from "react-router-dom";
+import { useApiResource } from "../api/use-api-resource.js";
 import { useAuth } from "../auth/AuthProvider.js";
 import { BrandLogo } from "../brand/BrandLogo.js";
 
@@ -32,7 +34,19 @@ export type AdminChromeContext = {
   searchSlot: HTMLElement | null;
   /** The path with the view it last had in this shell: its table, page, search and filters. */
   lastView: (path: string) => string;
+  /** Open reports, or null while unknown. */
+  openReports: number | null;
+  /** Reads the open count again after a page closed a report. */
+  reportsChanged: () => void;
 };
+
+/** "2 open reports", or null when there are none to show. */
+export function openReportsPhrase(count: number | null): string | null {
+  if (!count) {
+    return null;
+  }
+  return count === 1 ? "1 open report" : `${count} open reports`;
+}
 
 export function useAdminChrome(): AdminChromeContext {
   return useOutletContext<AdminChromeContext>();
@@ -74,6 +88,15 @@ export function AdminShell() {
   const [openMenu, setOpenMenu] = useState<HeaderMenu | null>(null);
   const [searchSlot, setSearchSlot] = useState<HTMLElement | null>(null);
   const views = useRef(new Map<string, string>());
+  const [reportRevision, setReportRevision] = useState(0);
+  const openReportList = useApiResource(
+    "/admin/reports?status=open&limit=1&offset=0",
+    adminReportListSchema,
+    { failure: "Failed to count open reports", revision: reportRevision },
+  );
+  const openReports = openReportList.data?.total ?? null;
+  const openReportsLabel = openReportsPhrase(openReports);
+  const reportsChanged = useCallback(() => setReportRevision((value) => value + 1), []);
 
   useEffect(() => {
     views.current.set(location.pathname, location.search);
@@ -186,11 +209,16 @@ export function AdminShell() {
 
           <div className="header-menu">
             <HeaderMenuButton
-              label="Open place menu"
+              label={openReportsLabel ? `Open place menu, ${openReportsLabel}` : "Open place menu"}
               expanded={openMenu === "places"}
               onToggle={() => toggleMenu("places")}
             >
               <GridIcon />
+              {openReports ? (
+                <span className="count-badge" aria-hidden="true">
+                  {openReports}
+                </span>
+              ) : null}
             </HeaderMenuButton>
             {openMenu === "places" ? (
               <div
@@ -215,6 +243,9 @@ export function AdminShell() {
                       {place.icon === "master" ? <MasterDataIcon /> : <UserDataIcon />}
                     </span>
                     <span className="place-tile-label">{place.label}</span>
+                    {place.to === "/collectors" && openReportsLabel ? (
+                      <span className="place-tile-count">{openReportsLabel}</span>
+                    ) : null}
                   </button>
                 ))}
               </div>
@@ -271,7 +302,11 @@ export function AdminShell() {
       </header>
 
       <main className="app-main">
-        <Outlet context={{ searchSlot, lastView } satisfies AdminChromeContext} />
+        <Outlet
+          context={
+            { searchSlot, lastView, openReports, reportsChanged } satisfies AdminChromeContext
+          }
+        />
       </main>
     </div>
   );

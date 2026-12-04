@@ -1,6 +1,6 @@
 import type { Db } from "@kit/db";
-import { conversationMessage } from "@kit/db";
-import { and, eq, ne } from "drizzle-orm";
+import { conversation, conversationMessage } from "@kit/db";
+import { and, eq, inArray, ne, or } from "drizzle-orm";
 
 /** A Bud declined without its owner answering it: who sent it, in which Conversation, for how much. */
 export type DeclinedBud = {
@@ -59,6 +59,36 @@ export async function declineOtherPendingBudsOnUserJersey(
         eq(conversationMessage.kind, "bid"),
         eq(conversationMessage.bidStatus, "pending"),
         ne(conversationMessage.id, acceptedMessageId),
+      ),
+    )
+    .returning(declinedBud);
+}
+
+/**
+ * Declines every pending Bud in a Conversation `collectorId` is part of: the Buds they sent and the
+ * Buds sent to them. Used when Staff suspends a Collector; lifting the suspension reopens none.
+ */
+export async function declinePendingBudsOfCollector(
+  db: Pick<Db, "update" | "select">,
+  collectorId: string,
+): Promise<DeclinedBud[]> {
+  const theirConversations = db
+    .select({ id: conversation.id })
+    .from(conversation)
+    .where(
+      or(
+        eq(conversation.lowerCollectorId, collectorId),
+        eq(conversation.upperCollectorId, collectorId),
+      ),
+    );
+  return db
+    .update(conversationMessage)
+    .set({ bidStatus: "declined" })
+    .where(
+      and(
+        inArray(conversationMessage.conversationId, theirConversations),
+        eq(conversationMessage.kind, "bid"),
+        eq(conversationMessage.bidStatus, "pending"),
       ),
     )
     .returning(declinedBud);

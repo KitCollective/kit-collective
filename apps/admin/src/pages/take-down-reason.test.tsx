@@ -58,6 +58,7 @@ async function answer(path: string, init?: RequestInit): Promise<Response> {
     size: "m",
     condition: 7,
     photos: [],
+    hiddenByStaff: null,
   });
 }
 

@@ -17,7 +17,7 @@ import { collectorCaption, collectorTabs, drillTiles } from "@/search/browse-vie
 import { sitsAboveForeignJersey } from "@/search/foreign-jersey-route";
 import { JerseyGrid } from "@/search/jersey-grid";
 import { ModerationSheet } from "@/search/moderation-sheet";
-import { PageBlock, PageIdentity, PageTabs } from "@/search/page-identity";
+import { PageBlock, PageTabs } from "@/search/page-identity";
 import { SearchScroll } from "@/search/search-section";
 import { SearchFailureBanner, SearchLoading, SearchNotice } from "@/search/search-states";
 import { useSearchLoad } from "@/search/use-search-load";
@@ -88,7 +88,28 @@ export default function PeerProfileScreen() {
   return (
     <Screen testID="peer-profile">
       <DrillHeader
-        title=""
+        title={profile?.handle ?? handle ?? ""}
+        caption={
+          profile
+            ? collectorCaption(
+                formatProfileLocationCaption(profile.city, profile.countryLabel, profile.showCity),
+                tabs.all.jerseys.length,
+              )
+            : null
+        }
+        mark={
+          profile ? (
+            <Avatar
+              name={profile.handle}
+              label={profile.handle}
+              uri={avatarUri}
+              headers={
+                accessToken && avatarUri ? { Authorization: `Bearer ${accessToken}` } : undefined
+              }
+              size="sm"
+            />
+          ) : undefined
+        }
         backLabel={copy.search.back}
         onBack={() => router.back()}
         action={
@@ -114,24 +135,6 @@ export default function PeerProfileScreen() {
         <SearchNotice title={copy.search.notFoundTitle} body={copy.search.peer.notFoundBody} />
       ) : (
         <SearchScroll bottomInset={Math.max(insets.bottom, theme.space.lg)}>
-          <PageIdentity
-            leading={
-              <Avatar
-                name={profile.handle}
-                label={profile.handle}
-                uri={avatarUri}
-                headers={
-                  accessToken && avatarUri ? { Authorization: `Bearer ${accessToken}` } : undefined
-                }
-                size="lg"
-              />
-            }
-            title={profile.handle}
-            caption={collectorCaption(
-              formatProfileLocationCaption(profile.city, profile.countryLabel, profile.showCity),
-              tabs.all.jerseys.length,
-            )}
-          />
           {profile.aboutMe ? (
             <PageBlock>
               <Text variant="body">{profile.aboutMe}</Text>
@@ -187,6 +190,7 @@ export default function PeerProfileScreen() {
           accessToken={accessToken}
           peerId={profile.id}
           handle={profile.handle}
+          userJerseyId={null}
         />
       ) : null}
     </Screen>

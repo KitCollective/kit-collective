@@ -324,6 +324,11 @@ describe("tiles", () => {
     });
   });
 
+  it("marks a jersey Staff hid with the lock too, since others cannot see it", () => {
+    expect(first({ hiddenByStaff: true })?.isPrivate).toBe(true);
+    expect(first({ hiddenByStaff: false })?.isPrivate).toBe(false);
+  });
+
   it("carries the crest mark when the API serves one", () => {
     expect(first({ markUrl: "/v1/collection/marks/club/a" })?.markUrl).toBe(
       "/v1/collection/marks/club/a",

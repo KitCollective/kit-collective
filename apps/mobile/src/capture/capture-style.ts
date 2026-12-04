@@ -1,5 +1,6 @@
 /** Recipes for the add-a-jersey places. Pure: `(theme) -> style`. */
 import type { Theme } from "@/kit-theme/theme";
+import { segmentedControlStyle } from "@/ui/segmented-control-style";
 
 export function captureScrollStyle(theme: Theme) {
   return {
@@ -53,6 +54,24 @@ export function identityBlockStyle(theme: Theme) {
     sideBone: { width: "55%" as const },
     seasonBone: { width: "28%" as const },
     detailBone: { width: "40%" as const },
+    /** The season slot beside the name, when it holds the Vælg sæson pill. */
+    headlineRow: (stacked: boolean) => ({
+      flexDirection: stacked ? ("column" as const) : ("row" as const),
+      alignItems: stacked ? ("flex-start" as const) : ("flex-end" as const),
+      gap: theme.space.md,
+    }),
+    headlineBlock: (stacked: boolean) =>
+      stacked ? { alignSelf: "stretch" as const } : { flex: 1 },
+    /** Ret: lower than a hit target to the eye, a whole one to the thumb. */
+    smallPillTarget: { minHeight: theme.size.hitTarget, justifyContent: "center" as const },
+    smallPill: {
+      minHeight: theme.space.xxl + theme.space.xs,
+      paddingHorizontal: theme.space.lg,
+      borderRadius: theme.radius.pill,
+      alignItems: "center" as const,
+      justifyContent: "center" as const,
+      backgroundColor: theme.color.fillSecondary,
+    },
     pill: (tone: "primary" | "secondary") => ({
       container: {
         minHeight: theme.size.hitTarget,
@@ -64,6 +83,19 @@ export function identityBlockStyle(theme: Theme) {
       },
       labelColor: tone === "primary" ? ("contentInverse" as const) : ("contentPrimary" as const),
     }),
+  };
+}
+
+/** The season suggestions: the size row's track and cells, wrapping when they stop fitting. */
+export function seasonStripStyle(theme: Theme) {
+  const segmented = segmentedControlStyle(theme, { kind: "number" });
+  const cell = { ...segmented.cell, paddingHorizontal: theme.space.sm };
+
+  return {
+    track: { ...segmented.track, flexWrap: "wrap" as const },
+    item: { flexGrow: 1 },
+    otherItem: { flexGrow: 0 },
+    cell,
   };
 }
 
@@ -111,5 +143,24 @@ export function pickGridStyle(theme: Theme) {
   return {
     row: { gap: theme.space.xxs },
     content: { gap: theme.space.xxs, paddingBottom: theme.space.lg },
+  };
+}
+
+/** Board Bulk 1: the action floats over the grid, which fades out behind it. */
+export function pickFooterStyle(theme: Theme, bottomInset: number) {
+  const fade = theme.space.xxxl;
+  const below = Math.max(bottomInset, theme.space.lg);
+  return {
+    dock: { position: "absolute" as const, left: 0, right: 0, bottom: 0 },
+    fade: { minHeight: fade },
+    fadeFrom: `${theme.color.canvas}00`,
+    panel: {
+      backgroundColor: theme.color.canvas,
+      paddingHorizontal: theme.space.lg,
+      paddingBottom: below,
+      gap: theme.space.sm,
+    },
+    /** Room under the last row so it can scroll clear of the button. */
+    gridEnd: { paddingBottom: theme.size.button + fade + below },
   };
 }

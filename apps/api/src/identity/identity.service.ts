@@ -116,6 +116,7 @@ import { DB, type DbToken } from "../db/db.module.js";
 import { ModerationService } from "../moderation/moderation.service.js";
 import { loadNotificationPrefs, saveNotificationPrefs } from "../notify/notification-prefs.js";
 import { NotifyService } from "../notify/notify.service.js";
+import { throwAccountSuspended } from "./account-suspended.js";
 import { AUTH, type AuthInstance } from "./auth.js";
 import { AuthThrottleService, tooManyLoginAttempts } from "./auth-throttle.service.js";
 import type { IdTokenVerifierAdapter, VerifiedIdToken } from "./id-token.adapter.js";
@@ -393,6 +394,8 @@ export class IdentityService {
       .limit(1);
 
     if (existingUser) {
+      // Before the e-mail is marked verified and the provider linked.
+      await this.refuseSuspended(existingUser.id);
       const [updated] = await this.db
         .update(user)
         .set({ emailVerified: true })
@@ -789,6 +792,7 @@ export class IdentityService {
   async verifyEmail(rawBody: unknown): Promise<IdentityVerifyResponse> {
     const { token } = identityVerifyRequestSchema.parse(rawBody);
     const userId = await this.consumeAuthToken(token, "verify");
+    await this.refuseSuspended(userId);
     await this.db.update(user).set({ emailVerified: true }).where(eq(user.id, userId));
     return identityVerifyResponseSchema.parse({ emailVerified: true });
   }
@@ -823,6 +827,7 @@ export class IdentityService {
   async completePasswordReset(rawBody: unknown): Promise<IdentityPasswordResetAccepted> {
     const { token, password } = identityPasswordResetCompleteSchema.parse(rawBody);
     const userId = await this.consumeAuthToken(token, "reset");
+    await this.refuseSuspended(userId);
     const passwordHash = await hash(password, 12);
     await this.db.update(user).set({ passwordHash }).where(eq(user.id, userId));
     await this.db.delete(session).where(eq(session.userId, userId));
@@ -1225,19 +1230,19 @@ export class IdentityService {
     const conversationIds = participantConversations.map((row) => row.id);
 
     await this.db.transaction(async (tx) => {
-      const staffIds = (
-        await tx
-          .select({ id: user.id })
-          .from(user)
-          .where(eq(user.role, "admin"))
-          .orderBy(asc(user.id))
-          .for("update")
-      ).map((row) => row.id);
-      const isStaff = staffIds.includes(userId);
+      const staff = await tx
+        .select({ id: user.id, suspendedAt: user.suspendedAt })
+        .from(user)
+        .where(eq(user.role, "admin"))
+        .orderBy(asc(user.id))
+        .for("update");
+      const isStaff = staff.some((row) => row.id === userId);
+      // A Suspended Staff account cannot sign in, so it does not count as one that remains.
+      const activeStaff = staff.filter((row) => row.suspendedAt === null);
       if (byStaff && byStaff.actorId === userId) {
         throwStaffGuard("SELF_DELETE", "You cannot delete your own account from Admin.");
       }
-      if (isStaff && staffIds.length <= 1) {
+      if (activeStaff.some((row) => row.id === userId) && activeStaff.length <= 1) {
         throwStaffGuard("LAST_ADMIN_DELETE", "At least one Staff access account must remain.");
       }
       if (byStaff) {
@@ -1745,13 +1750,26 @@ export class IdentityService {
     return row.identifier.slice(kind.length + 1);
   }
 
+  /** Every route that signs a User in makes its session here, so a Suspended User gets none. */
   private async createSessionToken(userId: string): Promise<string> {
+    await this.refuseSuspended(userId);
     const ctx = await this.auth.$context;
     const created = await ctx.internalAdapter.createSession(userId);
     if (!created?.token) {
       throw new UnauthorizedException();
     }
     return created.token;
+  }
+
+  private async refuseSuspended(userId: string): Promise<void> {
+    const [row] = await this.db
+      .select({ suspendedAt: user.suspendedAt })
+      .from(user)
+      .where(eq(user.id, userId))
+      .limit(1);
+    if (row && row.suspendedAt !== null) {
+      throwAccountSuspended(HttpStatus.FORBIDDEN);
+    }
   }
 
   private async listAuthEventsForUser(userId: string): Promise<AuthEvents> {

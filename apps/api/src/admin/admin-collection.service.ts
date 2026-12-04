@@ -6,13 +6,22 @@ import {
   type AdminCollectorPhotoVariantQuery,
   type AdminCollectorQuery,
   type AdminCollectorUser,
+  type AdminConversationDrill,
+  type AdminConversationJersey,
+  type AdminConversationList,
+  type AdminConversationQuery,
   type AdminPageQuery,
+  type AdminReportRow,
   type AdminRoleUpdateRequest,
+  type AdminSuspension,
   adminCollectorJerseyDrillSchema,
   adminCollectorJerseyIndexSchema,
   adminCollectorJerseyListSchema,
+  adminCollectorJerseyRowSchema,
   adminCollectorListSchema,
   adminCollectorUserSchema,
+  adminConversationDrillSchema,
+  adminConversationListSchema,
   type Entitlement,
   type GrantCompRequest,
   type IdentityRoleErrorCode,
@@ -20,23 +29,52 @@ import {
 } from "@kit/api-contract";
 import type { Db } from "@kit/db";
 import {
+  authEvent,
   catalogLabel,
   club,
   nationalTeam,
   season,
+  session,
   user,
   userJersey,
   userJerseyPhoto,
 } from "@kit/db";
 import { KIT_TYPE_LABELS_DA } from "@kit/domain";
-import { HttpException, HttpStatus, Inject, Injectable, NotFoundException } from "@nestjs/common";
-import { and, asc, count, desc, eq, exists, ilike, inArray, or } from "drizzle-orm";
+import {
+  ConflictException,
+  HttpException,
+  HttpStatus,
+  Inject,
+  Injectable,
+  NotFoundException,
+} from "@nestjs/common";
+import {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  exists,
+  ilike,
+  inArray,
+  isNotNull,
+  isNull,
+  or,
+} from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 import { recordStaffAction } from "../audit/staff-audit.js";
 import { BillingService } from "../billing/billing.service.js";
 import { CollectionService, OBJECT_STORE } from "../collection/collection.service.js";
+import {
+  listConversationsForStaff,
+  readConversationForStaff,
+  type StaffConversationJersey,
+} from "../collection/conversation-staff-read.js";
 import type { ObjectStoreAdapter } from "../collection/object-store.js";
 import { resolveStoredPhotoBytes } from "../collection/photo-variant-resolve.js";
+import { declinePendingBudsOfCollector } from "../collection/user-jersey-buds.js";
 import { deleteUserJersey } from "../collection/user-jersey-delete.js";
+import { visibleToOthers as visibleToOthersWhere } from "../collection/visible-to-others.js";
 import { DB } from "../db/db.module.js";
 import { NotifyService } from "../notify/notify.service.js";
 import { containsPattern } from "./like-pattern.js";
@@ -73,6 +111,13 @@ function monogramFromEmail(email: string): string {
   }
   return letters.slice(0, 2).toUpperCase();
 }
+
+const hidingStaff = alias(user, "hiding_staff");
+const suspendingStaff = alias(user, "suspending_staff");
+
+/** One key per club or national team, so a side is named once however many jerseys carry it. */
+const sideKey = (jersey: StaffConversationJersey) =>
+  jersey.clubId ? `club:${jersey.clubId}` : `team:${jersey.nationalTeamId ?? ""}`;
 
 @Injectable()
 export class AdminCollectionService {
@@ -167,6 +212,7 @@ export class AdminCollectionService {
       createdAt: row.createdAt.toISOString(),
       monogram: monogramFromEmail(row.email),
       entitlement,
+      suspended: await this.getSuspension(userId),
     });
   }
 
@@ -174,16 +220,21 @@ export class AdminCollectionService {
     return this.billingService.grantComp(actorId, userId, body);
   }
 
+  /**
+   * A Collector's UserJerseys, newest first. `visibleToOthers` leaves out the ones other
+   * Collectors cannot see, as a report drill needs.
+   */
   async listCollectorJerseys(
     userId: string,
     page: AdminPageQuery,
+    { visibleToOthers = false }: { visibleToOthers?: boolean } = {},
   ): Promise<AdminCollectorJerseyList> {
     await this.assertUserExists(userId);
 
-    const [counted] = await this.db
-      .select({ total: count() })
-      .from(userJersey)
-      .where(eq(userJersey.userId, userId));
+    const where = visibleToOthers
+      ? and(eq(userJersey.userId, userId), visibleToOthersWhere())
+      : eq(userJersey.userId, userId);
+    const [counted] = await this.db.select({ total: count() }).from(userJersey).where(where);
     const rows = await this.db
       .select({
         id: userJersey.id,
@@ -194,7 +245,7 @@ export class AdminCollectionService {
       })
       .from(userJersey)
       .innerJoin(season, eq(userJersey.seasonId, season.id))
-      .where(eq(userJersey.userId, userId))
+      .where(where)
       .orderBy(desc(userJersey.createdAt), desc(userJersey.id))
       .limit(page.limit)
       .offset(page.offset);
@@ -292,6 +343,56 @@ export class AdminCollectionService {
     });
   }
 
+  /**
+   * Hides a jersey from other Collectors, or restores it (ADR-0074). The update only matches a
+   * jersey in the other state, so a second hide or restore is 409; the record is written in the
+   * same transaction. The owner's Jersey visibility is not touched.
+   */
+  async setHiddenByStaff(
+    actorId: string,
+    userId: string,
+    jerseyId: string,
+    hidden: boolean,
+    reason: string,
+  ): Promise<AdminCollectorJerseyDrill> {
+    await this.db.transaction(async (tx) => {
+      const [changed] = await tx
+        .update(userJersey)
+        .set(
+          hidden ? { hiddenAt: new Date(), hiddenBy: actorId } : { hiddenAt: null, hiddenBy: null },
+        )
+        .where(
+          and(
+            eq(userJersey.id, jerseyId),
+            eq(userJersey.userId, userId),
+            hidden ? isNull(userJersey.hiddenAt) : isNotNull(userJersey.hiddenAt),
+          ),
+        )
+        .returning({ id: userJersey.id });
+      if (!changed) {
+        const [current] = await tx
+          .select({ hiddenAt: userJersey.hiddenAt })
+          .from(userJersey)
+          .where(and(eq(userJersey.id, jerseyId), eq(userJersey.userId, userId)));
+        if (!current) {
+          throw new NotFoundException("Jersey not found");
+        }
+        throw new ConflictException(
+          hidden ? "This jersey is already hidden." : "This jersey is not hidden.",
+        );
+      }
+      await recordStaffAction(tx, {
+        actorId,
+        action: hidden ? "user_jersey.hidden" : "user_jersey.restored",
+        target: { type: "user_jersey", id: jerseyId },
+        before: { hidden: !hidden },
+        after: { hidden },
+        reason,
+      });
+    });
+    return this.getCollectorJersey(userId, jerseyId);
+  }
+
   async getCollectorJersey(userId: string, jerseyId: string): Promise<AdminCollectorJerseyDrill> {
     const [row] = await this.db
       .select({
@@ -302,9 +403,13 @@ export class AdminCollectionService {
         type: userJersey.type,
         size: userJersey.size,
         condition: userJersey.condition,
+        hiddenAt: userJersey.hiddenAt,
+        hiddenBy: userJersey.hiddenBy,
+        hiddenByEmail: hidingStaff.email,
       })
       .from(userJersey)
       .innerJoin(season, eq(userJersey.seasonId, season.id))
+      .leftJoin(hidingStaff, eq(hidingStaff.id, userJersey.hiddenBy))
       .where(and(eq(userJersey.id, jerseyId), eq(userJersey.userId, userId)))
       .limit(1);
 
@@ -330,6 +435,13 @@ export class AdminCollectionService {
       type: row.type,
       size: row.size,
       condition: row.condition,
+      hiddenByStaff:
+        row.hiddenAt && row.hiddenBy
+          ? {
+              at: row.hiddenAt.toISOString(),
+              by: { id: row.hiddenBy, email: row.hiddenByEmail },
+            }
+          : null,
       photos: photoRows.map((photo) => ({
         id: photo.id,
         role: photo.role,
@@ -510,7 +622,113 @@ export class AdminCollectionService {
       createdAt: updated.createdAt.toISOString(),
       monogram: monogramFromEmail(updated.email),
       entitlement,
+      suspended: await this.getSuspension(targetUserId),
     });
+  }
+
+  /**
+   * Staff suspends a Collector or lifts it (ADR-0074). Suspending ends every Auth session and
+   * declines every pending Bud they sent or received, in the same transaction. Nobody suspends themselves, and the last Staff account that is not
+   * suspended stays: every Staff row is locked first, so two Staff suspending each other at once
+   * cannot both count the other as remaining.
+   */
+  async setSuspended(
+    actorId: string,
+    userId: string,
+    suspended: boolean,
+    reason: string,
+  ): Promise<AdminCollectorUser> {
+    await this.db.transaction(async (tx) => {
+      const admins = await tx
+        .select({ id: user.id, suspendedAt: user.suspendedAt })
+        .from(user)
+        .where(eq(user.role, "admin"))
+        .orderBy(asc(user.id))
+        .for("update");
+      if (suspended) {
+        if (userId === actorId) {
+          throwRoleGuardError("SELF_SUSPEND", "You cannot suspend your own account.");
+        }
+        const active = admins.filter((admin) => admin.suspendedAt === null);
+        if (active.some((admin) => admin.id === userId) && active.length <= 1) {
+          throwRoleGuardError(
+            "LAST_ADMIN_SUSPEND",
+            "At least one Staff access account must remain.",
+          );
+        }
+      }
+
+      const [changed] = await tx
+        .update(user)
+        .set(
+          suspended
+            ? { suspendedAt: new Date(), suspendedBy: actorId, suspendedReason: reason }
+            : { suspendedAt: null, suspendedBy: null, suspendedReason: null },
+        )
+        .where(
+          and(
+            eq(user.id, userId),
+            suspended ? isNull(user.suspendedAt) : isNotNull(user.suspendedAt),
+          ),
+        )
+        .returning({ id: user.id });
+      if (!changed) {
+        const [current] = await tx.select({ id: user.id }).from(user).where(eq(user.id, userId));
+        if (!current) {
+          throw new NotFoundException("User not found");
+        }
+        throw new ConflictException(
+          suspended ? "This Collector is already suspended." : "This Collector is not suspended.",
+        );
+      }
+
+      if (!suspended) {
+        await recordStaffAction(tx, {
+          actorId,
+          action: "user.suspension_lifted",
+          target: { type: "user", id: userId },
+          before: { suspended: true },
+          after: { suspended: false },
+          reason,
+        });
+        return;
+      }
+      const ended = await tx
+        .delete(session)
+        .where(eq(session.userId, userId))
+        .returning({ id: session.id });
+      await tx.insert(authEvent).values({ userId, kind: "staff_revoke" });
+      // No mail or push tells the other side: for them the Collector now works as a blocked one.
+      const declined = await declinePendingBudsOfCollector(tx, userId);
+      await recordStaffAction(tx, {
+        actorId,
+        action: "user.suspended",
+        target: { type: "user", id: userId },
+        before: { suspended: false },
+        after: { suspended: true, sessionsEnded: ended.length, bidsDeclined: declined.length },
+        reason,
+      });
+    });
+    return this.getCollector(userId);
+  }
+
+  /** Who suspended the Collector, when and why; null when they are not suspended. */
+  async getSuspension(userId: string): Promise<AdminSuspension | null> {
+    const [row] = await this.db
+      .select({
+        at: user.suspendedAt,
+        by: user.suspendedBy,
+        reason: user.suspendedReason,
+        byEmail: suspendingStaff.email,
+      })
+      .from(user)
+      .leftJoin(suspendingStaff, eq(suspendingStaff.id, user.suspendedBy))
+      .where(eq(user.id, userId))
+      .limit(1);
+    if (!row || row.at === null || row.by === null || row.reason === null) {
+      return null;
+    }
+    return { at: row.at.toISOString(), by: { id: row.by, email: row.byEmail }, reason: row.reason };
   }
 
   private async countAdmins(): Promise<number> {
@@ -530,6 +748,109 @@ export class AdminCollectionService {
     if (!found) {
       throw new NotFoundException("User not found");
     }
+  }
+
+  /** Conversations for Staff, without message text (ticket 32). */
+  async listConversations(query: AdminConversationQuery): Promise<AdminConversationList> {
+    const list = await listConversationsForStaff(this.db, query);
+    const name = await this.conversationJerseyNamer(
+      list.rows.flatMap((row) => [row.userJersey, row.latestBid?.userJersey ?? null]),
+    );
+    return adminConversationListSchema.parse({
+      total: list.total,
+      rows: list.rows.map((row) => ({
+        ...row,
+        userJersey: row.userJersey ? name(row.userJersey) : null,
+        latestBid: row.latestBid
+          ? { ...row.latestBid, userJersey: name(row.latestBid.userJersey) }
+          : null,
+      })),
+    });
+  }
+
+  /** One Conversation for Staff with its Bids and reports; its messages stay closed. */
+  async readConversation(conversationId: string): Promise<AdminConversationDrill> {
+    const drill = await readConversationForStaff(this.db, conversationId);
+    if (!drill) {
+      throw new NotFoundException("Conversation not found");
+    }
+    const name = await this.conversationJerseyNamer(drill.bids.map((bid) => bid.userJersey));
+    return adminConversationDrillSchema.parse({
+      ...drill,
+      bids: drill.bids.map((bid) => ({ ...bid, userJersey: name(bid.userJersey) })),
+    });
+  }
+
+  /** Names the club or national team of each jersey a Conversation mentions. */
+  private async conversationJerseyNamer(
+    jerseys: Array<StaffConversationJersey | null>,
+  ): Promise<(jersey: StaffConversationJersey) => AdminConversationJersey> {
+    const sides = jerseys
+      .filter((jersey): jersey is StaffConversationJersey => jersey !== null)
+      .map((jersey) => ({
+        id: sideKey(jersey),
+        clubId: jersey.clubId,
+        nationalTeamId: jersey.nationalTeamId,
+      }));
+    const labels = await this.resolveJerseySideLabels(sides);
+    return (jersey) => ({
+      id: jersey.id,
+      ownerId: jersey.ownerId,
+      clubLabel: labels.get(sideKey(jersey)) ?? "",
+      seasonLabel: jersey.seasonLabel,
+      type: jersey.type,
+    });
+  }
+
+  /**
+   * Names the jersey each report was filed from: club or national team, season, type and first
+   * photo. A jersey that is gone keeps `row: null`.
+   */
+  async nameReportJerseys<T extends AdminReportRow>(reports: T[]): Promise<T[]> {
+    const ids = [
+      ...new Set(
+        reports.map((report) => report.userJersey?.id).filter((id): id is string => Boolean(id)),
+      ),
+    ];
+    if (ids.length === 0) {
+      return reports;
+    }
+    const rows = await this.db
+      .select({
+        id: userJersey.id,
+        userId: userJersey.userId,
+        clubId: userJersey.clubId,
+        nationalTeamId: userJersey.nationalTeamId,
+        seasonLabel: season.label,
+        type: userJersey.type,
+      })
+      .from(userJersey)
+      .innerJoin(season, eq(userJersey.seasonId, season.id))
+      .where(inArray(userJersey.id, ids));
+    const labels = await this.resolveJerseySideLabels(rows);
+    const photos = await this.firstPhotoPathByJersey(
+      rows.map((row) => ({ jerseyId: row.id, userId: row.userId })),
+    );
+    const named = new Map(
+      rows.map((row) => [
+        row.id,
+        adminCollectorJerseyRowSchema.parse({
+          id: row.id,
+          clubLabel: labels.get(row.id) ?? "",
+          seasonLabel: row.seasonLabel,
+          type: row.type,
+          photoPath: photos.get(row.id),
+        }),
+      ]),
+    );
+    return reports.map((report) =>
+      report.userJersey
+        ? {
+            ...report,
+            userJersey: { id: report.userJersey.id, row: named.get(report.userJersey.id) ?? null },
+          }
+        : report,
+    );
   }
 
   private async resolveJerseySideLabels(

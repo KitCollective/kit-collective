@@ -1,3 +1,4 @@
+import { SuspendedBanner } from "@/auth/suspended-banner";
 import { BrandMark } from "@/components/brand-mark";
 import type { DoorSocialProvider } from "@/first-session/door-email";
 import { copy } from "@/locales";
@@ -10,6 +11,7 @@ export function DoorFace({
   email,
   emailError,
   showThrottleBanner,
+  showSuspendedBanner,
   socialBusy,
   emailBusy,
   onEmailChange,
@@ -19,6 +21,7 @@ export function DoorFace({
   email: string;
   emailError: string | null;
   showThrottleBanner: boolean;
+  showSuspendedBanner: boolean;
   socialBusy: DoorSocialProvider | null;
   emailBusy: boolean;
   onEmailChange: (value: string) => void;
@@ -29,6 +32,7 @@ export function DoorFace({
 
   return (
     <Stack gap="md">
+      {showSuspendedBanner ? <SuspendedBanner /> : null}
       {showThrottleBanner ? <Banner title={copy.auth.throttleBanner} /> : null}
       <Stack gap="xs">
         <Text variant="caption">{copy.firstSession.door.emailLabel}</Text>

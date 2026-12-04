@@ -32,7 +32,11 @@ type CatalogPickerModalProps = {
     item: CatalogPickerRow,
     row: { selected: boolean; onPress: () => void },
   ) => ReactNode;
-  /** Stays put above the rows, e.g. the club a season belongs to. */
+  /** Beside the title on the close row, e.g. the crest of the club a season belongs to. */
+  titleMark?: ReactNode;
+  /** One line under the title, e.g. the club a season belongs to. */
+  titleCaption?: string | null;
+  /** Stays put above the rows, e.g. the decade tabs. */
   header?: ReactNode;
   /** Scrolls with the rows, above the first, e.g. a way to remove the current choice. */
   listHeader?: ReactNode;
@@ -61,6 +65,8 @@ export function CatalogPickerModal({
   onSelect,
   onDismiss,
   renderRow,
+  titleMark,
+  titleCaption,
   header,
   listHeader,
   onModalHide,
@@ -80,6 +86,8 @@ export function CatalogPickerModal({
       <Screen safeBottom avoidKeyboard>
         <DrillHeader
           title={title}
+          mark={titleMark}
+          caption={titleCaption}
           backIcon="close"
           backLabel={copy.catalog.picker.close}
           onBack={onDismiss}

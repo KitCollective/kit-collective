@@ -87,6 +87,9 @@ export const capture = {
     body: "Forsider, rygge og mærker. Rækkefølgen er ligegyldig.",
     allAlbums: "Alle albums",
     noAlbums: "Ingen albums",
+    count: (count: number) => photos(count),
+    pickAll: "Vælg alle",
+    unpickAll: "Fravælg alle",
     noPhotosToday: "Ingen fotos fra i dag",
     photoLabel: (position: number, total: number) => `Foto ${position} af ${total}`,
     failed: (count: number) =>
@@ -103,18 +106,42 @@ export const capture = {
     retry: "Prøv Vision igen",
     manual: "Udfyld selv",
   },
+  prepare: {
+    title: (count: number) => `Gør ${photos(count)} klar`,
+    progressLabel: "Gør fotos klar",
+    caption: "Fotos gøres mindre og sendes til Vision",
+    answerMeanwhile: "Du kan svare på stand imens",
+  },
+  stage: {
+    /** The add flow header's back while Vision works on: leaving does not stop it. */
+    continueInBackground: "Fortsæt i baggrunden",
+    /** Beat 1: the picked photos fly onto the pile. */
+    picked: (count: number) => `${photos(count)} valgt`,
+    inPile: (placed: number, total: number) => `${placed} af ${total} i bunken`,
+    /** Beat 3: one line after 5 s of grouping. */
+    waitLine: "Vi kigger på kraver og sponsorer…",
+    sizeQuestion: "Hvilken størrelse er de fleste i?",
+  },
   sorting: {
     byHand: "Sortér selv i stedet",
+    byHandShort: "Sortér selv",
     conditionQuestion: "Hvilken stand er de fleste i?",
     progressLabel: "Sorterer fotos",
-    sortingTitle: (count: number) => `Sorterer ${photos(count)}`,
-    foundSoFar: (count: number) => `${jerseys(count)} indtil nu`,
     found: (count: number) => `${jerseys(count)} fundet`,
+    readingJersey: "Læser trøjen",
+    findingSeason: "Finder sæson",
+    findingTitle: "Finder dine trøjer",
+    leafing: (count: number) => `Bladrer i ${photos(count)}`,
+    photosLeft: (count: number) => `${photos(count)} tilbage`,
+    allSorted: (count: number) => `Alle ${photos(count)} er sorteret`,
+    unknownJersey: "Ukendt trøje",
+    chooseSide: "Vælg hold",
+    chooseSeason: "Vælg sæson",
     counter: (placed: number, total: number) => `${placed} af ${total}`,
     skip: "Spring over",
     done: "Færdig",
     canClose: "Du kan lukke appen. Vi giver besked, når bunkerne er klar.",
-    askForNotice: "Giv mig besked, når bunkerne er klar",
+    askForNotice: "Giv besked, når de er klar",
   },
   overview: {
     statusCheck: "Tjek",
@@ -132,14 +159,27 @@ export const capture = {
   },
   bulk: {
     title: jerseys,
-    fixPiles: "Ret bunker",
-    asking: (count: number) => `${jerseys(count)} mangler et svar`,
-    checkNow: "Tjek nu",
+    fixPiles: "Flyt fotos",
+    asking: (count: number, missing: "piles" | "side" | "season" | "type" | null) =>
+      `${jerseys(count)} mangler ${
+        { piles: "et svar", side: "klub", season: "sæson", type: "type", none: "et svar" }[
+          missing ?? "none"
+        ]
+      }`,
+    checkNow: "Tjek",
     reading: (count: number) => `Vision læser ${jerseys(count)}`,
     hung: (count: number) => `${jerseys(count)} er hængt op`,
     seasonUnknown: "Sæson ?",
     pill: { piles: "Tjek bunke", side: "Tjek klub", season: "Tjek sæson", type: "Tjek type" },
     sameForAll: (count: number) => (count > 0 ? `Samme for alle ${count}` : "Samme for alle"),
+    sharedSummary: (size: string | null, condition: number | null) =>
+      size === null && condition === null
+        ? "Vælg størrelse og stand"
+        : [size ? `Str. ${size}` : null, condition === null ? null : `Stand ${condition}`]
+            .filter(Boolean)
+            .join(" · "),
+    sharedOpen: "Vis størrelse og stand for alle",
+    sharedClose: "Skjul størrelse og stand",
     tapHint: "Tryk på en trøje for at rette den",
     hang: (count: number) => (count > 0 ? `Hæng ${jerseys(count)} op` : "Hæng trøjer op"),
   },
@@ -174,6 +214,7 @@ export const capture = {
     question: "Hvilken sæson er den fra?",
     skip: "Spring over",
     other: "Anden sæson",
+    choose: "Vælg sæson",
     unknown: "Ved ikke",
     choices: "Sæson",
     photoLabel: (position: number, total: number) => `Foto ${position} af ${total}`,
@@ -221,6 +262,7 @@ export const capture = {
     optional: "Valgfrit",
     save: "Gem",
     saveAndNext: "Gem og næste",
+    chooseSeasonToSave: "Vælg sæson for at gemme",
   },
   save: {
     failed: "Kunne ikke gemme trøjen",
@@ -241,6 +283,10 @@ export const capture = {
   },
   identity: {
     found: "Fundet af Vision",
+    foundSide: "Vision fandt holdet",
+    whichSeason: "Hvilken sæson?",
+    otherSeason: "Anden",
+    chooseSeason: "Vælg sæson",
     reading: "Vision læser trøjen",
     unsure: "Vision er ikke sikker",
     visionOff: "Vision er slået fra",

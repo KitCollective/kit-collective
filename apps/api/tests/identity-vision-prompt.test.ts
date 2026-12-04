@@ -216,3 +216,11 @@ describe("identity vision prompt (Huddle-strength)", () => {
     expect(pickAllowedSeasonHint(undefined, ["2024/25"])).toBeUndefined();
   });
 });
+
+describe("season reading rules", () => {
+  it("tells the model that label dates are production codes and national teams use a year", () => {
+    expect(IDENTITY_VISION_SYSTEM_PROMPT).toContain("PRODUCTION CODES");
+    expect(IDENTITY_VISION_SYSTEM_PROMPT).toContain("NATIONAL TEAMS");
+    expect(identityVisionUserPrompt(3)).toContain("production code, never the season");
+  });
+});

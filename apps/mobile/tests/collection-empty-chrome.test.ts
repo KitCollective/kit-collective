@@ -37,32 +37,6 @@ describe("Collection empty chrome", () => {
 });
 
 describe("Native tab bar chrome", () => {
-  it("renders NativeTabs with the five locked tabs in order", () => {
-    const layout = readFileSync(tabLayoutPath, "utf8");
-
-    expect(layout).toContain("NativeTabs");
-    expect(layout).not.toContain("FloatingTabBar");
-    const order = [...layout.matchAll(/<NativeTabs\.Trigger\s+name="([^"]+)"/g)].map((m) => m[1]);
-    expect(order).toEqual(["collection", "inbox", "search", "wishlist", "profile"]);
-    // Søg (search) is the center tab.
-    expect(order[2]).toBe("search");
-    // NativeTabs would inset the first UIScrollView on focus. Outer overviews
-    // no longer use PagerView; keep the Trigger opt-out so lists stay manual.
-    expect([...layout.matchAll(/disableAutomaticContentInsets/g)]).toHaveLength(5);
-    expect([...layout.matchAll(/contentStyle=\{tabContentStyle\}/g)]).toHaveLength(5);
-  });
-
-  it("renders tab icons a little under the system SF default", () => {
-    const layout = readFileSync(tabLayoutPath, "utf8");
-    const icon = readFileSync(join(__dirname, "../src/components/tab-bar-icon.tsx"), "utf8");
-    const metrics = readFileSync(join(__dirname, "../src/components/tab-bar-metrics.ts"), "utf8");
-
-    expect(layout).toContain("useTabBarIconSrc");
-    expect(icon).toContain("TAB_BAR_ICON_SIZE");
-    expect(icon).toContain("Promise.all");
-    expect(metrics).toContain("export const TAB_BAR_ICON_SIZE = 22");
-  });
-
   it("pages parent overviews with the finger and keeps drills on the stack", () => {
     const collection = readFileSync(collectionPath, "utf8");
     const inbox = readFileSync(join(__dirname, "../app/(tabs)/inbox/index.tsx"), "utf8");

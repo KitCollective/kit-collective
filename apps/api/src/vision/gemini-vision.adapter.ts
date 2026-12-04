@@ -1,8 +1,22 @@
-import type { Db } from "@kit/db";
-import { decodeGroupingVisionGroups, groupingVisionPrompt } from "./grouping-vision-prompt.js";
 import {
+  VISION_CONFIDENCE_PRESELECT,
+  VISION_CONFIDENCE_SUGGEST,
+  VISION_GROUPING_CHUNK_SIZE,
+} from "@kit/api-contract";
+import type { Db } from "@kit/db";
+import { Logger } from "@nestjs/common";
+import {
+  decodeGroupingVisionGroups,
+  type GroupingPriorGroup,
+  groupingVisionPrompt,
+} from "./grouping-vision-prompt.js";
+import {
+  decodeCatalogMatch,
   decodeIdentityVisionHints,
+  type IdentityCatalogMatchCandidate,
   type IdentityRefinementCandidate,
+  type IdentityVisionHints,
+  identityCatalogMatchUserPrompt,
   identityPhotoFingerprint,
   identitySquadSeasonUserPrompt,
   identityVisionPhotoRoles,
@@ -12,6 +26,7 @@ import {
 } from "./identity-vision-prompt.js";
 import { NoopVisionAdapter } from "./noop-vision.adapter.js";
 import {
+  buildOpenRouterCatalogMatchBody,
   buildOpenRouterGroupingBody,
   buildOpenRouterIdentityBody,
   buildOpenRouterIdentityRefinementBody,
@@ -33,9 +48,34 @@ import type {
 } from "./vision.adapter.js";
 import { VisionCatalogMapper } from "./vision-catalog-mapper.js";
 import { encodeVisionEvalRaw } from "./vision-confidence.js";
+import { type GroupingChunkGroup, groupInChunks } from "./vision-grouping-chunks.js";
+import { type CatalogSideKind, scoreLabelMatch } from "./vision-kit-lock.js";
+import {
+  catalogCoversFirstLook,
+  firmSeasonHint,
+  resolveCatalogMatch,
+  SAME_SEASON_FLOOR,
+  type SideKitCandidate,
+  seasonSuggestionsFrom,
+} from "./vision-season-match.js";
 
 const GEMINI_MODEL = "gemini-2.5-flash-lite";
 const GEMINI_TIMEOUT_MS = 15_000;
+/**
+ * One grouping call of up to `VISION_GROUPING_CHUNK_SIZE` new photos. Measured at 3.5-4 s for
+ * 20 photos on `gemini-3.5-flash-lite`; the margin covers a slow provider, not a bigger call.
+ */
+const GROUPING_CHUNK_TIMEOUT_MS = 45_000;
+
+/** A model reply: the text, or the HTTP status that refused it. */
+type ModelReply = { ok: true; text: string | null } | { ok: false; status: number };
+
+type GeminiPart = { text?: string; inline_data?: { mime_type: string; data: string } };
+
+export type GeminiVisionAdapterOptions = {
+  /** Time limit for one grouping call. */
+  groupingChunkTimeoutMs?: number;
+};
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object";
@@ -74,11 +114,44 @@ function extractGeminiText(body: unknown): string | null {
   return firstPart.text;
 }
 
+type Side = { id: string; kind: CatalogSideKind };
+
+/** The mapped side, when it is sure enough to be suggested at all. */
+function identifiedSide(mapped: VisionInferenceResult | null): Side | null {
+  const sides: Array<[CatalogSideKind, string | undefined, number | undefined]> = [
+    ["national_team", mapped?.nationalTeamId, mapped?.confidences?.nationalTeam],
+    ["club", mapped?.clubId, mapped?.confidences?.club],
+  ];
+  for (const [kind, id, confidence] of sides) {
+    if (id && (confidence ?? mapped?.confidences?.overall ?? 0) >= VISION_CONFIDENCE_SUGGEST) {
+      return { kind, id };
+    }
+  }
+  return null;
+}
+
+/** National teams have no season rows of their own: the read year is matched on the kits'. */
+function seasonIdForLabel(
+  candidates: readonly SideKitCandidate[],
+  seasonHint: string | undefined,
+): string | undefined {
+  if (!seasonHint) {
+    return undefined;
+  }
+  return candidates
+    .map((row) => ({ seasonId: row.seasonId, score: scoreLabelMatch(row.seasonLabel, seasonHint) }))
+    .filter((row) => row.score >= SAME_SEASON_FLOOR)
+    .sort((left, right) => right.score - left.score)[0]?.seasonId;
+}
+
 export class GeminiVisionAdapter implements VisionAdapter {
   private readonly mapper: VisionCatalogMapper;
+  private readonly groupingChunkTimeoutMs: number;
+  private readonly logger = new Logger(GeminiVisionAdapter.name);
 
-  constructor(db: Db) {
+  constructor(db: Db, options: GeminiVisionAdapterOptions = {}) {
     this.mapper = new VisionCatalogMapper(db);
+    this.groupingChunkTimeoutMs = options.groupingChunkTimeoutMs ?? GROUPING_CHUNK_TIMEOUT_MS;
   }
 
   async infer(photos: VisionIdentityPhotoInput[]): Promise<VisionInferenceResult | null> {
@@ -109,9 +182,21 @@ export class GeminiVisionAdapter implements VisionAdapter {
       }
 
       let mapped = await this.mapper.mapHints(structured);
-      if (!mapped?.catalogKitId) {
+      const side = identifiedSide(mapped);
+      // A manufacturer and sponsor that name one kit are read off the shirt: keep that lock.
+      const sponsorLocked = Boolean(mapped?.catalogKitId && structured.sponsorHint);
+      let sideMatched: VisionInferenceResult | null = null;
+      if (mapped && side && !sponsorLocked) {
+        sideMatched = await this.matchSideKits(mapped, side, structured, usable, transport);
+      }
+
+      if (sideMatched) {
+        mapped = sideMatched;
+      } else if (!mapped?.catalogKitId) {
         const candidates = await this.mapper.listObservableKitHits(structured);
-        if (candidates.length > 1) {
+        // Kits from another era would only overwrite what the first look read.
+        const covered = catalogCoversFirstLook(candidates, structured);
+        if (candidates.length > 1 && covered.season) {
           const refineText =
             transport === "openrouter"
               ? await this.completeOpenRouter(
@@ -125,7 +210,7 @@ export class GeminiVisionAdapter implements VisionAdapter {
               {
                 ...structured,
                 seasonHint: refined.seasonHint ?? structured.seasonHint,
-                kitType: refined.kitType ?? structured.kitType,
+                kitType: (covered.kitType && refined.kitType) || structured.kitType,
               },
               { amongKitIds: candidates.map((candidate) => candidate.kitId) },
             );
@@ -133,7 +218,12 @@ export class GeminiVisionAdapter implements VisionAdapter {
               mapped = second;
             }
           }
-        } else if (mapped?.playerId && mapped.clubId && !mapped.seasonId) {
+        } else if (
+          mapped?.playerId &&
+          mapped.clubId &&
+          !mapped.seasonId &&
+          !firmSeasonHint(structured)
+        ) {
           try {
             const squadController = new AbortController();
             const squadTimeout = setTimeout(() => squadController.abort(), GEMINI_TIMEOUT_MS);
@@ -156,7 +246,12 @@ export class GeminiVisionAdapter implements VisionAdapter {
 
       return {
         ...mapped,
-        visionRaw: encodeVisionEvalRaw(structured, mapped.kitHitCount, photoMeta),
+        visionRaw: encodeVisionEvalRaw(
+          structured,
+          mapped.kitHitCount,
+          photoMeta,
+          mapped.seasonSuggestions,
+        ),
         latencyMs: Date.now() - started,
         model: transport === "openrouter" ? OPENROUTER_VISION_MODEL : GEMINI_MODEL,
       };
@@ -181,54 +276,219 @@ export class GeminiVisionAdapter implements VisionAdapter {
     }
 
     const started = Date.now();
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), GEMINI_TIMEOUT_MS);
+    const plannedCalls = Math.ceil(photos.length / VISION_GROUPING_CHUNK_SIZE);
+    let callNumber = 0;
+    const outcome = await groupInChunks(
+      photos,
+      priorGroups,
+      async (shown, carried) => {
+        callNumber += 1;
+        const answer = await this.groupOnce(shown, carried, transport);
+        if ("failure" in answer) {
+          // Counts and reasons only: never photo bytes, photo ids or the model's text.
+          this.logger.warn(
+            `Vision grouping call ${callNumber}/${plannedCalls} (${shown.length} photos) gave no groups: ${answer.failure}`,
+          );
+          return null;
+        }
+        return answer.groups;
+      },
+      { onPiles: options.onPiles },
+    );
 
+    const latencyMs = Date.now() - started;
+    if (!outcome) {
+      this.logger.warn(
+        `Vision grouping gave no groups for ${photos.length} photos in ${latencyMs} ms`,
+      );
+      return null;
+    }
+    if (outcome.answered < outcome.calls) {
+      this.logger.warn(
+        `Vision grouping kept ${outcome.answered}/${outcome.calls} calls for ${photos.length} photos in ${latencyMs} ms`,
+      );
+    }
+
+    return {
+      groups: outcome.groups,
+      latencyMs,
+      model: transport === "openrouter" ? OPENROUTER_VISION_MODEL : GEMINI_MODEL,
+    };
+  }
+
+  /** One grouping model call within its own time limit, or the reason it gave nothing. */
+  private async groupOnce(
+    photos: VisionGroupingPhotoInput[],
+    priorGroups: GroupingPriorGroup[],
+    transport: ReturnType<typeof resolveVisionTransport>,
+  ): Promise<{ groups: GroupingChunkGroup[] } | { failure: string }> {
+    if (photos.length < 2 && priorGroups.length === 0) {
+      return { failure: "a lone photo with no shirt to join" };
+    }
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), this.groupingChunkTimeoutMs);
     try {
-      const text =
+      const reply =
         transport === "openrouter"
-          ? await this.completeOpenRouter(
+          ? await this.postOpenRouter(
               buildOpenRouterGroupingBody(photos, priorGroups),
               controller.signal,
             )
-          : await this.completeGeminiGrouping(photos, priorGroups, controller.signal);
-      if (!text) {
-        return null;
+          : await this.postGeminiGenerateContent(
+              groupingGeminiParts(photos, priorGroups),
+              controller.signal,
+            );
+      if (!reply.ok) {
+        return { failure: `HTTP ${reply.status}` };
       }
-
+      if (!reply.text) {
+        return { failure: "empty answer" };
+      }
       const allowedPhotoIds = [
         ...photos.map((photo) => photo.photoId),
         ...priorGroups.flatMap((group) => group.photoIds),
       ];
-      const groups = decodeGroupingVisionGroups(text, allowedPhotoIds);
-      if (!groups) {
-        return null;
-      }
-
-      return {
-        groups,
-        latencyMs: Date.now() - started,
-        model: transport === "openrouter" ? OPENROUTER_VISION_MODEL : GEMINI_MODEL,
-      };
+      const groups = decodeGroupingVisionGroups(reply.text, allowedPhotoIds);
+      return groups ? { groups } : { failure: "unreadable answer" };
     } catch {
-      return null;
+      return {
+        failure: controller.signal.aborted
+          ? `timed out after ${this.groupingChunkTimeoutMs} ms`
+          : "network error",
+      };
     } finally {
       clearTimeout(timeout);
     }
+  }
+
+  /**
+   * With the side known, season and kit type come from one of that side's own
+   * catalog kits. `null` when the side's kits cannot judge this shirt. A match
+   * that fails keeps the first look, and offers its season when a kit has it.
+   */
+  private async matchSideKits(
+    mapped: VisionInferenceResult,
+    side: Side,
+    hints: IdentityVisionHints,
+    photos: VisionIdentityPhotoInput[],
+    transport: ReturnType<typeof resolveVisionTransport>,
+  ): Promise<VisionInferenceResult | null> {
+    const candidates = await this.mapper.listSideKitCandidates(side, {
+      manufacturerHint: hints.manufacturerHint,
+      playerId: mapped.playerId,
+    });
+    const covered = catalogCoversFirstLook(candidates, hints, mapped.seasonId);
+    if (!covered.season) {
+      return null;
+    }
+
+    let text: string | null = null;
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), GEMINI_TIMEOUT_MS);
+    try {
+      const sideName = (await this.mapper.sideName(side)) ?? hints.clubHint ?? "this team";
+      text =
+        transport === "openrouter"
+          ? await this.completeOpenRouter(
+              buildOpenRouterCatalogMatchBody(photos, sideName, candidates),
+              controller.signal,
+            )
+          : await this.completeGeminiCatalogMatch(photos, sideName, candidates, controller.signal);
+    } catch {
+      // The first look already names the side; Save never waits on a second one.
+    } finally {
+      clearTimeout(timeout);
+    }
+
+    const picks = decodeCatalogMatch(text, candidates.length).flatMap((pick) => {
+      const candidate = candidates[pick.index];
+      return candidate ? [{ candidate, confidence: pick.confidence }] : [];
+    });
+    const firstLook = {
+      seasonId: mapped.seasonId ?? seasonIdForLabel(candidates, hints.seasonHint),
+      seasonConfidence: mapped.confidences?.season,
+    };
+    const outcome = resolveCatalogMatch(picks, candidates, firstLook);
+    if (!outcome) {
+      const seasonIsSure =
+        Boolean(mapped.seasonId) &&
+        (firstLook.seasonConfidence ?? 0) >= VISION_CONFIDENCE_PRESELECT;
+      return {
+        ...mapped,
+        seasonSuggestions: seasonIsSure
+          ? undefined
+          : seasonSuggestionsFrom([], candidates, firstLook.seasonId),
+      };
+    }
+
+    const { lock } = outcome;
+    const keepsType = !covered.kitType && outcome.type !== mapped.type;
+    const sameSeason = lock?.seasonId === mapped.seasonId;
+    const patch =
+      lock && !sameSeason ? await this.mapper.resolvePatch(lock.seasonId, hints.patchHint) : null;
+    return {
+      ...mapped,
+      type: keepsType ? mapped.type : outcome.type,
+      seasonId: lock?.seasonId,
+      catalogKitId: keepsType ? undefined : lock?.catalogKitId,
+      patchId: sameSeason && lock ? mapped.patchId : patch?.patchId,
+      seasonSuggestions: lock
+        ? undefined
+        : seasonSuggestionsFrom(picks, candidates, firstLook.seasonId),
+      confidences: {
+        ...mapped.confidences,
+        overall: mapped.confidences?.overall ?? 0,
+        kitType: keepsType ? mapped.confidences?.kitType : outcome.typeConfidence,
+        season: lock?.confidence,
+        badge: sameSeason && lock ? mapped.confidences?.badge : patch?.score,
+      },
+    };
+  }
+
+  private async completeGeminiCatalogMatch(
+    photos: VisionIdentityPhotoInput[],
+    sideName: string,
+    candidates: readonly IdentityCatalogMatchCandidate[],
+    signal: AbortSignal,
+  ): Promise<string | null> {
+    const parts: Array<{ text?: string; inline_data?: { mime_type: string; data: string } }> = [
+      { text: identityCatalogMatchUserPrompt(sideName, candidates) },
+    ];
+    for (const photo of photos) {
+      if (photo.role) {
+        parts.push({ text: `role: ${photo.role}` });
+      }
+      parts.push({
+        inline_data: {
+          mime_type: "image/jpeg",
+          data: Buffer.from(photo.bytes).toString("base64"),
+        },
+      });
+    }
+    return this.fetchGeminiGenerateContent(parts, signal);
   }
 
   private async completeOpenRouter(
     body: ReturnType<
       | typeof buildOpenRouterIdentityBody
       | typeof buildOpenRouterIdentityRefinementBody
+      | typeof buildOpenRouterCatalogMatchBody
       | typeof buildOpenRouterSquadSeasonBody
       | typeof buildOpenRouterGroupingBody
     >,
     signal: AbortSignal,
   ): Promise<string | null> {
+    const reply = await this.postOpenRouter(body, signal);
+    return reply.ok ? reply.text : null;
+  }
+
+  private async postOpenRouter(
+    body: Parameters<GeminiVisionAdapter["completeOpenRouter"]>[0],
+    signal: AbortSignal,
+  ): Promise<ModelReply> {
     const apiKey = openRouterVisionApiKey();
     if (!apiKey) {
-      return null;
+      return { ok: true, text: null };
     }
 
     const response = await fetch(OPENROUTER_CHAT_URL, {
@@ -239,10 +499,10 @@ export class GeminiVisionAdapter implements VisionAdapter {
     });
 
     if (!response.ok) {
-      return null;
+      return { ok: false, status: response.status };
     }
 
-    return extractOpenRouterMessageText(await response.json());
+    return { ok: true, text: extractOpenRouterMessageText(await response.json()) };
   }
 
   private async completeGeminiDirect(
@@ -369,32 +629,18 @@ export class GeminiVisionAdapter implements VisionAdapter {
     return this.fetchGeminiGenerateContent(parts, signal);
   }
 
-  private async completeGeminiGrouping(
-    photos: VisionGroupingPhotoInput[],
-    priorGroups: Array<{ photoIds: string[] }>,
+  private async fetchGeminiGenerateContent(
+    parts: GeminiPart[],
     signal: AbortSignal,
   ): Promise<string | null> {
-    const parts: Array<{ text?: string; inline_data?: { mime_type: string; data: string } }> = [
-      { text: groupingVisionPrompt(photos.length, priorGroups) },
-    ];
-
-    for (const photo of photos) {
-      parts.push({ text: `photoId: ${photo.photoId}` });
-      parts.push({
-        inline_data: {
-          mime_type: "image/jpeg",
-          data: Buffer.from(photo.bytes).toString("base64"),
-        },
-      });
-    }
-
-    return this.fetchGeminiGenerateContent(parts, signal);
+    const reply = await this.postGeminiGenerateContent(parts, signal);
+    return reply.ok ? reply.text : null;
   }
 
-  private async fetchGeminiGenerateContent(
-    parts: Array<{ text?: string; inline_data?: { mime_type: string; data: string } }>,
+  private async postGeminiGenerateContent(
+    parts: GeminiPart[],
     signal: AbortSignal,
-  ): Promise<string | null> {
+  ): Promise<ModelReply> {
     const response = await fetch(
       `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${process.env.GEMINI_API_KEY}`,
       {
@@ -412,11 +658,28 @@ export class GeminiVisionAdapter implements VisionAdapter {
     );
 
     if (!response.ok) {
-      return null;
+      return { ok: false, status: response.status };
     }
 
-    return extractGeminiText(await response.json());
+    return { ok: true, text: extractGeminiText(await response.json()) };
   }
+}
+
+function groupingGeminiParts(
+  photos: VisionGroupingPhotoInput[],
+  priorGroups: GroupingPriorGroup[],
+): GeminiPart[] {
+  const parts: GeminiPart[] = [{ text: groupingVisionPrompt(photos.length, priorGroups) }];
+  for (const photo of photos) {
+    parts.push({ text: `photoId: ${photo.photoId}` });
+    parts.push({
+      inline_data: {
+        mime_type: "image/jpeg",
+        data: Buffer.from(photo.bytes).toString("base64"),
+      },
+    });
+  }
+  return parts;
 }
 
 export function createGeminiVisionAdapter(db: Db): VisionAdapter {

@@ -20,16 +20,27 @@ export type SeasonChoiceOption = {
 export function seasonChoices(
   seasons: ReadonlyArray<{ id: string; label: string }>,
   suggestedId: string | null,
+  offeredIds: ReadonlyArray<string> = [],
 ): SeasonChoiceOption[] {
-  const newestFirst = [...seasons].sort((a, b) => b.label.localeCompare(a.label));
-  const guess = newestFirst.findIndex((season) => season.id === suggestedId);
-  const start = Math.max(0, Math.min(guess, newestFirst.length - CHOICES));
-  return newestFirst.slice(start, start + CHOICES).map((season) => ({
+  const toChoice = (season: { id: string; label: string }) => ({
     id: season.id,
     label: season.label,
     short: shortSeason(season.label),
     suggested: season.id === suggestedId,
-  }));
+  });
+  const newestFirst = [...seasons].sort((a, b) => b.label.localeCompare(a.label));
+  const guess = newestFirst.findIndex((season) => season.id === suggestedId);
+  if (guess >= 0) {
+    const start = Math.max(0, Math.min(guess, newestFirst.length - CHOICES));
+    return newestFirst.slice(start, start + CHOICES).map(toChoice);
+  }
+  // Without a guess only the seasons Vision offered are quick picks, best first. The newest
+  // seasons are no stand-in: a 2007 shirt must not be offered 26/27 (Revision 2026-12-02).
+  return offeredIds
+    .map((id) => seasons.find((season) => season.id === id))
+    .filter((season): season is { id: string; label: string } => season !== undefined)
+    .slice(0, CHOICES)
+    .map(toChoice);
 }
 
 /** The pending guess without its season; null once nothing about the jersey is left to ask. */

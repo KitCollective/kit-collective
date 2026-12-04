@@ -1,0 +1,378 @@
+import "reflect-metadata";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import {
+  adminConversationDrillSchema,
+  adminConversationListSchema,
+  adminStaffAuditListSchema,
+  collectionReportConversationResponseSchema,
+  collectionSaveResponseSchema,
+  collectionSendBidResponseSchema,
+  collectionSendMessageResponseSchema,
+  identitySessionSchema,
+} from "@kit/api-contract";
+import {
+  catalogLabel,
+  club,
+  country,
+  createDb,
+  entitlement,
+  league,
+  resetDatabase,
+  season,
+  teamSeason,
+  user,
+} from "@kit/db";
+import { FastifyAdapter, type NestFastifyApplication } from "@nestjs/platform-fastify";
+import { Test } from "@nestjs/testing";
+import { eq } from "drizzle-orm";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { AppModule } from "../dist/app.module.js";
+
+const migrationsFolder = path.join(
+  path.dirname(fileURLToPath(import.meta.url)),
+  "../../../packages/db/migrations",
+);
+const DATABASE_URL =
+  process.env.API_TEST_DATABASE_URL ?? "postgresql://kit:kit@localhost:5432/kit_api_test";
+
+const JPEG_BASE64 =
+  "/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////2wBDAf//////////////////////////////////////////////////////////////////////////////////////wAARCAABAAEDASIAAhEBAxEB/8QAFwABAQEBAAAAAAAAAAAAAAAAAAUGB//EABQQAQAAAAAAAAAAAAAAAAAAAAD/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/8QAFQEBAQAAAAAAAAAAAAAAAAAAAAX/xAAUEQEAAAAAAAAAAAAAAAAAAAAA/9oADAMBAAIRAxEAPwCwAA//2Q==";
+
+/** Words only the messages carry: no Staff answer may contain one. */
+const SECRETS = ["Secret-about-the-shirt", "Secret-meet-at-noon", "Secret-reply-from-bo"];
+
+type Account = { id: string; email: string; token: string; handle: string };
+
+/** Staff finds a Conversation without reading it (ticket 32, ADR-0075 proposed). */
+describe("Admin Conversations without message text", () => {
+  let app: NestFastifyApplication;
+  let db: ReturnType<typeof createDb>["db"];
+  let pool: ReturnType<typeof createDb>["pool"];
+  let staff: Account;
+  let anna: Account;
+  let bo: Account;
+  let cy: Account;
+  let clubId: string;
+  let seasonId: string;
+  let jerseyId: string;
+  let annaBo: string;
+  let cyBo: string;
+  let bidId: string;
+  let newBidId: string;
+  let reportId: string;
+
+  const as = (account: Account) => ({ authorization: `Bearer ${account.token}` });
+
+  async function register(handle: string): Promise<Account> {
+    const email = `${handle}@example.com`;
+    const response = await app.inject({
+      method: "POST",
+      url: "/v1/identity/register",
+      payload: { email, password: "password123" },
+    });
+    expect(response.statusCode, response.body).toBe(201);
+    const session = identitySessionSchema.parse(JSON.parse(response.body));
+    await db.update(user).set({ handle }).where(eq(user.id, session.user.id));
+    await db.insert(entitlement).values({
+      userId: session.user.id,
+      source: "comp",
+      expires: new Date(Date.now() + 86_400_000),
+    });
+    return { id: session.user.id, email, token: session.accessToken, handle };
+  }
+
+  type MessagePayload = { text?: string; userJerseyId?: string; contentBase64?: string };
+
+  async function send(from: Account, to: Account, payload: MessagePayload) {
+    const response = await app.inject({
+      method: "POST",
+      url: `/v1/collection/peers/${to.id}/messages`,
+      headers: as(from),
+      payload,
+    });
+    expect(response.statusCode, response.body).toBe(201);
+    return collectionSendMessageResponseSchema.parse(JSON.parse(response.body));
+  }
+
+  function get(url: string, who: Account = staff) {
+    return app.inject({ method: "GET", url, headers: as(who) });
+  }
+
+  async function list(query = "") {
+    const response = await get(`/v1/admin/conversations${query}`);
+    expect(response.statusCode, response.body).toBe(200);
+    return adminConversationListSchema.parse(JSON.parse(response.body));
+  }
+
+  async function auditTotal() {
+    const response = await get("/v1/admin/audit");
+    return adminStaffAuditListSchema.parse(JSON.parse(response.body)).total;
+  }
+
+  beforeAll(async () => {
+    process.env.DATABASE_URL = DATABASE_URL;
+    process.env.JWT_SECRET = "test-jwt-secret";
+    delete process.env.R2_ENDPOINT;
+    await resetDatabase(DATABASE_URL, migrationsFolder);
+    ({ db, pool } = createDb(DATABASE_URL));
+    const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
+    app = moduleRef.createNestApplication<NestFastifyApplication>(new FastifyAdapter());
+    app.setGlobalPrefix("v1");
+    await app.init();
+    await app.getHttpAdapter().getInstance().ready();
+
+    staff = await register("staff_one");
+    await db.update(user).set({ role: "admin" }).where(eq(user.id, staff.id));
+    anna = await register("anna_kit");
+    bo = await register("bo_kit");
+    cy = await register("cy_kit");
+
+    const [dk] = await db.insert(country).values({ iso3166: "DK" }).returning({ id: country.id });
+    const [lg] = await db
+      .insert(league)
+      .values({ countryId: dk?.id ?? "" })
+      .returning({ id: league.id });
+    const [cl] = await db
+      .insert(club)
+      .values({ countryId: dk?.id ?? "", kind: "club" })
+      .returning({ id: club.id });
+    const [se] = await db
+      .insert(season)
+      .values({
+        leagueId: lg?.id ?? "",
+        label: "2023/24",
+        startsOn: "2023-07-01",
+        endsOn: "2024-06-30",
+        calendarKind: "split_year",
+      })
+      .returning({ id: season.id });
+    clubId = cl?.id ?? "";
+    seasonId = se?.id ?? "";
+    await db.insert(teamSeason).values({ clubId, seasonId });
+    await db.insert(catalogLabel).values([
+      {
+        entityType: "country",
+        entityId: dk?.id ?? "",
+        locale: "da",
+        kind: "label",
+        text: "Danmark",
+        source: "seed",
+      },
+      {
+        entityType: "league",
+        entityId: lg?.id ?? "",
+        locale: "da",
+        kind: "label",
+        text: "Superligaen",
+        source: "seed",
+      },
+      {
+        entityType: "club",
+        entityId: clubId,
+        locale: "da",
+        kind: "label",
+        text: "F.C. København",
+        source: "seed",
+      },
+    ]);
+
+    // Bo's jersey, open for bids.
+    const saved = await app.inject({
+      method: "POST",
+      url: "/v1/collection/jerseys/save",
+      headers: { ...as(bo), "accept-language": "da" },
+      payload: {
+        clubId,
+        seasonId,
+        type: "home",
+        size: "m",
+        condition: 7,
+        photos: [{ role: "front", source: "gallery", contentBase64: JPEG_BASE64 }],
+      },
+    });
+    expect(saved.statusCode, saved.body).toBe(201);
+    jerseyId = collectionSaveResponseSchema.parse(JSON.parse(saved.body)).jersey.id;
+    const opened = await app.inject({
+      method: "PATCH",
+      url: `/v1/collection/jerseys/${jerseyId}/bidding`,
+      headers: as(bo),
+      payload: { biddingEnabled: true },
+    });
+    expect(opened.statusCode, opened.body).toBe(200);
+
+    // Anna and Bo: a message about the jersey, a photo, a Bid Bo declines, and Bo's reply.
+    annaBo = (await send(anna, bo, { text: SECRETS[0], userJerseyId: jerseyId })).conversationId;
+    await send(anna, bo, { contentBase64: JPEG_BASE64 });
+    const bid = await app.inject({
+      method: "POST",
+      url: `/v1/collection/jerseys/${jerseyId}/bids`,
+      headers: as(anna),
+      payload: { amountDkk: 400 },
+    });
+    expect(bid.statusCode, bid.body).toBe(201);
+    bidId = collectionSendBidResponseSchema.parse(JSON.parse(bid.body)).messageId;
+    const declined = await app.inject({
+      method: "PATCH",
+      url: `/v1/collection/conversations/${annaBo}/messages/${bidId}/bid`,
+      headers: as(bo),
+      payload: { decision: "decline" },
+    });
+    expect(declined.statusCode, declined.body).toBe(200);
+    // A new Bid after the decline: the latest one, still pending.
+    const again = await app.inject({
+      method: "POST",
+      url: `/v1/collection/jerseys/${jerseyId}/bids`,
+      headers: as(anna),
+      payload: { amountDkk: 450 },
+    });
+    expect(again.statusCode, again.body).toBe(201);
+    newBidId = collectionSendBidResponseSchema.parse(JSON.parse(again.body)).messageId;
+    await send(bo, anna, { text: SECRETS[2] });
+
+    // Cy and Bo, later: one message, reported by Cy.
+    cyBo = (await send(cy, bo, { text: SECRETS[1] })).conversationId;
+    const report = await app.inject({
+      method: "POST",
+      url: `/v1/moderation/conversations/${cyBo}/report`,
+      headers: as(cy),
+      payload: { reason: "Pushy" },
+    });
+    expect(report.statusCode, report.body).toBe(201);
+    reportId = collectionReportConversationResponseSchema.parse(JSON.parse(report.body)).reportId;
+  });
+
+  afterAll(async () => {
+    await app.close();
+    await pool.end();
+  });
+
+  it("refuses without a session, for a Collector, a bad id and an unknown Conversation", async () => {
+    const anonymous = await app.inject({ method: "GET", url: "/v1/admin/conversations" });
+    expect(anonymous.statusCode).toBe(401);
+    expect((await get("/v1/admin/conversations", anna)).statusCode).toBe(403);
+    expect((await get(`/v1/admin/conversations/${annaBo}`, anna)).statusCode).toBe(403);
+    expect((await get("/v1/admin/conversations/not-a-uuid")).statusCode).toBe(400);
+    expect((await get("/v1/admin/conversations?reported=maybe")).statusCode).toBe(400);
+    expect(
+      (await get("/v1/admin/conversations/00000000-0000-4000-8000-000000000032")).statusCode,
+    ).toBe(404);
+  });
+
+  it("lists newest activity first, with the Collectors, the jersey, the latest Bid and counts", async () => {
+    const { rows, total } = await list();
+    expect(total).toBe(2);
+    expect(rows.map((row) => row.id)).toEqual([cyBo, annaBo]);
+
+    const [cyRow, annaRow] = rows;
+    expect(cyRow?.collectors.map((c) => c.handle).sort()).toEqual(["bo_kit", "cy_kit"]);
+    expect(cyRow).toMatchObject({
+      userJersey: null,
+      latestBid: null,
+      messageCount: 1,
+      reported: true,
+    });
+
+    expect(annaRow?.collectors.map((c) => c.handle).sort()).toEqual(["anna_kit", "bo_kit"]);
+    expect(annaRow).toMatchObject({
+      userJersey: {
+        id: jerseyId,
+        ownerId: bo.id,
+        clubLabel: "F.C. København",
+        seasonLabel: "2023/24",
+        type: "home",
+      },
+      latestBid: { id: newBidId, senderId: anna.id, amountDkk: 450, status: "pending" },
+      messageCount: 5,
+      reported: false,
+    });
+  });
+
+  it("pages, searches either Collector's handle, and filters by reported", async () => {
+    const first = await list("?limit=1");
+    expect(first.total).toBe(2);
+    expect(first.rows.map((row) => row.id)).toEqual([cyBo]);
+    expect((await list("?limit=1&offset=1")).rows.map((row) => row.id)).toEqual([annaBo]);
+
+    expect((await list("?q=ANNA")).rows.map((row) => row.id)).toEqual([annaBo]);
+    expect((await list("?q=bo_")).rows.map((row) => row.id)).toEqual([cyBo, annaBo]);
+    expect((await list("?q=nobody")).total).toBe(0);
+    // A LIKE wildcard in the search is a character, not a pattern.
+    expect((await list("?q=%25")).total).toBe(0);
+
+    expect((await list("?reported=true")).rows.map((row) => row.id)).toEqual([cyBo]);
+    expect((await list("?reported=false")).rows.map((row) => row.id)).toEqual([annaBo]);
+  });
+
+  it("reads one Conversation with every Bid and its reports", async () => {
+    const answer = await get(`/v1/admin/conversations/${annaBo}`);
+    expect(answer.statusCode, answer.body).toBe(200);
+    const drill = adminConversationDrillSchema.parse(JSON.parse(answer.body));
+    expect(drill.collectors.map((c) => c.id).sort()).toEqual([anna.id, bo.id].sort());
+    expect(drill.messageCount).toBe(5);
+    const jersey = {
+      id: jerseyId,
+      ownerId: bo.id,
+      clubLabel: "F.C. København",
+      seasonLabel: "2023/24",
+      type: "home",
+    };
+    expect(drill.bids).toEqual([
+      {
+        id: newBidId,
+        senderId: anna.id,
+        amountDkk: 450,
+        status: "pending",
+        createdAt: expect.any(String),
+        userJersey: jersey,
+      },
+      {
+        id: bidId,
+        senderId: anna.id,
+        amountDkk: 400,
+        status: "declined",
+        createdAt: expect.any(String),
+        userJersey: {
+          id: jerseyId,
+          ownerId: bo.id,
+          clubLabel: "F.C. København",
+          seasonLabel: "2023/24",
+          type: "home",
+        },
+      },
+    ]);
+    expect(drill.reports).toEqual([]);
+
+    const reported = adminConversationDrillSchema.parse(
+      JSON.parse((await get(`/v1/admin/conversations/${cyBo}`)).body),
+    );
+    expect(reported.reports).toEqual([
+      { id: reportId, createdAt: expect.any(String), status: "open", reporterHandle: "cy_kit" },
+    ]);
+  });
+
+  it("never answers with message text or a photo's key", async () => {
+    const answers = [
+      await get("/v1/admin/conversations"),
+      await get("/v1/admin/conversations?reported=true"),
+      await get("/v1/admin/conversations?q=bo"),
+      await get(`/v1/admin/conversations/${annaBo}`),
+      await get(`/v1/admin/conversations/${cyBo}`),
+    ];
+    for (const answer of answers) {
+      expect(answer.statusCode, answer.body).toBe(200);
+      for (const secret of SECRETS) {
+        expect(answer.body).not.toContain(secret);
+      }
+      expect(answer.body).not.toContain("conversation/");
+    }
+  });
+
+  it("writes no audit record for reading", async () => {
+    const before = await auditTotal();
+    await get("/v1/admin/conversations");
+    await get(`/v1/admin/conversations/${annaBo}`);
+    await get(`/v1/admin/conversations/${cyBo}`);
+    expect(await auditTotal()).toBe(before);
+  });
+});

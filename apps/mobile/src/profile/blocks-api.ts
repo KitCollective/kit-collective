@@ -1,8 +1,9 @@
 import { type IdentityBlockedCollector, identityBlockedCollectorsSchema } from "@kit/api-contract";
+import { apiFetch } from "@/api/api-fetch";
 import { getApiBaseUrl } from "@/api/config";
 
 async function request(path: string, accessToken: string, method = "GET"): Promise<Response> {
-  const response = await fetch(`${getApiBaseUrl()}${path}`, {
+  const response = await apiFetch(`${getApiBaseUrl()}${path}`, {
     method,
     headers: { Authorization: `Bearer ${accessToken}` },
   });

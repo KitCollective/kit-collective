@@ -1,3 +1,4 @@
+import type { VisionSeasonSuggestion } from "@kit/api-contract";
 import type { KitType } from "@kit/domain";
 
 export type VisionFieldConfidences = {
@@ -14,6 +15,8 @@ export type VisionInferenceResult = {
   clubId?: string;
   nationalTeamId?: string;
   seasonId?: string;
+  /** Seasons to offer while the season is not certain. Each has a catalog Kit for the side. */
+  seasonSuggestions?: VisionSeasonSuggestion[];
   catalogKitId?: string;
   type?: KitType;
   playerId?: string;
@@ -42,6 +45,8 @@ export type VisionGroupingPhotoInput = {
 
 export type VisionGroupingOptions = {
   priorGroups?: Array<{ photoIds: string[] }>;
+  /** The piles so far while a large pile is still being sorted (see `groupInChunks`). */
+  onPiles?: (groups: Array<{ photoIds: string[]; confidence: number }>) => Promise<void> | void;
 };
 
 export type VisionGroupingInferenceResult = {

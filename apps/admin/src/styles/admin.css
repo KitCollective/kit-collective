@@ -266,6 +266,68 @@ a {
   display: block;
 }
 
+.report-person {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-gap-md);
+}
+
+.avatar-slot {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  overflow: hidden;
+  border-radius: var(--radius-pill);
+  background: var(--fill-secondary);
+  color: var(--content-secondary);
+  font-family: var(--font-mono);
+}
+
+.avatar-slot img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.report-reason {
+  margin: var(--space-gap-md) 0;
+}
+
+.place-tile-count {
+  color: var(--content-secondary);
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.header-icon-btn {
+  position: relative;
+}
+
+.count-badge {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border-radius: var(--radius-pill);
+  background: var(--fill-primary);
+  color: var(--content-inverse);
+  font-family: var(--font-mono);
+  font-size: 13px;
+  line-height: 18px;
+  text-align: center;
+}
+
+.count-badge--inline {
+  position: static;
+  display: inline-block;
+  margin-left: var(--space-gap-sm);
+}
+
 .header-menu-empty,
 .header-menu-meta {
   margin: 0;
@@ -913,6 +975,11 @@ img.monogram-slot {
   flex: 1;
   flex-direction: column;
   gap: var(--space-gap-sm);
+}
+
+.section-block--compact {
+  min-height: 0;
+  flex: none;
 }
 
 .section-block .data-table-wrap {
@@ -1780,6 +1847,11 @@ img.monogram-slot {
   background: var(--fill-primary);
   border-color: var(--fill-primary);
   color: var(--content-inverse);
+}
+
+.chip[aria-pressed="true"] .count-badge {
+  background: var(--content-inverse);
+  color: var(--content-primary);
 }
 
 .squad-list {

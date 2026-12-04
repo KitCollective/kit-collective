@@ -1,4 +1,4 @@
-import { visionJobResponseSchema } from "@kit/api-contract";
+import { visionJobResponseSchema, visionSeasonSuggestionSchema } from "@kit/api-contract";
 import {
   isJerseyCondition,
   JERSEY_SIZES,
@@ -20,6 +20,7 @@ import type {
   CaptureSessionState,
   CaptureSessionStore,
   DraftIdentityRead,
+  DraftSeasonOffer,
 } from "./captureSessionTypes";
 
 type DraftRow = {
@@ -112,6 +113,14 @@ function readSavedDrafts(value: string | null | undefined): CaptureSavedDraft[] 
   }
 }
 
+function readSeasonOffer(value: unknown): DraftSeasonOffer | null {
+  if (!isRecord(value) || typeof value.sideId !== "string") {
+    return null;
+  }
+  const seasons = visionSeasonSuggestionSchema.array().safeParse(value.seasons);
+  return seasons.success ? { sideId: value.sideId, seasons: seasons.data } : null;
+}
+
 function readIdentityRead(value: string | null | undefined): DraftIdentityRead | null {
   if (!value) {
     return null;
@@ -129,6 +138,7 @@ function readIdentityRead(value: string | null | undefined): DraftIdentityRead |
       applied: parsed.applied === true,
       catalogMiss: parsed.catalogMiss === true,
       catalogMissHint: typeof parsed.catalogMissHint === "string" ? parsed.catalogMissHint : null,
+      seasonOffer: readSeasonOffer(parsed.seasonOffer),
     };
   } catch {
     return null;

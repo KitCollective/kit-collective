@@ -16,6 +16,7 @@ import { BackLink } from "../components/BackLink.js";
 import { ConfirmSheet } from "../components/ConfirmSheet.js";
 import { GrantCompSheet } from "../components/GrantCompSheet.js";
 import { useListAddress } from "../components/list-address.js";
+import { SuspendCollector } from "../components/SuspendCollector.js";
 import { PAGE_SIZE, pageParams, TablePagination } from "../components/TablePagination.js";
 import { formatAuthDateTime, formatAuthEventKind } from "./auth-event-labels.js";
 import { CollectorStaffActions } from "./CollectorStaffActions.js";
@@ -361,6 +362,19 @@ export function CollectorUserDrillPage() {
               <p className="type-caption toolbar-hint">{demoteHelperText}</p>
             ) : null}
           </div>
+
+          {userId ? (
+            <SuspendCollector
+              userId={userId}
+              suspended={collector.suspended}
+              onChanged={(changed) => {
+                user.replace(changed);
+                // A suspend is a Staff action, and it ends every session.
+                setStaffActions((count) => count + 1);
+                setRevokes((count) => count + 1);
+              }}
+            />
+          ) : null}
         </section>
       ) : null}
 

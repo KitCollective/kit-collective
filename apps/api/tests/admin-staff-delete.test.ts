@@ -317,6 +317,31 @@ describe("Staff deletes a Collector through the self-delete", () => {
       expect(mailer.sent).toEqual([]);
     });
 
+    it("counts a suspended Staff account as none that remains", async () => {
+      const suspendedStaff = await register("suspended-staff");
+      await makeStaff(suspendedStaff);
+      await db
+        .update(user)
+        .set({ suspendedAt: new Date(), suspendedBy: staff.id, suspendedReason: "Test" })
+        .where(eq(user.id, suspendedStaff.id));
+      try {
+        const response = await selfDelete(staff);
+
+        expect(response.statusCode).toBe(409);
+        expect(roleError(response.body).code).toBe("LAST_ADMIN_DELETE");
+        expect(await exists(staff.id)).toBe(true);
+
+        // The suspended one can still be deleted: the active Staff account remains.
+        expect((await staffDelete(suspendedStaff.id, { reason: "Left" })).statusCode).toBe(204);
+        expect(await exists(suspendedStaff.id)).toBe(false);
+      } finally {
+        await db
+          .update(user)
+          .set({ suspendedAt: null, suspendedBy: null, suspendedReason: null })
+          .where(eq(user.id, suspendedStaff.id));
+      }
+    });
+
     it("lets a Staff account delete itself in the app while another remains", async () => {
       const leaving = await register("leaving-staff");
       await makeStaff(leaving);
