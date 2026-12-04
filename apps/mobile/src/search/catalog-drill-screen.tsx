@@ -8,10 +8,10 @@ import { copy } from "@/locales";
 import { Crest, DrillHeader, Screen } from "@/ui";
 import { drillHeading, drillTiles, kitWishOffer, wishFormHref } from "./browse-view-model";
 import { JerseyGrid } from "./jersey-grid";
-import { PageIdentity } from "./page-identity";
 import { SearchScroll } from "./search-section";
 import { SearchFailureBanner, SearchLoading, SearchNotice } from "./search-states";
 import { SidePageBody } from "./side-page";
+import { buildSidePage } from "./side-page-view-model";
 import { useSearchLoad } from "./use-search-load";
 import { WishOfferCard } from "./wish-offer-card";
 
@@ -68,6 +68,12 @@ export function CatalogDrillScreen({
   const heading = drillHeading(kind, drill, fallback, entityId);
   const offer = drill ? kitWishOffer(drill, value?.openIds ?? null) : null;
   const headers = accessToken ? { Authorization: `Bearer ${accessToken}` } : undefined;
+  const isSide = drill?.kind === "club" || drill?.kind === "national_team";
+  // One line under the name: the side's count line, or the kit's type and season.
+  const caption =
+    drill && isSide
+      ? buildSidePage(drill).countLine
+      : [heading.caption, heading.season].filter(Boolean).join(", ") || null;
 
   const wish = async (href: Parameters<typeof router.push>[0]) => {
     // Without Plus this opens the paywall Sheet and stays here.
@@ -78,7 +84,25 @@ export function CatalogDrillScreen({
 
   return (
     <Screen testID={`catalog-drill-${kind}`}>
-      <DrillHeader title="" backLabel={copy.search.back} onBack={() => router.back()} />
+      <DrillHeader
+        testID="catalog-drill-identity"
+        title={heading.title}
+        caption={loading ? null : caption}
+        captionTestID={isSide ? "side-page-count" : undefined}
+        mark={
+          heading.crest ? (
+            <Crest
+              uri={resolvePhotoUrl(heading.crest.path)}
+              headers={headers}
+              name={heading.crest.name}
+              size="lg"
+              plate
+            />
+          ) : undefined
+        }
+        backLabel={copy.search.back}
+        onBack={() => router.back()}
+      />
       {loading ? (
         <SearchLoading />
       ) : failure ? (
@@ -102,23 +126,6 @@ export function CatalogDrillScreen({
         </SearchScroll>
       ) : (
         <SearchScroll bottomInset={contentPaddingBottom}>
-          <PageIdentity
-            testID="catalog-drill-identity"
-            leading={
-              heading.crest ? (
-                <Crest
-                  uri={resolvePhotoUrl(heading.crest.path)}
-                  headers={headers}
-                  name={heading.crest.name}
-                  size="xl"
-                  plate
-                />
-              ) : undefined
-            }
-            title={heading.title}
-            caption={heading.caption}
-            season={heading.season}
-          />
           {offer ? (
             <WishOfferCard body={offer.body} onWish={() => void wish(wishFormHref(offer.facets))} />
           ) : null}
