@@ -2,7 +2,6 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useState } from "react";
 import { fetchCollectionJerseys } from "@/api/collection";
 import { useAuth } from "@/auth/AuthProvider";
-import { tabBarContentInset } from "@/components/tab-bar-metrics";
 import { copy } from "@/locales";
 import { SideCollection } from "@/profile/side-collection";
 import { useLoaded } from "@/profile/use-loaded";
@@ -42,7 +41,8 @@ export default function CollectionBySideScreen() {
         teamKey={teamKey}
         onSelectSide={setTeamKey}
         accessToken={accessToken}
-        bottomInset={tabBarContentInset(insets.bottom)}
+        // A sub-page: the tab bar is hidden here, so only the safe area sits under the list.
+        bottomInset={insets.bottom}
         onOpen={(jerseyId) => router.push(`/(tabs)/collection/${jerseyId}`)}
       />
     </Screen>

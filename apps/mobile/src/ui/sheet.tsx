@@ -86,6 +86,7 @@ export function Sheet({
         <View style={style.header}>
           {heading}
           <IconButton
+            variant="soft"
             icon="close"
             label={close.label}
             testID={close.testID}

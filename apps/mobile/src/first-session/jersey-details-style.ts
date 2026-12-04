@@ -20,7 +20,13 @@ export function jerseyDetailsStyle(theme: Theme, fontsEnabled: boolean) {
     visionSkeleton: { gap: space.sm, paddingVertical: space.sm, backgroundColor: color.surface },
     visionSkeletonBar: { ...skeletonBar, width: "72%" as const },
     visionSkeletonBarShort: { ...skeletonBar, width: "44%" as const },
-    detailsLink: { minHeight: theme.size.hitTarget, justifyContent: "center" as const },
+    /** The pills under the fields; they wrap at large text (Large text, rule 6). */
+    pillRow: {
+      flexDirection: "row" as const,
+      flexWrap: "wrap" as const,
+      alignItems: "flex-start" as const,
+      gap: space.sm,
+    },
     notesInput: {
       ...textStyle(theme, { variant: "body", fontsEnabled }),
       minHeight: theme.size.rowTall + theme.space.xxxl,

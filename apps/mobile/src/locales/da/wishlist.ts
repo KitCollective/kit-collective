@@ -33,7 +33,6 @@ export const wishlist = {
   list: {
     lapsedCard: {
       title: "Plus er udløbet",
-      body: "Du får ikke besked om nye trøjer.",
       buttonLabel: "Fortsæt",
     },
     searchingHeading: "Leder stadig",

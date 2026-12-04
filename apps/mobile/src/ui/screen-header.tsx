@@ -4,6 +4,7 @@ import { useKitTheme } from "@/kit-theme";
 import { IconButton, type IconButtonProps } from "./icon-button";
 import { drillHeaderTitle, screenHeaderStyle } from "./screen-header-style";
 import { Text } from "./text";
+import { useFirstLineSlots } from "./use-first-line-slots";
 
 export type ScreenHeaderProps = {
   title: string;
@@ -18,6 +19,7 @@ export type ScreenHeaderProps = {
 export function ScreenHeader({ title, count, accessibilityLabel, action }: ScreenHeaderProps) {
   const theme = useKitTheme();
   const style = screenHeaderStyle(theme);
+  const slots = useFirstLineSlots("screenTitle");
 
   return (
     <View style={style.container}>
@@ -25,10 +27,10 @@ export function ScreenHeader({ title, count, accessibilityLabel, action }: Scree
         accessible
         accessibilityRole="header"
         accessibilityLabel={accessibilityLabel}
-        style={style.titleRow}
+        style={[style.titleRow, slots.title]}
       >
         <View style={style.titleText}>
-          <Text variant="screenTitle" numberOfLines={1} adjustsFontSizeToFit>
+          <Text variant="screenTitle" numberOfLines={2}>
             {title}
           </Text>
         </View>
@@ -38,7 +40,11 @@ export function ScreenHeader({ title, count, accessibilityLabel, action }: Scree
           </Text>
         )}
       </View>
-      {action ? <IconButton variant="filled" {...action} /> : null}
+      {action ? (
+        <View style={slots.slot}>
+          <IconButton variant="filled" {...action} />
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -79,24 +85,26 @@ export function DrillHeader({
   const theme = useKitTheme();
   const style = screenHeaderStyle(theme);
   const titleRole = drillHeaderTitle({ hasMark: Boolean(mark), hasCaption: Boolean(caption) });
+  const slots = useFirstLineSlots(titleRole.variant);
 
   return (
     <View testID={testID} style={style.drill}>
-      <IconButton
-        variant="soft"
-        icon={backIcon}
-        label={backLabel}
-        onPress={onBack}
-        testID={backTestID}
-      />
+      <View style={slots.slot}>
+        <IconButton
+          variant="soft"
+          icon={backIcon}
+          label={backLabel}
+          onPress={onBack}
+          testID={backTestID}
+        />
+      </View>
       <View style={style.drillIdentity}>
-        {mark}
-        <View style={style.drillTitle}>
+        {mark ? <View style={slots.slot}>{mark}</View> : null}
+        <View style={[style.drillTitle, slots.title]}>
           <Text
             variant={titleRole.variant}
             accessibilityRole="header"
             numberOfLines={titleRole.numberOfLines}
-            adjustsFontSizeToFit={titleRole.fit}
           >
             {title}
           </Text>
@@ -112,7 +120,11 @@ export function DrillHeader({
           ) : null}
         </View>
       </View>
-      {action ? <IconButton {...action} /> : null}
+      {action ? (
+        <View style={slots.slot}>
+          <IconButton {...action} />
+        </View>
+      ) : null}
     </View>
   );
 }

@@ -1,7 +1,7 @@
 import type { Theme } from "@/kit-theme/theme";
 import type { TextColor } from "./text-style";
 
-export type IconButtonVariant = "plain" | "soft" | "filled" | "onPhoto";
+export type IconButtonVariant = "plain" | "soft" | "filled";
 
 export function iconButtonStyle(theme: Theme, { variant }: { variant: IconButtonVariant }) {
   const look: Record<IconButtonVariant, { fill: string; icon: TextColor }> = {
@@ -9,7 +9,6 @@ export function iconButtonStyle(theme: Theme, { variant }: { variant: IconButton
     // Close and back: the same round button on every screen.
     soft: { fill: theme.color.fillSecondary, icon: "contentPrimary" },
     filled: { fill: theme.color.fillPrimary, icon: "contentInverse" },
-    onPhoto: { fill: theme.color.surface, icon: "contentPrimary" },
   };
 
   return {

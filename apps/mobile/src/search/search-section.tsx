@@ -65,7 +65,7 @@ export function SearchSection({
             </Text>
           )}
         </View>
-        {action ? <Button variant="text" {...action} /> : null}
+        {action ? <Button size="compact" trailingIcon="chevron-forward" {...action} /> : null}
       </View>
       {children}
     </View>

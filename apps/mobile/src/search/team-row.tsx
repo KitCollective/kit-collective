@@ -35,7 +35,7 @@ export function TeamRow({
           plate
         />
         <View style={style.name}>
-          <Text variant="caption" numberOfLines={1}>
+          <Text variant="caption" align={largeText ? "left" : "center"} numberOfLines={2}>
             {team.label}
           </Text>
         </View>

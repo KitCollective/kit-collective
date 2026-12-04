@@ -54,7 +54,7 @@ export function MoveTarget({
           <Crest uri={crestUri} headers={crestHeaders} name={crestName} size="md" />
         ) : null}
         <View style={style.title}>
-          <Text variant="heading" numberOfLines={1}>
+          <Text variant="heading" numberOfLines={2}>
             {title}
           </Text>
         </View>

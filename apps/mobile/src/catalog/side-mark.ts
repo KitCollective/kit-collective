@@ -15,6 +15,11 @@ export function markPath(side: MarkSide | null | undefined): string | null {
   return null;
 }
 
+/** Where the API serves a League's mark; a league without one answers 404 like a side. */
+export function leagueMarkPath(leagueId: string | null | undefined): string | null {
+  return leagueId ? `/v1/collection/marks/league/${leagueId}` : null;
+}
+
 /** The side a catalog picker row stands for; only club and national team rows have a mark. */
 export function pickerRowSide(row: { id: string; kind?: "club" | "national_team" }): MarkSide {
   if (row.kind === "club") {

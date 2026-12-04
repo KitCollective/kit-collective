@@ -5,6 +5,7 @@ import {
   jerseyVisibilityFromColumns,
 } from "@kit/api-contract";
 import { type DetailPhotoRole, MAX_USER_JERSEY_PHOTOS } from "@kit/domain";
+import { leagueMarkPath } from "@/catalog/side-mark";
 import { copy } from "@/locales";
 import { conditionSpoken } from "./condition";
 
@@ -80,6 +81,8 @@ export type FactView = {
   accessibilityLabel: string;
   /** Absent on a fact that cannot be changed here. */
   accessibilityHint?: string;
+  /** The mark of a `mark` fact (the league's), see `leagueMarkPath`. */
+  markPath?: string | null;
 };
 
 export type StripPhotoView = { id: string; photoUrl: string; accessibilityLabel: string };
@@ -247,6 +250,7 @@ function factsFor(jersey: CollectionJersey): FactView[] {
             value: league,
             caption: league,
             accessibilityLabel: copy.jerseyDetail.facts.league(league),
+            markPath: leagueMarkPath(jersey.leagueId),
           },
         ]
       : []),

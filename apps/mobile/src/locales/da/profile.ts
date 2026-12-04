@@ -32,7 +32,6 @@ export const profile = {
   freeCity: (query: string) => `Brug «${query}»`,
   freeCityHelper: "Gemmes som et frit tag.",
   favoritesEmptyTitle: "Ingen favoritter endnu",
-  favoritesEmptyBody: "Tryk på hjertet på en trøje, så ligger den her.",
   findJerseys: "Find trøjer",
   ownEmptyTitle: "Ingen trøjer endnu",
   ownEmptyBody: "Samleren har ingen synlige trøjer.",

@@ -19,8 +19,8 @@ export function ProfileIdentity({
   caption: string | null;
   avatarUrl: string | null;
   accessToken: string | null;
-  /** Se som andre prints the name larger; the Profil front prints it as a label. */
-  variant?: "heading" | "title" | "label";
+  /** The Profil front prints the name as a label. */
+  variant?: "heading" | "label";
   /** One quiet action beside the identity. */
   trailing?: ReactNode;
 }) {

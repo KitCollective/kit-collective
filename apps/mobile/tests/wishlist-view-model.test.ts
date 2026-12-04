@@ -212,7 +212,6 @@ describe("buildWishlistViewModel", () => {
 describe("buildWishlistViewModel for a lapsed Collector", () => {
   const card = {
     title: "Plus er udløbet",
-    body: "Du får ikke besked om nye trøjer.",
     buttonLabel: "Fortsæt",
   };
 

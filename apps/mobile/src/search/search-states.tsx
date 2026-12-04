@@ -1,7 +1,7 @@
 import { View } from "react-native";
 import { useKitTheme } from "@/kit-theme";
 import { copy } from "@/locales";
-import { Banner, Skeleton, Text } from "@/ui";
+import { Banner, Button, Skeleton, Text } from "@/ui";
 import { jerseyGridStyle } from "./jersey-grid-style";
 import { searchSectionStyle } from "./search-section-style";
 import type { SearchFailure } from "./search-view-model";
@@ -64,11 +64,14 @@ export function SearchFailureBanner({
 export function SearchNotice({
   title,
   body,
+  action,
   testID,
 }: {
   title: string;
   /** Left out on a root empty state: one line is enough there. */
   body?: string;
+  /** The one way on from an empty or not-found page: a pill under the line. */
+  action?: { label: string; onPress: () => void; testID?: string };
   testID?: string;
 }) {
   const style = searchSectionStyle(useKitTheme());
@@ -82,6 +85,11 @@ export function SearchNotice({
         <Text variant="body" color="contentSecondary">
           {body}
         </Text>
+      ) : null}
+      {action ? (
+        <View style={style.noticeAction}>
+          <Button size="compact" {...action} />
+        </View>
       ) : null}
     </View>
   );

@@ -57,7 +57,7 @@ export function ForeignJerseyPhotos({
         />
         <View style={style.trailing} pointerEvents="box-none">
           <IconButton
-            variant="onPhoto"
+            variant="soft"
             icon={favorite.active ? "heart" : "heart-outline"}
             label={
               favorite.active ? copy.search.jersey.removeFavorite : copy.search.jersey.saveFavorite
@@ -66,7 +66,7 @@ export function ForeignJerseyPhotos({
             testID="jersey-detail-favorite"
           />
           <IconButton
-            variant="onPhoto"
+            variant="soft"
             icon="ellipsis-horizontal"
             label={copy.search.jersey.more}
             onPress={onMore}
