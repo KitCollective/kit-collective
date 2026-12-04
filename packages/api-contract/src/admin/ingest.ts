@@ -26,6 +26,9 @@ export const adminIngestJobScopeSchema = z
     orgIds: z.array(z.string()).optional(),
     seasonFrom: z.string().optional(),
     seasonTo: z.string().optional(),
+    /** A season range's bounds. */
+    from: z.string().optional(),
+    to: z.string().optional(),
   })
   .passthrough();
 
@@ -43,8 +46,10 @@ export const adminIngestJobRowSchema = z
     creditsEstimated: z.number().int().nonnegative(),
     /** The job's own credit cap; null when it has none. */
     maxCredits: z.number().int().nonnegative().nullable(),
-    /** "ingest-api" for the signed API, otherwise who started it. */
+    /** "ingest-api" for the signed API, otherwise the id of the Staff account that started it. */
     requestedBy: z.string().nullable(),
+    /** The Staff account's e-mail when Staff started it; null for the signed API or a gone account. */
+    requestedByEmail: z.string().email().nullable(),
     createdAt: z.string().datetime(),
     startedAt: z.string().datetime().nullable(),
     finishedAt: z.string().datetime().nullable(),
@@ -105,3 +110,74 @@ export const adminIngestJobItemListSchema = z
   .strict();
 
 export type AdminIngestJobItemList = z.infer<typeof adminIngestJobItemListSchema>;
+
+/** Clubs and national teams by name, to pick a job's scope (ticket 36). */
+export const adminIngestOrganizationQuerySchema = z
+  .object({ q: z.string().trim().min(1).max(100) })
+  .strict();
+
+export const adminIngestOrganizationListSchema = z
+  .object({
+    rows: z.array(
+      z
+        .object({
+          id: z.string().uuid(),
+          kind: z.enum(["club", "national_team"]),
+          name: z.string(),
+          countryIso: z.string().nullable(),
+        })
+        .strict(),
+    ),
+  })
+  .strict();
+
+export type AdminIngestOrganizationList = z.infer<typeof adminIngestOrganizationListSchema>;
+
+const seasonLabelSchema = z.string().trim().min(4).max(20);
+
+/** What Staff can start from Admin: clubs and national teams, or a season range. */
+export const adminIngestStartScopeSchema = z.discriminatedUnion("kind", [
+  z
+    .object({
+      kind: z.literal("clubs"),
+      orgIds: z.array(z.string().uuid()).min(1).max(50),
+      seasonFrom: seasonLabelSchema.optional(),
+      seasonTo: seasonLabelSchema.optional(),
+    })
+    .strict(),
+  z
+    .object({
+      kind: z.literal("season_range"),
+      from: seasonLabelSchema,
+      to: seasonLabelSchema,
+      orgIds: z.array(z.string().uuid()).max(50).optional(),
+    })
+    .strict(),
+]);
+
+export type AdminIngestStartScope = z.infer<typeof adminIngestStartScopeSchema>;
+
+export const adminIngestStartRequestSchema = z
+  .object({
+    scope: adminIngestStartScopeSchema,
+    mode: z.enum(INGEST_JOB_MODES).default("fetch"),
+    maxCredits: z.number().int().positive().optional(),
+    dryRun: z.boolean().optional(),
+  })
+  .strict();
+
+export type AdminIngestStartRequest = z.infer<typeof adminIngestStartRequestSchema>;
+
+/** What a start would take, against the job's cap and the month's remaining budget. */
+export const adminIngestStartPreviewSchema = z
+  .object({
+    pages: z.number().int().nonnegative(),
+    creditsEstimated: z.number().int().nonnegative(),
+    maxCredits: z.number().int().positive().nullable(),
+    creditsRemainingThisMonth: z.number().int().nonnegative().nullable(),
+    /** Why a start would be refused, in a sentence; null when it can start. */
+    refusal: z.string().nullable(),
+  })
+  .strict();
+
+export type AdminIngestStartPreview = z.infer<typeof adminIngestStartPreviewSchema>;

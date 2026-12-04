@@ -179,6 +179,11 @@ async function resolveScopeUrlIds(
 export async function createIngestJob(
   source: ConnectionSource,
   request: CreateJobRequest,
+  /**
+   * Runs in the job's transaction once the job and its pages are written, before it commits.
+   * Admin checks its limits and writes its audit record here; throwing creates nothing.
+   */
+  alongside?: (tx: TransactionClient, created: JobSummary & { id: string }) => Promise<void>,
 ): Promise<JobSummary> {
   if (request.maxCredits !== undefined && request.maxCredits !== null && request.maxCredits <= 0) {
     throw new JobRequestError("maxCredits must be positive", "invalid_max_credits");
@@ -252,7 +257,9 @@ export async function createIngestJob(
         eligible.map((row) => row.raw_page_id),
       ],
     );
-    return { ...summary, id: jobId };
+    const created = { ...summary, id: jobId };
+    await alongside?.(tx, created);
+    return created;
   }).catch((error: unknown) => {
     if (error instanceof DryRunRollback) {
       return error.summary;
@@ -439,17 +446,25 @@ export async function listIngestJobs(
   return result.rows.map(toJobView);
 }
 
-const ADMIN_JOB_SELECT = JOB_SELECT.replace("j.finished_at,", "j.finished_at, j.requested_by,");
+const ADMIN_JOB_SELECT = `${JOB_SELECT.replace(
+  "j.finished_at,",
+  "j.finished_at, j.requested_by, ru.email AS requested_by_email,",
+)}
+  LEFT JOIN "user" ru ON ru.id::text = j.requested_by`;
 
-type AdminJobRow = JobRow & { requested_by: string | null };
+type AdminJobRow = JobRow & { requested_by: string | null; requested_by_email: string | null };
 
-const toAdminJobView = (row: AdminJobRow) => ({ ...toJobView(row), requestedBy: row.requested_by });
+const toAdminJobView = (row: AdminJobRow) => ({
+  ...toJobView(row),
+  requestedBy: row.requested_by,
+  requestedByEmail: row.requested_by_email,
+});
 
 /** One job for Staff in Admin, with who asked for it. */
 export async function getIngestJobForAdmin(
   db: Queryable,
   jobId: string,
-): Promise<(JobView & { requestedBy: string | null }) | null> {
+): Promise<(JobView & { requestedBy: string | null; requestedByEmail: string | null }) | null> {
   const result = await db.query<AdminJobRow>(`${ADMIN_JOB_SELECT} WHERE j.id = $1`, [jobId]);
   return result.rows[0] ? toAdminJobView(result.rows[0]) : null;
 }
@@ -520,7 +535,10 @@ export async function listIngestJobItemsPage(
 export async function listIngestJobsPage(
   db: Queryable,
   filter: { status?: string; limit: number; offset: number },
-): Promise<{ rows: Array<JobView & { requestedBy: string | null }>; total: number }> {
+): Promise<{
+  rows: Array<JobView & { requestedBy: string | null; requestedByEmail: string | null }>;
+  total: number;
+}> {
   const status = filter.status ?? null;
   const [page, counted] = await Promise.all([
     db.query<AdminJobRow>(

@@ -143,7 +143,7 @@ export function IngestJobPage() {
               </div>
               <div>
                 <dt>Requested by</dt>
-                <dd className="type-mono">{formatIngestRequester(data.requestedBy)}</dd>
+                <dd className="type-mono">{formatIngestRequester(data)}</dd>
               </div>
               <div>
                 <dt>Created</dt>

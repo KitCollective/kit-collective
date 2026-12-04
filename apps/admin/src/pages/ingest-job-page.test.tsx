@@ -45,6 +45,7 @@ const job = (index: number, over: Partial<AdminIngestJobRow> = {}): AdminIngestJ
   creditsEstimated: 5,
   maxCredits: 10,
   requestedBy: "ingest-api",
+  requestedByEmail: null,
   createdAt: "2026-12-04T10:00:00.000Z",
   startedAt: "2026-12-04T10:01:00.000Z",
   finishedAt: null,
