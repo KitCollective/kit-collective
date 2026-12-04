@@ -1,4 +1,5 @@
 import {
+  Fragment,
   type KeyboardEvent,
   type MouseEvent,
   type ReactNode,
@@ -6,6 +7,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { CountryName } from "./Flag.js";
 import { Menu, type MenuItem } from "./Menu.js";
 
 export type SortState = { key: string; direction: "asc" | "desc" } | null;
@@ -14,7 +16,8 @@ export type SortState = { key: string; direction: "asc" | "desc" } | null;
 export type DataTableFilter = {
   key: string;
   label: string;
-  values: readonly { value: string; label: string; count: number }[];
+  /** `flag`: a country's ISO 3166 code, shown as its flag before the name (Admin 2.0 · 5). */
+  values: readonly { value: string; label: string; count: number; flag?: string | null }[];
   selected: readonly string[];
   onChange: (selected: string[]) => void;
 };
@@ -400,7 +403,11 @@ export function DataTable<Row>({
                           )
                         }
                       >
-                        <span>{option.label}</span>
+                        {option.flag === undefined ? (
+                          <span>{option.label}</span>
+                        ) : (
+                          <CountryName code={option.flag} name={option.label} />
+                        )}
                         <span className="menu-item-count">{option.count}</span>
                       </button>
                     );
@@ -425,12 +432,20 @@ export function DataTable<Row>({
                   onClick={() => setFilterOpen(filter.key)}
                 >
                   <span className="filter-token-field">{filter.label}</span>
-                  {filter.selected
-                    .map(
-                      (value) =>
-                        filter.values.find((option) => option.value === value)?.label ?? value,
-                    )
-                    .join(", ")}
+                  {filter.selected.map((value, index) => {
+                    const option = filter.values.find((entry) => entry.value === value);
+                    const name = option?.label ?? value;
+                    return (
+                      <Fragment key={value}>
+                        {index > 0 ? ", " : null}
+                        {option?.flag === undefined ? (
+                          name
+                        ) : (
+                          <CountryName code={option.flag} name={name} />
+                        )}
+                      </Fragment>
+                    );
+                  })}
                 </button>
                 <button
                   type="button"

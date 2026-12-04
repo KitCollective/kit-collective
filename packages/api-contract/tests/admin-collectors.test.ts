@@ -18,7 +18,7 @@ describe("adminCollectorListSchema", () => {
       views: { all: 1, plan: 0, suspended: 0 },
       facets: {
         plan: [{ value: "none" as const, count: 1 }],
-        country: [{ value: "none", label: null, count: 1 }],
+        country: [{ value: "none", label: null, code: null, count: 1 }],
         role: [{ value: "user" as const, count: 1 }],
       },
       rows: [

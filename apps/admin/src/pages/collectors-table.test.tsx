@@ -86,8 +86,8 @@ async function answer(url: URL, init?: RequestInit): Promise<Response> {
           { value: "none", count: 2 },
         ],
         country: [
-          { value: DENMARK, label: "Denmark", count: 2 },
-          { value: "none", label: null, count: 1 },
+          { value: DENMARK, label: "Denmark", code: "DK", count: 2 },
+          { value: "none", label: null, code: null, count: 1 },
         ],
         role: [
           { value: "admin", count: 1 },
@@ -421,10 +421,17 @@ describe("The Collectors table (ticket 43)", () => {
       expect(button("Clear all")).toBeUndefined();
       await click(filterButton());
       await click(item("Country"));
+      // A country is named with its flag; a value with no country has none (Admin 2.0 · 5, Flag).
+      const flagOf = (element: Element | null | undefined) =>
+        element?.querySelector("img.flag")?.getAttribute("src") ?? null;
+      expect(flagOf(item("Denmark2"))).toMatch(/dk\.svg/);
+      expect(flagOf(item("No country1"))).toBeNull();
       await click(item("Denmark2"));
       expect(last()?.getAll("plan")).toEqual(["comp"]);
       expect(last()?.getAll("country")).toEqual([DENMARK]);
       expect(tokens()).toEqual(["PlanComp", "CountryDenmark"]);
+      expect(flagOf(button("Country: Denmark"))).toMatch(/dk\.svg/);
+      expect(flagOf(button("Plan: Comp"))).toBeNull();
 
       await click(button("Plan: Comp"));
       expect(items()).toEqual(["Comp1", "No plan2"]);
