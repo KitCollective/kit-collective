@@ -1,10 +1,12 @@
 import {
+  adminIngestCoverageQuerySchema,
   adminIngestIssueIdParamSchema,
   adminIngestIssueQuerySchema,
   adminIngestIssueResolveRequestSchema,
   adminIngestJobIdParamSchema,
   adminIngestJobItemQuerySchema,
   adminIngestJobQuerySchema,
+  adminIngestOrganizationIdParamSchema,
   adminIngestOrganizationQuerySchema,
   adminIngestStartRequestSchema,
   ingestJobControlSchema,
@@ -48,6 +50,24 @@ export class AdminIngestController {
   @Get("budget")
   budget() {
     return this.ingest.adminBudget();
+  }
+
+  @Get("coverage")
+  coverage(@Query() query: Record<string, string | string[] | undefined>) {
+    const parsed = adminIngestCoverageQuerySchema.safeParse(query);
+    if (!parsed.success) {
+      throw new BadRequestException("Invalid coverage query");
+    }
+    return this.ingest.adminCoverage(parsed.data);
+  }
+
+  @Get("coverage/:id")
+  coverageDrill(@Param() params: Record<string, string>) {
+    const id = adminIngestOrganizationIdParamSchema.safeParse({ id: params.id });
+    if (!id.success) {
+      throw new BadRequestException("Invalid club or national team id");
+    }
+    return this.ingest.adminCoverageDrill(id.data.id);
   }
 
   @Get("issues")
