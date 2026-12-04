@@ -61,4 +61,18 @@ describe("Native tab bar (revision 2026-12-03)", () => {
     // No Ionicons left in the bar.
     expect(icon).not.toContain("Ionicons");
   });
+
+  it("holds back taps on the other tabs and hands them to the shown place's pager (rule 4)", () => {
+    const layout = readFileSync(tabLayoutPath, "utf8");
+
+    // Every Trigger gets the tap-motion props for its own place.
+    expect([...layout.matchAll(/\{\.\.\.tapMotion\("(\w+)"\)\}/g)].map((m) => m[1])).toEqual([
+      ...PLACE_ORDER,
+    ]);
+    // `disabled` is the native veto (iOS preventNativeSelection); the prevented
+    // press arrives as tabPress with isPrevented and drives the pager.
+    expect(layout).toContain("disabled: placeTabIntercepted(place, drivingPlace)");
+    expect(layout).toContain("event.data.isPrevented");
+    expect(layout).toContain("driveTap(place)");
+  });
 });

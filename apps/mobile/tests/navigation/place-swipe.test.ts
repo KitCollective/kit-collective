@@ -8,10 +8,6 @@ import {
   writePlaceOverview,
 } from "../../src/navigation/place-overview-cache";
 import {
-  inboxOuterPanShouldActivate,
-  inboxTabAtIndex,
-  inboxTabIndex,
-  inboxYieldsToPlaceSwipe,
   PLACE_HREFS,
   PLACE_ORDER,
   PLACE_PAGER_HOLD_AFTER_BLUR_MS,
@@ -32,30 +28,6 @@ describe("place swipe", () => {
     expect(placeAtIndex(4)).toBe("profile");
     expect(placeAtIndex(-1)).toBeNull();
     expect(PLACE_HREFS.inbox).toBe("/(tabs)/inbox");
-  });
-
-  it("lets Indbakke keep the swipe until the inner tab is at that edge", () => {
-    expect(inboxTabIndex("messages")).toBe(0);
-    expect(inboxTabAtIndex(1)).toBe("activity");
-
-    // Next place is Samling: only after Aktivitet.
-    expect(inboxYieldsToPlaceSwipe("messages", 1)).toBe(false);
-    expect(inboxYieldsToPlaceSwipe("activity", 1)).toBe(true);
-
-    // Previous place is Søg: only from Beskeder.
-    expect(inboxYieldsToPlaceSwipe("activity", -1)).toBe(false);
-    expect(inboxYieldsToPlaceSwipe("messages", -1)).toBe(true);
-
-    // Other places: outer pan always. Indbakke: only at that edge.
-    expect(inboxOuterPanShouldActivate(false, 0, -40)).toBe(true);
-    expect(inboxOuterPanShouldActivate(true, 0, -40)).toBe(false);
-    expect(inboxOuterPanShouldActivate(true, 1, -40)).toBe(true);
-    expect(inboxOuterPanShouldActivate(true, 1, 40)).toBe(false);
-    expect(inboxOuterPanShouldActivate(true, 0, 40)).toBe(true);
-
-    // No inner pager mounted (loading / copy / reduced motion): leave Indbakke.
-    expect(inboxOuterPanShouldActivate(true, 0, -40, false)).toBe(true);
-    expect(inboxOuterPanShouldActivate(true, 1, 40, false)).toBe(true);
   });
 
   it("keeps neighbour pages mounted on the blur frame, and only parks after the hold window", () => {
