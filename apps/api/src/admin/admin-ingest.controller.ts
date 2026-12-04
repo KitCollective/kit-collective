@@ -2,18 +2,23 @@ import {
   adminIngestJobIdParamSchema,
   adminIngestJobItemQuerySchema,
   adminIngestJobQuerySchema,
+  adminIngestOrganizationQuerySchema,
+  adminIngestStartRequestSchema,
   ingestJobControlSchema,
 } from "@kit/api-contract";
 import {
   BadRequestException,
+  Body,
   Controller,
   Get,
   HttpCode,
   Param,
   Post,
   Query,
+  Res,
   UseGuards,
 } from "@nestjs/common";
+import type { FastifyReply } from "fastify";
 import { CurrentUser } from "../identity/current-user.decorator.js";
 import type { JwtPayload } from "../identity/identity.service.js";
 import { IngestService } from "../ingest/ingest.service.js";
@@ -40,6 +45,36 @@ export class AdminIngestController {
   @Get("budget")
   budget() {
     return this.ingest.adminBudget();
+  }
+
+  @Get("organizations")
+  organizations(@Query() query: Record<string, string | string[] | undefined>) {
+    const parsed = adminIngestOrganizationQuerySchema.safeParse(query);
+    if (!parsed.success) {
+      throw new BadRequestException("Search for a club or national team by name");
+    }
+    return this.ingest.adminOrganizations(parsed.data.q);
+  }
+
+  /** A dry run answers what the job would take (200); a start answers the new job (201). */
+  @Post("jobs")
+  async start(
+    @CurrentUser() actor: JwtPayload,
+    @Body() body: unknown,
+    @Res({ passthrough: true }) reply: FastifyReply,
+  ) {
+    const parsed = adminIngestStartRequestSchema.safeParse(body ?? {});
+    if (!parsed.success) {
+      throw new BadRequestException(
+        "Pick clubs or national teams, or a season range, and a positive credit cap if any.",
+      );
+    }
+    if (parsed.data.dryRun) {
+      reply.status(200);
+      return this.ingest.adminPreviewStart(parsed.data);
+    }
+    reply.status(201);
+    return this.ingest.adminStart(actor.sub, parsed.data);
   }
 
   @Get("jobs/:id")

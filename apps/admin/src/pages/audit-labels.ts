@@ -36,6 +36,8 @@ export function formatAuditAction(action: StaffAuditAction): string {
       return "Data exported";
     case "conversation.read":
       return "Conversation read";
+    case "ingest_job.started":
+      return "Ingest job started";
     case "ingest_job.paused":
       return "Ingest job paused";
     case "ingest_job.resumed":
@@ -136,6 +138,13 @@ const FIELD_LABELS: Record<string, string> = {
   reportId: "Report",
   messageCount: "Messages",
   requeued: "Pages queued again",
+  organizations: "Clubs",
+  pages: "Pages",
+  creditsEstimated: "Credits estimated",
+  maxCredits: "Credit cap",
+  seasonFrom: "From season",
+  seasonTo: "To season",
+  mode: "Mode",
 };
 
 /** A stored field name in words: a known one by name, an unknown one split at its capitals. */

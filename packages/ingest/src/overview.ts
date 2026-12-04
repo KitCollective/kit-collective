@@ -9,6 +9,35 @@ const ORG_NAME_SQL = `(
   ORDER BY CASE cl.locale WHEN 'en' THEN 0 WHEN 'mul' THEN 1 WHEN 'da' THEN 2 ELSE 3 END
   LIMIT 1)`;
 
+/** Clubs and national teams whose name contains `q`, for picking a job's scope in Admin. */
+export async function searchOrganizations(
+  db: Queryable,
+  filter: { q: string; limit: number },
+): Promise<Array<{ id: string; kind: string; name: string; countryIso: string | null }>> {
+  const pattern = `%${filter.q.replace(/[\\%_]/g, (char) => `\\${char}`)}%`;
+  const result = await db.query<{
+    id: string;
+    kind: string;
+    name: string;
+    country_iso: string | null;
+  }>(
+    `SELECT * FROM (
+       SELECT o.id, o.kind::text AS kind, ${ORG_NAME_SQL} AS name, c.iso3166 AS country_iso
+       FROM organization o JOIN country c ON c.id = o.country_id
+     ) named
+     WHERE name ILIKE $1
+     ORDER BY name, id
+     LIMIT $2`,
+    [pattern, filter.limit],
+  );
+  return result.rows.map((row) => ({
+    id: row.id,
+    kind: row.kind,
+    name: row.name,
+    countryIso: row.country_iso,
+  }));
+}
+
 export type ClubOverviewFilter = {
   countryIso?: string;
   competitionId?: string;

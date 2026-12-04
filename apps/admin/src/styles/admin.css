@@ -296,6 +296,15 @@ a {
   margin: var(--space-gap-md) 0;
 }
 
+.pick-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-gap-sm);
+  margin: var(--space-gap-sm) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
 .message-log {
   display: flex;
   flex-direction: column;

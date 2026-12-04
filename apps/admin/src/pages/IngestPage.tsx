@@ -1,8 +1,10 @@
 import { adminIngestBudgetSchema, adminIngestJobListSchema } from "@kit/api-contract";
 import { INGEST_JOB_STATUSES } from "@kit/domain";
+import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useApiResource } from "../api/use-api-resource.js";
 import { oneOf, useListAddress } from "../components/list-address.js";
+import { StartIngestJob } from "../components/StartIngestJob.js";
 import { pageParams, TablePagination } from "../components/TablePagination.js";
 import { formatAuthDateTime } from "./auth-event-labels.js";
 import {
@@ -20,6 +22,7 @@ export function IngestPage() {
   const navigate = useNavigate();
   const { params: address, page, change } = useListAddress();
   const status = oneOf(INGEST_JOB_STATUSES, address.get("status"));
+  const [revision, setRevision] = useState(0);
 
   const query = pageParams(page);
   if (status) {
@@ -27,9 +30,11 @@ export function IngestPage() {
   }
   const jobs = useApiResource(`/admin/ingest/jobs?${query}`, adminIngestJobListSchema, {
     failure: "Failed to load the ingest jobs",
+    revision,
   });
   const budget = useApiResource("/admin/ingest/budget", adminIngestBudgetSchema, {
     failure: "Failed to load the credit budget",
+    revision,
   });
 
   return (
@@ -65,6 +70,16 @@ export function IngestPage() {
           <p className="type-body">Loading the credit budget…</p>
         ) : null}
       </section>
+
+      <div className="toolbar toolbar--actions">
+        <StartIngestJob
+          onStarted={() => {
+            // The new job is the newest; show it at the top of the full list.
+            change({ set: { status: null } });
+            setRevision((value) => value + 1);
+          }}
+        />
+      </div>
 
       <div className="toolbar audit-filters">
         <div className="field season-field">
@@ -119,7 +134,7 @@ export function IngestPage() {
                     <p>
                       {status
                         ? "No job has this status."
-                        : "Jobs started through the signed ingest API appear here, newest first."}
+                        : "Jobs started here or through the signed ingest API appear here, newest first."}
                     </p>
                   </div>
                 </td>
@@ -150,7 +165,7 @@ export function IngestPage() {
                   </td>
                   <td>{formatIngestItems(row)}</td>
                   <td className="data-table-mono">{formatIngestCredits(row)}</td>
-                  <td>{formatIngestRequester(row.requestedBy)}</td>
+                  <td>{formatIngestRequester(row)}</td>
                 </tr>
               ))
             )}

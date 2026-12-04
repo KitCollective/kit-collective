@@ -16,6 +16,7 @@ export const STAFF_AUDIT_ACTIONS = [
   "user.deleted",
   "user.exported",
   "conversation.read",
+  "ingest_job.started",
   "ingest_job.paused",
   "ingest_job.resumed",
   "ingest_job.cancelled",

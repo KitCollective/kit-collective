@@ -62,7 +62,7 @@ export function formatIngestScope(scope: AdminIngestJobRow["scope"]): string {
     case "clubs":
       return count(scope.orgIds?.length ?? 0, "club", "clubs");
     case "season_range":
-      return `Seasons ${scope.seasonFrom ?? "?"} to ${scope.seasonTo ?? "?"}`;
+      return `Seasons ${scope.from ?? "?"} to ${scope.to ?? "?"}`;
     default: {
       const exhaustive: never = scope.kind;
       return exhaustive;
@@ -94,10 +94,15 @@ export function formatIngestCredits(row: AdminIngestJobRow): string {
   return row.maxCredits === null ? `${row.creditsUsed}` : `${row.creditsUsed} of ${row.maxCredits}`;
 }
 
-/** Who asked for the job: the signed API, or a Staff account once Admin can start jobs. */
-export function formatIngestRequester(requestedBy: string | null): string {
-  if (requestedBy === null) {
+/** Who asked for the job: the signed API, or the Staff account that started it from Admin. */
+export function formatIngestRequester(
+  row: Pick<AdminIngestJobRow, "requestedBy" | "requestedByEmail">,
+): string {
+  if (row.requestedBy === null) {
     return "—";
   }
-  return requestedBy === "ingest-api" ? "Signed API" : requestedBy;
+  if (row.requestedBy === "ingest-api") {
+    return "Signed API";
+  }
+  return row.requestedByEmail ?? "Deleted Staff";
 }
