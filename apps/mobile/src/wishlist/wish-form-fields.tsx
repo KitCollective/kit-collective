@@ -1,11 +1,11 @@
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 import { Pressable as NativePressable, ScrollView, View } from "react-native";
 import { resolvePhotoUrl } from "@/api/collection";
 import type { WishFormPickerRow } from "@/components/wishlist-sheet-logic";
 import { useKitTheme } from "@/kit-theme";
 import { useStableSafeAreaInsets } from "@/theme/use-stable-safe-area-insets";
 import { Button, Icon, JerseyPhoto, Text } from "@/ui";
-import { wishFormStyle } from "./wish-form-style";
+import { pickerRowStacks, wishFormStyle } from "./wish-form-style";
 import type { WishMatchRow } from "./wishlist-match-preview";
 
 export function WishFormBody({ children }: { children: ReactNode }) {
@@ -20,7 +20,10 @@ export function WishPickerRows({ children }: { children: ReactNode }) {
   return <View style={style.rows}>{children}</View>;
 }
 
-/** Label-left, value-right row that opens a full-screen picker. */
+/**
+ * Label-left, value-right row that opens a full-screen picker. When the value would make the label
+ * wrap (large text, a long club name) the label sits above the value instead.
+ */
 export function WishPickerRow({
   row,
   testID,
@@ -33,7 +36,13 @@ export function WishPickerRow({
   printed?: boolean;
   onPress: () => void;
 }) {
-  const style = wishFormStyle(useKitTheme(), { disabled: row.disabled });
+  const theme = useKitTheme();
+  const [rowWidth, setRowWidth] = useState<number | null>(null);
+  const [labelWidth, setLabelWidth] = useState<number | null>(null);
+  const [valueWidth, setValueWidth] = useState<number | null>(null);
+  const fit = wishFormStyle(theme, { disabled: row.disabled }).pickerFit;
+  const stacked = pickerRowStacks({ rowWidth, labelWidth, valueWidth, ...fit });
+  const style = wishFormStyle(theme, { disabled: row.disabled, stacked });
 
   return (
     <NativePressable
@@ -43,21 +52,29 @@ export function WishPickerRow({
       accessibilityState={{ disabled: row.disabled }}
       disabled={row.disabled}
       onPress={onPress}
+      onLayout={(event) => setRowWidth(event.nativeEvent.layout.width)}
       style={style.row}
     >
-      <View style={style.label}>
-        <Text variant="body" color={style.labelColor}>
-          {row.label}
-        </Text>
-      </View>
-      <View style={style.value}>
-        <Text
-          variant={row.unset ? "body" : printed ? "seasonSm" : "label"}
-          color={row.unset ? style.unsetColor : style.valueColor}
-          numberOfLines={1}
+      <View style={style.rowContent}>
+        <View
+          style={style.rowText}
+          onLayout={(event) => setLabelWidth(event.nativeEvent.layout.width)}
         >
-          {row.value}
-        </Text>
+          <Text variant="body" color={style.labelColor}>
+            {row.label}
+          </Text>
+        </View>
+        <View
+          style={style.rowText}
+          onLayout={(event) => setValueWidth(event.nativeEvent.layout.width)}
+        >
+          <Text
+            variant={row.unset ? "body" : printed ? "seasonSm" : "label"}
+            color={row.unset ? style.unsetColor : style.valueColor}
+          >
+            {row.value}
+          </Text>
+        </View>
       </View>
       <Icon name="chevron-forward" size="sm" color="contentSecondary" />
     </NativePressable>
