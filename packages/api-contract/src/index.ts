@@ -147,15 +147,25 @@ export {
 } from "./admin/conversations.js";
 export {
   type AdminIngestBudget,
+  type AdminIngestJobItemList,
+  type AdminIngestJobItemQuery,
+  type AdminIngestJobItemRow,
   type AdminIngestJobList,
   type AdminIngestJobQuery,
   type AdminIngestJobRow,
   adminIngestBudgetSchema,
+  adminIngestJobIdParamSchema,
+  adminIngestJobItemListSchema,
+  adminIngestJobItemQuerySchema,
+  adminIngestJobItemRowSchema,
   adminIngestJobListSchema,
   adminIngestJobQuerySchema,
   adminIngestJobRowSchema,
   adminIngestJobScopeSchema,
+  INGEST_JOB_CONTROLS,
+  type IngestJobControl,
   ingestItemStatusSchema,
+  ingestJobControlSchema,
   ingestJobStatusSchema,
 } from "./admin/ingest.js";
 export {

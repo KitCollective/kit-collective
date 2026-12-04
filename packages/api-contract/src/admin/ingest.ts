@@ -70,3 +70,38 @@ export const adminIngestBudgetSchema = z
   .strict();
 
 export type AdminIngestBudget = z.infer<typeof adminIngestBudgetSchema>;
+
+export const adminIngestJobIdParamSchema = z.object({ id: z.string().uuid() }).strict();
+
+/** The four controls Staff has on a job (ticket 35). */
+export const INGEST_JOB_CONTROLS = ["pause", "resume", "cancel", "retry"] as const;
+export type IngestJobControl = (typeof INGEST_JOB_CONTROLS)[number];
+export const ingestJobControlSchema = z.enum(INGEST_JOB_CONTROLS);
+
+/** A job's pages, newest change first, one state at a time when filtered. */
+export const adminIngestJobItemQuerySchema = adminPageQuerySchema.extend({
+  status: ingestItemStatusSchema.optional(),
+});
+
+export type AdminIngestJobItemQuery = z.infer<typeof adminIngestJobItemQuerySchema>;
+
+export const adminIngestJobItemRowSchema = z
+  .object({
+    id: z.string().uuid(),
+    status: ingestItemStatusSchema,
+    url: z.string(),
+    externalId: z.string().nullable(),
+    attempts: z.number().int().nonnegative(),
+    creditsUsed: z.number().int().nonnegative(),
+    lastErrorCode: z.string().nullable(),
+    updatedAt: z.string().datetime(),
+  })
+  .strict();
+
+export type AdminIngestJobItemRow = z.infer<typeof adminIngestJobItemRowSchema>;
+
+export const adminIngestJobItemListSchema = z
+  .object({ rows: z.array(adminIngestJobItemRowSchema), total: z.number().int().nonnegative() })
+  .strict();
+
+export type AdminIngestJobItemList = z.infer<typeof adminIngestJobItemListSchema>;

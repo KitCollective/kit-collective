@@ -1,4 +1,10 @@
-import { type ConnectionSource, inTransaction, type Queryable, requireRow } from "./db.js";
+import {
+  type ConnectionSource,
+  inTransaction,
+  type Queryable,
+  requireRow,
+  type TransactionClient,
+} from "./db.js";
 import { parseFkaUrl } from "./fka-url.js";
 import { retryFailedImages } from "./image-worker.js";
 import { canonicalSeasonLabel } from "./kit-identity.js";
@@ -268,6 +274,14 @@ export async function controlIngestJob(
   source: ConnectionSource,
   jobId: string,
   action: JobControlAction,
+  /**
+   * Runs in the control's transaction with the status before and after, before it commits. Admin
+   * writes its audit record here; throwing rolls the control back.
+   */
+  alongside?: (
+    tx: TransactionClient,
+    change: { before: string; after: string; requeued?: number },
+  ) => Promise<void>,
 ): Promise<{ status: string; requeued?: number } | null> {
   return inTransaction(source, async (tx) => {
     const current = await tx.query<{ status: string; mode: string }>(
@@ -278,6 +292,14 @@ export async function controlIngestJob(
     if (!job) {
       return null;
     }
+    const done = async (result: { status: string; requeued?: number }) => {
+      await alongside?.(tx, {
+        before: job.status,
+        after: result.status,
+        requeued: result.requeued,
+      });
+      return result;
+    };
     const terminal = ["completed", "failed", "cancelled"];
     if (action === "pause") {
       if (terminal.includes(job.status)) {
@@ -289,7 +311,7 @@ export async function controlIngestJob(
                 updated_at = now() WHERE id = $1`,
         [jobId],
       );
-      return { status: "paused" };
+      return done({ status: "paused" });
     }
     if (action === "resume") {
       if (job.status !== "paused" && job.status !== "paused_blocked") {
@@ -300,11 +322,11 @@ export async function controlIngestJob(
                 blocked_count = 0, updated_at = now() WHERE id = $1`,
         [jobId],
       );
-      return { status: "queued" };
+      return done({ status: "queued" });
     }
     if (action === "cancel") {
       if (terminal.includes(job.status)) {
-        return { status: job.status };
+        return done({ status: job.status });
       }
       await tx.query(
         `UPDATE ingest_job_item SET status = 'cancelled', updated_at = now()
@@ -316,7 +338,7 @@ export async function controlIngestJob(
                 updated_at = now() WHERE id = $1`,
         [jobId],
       );
-      return { status: "cancelled" };
+      return done({ status: "cancelled" });
     }
     // retry: failed and quarantined (and cancelled) items only. If the page already has raw content,
     // it is reparsed without a new fetch (no credits).
@@ -336,7 +358,7 @@ export async function controlIngestJob(
     );
     // Images that could not be fetched get new attempts.
     await retryFailedImages(tx, jobId);
-    return { status: "queued", requeued: requeued.rowCount ?? 0 };
+    return done({ status: "queued", requeued: requeued.rowCount ?? 0 });
   });
 }
 
@@ -417,6 +439,80 @@ export async function listIngestJobs(
   return result.rows.map(toJobView);
 }
 
+const ADMIN_JOB_SELECT = JOB_SELECT.replace("j.finished_at,", "j.finished_at, j.requested_by,");
+
+type AdminJobRow = JobRow & { requested_by: string | null };
+
+const toAdminJobView = (row: AdminJobRow) => ({ ...toJobView(row), requestedBy: row.requested_by });
+
+/** One job for Staff in Admin, with who asked for it. */
+export async function getIngestJobForAdmin(
+  db: Queryable,
+  jobId: string,
+): Promise<(JobView & { requestedBy: string | null }) | null> {
+  const result = await db.query<AdminJobRow>(`${ADMIN_JOB_SELECT} WHERE j.id = $1`, [jobId]);
+  return result.rows[0] ? toAdminJobView(result.rows[0]) : null;
+}
+
+/** One page of a job's items for Staff in Admin, with the total. */
+export async function listIngestJobItemsPage(
+  db: Queryable,
+  jobId: string,
+  filter: { status?: string; limit: number; offset: number },
+): Promise<{
+  rows: Array<{
+    id: string;
+    status: string;
+    url: string;
+    externalId: string | null;
+    attempts: number;
+    creditsUsed: number;
+    lastErrorCode: string | null;
+    updatedAt: string;
+  }>;
+  total: number;
+}> {
+  const status = filter.status ?? null;
+  const [page, counted] = await Promise.all([
+    db.query<{
+      id: string;
+      status: string;
+      url: string;
+      external_id: string | null;
+      attempts: number;
+      credits_used: number;
+      last_error_code: string | null;
+      updated_at: Date;
+    }>(
+      `SELECT i.id, i.status, su.url, su.external_id, i.attempts, i.credits_used, i.last_error_code,
+              i.updated_at
+       FROM ingest_job_item i
+       JOIN source_url su ON su.id = i.source_url_id
+       WHERE i.job_id = $1 AND ($2::text IS NULL OR i.status::text = $2)
+       ORDER BY i.updated_at DESC, i.id LIMIT $3 OFFSET $4`,
+      [jobId, status, filter.limit, filter.offset],
+    ),
+    db.query<{ total: number }>(
+      `SELECT count(*)::int AS total FROM ingest_job_item i
+       WHERE i.job_id = $1 AND ($2::text IS NULL OR i.status::text = $2)`,
+      [jobId, status],
+    ),
+  ]);
+  return {
+    total: counted.rows[0]?.total ?? 0,
+    rows: page.rows.map((row) => ({
+      id: row.id,
+      status: row.status,
+      url: row.url,
+      externalId: row.external_id,
+      attempts: row.attempts,
+      creditsUsed: row.credits_used,
+      lastErrorCode: row.last_error_code,
+      updatedAt: row.updated_at.toISOString(),
+    })),
+  };
+}
+
 /**
  * One page of jobs for Staff in Admin, with who asked for each and the total. The signed API's
  * `listIngestJobs` keeps its own shape.
@@ -427,8 +523,8 @@ export async function listIngestJobsPage(
 ): Promise<{ rows: Array<JobView & { requestedBy: string | null }>; total: number }> {
   const status = filter.status ?? null;
   const [page, counted] = await Promise.all([
-    db.query<JobRow & { requested_by: string | null }>(
-      `${JOB_SELECT.replace("j.finished_at,", "j.finished_at, j.requested_by,")}
+    db.query<AdminJobRow>(
+      `${ADMIN_JOB_SELECT}
        WHERE ($1::text IS NULL OR j.status::text = $1)
        ORDER BY j.created_at DESC, j.id DESC LIMIT $2 OFFSET $3`,
       [status, filter.limit, filter.offset],
@@ -439,7 +535,7 @@ export async function listIngestJobsPage(
     ),
   ]);
   return {
-    rows: page.rows.map((row) => ({ ...toJobView(row), requestedBy: row.requested_by })),
+    rows: page.rows.map(toAdminJobView),
     total: counted.rows[0]?.total ?? 0,
   };
 }
