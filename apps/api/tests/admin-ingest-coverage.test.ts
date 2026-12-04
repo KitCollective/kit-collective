@@ -247,6 +247,18 @@ describe("Admin ingest coverage", () => {
     expect(failed.facets.status).toEqual(all.facets.status);
     expect(failed.facets.kind).toEqual([{ value: "club", count: 1 }]);
     expect(failed.facets.country).toEqual([{ value: "GB-SCT", label: null, count: 1 }]);
+    // Kind and country count their values without themselves too, and the total of all ignores
+    // every filter.
+    const national = await list("?kind=national_team");
+    expect(national.total).toBe(0);
+    expect(national.totalAll).toBe(2);
+    expect(national.facets.kind).toEqual([{ value: "club", count: 2 }]);
+    expect(national.facets.status).toEqual([]);
+    const norway = await list("?country=NO");
+    expect(norway.total).toBe(0);
+    expect(norway.totalAll).toBe(2);
+    expect(norway.facets.country).toEqual([{ value: "GB-SCT", label: null, count: 2 }]);
+    expect(norway.facets.kind).toEqual([]);
     // The season range narrows everything, the totals too.
     expect((await list("?seasonFrom=2011/12&status=complete")).facets.status).toEqual([
       { value: "missing", count: 1 },
