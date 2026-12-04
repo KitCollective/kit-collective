@@ -46,6 +46,8 @@ export function formatAuditAction(action: StaffAuditAction): string {
       return "Ingest job cancelled";
     case "ingest_job.retried":
       return "Ingest job retried";
+    case "ingest_issue.resolved":
+      return "Ingest issue resolved";
     default: {
       const exhaustive: never = action;
       return exhaustive;
@@ -71,6 +73,8 @@ export function formatAuditTargetType(type: StaffAuditTargetType): string {
       return "Conversation";
     case "ingest_job":
       return "Ingest job";
+    case "ingest_issue":
+      return "Ingest issue";
     default: {
       const exhaustive: never = type;
       return exhaustive;
@@ -108,6 +112,8 @@ export function auditTargetPath(target: Target): string | null {
       return target.id ? `/collectors/conversations/${target.id}` : null;
     case "ingest_job":
       return target.id ? `/ingest/jobs/${target.id}` : null;
+    case "ingest_issue":
+      return "/ingest?view=issues&open=false";
     default: {
       const exhaustive: never = target.type;
       return exhaustive;
@@ -145,6 +151,9 @@ const FIELD_LABELS: Record<string, string> = {
   seasonFrom: "From season",
   seasonTo: "To season",
   mode: "Mode",
+  open: "Open",
+  organizationId: "Club",
+  fkaTeamId: "FKA team",
 };
 
 /** A stored field name in words: a known one by name, an unknown one split at its capitals. */

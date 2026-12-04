@@ -1,4 +1,6 @@
 import {
+  INGEST_ISSUE_SEVERITIES,
+  INGEST_ISSUE_STAGES,
   INGEST_ITEM_STATUSES,
   INGEST_JOB_MODES,
   INGEST_JOB_SCOPES,
@@ -181,3 +183,66 @@ export const adminIngestStartPreviewSchema = z
   .strict();
 
 export type AdminIngestStartPreview = z.infer<typeof adminIngestStartPreviewSchema>;
+
+export const ingestIssueSeveritySchema = z.enum(INGEST_ISSUE_SEVERITIES);
+export const ingestIssueStageSchema = z.enum(INGEST_ISSUE_STAGES);
+
+/** The ingest issues, open unless asked for the resolved ones (ticket 37). */
+export const adminIngestIssueQuerySchema = adminPageQuerySchema.extend({
+  code: z.string().trim().min(1).max(60).optional(),
+  severity: ingestIssueSeveritySchema.optional(),
+  stage: ingestIssueStageSchema.optional(),
+  open: z.enum(["true", "false"]).default("true"),
+});
+
+export type AdminIngestIssueQuery = z.infer<typeof adminIngestIssueQuerySchema>;
+
+export const adminIngestIssueRowSchema = z
+  .object({
+    id: z.string().uuid(),
+    code: z.string(),
+    /** The code in words. */
+    reason: z.string(),
+    severity: ingestIssueSeveritySchema,
+    stage: ingestIssueStageSchema,
+    message: z.string(),
+    /** The source page, when the issue is about one. */
+    url: z.string().nullable(),
+    occurrences: z.number().int().positive(),
+    createdAt: z.string().datetime(),
+    lastSeenAt: z.string().datetime(),
+    /** The FKA team an unmapped team issue names; it can be mapped to a club when it is set. */
+    team: z.object({ fkaTeamId: z.string(), name: z.string().nullable() }).strict().nullable(),
+    resolvedAt: z.string().datetime().nullable(),
+    /** The Staff account's e-mail, "Signed API" or another resolver as stored. */
+    resolvedBy: z.string().nullable(),
+    resolution: z.string().nullable(),
+  })
+  .strict();
+
+export type AdminIngestIssueRow = z.infer<typeof adminIngestIssueRowSchema>;
+
+export const adminIngestIssueListSchema = z
+  .object({
+    rows: z.array(adminIngestIssueRowSchema),
+    total: z.number().int().nonnegative(),
+    /** Open issues per code, most first. */
+    openByCode: z.array(
+      z.object({ code: z.string(), reason: z.string(), open: z.number().int() }).strict(),
+    ),
+  })
+  .strict();
+
+export type AdminIngestIssueList = z.infer<typeof adminIngestIssueListSchema>;
+
+export const adminIngestIssueIdParamSchema = z.object({ id: z.string().uuid() }).strict();
+
+/** Resolving needs a written resolution; an unmapped team can also name the club it means. */
+export const adminIngestIssueResolveRequestSchema = z
+  .object({
+    resolution: z.string().trim().min(1).max(500),
+    organizationId: z.string().uuid().optional(),
+  })
+  .strict();
+
+export type AdminIngestIssueResolveRequest = z.infer<typeof adminIngestIssueResolveRequestSchema>;

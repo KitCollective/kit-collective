@@ -30,3 +30,18 @@ export const INGEST_ITEM_STATUSES = [
   "cancelled",
 ] as const;
 export type IngestItemStatus = (typeof INGEST_ITEM_STATUSES)[number];
+
+/** Where in the pipeline an ingest issue was found. */
+export const INGEST_ISSUE_STAGES = [
+  "import",
+  "legacy_migration",
+  "fetch",
+  "parse",
+  "validate",
+  "promote",
+] as const;
+export type IngestIssueStage = (typeof INGEST_ISSUE_STAGES)[number];
+
+/** An error blocks promotion to master data; a warning is kept but does not block. */
+export const INGEST_ISSUE_SEVERITIES = ["error", "warning"] as const;
+export type IngestIssueSeverity = (typeof INGEST_ISSUE_SEVERITIES)[number];

@@ -252,10 +252,14 @@ export {
   type HandleStatus,
 } from "./identity.js";
 export {
+  INGEST_ISSUE_SEVERITIES,
+  INGEST_ISSUE_STAGES,
   INGEST_ITEM_STATUSES,
   INGEST_JOB_MODES,
   INGEST_JOB_SCOPES,
   INGEST_JOB_STATUSES,
+  type IngestIssueSeverity,
+  type IngestIssueStage,
   type IngestItemStatus,
   type IngestJobMode,
   type IngestJobScope,

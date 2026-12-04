@@ -2,13 +2,13 @@ import {
   type AdminIngestStartPreview,
   type AdminIngestStartRequest,
   adminIngestJobRowSchema,
-  adminIngestOrganizationListSchema,
   adminIngestStartPreviewSchema,
 } from "@kit/api-contract";
 import { useEffect, useState } from "react";
 import { apiFetch } from "../api/client.js";
 import { useAuth } from "../auth/AuthProvider.js";
 import { ConfirmSheet } from "./ConfirmSheet.js";
+import { useOrganizationSearch } from "./use-organization-search.js";
 
 type Picked = { id: string; name: string };
 type ScopeKind = "clubs" | "season_range";
@@ -22,7 +22,7 @@ export function StartIngestJob({ onStarted }: { onStarted: () => void }) {
   const [open, setOpen] = useState(false);
   const [kind, setKind] = useState<ScopeKind>("clubs");
   const [search, setSearch] = useState("");
-  const [found, setFound] = useState<Picked[]>([]);
+  const found = useOrganizationSearch(search);
   const [picked, setPicked] = useState<Picked[]>([]);
   const [seasonFrom, setSeasonFrom] = useState("");
   const [seasonTo, setSeasonTo] = useState("");
@@ -36,32 +36,6 @@ export function StartIngestJob({ onStarted }: { onStarted: () => void }) {
   useEffect(() => {
     setPreview(null);
   }, [kind, picked, seasonFrom, seasonTo, cap]);
-
-  useEffect(() => {
-    const q = search.trim();
-    if (!token || q.length < 2) {
-      setFound([]);
-      return;
-    }
-    let active = true;
-    const timer = setTimeout(() => {
-      apiFetch(`/admin/ingest/organizations?q=${encodeURIComponent(q)}`, { token })
-        .then((body) => {
-          if (active) {
-            setFound(adminIngestOrganizationListSchema.parse(body).rows);
-          }
-        })
-        .catch(() => {
-          if (active) {
-            setFound([]);
-          }
-        });
-    }, 250);
-    return () => {
-      active = false;
-      clearTimeout(timer);
-    };
-  }, [search, token]);
 
   function request(dryRun: boolean): AdminIngestStartRequest | null {
     const maxCredits = cap.trim() === "" ? undefined : Number(cap);
@@ -132,7 +106,6 @@ export function StartIngestJob({ onStarted }: { onStarted: () => void }) {
   function reset() {
     setKind("clubs");
     setSearch("");
-    setFound([]);
     setPicked([]);
     setSeasonFrom("");
     setSeasonTo("");

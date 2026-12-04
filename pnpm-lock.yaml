@@ -437,6 +437,9 @@ importers:
 
   seed/apify:
     dependencies:
+      '@aws-sdk/client-s3':
+        specifier: ^3.758.0
+        version: 3.1111.0
       '@kit/db':
         specifier: workspace:*
         version: link:../../packages/db
@@ -458,6 +461,9 @@ importers:
       drizzle-orm:
         specifier: ^0.39.1
         version: 0.39.3(@types/better-sqlite3@7.6.13)(@types/pg@8.21.0)(better-sqlite3@12.11.1)(expo-sqlite@58.0.18(expo@58.1.0)(react-native@0.88.1(@babel/core@7.29.7)(@react-native/metro-config@0.88.1(@babel/core@7.29.7))(@types/react@19.3.3)(react@19.3.0))(react@19.3.0))(kysely@0.29.5)(pg@8.23.0)
+      sharp:
+        specifier: ^0.33.5
+        version: 0.33.5
       undici:
         specifier: ^7.29.0
         version: 7.29.0

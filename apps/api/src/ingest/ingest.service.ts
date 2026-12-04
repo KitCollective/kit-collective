@@ -1,5 +1,8 @@
 import {
   type AdminIngestBudget,
+  type AdminIngestIssueList,
+  type AdminIngestIssueQuery,
+  type AdminIngestIssueResolveRequest,
   type AdminIngestJobItemList,
   type AdminIngestJobItemQuery,
   type AdminIngestJobList,
@@ -9,6 +12,7 @@ import {
   type AdminIngestStartPreview,
   type AdminIngestStartRequest,
   adminIngestBudgetSchema,
+  adminIngestIssueListSchema,
   adminIngestJobItemListSchema,
   adminIngestJobListSchema,
   adminIngestJobRowSchema,
@@ -26,6 +30,8 @@ import {
   creditBudget,
   getIngestJob,
   getIngestJobForAdmin,
+  ISSUE_CODES,
+  inTransaction,
   issueSummary,
   type JobControlAction,
   type JobMode,
@@ -36,6 +42,8 @@ import {
   listIngestJobs,
   listIngestJobsPage,
   listIssues,
+  listIssuesPage,
+  openIssueCounts,
   parseJobScope,
   resolveIssue,
   searchOrganizations,
@@ -320,6 +328,100 @@ export class IngestService {
     );
   }
 
+  /** The ingest issues for Staff in Admin, with the open count per code (ticket 37). */
+  async adminIssues(query: AdminIngestIssueQuery): Promise<AdminIngestIssueList> {
+    const [page, counts] = await Promise.all([
+      listIssuesPage(this.pool, {
+        code: query.code,
+        severity: query.severity,
+        stage: query.stage,
+        open: query.open === "true",
+        limit: query.limit,
+        offset: query.offset,
+      }),
+      openIssueCounts(this.pool),
+    ]);
+    return adminIngestIssueListSchema.parse({
+      total: page.total,
+      openByCode: counts.map((count) => ({ ...count, reason: issueReason(count.code) })),
+      rows: page.rows.map((row) => ({
+        id: row.id,
+        code: row.code,
+        reason: issueReason(row.code),
+        severity: row.severity,
+        stage: row.stage,
+        message: row.message,
+        url: row.url,
+        occurrences: row.occurrences,
+        createdAt: row.createdAt,
+        lastSeenAt: row.lastSeenAt,
+        team: issueTeam(row.code, row.details),
+        resolvedAt: row.resolvedAt,
+        resolvedBy:
+          row.resolvedByEmail ?? (row.resolvedBy === "ingest-api" ? "Signed API" : row.resolvedBy),
+        resolution: row.resolution,
+      })),
+    });
+  }
+
+  /**
+   * Staff resolves an open issue with a written resolution, and for an unmapped team can name the
+   * club it means, which is written as the mapping the next run uses. The resolve, the mapping and
+   * the audit record are one transaction.
+   */
+  async adminResolveIssue(
+    actorId: string,
+    issueId: string,
+    request: AdminIngestIssueResolveRequest,
+  ): Promise<void> {
+    await inTransaction(this.pool, async (tx) => {
+      const found = await tx.query<{ code: string; details: unknown }>(
+        "SELECT code, details FROM ingest_issue WHERE id = $1 AND resolved_at IS NULL FOR UPDATE",
+        [issueId],
+      );
+      const issue = found.rows[0];
+      if (!issue) {
+        throw new NotFoundException("Open issue not found");
+      }
+      let mapping:
+        | { source: string; entityKind: string; externalId: string; internalId: string }
+        | undefined;
+      if (request.organizationId) {
+        const team = issueTeam(issue.code, issue.details);
+        if (!team) {
+          throw new BadRequestException("This issue names no team to map to a club.");
+        }
+        const organization = await tx.query("SELECT 1 FROM organization WHERE id = $1", [
+          request.organizationId,
+        ]);
+        if (organization.rows.length === 0) {
+          throw new BadRequestException("That club or national team does not exist.");
+        }
+        mapping = {
+          source: "fka",
+          entityKind: "organization",
+          externalId: team.fkaTeamId,
+          internalId: request.organizationId,
+        };
+      }
+      await resolveIssue(tx, issueId, {
+        resolvedBy: actorId,
+        resolution: request.resolution,
+        mapping,
+      });
+      await recordStaffActionOnConnection(tx, {
+        actorId,
+        action: "ingest_issue.resolved",
+        target: { type: "ingest_issue", id: issueId },
+        before: { code: issue.code, open: true },
+        after: mapping
+          ? { open: false, organizationId: mapping.internalId, fkaTeamId: mapping.externalId }
+          : { open: false },
+        reason: request.resolution,
+      });
+    });
+  }
+
   /** Clubs and national teams by name, to pick a job's scope (ticket 36). */
   async adminOrganizations(q: string): Promise<AdminIngestOrganizationList> {
     return adminIngestOrganizationListSchema.parse({
@@ -537,4 +639,30 @@ function seasonBoundsOf(scope: JobScope): { from: string | null; to: string | nu
     default:
       return { from: null, to: null };
   }
+}
+
+/** An issue code in words; an unknown code is shown as it is. */
+function issueReason(code: string): string {
+  const known = Object.entries(ISSUE_CODES).find(([key]) => key === code);
+  return known ? known[1] : code;
+}
+
+/** The FKA team an unmapped team issue names, when its details carry the team's id. */
+function issueTeam(
+  code: string,
+  details: unknown,
+): { fkaTeamId: string; name: string | null } | null {
+  if (code !== "unmapped_team" && code !== "unmapped_organization") {
+    return null;
+  }
+  if (typeof details !== "object" || details === null || !("fkaTeamId" in details)) {
+    return null;
+  }
+  const id = details.fkaTeamId;
+  if (typeof id !== "string" && typeof id !== "number") {
+    return null;
+  }
+  const name =
+    "teamName" in details && typeof details.teamName === "string" ? details.teamName : null;
+  return { fkaTeamId: String(id), name };
 }
