@@ -2,7 +2,7 @@
 
 Status: in progress
 Blocked by: 43
-write-scope: apps/admin/src/**, .scratch/admin-operations/**, packages/api-contract/src/admin/**, packages/api-contract/src/index.ts, apps/api/src/admin/**, apps/api/tests/**, apps/api/src/ingest/**, packages/ingest/src/**
+write-scope: apps/admin/src/**, .scratch/admin-operations/**, packages/api-contract/src/admin/**, packages/api-contract/src/index.ts, apps/api/src/admin/**, apps/api/tests/**, apps/api/src/ingest/**, packages/ingest/src/**, apps/admin/package.json, apps/admin/THIRD_PARTY_NOTICES.md, pnpm-lock.yaml
 Stories: 89 to 93 for master data and Ingest
 
 ## What to build
