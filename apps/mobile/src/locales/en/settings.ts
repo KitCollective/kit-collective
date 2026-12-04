@@ -113,6 +113,11 @@ export const settings: Copy["settings"] = {
         answer:
           "Open one of the collector's jerseys or your conversation, tap More, and choose Block. You lift the block again under Blocked collectors in Settings.",
       },
+      messages: {
+        question: "Can KitCollective read my messages?",
+        answer:
+          "Only if a collector reports your conversation. Then someone at KitCollective can read that one conversation to handle the report. It takes a reason, and every time is recorded with their name. We never read a conversation nobody has reported.",
+      },
       subscription: {
         question: "Does the subscription stop if I delete my account?",
         answer: (store: string) => `No. You cancel a subscription yourself in ${store}.`,
