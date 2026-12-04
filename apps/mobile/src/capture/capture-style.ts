@@ -9,8 +9,17 @@ export function captureScrollStyle(theme: Theme) {
   };
 }
 
-export function sourceSheetStyle(theme: Theme, { pressed = false }: { pressed?: boolean } = {}) {
+export function sourceSheetStyle(
+  theme: Theme,
+  { pressed = false, largeText = false }: { pressed?: boolean; largeText?: boolean } = {},
+) {
   return {
+    /** Two tiles side by side; with large text one above the other, as `gridColumns`. */
+    tiles: {
+      flexDirection: largeText ? ("column" as const) : ("row" as const),
+      alignItems: "stretch" as const,
+      gap: theme.space.md,
+    },
     tile: {
       minHeight: theme.size.row * 2 + theme.space.xl,
       padding: theme.space.lg,
@@ -19,7 +28,7 @@ export function sourceSheetStyle(theme: Theme, { pressed = false }: { pressed?: 
       borderRadius: theme.radius.lg,
       backgroundColor: pressed ? theme.color.fillTertiary : theme.color.fillSecondary,
     },
-    tileSlot: { flex: 1 },
+    tileSlot: largeText ? {} : { flex: 1 },
     grow: { flex: 1 },
   };
 }
