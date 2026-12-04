@@ -190,7 +190,20 @@ async function choose(label: string, value: string) {
   await settle();
 }
 
-const summaryText = () => host.querySelector('section[aria-label="Job"]')?.textContent ?? "";
+/** The job's record: its header, the reason under it and the details in the rail (ticket 47). */
+const summaryText = () =>
+  [".record-header", ".record-reason", 'aside[aria-label="Details"]']
+    .map((selector) => host.querySelector(selector)?.textContent ?? "")
+    .join(" ");
+
+/** The rail's details as label → value text. */
+function rail(): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const pair of host.querySelectorAll('aside[aria-label="Details"] dl > div')) {
+    out[pair.querySelector("dt")?.textContent ?? ""] = pair.querySelector("dd")?.textContent ?? "";
+  }
+  return out;
+}
 
 beforeEach(() => {
   current = job(1, { status: "running" });
@@ -231,8 +244,15 @@ describe("An ingest job's page (ticket 35)", () => {
 
   it("shows the job and its pages with the URL and last error, filtered by state", async () => {
     await open();
-    expect(summaryText()).toContain("Running");
-    expect(summaryText()).toContain("3 of 10");
+    expect(host.querySelector(".record-header .record-header-state")?.textContent).toBe("Running");
+    expect(host.querySelector(".record-header .record-header-actions")?.textContent).toBe(
+      "PauseCancel job",
+    );
+    expect(rail()).toMatchObject({
+      Pages: "3 done, 2 pending",
+      Credits: expect.stringContaining("3 of 10"),
+    });
+    expect(Object.keys(rail())).toEqual(["Pages", "Mode", "Credits", "Requested by", "Created"]);
     const rows = [...host.querySelectorAll("tbody tr")].map((row) => row.textContent ?? "");
     expect(rows[0]).toContain("https://www.footballkitarchive.com/kit-1/");
     expect(rows[0]).toContain("not_a_kit_page");

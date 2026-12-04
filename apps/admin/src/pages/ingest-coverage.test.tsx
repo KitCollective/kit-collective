@@ -313,6 +313,22 @@ describe("Ingest coverage (ticket 38)", () => {
     expect(season).toContain("Scottish Premier League");
   });
 
+  it("shows a club's coverage as a record: the name in the header, kind and country in the rail (ticket 47)", async () => {
+    await open(`/ingest/coverage/${INVERNESS}`);
+    expect(host.querySelector(".record-header h2")?.textContent).toBe(
+      "Inverness Caledonian Thistle",
+    );
+    expect(host.querySelector(".record-header-actions")?.textContent).toBe("Start job");
+    const details = [...host.querySelectorAll('aside[aria-label="Details"] dl > div')].map(
+      (pair) => `${pair.querySelector("dt")?.textContent}=${pair.querySelector("dd")?.textContent}`,
+    );
+    expect(details).toEqual(["Kind=Club", "Country=GB-SCT"]);
+    expect(host.querySelector('aside[aria-label="Details"] img.flag')?.getAttribute("src")).toMatch(
+      /gb-sct\.svg/,
+    );
+    expect(host.querySelector(".record-main tbody tr")?.textContent).toContain("2010/11");
+  });
+
   it("starts a job for a row's club with that club already picked", async () => {
     await open();
     await click(buttons("Start job for Inverness Caledonian Thistle")[0]);
