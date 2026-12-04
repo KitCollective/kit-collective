@@ -48,6 +48,8 @@ export function formatAuditAction(action: StaffAuditAction): string {
       return "Ingest job retried";
     case "ingest_issue.resolved":
       return "Ingest issue resolved";
+    case "ingest_mapping.saved":
+      return "Ingest mapping saved";
     default: {
       const exhaustive: never = action;
       return exhaustive;
@@ -75,6 +77,8 @@ export function formatAuditTargetType(type: StaffAuditTargetType): string {
       return "Ingest job";
     case "ingest_issue":
       return "Ingest issue";
+    case "ingest_mapping":
+      return "Mapping";
     default: {
       const exhaustive: never = type;
       return exhaustive;
@@ -114,6 +118,8 @@ export function auditTargetPath(target: Target): string | null {
       return target.id ? `/ingest/jobs/${target.id}` : null;
     case "ingest_issue":
       return "/ingest?view=issues&open=false";
+    case "ingest_mapping":
+      return "/ingest?view=mappings&mapping=mapped";
     default: {
       const exhaustive: never = target.type;
       return exhaustive;

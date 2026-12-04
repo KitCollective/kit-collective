@@ -83,3 +83,5 @@ Decided 2026-12-04: Ingest is a third place beside Master Data and User Data unt
 Milestone 4 is done when the demo holds: Staff starts a job for one club from Admin after a dry run, pauses and resumes it, resolves one issue and maps one unmapped value; every step is in the Audit table.
 
 New actions and target types for the closed lists: `ingest_job.started`, `ingest_job.paused`, `ingest_job.resumed`, `ingest_job.cancelled`, `ingest_job.retried`, `ingest_issue.resolved`, `ingest_mapping.saved`; target types `ingest_job`, `ingest_issue`, `ingest_mapping`.
+
+All seven tickets are built (2026-12-04). Milestone 8's story 79 (map a value once) is met by 39 and 40. Sponsors and Kit type values are left out of the mappings (no issue waits on them); a manufacturer alias set by a mapping has no Admin page to show on yet.

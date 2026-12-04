@@ -73,13 +73,33 @@ const ROWS: Record<string, AdminIngestMappingRow[]> = {
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 
+const PREMIERSHIP = "00000000-0000-4000-9700-000000000001";
+const MACRON = "00000000-0000-4000-9600-000000000001";
+const JOB = "00000000-0000-4000-9800-000000000001";
+
 let reads: URLSearchParams[];
+let targetReads: URLSearchParams[];
+let saves: unknown[];
+let saveAnswer: () => Response;
 let host: HTMLElement;
 let root: Root;
 let router: ReturnType<typeof createMemoryRouter>;
 
-async function answer(url: URL): Promise<Response> {
+async function answer(url: URL, init?: RequestInit): Promise<Response> {
   const path = url.pathname.replace(/^.*\/v1/, "");
+  if (path === "/admin/ingest/mappings" && init?.method === "PUT") {
+    saves.push(JSON.parse(String(init.body)));
+    return saveAnswer();
+  }
+  if (path === "/admin/ingest/mapping-targets") {
+    targetReads.push(url.searchParams);
+    return json({
+      rows:
+        url.searchParams.get("kind") === "competition"
+          ? [{ id: PREMIERSHIP, name: "Scottish Premiership" }]
+          : [{ id: MACRON, name: "Macron" }],
+    });
+  }
   if (path === "/identity/me") {
     return json(STAFF);
   }
@@ -150,17 +170,40 @@ async function click(element: HTMLElement | undefined) {
   await settle();
 }
 
+async function fill(selector: string, value: string, wait = 0) {
+  const field = document.querySelector<HTMLInputElement>(selector);
+  if (!field) {
+    throw new Error(`No field ${selector}`);
+  }
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(field, value);
+    field.dispatchEvent(new Event("input", { bubbles: true }));
+    if (wait) {
+      await new Promise((resolve) => setTimeout(resolve, wait));
+    }
+  });
+  await settle();
+}
+
+const labelled = (label: string) =>
+  document.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`) ?? undefined;
+const notice = () => host.querySelector(".banner-success")?.textContent ?? null;
 const lastRead = () => reads[reads.length - 1];
 const rowsText = () => [...host.querySelectorAll("tbody tr")].map((row) => row.textContent ?? "");
 
 beforeEach(() => {
   reads = [];
+  targetReads = [];
+  saves = [];
+  saveAnswer = () => json({ issuesResolved: 3, pagesQueued: 2, jobId: JOB });
   sessionStorage.setItem(
     "kit.admin.session",
     JSON.stringify({ token: "staff-token", user: STAFF }),
   );
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
-  vi.stubGlobal("fetch", (input: string) => answer(new URL(input, "http://localhost")));
+  vi.stubGlobal("fetch", (input: string, init?: RequestInit) =>
+    answer(new URL(input, "http://localhost"), init),
+  );
   host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
@@ -228,5 +271,66 @@ describe("Ingest mappings (ticket 39)", () => {
     await open("/ingest?view=mappings&mapping=mapped");
     const primary = host.querySelector("tbody tr .data-table-primary > div");
     expect(primary?.textContent).toBe("m2");
+  });
+});
+
+describe("Map a value (ticket 40)", () => {
+  it("maps a value to a competition found by name, and says what was queued", async () => {
+    await open();
+    await click(labelled("Map Scottish Cup"));
+    expect(button("Save mapping")?.disabled).toBe(true);
+    await fill("#map-value-search", "prem", 300);
+    expect(targetReads[targetReads.length - 1]?.get("kind")).toBe("competition");
+    expect(targetReads[targetReads.length - 1]?.get("q")).toBe("prem");
+    await click(button("Map to Scottish Premiership"));
+    const before = reads.length;
+    await click(button("Save mapping"));
+    expect(saves).toEqual([
+      { kind: "competition", key: "c1", target: { type: "map", id: PREMIERSHIP } },
+    ]);
+    expect(notice()).toBe("Scottish Cup saved. 3 issues resolved, 2 pages queued to parse again.");
+    // The list is read again, so the mapped value leaves Unmapped.
+    expect(reads.length).toBeGreaterThan(before);
+    expect(button("Save mapping")).toBeUndefined();
+  });
+
+  it("drops a manufacturer value, and says when no page waits", async () => {
+    saveAnswer = () => json({ issuesResolved: 1, pagesQueued: 0, jobId: null });
+    await open();
+    await click(labelled("Map Erreà"));
+    await click(button("Drop it: it is not a manufacturer we keep"));
+    await click(button("Save mapping"));
+    expect(saves).toEqual([
+      { kind: "manufacturer", key: "name:errea", target: { type: "dropped" } },
+    ]);
+    expect(notice()).toBe("Erreà saved. 1 issue resolved, no pages to parse again.");
+  });
+
+  it("lets Staff take back a pick before saving", async () => {
+    await open();
+    await click(labelled("Map Scottish Cup"));
+    await click(button("Drop it: it is not a competition we keep"));
+    await click(labelled("Remove Dropped"));
+    expect(document.querySelector("#map-value-search")).not.toBeNull();
+    expect(button("Save mapping")?.disabled).toBe(true);
+  });
+
+  it("shows why a save failed and keeps the sheet open", async () => {
+    saveAnswer = () =>
+      json({ statusCode: 400, message: "That is not a competition in master data." }, 400);
+    await open();
+    await click(labelled("Map Scottish Cup"));
+    await click(button("Drop it: it is not a competition we keep"));
+    await click(button("Save mapping"));
+    expect(document.querySelector(".banner-error")?.textContent).toBe(
+      "That is not a competition in master data.",
+    );
+    expect(notice()).toBeNull();
+    expect(button("Save mapping")).toBeDefined();
+  });
+
+  it("offers to change a stored mapping", async () => {
+    await open("/ingest?view=mappings&mapping=mapped");
+    expect(labelled("Map m2")?.textContent).toBe("Change");
   });
 });

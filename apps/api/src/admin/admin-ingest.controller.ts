@@ -7,6 +7,8 @@ import {
   adminIngestJobItemQuerySchema,
   adminIngestJobQuerySchema,
   adminIngestMappingQuerySchema,
+  adminIngestMappingSaveRequestSchema,
+  adminIngestMappingTargetQuerySchema,
   adminIngestOrganizationIdParamSchema,
   adminIngestOrganizationQuerySchema,
   adminIngestStartRequestSchema,
@@ -20,6 +22,7 @@ import {
   HttpCode,
   Param,
   Post,
+  Put,
   Query,
   Res,
   UseGuards,
@@ -60,6 +63,27 @@ export class AdminIngestController {
       throw new BadRequestException("Invalid mappings query");
     }
     return this.ingest.adminMappings(parsed.data);
+  }
+
+  @Get("mapping-targets")
+  mappingTargets(@Query() query: Record<string, string | string[] | undefined>) {
+    const parsed = adminIngestMappingTargetQuerySchema.safeParse(query);
+    if (!parsed.success) {
+      throw new BadRequestException("Search for a competition or manufacturer by name");
+    }
+    return this.ingest.adminMappingTargets(parsed.data.kind, parsed.data.q);
+  }
+
+  @Put("mappings")
+  @HttpCode(200)
+  saveMapping(@CurrentUser() actor: JwtPayload, @Body() body: unknown) {
+    const parsed = adminIngestMappingSaveRequestSchema.safeParse(body ?? {});
+    if (!parsed.success) {
+      throw new BadRequestException(
+        "Give the value's kind and key, and a competition or manufacturer to map it to, or dropped.",
+      );
+    }
+    return this.ingest.adminSaveMapping(actor.sub, parsed.data);
   }
 
   @Get("coverage")

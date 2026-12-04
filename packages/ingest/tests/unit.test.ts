@@ -438,6 +438,29 @@ describe("KitValidator", () => {
     expect(result.findings.map((f) => f.code)).toEqual(["unmapped_competition"]);
   });
 
+  it("does not warn about a competition or manufacturer Staff mapped as dropped", async () => {
+    const result = await validateKitCandidate(
+      candidate(),
+      context,
+      resolver({
+        manufacturerByFka: async () => null,
+        isDropped: async () => true,
+      }),
+    );
+    expect(result.ok).toBe(true);
+    expect(result.findings.map((f) => f.code)).toEqual([]);
+
+    const notDropped = await validateKitCandidate(
+      candidate(),
+      context,
+      resolver({ manufacturerByFka: async () => null, isDropped: async () => false }),
+    );
+    expect(notDropped.findings.map((f) => f.code).sort()).toEqual([
+      "unmapped_competition",
+      "unmapped_manufacturer",
+    ]);
+  });
+
   it("blocks type mismatches against the CSV, org conflicts and missing images", async () => {
     const wrongType = await validateKitCandidate(
       candidate(),
