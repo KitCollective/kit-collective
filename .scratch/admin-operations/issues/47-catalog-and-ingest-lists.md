@@ -20,3 +20,4 @@ The master data and ingest admin endpoints over HTTP where search, sort or facet
 
 ## Notes
 - Kits, Brands and sponsors as places are Milestone 10.
+- Flags (lock: Admin 2.0 · 5, Flag, 2026-12-04): this ticket builds the Flag component once (`flag-icons`, 4:3, bundled) and uses it on the team identity cell, a national team without a mark, and the Collectors country filter (ticket 44).

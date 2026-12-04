@@ -98,16 +98,22 @@ async function answer(url: URL): Promise<Response> {
   }
   switch (path) {
     case "/admin/collectors":
-      return json(
-        page(url, total, (index) => ({
+      // The Collectors table's answer since ticket 43: totals across every Collector and per view.
+      return json({
+        ...page(url, total, (index) => ({
           id: index === 0 ? OWNER : id(index),
           email: `${q || "row"}-${index}@example.com`,
           role: "user",
           jerseyCount: 0,
           createdAt: "2026-01-01T00:00:00.000Z",
           monogram: "RO",
+          handle: `${q || "row"}_${index}`,
+          plan: null,
+          suspended: false,
         })),
-      );
+        totalAll: total,
+        views: { all: total, plan: 0, suspended: 0 },
+      });
     case "/admin/collectors/jerseys":
     case `/admin/collectors/${OWNER}/jerseys`:
       return json(
@@ -200,7 +206,10 @@ async function refresh() {
   await open(`${pathname}${search}`);
 }
 
-const field = () => host.querySelector<HTMLInputElement>("header input[type=search]");
+/** The page's search: in the header, or in the toolbar of the shared data table (ticket 43). */
+const field = () =>
+  host.querySelector<HTMLInputElement>("header input[type=search]") ??
+  host.querySelector<HTMLInputElement>(".data-table-search input[type=search]");
 
 async function type(value: string) {
   const input = field();
@@ -265,7 +274,8 @@ afterEach(async () => {
 });
 
 describe.each([
-  ["/collectors", "/admin/collectors?limit=50&offset=0&q=row"],
+  // The Collectors table reads 25 at a time (ticket 43).
+  ["/collectors", "/admin/collectors?limit=25&offset=0&q=row"],
   ["/stamdata", "/admin/catalog/stamdata?limit=50&offset=0&q=row&entityType=club"],
 ])("Search on %s", (entry, read) => {
   it("sends one request after a pause", async () => {
@@ -305,7 +315,7 @@ describe.each([
     await type("row");
     await pause();
     expect(reads).toEqual([read]);
-    expect(range()).toContain("1–50 of 120");
+    expect(range()).toContain(entry === "/collectors" ? "1–25 of 120" : "1–50 of 120");
   });
 
   it("is dropped when the place or the table is left before the pause", async () => {
@@ -326,7 +336,7 @@ describe("Search belongs to one table", () => {
     await act(async () => router.navigate("/collectors"));
     await settle();
     expect(field()?.value).toBe("");
-    expect(reads.at(-1)).toBe("/admin/collectors?limit=50&offset=0");
+    expect(reads.at(-1)).toBe("/admin/collectors?limit=25&offset=0");
 
     await type("row");
     await pause();
@@ -389,7 +399,7 @@ describe("Search belongs to one table", () => {
   it("says a search matched nothing, not that there are no users", async () => {
     total = 0;
     await open("/collectors?q=nobody");
-    expect(firstRow()?.textContent).toContain("No users match");
+    expect(firstRow()?.textContent).toContain("No collectors match “nobody”");
     await press("Jerseys");
     expect(firstRow()?.textContent).toContain("No jerseys yet");
   });
@@ -464,7 +474,7 @@ describe("The address holds the view", () => {
     await open("/collectors");
     await press("Next");
     await back();
-    expect(range()).toBe("1–50 of 120 users");
+    expect(range()).toBe("1–25 of 120");
 
     await type("row");
     await pause();
@@ -477,7 +487,7 @@ describe("The address holds the view", () => {
     "reads the first page for %s",
     async (search) => {
       await open(`/collectors${search}`);
-      expect(range()).toBe("1–50 of 120 users");
+      expect(range()).toBe("1–25 of 120");
     },
   );
 });
@@ -486,7 +496,10 @@ describe("A list that could not be read", () => {
   it.each(["/collectors", "/stamdata"])("does not look empty on %s", async (entry) => {
     failLists = true;
     await open(entry);
-    expect(host.querySelector(".banner-error")?.textContent).toBe("The list is down.");
+    // The shared data table says it in its body with Retry (ticket 43); the old tables in a banner.
+    const message =
+      host.querySelector("tbody [role=alert] span") ?? host.querySelector(".banner-error");
+    expect(message?.textContent).toBe("The list is down.");
     expect(firstRow()?.textContent).not.toMatch(/No |yet|match/);
   });
 });

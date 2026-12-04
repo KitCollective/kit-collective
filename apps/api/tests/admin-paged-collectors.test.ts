@@ -203,7 +203,8 @@ describe("Admin collectors and jerseys page in the database", () => {
 
     it("keeps the total on a page past the end", async () => {
       const body = await read(`${url()}?offset=5000`, schema);
-      expect(body).toEqual({ total, rows: [] });
+      // The Collectors list also answers totalAll and views since ticket 43.
+      expect(body).toMatchObject({ total, rows: [] });
     });
 
     it.each([

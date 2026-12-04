@@ -1,6 +1,5 @@
 import {
   type AdminCollectorJerseyIndexRow,
-  type AdminCollectorRow,
   type AdminVisionImproveRow,
   type AdminVisionLabelFieldHits,
   type AdminVisionLabelIdentity,
@@ -32,6 +31,7 @@ import { lastPage, pageParams, TablePagination } from "../components/TablePagina
 import { useToast } from "../components/Toast.js";
 import { AuditTable } from "./AuditTable.js";
 import { formatAuthDateTime, formatAuthEventKind } from "./auth-event-labels.js";
+import { CollectorsTable } from "./CollectorsTable.js";
 import { ConversationsTable } from "./ConversationsTable.js";
 import { ReportsTable } from "./ReportsTable.js";
 
@@ -82,7 +82,8 @@ function tableLabel(table: UserDataTable): string {
 function tableSearchPlaceholder(table: UserDataTable): string | null {
   switch (table) {
     case "user":
-      return "Search users";
+      // The Collectors table has its own search (ticket 43).
+      return null;
     case "jersey":
       return "Search jerseys";
     case "auth-events":
@@ -230,9 +231,8 @@ export function CollectorsPage({ tables }: { tables?: readonly UserDataTable[] }
   }
 
   const lists = {
-    user: useApiResource(pathOf("user", "/admin/collectors"), adminCollectorListSchema, {
-      failure: "Failed to load users",
-    }),
+    // The Collectors table reads its own list (ticket 43).
+    user: useApiResource(null, adminCollectorListSchema, { failure: "Failed to load users" }),
     jersey: useApiResource(
       pathOf("jersey", "/admin/collectors/jerseys"),
       adminCollectorJerseyIndexSchema,
@@ -280,7 +280,6 @@ export function CollectorsPage({ tables }: { tables?: readonly UserDataTable[] }
   } = table === "audit" || table === "reports" || table === "conversations"
     ? { data: null, error: null, loading: false }
     : lists[table];
-  const users = lists.user.data;
   const jerseys = lists.jersey.data;
   const authEvents = lists["auth-events"].data;
   const authSecurity = lists["auth-security"].data;
@@ -302,20 +301,8 @@ export function CollectorsPage({ tables }: { tables?: readonly UserDataTable[] }
     }
   }, [pastImproves, lastImprovePage, change]);
 
-  function openUser(row: AdminCollectorRow) {
-    navigate(`/collectors/${row.id}`);
-  }
-
   function openJersey(row: AdminCollectorJerseyIndexRow) {
     navigate(`/collectors/${row.userId}/jerseys/${row.id}`);
-  }
-
-  function handleUserRowKeyDown(
-    event: KeyboardEvent<HTMLTableRowElement>,
-    row: AdminCollectorRow,
-    rowIndex: number,
-  ) {
-    handleRowKeyDown(event, rowIndex, () => openUser(row));
   }
 
   function handleJerseyRowKeyDown(
@@ -362,14 +349,6 @@ export function CollectorsPage({ tables }: { tables?: readonly UserDataTable[] }
         previous.focus();
       }
     }
-  }
-
-  function formatDate(iso: string): string {
-    return new Date(iso).toLocaleDateString("en-GB", {
-      year: "numeric",
-      month: "short",
-      day: "numeric",
-    });
   }
 
   const columns = columnCount(table);
@@ -531,7 +510,9 @@ export function CollectorsPage({ tables }: { tables?: readonly UserDataTable[] }
         ) : null}
       </div>
 
-      {table === "audit" ? (
+      {table === "user" ? (
+        <CollectorsTable />
+      ) : table === "audit" ? (
         <AuditTable />
       ) : table === "reports" ? (
         <ReportsTable />
@@ -549,19 +530,7 @@ export function CollectorsPage({ tables }: { tables?: readonly UserDataTable[] }
           <div className="data-table-wrap">
             <table className="data-table">
               <thead>
-                {table === "user" ? (
-                  <tr>
-                    <th className="data-table-mark" scope="col">
-                      Mark
-                    </th>
-                    <th scope="col">Email</th>
-                    <th scope="col">Role</th>
-                    <th className="data-table-numeric" scope="col">
-                      Jerseys
-                    </th>
-                    <th scope="col">Joined</th>
-                  </tr>
-                ) : table === "jersey" ? (
+                {table === "jersey" ? (
                   <tr>
                     <th className="data-table-mark" scope="col">
                       Thumb
@@ -623,17 +592,6 @@ export function CollectorsPage({ tables }: { tables?: readonly UserDataTable[] }
                   <tr>
                     <td colSpan={columns}>
                       <div className="empty-state data-table-empty">Could not be loaded.</div>
-                    </td>
-                  </tr>
-                ) : table === "user" && (!users || users.rows.length === 0) ? (
-                  <tr>
-                    <td colSpan={columns}>
-                      <div className="empty-state data-table-empty">
-                        <h2>{q ? "No users match" : "No users yet"}</h2>
-                        <p>
-                          {q ? "Try a different search." : "Registered users will appear here."}
-                        </p>
-                      </div>
                     </td>
                   </tr>
                 ) : table === "jersey" && (!jerseys || jerseys.rows.length === 0) ? (
@@ -705,24 +663,6 @@ export function CollectorsPage({ tables }: { tables?: readonly UserDataTable[] }
                       </div>
                     </td>
                   </tr>
-                ) : table === "user" && users ? (
-                  users.rows.map((row, rowIndex) => (
-                    <tr
-                      key={row.id}
-                      tabIndex={rowIndex === focusedRowIndex ? 0 : -1}
-                      onClick={() => openUser(row)}
-                      onFocus={() => setFocusedRowIndex(rowIndex)}
-                      onKeyDown={(event) => handleUserRowKeyDown(event, row, rowIndex)}
-                    >
-                      <td className="data-table-mark">
-                        <span className="monogram-slot">{row.monogram}</span>
-                      </td>
-                      <td className="data-table-primary">{row.email}</td>
-                      <td className="data-table-mono">{row.role}</td>
-                      <td className="data-table-mono data-table-numeric">{row.jerseyCount}</td>
-                      <td className="data-table-meta">{formatDate(row.createdAt)}</td>
-                    </tr>
-                  ))
                 ) : table === "auth-events" && authEvents ? (
                   authEvents.rows.map((row, rowIndex) => (
                     <tr

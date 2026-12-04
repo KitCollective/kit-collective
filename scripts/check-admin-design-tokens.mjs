@@ -16,6 +16,8 @@ const ALLOWED_TYPOGRAPHY = [
   { size: "13px", weight: "400", lineHeight: "18px", role: "type.caption" },
   // Admin only, locked in docs/design-system.md, Revision 2026-12-04 (Admin 2.0).
   { size: "14px", weight: "400", lineHeight: "20px", role: "type.body-dense" },
+  // `label` at its 13px size (Typography: 13px–16px, 18px line at 13); Admin 2.0 table headers.
+  { size: "13px", weight: "500", lineHeight: "18px", role: "type.label" },
 ];
 
 const DEFAULT_TYPOGRAPHY = { size: "16px", weight: "400", lineHeight: "24px" };
