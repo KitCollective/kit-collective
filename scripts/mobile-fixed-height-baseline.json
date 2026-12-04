@@ -12,7 +12,6 @@
   "apps/mobile/src/components/brand-mark.tsx": 1,
   "apps/mobile/src/components/bulk/JerseyTabBar.tsx": 6,
   "apps/mobile/src/components/bulk/UnboundPhotosRow.tsx": 4,
-  "apps/mobile/src/components/capture-overview-header.tsx": 1,
   "apps/mobile/src/components/capture-overview-row.tsx": 2,
   "apps/mobile/src/components/catalog-ui.tsx": 1,
   "apps/mobile/src/components/confirm-photo-viewer.tsx": 1,

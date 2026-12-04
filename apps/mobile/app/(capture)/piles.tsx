@@ -16,12 +16,11 @@ import { copy } from "@/locales";
 import { stickySize } from "@/prefs/stickySizeStore";
 import {
   Button,
-  IconButton,
-  Inline,
   Inset,
   MoveTarget,
   NewPileTarget,
   PhotoThumb,
+  PresentedHeader,
   Screen,
   Stack,
   Text,
@@ -77,34 +76,24 @@ export default function PilesScreen() {
 
   return (
     <Screen testID="capture-piles" safeBottom>
+      <PresentedHeader
+        title={copy.capture.piles.title}
+        onClose={() => router.back()}
+        closeLabel={copy.capture.common.back}
+        closeIcon="chevron-back"
+        closeTestID="piles-back"
+        action={{
+          icon: "arrow-undo-outline",
+          label: copy.capture.piles.undo,
+          testID: "piles-undo",
+          disabled: history.length === 0,
+          onPress: undo,
+        }}
+      />
       <Inset x="lg">
-        <Inline justify="between" align="center">
-          <IconButton
-            variant="soft"
-            icon="chevron-back"
-            label={copy.capture.common.back}
-            testID="piles-back"
-            onPress={() => router.back()}
-          />
-          <Button
-            size="compact"
-            icon="arrow-undo-outline"
-            label={copy.capture.piles.undo}
-            testID="piles-undo"
-            disabled={history.length === 0}
-            onPress={undo}
-          />
-        </Inline>
-      </Inset>
-      <Inset x="lg">
-        <Stack gap="xs">
-          <Text variant="screenTitle" accessibilityRole="header">
-            {copy.capture.piles.title}
-          </Text>
-          <Text variant="body" color="contentSecondary">
-            {copy.capture.piles.help}
-          </Text>
-        </Stack>
+        <Text variant="body" color="contentSecondary">
+          {copy.capture.piles.help}
+        </Text>
       </Inset>
 
       <ScrollView style={scroll.fill} contentContainerStyle={scroll.content}>

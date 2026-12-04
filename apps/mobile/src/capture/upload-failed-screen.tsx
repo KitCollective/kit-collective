@@ -1,7 +1,7 @@
 import { ScrollView } from "react-native";
 import { useKitTheme } from "@/kit-theme";
 import { copy } from "@/locales";
-import { Button, FailedPhotos, IconButton, Inline, Inset, Screen, Stack, Text } from "@/ui";
+import { Button, FailedPhotos, Inset, PresentedHeader, Screen, Stack, Text } from "@/ui";
 import { captureScrollStyle } from "./capture-style";
 import type { FailedUploadView } from "./hangBatch";
 
@@ -27,26 +27,17 @@ export function UploadFailedScreen({
 
   return (
     <Screen testID="capture-upload-failed" safeBottom>
-      <Inset x="lg">
-        <Inline align="center">
-          <IconButton
-            icon="close"
-            label={copy.capture.common.close}
-            testID="upload-failed-close"
-            onPress={onClose}
-          />
-        </Inline>
-      </Inset>
+      <PresentedHeader
+        title={view.title}
+        onClose={onClose}
+        closeLabel={copy.capture.common.close}
+        closeTestID="upload-failed-close"
+      />
       <ScrollView style={scroll.fill} contentContainerStyle={scroll.content}>
         <Inset x="lg">
-          <Stack gap="sm">
-            <Text variant="screenTitle" accessibilityRole="header">
-              {view.title}
-            </Text>
-            <Text variant="body" color="contentSecondary">
-              {view.caption}
-            </Text>
-          </Stack>
+          <Text variant="body" color="contentSecondary">
+            {view.caption}
+          </Text>
         </Inset>
         <FailedPhotos
           photos={view.photos.map((photo, index) => ({
