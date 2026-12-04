@@ -6,6 +6,8 @@ export const IDENTITY_ROLE_ERROR_CODES = [
   "LAST_ADMIN_DEMOTE",
   "SELF_SUSPEND",
   "LAST_ADMIN_SUSPEND",
+  "SELF_DELETE",
+  "LAST_ADMIN_DELETE",
 ] as const;
 
 export type IdentityRoleErrorCode = (typeof IDENTITY_ROLE_ERROR_CODES)[number];
