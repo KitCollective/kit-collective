@@ -1,5 +1,6 @@
 import type { ParkedRowModel } from "@/capture/captureOverview";
 import type { Theme } from "@/kit-theme/theme";
+import { copy } from "@/locales";
 
 /** The parked capture on Samling (Paper page 20: "Samling · Kladde · fortsæt"). */
 export function draftResumeRowStyle(theme: Theme) {
@@ -27,6 +28,14 @@ export function draftResumeRowStyle(theme: Theme) {
       borderColor: theme.color.fillSecondary,
       backgroundColor: theme.color.borderSubtle,
     },
+    /** "N mangler · gør dem færdige ›" under the side chips: text only, no card. */
+    line: {
+      flexDirection: "row" as const,
+      alignItems: "center" as const,
+      gap: theme.space.xs,
+      minHeight: theme.size.hitTarget,
+    },
+    lineText: { flexShrink: 1 },
     copy: { flex: 1, gap: theme.space.xxs },
     pill: {
       paddingHorizontal: theme.space.lg,
@@ -43,4 +52,16 @@ export function draftResumeTarget(row: ParkedRowModel) {
 
 export function draftResumeLabel(row: ParkedRowModel): string {
   return [row.title, row.caption, row.pill].filter(Boolean).join(". ");
+}
+
+/**
+ * After a hang-up, unfinished jerseys read as one line (Samling 2.1, A "After a hang-up") in
+ * place of the parked card. A session with only loose photos keeps the card.
+ */
+export function unfinishedLine(row: ParkedRowModel): { text: string; label: string } | null {
+  if (row.missingCount === 0) {
+    return null;
+  }
+  const text = copy.collection.afterHangUp;
+  return { text: text.unfinished(row.missingCount), label: text.unfinishedLabel(row.missingCount) };
 }

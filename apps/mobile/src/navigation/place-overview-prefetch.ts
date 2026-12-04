@@ -2,7 +2,6 @@ import { fetchDiscoverHome } from "@/api/bidding";
 import { fetchCollectionJerseys } from "@/api/collection";
 import { fetchConversations } from "@/api/conversations";
 import { fetchFavorites } from "@/api/favorites";
-import { fetchCollectionShortcuts } from "@/api/shortcuts";
 import { writePlaceOverview } from "./place-overview-cache";
 
 let inflight: Promise<void> | null = null;
@@ -35,15 +34,11 @@ export function resetPlaceOverviewPrefetch(): void {
 }
 
 async function prefetchCollection(accessToken: string): Promise<void> {
-  const [jerseys, shortcuts] = await Promise.all([
-    fetchCollectionJerseys(accessToken, null),
-    fetchCollectionShortcuts(accessToken),
-  ]);
+  const jerseys = await fetchCollectionJerseys(accessToken, null);
   writePlaceOverview("collection", {
     jerseys: jerseys.jerseys,
     allJerseys: jerseys.jerseys,
     totalJerseyCount: jerseys.jerseys.length,
-    shortcuts: shortcuts.shortcuts,
   });
 }
 

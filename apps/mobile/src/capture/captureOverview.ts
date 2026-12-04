@@ -326,6 +326,8 @@ export type ParkedRowModel = {
   caption: string;
   pill: string;
   thumbUris: string[];
+  /** Jerseys still to finish; 0 when only loose photos are left. */
+  missingCount: number;
 };
 
 function dayStart(timestamp: number): number {
@@ -362,6 +364,7 @@ export function parkedRow(state: CaptureSessionState, now: number): ParkedRowMod
       caption: age,
       pill: copy.capture.parked.continue,
       thumbUris: state.unboundUris.slice(0, THUMBS_MAX),
+      missingCount: 0,
     };
   }
 
@@ -375,5 +378,6 @@ export function parkedRow(state: CaptureSessionState, now: number): ParkedRowMod
     caption: joinMeta([age, loose > 0 ? copy.capture.parked.loosePhotos(loose) : null]),
     pill: copy.capture.parked.continue,
     thumbUris: thumbs,
+    missingCount: missing.length,
   };
 }

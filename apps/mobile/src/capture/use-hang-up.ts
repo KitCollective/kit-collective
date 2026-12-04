@@ -1,7 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import Toast from "react-native-toast-message";
 import { deleteUserJerseys, fetchCollectionJerseys } from "@/api/collection";
+import { useAuth } from "@/auth/AuthProvider";
+import { recordHangUp } from "@/collection/new-since-hang-up";
 import { copy } from "@/locales";
+import { securePromptStore } from "@/profile-prompt/secure-prompt-store";
 import { bulkOverviewView } from "./bulkOverview";
 import { loadPersistedCaptureSession } from "./captureFlow";
 import { restoreHungDrafts } from "./captureSession";
@@ -37,6 +40,11 @@ export function useHangUp({
   }, []);
 
   const screen = batchScreen(batch);
+
+  // Samling marks what this hang-up saved as "Ny"; a retry adds to the same hang-up.
+  const userId = useAuth().user?.id ?? null;
+  const batchRef = useRef(batch);
+  batchRef.current = batch;
 
   // "Nu har du n trøjer": asked once the jerseys hang. The line is left out if it fails.
   useEffect(() => {
@@ -87,6 +95,12 @@ export function useHangUp({
     setHanging(true);
     const result = await hangUpJerseys({ draftIds: drafts.map((draft) => draft.id), save });
     runningRef.current = false;
+    // Recorded before the leave check: leaving mid-run still keeps what the API saved.
+    if (userId && result.saved.length > 0) {
+      const earlier = batchRef.current?.hung.map((entry) => entry.jerseyId) ?? [];
+      const saved = result.saved.map((entry) => entry.jerseyId);
+      void recordHangUp(securePromptStore, userId, [...earlier, ...saved], Date.now());
+    }
     if (leftRef.current) {
       return;
     }
