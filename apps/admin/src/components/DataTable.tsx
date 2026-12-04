@@ -10,6 +10,15 @@ import { Menu, type MenuItem } from "./Menu.js";
 
 export type SortState = { key: string; direction: "asc" | "desc" } | null;
 
+/** A column's filter: its values with their row counts, and which are chosen (ticket 44). */
+export type DataTableFilter = {
+  key: string;
+  label: string;
+  values: readonly { value: string; label: string; count: number }[];
+  selected: readonly string[];
+  onChange: (selected: string[]) => void;
+};
+
 export type DataTableColumn<Row> = {
   key: string;
   header: string;
@@ -111,6 +120,8 @@ export function DataTable<Row>({
   onPage,
   above,
   empty,
+  filters = [],
+  onClearFilters,
 }: {
   label: string;
   noun: string;
@@ -133,6 +144,8 @@ export function DataTable<Row>({
   onPage: (page: number) => void;
   above?: ReactNode;
   empty: { title: string; body: string };
+  filters?: readonly DataTableFilter[];
+  onClearFilters?: () => void;
 }) {
   const [typed, setTyped] = useState(search.value);
   const sent = useRef(search.value);
@@ -143,6 +156,34 @@ export function DataTable<Row>({
   const [hidden, setHidden] = useState<ReadonlySet<string>>(new Set());
   const [columnsOpen, setColumnsOpen] = useState(false);
   const [compact, setCompact] = useState(false);
+  /** Which filter list is open: `columns` for the list of filters, or one filter's key. */
+  const [filterOpen, setFilterOpen] = useState<string | null>(null);
+  const active = filters.filter((filter) => filter.selected.length > 0);
+  const openFilter = filters.find((filter) => filter.key === filterOpen);
+  const filtersRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (filterOpen === null) {
+      return;
+    }
+    function onPointerDown(event: PointerEvent) {
+      const target = event.target;
+      if (filtersRef.current && target instanceof Node && !filtersRef.current.contains(target)) {
+        setFilterOpen(null);
+      }
+    }
+    function onKeyDown(event: globalThis.KeyboardEvent) {
+      if (event.key === "Escape") {
+        setFilterOpen(null);
+      }
+    }
+    document.addEventListener("pointerdown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [filterOpen]);
   const [focused, setFocused] = useState(0);
   const shown = columns.filter((column) => !hidden.has(column.key));
   const span = shown.length + (menu ? 1 : 0);
@@ -309,6 +350,105 @@ export function DataTable<Row>({
           />
           {typed ? null : <kbd className="data-table-search-hint">/</kbd>}
         </label>
+        {filters.length > 0 ? (
+          <div className="data-table-filters" ref={filtersRef}>
+            <div className="menu">
+              <button
+                type="button"
+                className="btn btn-secondary"
+                aria-haspopup="menu"
+                aria-expanded={filterOpen !== null}
+                onClick={() => setFilterOpen((open) => (open === "columns" ? null : "columns"))}
+              >
+                Filter
+              </button>
+              {filterOpen === "columns" ? (
+                <div className="menu-list menu-list--start" role="menu" aria-label="Filter by">
+                  {filters.map((filter) => (
+                    <button
+                      key={filter.key}
+                      type="button"
+                      role="menuitem"
+                      className="menu-item"
+                      onClick={() => setFilterOpen(filter.key)}
+                    >
+                      {filter.label}
+                    </button>
+                  ))}
+                </div>
+              ) : null}
+              {openFilter ? (
+                <div
+                  className="menu-list menu-list--start"
+                  role="menu"
+                  aria-label={openFilter.label}
+                >
+                  {openFilter.values.map((option) => {
+                    const chosen = openFilter.selected.includes(option.value);
+                    return (
+                      <button
+                        key={option.value}
+                        type="button"
+                        role="menuitemcheckbox"
+                        className="menu-item menu-item--count"
+                        aria-checked={chosen}
+                        onClick={() =>
+                          openFilter.onChange(
+                            chosen
+                              ? openFilter.selected.filter((value) => value !== option.value)
+                              : [...openFilter.selected, option.value],
+                          )
+                        }
+                      >
+                        <span>{option.label}</span>
+                        <span className="menu-item-count">{option.count}</span>
+                      </button>
+                    );
+                  })}
+                  {openFilter.values.length === 0 ? (
+                    <p className="menu-item-hint">No values in these rows.</p>
+                  ) : null}
+                </div>
+              ) : null}
+            </div>
+            {active.map((filter) => (
+              <span key={filter.key} className="filter-token">
+                <button
+                  type="button"
+                  className="filter-token-values"
+                  aria-label={`${filter.label}: ${filter.selected
+                    .map(
+                      (value) =>
+                        filter.values.find((option) => option.value === value)?.label ?? value,
+                    )
+                    .join(", ")}`}
+                  onClick={() => setFilterOpen(filter.key)}
+                >
+                  <span className="filter-token-field">{filter.label}</span>
+                  {filter.selected
+                    .map(
+                      (value) =>
+                        filter.values.find((option) => option.value === value)?.label ?? value,
+                    )
+                    .join(", ")}
+                </button>
+                <button
+                  type="button"
+                  className="filter-token-remove"
+                  aria-label={`Remove the ${filter.label} filter`}
+                  onClick={() => filter.onChange([])}
+                >
+                  ×
+                </button>
+              </span>
+            ))}
+            {active.length >= 2 && onClearFilters ? (
+              <button type="button" className="btn btn-ghost" onClick={onClearFilters}>
+                Clear all
+              </button>
+            ) : null}
+          </div>
+        ) : null}
         <div className="data-table-tools">
           <div className="menu">
             <button
