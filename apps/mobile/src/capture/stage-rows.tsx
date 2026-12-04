@@ -451,9 +451,9 @@ function actionLabelFor(action: StageRowAction, editing: boolean): string | null
     case "side":
       return copy.capture.sorting.chooseSide;
     case "season":
-      return copy.capture.stage.otherSeason;
+      return copy.capture.rows.otherSeason;
     case "details":
-      return editing ? null : copy.capture.stage.sizeAndCondition;
+      return editing ? null : copy.capture.rows.sizeAndCondition;
     case "piles":
       return copy.capture.bulk.pill.piles;
   }

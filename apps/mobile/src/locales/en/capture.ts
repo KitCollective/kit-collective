@@ -122,7 +122,9 @@ export const capture: Copy["capture"] = {
     /** Beat 3: one line after 5 s of grouping. */
     waitLine: "Looking at collars and sponsors…",
     sizeQuestion: "What size are most of them?",
-    /** Beat 4: the stacks became rows, and Vision reads them. */
+  },
+  /** Beat 4 of the add flow's stage: the stacks became rows, and Vision reads them. */
+  rows: {
     readingTitle: "Reading your jerseys",
     readCounter: (read: number, total: number, sides: number) =>
       `${read} of ${total} · ${sides} ${sides === 1 ? "team" : "teams"}`,

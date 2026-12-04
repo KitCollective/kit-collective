@@ -149,13 +149,13 @@ function resolvedRow(
   base: Omit<StageRow, "state" | "title" | "meta">,
 ): StageRow {
   const side = sideOf(draft);
-  const { stage } = copy.capture;
+  const { rows } = copy.capture;
   if (!side || !hasCatalogSide(draft)) {
     return {
       ...base,
       state: "unknown",
       title: copy.capture.sorting.unknownJersey,
-      meta: stage.chooseSideMeta(draft.photos.length),
+      meta: rows.chooseSideMeta(draft.photos.length),
       crest: null,
       action: "side",
     };
@@ -173,7 +173,7 @@ function resolvedRow(
     return {
       ...base,
       state: "season",
-      title: stage.whichSeason(side),
+      title: rows.whichSeason(side),
       meta,
       crest,
       season: null,
@@ -185,7 +185,7 @@ function resolvedRow(
     return {
       ...base,
       state: "type",
-      title: stage.whichType(side),
+      title: rows.whichType(side),
       meta,
       crest,
       season,
@@ -254,18 +254,18 @@ export function stageRowsView(
   );
   const ready = settled.filter(canSave);
   const failed = uploadFailureRow(failedUris.length, [...failedUris]);
-  const { stage } = copy.capture;
+  const text = copy.capture.rows;
 
   return {
-    title: stage.readingTitle,
-    counter: stage.readCounter(read.length, rows.length, sides),
+    title: text.readingTitle,
+    counter: text.readCounter(read.length, rows.length, sides),
     step: { beat: "reading", done: read.length, total: rows.length },
     rows,
     loose:
       loose.length > 0
         ? {
             title: copy.capture.common.photosWithoutJersey(loose.length),
-            caption: stage.looseCaption(loose.length),
+            caption: text.looseCaption(loose.length),
             uris: [...loose],
           }
         : null,
@@ -275,7 +275,7 @@ export function stageRowsView(
     hang: {
       count: ready.length,
       enabled: ready.length > 0 && ready.length === settled.length,
-      label: ready.length > 0 ? copy.capture.bulk.hang(ready.length) : stage.noneReady,
+      label: ready.length > 0 ? copy.capture.bulk.hang(ready.length) : text.noneReady,
     },
   };
 }

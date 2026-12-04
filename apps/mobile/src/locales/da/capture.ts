@@ -121,7 +121,9 @@ export const capture = {
     /** Beat 3: one line after 5 s of grouping. */
     waitLine: "Vi kigger på kraver og sponsorer…",
     sizeQuestion: "Hvilken størrelse er de fleste i?",
-    /** Beat 4: the stacks became rows, and Vision reads them. */
+  },
+  /** Beat 4 of the add flow's stage: the stacks became rows, and Vision reads them. */
+  rows: {
     readingTitle: "Læser dine trøjer",
     readCounter: (read: number, total: number, sides: number) =>
       `${read} af ${total} · ${sides} hold`,
