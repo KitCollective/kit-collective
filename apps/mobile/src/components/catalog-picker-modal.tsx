@@ -2,6 +2,8 @@ import { Fragment, type ReactNode } from "react";
 import { ActivityIndicator, Modal, ScrollView } from "react-native";
 import { captureScrollStyle } from "@/capture/capture-style";
 import type { CatalogPickerRow } from "@/catalog/catalogPickerRow";
+import { markPath, pickerRowSide } from "@/catalog/side-mark";
+import { useMarks } from "@/catalog/use-mark";
 import { useKitTheme } from "@/kit-theme";
 import { copy } from "@/locales";
 import { useReduceMotion } from "@/theme/use-reduce-motion";
@@ -74,6 +76,7 @@ export function CatalogPickerModal({
   const theme = useKitTheme();
   const reduceMotion = useReduceMotion();
   const scroll = captureScrollStyle(theme);
+  const mark = useMarks();
 
   return (
     <Modal
@@ -137,6 +140,7 @@ export function CatalogPickerModal({
                     </Fragment>
                   );
                 }
+                const { uri, headers } = mark(markPath(pickerRowSide(item)));
                 return (
                   <ChoiceRow
                     key={item.id}
@@ -145,7 +149,11 @@ export function CatalogPickerModal({
                       item.meta ??
                       (item.kind === "national_team" ? copy.catalog.picker.nationalTeam : null)
                     }
-                    leading={crests ? <Crest name={item.label} size="md" /> : null}
+                    leading={
+                      crests ? (
+                        <Crest uri={uri} headers={headers} name={item.label} size="md" />
+                      ) : null
+                    }
                     testID={`catalog-picker-row-${item.label}`}
                     selected={selected}
                     onPress={() => onSelect(item)}

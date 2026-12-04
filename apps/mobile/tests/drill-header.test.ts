@@ -75,7 +75,10 @@ describe("sub-pages use the one row", () => {
 
   it("sets Vælg sæson's crest and side name on its close row", () => {
     const picker = read("src/components/season-picker-overlay.tsx");
-    expect(picker).toMatch(/titleMark=\{sideName \? <Crest name=\{sideName\} size="lg"/);
+    // The crest also gets the side's mark (polish slice 7); the name and size stay.
+    expect(picker).toMatch(
+      /titleMark=\{\s*sideName \? \(?\s*<Crest\b[^>]*\bname=\{sideName\}[^>]*\bsize="lg"/,
+    );
     expect(picker).toContain("titleCaption={sideName}");
     expect(picker).not.toContain('variant="title"');
     const modal = read("src/components/catalog-picker-modal.tsx");

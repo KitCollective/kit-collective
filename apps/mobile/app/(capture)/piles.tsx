@@ -11,6 +11,7 @@ import {
   restorePiles,
 } from "@/capture/pileMoves";
 import { usePersistedCaptureSession } from "@/capture/usePersistedCaptureSession";
+import { useMarks } from "@/catalog/use-mark";
 import { useKitTheme } from "@/kit-theme";
 import { copy } from "@/locales";
 import { stickySize } from "@/prefs/stickySizeStore";
@@ -35,6 +36,7 @@ export default function PilesScreen() {
   const [selectedUri, setSelectedUri] = useState<string | null>(null);
   /** The session before each move, newest last, for Fortryd. */
   const [history, setHistory] = useState<CaptureSessionState[]>([]);
+  const mark = useMarks();
 
   const lost = isSessionResolved && !state;
   useEffect(() => {
@@ -105,6 +107,8 @@ export default function PilesScreen() {
                 testID={`pile-${index}`}
                 title={pile.title}
                 crestName={pile.crestName}
+                crestUri={mark(pile.crestPath).uri}
+                crestHeaders={mark(pile.crestPath).headers}
                 trailing={pile.trailing}
                 pill={pile.pill}
                 canTake={pile.canTake}

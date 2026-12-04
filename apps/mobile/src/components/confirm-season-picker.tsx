@@ -7,6 +7,8 @@ type ConfirmSeasonPickerProps = {
   accessToken: string | null;
   sideId: string | null;
   sideName: string | null;
+  /** The side's mark path, for the crest beside the title. */
+  markPath: string | null;
   onChoose: (season: { id: string; label: string }) => void;
   onDismiss: () => void;
 };
@@ -17,6 +19,7 @@ export function ConfirmSeasonPicker({
   accessToken,
   sideId,
   sideName,
+  markPath,
   onChoose,
   onDismiss,
 }: ConfirmSeasonPickerProps) {
@@ -27,6 +30,7 @@ export function ConfirmSeasonPicker({
       visible={visible}
       seasons={seasons ?? []}
       sideName={sideName}
+      markPath={markPath}
       selectedId={null}
       loading={visible && !seasons && !failed}
       errorMessage={failed ? copy.capture.data.seasonsFailed : null}

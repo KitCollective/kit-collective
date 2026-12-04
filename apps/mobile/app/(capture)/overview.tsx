@@ -48,6 +48,7 @@ import { useConfirmVision } from "@/capture/use-confirm-vision";
 import { useHangUp } from "@/capture/use-hang-up";
 import { useLandingQueue } from "@/capture/use-landing-queue";
 import { usePersistedCaptureSession } from "@/capture/usePersistedCaptureSession";
+import { useMarks } from "@/catalog/use-mark";
 import { SessionSummaryRow } from "@/components/session-summary-row";
 import { JerseyConditionScale } from "@/jersey-detail/jersey-condition-scale";
 import { useKitTheme } from "@/kit-theme";
@@ -82,6 +83,7 @@ export default function CaptureOverviewScreen() {
   const { sessionId } = useLocalSearchParams<{ sessionId: string }>();
   const { accessToken: sessionToken, entitlement, requestPremiumAccess } = useAuth();
   const visionRemembered = useVisionSwitch();
+  const mark = useMarks();
   const visionEnabled = resolveVisionEnabled(visionRemembered, entitlement?.visionMatcher);
   // Vision off means no grouping request leaves the device.
   const accessToken = visionRequestToken(sessionToken, visionEnabled);
@@ -445,6 +447,8 @@ export default function CaptureOverviewScreen() {
               photoUri={tile.photoUri}
               caption={tile.caption}
               crestName={tile.crestName}
+              crestUri={mark(tile.crestPath).uri}
+              crestHeaders={mark(tile.crestPath).headers}
               pill={tile.pill}
               reading={tile.reading}
               label={tile.accessibilityLabel}

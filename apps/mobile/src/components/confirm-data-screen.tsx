@@ -22,6 +22,8 @@ import {
 } from "@/capture/confirmManualEdits";
 import { useConfirmExit } from "@/capture/use-confirm-exit";
 import { useConfirmSave } from "@/capture/useConfirmSave";
+import { markPath } from "@/catalog/side-mark";
+import { useMarks } from "@/catalog/use-mark";
 import { ClubPickerOverlay } from "@/components/club-picker-overlay";
 import { PlayerPickerOverlay } from "@/components/player-picker-overlay";
 import { SeasonPickerOverlay } from "@/components/season-picker-overlay";
@@ -52,6 +54,7 @@ export function ConfirmDataScreen() {
     clubId: draft?.clubId ?? null,
     nationalTeamId: draft?.nationalTeamId ?? null,
   });
+  const mark = useMarks();
 
   useEffect(() => {
     if (!accessToken || !sideId) {
@@ -95,6 +98,7 @@ export function ConfirmDataScreen() {
   }
 
   const sideLabel = draft.clubLabel ?? draft.nationalTeamLabel;
+  const sideMark = mark(markPath(draft));
   const seasonValue =
     draft.seasonLabel ?? liveSeasons.find((season) => season.id === draft.seasonId)?.label ?? null;
   const scroll = captureScrollStyle(theme);
@@ -109,7 +113,11 @@ export function ConfirmDataScreen() {
       <ScrollView style={scroll.fill} keyboardShouldPersistTaps="handled">
         <ChoiceRow
           title={sideLabel ?? copy.capture.data.chooseSide}
-          leading={sideLabel ? <Crest name={sideLabel} size="md" /> : null}
+          leading={
+            sideLabel ? (
+              <Crest uri={sideMark.uri} headers={sideMark.headers} name={sideLabel} size="md" />
+            ) : null
+          }
           opens
           onPress={() => setOpenPicker("club")}
         />
@@ -175,7 +183,7 @@ export function ConfirmDataScreen() {
       <SeasonPickerOverlay
         visible={openPicker === "season"}
         seasons={liveSeasons}
-        clubId={sideId}
+        markPath={markPath(draft)}
         sideName={sideLabel}
         selectedId={draft.seasonId}
         loading={seasonsLoading}
