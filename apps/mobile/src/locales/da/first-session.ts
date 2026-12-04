@@ -121,7 +121,6 @@ export const firstSession = {
     size: "Størrelse",
     moreDetails: "Flere detaljer",
     moreJerseys: "Flere trøjer i denne upload",
-    moreJerseysHint: "Åbner binding af flere trøjer uden at vælge billeder igen",
     searchClub: "Søg klub eller landshold",
     searchFailed: "Kunne ikke søge i kataloget. Prøv igen.",
     retry: "Prøv igen",

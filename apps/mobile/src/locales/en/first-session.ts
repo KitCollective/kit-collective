@@ -124,7 +124,6 @@ export const firstSession: Copy["firstSession"] = {
     size: "Size",
     moreDetails: "More details",
     moreJerseys: "More jerseys in this upload",
-    moreJerseysHint: "Lets you add more jerseys without choosing photos again",
     searchClub: "Search for a club or national team",
     searchFailed: "Couldn't search the catalog. Try again.",
     retry: "Try again",

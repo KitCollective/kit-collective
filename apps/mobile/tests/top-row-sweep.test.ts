@@ -128,3 +128,30 @@ describe("audit 2026-12-04: top rows", () => {
     expect(source).not.toContain('variant="text"');
   });
 });
+
+describe("first-session jersey details joins the top-row rule (Nicklas, 2026-12-04)", () => {
+  const source = read("src/first-session/jersey-details-screen.tsx");
+
+  it("titles the screen in a PresentedHeader with no close, as saving is its one way on", () => {
+    expect(source).toMatch(
+      /<PresentedHeader title=\{copy\.firstSession\.jerseyDetails\.title\} \/>/,
+    );
+    expect(source).not.toContain('<Text variant="title">{copy.firstSession.jerseyDetails.title}');
+  });
+
+  it("makes Flere detaljer and Flere trøjer compact pills, not hand-built text buttons", () => {
+    expect(source).not.toContain("<Pressable");
+    expect(source).toMatch(
+      /size="compact"[\s\S]*?label=\{copy\.firstSession\.jerseyDetails\.moreDetails\}/,
+    );
+    expect(source).toMatch(
+      /size="compact"[\s\S]*?label=\{copy\.firstSession\.jerseyDetails\.moreJerseys\}/,
+    );
+  });
+
+  it("lets PresentedHeader leave out the close only together with its label", () => {
+    const header = read("src/ui/presented-header.tsx");
+    expect(header).toContain("{onClose ? (");
+    expect(header).toContain("onClose?: undefined; closeLabel?: undefined");
+  });
+});

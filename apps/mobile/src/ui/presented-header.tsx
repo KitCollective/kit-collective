@@ -7,17 +7,26 @@ import { Text } from "./text";
 import { useFirstLineSlots } from "./use-first-line-slots";
 import { useLargeText } from "./use-large-text";
 
-export type PresentedHeaderProps = {
+/**
+ * The round button that leaves. Left out only on a screen with no way off but its own dock
+ * (first-session jersey details, whose one exit is saving).
+ */
+type PresentedClose =
+  | {
+      onClose: () => void;
+      /** Spoken name of the button, from the locale. */
+      closeLabel: string;
+      /** A cross closes what was opened over the tabs; a chevron steps back to the screen under it. */
+      closeIcon?: "close" | "chevron-back";
+      closeTestID?: string;
+    }
+  | { onClose?: undefined; closeLabel?: undefined; closeIcon?: undefined; closeTestID?: undefined };
+
+export type PresentedHeaderProps = PresentedClose & {
   /** None on a screen whose heading sits with its content (Tjek: the question under the photo). */
   title?: string;
   /** One quiet line under the title. */
   caption?: string | null;
-  onClose: () => void;
-  /** Spoken name of the button, from the locale. */
-  closeLabel: string;
-  /** A cross closes what was opened over the tabs; a chevron steps back to the screen under it. */
-  closeIcon?: "close" | "chevron-back";
-  closeTestID?: string;
   /** At most one, as a `compact` pill. */
   action?: Pick<ButtonProps, "label" | "icon" | "trailingIcon" | "onPress" | "disabled" | "testID">;
   /**
@@ -55,15 +64,17 @@ export function PresentedHeader({
 
   const row = (
     <View testID={testID} style={style.row}>
-      <View style={slots.slot}>
-        <IconButton
-          variant="soft"
-          icon={closeIcon}
-          label={closeLabel}
-          onPress={onClose}
-          testID={closeTestID}
-        />
-      </View>
+      {onClose ? (
+        <View style={slots.slot}>
+          <IconButton
+            variant="soft"
+            icon={closeIcon}
+            label={closeLabel}
+            onPress={onClose}
+            testID={closeTestID}
+          />
+        </View>
+      ) : null}
       {title ? (
         <View style={[style.title, slots.title]}>
           {/* A long title wraps under itself; the buttons stay on its first line. */}
