@@ -1,4 +1,5 @@
 import { View } from "react-native";
+import { useMarks } from "@/catalog/use-mark";
 import { useKitTheme } from "@/kit-theme";
 import { copy } from "@/locales";
 import { Button, Crest, IconButton, Text } from "@/ui";
@@ -14,11 +15,12 @@ type WishRowProps = {
 
 export function WishRow({ row, action, onMore, onDelete }: WishRowProps) {
   const style = wishRowStyle(useKitTheme());
+  const crest = useMarks()(row.crestPath);
 
   return (
     <View style={style.row}>
       <View style={style.main} accessible accessibilityLabel={row.accessibilityLabel}>
-        <Crest name={row.mark} size="md" />
+        <Crest uri={crest.uri} headers={crest.headers} name={row.mark} size="md" />
         <View style={style.text}>
           <Text variant="headingSm">{row.title}</Text>
           <Text variant="caption" color="contentSecondary">

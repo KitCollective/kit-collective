@@ -9,6 +9,9 @@ import { Text } from "./text";
 export type MoveTargetProps = {
   title: string;
   crestName?: string | null;
+  /** The side's mark; the crest shows the side's first letter without one. */
+  crestUri?: string | null;
+  crestHeaders?: Record<string, string>;
   /** The photo count, or the words that move the chosen photo here. */
   trailing: string;
   /** Only on a pile that waits for the Collector's look. */
@@ -25,6 +28,8 @@ export type MoveTargetProps = {
 export function MoveTarget({
   title,
   crestName,
+  crestUri,
+  crestHeaders,
   trailing,
   pill,
   canTake,
@@ -45,7 +50,9 @@ export function MoveTarget({
         onPress={onTake}
         style={style.heading}
       >
-        {crestName ? <Crest name={crestName} size="md" /> : null}
+        {crestName ? (
+          <Crest uri={crestUri} headers={crestHeaders} name={crestName} size="md" />
+        ) : null}
         <View style={style.title}>
           <Text variant="heading" numberOfLines={1}>
             {title}

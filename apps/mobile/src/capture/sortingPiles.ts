@@ -1,4 +1,5 @@
 /** What the sorting place shows while Vision groups the photos (board Bulk 2). Pure. */
+import { markPath } from "@/catalog/side-mark";
 import { copy } from "@/locales";
 import { hasCatalogSide } from "./captureSession";
 import type { CaptureJerseyDraft, CaptureSessionState } from "./captureSessionTypes";
@@ -18,6 +19,8 @@ export type SortingPile = {
   seasonPending: boolean;
   /** The club or national team, once the jersey has one. */
   crestName: string | null;
+  /** Where the side's mark is served; null without a side. */
+  crestPath: string | null;
   /** Vision is reading the jersey and has not found its side yet. */
   reading: boolean;
   /** What the Collector has to choose once the read is over: "Vælg hold" or "Vælg sæson". */
@@ -46,6 +49,7 @@ function pile(draft: CaptureJerseyDraft, reading: boolean): SortingPile {
     season: seasonPending ? sorting.findingSeason : draft.seasonLabel,
     seasonPending,
     crestName: side,
+    crestPath: markPath(draft),
     reading: reading && side === null,
     asks,
     photoUris: draft.photos.slice(0, PILE_PHOTOS).map((photo) => photo.uri),

@@ -121,7 +121,7 @@ const size = {
   row: 56,
   rowTall: 72,
   tileAspect: 4 / 5,
-  crest: { xs: 16, sm: 20, md: 28, lg: 40, xl: 52 },
+  crest: { sm: 20, md: 28, lg: 40, xl: 52 },
   avatar: { sm: 32, md: 48, lg: 64 },
   /** Thickness of the clothes rail, and of the underline under a tab or an amount. */
   rail: 3,
