@@ -17,3 +17,6 @@ The command palette from the lock: `⌘K` or the Find field opens it; results gr
 
 ## Seams
 `/v1/admin/find` over HTTP against a real Postgres with one record of each kind; Admin behaviour tests against a fake API.
+
+## Notes
+- Flags (lock: Admin 2.0 · 5, Flag, 2026-12-04): a result that carries a country shows its flag beside the name, with the Flag component from ticket 47.
