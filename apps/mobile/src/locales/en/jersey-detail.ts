@@ -13,7 +13,6 @@ export const jerseyDetail: Copy["jerseyDetail"] = {
   /** Words around the 1–10 condition scale. */
   condition: {
     title: conditionTitle,
-    hint: "1 is worn out, 10 is as new",
     /** Under the stars while nothing is chosen. */
     choose: "Choose condition",
     /** The number under the stars. */

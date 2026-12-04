@@ -1,8 +1,9 @@
-import { JERSEY_SIZES, type JerseyCondition, type JerseySize } from "@kit/domain";
+import type { JerseyCondition, JerseySize } from "@kit/domain";
 import { View } from "react-native";
 import { sortingCloseLabel } from "@/capture/sortingPiles";
 import { copy } from "@/locales";
-import { Button, ConditionScale, QuestionPanel, SegmentedControl } from "@/ui";
+import { Button, ConditionScale, QuestionPanel } from "@/ui";
+import { SizeSegment } from "@/ui/size-segment";
 
 type SortingConditionPanelProps = {
   /** Vision is still at work, so an answer waits for it instead of moving on. */
@@ -63,21 +64,11 @@ export function SortingConditionPanel({
         question={copy.capture.stage.sizeQuestion}
         close={{ label: copy.capture.sorting.skip, onPress: onClose, testID: "sorting-size-close" }}
       >
-        <SegmentedControl<JerseySize | "">
-          kind="number"
-          grow
+        <SizeSegment
           label={copy.capture.details.size}
-          options={JERSEY_SIZES.map((value) => ({
-            value,
-            label: copy.labels.size[value],
-            testID: `sorting-size-${value}`,
-          }))}
-          value={sizeStep.size ?? ""}
-          onChange={(value) => {
-            if (value) {
-              sizeStep.onSize(value);
-            }
-          }}
+          testIDPrefix="sorting-size"
+          value={sizeStep.size}
+          onChange={sizeStep.onSize}
         />
         {sortByHand}
       </QuestionPanel>
