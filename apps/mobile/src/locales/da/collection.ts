@@ -40,9 +40,7 @@ export const collection = {
   /** Samling's system states (Paper page 20: "14 Tom samling", "Fejl, prøv igen", "Offline-banner"). */
   empty: {
     title: "Stativet er tomt",
-    body: "Start med den trøje, du holder mest af.",
-    camera: "Tag billeder",
-    gallery: "Vælg fra fotos",
+    add: "Tilføj trøje",
   },
   error: {
     title: "Vi kan ikke hente din samling",
@@ -50,8 +48,8 @@ export const collection = {
     retry: "Prøv igen",
   },
   offline: {
-    title: "Ingen forbindelse",
-    message: "Du ser samlingen, som den så ud sidst.",
+    label: "Offline",
+    hint: "Du ser samlingen, som den så ud sidst.",
   },
   loading: "Henter din samling",
   views,

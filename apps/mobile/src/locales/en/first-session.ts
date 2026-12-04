@@ -137,8 +137,4 @@ export const firstSession: Copy["firstSession"] = {
     slot: "Add your first jersey",
     note: "The example wasn't saved.",
   },
-  /** Collection after the first Save. */
-  resultCollection: {
-    budCaption: "Bids can land in the Inbox in the background.",
-  },
 };

@@ -77,18 +77,17 @@ describe("inbox conversation chrome (KIT-118)", () => {
     expect(inboxSource).toMatch(/messageId=\$\{messageId\}/);
   });
 
-  it("offers Find trøjer to Søg and Åbn for bud to Samling in the empty Indbakke (KIT-296)", () => {
+  it("offers one line and Find trøjer to Søg in the empty Indbakke (KIT-296, Opstramning)", () => {
     const inboxSource = readFileSync(inboxIndexPath, "utf8");
 
     const locale = readFileSync(localePath, "utf8");
     expect(locale).toContain('title: "Ingen samtaler endnu"');
     expect(locale).toContain('find: "Find trøjer"');
-    expect(locale).toContain('openForBid: "Åbn for bud"');
+    expect(locale).not.toContain("openForBid");
     expect(inboxSource).toMatch(/title=\{copy\.inbox\.empty\.title\}/);
     expect(inboxSource).toMatch(/action=\{\{\s+label: copy\.inbox\.empty\.find,/);
     expect(inboxSource).toMatch(/router\.navigate\(PLACE_HREFS\.search\)/);
-    expect(inboxSource).toMatch(/secondary=\{\{\s+label: copy\.inbox\.empty\.openForBid,/);
-    expect(inboxSource).toMatch(/router\.navigate\(PLACE_HREFS\.collection\)/);
+    expect(inboxSource).not.toContain("inbox-empty-open-for-bid");
   });
 
   it("sends the wide thread pane back to Vælg en samtale after Blokér or Slet samtale (KIT-425)", () => {

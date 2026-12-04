@@ -159,16 +159,10 @@ function InboxHome() {
     <InboxEmpty>
       <EmptyState
         title={copy.inbox.empty.title}
-        body={copy.inbox.empty.body}
         action={{
           label: copy.inbox.empty.find,
           testID: "inbox-empty-find",
           onPress: () => router.navigate(PLACE_HREFS.search),
-        }}
-        secondary={{
-          label: copy.inbox.empty.openForBid,
-          testID: "inbox-empty-open-for-bid",
-          onPress: () => router.navigate(PLACE_HREFS.collection),
         }}
       />
     </InboxEmpty>
