@@ -9,6 +9,7 @@ import {
   ENTITLEMENT_SOURCES,
   EXTERNAL_ID_ENTITY_TYPES,
   HONOUR_SUBJECT_TYPES,
+  INGEST_ISSUE_STAGES,
   INGEST_ITEM_STATUSES,
   INGEST_JOB_MODES,
   INGEST_JOB_SCOPES,
@@ -2002,14 +2003,7 @@ export const parseResult = pgTable(
   ],
 );
 
-export const INGEST_ISSUE_STAGES = [
-  "import",
-  "legacy_migration",
-  "fetch",
-  "parse",
-  "validate",
-  "promote",
-] as const;
+export { INGEST_ISSUE_STAGES };
 
 /** The error list. Open errors are unique on fingerprint, so reruns do not duplicate them. */
 export const ingestIssue = pgTable(

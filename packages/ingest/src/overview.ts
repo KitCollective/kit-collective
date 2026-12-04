@@ -244,6 +244,106 @@ export async function listIssues(
   return result.rows;
 }
 
+/** One page of ingest issues for Staff in Admin, with the total and who resolved each. */
+export async function listIssuesPage(
+  db: Queryable,
+  filter: {
+    code?: string;
+    severity?: string;
+    stage?: string;
+    open: boolean;
+    limit: number;
+    offset: number;
+  },
+): Promise<{
+  rows: Array<{
+    id: string;
+    code: string;
+    severity: string;
+    stage: string;
+    message: string;
+    url: string | null;
+    details: unknown;
+    occurrences: number;
+    createdAt: string;
+    lastSeenAt: string;
+    resolvedAt: string | null;
+    resolvedBy: string | null;
+    resolvedByEmail: string | null;
+    resolution: string | null;
+  }>;
+  total: number;
+}> {
+  const where = `($1::text IS NULL OR i.code = $1)
+       AND ($2::text IS NULL OR i.severity = $2)
+       AND ($3::text IS NULL OR i.stage = $3)
+       AND (($4 AND i.resolved_at IS NULL) OR (NOT $4 AND i.resolved_at IS NOT NULL))`;
+  const params = [filter.code ?? null, filter.severity ?? null, filter.stage ?? null, filter.open];
+  const [page, counted] = await Promise.all([
+    db.query<{
+      id: string;
+      code: string;
+      severity: string;
+      stage: string;
+      message: string;
+      url: string | null;
+      details: unknown;
+      occurrences: number;
+      created_at: Date;
+      last_seen_at: Date;
+      resolved_at: Date | null;
+      resolved_by: string | null;
+      resolved_by_email: string | null;
+      resolution: string | null;
+    }>(
+      `SELECT i.id, i.code, i.severity, i.stage, i.message, su.url, i.details, i.occurrences,
+              i.created_at, i.last_seen_at, i.resolved_at, i.resolved_by,
+              ru.email AS resolved_by_email, i.resolution
+       FROM ingest_issue i
+       LEFT JOIN source_url su ON su.id = i.source_url_id
+       LEFT JOIN "user" ru ON ru.id::text = i.resolved_by
+       WHERE ${where}
+       ORDER BY ${filter.open ? "i.last_seen_at" : "i.resolved_at"} DESC, i.id
+       LIMIT $5 OFFSET $6`,
+      [...params, filter.limit, filter.offset],
+    ),
+    db.query<{ total: number }>(
+      `SELECT count(*)::int AS total FROM ingest_issue i WHERE ${where}`,
+      params,
+    ),
+  ]);
+  return {
+    total: counted.rows[0]?.total ?? 0,
+    rows: page.rows.map((row) => ({
+      id: row.id,
+      code: row.code,
+      severity: row.severity,
+      stage: row.stage,
+      message: row.message,
+      url: row.url,
+      details: row.details,
+      occurrences: row.occurrences,
+      createdAt: row.created_at.toISOString(),
+      lastSeenAt: row.last_seen_at.toISOString(),
+      resolvedAt: row.resolved_at?.toISOString() ?? null,
+      resolvedBy: row.resolved_by,
+      resolvedByEmail: row.resolved_by_email,
+      resolution: row.resolution,
+    })),
+  };
+}
+
+/** Open issues counted per code, most first. */
+export async function openIssueCounts(
+  db: Queryable,
+): Promise<Array<{ code: string; open: number }>> {
+  const result = await db.query<{ code: string; open: number }>(
+    `SELECT code, count(*)::int AS open FROM ingest_issue
+     WHERE resolved_at IS NULL GROUP BY code ORDER BY open DESC, code`,
+  );
+  return result.rows;
+}
+
 export async function issueSummary(db: Queryable): Promise<Record<string, unknown>[]> {
   const result = await db.query(
     `SELECT stage, code, severity, count(*)::int AS open
