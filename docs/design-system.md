@@ -371,7 +371,7 @@ This revision **supersedes** the "Collection" line in Changes above (title with 
 - **Crests**: the transparent margin of every mark is trimmed when the mark is stored, so marks fill the `Crest` box alike. Sizes stay 20, 28, 40, 52; `crest.xs` 16 is unused and may go. Every `Crest` that has a side passes its mark: capture and wishlist crests that today show only a letter are a bug, not a style.
 - **Copy as buttons** on root places:
   - The profile prompt banner becomes one chip, "Udfyld profil ›", with a quiet close.
-  - The offline banner becomes a small pill, "Offline", with a `warning` dot; its message moves to the pill's accessibility hint.
+  - The offline banner becomes a small pill, "Offline", with an `attention` dot (the token that replaced `warning`); its message moves to the pill's accessibility hint.
   - "Bud kan lande i Indbakke i baggrunden" is removed.
   - Ønsker without Plus: one heading ("Få besked, når den dukker op") and the button; the explaining sentence goes.
   - Empty states: one line and one button.
