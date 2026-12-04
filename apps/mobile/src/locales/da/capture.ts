@@ -83,7 +83,7 @@ export const capture = {
     tabRecent: "Seneste",
     tabAlbums: "Albums",
     camera: "Kamera",
-    title: "Vælg alt på én gang",
+    title: "Vælg",
     body: "Forsider, rygge og mærker. Rækkefølgen er ligegyldig.",
     allAlbums: "Alle albums",
     noAlbums: "Ingen albums",
