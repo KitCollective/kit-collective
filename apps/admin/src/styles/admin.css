@@ -2584,3 +2584,22 @@ img.monogram-slot {
 .data-table tbody tr.data-table-row--static {
   cursor: default;
 }
+
+/* Ticket 47: the Ingest budget as label-over-value details above the views, not tiles. */
+.ingest-budget {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-gap-md) var(--space-inset-lg);
+  margin: 0 0 var(--space-inset-lg);
+}
+
+.ingest-budget dt {
+  color: var(--content-secondary);
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 18px;
+}
+
+.ingest-budget dd {
+  margin: 0;
+}
