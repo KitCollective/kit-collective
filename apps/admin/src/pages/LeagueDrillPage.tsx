@@ -21,7 +21,7 @@ export function LeagueDrillPage() {
   return (
     <div className="drill-page">
       <div className="drill-header">
-        <BackLink to="/stamdata" />
+        <BackLink to="/competitions" />
         <h2>{league?.label ?? "League"}</h2>
       </div>
 

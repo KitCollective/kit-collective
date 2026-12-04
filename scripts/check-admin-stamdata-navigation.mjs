@@ -10,7 +10,8 @@ const violations = [];
 
 const catalogSource = readFileSync("packages/api-contract/src/admin/catalog.ts", "utf8");
 const masterDataSource = readFileSync("apps/admin/src/pages/MasterDataPage.tsx", "utf8");
-const appSource = readFileSync("apps/admin/src/App.tsx", "utf8");
+// Admin's routes live in AdminRoutes.tsx since the Admin 2.0 shell (ticket 41).
+const appSource = readFileSync("apps/admin/src/AdminRoutes.tsx", "utf8");
 
 const openRowStart = masterDataSource.indexOf("function openRow");
 const openRowEnd = masterDataSource.indexOf("function handleRowKeyDown", openRowStart);
@@ -53,7 +54,9 @@ const requiredRoutes = [
 
 for (const route of requiredRoutes) {
   if (!appSource.includes(route.pattern)) {
-    violations.push(`apps/admin/src/App.tsx: missing ${route.label} route (${route.pattern})`);
+    violations.push(
+      `apps/admin/src/AdminRoutes.tsx: missing ${route.label} route (${route.pattern})`,
+    );
   }
 }
 

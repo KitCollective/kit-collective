@@ -37,7 +37,7 @@ export function ReportDrillPage() {
   return (
     <div className="drill-page">
       <div className="drill-header">
-        <BackLink to="/collectors" />
+        <BackLink to="/reports" />
         <h2>{report ? `Report about ${reportPartyName(report.reported)}` : "Report"}</h2>
       </div>
 

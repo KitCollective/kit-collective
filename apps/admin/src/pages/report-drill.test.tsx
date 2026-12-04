@@ -477,10 +477,11 @@ describe("Report drill", () => {
 });
 
 describe("Open report count", () => {
-  it("shows the count on the place menu and the Reports chip, and updates it after a close", async () => {
+  // Admin 2.0 (ticket 41): the count sits beside Reports in the rail, not on a place menu.
+  it("shows the count in the rail and on the Reports chip, and updates it after a close", async () => {
     await open("/collectors?table=reports");
 
-    expect(control("Open place menu, 2 open reports")).toBeTruthy();
+    expect(control("Reports, 2 open reports")).toBeTruthy();
     expect(control("Reports, 2 open")).toBeTruthy();
     const readsBefore = countReads;
 
@@ -488,7 +489,7 @@ describe("Open report count", () => {
     await closeAs("dismissed", "Fine");
 
     expect(countReads).toBeGreaterThan(readsBefore);
-    expect(control("Open place menu, 1 open report")).toBeTruthy();
+    expect(control("Reports, 1 open report")).toBeTruthy();
     expect(control("Reports, 1 open")).toBeTruthy();
   });
 
@@ -498,14 +499,14 @@ describe("Open report count", () => {
     await press("Close report");
     await closeAs("dismissed", "Fine");
 
-    expect(control("Open place menu, 1 open report")).toBeTruthy();
+    expect(control("Reports, 1 open report")).toBeTruthy();
   });
 
   it("shows nothing when no report is open", async () => {
     reports = reports.map((row) => ({ ...row, status: "dismissed" as const, note: "x" }));
     await open("/collectors?table=reports");
 
-    expect(control("Open place menu")).toBeTruthy();
+    expect(document.querySelector(".rail-count")).toBeNull();
     expect(control("Reports")).toBeTruthy();
   });
 });

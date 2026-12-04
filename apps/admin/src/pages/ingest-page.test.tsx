@@ -172,21 +172,14 @@ afterEach(async () => {
 });
 
 describe("The Ingest place (ticket 34)", () => {
-  it("is in the place menu beside Master Data and User Data, and opens the Ingest page", async () => {
+  it("is a Catalog place in the rail, and opens the Ingest page", async () => {
+    // Admin 2.0 (ticket 41): the rail replaced the place menu.
     await open("/stamdata");
-    const menu = host.querySelector<HTMLButtonElement>('button[aria-label^="Open place menu"]');
-    if (!menu) {
-      throw new Error("No place menu");
-    }
-    await act(async () => menu.click());
-    await settle();
-    const tiles = [...document.querySelectorAll<HTMLElement>(".place-tile")];
-    expect(tiles.map((tile) => tile.textContent?.trim())).toEqual([
-      "Master Data",
-      "User Data",
-      "Ingest",
-    ]);
-    await act(async () => tiles[2]?.click());
+    const ingest = host.querySelector<HTMLAnchorElement>(
+      'nav[aria-label="Admin places"] a[data-place="Ingest"]',
+    );
+    expect(ingest?.closest("section")?.querySelector("h2")?.textContent).toBe("Catalog");
+    await act(async () => ingest?.click());
     await settle();
     expect(router.state.location.pathname).toBe("/ingest");
   });

@@ -180,9 +180,13 @@ async function open(entry: string) {
 const lastRead = () => reads[reads.length - 1];
 
 function control(name: string): HTMLElement {
-  const found = [...document.querySelectorAll<HTMLElement>("button, a, select, tr")].find(
-    (element) => (element.getAttribute("aria-label") ?? element.textContent?.trim()) === name,
-  );
+  // The page's own control first: the rail names the same places.
+  const named = (scope: ParentNode) =>
+    [...scope.querySelectorAll<HTMLElement>("button, a, select, tr")].find(
+      (element) => (element.getAttribute("aria-label") ?? element.textContent?.trim()) === name,
+    );
+  const page = document.querySelector("main");
+  const found = (page ? named(page) : undefined) ?? named(document);
   if (!found) {
     throw new Error(`No control ${name}`);
   }
