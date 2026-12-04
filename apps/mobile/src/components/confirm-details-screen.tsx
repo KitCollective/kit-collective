@@ -68,7 +68,7 @@ export function ConfirmDetailsScreen() {
           </Stack>
         </Inset>
 
-        <ConfirmSizeCondition draft={draft} mutate={mutate} showHint />
+        <ConfirmSizeCondition draft={draft} mutate={mutate} />
 
         <ConfirmBadgeSection draft={draft} mutate={mutate} />
 

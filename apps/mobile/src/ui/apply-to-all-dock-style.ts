@@ -12,13 +12,6 @@ export function applyToAllDockStyle(theme: Theme, { bottomInset }: { bottomInset
       backgroundColor: theme.color.surface,
       ...theme.elevation.overlay,
     },
-    heading: {
-      flexDirection: "row" as const,
-      flexWrap: "wrap" as const,
-      alignItems: "baseline" as const,
-      justifyContent: "space-between" as const,
-      gap: theme.space.sm,
-    },
     section: { gap: theme.space.xs },
     bar: {
       flexDirection: "row" as const,

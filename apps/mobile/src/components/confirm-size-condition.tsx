@@ -3,24 +3,18 @@ import { selectDraftCondition, selectDraftSize } from "@/capture/captureSession"
 import type { CaptureJerseyDraft, CaptureSessionMutator } from "@/capture/captureSessionTypes";
 import { JerseyConditionScale } from "@/jersey-detail/jersey-condition-scale";
 import { copy } from "@/locales";
-import { Inline, Inset, SegmentedControl, Stack, Text } from "@/ui";
+import { Inset, SegmentedControl, Stack, Text } from "@/ui";
 
 type ConfirmSizeConditionProps = {
   draft: CaptureJerseyDraft;
   mutate: CaptureSessionMutator;
-  /** Say what the ends of the scale mean beside the heading. */
-  showHint?: boolean;
 };
 
 /**
- * Størrelse as one segmented row and Stand as the 1–10 ConditionScale. Size may arrive
+ * Størrelse as one segmented row and Stand as the star ConditionScale. Size may arrive
  * pre-selected (last saved size); condition never does.
  */
-export function ConfirmSizeCondition({
-  draft,
-  mutate,
-  showHint = false,
-}: ConfirmSizeConditionProps) {
+export function ConfirmSizeCondition({ draft, mutate }: ConfirmSizeConditionProps) {
   return (
     <Inset x="lg">
       <Stack gap="lg">
@@ -45,14 +39,7 @@ export function ConfirmSizeCondition({
         </Stack>
 
         <Stack gap="sm">
-          <Inline gap="sm" justify="between" align="baseline" wrap>
-            <Text variant="headingSm">{copy.jerseyDetail.condition.title}</Text>
-            {showHint ? (
-              <Text variant="caption" color="contentSecondary">
-                {copy.jerseyDetail.condition.hint}
-              </Text>
-            ) : null}
-          </Inline>
+          <Text variant="headingSm">{copy.jerseyDetail.condition.title}</Text>
           <JerseyConditionScale
             testID="condition-scale"
             value={draft.conditionSelected ? draft.condition : null}
