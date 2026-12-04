@@ -17,6 +17,7 @@ import {
 import { apiFetch, onBearerRefused } from "../api/client.js";
 import { clearAuthenticatedBlobCache } from "../components/authenticated-image-cache.js";
 import { clearClubSeasonDrillCache } from "../pages/club-season-cache.js";
+import { IdentityAuthError, NO_STAFF_ACCESS_MESSAGE } from "./identity-auth-error.js";
 import { identityAuthFetch } from "./identity-auth-fetch.js";
 
 const STORAGE_KEY = "kit.admin.session";
@@ -56,7 +57,13 @@ function parseStoredSession(raw: string): AuthState | null {
 
 function persistAdminSession(sessionBody: IdentitySession): AuthState {
   if (sessionBody.user.role !== "admin") {
-    throw new Error("Staff access required");
+    // The session the API just opened is not kept; end it so it does not outlive the refusal.
+    apiFetch("/identity/logout", {
+      method: "POST",
+      token: sessionBody.accessToken,
+      keepalive: true,
+    }).catch(() => undefined);
+    throw new IdentityAuthError(403, NO_STAFF_ACCESS_MESSAGE);
   }
   return { token: sessionBody.accessToken, user: sessionBody.user };
 }

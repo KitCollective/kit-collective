@@ -2629,3 +2629,80 @@ img.monogram-slot {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* Ticket 52: the sign-in, reset and verify cards, and the Account page header
+   (docs/design-system.md, Revision 2026-12-04, Admin 2.0 · Login and reset and · 4 Page). */
+.login-card .banner-error,
+.login-card .banner-warning {
+  margin-bottom: var(--space-gap-md);
+}
+
+.field-label-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-gap-sm);
+}
+
+.field-link {
+  color: var(--content-secondary);
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 18px;
+}
+
+.field-link:hover {
+  color: var(--content-primary);
+}
+
+.login-card .field input[aria-invalid="true"] {
+  border-color: var(--danger);
+}
+
+.login-card-note {
+  margin: var(--space-gap-md) 0 0;
+}
+
+.login-card h1 + .login-card-note {
+  margin-top: 0;
+}
+
+.record-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-gap-md);
+  padding-bottom: var(--space-inset-md);
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.record-header-identity {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-gap-sm);
+}
+
+.record-header-identity h2 {
+  margin: 0;
+  font-family: var(--font-heading);
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 28px;
+}
+
+.record-header-actions {
+  display: flex;
+  gap: var(--space-gap-sm);
+}
+
+.btn-danger-text {
+  border-color: var(--border-subtle);
+  background: var(--surface);
+  color: var(--danger);
+}
+
+.btn-danger-text:hover:not(:disabled) {
+  background: var(--fill-secondary);
+}
