@@ -9,7 +9,7 @@ export function conditionScaleStyle(theme: Theme) {
     /** Every star is its own hit target. */
     star: {
       width: theme.size.hitTarget,
-      height: theme.size.hitTarget,
+      minHeight: theme.size.hitTarget,
       alignItems: "center" as const,
       justifyContent: "center" as const,
     },

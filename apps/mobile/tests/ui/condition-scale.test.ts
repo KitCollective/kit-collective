@@ -114,7 +114,7 @@ describe("ConditionScale recipe", () => {
 
   it("makes every star a hit target", () => {
     expect(conditionScaleStyle(light).star.width).toBe(44);
-    expect(conditionScaleStyle(light).star.height).toBe(44);
+    expect(conditionScaleStyle(light).star.minHeight).toBe(44);
   });
 
   it("grows the star under the finger to 1.1, and not with reduce motion", () => {
