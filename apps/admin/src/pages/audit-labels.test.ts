@@ -6,6 +6,7 @@ describe("Audit target addresses", () => {
   it.each([
     ["report", "/reports"],
     ["offer", "/offer"],
+    ["auth_detection", "/security?view=detections"],
   ] as const)("opens a %s target at %s", (type, path) => {
     expect(auditTargetPath({ type, id: null, label: null })).toBe(path);
   });

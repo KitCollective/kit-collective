@@ -14,6 +14,9 @@ export function isIdentityAuthThrottleError(error: unknown): boolean {
   return error instanceof IdentityAuthError && error.status === 429;
 }
 
+/** A Collector without Staff access who signs in to Admin (ticket 52). */
+export const NO_STAFF_ACCESS_MESSAGE = "This account has no Staff access";
+
 export const AUTH_THROTTLE_BANNER_MESSAGE = "Too many attempts. Wait a moment and try again.";
 
 export async function throwIdentityAuthError(

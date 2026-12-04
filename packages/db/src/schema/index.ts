@@ -1,5 +1,6 @@
 import {
   APPEARANCE_MODES,
+  AUTH_DETECTION_SEVERITIES,
   AUTH_EVENT_KINDS,
   AUTHENTICITY_VALUES,
   CALENDAR_KINDS,
@@ -711,7 +712,13 @@ export const authSecurityDetection = pgTable(
     kind: text("kind").notNull(),
     userId: uuid("user_id").references(() => user.id, { onDelete: "set null" }),
     summary: text("summary").notNull(),
+    /** Sentinel's rating when it gives one of `AUTH_DETECTION_SEVERITIES`, else null. */
+    severity: text("severity", { enum: AUTH_DETECTION_SEVERITIES }),
     detectedAt: timestamp("detected_at", { withTimezone: true }).notNull(),
+    /** Set when Staff marks the detection reviewed; the reason is in the Staff audit log. */
+    reviewedAt: timestamp("reviewed_at", { withTimezone: true }),
+    // No foreign key, as in the Staff audit log: deleting a Staff member keeps the trail.
+    reviewedBy: uuid("reviewed_by"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },

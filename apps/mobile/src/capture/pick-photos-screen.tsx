@@ -31,13 +31,11 @@ import { SwipeLockedScrollView } from "@/navigation/place-swipe-lock";
 import {
   Banner,
   Button,
-  Icon,
   Inline,
   Inset,
   ListRow,
   PickCell,
   PresentedHeader,
-  Pressable,
   Screen,
   Text,
   TextTabs,
@@ -269,22 +267,19 @@ export function PickPhotosScreen({
         sourceTabs
       )}
       {!showAlbumList && (tab !== "recent" || album !== null) && photos.length > 0 ? (
-        <Inset x="lg">
-          {/* The dock says how many are picked, so the row holds no count. It wraps at large text. */}
+        <Inset x="lg" y="md">
+          {/* The dock says how many are picked, so the row holds no count. Both actions are the
+              same compact pill, with the same space above and below. It wraps at large text. */}
           <Inline justify={album !== null ? "between" : "end"} align="center" gap="sm" wrap>
             {album !== null ? (
-              <Pressable
+              <Button
+                size="compact"
+                trailingIcon="chevron-down"
                 testID="pick-album-switch"
-                accessibilityLabel={copy.capture.pick.allAlbums}
+                spokenName={`${album.title}, ${copy.capture.pick.allAlbums}`}
+                label={album.title}
                 onPress={() => setAlbum(null)}
-              >
-                <Inline gap="xs" align="center">
-                  <Text variant="heading" numberOfLines={1}>
-                    {album.title}
-                  </Text>
-                  <Icon name="chevron-down" size="sm" />
-                </Inline>
-              </Pressable>
+              />
             ) : null}
             <Button
               size="compact"
