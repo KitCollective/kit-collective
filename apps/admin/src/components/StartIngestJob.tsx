@@ -10,16 +10,50 @@ import { useAuth } from "../auth/AuthProvider.js";
 import { ConfirmSheet } from "./ConfirmSheet.js";
 import { useOrganizationSearch } from "./use-organization-search.js";
 
-type Picked = { id: string; name: string };
+export type Picked = { id: string; name: string };
 type ScopeKind = "clubs" | "season_range";
 
-/**
- * "Start job" on the Ingest page (ticket 36): pick clubs or national teams, or a season range,
- * check what the job would take against the budget, then start it.
- */
+/** The "Start job" button on the Ingest page, with its Sheet (ticket 36). */
 export function StartIngestJob({ onStarted }: { onStarted: () => void }) {
-  const { token } = useAuth();
   const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button
+        type="button"
+        className="btn btn-primary btn-primary--auto"
+        onClick={() => setOpen(true)}
+      >
+        Start job
+      </button>
+      <StartIngestJobSheet
+        open={open}
+        onClose={() => setOpen(false)}
+        onStarted={() => {
+          setOpen(false);
+          onStarted();
+        }}
+      />
+    </>
+  );
+}
+
+/**
+ * Pick clubs or national teams, or a season range, check what the job would take against the
+ * budget, then start it (ticket 36). `preset` opens it with one club picked, as a coverage row
+ * does (ticket 38).
+ */
+export function StartIngestJobSheet({
+  open,
+  preset,
+  onClose,
+  onStarted,
+}: {
+  open: boolean;
+  preset?: Picked | null;
+  onClose: () => void;
+  onStarted: () => void;
+}) {
+  const { token } = useAuth();
   const [kind, setKind] = useState<ScopeKind>("clubs");
   const [search, setSearch] = useState("");
   const found = useOrganizationSearch(search);
@@ -93,7 +127,6 @@ export function StartIngestJob({ onStarted }: { onStarted: () => void }) {
         setPreview(adminIngestStartPreviewSchema.parse(answer));
       } else {
         adminIngestJobRowSchema.parse(answer);
-        setOpen(false);
         onStarted();
       }
     } catch (failure) {
@@ -103,10 +136,18 @@ export function StartIngestJob({ onStarted }: { onStarted: () => void }) {
     }
   }
 
+  // Each opening starts empty, or with the preset club picked.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: opening is the trigger, not a value read.
+  useEffect(() => {
+    if (open) {
+      reset();
+    }
+  }, [open]);
+
   function reset() {
     setKind("clubs");
     setSearch("");
-    setPicked([]);
+    setPicked(preset ? [preset] : []);
     setSeasonFrom("");
     setSeasonTo("");
     setCap("");
@@ -118,17 +159,6 @@ export function StartIngestJob({ onStarted }: { onStarted: () => void }) {
 
   return (
     <>
-      <button
-        type="button"
-        className="btn btn-primary btn-primary--auto"
-        onClick={() => {
-          reset();
-          setOpen(true);
-        }}
-      >
-        Start job
-      </button>
-
       <ConfirmSheet
         open={open}
         title="Start an ingest job"
@@ -139,7 +169,7 @@ export function StartIngestJob({ onStarted }: { onStarted: () => void }) {
         confirmDisabled={!preview || preview.refusal !== null}
         onClose={() => {
           if (!busy) {
-            setOpen(false);
+            onClose();
           }
         }}
         onConfirm={() => void send(false)}

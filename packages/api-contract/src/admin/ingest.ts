@@ -246,3 +246,74 @@ export const adminIngestIssueResolveRequestSchema = z
   .strict();
 
 export type AdminIngestIssueResolveRequest = z.infer<typeof adminIngestIssueResolveRequestSchema>;
+
+/** Master-data coverage per club or national team (ticket 38). */
+export const INGEST_COVERAGE_STATUSES = ["missing", "failed", "complete"] as const;
+
+export const adminIngestCoverageQuerySchema = adminPageQuerySchema.extend({
+  status: z.enum(INGEST_COVERAGE_STATUSES).optional(),
+  kind: z.enum(["club", "national_team"]).optional(),
+  /** ISO 3166 code of the country, e.g. DK or GB-SCT. */
+  country: z.string().trim().min(2).max(10).optional(),
+  competition: z.string().uuid().optional(),
+  seasonFrom: z.string().trim().min(4).max(20).optional(),
+  seasonTo: z.string().trim().min(4).max(20).optional(),
+});
+
+export type AdminIngestCoverageQuery = z.infer<typeof adminIngestCoverageQuerySchema>;
+
+/** Found: kit pages at the source. Ingested: those linked to a kit. With image: kits that have one. */
+const coverageCountsShape = {
+  kitsFound: z.number().int().nonnegative(),
+  kitsIngested: z.number().int().nonnegative(),
+  kitsWithImage: z.number().int().nonnegative(),
+  kitsInMasterData: z.number().int().nonnegative(),
+  pagesFailed: z.number().int().nonnegative(),
+  lastFetchedAt: z.string().datetime().nullable(),
+};
+
+export const adminIngestCoverageRowSchema = z
+  .object({
+    organizationId: z.string().uuid(),
+    kind: z.enum(["club", "national_team"]),
+    name: z.string().nullable(),
+    countryIso: z.string().nullable(),
+    ...coverageCountsShape,
+    pagesWaiting: z.number().int().nonnegative(),
+    seasonsMissing: z.array(z.string()),
+  })
+  .strict();
+
+export type AdminIngestCoverageRow = z.infer<typeof adminIngestCoverageRowSchema>;
+
+export const adminIngestCoverageListSchema = z
+  .object({ rows: z.array(adminIngestCoverageRowSchema), total: z.number().int().nonnegative() })
+  .strict();
+
+export type AdminIngestCoverageList = z.infer<typeof adminIngestCoverageListSchema>;
+
+export const adminIngestCoverageDrillSchema = z
+  .object({
+    organization: z
+      .object({
+        id: z.string().uuid(),
+        kind: z.enum(["club", "national_team"]),
+        name: z.string().nullable(),
+        countryIso: z.string().nullable(),
+      })
+      .strict(),
+    seasons: z.array(
+      z
+        .object({
+          season: z.string(),
+          ...coverageCountsShape,
+          competitions: z.array(z.string()),
+        })
+        .strict(),
+    ),
+  })
+  .strict();
+
+export type AdminIngestCoverageDrill = z.infer<typeof adminIngestCoverageDrillSchema>;
+
+export const adminIngestOrganizationIdParamSchema = z.object({ id: z.string().uuid() }).strict();

@@ -77,7 +77,29 @@ export async function clubsOverview(
   db: Queryable,
   filter: ClubOverviewFilter,
 ): Promise<ClubCoverageRow[]> {
+  return (await clubsOverviewWithTotal(db, filter)).rows;
+}
+
+/** One page of the club overview for Staff in Admin, with how many rows match in all. */
+export async function clubsOverviewPage(
+  db: Queryable,
+  filter: ClubOverviewFilter & { limit: number; offset: number },
+): Promise<{ rows: ClubCoverageRow[]; total: number }> {
+  const page = await clubsOverviewWithTotal(db, filter);
+  if (page.rows.length === 0 && filter.offset > 0) {
+    // Past the last row the page holds no total; read it from the first row instead.
+    const first = await clubsOverviewWithTotal(db, { ...filter, limit: 1, offset: 0 });
+    return { rows: [], total: first.total };
+  }
+  return page;
+}
+
+async function clubsOverviewWithTotal(
+  db: Queryable,
+  filter: ClubOverviewFilter,
+): Promise<{ rows: ClubCoverageRow[]; total: number }> {
   const result = await db.query<{
+    total: number;
     organization_id: string;
     kind: string;
     name: string | null;
@@ -125,7 +147,8 @@ export async function clubsOverview(
      SELECT o.id AS organization_id, o.kind::text AS kind, ${ORG_NAME_SQL} AS name, c.iso3166 AS country_iso,
             COALESCE(k.kits, 0) AS kits, COALESCE(p.expected, 0) AS expected, COALESCE(p.fetched, 0) AS fetched,
             COALESCE(p.validated, 0) AS validated, COALESCE(p.failed, 0) AS failed,
-            COALESCE(p.pending, 0) AS pending, p.last_scraped_at, p.seasons_missing
+            COALESCE(p.pending, 0) AS pending, p.last_scraped_at, p.seasons_missing,
+            count(*) OVER ()::int AS total
      FROM organization o
      JOIN country c ON c.id = o.country_id
      LEFT JOIN per_org p ON p.organization_id = o.id
@@ -152,7 +175,7 @@ export async function clubsOverview(
       Math.max(filter.offset ?? 0, 0),
     ],
   );
-  return result.rows.map((row) => ({
+  const rows = result.rows.map((row) => ({
     organizationId: row.organization_id,
     kind: row.kind,
     name: row.name,
@@ -166,6 +189,53 @@ export async function clubsOverview(
     lastScrapedAt: row.last_scraped_at?.toISOString() ?? null,
     seasonsMissing: row.seasons_missing ?? [],
   }));
+  return { rows, total: result.rows[0]?.total ?? 0 };
+}
+
+/** A kit has an image when one has been fetched to our storage or a photo is stored for it. */
+const KIT_HAS_IMAGE_SQL = `(
+  EXISTS (SELECT 1 FROM kit_image ki WHERE ki.kit_id = k.id AND ki.object_key IS NOT NULL)
+  OR EXISTS (SELECT 1 FROM kit_photo kp WHERE kp.kit_id = k.id))`;
+
+/** Kits with an image per organization, within the season bounds. */
+export async function kitsWithImageByOrganization(
+  db: Queryable,
+  organizationIds: string[],
+  bounds: { seasonFrom?: string; seasonTo?: string },
+): Promise<Map<string, number>> {
+  if (organizationIds.length === 0) {
+    return new Map();
+  }
+  const result = await db.query<{ organization_id: string; kits: number }>(
+    `SELECT os.organization_id, count(*)::int AS kits
+     FROM kit k
+     JOIN organization_season os ON os.id = k.organization_season_id
+     JOIN canonical_season cs ON cs.id = os.season_id
+     WHERE os.organization_id = ANY($1::uuid[])
+       AND ($2::text IS NULL OR cs.starts_on >= (SELECT starts_on FROM canonical_season WHERE label = $2))
+       AND ($3::text IS NULL OR cs.starts_on <= (SELECT starts_on FROM canonical_season WHERE label = $3))
+       AND ${KIT_HAS_IMAGE_SQL}
+     GROUP BY os.organization_id`,
+    [organizationIds, seasonParam(bounds.seasonFrom), seasonParam(bounds.seasonTo)],
+  );
+  return new Map(result.rows.map((row) => [row.organization_id, row.kits]));
+}
+
+/** Kits with an image per season label, for one organization. */
+export async function kitsWithImageBySeason(
+  db: Queryable,
+  organizationId: string,
+): Promise<Map<string, number>> {
+  const result = await db.query<{ label: string; kits: number }>(
+    `SELECT cs.label, count(*)::int AS kits
+     FROM kit k
+     JOIN organization_season os ON os.id = k.organization_season_id
+     JOIN canonical_season cs ON cs.id = os.season_id
+     WHERE os.organization_id = $1 AND ${KIT_HAS_IMAGE_SQL}
+     GROUP BY cs.label`,
+    [organizationId],
+  );
+  return new Map(result.rows.map((row) => [row.label, row.kits]));
 }
 
 /** The same numbers for one organization, split per season. Null if the organization does not exist. */

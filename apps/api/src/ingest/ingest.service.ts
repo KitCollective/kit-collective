@@ -1,5 +1,8 @@
 import {
   type AdminIngestBudget,
+  type AdminIngestCoverageDrill,
+  type AdminIngestCoverageList,
+  type AdminIngestCoverageQuery,
   type AdminIngestIssueList,
   type AdminIngestIssueQuery,
   type AdminIngestIssueResolveRequest,
@@ -12,6 +15,8 @@ import {
   type AdminIngestStartPreview,
   type AdminIngestStartRequest,
   adminIngestBudgetSchema,
+  adminIngestCoverageDrillSchema,
+  adminIngestCoverageListSchema,
   adminIngestIssueListSchema,
   adminIngestJobItemListSchema,
   adminIngestJobListSchema,
@@ -23,8 +28,10 @@ import {
 import {
   type ClubOverviewFilter,
   type ConnectionSource,
+  canonicalSeasonLabel,
   clubDetail,
   clubsOverview,
+  clubsOverviewPage,
   controlIngestJob,
   createIngestJob,
   creditBudget,
@@ -37,6 +44,8 @@ import {
   type JobMode,
   JobRequestError,
   type JobScope,
+  kitsWithImageByOrganization,
+  kitsWithImageBySeason,
   listIngestJobItems,
   listIngestJobItemsPage,
   listIngestJobs,
@@ -419,6 +428,82 @@ export class IngestService {
           : { open: false },
         reason: request.resolution,
       });
+    });
+  }
+
+  /**
+   * Coverage per club or national team for Staff in Admin (ticket 38): the signed API's club
+   * overview with how many kits have an image, paged with a total.
+   */
+  async adminCoverage(query: AdminIngestCoverageQuery): Promise<AdminIngestCoverageList> {
+    for (const label of [query.seasonFrom, query.seasonTo]) {
+      if (label && !canonicalSeasonLabel(label)) {
+        throw new BadRequestException(`Unknown season ${label}; write it as 2010/11.`);
+      }
+    }
+    const page = await clubsOverviewPage(this.pool, {
+      status: query.status,
+      kind: query.kind,
+      countryIso: query.country,
+      competitionId: query.competition,
+      seasonFrom: query.seasonFrom,
+      seasonTo: query.seasonTo,
+      limit: query.limit,
+      offset: query.offset,
+    });
+    const images = await kitsWithImageByOrganization(
+      this.pool,
+      page.rows.map((row) => row.organizationId),
+      { seasonFrom: query.seasonFrom, seasonTo: query.seasonTo },
+    );
+    return adminIngestCoverageListSchema.parse({
+      total: page.total,
+      rows: page.rows.map((row) => ({
+        organizationId: row.organizationId,
+        kind: row.kind,
+        name: row.name,
+        countryIso: row.countryIso,
+        kitsFound: row.urlsExpected,
+        kitsIngested: row.urlsValidated,
+        kitsWithImage: images.get(row.organizationId) ?? 0,
+        kitsInMasterData: row.kitsInMasterData,
+        pagesFailed: row.urlsFailed,
+        lastFetchedAt: row.lastScrapedAt,
+        pagesWaiting: row.urlsPending,
+        seasonsMissing: row.seasonsMissing,
+      })),
+    });
+  }
+
+  /** One club's or national team's coverage per season (ticket 38). */
+  async adminCoverageDrill(organizationId: string): Promise<AdminIngestCoverageDrill> {
+    const detail = await clubDetail(this.pool, organizationId);
+    if (!detail) {
+      throw new NotFoundException("Club or national team not found");
+    }
+    const images = await kitsWithImageBySeason(this.pool, organizationId);
+    const organization = detail.organization;
+    return adminIngestCoverageDrillSchema.parse({
+      organization: {
+        id: organization.organizationId,
+        kind: organization.kind,
+        name: organization.name ?? null,
+        countryIso: organization.countryIso ?? null,
+      },
+      seasons: detail.seasons.map((season) => {
+        const label = String(season.season);
+        const last = season.lastScrapedAt;
+        return {
+          season: label,
+          kitsFound: season.urlsExpected,
+          kitsIngested: season.urlsValidated,
+          kitsWithImage: images.get(label) ?? 0,
+          kitsInMasterData: season.kitsInMasterData,
+          pagesFailed: season.urlsFailed,
+          lastFetchedAt: last instanceof Date ? last.toISOString() : (last ?? null),
+          competitions: Array.isArray(season.competitions) ? season.competitions.map(String) : [],
+        };
+      }),
     });
   }
 

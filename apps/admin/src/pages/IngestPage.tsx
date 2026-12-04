@@ -7,6 +7,7 @@ import { oneOf, useListAddress } from "../components/list-address.js";
 import { StartIngestJob } from "../components/StartIngestJob.js";
 import { pageParams, TablePagination } from "../components/TablePagination.js";
 import { formatAuthDateTime } from "./auth-event-labels.js";
+import { IngestCoverageTable } from "./IngestCoverageTable.js";
 import { IngestIssuesTable } from "./IngestIssuesTable.js";
 import {
   formatIngestCredits,
@@ -22,7 +23,7 @@ const COLUMNS = 6;
 export function IngestPage() {
   const navigate = useNavigate();
   const { params: address, page, change } = useListAddress();
-  const view = address.get("view") === "issues" ? "issues" : "jobs";
+  const view = oneOf(["issues", "coverage"] as const, address.get("view")) ?? "jobs";
   const status = oneOf(INGEST_JOB_STATUSES, address.get("status"));
   const [revision, setRevision] = useState(0);
 
@@ -80,7 +81,7 @@ export function IngestPage() {
 
       <fieldset className="chip-group toolbar-chips">
         <legend className="chip-group-legend">Ingest views</legend>
-        {(["jobs", "issues"] as const).map((value) => (
+        {(["jobs", "issues", "coverage"] as const).map((value) => (
           <button
             key={value}
             type="button"
@@ -96,17 +97,28 @@ export function IngestPage() {
                   code: null,
                   severity: null,
                   stage: null,
+                  coverage: null,
+                  kind: null,
+                  country: null,
                 },
               })
             }
           >
-            {value === "jobs" ? "Jobs" : "Issues"}
+            {value === "jobs" ? "Jobs" : value === "issues" ? "Issues" : "Coverage"}
           </button>
         ))}
       </fieldset>
 
       {view === "issues" ? (
         <IngestIssuesTable />
+      ) : view === "coverage" ? (
+        <IngestCoverageTable
+          onStarted={() => {
+            // The new job shows at the top of Jobs.
+            change({ set: { view: null, coverage: null, kind: null, country: null } });
+            setRevision((value) => value + 1);
+          }}
+        />
       ) : (
         <>
           <div className="toolbar toolbar--actions">
