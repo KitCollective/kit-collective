@@ -7,9 +7,6 @@ import { project } from "@/components/gesture-physics";
 export const PLACE_ORDER = ["search", "inbox", "collection", "wishlist", "profile"] as const;
 export type PlaceId = (typeof PLACE_ORDER)[number];
 
-export const INBOX_TABS = ["messages", "activity"] as const;
-export type InboxTab = (typeof INBOX_TABS)[number];
-
 export const PLACE_HREFS = {
   collection: "/(tabs)/collection",
   inbox: "/(tabs)/inbox",
@@ -29,56 +26,131 @@ export function placeAtIndex(index: number): PlaceId | null {
   return PLACE_ORDER[index] ?? null;
 }
 
-export function inboxTabIndex(tab: InboxTab): number {
-  return INBOX_TABS.indexOf(tab);
-}
-
-export function inboxTabAtIndex(index: number): InboxTab | null {
-  return INBOX_TABS[index] ?? null;
+/** The place a NativeTabs Trigger name stands for, or null. */
+export function placeFromTabName(name: string): PlaceId | null {
+  return PLACE_ORDER.find((place) => place === name) ?? null;
 }
 
 /**
- * Whether a horizontal swipe on Indbakke should leave the inner tabs and
- * continue to the neighbouring bottom-nav place. The inner tabs consume the
- * swipe until that edge.
+ * Whether a tap on `tab` is held back from NativeTabs so the shown place's
+ * pager can slide first (Tab bar revision 2026-12-03, rule 4). Only while a
+ * pager drives taps (`drivingPlace`), and never for the tab already shown:
+ * its re-tap stays native (pop to top, scroll to top).
  */
-export function inboxYieldsToPlaceSwipe(tab: InboxTab, direction: PlaceSwipeDirection): boolean {
+export function placeTabIntercepted(tab: PlaceId, drivingPlace: PlaceId | null): boolean {
+  return drivingPlace !== null && tab !== drivingPlace;
+}
+
+/**
+ * A tap from the shown place to another one. `slide` travels like a swipe;
+ * `fade` is the reduced-motion cross-fade, with no travel.
+ */
+export type PlaceTapTransition = { from: number; to: number; mode: "slide" | "fade" };
+
+export function placeTapTransition(
+  from: number,
+  to: number,
+  reducedMotion: boolean,
+): PlaceTapTransition | null {
   "worklet";
-  if (direction === 1) {
-    return tab === "activity";
+  if (from === to || placeAtIndex(from) === null || placeAtIndex(to) === null) {
+    return null;
   }
-  return tab === "messages";
+  return { from, to, mode: reducedMotion ? "fade" : "slide" };
 }
 
-/** Horizontal travel before a place / inbox pan activates. */
-export const PLACE_PAN_ACTIVE_X = 12;
-/** Vertical travel that fails a place / inbox pan so lists can scroll. */
-export const PLACE_PAN_FAIL_Y = 16;
+/**
+ * The row index the tap settles on. A slide moves the row one page toward the
+ * target, even for a jump, because the target stands in next door. A fade
+ * does not move the row.
+ */
+export function placeTapLandingIndex(transition: PlaceTapTransition | null): number | null {
+  "worklet";
+  if (!transition) {
+    return null;
+  }
+  if (transition.mode === "fade") {
+    return transition.from;
+  }
+  return transition.from + Math.sign(transition.to - transition.from);
+}
 
 /**
- * Outer place-pan may start only when Indbakke is not the host, or the inner
- * Beskeder|Aktivitet pager is at the edge in that direction. Otherwise the
- * inner pager must keep the gesture.
- *
- * When the inner pager is not consuming swipe (loading, copy, reduced motion,
- * wide), the outer pan always may start — otherwise Indbakke traps the finger.
+ * Where one page of the row is drawn during a tap: `offsetPages` moves it
+ * from its own slot (in page widths), `opacity` hides or fades it.
+ * - Slide: the target is drawn at the landing slot; the places between are
+ *   hidden, so a jump shows only the current place and the target.
+ * - Fade: the target is drawn over the current slot. Whichever of the two is
+ *   drawn on top (the later page in the row) carries the fade, so the cross-fade
+ *   never shows the canvas through both.
  */
-export function inboxOuterPanShouldActivate(
-  isInboxHost: boolean,
-  innerTabIndex: number,
+export function placeTapPageFrame(
+  page: number,
+  transition: PlaceTapTransition | null,
+  progress: number,
+): { offsetPages: number; opacity: number } {
+  "worklet";
+  if (!transition) {
+    return { offsetPages: 0, opacity: 1 };
+  }
+  const { from, to, mode } = transition;
+  if (mode === "fade") {
+    if (page === to) {
+      return { offsetPages: from - to, opacity: to > from ? progress : 1 };
+    }
+    if (page === from) {
+      return { offsetPages: 0, opacity: to < from ? 1 - progress : 1 };
+    }
+    return { offsetPages: 0, opacity: 1 };
+  }
+  const landing = from + Math.sign(to - from);
+  if (page === to) {
+    return { offsetPages: landing - to, opacity: 1 };
+  }
+  const between = page > Math.min(from, to) && page < Math.max(from, to);
+  return { offsetPages: 0, opacity: between ? 0 : 1 };
+}
+
+/** Whether sideways content is at its start and its end (1 pt slack). */
+export function placeScrollEdges(
+  offsetX: number,
+  contentWidth: number,
+  viewportWidth: number,
+): { atStart: boolean; atEnd: boolean } {
+  "worklet";
+  const max = Math.max(0, contentWidth - viewportWidth);
+  return { atStart: offsetX <= 1, atEnd: offsetX >= max - 1 };
+}
+
+/**
+ * Swipe lock (Tab bar revision 2026-12-03, rule 5): may the tab swipe take a
+ * horizontal gesture? Always, unless it started on sideways content
+ * (`onContent`). Then only once that content is at its edge in the finger's
+ * direction: a finger to the left needs its end, to the right its start.
+ */
+export function placeSwipeLockYields(
   translationX: number,
-  innerConsumesSwipe = true,
+  onContent: boolean,
+  atStart: boolean,
+  atEnd: boolean,
 ): boolean {
   "worklet";
-  if (!isInboxHost || !innerConsumesSwipe) {
+  if (!onContent) {
     return true;
   }
-  const direction: PlaceSwipeDirection = translationX < 0 ? 1 : -1;
-  if (direction === 1) {
-    return innerTabIndex === 1;
+  if (translationX < 0) {
+    return atEnd;
   }
-  return innerTabIndex === 0;
+  if (translationX > 0) {
+    return atStart;
+  }
+  return false;
 }
+
+/** Horizontal travel before a place pan activates. */
+export const PLACE_PAN_ACTIVE_X = 12;
+/** Vertical travel that fails a place pan so lists can scroll. */
+export const PLACE_PAN_FAIL_Y = 16;
 
 /**
  * NativeTabs can leave the outgoing tab on-screen for a few frames after

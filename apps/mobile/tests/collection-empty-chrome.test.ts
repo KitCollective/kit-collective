@@ -53,15 +53,15 @@ describe("Native tab bar chrome", () => {
       expect(source).toContain("PlacePagerScreen");
     }
     expect(jersey).not.toContain("PlacePagerScreen");
-    expect(swipe).toContain("inboxYieldsToPlaceSwipe");
-    expect(swipe).toContain("inboxOuterPanShouldActivate");
+    // The Indbakke inner pager is gone (slice 4); its swipe hand-off went with it.
+    expect(swipe).not.toContain("inboxOuterPanShouldActivate");
+    expect(swipe).toContain("placeSwipeLockYields");
     expect(layout).toContain("prefetchPlaceOverviews");
     expect(layout).toContain("place-home-warmup");
     expect(pager).toContain("GestureDetector");
-    expect(pager).toContain("inboxOuterPanShouldActivate");
     expect(pager).not.toContain("blocksExternalGesture");
-    expect(pager).toContain("requireExternalGestureToFail");
-    expect(pager).toContain("inboxInnerConsumesSwipe");
+    expect(pager).not.toContain("inboxInnerConsumesSwipe");
+    expect(pager).toContain("placeSwipeLockYields");
     expect(inbox).not.toContain("InboxInnerPager");
     expect(inbox).not.toContain("inboxPagerNative");
     expect(inbox).not.toContain("react-native-pager-view");

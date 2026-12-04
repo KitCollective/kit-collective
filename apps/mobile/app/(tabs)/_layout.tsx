@@ -15,7 +15,8 @@ import {
   prefetchPlaceOverviews,
   resetPlaceOverviewPrefetch,
 } from "@/navigation/place-overview-prefetch";
-import { PlaceSwipeProvider } from "@/navigation/place-swipe-context";
+import { type PlaceId, placeTabIntercepted } from "@/navigation/place-swipe";
+import { PlaceSwipeProvider, usePlaceSwipe } from "@/navigation/place-swipe-context";
 import { tabBarHidden } from "@/navigation/tab-bar-visibility";
 import { useAppearanceOptional } from "@/theme/appearance";
 import { WishlistBadgeProvider } from "@/wishlist/wishlist-badge";
@@ -26,6 +27,11 @@ import { WishlistBadgeProvider } from "@/wishlist/wishlist-badge";
  * Samling (center, Skjoldet), Ønsker, Profil — the same order as the swipe row
  * (`PLACE_ORDER`). Icons only: each label is hidden but stays the tab's Danish
  * accessibility name. Capture is not a tab — it is the header action on Samling.
+ *
+ * A tap on another tab while a place home is shown is held back from the
+ * native switch (`disabled`, iOS `preventNativeSelection`) and handed to that
+ * home's pager, which slides like a swipe and then navigates (revision
+ * 2026-12-03, rule 4). The tab already shown is never held back.
  */
 export default function TabsLayout() {
   const { accessToken } = useAuth();
@@ -95,74 +101,108 @@ export default function TabsLayout() {
     <InboxChromeProvider refreshUnreadCount={refreshUnreadCount}>
       <WishlistBadgeProvider refreshUnseenCount={refreshWishlistUnseenCount}>
         <PlaceSwipeProvider>
-          <NativeTabs
+          <PlaceTabs
             hidden={tabBarHidden(segments, params)}
-            tintColor={tint}
-            labelStyle={{ color: label }}
-          >
-            <NativeTabs.Trigger
-              name="search"
-              disableAutomaticContentInsets
-              contentStyle={tabContentStyle}
-            >
-              <NativeTabs.Trigger.Label hidden>
-                {copy.navigation.tabs.search}
-              </NativeTabs.Trigger.Label>
-              <NativeTabs.Trigger.Icon renderingMode="template" src={tabBarIcons.search} />
-            </NativeTabs.Trigger>
-
-            <NativeTabs.Trigger
-              name="inbox"
-              disableAutomaticContentInsets
-              contentStyle={tabContentStyle}
-            >
-              <NativeTabs.Trigger.Label hidden>
-                {copy.navigation.tabs.inbox}
-              </NativeTabs.Trigger.Label>
-              <NativeTabs.Trigger.Icon renderingMode="template" src={tabBarIcons.inbox} />
-              {unreadCount > 0 ? (
-                <NativeTabs.Trigger.Badge>{String(unreadCount)}</NativeTabs.Trigger.Badge>
-              ) : null}
-            </NativeTabs.Trigger>
-
-            <NativeTabs.Trigger
-              name="collection"
-              disableAutomaticContentInsets
-              contentStyle={tabContentStyle}
-            >
-              <NativeTabs.Trigger.Label hidden>
-                {copy.navigation.tabs.collection}
-              </NativeTabs.Trigger.Label>
-              <NativeTabs.Trigger.Icon renderingMode="template" src={tabBarIcons.collection} />
-            </NativeTabs.Trigger>
-
-            <NativeTabs.Trigger
-              name="wishlist"
-              disableAutomaticContentInsets
-              contentStyle={tabContentStyle}
-            >
-              <NativeTabs.Trigger.Label hidden>
-                {copy.navigation.tabs.wishlist}
-              </NativeTabs.Trigger.Label>
-              <NativeTabs.Trigger.Icon renderingMode="template" src={tabBarIcons.wishlist} />
-              {wishlistUnseenCount > 0 ? (
-                <NativeTabs.Trigger.Badge>{String(wishlistUnseenCount)}</NativeTabs.Trigger.Badge>
-              ) : null}
-            </NativeTabs.Trigger>
-
-            <NativeTabs.Trigger
-              name="profile"
-              disableAutomaticContentInsets
-              contentStyle={tabContentStyle}
-            >
-              <NativeTabs.Trigger.Label hidden>
-                {copy.navigation.tabs.profile}
-              </NativeTabs.Trigger.Label>
-              <NativeTabs.Trigger.Icon renderingMode="template" src={tabBarIcons.profile} />
-            </NativeTabs.Trigger>
-          </NativeTabs>
+            tint={tint}
+            label={label}
+            tabContentStyle={tabContentStyle}
+            unreadCount={unreadCount}
+            wishlistUnseenCount={wishlistUnseenCount}
+          />
         </PlaceSwipeProvider>
       </WishlistBadgeProvider>
     </InboxChromeProvider>
+  );
+}
+
+type PlaceTabsProps = {
+  hidden: boolean;
+  tint: ReturnType<typeof DynamicColorIOS> | string;
+  label: ReturnType<typeof DynamicColorIOS> | string;
+  tabContentStyle: { backgroundColor: ReturnType<typeof DynamicColorIOS> | string };
+  unreadCount: number;
+  wishlistUnseenCount: number;
+};
+
+function PlaceTabs({
+  hidden,
+  tint,
+  label,
+  tabContentStyle,
+  unreadCount,
+  wishlistUnseenCount,
+}: PlaceTabsProps) {
+  const { drivingPlace, driveTap } = usePlaceSwipe();
+  const tapMotion = (place: PlaceId) => ({
+    disabled: placeTabIntercepted(place, drivingPlace),
+    listeners: {
+      tabPress: (event: { data: { isPrevented: boolean } }) => {
+        if (event.data.isPrevented) {
+          driveTap(place);
+        }
+      },
+    },
+  });
+
+  return (
+    <NativeTabs hidden={hidden} tintColor={tint} labelStyle={{ color: label }}>
+      <NativeTabs.Trigger
+        name="search"
+        {...tapMotion("search")}
+        disableAutomaticContentInsets
+        contentStyle={tabContentStyle}
+      >
+        <NativeTabs.Trigger.Label hidden>{copy.navigation.tabs.search}</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Icon renderingMode="template" src={tabBarIcons.search} />
+      </NativeTabs.Trigger>
+
+      <NativeTabs.Trigger
+        name="inbox"
+        {...tapMotion("inbox")}
+        disableAutomaticContentInsets
+        contentStyle={tabContentStyle}
+      >
+        <NativeTabs.Trigger.Label hidden>{copy.navigation.tabs.inbox}</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Icon renderingMode="template" src={tabBarIcons.inbox} />
+        {unreadCount > 0 ? (
+          <NativeTabs.Trigger.Badge>{String(unreadCount)}</NativeTabs.Trigger.Badge>
+        ) : null}
+      </NativeTabs.Trigger>
+
+      <NativeTabs.Trigger
+        name="collection"
+        {...tapMotion("collection")}
+        disableAutomaticContentInsets
+        contentStyle={tabContentStyle}
+      >
+        <NativeTabs.Trigger.Label hidden>
+          {copy.navigation.tabs.collection}
+        </NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Icon renderingMode="template" src={tabBarIcons.collection} />
+      </NativeTabs.Trigger>
+
+      <NativeTabs.Trigger
+        name="wishlist"
+        {...tapMotion("wishlist")}
+        disableAutomaticContentInsets
+        contentStyle={tabContentStyle}
+      >
+        <NativeTabs.Trigger.Label hidden>{copy.navigation.tabs.wishlist}</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Icon renderingMode="template" src={tabBarIcons.wishlist} />
+        {wishlistUnseenCount > 0 ? (
+          <NativeTabs.Trigger.Badge>{String(wishlistUnseenCount)}</NativeTabs.Trigger.Badge>
+        ) : null}
+      </NativeTabs.Trigger>
+
+      <NativeTabs.Trigger
+        name="profile"
+        {...tapMotion("profile")}
+        disableAutomaticContentInsets
+        contentStyle={tabContentStyle}
+      >
+        <NativeTabs.Trigger.Label hidden>{copy.navigation.tabs.profile}</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Icon renderingMode="template" src={tabBarIcons.profile} />
+      </NativeTabs.Trigger>
+    </NativeTabs>
   );
 }

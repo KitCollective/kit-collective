@@ -1,10 +1,5 @@
 import { type ReactNode, useState } from "react";
-import {
-  type LayoutChangeEvent,
-  Pressable as NativePressable,
-  ScrollView,
-  View,
-} from "react-native";
+import { type LayoutChangeEvent, Pressable as NativePressable, View } from "react-native";
 import Animated, { cubicBezier } from "react-native-reanimated";
 import { resolvePhotoUrl } from "@/api/collection";
 import type { CrestFilter } from "@/collection/collection-view-model";
@@ -15,6 +10,7 @@ import {
 } from "@/collection/crest-filter-bar-style";
 import { useKitTheme } from "@/kit-theme";
 import { copy } from "@/locales";
+import { SwipeLockedScrollView } from "@/navigation/place-swipe-lock";
 import { Crest, IconButton, Text } from "@/ui";
 
 type CrestFilterBarProps = {
@@ -73,8 +69,7 @@ export function CrestFilterBar({
           onPress={onViewControlPress}
         />
       </View>
-      <ScrollView
-        horizontal
+      <SwipeLockedScrollView
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={style.content}
       >
@@ -112,7 +107,7 @@ export function CrestFilterBar({
             }}
           />
         )}
-      </ScrollView>
+      </SwipeLockedScrollView>
     </View>
   );
 }
