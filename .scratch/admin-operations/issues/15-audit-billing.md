@@ -1,6 +1,6 @@
 # 15 · Comp and Offer changes are audited
 
-Status: built, not merged
+Status: merged on development 2026-12-02
 Blocked by: 14
 write-scope: apps/api/src/billing/**, apps/api/src/admin/admin-billing.controller.ts, apps/api/src/admin/admin-collection*.ts, apps/api/src/audit/**, packages/domain/src/**, .scratch/admin-operations/**
 Stories: 26, 28

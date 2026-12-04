@@ -1,6 +1,6 @@
 # 25 · Staff can hide a jersey and restore it
 
-Status: built, not merged
+Status: merged on development 2026-12-04
 Blocked by: 21; ADR-0074 accepted 2026-12-02
 write-scope: packages/db/**, packages/domain/src/**, packages/api-contract/src/**, apps/api/src/collection/**, apps/api/src/match/**, apps/api/src/identity/identity.service.ts, apps/api/src/moderation/**, apps/api/src/admin/**, apps/api/tests/**, apps/admin/src/**, CONTEXT.md, .scratch/admin-operations/**
 Stories: 39

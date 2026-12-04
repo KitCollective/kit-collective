@@ -1,6 +1,6 @@
 # 33 · Staff can read a reported Conversation, with a reason
 
-Status: built
+Status: merged on development 2026-12-04
 Blocked by: 32, ADR-0075 accepted
 write-scope: docs/adr/0075-staff-read-only-reported-conversations.md, CONTEXT.md, packages/domain/src/**, packages/api-contract/src/admin/**, apps/api/src/collection/**, apps/api/src/admin/**, apps/api/tests/**, apps/admin/src/**, .scratch/admin-operations/**
 Stories: 37, 38, 48c

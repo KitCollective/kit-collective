@@ -1,6 +1,6 @@
 # 14 · A role change leaves a Staff audit record
 
-Status: built, not merged
+Status: merged on development 2026-12-02
 Blocked by: none
 write-scope: packages/db/**, packages/domain/src/**, packages/api-contract/src/admin/**, packages/api-contract/src/index.ts, apps/api/src/audit/**, apps/api/src/app.module.ts, apps/api/src/admin/admin-collection*.ts, apps/api/src/admin/admin-audit.controller.ts, apps/api/src/admin/admin.module.ts, .scratch/admin-operations/**
 Stories: 26, 28, 31

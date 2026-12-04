@@ -1,6 +1,6 @@
 # 17 · A Staff revoke shows in the audit log and in the Collector's Auth events
 
-Status: built, not merged
+Status: merged on development 2026-12-02
 Blocked by: 14
 write-scope: apps/api/src/identity/**, apps/api/src/admin/admin-collection.controller.ts, packages/domain/src/**, packages/db/**, packages/api-contract/src/identity/**, apps/admin/src/pages/auth-event-labels.ts, apps/admin/src/pages/**, .scratch/admin-operations/**
 Stories: 26, 28, 32

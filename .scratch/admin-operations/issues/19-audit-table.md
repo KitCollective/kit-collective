@@ -1,6 +1,6 @@
 # 19 · Staff can read the audit log in Admin
 
-Status: built, not merged
+Status: merged on development 2026-12-02
 Blocked by: 14
 write-scope: apps/admin/src/pages/CollectorsPage.tsx, apps/admin/src/pages/**, apps/admin/src/components/**, apps/admin/src/styles/admin.css, .scratch/admin-operations/**
 Stories: 29
