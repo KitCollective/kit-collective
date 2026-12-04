@@ -489,7 +489,6 @@ export default function CaptureOverviewScreen() {
             />
           }
           conditionTitle={copy.jerseyDetail.condition.title}
-          conditionHint={copy.jerseyDetail.condition.hint}
           condition={
             <JerseyConditionScale
               testID="overview-condition"

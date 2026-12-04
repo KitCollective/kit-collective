@@ -14,14 +14,28 @@ export const jerseyDetail: Copy["jerseyDetail"] = {
   condition: {
     title: conditionTitle,
     hint: "1 is worn out, 10 is as new",
-    lowEnd: "Worn",
-    highEnd: "As new",
+    /** Under the stars while nothing is chosen. */
+    choose: "Choose condition",
+    /** The number under the stars. */
+    outOfTen: (condition: number) => `${condition}/10`,
+    /** One word under the stars, so the number reads as the jersey's state, not a review. */
+    words: {
+      worn: "Worn",
+      used: "Used",
+      good: "Good",
+      veryGood: "Very good",
+      nearlyNew: "Nearly new",
+      asNew: "As new",
+    },
     /** Caption under the large number in a facts row. */
     ofTen: "Condition out of 10",
     /** How a list or a one-line summary names it. */
     inList: (condition: number) => `condition ${condition}`,
     /** What a screen reader says for the value. */
     spoken: (condition: number) => `${condition} out of 10`,
+    /** What a screen reader says for the value on the stars. */
+    spokenWithWord: (condition: number, word: string) =>
+      `${condition} out of 10, ${word.toLocaleLowerCase("en")}`,
     notChosen: "Not chosen",
     dismissSheet: "Close condition",
   },

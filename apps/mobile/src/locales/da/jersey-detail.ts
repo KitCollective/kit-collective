@@ -13,14 +13,28 @@ export const jerseyDetail = {
   condition: {
     title: conditionTitle,
     hint: "1 er slidt, 10 er som ny",
-    lowEnd: "Slidt",
-    highEnd: "Som ny",
+    /** Under the stars while nothing is chosen. */
+    choose: "Vælg stand",
+    /** The number under the stars. */
+    outOfTen: (condition: number) => `${condition}/10`,
+    /** One word under the stars, so the number reads as the jersey's state, not a review. */
+    words: {
+      worn: "Slidt",
+      used: "Brugt",
+      good: "God",
+      veryGood: "Meget god",
+      nearlyNew: "Næsten som ny",
+      asNew: "Som ny",
+    },
     /** Caption under the large number in a facts row. */
     ofTen: "Stand af 10",
     /** How a list or a one-line summary names it. */
     inList: (condition: number) => `stand ${condition}`,
     /** What a screen reader says for the value. */
     spoken: (condition: number) => `${condition} af 10`,
+    /** What a screen reader says for the value on the stars. */
+    spokenWithWord: (condition: number, word: string) =>
+      `${condition} af 10, ${word.toLocaleLowerCase("da")}`,
     notChosen: "Ikke valgt",
     dismissSheet: "Luk stand",
   },

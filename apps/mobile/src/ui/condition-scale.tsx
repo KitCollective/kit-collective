@@ -1,21 +1,34 @@
-import { JERSEY_CONDITIONS, type JerseyCondition } from "@kit/domain";
+import { Ionicons } from "@expo/vector-icons";
+import type { JerseyCondition } from "@kit/domain";
 import { useEffect, useRef, useState } from "react";
 import { View } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import Animated, {
-  cubicBezier,
+  Easing,
   useAnimatedStyle,
   useSharedValue,
+  withSequence,
   withSpring,
+  withTiming,
 } from "react-native-reanimated";
 import { performHaptic, useKitTheme } from "@/kit-theme";
-import { conditionAtPosition, stepCondition } from "./condition-scale-math";
-import { type ConditionScaleSurface, conditionScaleStyle } from "./condition-scale-style";
+import {
+  conditionAtPosition,
+  STAR_COUNT,
+  type StarFill,
+  starFill,
+  starOf,
+  stepCondition,
+} from "./condition-scale-math";
+import { conditionScaleStyle } from "./condition-scale-style";
+import { conditionScaleNumber, conditionScaleSpoken, conditionWord } from "./condition-scale-words";
 import { Text } from "./text";
 
 /** How far a finger moves sideways before it is a drag, and up or down before it is a scroll. */
 const DRAG_ACTIVATE = 4;
 const DRAG_FAIL = 12;
+
+const STARS = Array.from({ length: STAR_COUNT }, (_, index) => index);
 
 export type ConditionScaleProps = {
   /** Null while nothing is chosen. */
@@ -26,95 +39,42 @@ export type ConditionScaleProps = {
   onRelease?: (value: JerseyCondition) => void;
   /** What is being rated, for screen readers. */
   label: string;
-  /** The value in words, for screen readers. */
-  valueText: string;
-  /** What the two ends mean, for screen readers. */
-  hint?: string;
-  /** Captions under the two ends. */
-  lowEnd?: string;
-  highEnd?: string;
   testID?: string;
-  /** What the row sits on. */
-  surface?: ConditionScaleSurface;
 };
 
 /**
- * A whole number from 1 to 10: tap a number or drag along the row. The cells are narrower
- * than a hit target, so the row is also one adjustable control for screen readers.
+ * The 1–10 condition as five stars with halves: tap a half or drag across, and the fill
+ * follows the finger. The number and one word under the stars say what the value means.
+ * For screen readers the row is one adjustable control.
  */
-export function ConditionScale({
-  value,
-  onChange,
-  onRelease,
-  label,
-  valueText,
-  hint,
-  lowEnd,
-  highEnd,
-  testID,
-  surface,
-}: ConditionScaleProps) {
+export function ConditionScale({ value, onChange, onRelease, label, testID }: ConditionScaleProps) {
   const theme = useKitTheme();
-  const style = conditionScaleStyle(theme, { surface });
-  const [width, setWidth] = useState(0);
-  const cellWidth = Math.max(width - theme.space.xs * 2, 0) / JERSEY_CONDITIONS.length;
+  const style = conditionScaleStyle(theme);
+  const starWidth = style.star.width;
 
   // The gesture reports faster than the owner re-renders.
   const chosen = useRef(value);
   chosen.current = value;
-  const dragging = useRef(false);
-  const placed = useRef(false);
-  const thumbX = useSharedValue(0);
+  // The star a finger last moved the value into, counted so each half step grows it again.
+  const [pulse, setPulse] = useState({ star: -1, count: 0 });
 
-  const reduced = theme.motion.reduced;
-  const spring = theme.motion.spring.release;
-
-  useEffect(() => {
-    if (value === null || cellWidth <= 0) {
-      placed.current = false;
-      return;
-    }
-    if (dragging.current) {
-      return;
-    }
-    const rest = (value - 1) * cellWidth;
-    // The thumb appears where it belongs; it only travels between two choices.
-    thumbX.set(reduced || !placed.current ? rest : withSpring(rest, spring));
-    placed.current = true;
-  }, [value, cellWidth, reduced, spring, thumbX]);
-
-  const choose = (next: JerseyCondition) => {
+  const choose = (next: JerseyCondition, byFinger: boolean) => {
     if (next === chosen.current) {
       return;
     }
     chosen.current = next;
     performHaptic(theme, "step");
+    if (byFinger) {
+      setPulse((last) => ({ star: starOf(next), count: last.count + 1 }));
+    }
     onChange(next);
   };
 
-  const at = (x: number) => conditionAtPosition(x, width, theme.space.xs);
-
-  const follow = (x: number) => {
-    const next = at(x);
-    if (next === null) {
-      return;
-    }
-    if (!reduced) {
-      const free = x - theme.space.xs - cellWidth / 2;
-      thumbX.set(Math.min(Math.max(free, 0), cellWidth * (JERSEY_CONDITIONS.length - 1)));
-    }
-    choose(next);
-  };
+  const follow = (x: number) => choose(conditionAtPosition(x, starWidth), true);
 
   const release = (x: number) => {
-    dragging.current = false;
-    const next = at(x);
-    if (next === null) {
-      return;
-    }
-    choose(next);
-    const rest = (next - 1) * cellWidth;
-    thumbX.set(reduced ? rest : withSpring(rest, spring));
+    const next = conditionAtPosition(x, starWidth);
+    choose(next, true);
     onRelease?.(next);
   };
 
@@ -122,15 +82,9 @@ export function ConditionScale({
     .runOnJS(true)
     .activeOffsetX([-DRAG_ACTIVATE, DRAG_ACTIVATE])
     .failOffsetY([-DRAG_FAIL, DRAG_FAIL])
-    .onStart((event) => {
-      dragging.current = true;
-      follow(event.x);
-    })
+    .onStart((event) => follow(event.x))
     .onUpdate((event) => follow(event.x))
-    .onEnd((event) => release(event.x))
-    .onFinalize(() => {
-      dragging.current = false;
-    });
+    .onEnd((event) => release(event.x));
   const tap = Gesture.Tap()
     .runOnJS(true)
     .onEnd((event, success) => {
@@ -138,8 +92,6 @@ export function ConditionScale({
         release(event.x);
       }
     });
-
-  const thumbStyle = useAnimatedStyle(() => ({ transform: [{ translateX: thumbX.get() }] }));
 
   return (
     <View>
@@ -150,53 +102,103 @@ export function ConditionScale({
           accessible
           accessibilityRole="adjustable"
           accessibilityLabel={label}
-          accessibilityValue={{ text: valueText }}
-          accessibilityHint={hint}
+          accessibilityValue={{ text: conditionScaleSpoken(value) }}
           accessibilityActions={[{ name: "increment" }, { name: "decrement" }]}
           onAccessibilityAction={(event) => {
             const action = event.nativeEvent.actionName;
             if (action === "increment" || action === "decrement") {
-              choose(stepCondition(chosen.current, action));
+              choose(stepCondition(chosen.current, action), false);
             }
           }}
-          onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
-          style={style.track}
+          style={style.stars}
         >
-          {value !== null && cellWidth > 0 ? (
-            <Animated.View style={[style.thumb, { width: cellWidth }, thumbStyle]} />
-          ) : null}
-          {JERSEY_CONDITIONS.map((condition) => (
-            <View key={condition} style={style.cell}>
-              <Animated.View
-                style={{
-                  transform: [{ scale: condition === value ? style.chosenScale : 1 }],
-                  transitionProperty: "transform",
-                  transitionDuration: theme.motion.duration.quick,
-                  transitionTimingFunction: cubicBezier(...theme.motion.easing.out),
-                }}
-              >
-                <Text
-                  variant="seasonSm"
-                  numberOfLines={1}
-                  maxFontSizeMultiplier={style.digitMaxScale}
-                >
-                  {condition}
-                </Text>
-              </Animated.View>
-            </View>
+          {STARS.map((index) => (
+            <Star
+              key={index}
+              fill={starFill(value, index)}
+              pulse={pulse.star === index ? pulse.count : 0}
+            />
           ))}
         </View>
       </GestureDetector>
-      {lowEnd || highEnd ? (
-        <View style={style.ends} accessibilityElementsHidden importantForAccessibility="no">
-          <Text variant="caption" color="contentSecondary">
-            {lowEnd}
-          </Text>
-          <Text variant="caption" color="contentSecondary">
-            {highEnd}
-          </Text>
-        </View>
-      ) : null}
+      <Reading value={value} />
     </View>
+  );
+}
+
+/** One 44 pt star. A new `pulse` grows it to 1.1, and it settles without overshoot. */
+function Star({ fill, pulse }: { fill: StarFill; pulse: number }) {
+  const theme = useKitTheme();
+  const style = conditionScaleStyle(theme);
+  const scale = useSharedValue(1);
+  const { activeScale, settle } = style;
+  const { duration, easing } = theme.motion;
+
+  useEffect(() => {
+    if (pulse === 0 || activeScale === 1) {
+      return;
+    }
+    scale.set(
+      withSequence(
+        withTiming(activeScale, { duration: duration.press, easing: Easing.bezier(...easing.out) }),
+        withSpring(1, settle),
+      ),
+    );
+  }, [pulse, activeScale, settle, duration.press, easing.out, scale]);
+
+  const grown = useAnimatedStyle(() => ({ transform: [{ scale: scale.get() }] }));
+
+  return (
+    <Animated.View style={[style.star, grown]}>
+      <Ionicons name="star-outline" size={style.glyph} color={style.outlineColor} />
+      {fill === "empty" ? null : (
+        <View style={style.fill}>
+          <Ionicons
+            name={fill === "full" ? "star" : "star-half"}
+            size={style.glyph}
+            color={style.filledColor}
+          />
+        </View>
+      )}
+    </Animated.View>
+  );
+}
+
+/** "9/10 Næsten som ny" under the stars; it fades up whenever the value changes. */
+function Reading({ value }: { value: JerseyCondition | null }) {
+  const theme = useKitTheme();
+  const style = conditionScaleStyle(theme);
+  const opacity = useSharedValue(1);
+  const shown = useRef(value);
+  const { fadeFrom } = style;
+  const { duration, easing } = theme.motion;
+
+  useEffect(() => {
+    if (shown.current === value) {
+      return;
+    }
+    shown.current = value;
+    opacity.set(
+      withSequence(
+        withTiming(fadeFrom, { duration: 0 }),
+        withTiming(1, { duration: duration.quick, easing: Easing.bezier(...easing.out) }),
+      ),
+    );
+  }, [value, fadeFrom, duration.quick, easing.out, opacity]);
+
+  const faded = useAnimatedStyle(() => ({ opacity: opacity.get() }));
+  const number = conditionScaleNumber(value);
+
+  return (
+    <Animated.View
+      style={[style.reading, faded]}
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+    >
+      {number === null ? null : <Text variant="seasonSm">{number}</Text>}
+      <Text variant="label" color={number === null ? "contentSecondary" : "contentPrimary"}>
+        {conditionWord(value)}
+      </Text>
+    </Animated.View>
   );
 }

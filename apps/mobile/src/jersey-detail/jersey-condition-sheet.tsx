@@ -53,8 +53,6 @@ export function JerseyConditionSheet({
         value={chosen}
         onChange={setChosen}
         onRelease={finish}
-        lowEnd={copy.jerseyDetail.condition.lowEnd}
-        highEnd={copy.jerseyDetail.condition.highEnd}
       />
     </Sheet>
   );
