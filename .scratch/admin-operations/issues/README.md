@@ -1,6 +1,6 @@
 # Admin operations: tickets
 
-Local tickets (no Linear for now; decided 2026-12-01). Spec: `../spec.md`. A milestone is cut when the one before is done. Milestone 1 (01 to 13) is merged on `development` (2026-12-02). Milestone 2 (14 to 20) is merged on `development` (2026-12-02). Milestone 3 (21 to 33) is merged on `development` and its demo held (2026-12-04). Milestone 4 (34 to 40) is merged on `development` and its demo held (2026-12-04).
+Local tickets (no Linear for now; decided 2026-12-01). Spec: `../spec.md`. A milestone is cut when the one before is done. Milestone 1 (01 to 13) is merged on `development` (2026-12-02). Milestone 2 (14 to 20) is merged on `development` (2026-12-02). Milestone 3 (21 to 33) is merged on `development` and its demo held (2026-12-04). Milestone 4 (34 to 40) is merged on `development` and its demo held (2026-12-04). Milestone 9 (41 to 53) is drafted; Nicklas chose it before Milestones 5 to 8 (2026-12-04), so every later page is built once in the new shell.
 
 ## Milestone 1: Admin is correct (merged)
 
@@ -87,3 +87,32 @@ New actions and target types for the closed lists: `ingest_job.started`, `ingest
 All seven tickets are built (2026-12-04). Milestone 8's story 79 (map a value once) is met by 39 and 40. Sponsors and Kit type values are left out of the mappings (no issue waits on them); a manufacturer alias set by a mapping has no Admin page to show on yet.
 
 The demo held on 2026-12-04, in a browser against the API with #642's code and a local database: a dry run for Inverness Caledonian Thistle from Coverage (2 pages, 2 credits), the job started, paused and resumed, an issue resolved with a resolution, and an unmapped competition mapped (1 issue resolved, 1 page queued to parse again, 0 credits); the Audit table held all five steps. It found that the Issues list failed as soon as the image worker had raised an issue (its stage `image` was missing from the domain list), that a job's stop reason showed as its stored code, and that the budget's active jobs did not count a reparse a mapping had queued; all three are fixed after the milestone.
+
+## Milestone 9: Admin 2.0 shell and the pages that exist today
+
+Design lock: `docs/design-system.md`, Revision 2026-12-04 (Admin 2.0), locked by Nicklas in `/to-design` (#646). No ticket starts before it is merged.
+
+| Ticket | What it adds | Blocked by |
+| --- | --- | --- |
+| 41 | The new shell: a left rail with every place, the open-report count, the old shell gone | none |
+| 42 | One sheet, toast, menu, select and segmented control; every Staff action moved onto them | 41 |
+| 43 | The shared data table, starting with Collectors | 41, 42 |
+| 44 | Filters with counts per column | 43 |
+| 45 | Reports and Conversations on the table and record pages | 42, 43 |
+| 46 | A Collector's page and the Jerseys list | 42, 43 |
+| 47 | Clubs, competitions, players and the Ingest views on the table | 43 |
+| 48 | Vision Matcher: misses in plain words, proposals ranked | 42, 43 |
+| 49 | Security: sign-ins and detections, a decision per detection | 42, 43 |
+| 50 | Offer: what a change touches, now and after with a reason | 42 |
+| 51 | Find (⌘K) | 41 |
+| 52 | Login and reset as the new card; a non-Staff account is told so | 41 |
+| 53 | The old shell's pieces deleted, the Audit log on the table, the demo | 43 to 52 |
+
+Proposed order: 41, then 42 and 43 one at a time (both touch every page), then 44 to 52 (each its own place; 51 and 52 can run beside the others), then 53.
+
+To settle before build:
+- 41 moves the chrome of every page at once and deletes the old shell; the page bodies follow ticket by ticket. The lock's rollout line reads as if a page moves whole; Nicklas confirms this reading.
+- 42's quick reasons per moderation action (a proposal is in the ticket).
+- 46 keeps tables where the prototype shows 3:4 photo cards and a timeline; those need a short `/to-design` Gap first.
+
+Milestone 9 is done when the demo holds: Find opens a Collector; Collectors filtered to trials and sorted by join date; a Vision miss read in plain words and a proposal applied; the Offer asks before it changes; every page runs in the new shell on the shared table, and the old shell is gone.
