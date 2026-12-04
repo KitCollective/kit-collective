@@ -9,6 +9,7 @@ export const adminStamdataEntityTypeSchema = z.enum([
   "club_season",
   "kit",
   "player",
+  "national_team",
 ]);
 
 export type AdminStamdataEntityType = z.infer<typeof adminStamdataEntityTypeSchema>;
@@ -24,6 +25,8 @@ export const adminStamdataRowSchema = z
     clubLabel: z.string().optional(),
     seasonLabel: z.string().optional(),
     countryLabel: z.string().optional(),
+    /** The country's ISO 3166 alpha-2 code, for its flag (Admin 2.0 · 5, Flag). */
+    countryCode: z.string().optional(),
     leagueLabel: z.string().optional(),
     dateOfBirth: z.string().nullable().optional(),
     kitType: z.enum(KIT_TYPES).optional(),
@@ -36,9 +39,38 @@ export const adminStamdataRowSchema = z
 
 export type AdminStamdataRow = z.infer<typeof adminStamdataRowSchema>;
 
+const listCount = z.number().int().nonnegative();
+
+/** The lists on the shared data table (ticket 47): how many match, out of all, and the filters. */
 export const adminStamdataListSchema = z
   .object({
-    total: z.number().int().nonnegative(),
+    total: listCount,
+    /** Every row of this list, before the search and the filters. */
+    totalAll: listCount,
+    /** Clubs and teams only: the rows each view would show under the search and the filters. */
+    views: z.object({ club: listCount, national_team: listCount }).strict().optional(),
+    /** Each filter's values with their count under the search and the other filters. */
+    facets: z
+      .object({
+        country: z.array(
+          z
+            .object({
+              value: z.string().uuid(),
+              label: z.string().nullable(),
+              code: z.string(),
+              count: listCount,
+            })
+            .strict(),
+        ),
+        league: z
+          .array(
+            z
+              .object({ value: z.string().uuid(), label: z.string().nullable(), count: listCount })
+              .strict(),
+          )
+          .optional(),
+      })
+      .strict(),
     rows: z.array(adminStamdataRowSchema),
   })
   .strict();
@@ -59,7 +91,7 @@ const uuidListSchema = z.preprocess((value) => {
 export const adminStamdataQuerySchema = z
   .object({
     q: z.string().trim().optional(),
-    entityType: z.enum(["club", "league", "player"]).optional(),
+    entityType: z.enum(["club", "national_team", "league", "player"]).optional(),
     countryIds: uuidListSchema,
     leagueIds: uuidListSchema,
     seasonId: z.string().uuid().optional(),
@@ -71,10 +103,14 @@ export const adminStamdataQuerySchema = z
     path: ["seasonId"],
     message: "Only the club list filters by Season",
   })
-  .refine((query) => !query.leagueIds || query.entityType !== "league", {
-    path: ["leagueIds"],
-    message: "The league list does not filter by league",
-  });
+  .refine(
+    (query) =>
+      !query.leagueIds || (query.entityType !== "league" && query.entityType !== "national_team"),
+    {
+      path: ["leagueIds"],
+      message: "The league and national team lists do not filter by league",
+    },
+  );
 
 export type AdminStamdataQuery = z.infer<typeof adminStamdataQuerySchema>;
 
@@ -319,6 +355,12 @@ export const adminSeasonDrillSchema = z
   .strict();
 
 export type AdminSeasonDrill = z.infer<typeof adminSeasonDrillSchema>;
+
+export const adminNationalTeamIdParamSchema = z
+  .object({
+    nationalTeamId: z.string().uuid(),
+  })
+  .strict();
 
 export const adminClubIdParamSchema = z
   .object({

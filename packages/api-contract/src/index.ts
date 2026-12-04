@@ -78,6 +78,7 @@ export {
   adminLeagueDrillSchema,
   adminLeagueIdParamSchema,
   adminLeagueSeasonOptionSchema,
+  adminNationalTeamIdParamSchema,
   adminPlayerClubSeasonSchema,
   adminPlayerDrillSchema,
   adminPlayerIdParamSchema,
