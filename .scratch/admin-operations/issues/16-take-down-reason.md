@@ -1,6 +1,6 @@
 # 16 · A Take-down needs a reason and is audited
 
-Status: built, not merged
+Status: merged on development 2026-12-02
 Blocked by: 14
 write-scope: apps/api/src/admin/admin-collection*.ts, apps/api/src/collection/**, packages/api-contract/src/admin/collectors.ts, packages/domain/src/**, apps/admin/src/pages/CollectorJerseyDrillPage.tsx, apps/admin/src/components/**, apps/admin/src/styles/admin.css, .scratch/admin-operations/**
 Stories: 27, 28

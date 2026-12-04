@@ -1,6 +1,6 @@
 # 20 · The Collector drill shows the Staff actions on that Collector
 
-Status: built, not merged
+Status: merged on development 2026-12-02
 Blocked by: 14
 write-scope: apps/admin/src/pages/CollectorUserDrillPage.tsx, apps/admin/src/pages/**, apps/admin/src/components/**, .scratch/admin-operations/**
 Stories: 30

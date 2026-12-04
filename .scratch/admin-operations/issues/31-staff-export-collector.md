@@ -1,6 +1,6 @@
 # 31 · Staff can export a Collector's data for them
 
-Status: built, not merged
+Status: merged on development 2026-12-04
 Blocked by: none; built on 30 (#594) for the audit list and the Collector drill
 write-scope: packages/domain/src/**, packages/api-contract/src/admin/**, apps/api/src/identity/**, apps/api/src/admin/**, apps/api/tests/**, apps/admin/src/**, .scratch/admin-operations/**
 Stories: 46

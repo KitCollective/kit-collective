@@ -1,6 +1,6 @@
 # 30 · Staff can delete a Collector on request
 
-Status: built, not merged
+Status: merged on development 2026-12-04
 Blocked by: the self-delete fix (#591); built on 21 (#587) for the audit lists
 write-scope: packages/domain/src/**, packages/api-contract/src/admin/**, packages/api-contract/src/identity/role.ts, packages/api-contract/src/index.ts, apps/api/src/identity/**, apps/api/src/admin/**, apps/api/tests/**, apps/admin/src/**, .scratch/admin-operations/**
 Stories: 45, 47

@@ -1,6 +1,6 @@
 # 28 · A suspended Collector is gone for everyone else
 
-Status: built
+Status: merged on development 2026-12-04
 Blocked by: 27
 write-scope: apps/api/src/moderation/**, apps/api/src/admin/admin-collection.service.ts, apps/api/src/collection/**, apps/api/src/identity/identity.service.ts, apps/api/src/notify/**, apps/api/src/match/**, apps/api/tests/**, .scratch/admin-operations/**
 Stories: 41 (others), 42 (mail, push, Bids)

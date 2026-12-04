@@ -1,6 +1,6 @@
 # 22 · A report filed from a jersey names that jersey
 
-Status: built, not merged
+Status: merged on development 2026-12-04
 Blocked by: 21
 write-scope: packages/db/**, packages/api-contract/src/**, apps/api/src/moderation/**, apps/api/tests/**, apps/mobile/src/api/moderation.ts, apps/mobile/src/search/moderation-sheet.tsx, apps/mobile/src/search/browse-view-model.ts, apps/mobile/app/(tabs)/search/[jerseyId].tsx, apps/mobile/app/(tabs)/search/peer/[handle].tsx, apps/mobile/tests/**, apps/mobile/src/**/*.test.ts*, apps/admin/src/pages/**, apps/admin/src/components/**, .scratch/admin-operations/**
 Stories: 33a

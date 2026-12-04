@@ -1,4 +1,11 @@
 import {
+  type AdminIngestBudget,
+  type AdminIngestJobList,
+  type AdminIngestJobQuery,
+  adminIngestBudgetSchema,
+  adminIngestJobListSchema,
+} from "@kit/api-contract";
+import {
   type ClubOverviewFilter,
   type ConnectionSource,
   clubDetail,
@@ -13,6 +20,7 @@ import {
   JobRequestError,
   listIngestJobItems,
   listIngestJobs,
+  listIngestJobsPage,
   listIssues,
   parseJobScope,
   resolveIssue,
@@ -259,8 +267,51 @@ export class IngestService {
   }
 
   budget() {
-    const raw = process.env.INGEST_MONTHLY_CREDIT_BUDGET;
-    const monthly = raw && Number.isFinite(Number(raw)) ? Number(raw) : null;
-    return creditBudget(this.pool, monthly);
+    return creditBudget(this.pool, monthlyCreditBudget());
   }
+
+  /** The jobs for Staff in Admin: one page, newest first, with who asked (ticket 34). */
+  async adminJobs(query: AdminIngestJobQuery): Promise<AdminIngestJobList> {
+    const page = await listIngestJobsPage(this.pool, {
+      status: query.status,
+      limit: query.limit,
+      offset: query.offset,
+    });
+    return adminIngestJobListSchema.parse({
+      total: page.total,
+      rows: page.rows.map((job) => ({
+        id: job.id,
+        scope: job.scope,
+        mode: job.mode,
+        status: job.status,
+        statusReason: job.statusReason,
+        items: job.progress,
+        itemTotal: job.itemTotal,
+        creditsUsed: job.creditsUsed,
+        creditsEstimated: job.creditsEstimated,
+        maxCredits: job.maxCredits,
+        requestedBy: job.requestedBy,
+        createdAt: job.createdAt,
+        startedAt: job.startedAt,
+        finishedAt: job.finishedAt,
+      })),
+    });
+  }
+
+  /** The month's credits for Staff in Admin: the same read the signed API answers. */
+  async adminBudget(): Promise<AdminIngestBudget> {
+    const budget = await creditBudget(this.pool, monthlyCreditBudget());
+    return adminIngestBudgetSchema.parse({
+      monthlyBudget: budget.monthlyBudget,
+      creditsUsedThisMonth: budget.creditsUsedThisMonth,
+      creditsRemainingThisMonth: budget.creditsRemainingThisMonth,
+      activeJobs: budget.activeJobs,
+    });
+  }
+}
+
+/** The month's credit budget from the environment; null when none is set. */
+function monthlyCreditBudget(): number | null {
+  const raw = process.env.INGEST_MONTHLY_CREDIT_BUDGET;
+  return raw && Number.isFinite(Number(raw)) ? Number(raw) : null;
 }

@@ -1,6 +1,6 @@
 # 23 · A report drill, and the open count in the shell
 
-Status: built, not merged
+Status: merged on development 2026-12-04
 Blocked by: 21
 write-scope: packages/api-contract/src/admin/**, packages/api-contract/src/index.ts, apps/api/src/moderation/**, apps/api/src/admin/**, apps/api/tests/**, apps/admin/src/**, .scratch/admin-operations/**
 Stories: 35, 36

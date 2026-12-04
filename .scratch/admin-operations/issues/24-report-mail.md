@@ -1,6 +1,6 @@
 # 24 · Staff is mailed when a report is filed
 
-Status: built, not merged
+Status: merged on development 2026-12-04
 Blocked by: 21 (links to the drill from 23)
 write-scope: apps/api/src/moderation/**, apps/api/src/notify/**, apps/api/tests/**, .scratch/admin-operations/**
 Stories: 48

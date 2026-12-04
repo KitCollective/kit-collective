@@ -1,6 +1,6 @@
 # 32 · Staff can find a Conversation without reading it
 
-Status: built
+Status: merged on development 2026-12-04
 Blocked by: 21
 write-scope: packages/api-contract/src/admin/**, apps/api/src/collection/**, apps/api/src/admin/**, apps/api/tests/**, apps/admin/src/**, .scratch/admin-operations/**
 Stories: 48a, 48b

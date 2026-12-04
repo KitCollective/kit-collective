@@ -1,6 +1,6 @@
 # 26 · The owner sees a notice on a jersey Staff hid
 
-Status: built, not merged
+Status: merged on development 2026-12-04
 Blocked by: 25
 write-scope: packages/api-contract/src/**, apps/api/src/collection/**, apps/api/tests/**, apps/mobile/src/**, apps/mobile/app/**, .scratch/admin-operations/**
 Stories: 40

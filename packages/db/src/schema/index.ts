@@ -9,6 +9,10 @@ import {
   ENTITLEMENT_SOURCES,
   EXTERNAL_ID_ENTITY_TYPES,
   HONOUR_SUBJECT_TYPES,
+  INGEST_ITEM_STATUSES,
+  INGEST_JOB_MODES,
+  INGEST_JOB_SCOPES,
+  INGEST_JOB_STATUSES,
   JERSEY_CONDITION_MAX,
   JERSEY_CONDITION_MIN,
   JERSEY_SIZES,
@@ -1756,28 +1760,7 @@ export const SOURCE_FETCH_METHODS = [
   "manual_save",
   "internet_archive",
 ] as const;
-export const INGEST_JOB_SCOPES = ["url", "urls", "clubs", "season_range"] as const;
-export const INGEST_JOB_MODES = ["fetch", "reparse", "revalidate"] as const;
-export const INGEST_JOB_STATUSES = [
-  "queued",
-  "running",
-  "paused",
-  "paused_blocked",
-  "completed",
-  "failed",
-  "cancelled",
-] as const;
-export const INGEST_ITEM_STATUSES = [
-  "pending",
-  "fetching",
-  "fetched",
-  "parsing",
-  "validated",
-  "quarantined",
-  "failed",
-  "skipped",
-  "cancelled",
-] as const;
+export { INGEST_ITEM_STATUSES, INGEST_JOB_MODES, INGEST_JOB_SCOPES, INGEST_JOB_STATUSES };
 
 export const ingestSourceEnum = pgEnum("ingest_source", INGEST_SOURCES);
 export const sourceItemKindEnum = pgEnum("source_item_kind", SOURCE_ITEM_KINDS);
