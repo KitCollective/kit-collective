@@ -449,7 +449,7 @@ export const adminPlayerDrillSchema = z
 export type AdminPlayerDrill = z.infer<typeof adminPlayerDrillSchema>;
 
 /** Entity types the Master Data list API can emit as clickable rows. */
-export const ADMIN_STAMDATA_LIST_ENTITY_TYPES = [
+export const ADMIN_CATALOG_LIST_ENTITY_TYPES = [
   "club",
   "league",
   "player",

@@ -1,5 +1,5 @@
 import {
-  type ADMIN_STAMDATA_LIST_ENTITY_TYPES,
+  type ADMIN_CATALOG_LIST_ENTITY_TYPES,
   type AdminStamdataRow,
   adminStamdataListSchema,
 } from "@kit/api-contract";
@@ -17,7 +17,7 @@ import { Segmented } from "../components/Segmented.js";
 export const CATALOG_PAGE_SIZE = 25;
 
 /** The catalog place: Clubs and teams, Competitions or Players. */
-type MasterDataTable = (typeof ADMIN_STAMDATA_LIST_ENTITY_TYPES)[number];
+type MasterDataTable = (typeof ADMIN_CATALOG_LIST_ENTITY_TYPES)[number];
 
 /** What one list shows: Clubs and teams is two lists, a Club and a National team view. */
 type CatalogList = MasterDataTable | "national_team";

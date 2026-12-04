@@ -37,7 +37,7 @@ export {
   grantCompResponseSchema,
 } from "./admin/billing.js";
 export {
-  ADMIN_STAMDATA_LIST_ENTITY_TYPES,
+  ADMIN_CATALOG_LIST_ENTITY_TYPES,
   type AdminClubDrill,
   type AdminClubIdParam,
   type AdminClubSeasonDrill,
