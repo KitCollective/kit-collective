@@ -1,4 +1,3 @@
-import { Ionicons } from "@expo/vector-icons";
 import { MAX_USER_JERSEY_PHOTOS } from "@kit/domain";
 import { CameraView, useCameraPermissions } from "expo-camera";
 import { useFocusEffect } from "expo-router";
@@ -13,6 +12,7 @@ import { buildTheme } from "@/kit-theme/theme";
 import { copy } from "@/locales";
 import { useKitFontsEnabled } from "@/theme/brand-fonts";
 import { useStableSafeAreaInsets } from "@/theme/use-stable-safe-area-insets";
+import { IconButton } from "@/ui";
 import { textStyle } from "@/ui/text-style";
 
 const CAMERA_CAPTURE_QUALITY = 0.8;
@@ -146,14 +146,13 @@ export function CaptureCameraSession({
     <View style={[style.root, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
       <StatusBar style="light" />
       <View style={style.header}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={copy.capture.common.close}
+        <IconButton
+          variant="soft"
+          icon="close"
+          label={copy.capture.common.close}
           onPress={onClose}
-          style={style.headerSide}
-        >
-          <Ionicons name="close" size={dark.space.xl} color={dark.color.contentPrimary} />
-        </Pressable>
+          testID="camera-close"
+        />
         <View style={style.headerCount}>
           <Text style={text("headingSm")}>
             {copy.capture.camera.count(photoUris.length, MAX_USER_JERSEY_PHOTOS)}

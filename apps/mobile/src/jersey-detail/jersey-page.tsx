@@ -69,14 +69,14 @@ export function JerseyPage({
           </ScrollView>
           <View style={style.chrome} pointerEvents="box-none">
             <IconButton
-              variant="onPhoto"
+              variant="soft"
               icon="chevron-back"
               label={backLabel}
               onPress={onBack}
               testID="jersey-detail-back"
             />
             <IconButton
-              variant="onPhoto"
+              variant="soft"
               icon="ellipsis-horizontal"
               label={moreLabel}
               onPress={onMore}
