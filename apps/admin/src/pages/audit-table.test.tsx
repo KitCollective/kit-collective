@@ -318,6 +318,22 @@ describe("The Audit table", () => {
     expect(lastAudit()?.has("actorId")).toBe(false);
   });
 
+  it("opens filtered to one target from a toast, and drops it again (ticket 42)", async () => {
+    await open(
+      `/collectors?table=audit&audit_action=user_jersey.hidden&audit_target=user_jersey&audit_target_id=${STAFF.id}`,
+    );
+    expect(lastAudit()?.get("targetId")).toBe(STAFF.id);
+    expect(lastAudit()?.get("action")).toBe("user_jersey.hidden");
+    await press("Clear the one target");
+    expect(lastAudit()?.has("targetId")).toBe(false);
+    expect(lastAudit()?.get("action")).toBe("user_jersey.hidden");
+  });
+
+  it("sends no target that is not an id", async () => {
+    await open("/collectors?table=audit&audit_target_id=someone");
+    expect(lastAudit()?.has("targetId")).toBe(false);
+  });
+
   it("offers no details for a record without fields, and shows times in words", async () => {
     rows = [
       record(30, { action: "sessions.revoked", before: null, after: null }),

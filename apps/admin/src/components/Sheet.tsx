@@ -1,9 +1,16 @@
 import { type ReactNode, useEffect, useRef } from "react";
 
-type ConfirmSheetProps = {
+/** A value a confirmation changes, shown as now → after. */
+export type SheetChange = { label: string; now: string; after: string };
+
+type SheetProps = {
   open: boolean;
+  /** The question the Sheet asks ("Hide this jersey?"). */
   title: string;
+  /** One paragraph of consequence: what happens and to whom. */
   description: string;
+  /** Now → after, when the action changes a value. */
+  changes?: readonly SheetChange[];
   confirmLabel: string;
   onClose: () => void;
   onConfirm: () => void;
@@ -18,10 +25,17 @@ type ConfirmSheetProps = {
 const FOCUSABLE_SELECTOR =
   'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])';
 
-export function ConfirmSheet({
+/**
+ * The Admin 2.0 Sheet (docs/design-system.md, Revision 2026-12-04; ticket 42): from the right, a
+ * question, its consequence, now and after, the fields, and a confirm named after the action.
+ * ⌘↵ or Ctrl+↵ confirms; while it works the confirm keeps its name and width and refuses a second
+ * press.
+ */
+export function Sheet({
   open,
   title,
   description,
+  changes,
   confirmLabel,
   onClose,
   onConfirm,
@@ -29,14 +43,19 @@ export function ConfirmSheet({
   confirmDisabled = false,
   confirmTone = "destructive",
   children,
-}: ConfirmSheetProps) {
+}: SheetProps) {
   const panelRef = useRef<HTMLDivElement>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
   const onCloseRef = useRef(onClose);
+  const confirmRef = useRef({ onConfirm, ready: !confirming && !confirmDisabled });
 
   useEffect(() => {
     onCloseRef.current = onClose;
   }, [onClose]);
+
+  useEffect(() => {
+    confirmRef.current = { onConfirm, ready: !confirming && !confirmDisabled };
+  }, [onConfirm, confirming, confirmDisabled]);
 
   useEffect(() => {
     if (!open) {
@@ -49,6 +68,14 @@ export function ConfirmSheet({
     function onKeyDown(event: KeyboardEvent) {
       if (event.key === "Escape") {
         onCloseRef.current();
+        return;
+      }
+
+      if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
+        event.preventDefault();
+        if (confirmRef.current.ready) {
+          confirmRef.current.onConfirm();
+        }
         return;
       }
 
@@ -119,6 +146,28 @@ export function ConfirmSheet({
       >
         <h2>{title}</h2>
         <p className="type-body">{description}</p>
+        {changes && changes.length > 0 ? (
+          <table className="sheet-changes">
+            <thead>
+              <tr>
+                <th scope="col">
+                  <span className="sr-only">Value</span>
+                </th>
+                <th scope="col">Now</th>
+                <th scope="col">After</th>
+              </tr>
+            </thead>
+            <tbody>
+              {changes.map((change) => (
+                <tr key={change.label}>
+                  <th scope="row">{change.label}</th>
+                  <td className="type-mono">{change.now}</td>
+                  <td className="type-mono">{change.after}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        ) : null}
         {children}
         <div className="toolbar">
           <button
@@ -134,9 +183,14 @@ export function ConfirmSheet({
             className={`btn btn-${confirmTone} btn-primary--auto`}
             onClick={onConfirm}
             disabled={confirming || confirmDisabled}
+            aria-busy={confirming}
           >
-            {confirming ? "Working…" : confirmLabel}
+            <span className="btn-label">{confirmLabel}</span>
+            {confirming ? <span className="btn-spinner" aria-hidden="true" /> : null}
           </button>
+          <kbd className="sheet-shortcut" title="Confirm with ⌘↵ or Ctrl+↵">
+            ⌘↵
+          </kbd>
         </div>
       </div>
     </div>

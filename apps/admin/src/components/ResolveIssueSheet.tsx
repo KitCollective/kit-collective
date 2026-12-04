@@ -2,7 +2,8 @@ import type { AdminIngestIssueRow } from "@kit/api-contract";
 import { useEffect, useState } from "react";
 import { apiFetch } from "../api/client.js";
 import { useAuth } from "../auth/AuthProvider.js";
-import { ConfirmSheet } from "./ConfirmSheet.js";
+import { Sheet } from "./Sheet.js";
+import { useToast } from "./Toast.js";
 import { type FoundOrganization, useOrganizationSearch } from "./use-organization-search.js";
 
 /**
@@ -19,6 +20,7 @@ export function ResolveIssueSheet({
   onResolved: () => void;
 }) {
   const { token } = useAuth();
+  const toast = useToast();
   const [resolution, setResolution] = useState("");
   const [search, setSearch] = useState("");
   const [club, setClub] = useState<FoundOrganization | null>(null);
@@ -51,6 +53,10 @@ export function ResolveIssueSheet({
         }),
       });
       onResolved();
+      toast.show({
+        message: club ? `Issue resolved; mapped to ${club.name}.` : "Issue resolved.",
+        audit: { action: "ingest_issue.resolved", targetType: "ingest_issue", targetId: issue.id },
+      });
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : "The issue could not be resolved");
     } finally {
@@ -59,7 +65,7 @@ export function ResolveIssueSheet({
   }
 
   return (
-    <ConfirmSheet
+    <Sheet
       open={issue !== null}
       title="Resolve this issue?"
       description="It leaves the open list. The resolution is kept on the issue and in the audit log."
@@ -131,6 +137,6 @@ export function ResolveIssueSheet({
           onChange={(event) => setResolution(event.target.value)}
         />
       </div>
-    </ConfirmSheet>
+    </Sheet>
   );
 }

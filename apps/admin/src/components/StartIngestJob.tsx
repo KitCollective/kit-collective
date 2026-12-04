@@ -7,7 +7,9 @@ import {
 import { useEffect, useState } from "react";
 import { apiFetch } from "../api/client.js";
 import { useAuth } from "../auth/AuthProvider.js";
-import { ConfirmSheet } from "./ConfirmSheet.js";
+import { Select } from "./Select.js";
+import { Sheet } from "./Sheet.js";
+import { useToast } from "./Toast.js";
 import { useOrganizationSearch } from "./use-organization-search.js";
 
 export type Picked = { id: string; name: string };
@@ -54,6 +56,7 @@ export function StartIngestJobSheet({
   onStarted: () => void;
 }) {
   const { token } = useAuth();
+  const toast = useToast();
   const [kind, setKind] = useState<ScopeKind>("clubs");
   const [search, setSearch] = useState("");
   const found = useOrganizationSearch(search);
@@ -126,8 +129,12 @@ export function StartIngestJobSheet({
       if (dryRun) {
         setPreview(adminIngestStartPreviewSchema.parse(answer));
       } else {
-        adminIngestJobRowSchema.parse(answer);
+        const job = adminIngestJobRowSchema.parse(answer);
         onStarted();
+        toast.show({
+          message: "Job started.",
+          audit: { action: "ingest_job.started", targetType: "ingest_job", targetId: job.id },
+        });
       }
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : "The job could not be started");
@@ -158,156 +165,140 @@ export function StartIngestJobSheet({
   const ready = request(false) !== null;
 
   return (
-    <>
-      <ConfirmSheet
-        open={open}
-        title="Start an ingest job"
-        description="Pick what to fetch and check what it takes. Starting uses credits and is kept in the audit log."
-        confirmLabel="Start job"
-        confirmTone="primary"
-        confirming={busy}
-        confirmDisabled={!preview || preview.refusal !== null}
-        onClose={() => {
-          if (!busy) {
-            onClose();
-          }
-        }}
-        onConfirm={() => void send(false)}
-      >
-        {error ? <div className="banner-error">{error}</div> : null}
-        <fieldset className="field field-choices">
-          <legend>Scope</legend>
-          <label>
-            <input
-              type="radio"
-              name="ingest-scope"
-              value="clubs"
-              checked={kind === "clubs"}
-              disabled={busy}
-              onChange={() => setKind("clubs")}
-            />
-            Clubs or national teams
-          </label>
-          <label>
-            <input
-              type="radio"
-              name="ingest-scope"
-              value="season_range"
-              checked={kind === "season_range"}
-              disabled={busy}
-              onChange={() => setKind("season_range")}
-            />
-            Season range
-          </label>
-        </fieldset>
+    <Sheet
+      open={open}
+      title="Start an ingest job"
+      description="Pick what to fetch and check what it takes. Starting uses credits and is kept in the audit log."
+      confirmLabel="Start job"
+      confirmTone="primary"
+      confirming={busy}
+      confirmDisabled={!preview || preview.refusal !== null}
+      onClose={() => {
+        if (!busy) {
+          onClose();
+        }
+      }}
+      onConfirm={() => void send(false)}
+    >
+      {error ? <div className="banner-error">{error}</div> : null}
+      <Select
+        id="ingest-scope"
+        label="Scope"
+        value={kind}
+        disabled={busy}
+        options={[
+          { value: "clubs", label: "Clubs or national teams" },
+          { value: "season_range", label: "Season range" },
+        ]}
+        onChange={setKind}
+      />
 
-        <div className="field">
-          <label htmlFor="ingest-org-search">
-            {kind === "clubs" ? "Clubs or national teams" : "Only these clubs (optional)"}
-          </label>
-          <input
-            id="ingest-org-search"
-            type="search"
-            value={search}
-            disabled={busy}
-            placeholder="Search by name"
-            onChange={(event) => setSearch(event.target.value)}
-          />
-          {found.length > 0 ? (
-            <ul className="pick-list" aria-label="Matches">
-              {found
-                .filter((item) => !picked.some((chosen) => chosen.id === item.id))
-                .map((item) => (
-                  <li key={item.id}>
-                    <button
-                      type="button"
-                      className="btn btn-tertiary"
-                      onClick={() => setPicked((current) => [...current, item])}
-                    >
-                      {`Add ${item.name}`}
-                    </button>
-                  </li>
-                ))}
-            </ul>
-          ) : null}
-          {picked.length > 0 ? (
-            <ul className="pick-list" aria-label="Picked">
-              {picked.map((item) => (
+      <div className="field">
+        <label htmlFor="ingest-org-search">
+          {kind === "clubs" ? "Clubs or national teams" : "Only these clubs (optional)"}
+        </label>
+        <input
+          id="ingest-org-search"
+          type="search"
+          value={search}
+          disabled={busy}
+          placeholder="Search by name"
+          onChange={(event) => setSearch(event.target.value)}
+        />
+        {found.length > 0 ? (
+          <ul className="pick-list" aria-label="Matches">
+            {found
+              .filter((item) => !picked.some((chosen) => chosen.id === item.id))
+              .map((item) => (
                 <li key={item.id}>
                   <button
                     type="button"
-                    className="chip"
-                    aria-label={`Remove ${item.name}`}
-                    onClick={() =>
-                      setPicked((current) => current.filter((chosen) => chosen.id !== item.id))
-                    }
+                    className="btn btn-tertiary"
+                    onClick={() => setPicked((current) => [...current, item])}
                   >
-                    {item.name}
+                    {`Add ${item.name}`}
                   </button>
                 </li>
               ))}
-            </ul>
-          ) : null}
-        </div>
-
-        <div className="field">
-          <label htmlFor="ingest-season-from">
-            {kind === "clubs" ? "From season (optional)" : "From season"}
-          </label>
-          <input
-            id="ingest-season-from"
-            value={seasonFrom}
-            disabled={busy}
-            placeholder="2010/11"
-            onChange={(event) => setSeasonFrom(event.target.value)}
-          />
-        </div>
-        <div className="field">
-          <label htmlFor="ingest-season-to">
-            {kind === "clubs" ? "To season (optional)" : "To season"}
-          </label>
-          <input
-            id="ingest-season-to"
-            value={seasonTo}
-            disabled={busy}
-            placeholder="2012/13"
-            onChange={(event) => setSeasonTo(event.target.value)}
-          />
-        </div>
-        <div className="field">
-          <label htmlFor="ingest-cap">Credit cap (optional)</label>
-          <input
-            id="ingest-cap"
-            inputMode="numeric"
-            value={cap}
-            disabled={busy}
-            onChange={(event) => setCap(event.target.value)}
-          />
-        </div>
-
-        <div className="toolbar toolbar--actions">
-          <button
-            type="button"
-            className="btn btn-secondary"
-            disabled={busy || !ready}
-            onClick={() => void send(true)}
-          >
-            Check pages and credits
-          </button>
-        </div>
-        {preview ? (
-          <section aria-label="Check">
-            <p className="type-body">
-              {`${preview.pages} ${preview.pages === 1 ? "page" : "pages"}, ${preview.creditsEstimated} credits. ${
-                preview.creditsRemainingThisMonth === null
-                  ? "No monthly budget is set."
-                  : `${preview.creditsRemainingThisMonth} credits remain this month.`
-              }`}
-            </p>
-            {preview.refusal ? <div className="banner-error">{preview.refusal}</div> : null}
-          </section>
+          </ul>
         ) : null}
-      </ConfirmSheet>
-    </>
+        {picked.length > 0 ? (
+          <ul className="pick-list" aria-label="Picked">
+            {picked.map((item) => (
+              <li key={item.id}>
+                <button
+                  type="button"
+                  className="chip"
+                  aria-label={`Remove ${item.name}`}
+                  onClick={() =>
+                    setPicked((current) => current.filter((chosen) => chosen.id !== item.id))
+                  }
+                >
+                  {item.name}
+                </button>
+              </li>
+            ))}
+          </ul>
+        ) : null}
+      </div>
+
+      <div className="field">
+        <label htmlFor="ingest-season-from">
+          {kind === "clubs" ? "From season (optional)" : "From season"}
+        </label>
+        <input
+          id="ingest-season-from"
+          value={seasonFrom}
+          disabled={busy}
+          placeholder="2010/11"
+          onChange={(event) => setSeasonFrom(event.target.value)}
+        />
+      </div>
+      <div className="field">
+        <label htmlFor="ingest-season-to">
+          {kind === "clubs" ? "To season (optional)" : "To season"}
+        </label>
+        <input
+          id="ingest-season-to"
+          value={seasonTo}
+          disabled={busy}
+          placeholder="2012/13"
+          onChange={(event) => setSeasonTo(event.target.value)}
+        />
+      </div>
+      <div className="field">
+        <label htmlFor="ingest-cap">Credit cap (optional)</label>
+        <input
+          id="ingest-cap"
+          inputMode="numeric"
+          value={cap}
+          disabled={busy}
+          onChange={(event) => setCap(event.target.value)}
+        />
+      </div>
+
+      <div className="toolbar toolbar--actions">
+        <button
+          type="button"
+          className="btn btn-secondary"
+          disabled={busy || !ready}
+          onClick={() => void send(true)}
+        >
+          Check pages and credits
+        </button>
+      </div>
+      {preview ? (
+        <section aria-label="Check">
+          <p className="type-body">
+            {`${preview.pages} ${preview.pages === 1 ? "page" : "pages"}, ${preview.creditsEstimated} credits. ${
+              preview.creditsRemainingThisMonth === null
+                ? "No monthly budget is set."
+                : `${preview.creditsRemainingThisMonth} credits remain this month.`
+            }`}
+          </p>
+          {preview.refusal ? <div className="banner-error">{preview.refusal}</div> : null}
+        </section>
+      ) : null}
+    </Sheet>
   );
 }

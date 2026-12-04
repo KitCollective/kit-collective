@@ -27,7 +27,9 @@ import { useAdminChrome } from "../components/AdminShell.js";
 import { AuthenticatedImage } from "../components/AuthenticatedImage.js";
 import { HeaderSearch } from "../components/HeaderSearch.js";
 import { oneOf, useListAddress } from "../components/list-address.js";
+import { Sheet } from "../components/Sheet.js";
 import { lastPage, pageParams, TablePagination } from "../components/TablePagination.js";
+import { useToast } from "../components/Toast.js";
 import { AuditTable } from "./AuditTable.js";
 import { formatAuthDateTime, formatAuthEventKind } from "./auth-event-labels.js";
 import { ConversationsTable } from "./ConversationsTable.js";
@@ -191,6 +193,12 @@ export function CollectorsPage({ tables }: { tables?: readonly UserDataTable[] }
   const q = searchLabel ? addressSearch : "";
   const [focusedRowIndex, setFocusedRowIndex] = useState(0);
   const [pendingImproveId, setPendingImproveId] = useState<string | null>(null);
+  // The proposal and decision the Sheet asks about (ticket 42).
+  const [deciding, setDeciding] = useState<{
+    row: AdminVisionImproveRow;
+    action: "apply" | "dismiss";
+  } | null>(null);
+  const toast = useToast();
   const [improveFailure, setImproveFailure] = useState<string | null>(null);
   const [improveDecisions, setImproveDecisions] = useState(0);
   const [refreshFailure, setRefreshFailure] = useState<string | null>(null);
@@ -394,6 +402,15 @@ export function CollectorsPage({ tables }: { tables?: readonly UserDataTable[] }
       if (body !== undefined) {
         adminVisionImproveRowSchema.parse(body);
       }
+      setDeciding(null);
+      toast.show({
+        message: action === "apply" ? "Proposal applied." : "Proposal dismissed.",
+        audit: {
+          action: action === "apply" ? "vision_improve.applied" : "vision_improve.dismissed",
+          targetType: "vision_improve",
+          targetId: id,
+        },
+      });
     } catch (mutateError) {
       setImproveFailure(
         mutateError instanceof Error
@@ -523,9 +540,6 @@ export function CollectorsPage({ tables }: { tables?: readonly UserDataTable[] }
       ) : (
         <>
           {error ? <div className="banner-error">{error}</div> : null}
-          {improveFailure && table === "vision-improve" ? (
-            <div className="banner-error">{improveFailure}</div>
-          ) : null}
           {refreshFailure ? (
             <div className="banner-error">
               {`Auth security could not be refreshed. ${refreshFailure} These are the detections stored earlier.`}
@@ -777,7 +791,8 @@ export function CollectorsPage({ tables }: { tables?: readonly UserDataTable[] }
                                 aria-busy={pending}
                                 aria-label={`Apply ${row.fingerprint}`}
                                 onClick={() => {
-                                  void mutateVisionImprove(row.id, "apply");
+                                  setImproveFailure(null);
+                                  setDeciding({ row, action: "apply" });
                                 }}
                               >
                                 Apply
@@ -789,7 +804,8 @@ export function CollectorsPage({ tables }: { tables?: readonly UserDataTable[] }
                                 aria-busy={pending}
                                 aria-label={`Dismiss ${row.fingerprint}`}
                                 onClick={() => {
-                                  void mutateVisionImprove(row.id, "dismiss");
+                                  setImproveFailure(null);
+                                  setDeciding({ row, action: "dismiss" });
                                 }}
                               >
                                 Dismiss
@@ -838,6 +854,32 @@ export function CollectorsPage({ tables }: { tables?: readonly UserDataTable[] }
           />
         </>
       )}
+
+      <Sheet
+        open={deciding !== null}
+        title={deciding?.action === "dismiss" ? "Dismiss this proposal?" : "Apply this proposal?"}
+        description={
+          deciding?.action === "dismiss"
+            ? "It leaves the open proposals and Vision keeps matching as it does. It is kept in the audit log."
+            : "Vision maps what was suggested to what Collectors chose from now on. It is kept in the audit log."
+        }
+        confirmLabel={deciding?.action === "dismiss" ? "Dismiss" : "Apply"}
+        confirmTone="primary"
+        confirming={pendingImproveId !== null}
+        onClose={() => {
+          if (pendingImproveId === null) {
+            setDeciding(null);
+          }
+        }}
+        onConfirm={() => {
+          if (deciding) {
+            void mutateVisionImprove(deciding.row.id, deciding.action);
+          }
+        }}
+      >
+        {improveFailure ? <div className="banner-error">{improveFailure}</div> : null}
+        {deciding ? <p className="type-mono">{deciding.row.fingerprint}</p> : null}
+      </Sheet>
     </div>
   );
 }

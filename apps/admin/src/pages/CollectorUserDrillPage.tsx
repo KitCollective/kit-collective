@@ -13,11 +13,12 @@ import { useApiResource } from "../api/use-api-resource.js";
 import { useAuth } from "../auth/AuthProvider.js";
 import { AuthenticatedImage } from "../components/AuthenticatedImage.js";
 import { BackLink } from "../components/BackLink.js";
-import { ConfirmSheet } from "../components/ConfirmSheet.js";
 import { GrantCompSheet } from "../components/GrantCompSheet.js";
 import { useListAddress } from "../components/list-address.js";
+import { Sheet } from "../components/Sheet.js";
 import { SuspendCollector } from "../components/SuspendCollector.js";
 import { PAGE_SIZE, pageParams, TablePagination } from "../components/TablePagination.js";
+import { useToast } from "../components/Toast.js";
 import { formatAuthDateTime, formatAuthEventKind } from "./auth-event-labels.js";
 import { CollectorStaffActions } from "./CollectorStaffActions.js";
 
@@ -54,6 +55,7 @@ function localDatetimeToIso(value: string): string {
 export function CollectorUserDrillPage() {
   const { userId } = useParams();
   const { token, user: currentUser } = useAuth();
+  const toast = useToast();
   const navigate = useNavigate();
   const { page, change } = useListAddress();
   const path = userId ? `/admin/collectors/${userId}` : null;
@@ -180,6 +182,10 @@ export function CollectorUserDrillPage() {
       setStaffActions((count) => count + 1);
       setRoleSheetOpen(false);
       setPendingRole(null);
+      toast.show({
+        message: pendingRole === "admin" ? "Staff access granted." : "Staff access removed.",
+        audit: { action: "staff_access.changed", targetType: "user", targetId: userId },
+      });
     } catch (updateError) {
       setRoleError(updateError instanceof Error ? updateError.message : "Failed to update role");
     } finally {
@@ -211,6 +217,10 @@ export function CollectorUserDrillPage() {
       );
       setStaffActions((count) => count + 1);
       setGrantCompOpen(false);
+      toast.show({
+        message: "Comp granted.",
+        audit: { action: "entitlement.comp_granted", targetType: "user", targetId: userId },
+      });
     } catch (updateError) {
       setGrantCompError(
         updateError instanceof Error ? updateError.message : "Failed to grant comp",
@@ -230,6 +240,10 @@ export function CollectorUserDrillPage() {
       setStaffActions((count) => count + 1);
       setRevokes((count) => count + 1);
       setRevokeOpen(false);
+      toast.show({
+        message: "Sessions revoked.",
+        audit: { action: "sessions.revoked", targetType: "user", targetId: userId },
+      });
     } catch (revokeError) {
       setRoleError(
         revokeError instanceof Error ? revokeError.message : "Failed to revoke sessions",
@@ -258,6 +272,10 @@ export function CollectorUserDrillPage() {
       link.download = `kitcollective-export-${userId}.json`;
       link.click();
       URL.revokeObjectURL(address);
+      toast.show({
+        message: "Data exported.",
+        audit: { action: "user.exported", targetType: "user", targetId: userId },
+      });
     } catch (failure) {
       setRoleError(failure instanceof Error ? failure.message : "Failed to export the data");
     } finally {
@@ -280,6 +298,10 @@ export function CollectorUserDrillPage() {
       });
       setDeleteOpen(false);
       navigate("/collectors");
+      toast.show({
+        message: "Account deleted.",
+        audit: { action: "user.deleted", targetType: "user", targetId: userId },
+      });
     } catch (failure) {
       setDeleteError(failure instanceof Error ? failure.message : "Failed to delete the account");
     } finally {
@@ -360,9 +382,11 @@ export function CollectorUserDrillPage() {
               type="button"
               className="btn btn-secondary"
               disabled={exporting}
+              aria-busy={exporting}
               onClick={() => void exportCollector()}
             >
-              Export data
+              <span className="btn-label">Export data</span>
+              {exporting ? <span className="btn-spinner" aria-hidden="true" /> : null}
             </button>
             <button
               type="button"
@@ -531,7 +555,7 @@ export function CollectorUserDrillPage() {
         <CollectorStaffActions key={userId} userId={userId} revision={staffActions} />
       ) : null}
 
-      <ConfirmSheet
+      <Sheet
         open={roleSheetOpen}
         title={roleSheetTitle}
         description={roleSheetDescription}
@@ -546,7 +570,7 @@ export function CollectorUserDrillPage() {
         confirming={roleUpdating}
       />
 
-      <ConfirmSheet
+      <Sheet
         open={revokeOpen}
         title="Revoke this collector’s sessions?"
         description="Every Auth session for this User will stop working. They will need to sign in again."
@@ -560,7 +584,7 @@ export function CollectorUserDrillPage() {
         onConfirm={() => void confirmRevokeSessions()}
       />
 
-      <ConfirmSheet
+      <Sheet
         open={deleteOpen}
         title="Delete this account?"
         description={`This deletes ${collector?.email ?? "this collector"}, their jerseys, wishes and Conversations, as when they delete their account in the app. It cannot be undone. They get the account-deleted mail, and the reason is kept in the audit log.`}
@@ -587,7 +611,7 @@ export function CollectorUserDrillPage() {
             onChange={(event) => setDeleteReason(event.target.value)}
           />
         </div>
-      </ConfirmSheet>
+      </Sheet>
 
       <GrantCompSheet
         open={grantCompOpen}
