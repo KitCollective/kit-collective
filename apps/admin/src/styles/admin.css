@@ -1277,12 +1277,10 @@ img.monogram-slot {
   margin-top: var(--space-gap-md);
 }
 
-.offer-form,
 .sheet-panel form {
   max-width: 480px;
 }
 
-.offer-form .field input,
 .sheet-panel .field input {
   min-height: 44px;
   padding: 0 var(--space-inset-md);
@@ -2555,6 +2553,81 @@ img.monogram-slot {
 .filter-token-remove {
   padding-right: var(--space-inset-md);
   color: var(--content-secondary);
+}
+
+/* Ticket 50: the Offer place. Rows of the two store products and the trial in the main column, and
+ * what the Offer touches as label-over-value details in the right rail (docs/design-system.md,
+ * Revision 2026-12-04: record page, lines not boxes). */
+.offer-place {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: var(--space-inset-lg);
+  align-items: start;
+}
+
+.offer-rows {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.offer-rows thead th {
+  height: 40px;
+  padding: 0 var(--space-inset-sm);
+  border-bottom: 1px solid var(--border-subtle);
+  color: var(--content-secondary);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 18px;
+  text-align: left;
+}
+
+.offer-rows tbody th,
+.offer-rows tbody td {
+  height: 56px;
+  padding: 0 var(--space-inset-sm);
+  border-bottom: 1px solid var(--border-subtle);
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 20px;
+  text-align: left;
+}
+
+.offer-changed-by,
+.offer-changed-at {
+  display: block;
+}
+
+.offer-changed-at,
+.offer-changed-none {
+  color: var(--content-secondary);
+}
+
+.offer-rows tbody .offer-row-action {
+  text-align: right;
+}
+
+.offer-rail dl {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-inset-md);
+  margin: 0;
+}
+
+.offer-rail dt {
+  color: var(--content-secondary);
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 18px;
+}
+
+.offer-rail dd {
+  margin: 0;
+}
+
+@media (max-width: 900px) {
+  .offer-place {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 /* Ticket 52: the sign-in, reset and verify cards, and the Account page header
