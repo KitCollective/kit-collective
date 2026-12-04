@@ -134,8 +134,4 @@ export const firstSession = {
     slot: "Tilføj din første trøje",
     note: "Eksemplet blev ikke gemt.",
   },
-  /** Samling after the first Save. */
-  resultCollection: {
-    budCaption: "Bud kan lande i Indbakke i baggrunden.",
-  },
 };

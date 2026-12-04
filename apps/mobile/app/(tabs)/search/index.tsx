@@ -207,7 +207,7 @@ function SearchHome() {
           </SearchScroll>
         )
       ) : state === "empty" ? (
-        <SearchNotice title={copy.search.emptyTitle} body={copy.search.emptyBody} />
+        <SearchNotice title={copy.search.emptyTitle} />
       ) : (
         <SearchScroll bottomInset={tabBarPadding}>
           {shelves.map((shelf) => {

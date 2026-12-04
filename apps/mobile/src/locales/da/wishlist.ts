@@ -75,8 +75,7 @@ export const wishlist = {
   },
   sell: {
     header: "Ønsker",
-    title: "Få besked, når trøjen dukker op",
-    body: "Vi siger til, når en samler åbner den for bud.",
+    title: "Få besked, når den dukker op",
     exampleLabel: (title: string, newLabel: string) =>
       `Eksempel på et ønske, ${title}, ${newLabel}`,
     exampleTitle: "Arsenal, hjemme",

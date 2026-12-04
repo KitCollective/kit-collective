@@ -40,9 +40,7 @@ export const collection: Copy["collection"] = {
   },
   empty: {
     title: "The rack is empty",
-    body: "Start with the jersey you love most.",
-    camera: "Take photos",
-    gallery: "Choose from photos",
+    add: "Add jersey",
   },
   error: {
     title: "We can't load your collection",
@@ -50,8 +48,8 @@ export const collection: Copy["collection"] = {
     retry: "Try again",
   },
   offline: {
-    title: "No connection",
-    message: "You're seeing the collection as it was last time.",
+    label: "Offline",
+    hint: "You're seeing the collection as it was last time.",
   },
   loading: "Loading your collection",
   views,

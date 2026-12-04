@@ -67,7 +67,8 @@ export function SearchNotice({
   testID,
 }: {
   title: string;
-  body: string;
+  /** Left out on a root empty state: one line is enough there. */
+  body?: string;
   testID?: string;
 }) {
   const style = searchSectionStyle(useKitTheme());
@@ -77,9 +78,11 @@ export function SearchNotice({
       <Text variant="screenTitle" accessibilityRole="header">
         {title}
       </Text>
-      <Text variant="body" color="contentSecondary">
-        {body}
-      </Text>
+      {body ? (
+        <Text variant="body" color="contentSecondary">
+          {body}
+        </Text>
+      ) : null}
     </View>
   );
 }
