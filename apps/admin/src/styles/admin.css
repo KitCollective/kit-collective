@@ -117,7 +117,7 @@ a {
   padding: 0 var(--space-inset-sm) 4px;
   color: var(--content-secondary);
   font-family: var(--font-sans);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 400;
   line-height: 18px;
 }
@@ -149,10 +149,6 @@ a {
   background: var(--fill-secondary);
 }
 
-.rail-link[aria-current="page"] {
-  font-weight: 500;
-}
-
 .rail-link:focus-visible,
 .rail-account-button:focus-visible {
   outline: 2px solid var(--border-focus);
@@ -162,7 +158,8 @@ a {
 .rail-count {
   color: var(--content-secondary);
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: 13px;
+  font-weight: 400;
   line-height: 18px;
 }
 
