@@ -1,5 +1,4 @@
 import type { JerseyCondition, JerseySize } from "@kit/domain";
-import { Image } from "expo-image";
 import type { ComponentRef } from "react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { type LayoutRectangle, ScrollView, View } from "react-native";
@@ -14,6 +13,7 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 import { stageFade } from "@/capture/stage-fade";
+import { StagePhoto } from "@/capture/stage-photo";
 import {
   type StageRow,
   type StageRowAction,
@@ -307,12 +307,12 @@ function RowPhotos({
     >
       {back ? (
         <View style={style.back}>
-          <Image source={{ uri: back }} contentFit="cover" transition={0} style={style.image} />
+          <StagePhoto uri={back} style={style.image} />
         </View>
       ) : null}
       {front ? (
         <View ref={frontRef} style={style.front}>
-          <Image source={{ uri: front }} contentFit="cover" transition={0} style={style.image} />
+          <StagePhoto uri={front} style={style.image} />
         </View>
       ) : null}
     </Animated.View>

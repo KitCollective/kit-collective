@@ -1,4 +1,3 @@
-import { Image } from "expo-image";
 import { useEffect, useMemo, useState } from "react";
 import { View } from "react-native";
 import Animated, {
@@ -14,6 +13,7 @@ import Animated, {
 } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 import { stageFade } from "@/capture/stage-fade";
+import { StagePhoto } from "@/capture/stage-photo";
 import {
   type PickedFlights,
   pileRest,
@@ -410,7 +410,7 @@ function PileCard({
         moved,
       ]}
     >
-      <Image source={{ uri }} style={style.image} contentFit="cover" />
+      <StagePhoto uri={uri} style={style.image} />
       <Animated.View style={[style.tick, tickStyle]}>
         <Icon name="checkmark" size="sm" />
       </Animated.View>
@@ -554,7 +554,7 @@ function StackCard({
         moved,
       ]}
     >
-      <Image source={{ uri }} style={style.image} contentFit="cover" />
+      <StagePhoto uri={uri} style={style.image} />
     </Animated.View>
   );
 }

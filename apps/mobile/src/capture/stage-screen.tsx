@@ -1,5 +1,4 @@
 import type { JerseyCondition, JerseySize } from "@kit/domain";
-import { Image } from "expo-image";
 import { useFocusEffect, useRouter } from "expo-router";
 import type { ComponentRef } from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -208,15 +207,6 @@ export function StageScreen({ thumbs: pickedThumbs, exported, sessionId }: Stage
     queueKey: growing ?? "",
     onReadSaved: refresh,
   });
-
-  // The session's files are what the stacks show: load them while the pile still breathes, so no
-  // card flies out blank.
-  const orderedUris = state?.orderedUris;
-  useEffect(() => {
-    if (orderedUris && orderedUris.length > 0) {
-      void Image.prefetch([...orderedUris]).catch(() => undefined);
-    }
-  }, [orderedUris]);
 
   // The session is the stage's (and then the overview's) from here on, not a parked one.
   const claimedRef = useRef(false);
