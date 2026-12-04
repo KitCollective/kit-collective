@@ -30,6 +30,10 @@ export function formatAuditAction(action: StaffAuditAction): string {
       return "Collector suspended";
     case "user.suspension_lifted":
       return "Suspension lifted";
+    case "user.deleted":
+      return "Account deleted";
+    case "user.exported":
+      return "Data exported";
     case "conversation.read":
       return "Conversation read";
     default: {

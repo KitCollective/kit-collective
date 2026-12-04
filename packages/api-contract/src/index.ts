@@ -105,6 +105,7 @@ export {
   type AdminCollectorUserIdParam,
   type AdminPageQuery,
   type AdminSuspension,
+  adminCollectorDeleteRequestSchema,
   adminCollectorJerseyDrillSchema,
   adminCollectorJerseyIndexRowSchema,
   adminCollectorJerseyIndexSchema,
