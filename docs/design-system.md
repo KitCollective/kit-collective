@@ -22,7 +22,7 @@ Status: `locked` (decided by Nicklas, 2026-12-04, from the proposal in `.scratch
 
 **Supersedes for `admin`** (each older line stays in the file, marked): the waffle place switcher with two tiles; "left sidebar" as unsupported; the wordmark in the `admin` header; zebra rows; 48 px rows with a 32 px square thumb; "no extra 14px admin-only family"; pure black as `admin` ink; native `<select>`; chip groups as a view switch; the `admin` Sheet variants (confirm dialog and Filters) and the Data table section (Components → Data table) as written for Gap 2026-08-23.
 
-**Visual source**: `.scratch/admin-operations/admin-2-0-hifi.html` (prototype with example data, private). Where the prototype and this text disagree, this text wins.
+**Visual source**: the Admin 2.0 prototype described in `.scratch/admin-operations/design-direction.md` (example data; kept private and not committed, because the origin of its photos is not recorded). Where the prototype and this text disagree, this text wins.
 
 ### Admin 2.0 · 1: taste
 
