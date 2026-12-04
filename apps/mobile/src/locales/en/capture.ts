@@ -123,6 +123,20 @@ export const capture: Copy["capture"] = {
     waitLine: "Looking at collars and sponsors…",
     sizeQuestion: "What size are most of them?",
   },
+  /** Beat 4 of the add flow's stage: the stacks became rows, and Vision reads them. */
+  rows: {
+    readingTitle: "Reading your jerseys",
+    readCounter: (read: number, total: number, sides: number) =>
+      `${read} of ${total} · ${sides} ${sides === 1 ? "team" : "teams"}`,
+    whichSeason: (side: string) => `${side} · which season?`,
+    whichType: (side: string) => `${side} · which kit?`,
+    chooseSideMeta: (count: number) => `${photos(count)} · choose team`,
+    otherSeason: "Other",
+    sizeAndCondition: "Size and condition",
+    looseCaption: (count: number) =>
+      count === 1 ? "Vision could not place it" : "Vision could not place them",
+    noneReady: "No jerseys are ready yet",
+  },
   sorting: {
     byHand: "Sort manually instead",
     byHandShort: "Sort by hand",

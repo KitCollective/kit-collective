@@ -1,8 +1,14 @@
 import type { JerseyCondition, JerseySize } from "@kit/domain";
 import { Image } from "expo-image";
-import { useRouter } from "expo-router";
+import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { BackHandler, ScrollView, useWindowDimensions, View } from "react-native";
+import {
+  BackHandler,
+  type LayoutRectangle,
+  ScrollView,
+  useWindowDimensions,
+  View,
+} from "react-native";
 import Animated, {
   Easing,
   useAnimatedStyle,
@@ -11,7 +17,7 @@ import Animated, {
 } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 import { useAuth } from "@/auth/AuthProvider";
-import { firstUnsavedDraftId } from "@/capture/captureOverview";
+import { firstUnsavedDraftId, pendingUploadFailures } from "@/capture/captureOverview";
 import {
   addJerseyDraft,
   applySharedCondition,
@@ -29,9 +35,12 @@ import { leaveOverviewSession, unparkSessionById } from "@/capture/parkedSession
 import { handOffPrepare } from "@/capture/prepareHandoff";
 import { type PrepareProgress, prepareView } from "@/capture/preparePhotos";
 import { SortingConditionPanel } from "@/capture/sorting-condition-panel";
-import { identityReadWaits } from "@/capture/sortingPiles";
+import { identityReadWaits, sortingReadIds } from "@/capture/sortingPiles";
 import { StageHeader } from "@/capture/stage-header";
-import { StageScene, type StageStack } from "@/capture/stage-scene";
+import { StageRows } from "@/capture/stage-rows";
+import { StageHangUp, StageRowsDock, useStageRowActions } from "@/capture/stage-rows-host";
+import { rowEvents, rowFlights, stageRowsView } from "@/capture/stage-rows-model";
+import { layoutFor, StageScene, type StageStack } from "@/capture/stage-scene";
 import {
   cycleBoundaryAfter,
   nextSheet,
@@ -58,6 +67,7 @@ import {
 } from "@/capture/stageChoreographer";
 import { useConfirmGrouping } from "@/capture/use-confirm-grouping";
 import { useConfirmVision } from "@/capture/use-confirm-vision";
+import { useHangUp } from "@/capture/use-hang-up";
 import { usePersistedCaptureSession } from "@/capture/usePersistedCaptureSession";
 import { useKitTheme } from "@/kit-theme";
 import { copy } from "@/locales";
@@ -131,12 +141,13 @@ function sideOf(draft: CaptureSessionState["drafts"][number]): string | null {
 }
 
 /**
- * The add flow's one stage, beats 1–3 (design system, "Revision 2026-12-03 · Ét flow"): the picked
+ * The add flow's one stage, beats 1–4 (design system, "Revision 2026-12-03 · Ét flow"): the picked
  * photos fly onto one pile, the pile breathes while they are made ready, a sheet asks condition
- * and size while Vision groups them, and they fly into one stack per jersey. The backend runs at
- * its own pace; the choreographer meters what reaches the screen, and each beat ends only when its
- * backend step is done, its moves have played and its loop is at a cycle boundary. At the end of
- * beat 3 the overview takes over (beats 4 and 5 are still the overview's).
+ * and size while Vision groups them, they fly into one stack per jersey, and the stacks become
+ * rows that resolve as Vision reads them. The backend runs at its own pace; the choreographer
+ * meters what reaches the screen, and each beat ends only when its backend step is done, its moves
+ * have played and its loop is at a cycle boundary. "Hæng N trøjer op" leads to the existing
+ * hung-up screen until beat 5 replaces it.
  */
 export function StageScreen({ thumbs: pickedThumbs, exported, sessionId }: StageScreenProps) {
   const router = useRouter();
@@ -362,7 +373,51 @@ export function StageScreen({ thumbs: pickedThumbs, exported, sessionId }: Stage
     sendNames({ type: "done" });
   });
   const namesEnd = stage.beat === "stacks" && names.beat ? beatEndsAt(names.beat) : null;
-  useAt(namesEnd, handOff);
+
+  // Beat 4: the stacks become rows in place, and each row resolves as its read lands.
+  const [rowsAt, setRowsAt] = useState<number | null>(null);
+  useAt(rowsAt === null ? namesEnd : null, () => setRowsAt(Date.now()));
+  const rowKeys = stacked?.keys ?? [];
+  const rowPlan = useMemo(
+    () => rowFlights(stackCount + (stacked && stacked.loose.length > 0 ? 1 : 0), timing),
+    [stackCount, stacked, timing],
+  );
+  const rowsBeat = useMeteredBeat<string>();
+  const startRows = rowsBeat.start;
+  const sendRows = rowsBeat.send;
+  useAt(rowsAt === null ? null : rowsAt + rowPlan.endsAt, () =>
+    startRows(STAGE_PACE.rows, { total: stackCount, reduced: timing.reduced }),
+  );
+  const rowsStarted = rowsBeat.beat !== null;
+  const reading = sortingReadIds(drafts, {
+    visionOn,
+    settledKeys: vision.settledKeys,
+    inFlightDraftIds: vision.inFlightDraftIds,
+  });
+  const rowNews = rowEvents(drafts, {
+    keys: rowKeys,
+    reading,
+    done: !grouping.analyzing && rowKeys.every((key) => !reading.has(key)),
+  });
+  const rowNewsKey = rowNews.map((event) => ("key" in event ? event.key : event.type)).join(",");
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only new answers are news.
+  useEffect(() => {
+    if (rowsStarted && rowNews.length > 0) {
+      sendRows(rowNews);
+    }
+  }, [rowNewsKey, rowsStarted, sendRows]);
+  const rowActions = useStageRowActions({ sessionId, mutate });
+  const hang = useHangUp({ sessionId: sessionId ?? undefined, accessToken: sessionToken, mutate });
+
+  // Back from the season check, the side picker or the sorting place: pick up what changed there.
+  useFocusEffect(
+    useCallback(() => {
+      refresh();
+    }, [refresh]),
+  );
+
+  // The stage's size, so the rows start where beat 3 left the stacks.
+  const [area, setArea] = useState<LayoutRectangle | null>(null);
 
   const landed = new Map((names.beat?.landed ?? []).map((landing) => [landing.key, landing]));
   const stacks: StageStack[] | null = stacked
@@ -446,16 +501,38 @@ export function StageScreen({ thumbs: pickedThumbs, exported, sessionId }: Stage
       : waitLineShown({ findingSince, now }) && stage.beat === "finding"
         ? copy.capture.stage.waitLine
         : undefined;
-  const sheetUp = (stage.beat === "finding" || stage.beat === "stacks") && sheet !== "closed";
+  const sheetUp =
+    rowsAt === null && (stage.beat === "finding" || stage.beat === "stacks") && sheet !== "closed";
+  const rowsView =
+    rowsAt !== null && state && stacked
+      ? stageRowsView(state, {
+          keys: stacked.keys,
+          landed: rowsBeat.beat?.landed ?? [],
+          loose: state.unboundUris,
+          failedUris: pendingUploadFailures(grouping.uploadFailed, state),
+        })
+      : null;
+  const stackLayout =
+    area && stacks ? layoutFor(theme, area.width, area.height, stacks.length) : null;
+  const origins = stackLayout
+    ? (stacks ?? []).map((_, index) => ({
+        slot: stackLayout.stackSlot(index),
+        width: stackLayout.style.cardWidth * stackLayout.stackScale,
+      }))
+    : [];
+
+  if (hang.batch && state && (hang.screen === "hung" || hang.screen === "failed")) {
+    return <StageHangUp hang={hang} state={state} onLeave={leave} />;
+  }
 
   return (
     <Screen testID="capture-stage">
       <StageHeader
-        step={stageFlowStep({ beat: stage.beat, total, count, placed })}
+        step={rowsView?.step ?? stageFlowStep({ beat: stage.beat, total, count, placed })}
         working={grouping.accepted}
-        title={text.title}
-        line={line}
-        counter={text.counter}
+        title={rowsView?.title ?? text.title}
+        line={rowsView ? undefined : line}
+        counter={rowsView?.counter ?? text.counter}
         progressLabel={
           stage.beat === "picked" || stage.beat === "prepare"
             ? copy.capture.prepare.progressLabel
@@ -467,18 +544,46 @@ export function StageScreen({ thumbs: pickedThumbs, exported, sessionId }: Stage
         lineTestID="stage-line"
         counterTestID="stage-counter"
       />
-      <View style={{ flex: 1, marginTop: theme.space.lg }}>
-        <StageScene
-          beat={stage.beat}
-          thumbs={thumbs}
-          picked={picked}
-          breathing={stage.beat === "prepare" || stage.beat === "finding"}
-          ticks={stage.beat === "prepare" || stage.beat === "finding" ? count : 0}
-          stacks={stacks}
-          flights={plan.flights}
-          timing={timing}
-        />
+      <View
+        style={{ flex: 1, marginTop: theme.space.lg }}
+        onLayout={(event) => {
+          const measured = event.nativeEvent.layout;
+          setArea((current) => current ?? measured);
+        }}
+      >
+        {rowsView ? (
+          <StageRows
+            view={rowsView}
+            origins={origins}
+            startAt={rowPlan.startAt}
+            timing={timing}
+            {...rowActions}
+            onRetryUpload={() => void grouping.retryUpload()}
+          />
+        ) : (
+          <StageScene
+            beat={stage.beat}
+            thumbs={thumbs}
+            picked={picked}
+            breathing={stage.beat === "prepare" || stage.beat === "finding"}
+            ticks={stage.beat === "prepare" || stage.beat === "finding" ? count : 0}
+            stacks={stacks}
+            flights={plan.flights}
+            timing={timing}
+          />
+        )}
       </View>
+      {rowsView ? (
+        <StageRowsDock
+          label={rowsView.hang.label}
+          enabled={rowsView.hang.enabled}
+          hanging={hang.hanging}
+          appearAt={rowPlan.endsAt}
+          timing={timing}
+          onHang={hang.hangUp}
+          onBackground={leave}
+        />
+      ) : null}
       <StageSheetSlot up={sheetUp}>
         <SortingConditionPanel
           analyzing={grouping.analyzing}
