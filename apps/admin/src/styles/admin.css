@@ -2556,3 +2556,9 @@ img.monogram-slot {
   padding-right: var(--space-inset-md);
   color: var(--content-secondary);
 }
+
+/* Ticket 49: Security. A medium detection's severity pill; the tone at alpha 0.12, as danger. */
+.status-pill--warning {
+  background: color-mix(in srgb, var(--warning) 12%, transparent);
+  color: var(--warning);
+}

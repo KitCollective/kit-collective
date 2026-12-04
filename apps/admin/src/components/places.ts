@@ -68,8 +68,11 @@ export function placeFor(pathname: string): Place | undefined {
   return best?.place;
 }
 
-/** Where a User Data table of the old shell now lives, and whether it is the place's first view. */
-const COLLECTOR_TABLES: Record<string, { path: string; first: boolean }> = {
+/**
+ * Where a User Data table of the old shell now lives, and whether it is the place's first view. A
+ * place whose views are named in its address (`view`) gets that name instead of the table.
+ */
+const COLLECTOR_TABLES: Record<string, { path: string; first: boolean; view?: string }> = {
   user: { path: "/collectors", first: true },
   jersey: { path: "/jerseys", first: true },
   reports: { path: "/reports", first: true },
@@ -78,7 +81,7 @@ const COLLECTOR_TABLES: Record<string, { path: string; first: boolean }> = {
   "vision-labels": { path: "/vision", first: true },
   "vision-improve": { path: "/vision", first: false },
   "auth-events": { path: "/security", first: true },
-  "auth-security": { path: "/security", first: false },
+  "auth-security": { path: "/security", first: true, view: "detections" },
 };
 
 const MASTER_DATA_TABLES: Record<string, string> = {
@@ -114,6 +117,9 @@ export function legacyAddress(pathname: string, search: string): string | null {
     // A place with one view needs no table in its address; a later view of the place keeps it.
     if (target.first) {
       params.delete("table");
+    }
+    if (target.view) {
+      params.set("view", target.view);
     }
     return withSearch(target.path, params);
   }

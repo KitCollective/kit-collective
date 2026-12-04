@@ -9,6 +9,7 @@ export class FakeSentinelAdapter implements SentinelAdapter {
         kind: "credential_stuffing",
         userId: null,
         summary: "Credential stuffing",
+        severity: null,
         detectedAt: new Date("2026-09-01T12:00:00.000Z"),
       },
     ];
