@@ -10,6 +10,7 @@ import { useApiResource } from "../api/use-api-resource.js";
 import { oneOf, useListAddress } from "../components/list-address.js";
 import { MapValueSheet } from "../components/MapValueSheet.js";
 import { lastPage, pageParams, TablePagination } from "../components/TablePagination.js";
+import { useToast } from "../components/Toast.js";
 
 const COLUMNS = 6;
 
@@ -47,7 +48,7 @@ export function IngestMappingsTable({ onSaved }: { onSaved?: () => void } = {}) 
   const kind = oneOf(INGEST_MAPPING_KINDS, address.get("kind"));
   const [revision, setRevision] = useState(0);
   const [mapping, setMapping] = useState<AdminIngestMappingRow | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  const toast = useToast();
 
   const query = pageParams(page);
   query.set("view", view);
@@ -61,7 +62,10 @@ export function IngestMappingsTable({ onSaved }: { onSaved?: () => void } = {}) 
   function saved(result: AdminIngestMappingSaveResult) {
     const name = mapping?.name ?? mapping?.key ?? "The value";
     setMapping(null);
-    setNotice(`${name} saved. ${savedSentence(result)}`);
+    toast.show({
+      message: `${name} saved. ${savedSentence(result)}`,
+      audit: { action: "ingest_mapping.saved", targetType: "ingest_mapping" },
+    });
     // A mapped value leaves Unmapped; when it was the last on the page, show the page before.
     if (view === "unmapped" && data && data.rows.length === 1 && page > 0) {
       change({ page: Math.min(page - 1, lastPage(data.total - 1)) });
@@ -106,11 +110,6 @@ export function IngestMappingsTable({ onSaved }: { onSaved?: () => void } = {}) 
       </div>
 
       {error ? <div className="banner-error">{error}</div> : null}
-      {notice ? (
-        <div className="banner-success" role="status">
-          {notice}
-        </div>
-      ) : null}
 
       <div className="data-table-wrap">
         <table className="data-table">
@@ -166,10 +165,7 @@ export function IngestMappingsTable({ onSaved }: { onSaved?: () => void } = {}) 
                       type="button"
                       className="btn btn-secondary"
                       aria-label={`Map ${row.name ?? row.key}`}
-                      onClick={() => {
-                        setNotice(null);
-                        setMapping(row);
-                      }}
+                      onClick={() => setMapping(row)}
                     >
                       {view === "unmapped" ? "Map" : "Change"}
                     </button>

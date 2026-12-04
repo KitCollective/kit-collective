@@ -3,8 +3,9 @@ import { type FormEvent, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { apiFetch } from "../api/client.js";
 import { useAuth } from "../auth/AuthProvider.js";
-import { ConfirmSheet } from "../components/ConfirmSheet.js";
+import { Sheet } from "../components/Sheet.js";
 import { Switch } from "../components/Switch.js";
+import { useToast } from "../components/Toast.js";
 
 const FIELD_LABELS = {
   monthProductId: "Month IAP product id",
@@ -24,13 +25,13 @@ function shown(value: Offer[keyof Offer]): string {
 
 export function OfferDrillPage() {
   const { token } = useAuth();
+  const toast = useToast();
   const navigate = useNavigate();
   const [saved, setSaved] = useState<Offer | null>(null);
   const [edited, setEdited] = useState<Offer | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
-  const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
 
@@ -68,12 +69,12 @@ export function OfferDrillPage() {
 
   function edit(change: Partial<Offer>) {
     setEdited((current) => (current ? { ...current, ...change } : current));
-    setNotice(null);
   }
 
   function onSubmit(event: FormEvent) {
     event.preventDefault();
     if (changed.length > 0) {
+      setSaveError(null);
       setConfirmOpen(true);
     }
   }
@@ -93,12 +94,16 @@ export function OfferDrillPage() {
       const offer = offerSchema.parse(updated);
       setSaved(offer);
       setEdited(offer);
-      setNotice("Offer saved.");
+      setConfirmOpen(false);
+      toast.show({
+        message: "Offer saved.",
+        audit: { action: "offer.changed", targetType: "offer" },
+      });
     } catch (submitError) {
+      // The Sheet stays open with the answer above the change (ticket 42).
       setSaveError(submitError instanceof Error ? submitError.message : "Failed to save offer");
     } finally {
       setSaving(false);
-      setConfirmOpen(false);
     }
   }
 
@@ -109,16 +114,6 @@ export function OfferDrillPage() {
       </div>
 
       {error ? <div className="banner-error">{error}</div> : null}
-      {saveError ? (
-        <div className="banner-error" role="alert">
-          {saveError}
-        </div>
-      ) : null}
-      {notice ? (
-        <div className="banner-success" role="status">
-          {notice}
-        </div>
-      ) : null}
 
       {loading ? (
         <p className="type-body">Loading offer…</p>
@@ -181,7 +176,7 @@ export function OfferDrillPage() {
         </form>
       ) : null}
 
-      <ConfirmSheet
+      <Sheet
         open={confirmOpen}
         title="Save Offer?"
         description="The new values are live as soon as you save."
@@ -194,28 +189,22 @@ export function OfferDrillPage() {
           }
         }}
         onConfirm={saveOffer}
+        changes={
+          saved && edited
+            ? changed.map((field) => ({
+                label: FIELD_LABELS[field],
+                now: shown(saved[field]),
+                after: shown(edited[field]),
+              }))
+            : []
+        }
       >
-        {saved && edited ? (
-          <table className="data-table sheet-changes">
-            <thead>
-              <tr>
-                <th scope="col">Field</th>
-                <th scope="col">Now</th>
-                <th scope="col">After</th>
-              </tr>
-            </thead>
-            <tbody>
-              {changed.map((field) => (
-                <tr key={field}>
-                  <th scope="row">{FIELD_LABELS[field]}</th>
-                  <td>{shown(saved[field])}</td>
-                  <td>{shown(edited[field])}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+        {saveError ? (
+          <div className="banner-error" role="alert">
+            {saveError}
+          </div>
         ) : null}
-      </ConfirmSheet>
+      </Sheet>
     </div>
   );
 }

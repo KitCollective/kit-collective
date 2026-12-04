@@ -11,9 +11,10 @@ import { apiFetch } from "../api/client.js";
 import { useApiResource } from "../api/use-api-resource.js";
 import { useAuth } from "../auth/AuthProvider.js";
 import { BackLink } from "../components/BackLink.js";
-import { ConfirmSheet } from "../components/ConfirmSheet.js";
 import { oneOf, useListAddress } from "../components/list-address.js";
+import { Sheet } from "../components/Sheet.js";
 import { pageParams, TablePagination } from "../components/TablePagination.js";
+import { useToast } from "../components/Toast.js";
 import { formatAuthDateTime } from "./auth-event-labels.js";
 import {
   formatIngestCredits,
@@ -33,6 +34,21 @@ const CONTROLS_FOR: Record<IngestJobStatus, IngestJobControl[]> = {
   completed: ["retry"],
   failed: ["retry"],
   cancelled: ["retry"],
+};
+
+/** The audit action each control writes, and what its toast says (ticket 42). */
+const CONTROL_PAST = {
+  pause: "paused",
+  resume: "resumed",
+  cancel: "cancelled",
+  retry: "retried",
+} as const satisfies Record<IngestJobControl, string>;
+
+const CONTROL_DONE: Record<IngestJobControl, string> = {
+  pause: "Job paused.",
+  resume: "Job resumed.",
+  cancel: "Job cancelled.",
+  retry: "Job queued again.",
 };
 
 const CONTROL_COPY: Record<
@@ -87,6 +103,7 @@ function statusReasonSentence(reason: string): string {
 export function IngestJobPage() {
   const { jobId } = useParams();
   const { token } = useAuth();
+  const toast = useToast();
   const { params: address, page, change } = useListAddress();
   const itemStatus = oneOf(INGEST_ITEM_STATUSES, address.get("item_status"));
   const [revision, setRevision] = useState(0);
@@ -118,6 +135,14 @@ export function IngestJobPage() {
     try {
       await apiFetch(`/admin/ingest/jobs/${jobId}/${control}`, { token, method: "POST" });
       setConfirming(null);
+      toast.show({
+        message: CONTROL_DONE[control],
+        audit: {
+          action: `ingest_job.${CONTROL_PAST[control]}`,
+          targetType: "ingest_job",
+          targetId: jobId,
+        },
+      });
       setRevision((value) => value + 1);
     } catch (error) {
       setFailure(error instanceof Error ? error.message : "The job could not be changed");
@@ -267,7 +292,7 @@ export function IngestJobPage() {
         </>
       ) : null}
 
-      <ConfirmSheet
+      <Sheet
         open={confirming !== null}
         title={copy?.title ?? ""}
         description={copy?.description ?? ""}
@@ -286,7 +311,7 @@ export function IngestJobPage() {
         }}
       >
         {failure ? <div className="banner-error">{failure}</div> : null}
-      </ConfirmSheet>
+      </Sheet>
     </div>
   );
 }

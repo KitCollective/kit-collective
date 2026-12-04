@@ -3,7 +3,7 @@ import { useState } from "react";
 import { apiFetch } from "../api/client.js";
 import { useApiResource } from "../api/use-api-resource.js";
 import { useAuth } from "../auth/AuthProvider.js";
-import { ConfirmSheet } from "../components/ConfirmSheet.js";
+import { Sheet } from "../components/Sheet.js";
 import { formatAuthDateTime, formatAuthEventKind } from "./auth-event-labels.js";
 
 export function AccountPage() {
@@ -92,7 +92,7 @@ export function AccountPage() {
         </div>
       </section>
 
-      <ConfirmSheet
+      <Sheet
         open={revokeOpen}
         title="Revoke all sessions?"
         description="You will be signed out on every browser and device, including this one."

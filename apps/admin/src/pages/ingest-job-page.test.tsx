@@ -292,6 +292,11 @@ describe("An ingest job's page (ticket 35)", () => {
     expect(controls).toEqual(["pause"]);
     expect(summaryText()).toContain("Paused");
     expect(buttons("Resume")).toHaveLength(1);
+    // A finished control ends in a toast linked to its audit record (ticket 42).
+    expect(document.querySelector(".toast > span")?.textContent).toBe("Job paused.");
+    expect(document.querySelector(".toast a")?.getAttribute("href")).toBe(
+      `/audit?audit_action=ingest_job.paused&audit_target=ingest_job&audit_target_id=${JOB_ID}`,
+    );
   });
 
   it("keeps the Sheet open with the API's sentence when a control is refused", async () => {

@@ -227,6 +227,13 @@ describe("Vision improve", () => {
   it("fills the page from the server after a decision", async () => {
     await press("Vision improve");
     await press("Apply seed-0");
+    // A decision is confirmed in the Sheet since ticket 42, and ends in a toast.
+    await press("Apply");
+    expect(host.querySelector('[role="dialog"]')).toBeNull();
+    expect(host.querySelector(".toast > span")?.textContent).toBe("Proposal applied.");
+    expect(host.querySelector(".toast a")?.getAttribute("href")).toContain(
+      "audit_action=vision_improve.applied&audit_target=vision_improve&audit_target_id=",
+    );
     expect(range()).toBe("1–50 of 59 vision improve");
     expect(host.querySelectorAll("tbody tr")).toHaveLength(50);
     expect(button("Dismiss seed-50")).toBeDefined();
@@ -237,6 +244,7 @@ describe("Vision improve", () => {
     await press("Vision improve");
     await press("Next");
     await press("Dismiss seed-50");
+    await press("Dismiss");
     expect(range()).toBe("1–50 of 50 vision improve");
     expect(firstRow()).toContain("seed-0");
   });
@@ -248,6 +256,11 @@ describe("Vision improve", () => {
     };
     await press("Vision improve");
     await press("Dismiss seed-0");
+    await press("Dismiss");
+    // The Sheet stays open with the answer (ticket 42).
+    expect(host.querySelector('[role="dialog"] .banner-error')?.textContent).toBe(
+      "This Vision improve is already applied.",
+    );
     expect(banner()).toBe("This Vision improve is already applied.");
     expect(button("Dismiss seed-0")).toBeUndefined();
     expect(range()).toBe("1–50 of 59 vision improve");

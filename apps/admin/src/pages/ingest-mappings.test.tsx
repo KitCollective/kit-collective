@@ -189,7 +189,8 @@ async function fill(selector: string, value: string, wait = 0) {
 
 const labelled = (label: string) =>
   document.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`) ?? undefined;
-const notice = () => host.querySelector(".banner-success")?.textContent ?? null;
+/** What the toast says, since ticket 42 (a save ends in a toast, not a banner). */
+const notice = () => host.querySelector(".toast > span")?.textContent ?? null;
 const lastRead = () => reads[reads.length - 1];
 const rowsText = () => [...host.querySelectorAll("tbody tr")].map((row) => row.textContent ?? "");
 
@@ -294,6 +295,9 @@ describe("Map a value (ticket 40)", () => {
       { kind: "competition", key: "c1", target: { type: "map", id: PREMIERSHIP } },
     ]);
     expect(notice()).toBe("Scottish Cup saved. 3 issues resolved, 2 pages queued to parse again.");
+    expect(host.querySelector(".toast a")?.getAttribute("href")).toBe(
+      "/audit?audit_action=ingest_mapping.saved&audit_target=ingest_mapping",
+    );
     // The list is read again, so the mapped value leaves Unmapped.
     expect(reads.length).toBeGreaterThan(before);
     expect(button("Save mapping")).toBeUndefined();

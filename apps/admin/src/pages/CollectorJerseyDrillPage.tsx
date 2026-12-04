@@ -6,12 +6,16 @@ import { useApiResource } from "../api/use-api-resource.js";
 import { useAuth } from "../auth/AuthProvider.js";
 import { AuthenticatedImage } from "../components/AuthenticatedImage.js";
 import { BackLink } from "../components/BackLink.js";
-import { ConfirmSheet } from "../components/ConfirmSheet.js";
+import { QUICK_REASONS } from "../components/quick-reasons.js";
+import { ReasonField } from "../components/ReasonField.js";
+import { Sheet } from "../components/Sheet.js";
+import { useToast } from "../components/Toast.js";
 import { formatAuthDateTime } from "./auth-event-labels.js";
 
 export function CollectorJerseyDrillPage() {
   const { userId, jerseyId } = useParams();
   const { token } = useAuth();
+  const toast = useToast();
   const navigate = useNavigate();
   const {
     data: jersey,
@@ -53,6 +57,14 @@ export function CollectorJerseyDrillPage() {
       });
       showJersey(adminCollectorJerseyDrillSchema.parse(body));
       setHideAction(null);
+      toast.show({
+        message: hideAction === "restore" ? "Jersey restored." : "Jersey hidden.",
+        audit: {
+          action: hideAction === "restore" ? "user_jersey.restored" : "user_jersey.hidden",
+          targetType: "user_jersey",
+          targetId: jerseyId,
+        },
+      });
     } catch (failure) {
       setHideError(failure instanceof Error ? failure.message : "Failed to change the jersey");
     } finally {
@@ -73,6 +85,11 @@ export function CollectorJerseyDrillPage() {
         body: JSON.stringify({ reason: reason.trim() }),
       });
       navigate(`/collectors/${userId}`);
+      toast.show({
+        message: "Jersey taken down.",
+        // The take-down record names the owner, since the jersey is gone.
+        audit: { action: "user_jersey.taken_down", targetType: "user", targetId: userId },
+      });
     } catch (takeDownFailure) {
       setTakeDownError(
         takeDownFailure instanceof Error
@@ -166,7 +183,7 @@ export function CollectorJerseyDrillPage() {
         </>
       ) : null}
 
-      <ConfirmSheet
+      <Sheet
         open={hideAction !== null}
         title={hideAction === "restore" ? "Restore this jersey?" : "Hide this jersey?"}
         description={
@@ -186,21 +203,17 @@ export function CollectorJerseyDrillPage() {
         onConfirm={() => void confirmHide()}
       >
         {hideError ? <div className="banner-error">{hideError}</div> : null}
-        <div className="field">
-          <label htmlFor="hide-jersey-reason">Reason</label>
-          <textarea
-            id="hide-jersey-reason"
-            value={hideReason}
-            maxLength={500}
-            rows={3}
-            required
-            disabled={hiding}
-            onChange={(event) => setHideReason(event.target.value)}
-          />
-        </div>
-      </ConfirmSheet>
+        <ReasonField
+          id="hide-jersey-reason"
+          label="Reason"
+          value={hideReason}
+          disabled={hiding}
+          reasons={hideAction === "restore" ? [] : QUICK_REASONS.hide}
+          onChange={setHideReason}
+        />
+      </Sheet>
 
-      <ConfirmSheet
+      <Sheet
         open={confirmOpen}
         title="Take down this jersey?"
         description="This permanently deletes the collector's copy and photos. Kit stamdata is not affected. The reason is mailed to the owner and kept in the audit log."
@@ -215,19 +228,14 @@ export function CollectorJerseyDrillPage() {
         confirmDisabled={reason.trim().length === 0}
       >
         {takeDownError ? <div className="banner-error">{takeDownError}</div> : null}
-        <div className="field">
-          <label htmlFor="take-down-reason">Reason</label>
-          <textarea
-            id="take-down-reason"
-            value={reason}
-            maxLength={500}
-            rows={3}
-            required
-            disabled={takingDown}
-            onChange={(event) => setReason(event.target.value)}
-          />
-        </div>
-      </ConfirmSheet>
+        <ReasonField
+          id="take-down-reason"
+          label="Reason"
+          value={reason}
+          disabled={takingDown}
+          onChange={setReason}
+        />
+      </Sheet>
     </div>
   );
 }

@@ -38,7 +38,7 @@ import { CollectionHeader } from "@/components/collection-header";
 import { tabBarContentInset } from "@/components/tab-bar-metrics";
 import { copy } from "@/locales";
 import { registerPlaceHome, useIsPlaceHomeLive } from "@/navigation/place-homes";
-import { readPlaceOverview, writePlaceOverview } from "@/navigation/place-overview-cache";
+import { writePlaceOverview } from "@/navigation/place-overview-cache";
 import { PlacePagerScreen } from "@/navigation/place-pager-screen";
 import { usePlaceOverview } from "@/navigation/use-place-overview";
 import {
@@ -104,12 +104,10 @@ function CollectionHome() {
 
     const response = await fetchCollectionJerseys(accessToken);
     setJerseys(response.jerseys);
-    const previous = readPlaceOverview("collection");
     writePlaceOverview("collection", {
       jerseys: response.jerseys,
       allJerseys: response.jerseys,
       totalJerseyCount: response.jerseys.length,
-      shortcuts: previous?.shortcuts ?? [],
     });
   }, [accessToken]);
 
