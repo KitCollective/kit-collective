@@ -3,6 +3,7 @@ import { type ImageSourcePropType, StyleSheet, View } from "react-native";
 import { useKitTheme } from "@/kit-theme";
 import { copy } from "@/locales";
 import { Button, Icon, JerseyPhoto, Text } from "@/ui";
+import { useLargeText } from "@/ui/use-large-text";
 import { adjustedBidAmount, BID_AMOUNT_STEPS } from "./bid-rules";
 import { sendBidStyle } from "./send-bid-style";
 import type { SendBidSummary } from "./send-bid-summary";
@@ -15,7 +16,9 @@ export function SendBidSummaryRow({
   summary: SendBidSummary;
   photo?: ImageSourcePropType;
 }) {
-  const style = sendBidStyle(useKitTheme());
+  const { largeText } = useLargeText();
+  const style = sendBidStyle(useKitTheme(), { largeText });
+  const season = <Text variant="seasonSm">{summary.season}</Text>;
 
   return (
     <View
@@ -28,6 +31,8 @@ export function SendBidSummaryRow({
         <Text variant="heading" numberOfLines={2}>
           {summary.title}
         </Text>
+        {/* With large text the season beside the name would squeeze it into broken words. */}
+        {largeText ? season : null}
         <Text variant="caption" color="contentSecondary" numberOfLines={1}>
           {summary.facts}
         </Text>
@@ -35,7 +40,7 @@ export function SendBidSummaryRow({
           {summary.byline}
         </Text>
       </View>
-      <Text variant="seasonSm">{summary.season}</Text>
+      {largeText ? null : season}
     </View>
   );
 }
