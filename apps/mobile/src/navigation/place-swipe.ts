@@ -1,6 +1,10 @@
 import { project } from "@/components/gesture-physics";
 
-export const PLACE_ORDER = ["collection", "inbox", "search", "wishlist", "profile"] as const;
+/**
+ * The five places left to right, the same order as the tab bar
+ * (docs/design-system.md → Tab bar, revision 2026-12-03). Samling sits in the center.
+ */
+export const PLACE_ORDER = ["search", "inbox", "collection", "wishlist", "profile"] as const;
 export type PlaceId = (typeof PLACE_ORDER)[number];
 
 export const INBOX_TABS = ["messages", "activity"] as const;
@@ -14,7 +18,7 @@ export const PLACE_HREFS = {
   profile: "/(tabs)/profile",
 } as const;
 
-/** +1 is toward Profil (swipe left). −1 is toward Samling (swipe right). */
+/** +1 is toward Profil (swipe left). −1 is toward Søg (swipe right). */
 export type PlaceSwipeDirection = 1 | -1;
 
 export function placeIndex(place: PlaceId): number {
