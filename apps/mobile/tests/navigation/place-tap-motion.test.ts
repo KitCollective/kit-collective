@@ -105,6 +105,7 @@ describe("sideways rows on the place homes", () => {
   // Source-text test: these rows are wiring with no other seam.
   it.each([
     "src/collection/crest-filter-bar.tsx",
+    "src/collection/side-chip.tsx",
     "src/collection/jersey-rail.tsx",
     "src/search/team-row.tsx",
   ])("%s scrolls through SwipeLockedScrollView, not a bare horizontal ScrollView", (file) => {
