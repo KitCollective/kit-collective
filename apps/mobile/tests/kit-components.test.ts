@@ -199,6 +199,7 @@ describe("jersey tile", () => {
     expect(jerseyTileBadge({ isPrivate: true, pill: "2 bud" })).toEqual({
       kind: "pill",
       label: "2 bud",
+      tone: "attention",
     });
     expect(jerseyTileBadge({ isPrivate: false })).toBeNull();
   });

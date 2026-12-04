@@ -31,6 +31,7 @@ import { DraftResumeRow } from "@/collection/draft-resume-row";
 import { FilteredEmpty } from "@/collection/filtered-empty";
 import { FirstArrivalSlot } from "@/collection/first-arrival-slot";
 import { JerseyRail } from "@/collection/jersey-rail";
+import { useNewSinceHangUp } from "@/collection/new-since-hang-up-hook";
 import { SideChips } from "@/collection/side-chip";
 import { sidePageHref } from "@/collection/side-chip-model";
 import { CollectionHeader } from "@/components/collection-header";
@@ -85,6 +86,7 @@ function CollectionHome() {
   const [query, setQuery] = useState("");
   const [prefs, setPrefs] = useState<CollectionViewPrefs>(COLLECTION_VIEW_PREFS_DEFAULT);
   const hasInitialLoadRef = useRef(cachedCollection != null);
+  const { newIds, stepIntoSubPage } = useNewSinceHangUp(userId, isLive);
 
   useEffect(() => {
     if (!cachedCollection) {
@@ -209,8 +211,8 @@ function CollectionHome() {
   const summary = useMemo(() => collectionSummary(jerseys), [jerseys]);
   const chips = useMemo(() => sideChips(jerseys), [jerseys]);
   const collectionView = useMemo(
-    () => buildCollectionView({ jerseys, query, filters: prefs.filters, sort: prefs.sort }),
-    [jerseys, query, prefs.filters, prefs.sort],
+    () => buildCollectionView({ jerseys, query, filters: prefs.filters, sort: prefs.sort, newIds }),
+    [jerseys, query, prefs.filters, prefs.sort, newIds],
   );
   // The rail keeps its own grouping; only the search narrows it.
   const railJerseys = useMemo(
@@ -231,6 +233,7 @@ function CollectionHome() {
   };
 
   const openJerseyDetail = (jerseyId: string) => {
+    stepIntoSubPage();
     router.push(`/(tabs)/collection/${jerseyId}`);
   };
 
@@ -242,6 +245,7 @@ function CollectionHome() {
   };
 
   const openSide = (sideKey: string) => {
+    stepIntoSubPage();
     router.push(sidePageHref(sideKey));
   };
 
@@ -329,7 +333,6 @@ function CollectionHome() {
           onDismiss={dismissPrompt}
         />
       ) : null}
-      <DraftResumeRow />
       {prefs.layout === "rail" ? (
         <>
           <CollectionToolRow
@@ -338,6 +341,7 @@ function CollectionHome() {
             layout={prefs.layout}
             onLayoutChange={selectLayout}
           />
+          <DraftResumeRow />
           {railJerseys.length === 0 ? (
             <FilteredEmpty title={copy.collection.noResult.title(null)} onClear={showAll} />
           ) : (
@@ -362,6 +366,7 @@ function CollectionHome() {
             onFiltersChange={changeFilters}
           />
           <SideChips chips={chips} accessToken={accessToken} onOpenSide={openSide} />
+          <DraftResumeRow />
           {collectionView.noResult ? (
             <FilteredEmpty title={collectionView.noResult.title} onClear={showAll} />
           ) : (

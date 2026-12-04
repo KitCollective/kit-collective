@@ -143,4 +143,9 @@ export const collection = {
       wishedLabel: (season: string) => `Hjemmetrøjen fra ${season} er på din ønskeliste`,
     },
   },
+  afterHangUp: {
+    unfinished: (count: number) => `${count} mangler · gør dem færdige`,
+    unfinishedLabel: (count: number) =>
+      count === 1 ? "1 trøje mangler. Gør den færdig" : `${count} trøjer mangler. Gør dem færdige`,
+  },
 };
