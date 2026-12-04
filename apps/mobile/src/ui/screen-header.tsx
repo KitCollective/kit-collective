@@ -1,7 +1,8 @@
+import type { ReactNode } from "react";
 import { View } from "react-native";
 import { useKitTheme } from "@/kit-theme";
 import { IconButton, type IconButtonProps } from "./icon-button";
-import { screenHeaderStyle } from "./screen-header-style";
+import { drillHeaderTitle, screenHeaderStyle } from "./screen-header-style";
 import { Text } from "./text";
 
 export type ScreenHeaderProps = {
@@ -52,9 +53,17 @@ export type DrillHeaderProps = {
   /** A cross for a screen that is closed, a chevron for one that goes back. */
   backIcon?: "chevron-back" | "close";
   backTestID?: string;
+  /** The side's `Crest` 40, or the collector's `Avatar`, between the back button and the title. */
+  mark?: ReactNode;
+  /** One line under the title, such as "2 trøjer". */
+  caption?: string | null;
+  captionTestID?: string;
 };
 
-/** The header of a screen drilled into: back, title, and at most one action. */
+/**
+ * The header of a screen drilled into: back, the mark when there is one, the title, and at most
+ * one action, on one row (docs/design-system.md → Revision 2026-12-03 · Opstramning, part 1).
+ */
 export function DrillHeader({
   title,
   onBack,
@@ -63,17 +72,45 @@ export function DrillHeader({
   testID,
   backIcon = "chevron-back",
   backTestID,
+  mark,
+  caption,
+  captionTestID,
 }: DrillHeaderProps) {
   const theme = useKitTheme();
   const style = screenHeaderStyle(theme);
+  const titleRole = drillHeaderTitle({ hasMark: Boolean(mark), hasCaption: Boolean(caption) });
 
   return (
     <View testID={testID} style={style.drill}>
-      <IconButton icon={backIcon} label={backLabel} onPress={onBack} testID={backTestID} />
-      <View style={style.drillTitle}>
-        <Text variant="heading" accessibilityRole="header" numberOfLines={2}>
-          {title}
-        </Text>
+      <IconButton
+        variant="soft"
+        icon={backIcon}
+        label={backLabel}
+        onPress={onBack}
+        testID={backTestID}
+      />
+      <View style={style.drillIdentity}>
+        {mark}
+        <View style={style.drillTitle}>
+          <Text
+            variant={titleRole.variant}
+            accessibilityRole="header"
+            numberOfLines={titleRole.numberOfLines}
+            adjustsFontSizeToFit={titleRole.fit}
+          >
+            {title}
+          </Text>
+          {caption ? (
+            <Text
+              variant="caption"
+              color="contentSecondary"
+              numberOfLines={1}
+              testID={captionTestID}
+            >
+              {caption}
+            </Text>
+          ) : null}
+        </View>
       </View>
       {action ? <IconButton {...action} /> : null}
     </View>

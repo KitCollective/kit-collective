@@ -197,7 +197,11 @@ describe("Confirm chrome", () => {
     expect(grouping).toContain("if (!accessToken || !sessionId)");
     expect(grouping).toContain("ensureSessionPhotoIds");
     expect(grouping).toContain("buildGroupingSuggestRequest");
-    expect(grouping).toContain("Promise.allSettled");
+    // Each photo is prepared on its own (tests/capture-prepare.test.ts holds the behaviour).
+    expect(grouping).toContain("prepareGroupingPhotos");
+    expect(readFileSync(join(__dirname, "../src/capture/groupingPrepare.ts"), "utf8")).toContain(
+      "Promise.allSettled",
+    );
     expect(grouping).toContain("closeGroupingRun");
     expect(grouping).toContain('applyGroupingClose("timeout"');
     expect(grouping).not.toContain("confirm.grouping");
@@ -207,9 +211,9 @@ describe("Confirm chrome", () => {
     expect(confirmVision).not.toContain("suggestionOpacity");
     expect(confirmVision).toContain("shouldAttemptIdentityQueue");
     expect(confirmVision).toContain("nextQueuedIdentityDraft");
-    expect(confirmVision).toContain("identityLoopActiveRef");
-    expect(confirmVision).toContain("identityKickAgainRef");
-    expect(confirmVision).toContain("launchIdentityLoop");
+    // Several reads at once: tests/identity-parallel-reads.test.ts holds the behaviour.
+    expect(confirmVision).toContain("pumpIdentityReads");
+    expect(confirmVision).toContain("IDENTITY_PARALLEL_READS");
     expect(confirmVision).not.toContain("skipNewDrafts");
     expect(confirmVision).toContain("shouldSyncIdentityChrome");
     expect(confirmVision).toContain("raceWithTimeout");
@@ -227,7 +231,7 @@ describe("Confirm chrome", () => {
       "setIdentitySnapshot({ fieldPreselect: {}, suggestions: null, catalogMiss: false })",
     );
     expect(confirmVision).toContain("VISION_TIMEOUT_MS = 45_000");
-    expect(confirmVision).toContain("await applySuggestions(job, inFlightDraftId)");
+    expect(confirmVision).toContain("await applySuggestions(job, draftId)");
     expect(confirmVision).not.toContain("await applySuggestions(job);");
 
     expect(confirm).not.toContain("ConfirmPhotoRecategorize");

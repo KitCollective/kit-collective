@@ -18,25 +18,41 @@ import { CurrentUser } from "../identity/current-user.decorator.js";
 import type { JwtPayload } from "../identity/identity.service.js";
 import { ModerationService } from "../moderation/moderation.service.js";
 import { AdminAuthGuard } from "./admin-auth.guard.js";
+import { AdminCollectionService } from "./admin-collection.service.js";
+import { AdminReportDrillService } from "./admin-report-drill.service.js";
 
 /** The report queue. Moderation owns the rows; this only checks input and calls it. */
 @Controller("admin/reports")
 @UseGuards(AdminAuthGuard)
 export class AdminReportsController {
-  constructor(private readonly moderation: ModerationService) {}
+  constructor(
+    private readonly moderation: ModerationService,
+    private readonly drill: AdminReportDrillService,
+    private readonly collection: AdminCollectionService,
+  ) {}
 
   @Get()
-  list(@Query() query: Record<string, string | string[] | undefined>) {
+  async list(@Query() query: Record<string, string | string[] | undefined>) {
     const parsed = adminReportQuerySchema.safeParse(query);
     if (!parsed.success) {
       throw new BadRequestException("Invalid reports query");
     }
-    return this.moderation.listReports(parsed.data);
+    const list = await this.moderation.listReports(parsed.data);
+    return { ...list, rows: await this.collection.nameReportJerseys(list.rows) };
+  }
+
+  @Get(":id")
+  read(@Param() params: Record<string, string>) {
+    const id = adminReportIdParamSchema.safeParse({ id: params.id });
+    if (!id.success) {
+      throw new BadRequestException("Invalid report id");
+    }
+    return this.drill.read(id.data.id);
   }
 
   @Post(":id/close")
   @HttpCode(200)
-  close(
+  async close(
     @CurrentUser() actor: JwtPayload,
     @Param() params: Record<string, string>,
     @Body() body: unknown,
@@ -51,6 +67,8 @@ export class AdminReportsController {
         "Choose actioned or dismissed, and write a note of up to 500 characters.",
       );
     }
-    return this.moderation.closeReport(actor.sub, id.data.id, parsed.data);
+    const closed = await this.moderation.closeReport(actor.sub, id.data.id, parsed.data);
+    const [named] = await this.collection.nameReportJerseys([closed]);
+    return named ?? closed;
   }
 }

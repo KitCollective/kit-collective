@@ -3,6 +3,7 @@ import { pushNotice, user } from "@kit/db";
 import { Inject, Injectable, Logger } from "@nestjs/common";
 import { eq } from "drizzle-orm";
 import { DB } from "../db/db.module.js";
+import { isSuspended } from "../moderation/blocked-peers.js";
 import { ModerationService } from "../moderation/moderation.service.js";
 import { composeMail } from "./kinds/registry.js";
 import type { CollectorMailEvent, MailEvent } from "./mail-event.js";
@@ -22,8 +23,19 @@ export class NotifyService {
     private readonly moderation: ModerationService,
   ) {}
 
+  /**
+   * No mail reaches a Suspended User (ADR-0074), but the sign-in code: typing it is how a
+   * suspended Collector learns that sign-in is refused, and it answers the same for any e-mail.
+   */
+  private async withheld(event: MailEvent): Promise<boolean> {
+    return event.kind !== "code" && (await isSuspended(this.db, { email: event.to }));
+  }
+
   async send(event: MailEvent): Promise<void> {
     const { subject, preheader, html, text } = composeMail(event);
+    if (await this.withheld(event)) {
+      return;
+    }
     await this.mailer.send({ to: event.to, subject, preheader, html, text });
   }
 
@@ -35,6 +47,9 @@ export class NotifyService {
     const { subject, preheader, html, text } = composeMail(event);
     return async () => {
       try {
+        if (await this.withheld(event)) {
+          return;
+        }
         await this.mailer.send({ to: event.to, subject, preheader, html, text });
       } catch (error) {
         // Kind and error name only: no address, body or code reaches the log.

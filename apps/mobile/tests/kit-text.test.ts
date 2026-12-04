@@ -7,6 +7,7 @@ const dark = buildTheme({ scheme: "dark", reduceMotion: false });
 
 const variants = [
   "screenTitle",
+  "screenTitleSm",
   "heroTitle",
   "numberXl",
   "season",
@@ -50,6 +51,7 @@ describe("textStyle", () => {
     // Saira Extra Condensed 800: descender 0.439 em; the ring of Å reaches about 0.95 em.
     for (const variant of [
       "screenTitle",
+      "screenTitleSm",
       "heroTitle",
       "numberXl",
       "season",
@@ -64,6 +66,7 @@ describe("textStyle", () => {
   it("centres the print capitals in the theme's line, so they sit level with other text", () => {
     for (const variant of [
       "screenTitle",
+      "screenTitleSm",
       "heroTitle",
       "numberXl",
       "season",
@@ -88,6 +91,7 @@ describe("textStyle", () => {
 
   it("sets print roles in capitals and leaves others as written", () => {
     expect(textStyle(light, { variant: "screenTitle" }).textTransform).toBe("uppercase");
+    expect(textStyle(light, { variant: "screenTitleSm" }).textTransform).toBe("uppercase");
     expect(textStyle(light, { variant: "body" }).textTransform).toBeUndefined();
   });
 

@@ -1,12 +1,13 @@
 import type { PushDeviceRegister } from "@kit/api-contract";
 import { pushDeviceRegisterSchema, pushDeviceUnregisterSchema } from "@kit/api-contract";
+import { apiFetch } from "@/api/api-fetch";
 import { getApiBaseUrl } from "./config";
 
 async function send(method: "PUT" | "DELETE", accessToken: string, body: unknown, ms: number) {
   const abort = new AbortController();
   const timer = setTimeout(() => abort.abort(), ms);
   try {
-    const response = await fetch(`${getApiBaseUrl()}/v1/notify/push-devices`, {
+    const response = await apiFetch(`${getApiBaseUrl()}/v1/notify/push-devices`, {
       method,
       headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" },
       body: JSON.stringify(body),

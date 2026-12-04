@@ -47,7 +47,10 @@ export type CollectionBlockConversationResponse = z.infer<
   typeof collectionBlockConversationResponseSchema
 >;
 
-export const collectionReportPeerRequestSchema = collectionReportConversationRequestSchema;
+/** A report on a Collector; from their jersey's detail it names that jersey. */
+export const collectionReportPeerRequestSchema = collectionReportConversationRequestSchema.extend({
+  userJerseyId: z.string().uuid().optional(),
+});
 
 export type CollectionReportPeerRequest = z.infer<typeof collectionReportPeerRequestSchema>;
 

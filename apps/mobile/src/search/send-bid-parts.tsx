@@ -107,7 +107,7 @@ export function SendBidNoteRow({
         </Text>
       </View>
       <Button
-        variant="text"
+        size="compact"
         label={copy.search.bid.noteEdit}
         spokenName={copy.search.bid.noteEditName}
         testID="bid-note-edit"

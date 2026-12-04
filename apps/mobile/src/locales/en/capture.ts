@@ -88,6 +88,9 @@ export const capture: Copy["capture"] = {
     body: "Fronts, backs and labels. The order doesn't matter.",
     allAlbums: "All albums",
     noAlbums: "No albums",
+    count: (count: number) => photos(count),
+    pickAll: "Select all",
+    unpickAll: "Deselect all",
     noPhotosToday: "No photos from today",
     photoLabel: (position: number, total: number) => `Photo ${position} of ${total}`,
     failed: (count: number) =>
@@ -104,18 +107,42 @@ export const capture: Copy["capture"] = {
     retry: "Try Vision again",
     manual: "Fill in manually",
   },
+  prepare: {
+    title: (count: number) => `Getting ${photos(count)} ready`,
+    progressLabel: "Getting photos ready",
+    caption: "Photos are made smaller and sent to Vision",
+    answerMeanwhile: "You can answer the condition meanwhile",
+  },
+  stage: {
+    /** The add flow header's back while Vision works on: leaving does not stop it. */
+    continueInBackground: "Continue in background",
+    /** Beat 1: the picked photos fly onto the pile. */
+    picked: (count: number) => `${photos(count)} picked`,
+    inPile: (placed: number, total: number) => `${placed} of ${total} in the pile`,
+    /** Beat 3: one line after 5 s of grouping. */
+    waitLine: "Looking at collars and sponsors…",
+    sizeQuestion: "What size are most of them?",
+  },
   sorting: {
     byHand: "Sort manually instead",
+    byHandShort: "Sort by hand",
     conditionQuestion: "What condition are most of them in?",
     progressLabel: "Sorting photos",
-    sortingTitle: (count: number) => `Sorting ${photos(count)}`,
-    foundSoFar: (count: number) => `${jerseys(count)} so far`,
     found: (count: number) => `${jerseys(count)} found`,
+    readingJersey: "Reading the jersey",
+    findingSeason: "Finding the season",
+    findingTitle: "Finding your jerseys",
+    leafing: (count: number) => `Leafing through ${photos(count)}`,
+    photosLeft: (count: number) => `${photos(count)} left`,
+    allSorted: (count: number) => `All ${photos(count)} sorted`,
+    unknownJersey: "Unknown jersey",
+    chooseSide: "Choose team",
+    chooseSeason: "Choose season",
     counter: (placed: number, total: number) => `${placed} of ${total}`,
     skip: "Skip",
     done: "Done",
     canClose: "You can close the app. We'll let you know when the piles are ready.",
-    askForNotice: "Notify me when the piles are ready",
+    askForNotice: "Notify me when ready",
   },
   overview: {
     statusCheck: "Check",
@@ -133,9 +160,18 @@ export const capture: Copy["capture"] = {
   },
   bulk: {
     title: jerseys,
-    fixPiles: "Fix piles",
-    asking: (count: number) => `${jerseys(count)} waiting for an answer`,
-    checkNow: "Check now",
+    fixPiles: "Move photos",
+    asking: (count: number, missing: "piles" | "side" | "season" | "type" | null) =>
+      `${jerseys(count)} ${count === 1 ? "needs" : "need"} ${
+        {
+          piles: "an answer",
+          side: "a club",
+          season: "a season",
+          type: "a type",
+          none: "an answer",
+        }[missing ?? "none"]
+      }`,
+    checkNow: "Check",
     reading: (count: number) => `Vision is reading ${jerseys(count)}`,
     hung: (count: number) => `${jerseys(count)} added to the rack`,
     seasonUnknown: "Season ?",
@@ -146,6 +182,14 @@ export const capture: Copy["capture"] = {
       type: "Check type",
     },
     sameForAll: (count: number) => (count > 0 ? `Same for all ${count}` : "Same for all"),
+    sharedSummary: (size: string | null, condition: number | null) =>
+      size === null && condition === null
+        ? "Choose size and condition"
+        : [size ? `Size ${size}` : null, condition === null ? null : `Condition ${condition}`]
+            .filter(Boolean)
+            .join(" · "),
+    sharedOpen: "Show size and condition for all",
+    sharedClose: "Hide size and condition",
     tapHint: "Tap a jersey to fix it",
     hang: (count: number) =>
       count > 0 ? `Add ${jerseys(count)} to the rack` : "Add jerseys to the rack",
@@ -181,6 +225,7 @@ export const capture: Copy["capture"] = {
     question: "Which season is it from?",
     skip: "Skip",
     other: "Another season",
+    choose: "Choose season",
     unknown: "Don't know",
     choices: "Season",
     photoLabel: (position: number, total: number) => `Photo ${position} of ${total}`,
@@ -228,6 +273,7 @@ export const capture: Copy["capture"] = {
     optional: "Optional",
     save: "Save",
     saveAndNext: "Save and next",
+    chooseSeasonToSave: "Choose a season to save",
   },
   save: {
     failed: "Couldn't save the jersey",
@@ -248,6 +294,10 @@ export const capture: Copy["capture"] = {
   },
   identity: {
     found: "Found by Vision",
+    foundSide: "Vision found the team",
+    whichSeason: "Which season?",
+    otherSeason: "Other",
+    chooseSeason: "Choose season",
     reading: "Vision is reading the jersey",
     unsure: "Vision isn't sure",
     visionOff: "Vision is turned off",

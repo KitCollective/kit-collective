@@ -1,28 +1,43 @@
+import type { JerseyCondition } from "@kit/domain";
+import { LinearGradient } from "expo-linear-gradient";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { FlatList } from "react-native";
-import { captureScrollStyle, pickGridStyle } from "@/capture/capture-style";
+import { FlatList, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { captureScrollStyle, pickFooterStyle, pickGridStyle } from "@/capture/capture-style";
 import { expoPhotoManipulatorAdapter } from "@/capture/expoPhotoManipulatorAdapter";
 import {
   exportPickedPhotos,
   loadOpening,
   type PickerTab,
   pickButtonLabel,
+  pickedAfterLeavingToday,
+  sortsPicked,
+  toggleAllPicked,
   togglePicked,
 } from "@/capture/ownPicker";
 import { galleryMultiSelectQuality } from "@/capture/photoBytes";
 import type { LibraryAlbum, LibraryPhoto, PhotoLibrary } from "@/capture/photoLibraryTypes";
+import { PrepareScreen } from "@/capture/prepare-screen";
+import { handOffPrepare } from "@/capture/prepareHandoff";
+import {
+  type PrepareProgress,
+  photoReady,
+  prepareView,
+  startPrepare,
+} from "@/capture/preparePhotos";
 import { useKitTheme } from "@/kit-theme";
 import { copy } from "@/locales";
 import {
   Banner,
   Button,
-  IconButton,
+  Icon,
   Inline,
   Inset,
   ListRow,
   PickCell,
+  PresentedHeader,
+  Pressable,
   Screen,
-  Stack,
   Text,
   TextTabs,
 } from "@/ui";
@@ -36,7 +51,17 @@ type PickPhotosScreenProps = {
   onPicked: (uris: string[]) => void;
   onCamera: () => void;
   onClose: () => void;
+  /** Vision will sort what is picked: "Sortér" then opens "Gør fotos klar" (board Bulk 1½). */
+  sortsWithVision: boolean;
+  /**
+   * The add flow's one stage takes over at "Sortér": the picked photos (by their library ids, which
+   * also draw them) and how far their copying has come. Null when the copying failed and the
+   * picker is back. Without it the picker shows "Gør fotos klar" itself.
+   */
+  onPreparing?: (preparing: PickedPreparing | null) => void;
 };
+
+export type PickedPreparing = { ids: string[]; progress: PrepareProgress };
 
 async function toJpeg(uri: string): Promise<string> {
   const jpeg = await expoPhotoManipulatorAdapter.manipulateAsync(uri, [], {
@@ -48,10 +73,18 @@ async function toJpeg(uri: string): Promise<string> {
 }
 
 /** Board Bulk 1 · Vælg fotos: everything from today is chosen already. */
-export function PickPhotosScreen({ library, onPicked, onCamera, onClose }: PickPhotosScreenProps) {
+export function PickPhotosScreen({
+  library,
+  onPicked,
+  onCamera,
+  onClose,
+  sortsWithVision,
+  onPreparing,
+}: PickPhotosScreenProps) {
   const theme = useKitTheme();
   const grid = pickGridStyle(theme);
   const scroll = captureScrollStyle(theme);
+  const footer = pickFooterStyle(theme, useSafeAreaInsets().bottom);
   const tabs = [
     { value: "today", label: copy.capture.pick.tabToday, testID: "pick-tab-today" },
     { value: "recent", label: copy.capture.pick.tabRecent, testID: "pick-tab-recent" },
@@ -66,6 +99,14 @@ export function PickPhotosScreen({ library, onPicked, onCamera, onClose }: PickP
   const [albumPhotos, setAlbumPhotos] = useState<LibraryPhoto[]>([]);
   const [exporting, setExporting] = useState(false);
   const [failed, setFailed] = useState(0);
+  /** "Gør fotos klar" while the photos are copied, with the condition asked meanwhile. */
+  const [prepare, setPrepare] = useState<PrepareProgress | null>(null);
+  const [condition, setCondition] = useState<JerseyCondition | null>(null);
+  const [questionClosed, setQuestionClosed] = useState(false);
+  const answer = useRef({ condition, questionClosed });
+  answer.current = { condition, questionClosed };
+  /** False until the Collector chooses or unchooses a photo themself. */
+  const touched = useRef(false);
   const loadingRecent = useRef(false);
   const recentEnded = useRef(false);
 
@@ -132,9 +173,29 @@ export function PickPhotosScreen({ library, onPicked, onCamera, onClose }: PickP
   };
 
   const confirm = async () => {
+    const preparing = sortsWithVision && sortsPicked(picked.length);
     setExporting(true);
     setFailed(0);
-    const result = await exportPickedPhotos(picked, { fileUri: library.fileUri, toJpeg });
+    let progress = startPrepare(picked.length, { withExport: true });
+    const ids = picked;
+    const show = (next: PrepareProgress | null) => {
+      if (onPreparing) {
+        onPreparing(next ? { ids, progress: next } : null);
+      } else {
+        setPrepare(next);
+      }
+    };
+    show(preparing ? progress : null);
+    const result = await exportPickedPhotos(picked, {
+      fileUri: library.fileUri,
+      toJpeg,
+      onExported: (uri) => {
+        progress = photoReady(progress, "exported", uri);
+        if (preparing && mounted.current) {
+          show(progress);
+        }
+      },
+    });
     if (!mounted.current) {
       return;
     }
@@ -142,55 +203,95 @@ export function PickPhotosScreen({ library, onPicked, onCamera, onClose }: PickP
       setPicked((current) => current.filter((id) => !result.failed.includes(id)));
       setFailed(result.failed.length);
       setExporting(false);
+      show(null);
       return;
     }
+    // A run that is not sorted by Vision leaves nothing for the overview to go on with.
+    handOffPrepare(preparing ? { sessionId: null, progress, ...answer.current } : null);
     onPicked(result.uris);
   };
+
+  if (prepare) {
+    return (
+      <PrepareScreen
+        view={prepareView(prepare)}
+        condition={condition}
+        questionClosed={questionClosed}
+        onCondition={setCondition}
+        onCloseQuestion={() => setQuestionClosed(true)}
+        onClose={onClose}
+      />
+    );
+  }
 
   const showAlbumList = tab === "albums" && album === null;
   const photos = tab === "today" ? (today ?? []) : tab === "recent" ? recent : albumPhotos;
 
   return (
-    <Screen testID="capture-pick" safeBottom>
-      <Inline justify="between">
-        <IconButton
-          icon="close"
-          label={copy.capture.common.close}
-          testID="pick-close"
-          onPress={onClose}
-        />
-        <Button
-          variant="text"
-          label={copy.capture.pick.camera}
-          testID="pick-camera"
-          onPress={onCamera}
-        />
-      </Inline>
-      <Inset x="lg">
-        <Stack gap="sm">
-          <Text variant="screenTitle" accessibilityRole="header">
-            {copy.capture.pick.title}
-          </Text>
-          <Text variant="body" color="contentSecondary">
-            {copy.capture.pick.body}
-          </Text>
-        </Stack>
-      </Inset>
+    <Screen testID="capture-pick">
+      <PresentedHeader
+        title={copy.capture.pick.title}
+        onClose={onClose}
+        closeLabel={copy.capture.common.close}
+        closeTestID="pick-close"
+        iconAction={{
+          icon: "camera-outline",
+          label: copy.capture.pick.camera,
+          testID: "pick-camera",
+          onPress: onCamera,
+        }}
+      />
       <TextTabs
         tabs={tabs}
         value={tab}
         onChange={(next) => {
+          if (tab === "today" && next !== "today") {
+            setPicked((current) => pickedAfterLeavingToday(current, { touched: touched.current }));
+            touched.current = true;
+          }
           setTab(next);
           setAlbum(null);
         }}
       />
-      {tab === "albums" && album !== null ? (
-        <ListRow
-          title={copy.capture.pick.allAlbums}
-          variant="value"
-          value={album.title}
-          onPress={() => setAlbum(null)}
-        />
+      {!showAlbumList && (tab !== "recent" || album !== null) && photos.length > 0 ? (
+        <Inset x="lg">
+          {/* The dock says how many are picked, so the row holds no count. It wraps at large text. */}
+          <Inline justify={album !== null ? "between" : "end"} align="center" gap="sm" wrap>
+            {album !== null ? (
+              <Pressable
+                testID="pick-album-switch"
+                accessibilityLabel={copy.capture.pick.allAlbums}
+                onPress={() => setAlbum(null)}
+              >
+                <Inline gap="xs" align="center">
+                  <Text variant="heading" numberOfLines={1}>
+                    {album.title}
+                  </Text>
+                  <Icon name="chevron-down" size="sm" />
+                </Inline>
+              </Pressable>
+            ) : null}
+            <Button
+              size="compact"
+              icon="checkmark-circle-outline"
+              testID="pick-all"
+              label={
+                photos.every((photo) => picked.includes(photo.id))
+                  ? copy.capture.pick.unpickAll
+                  : copy.capture.pick.pickAll
+              }
+              onPress={() => {
+                touched.current = true;
+                setPicked((current) =>
+                  toggleAllPicked(
+                    current,
+                    photos.map((photo) => photo.id),
+                  ),
+                );
+              }}
+            />
+          </Inline>
+        </Inset>
       ) : null}
       {showAlbumList ? (
         <FlatList
@@ -223,7 +324,7 @@ export function PickPhotosScreen({ library, onPicked, onCamera, onClose }: PickP
           data={photos}
           numColumns={COLUMNS}
           columnWrapperStyle={grid.row}
-          contentContainerStyle={grid.content}
+          contentContainerStyle={[grid.content, footer.gridEnd]}
           keyExtractor={(item) => item.id}
           extraData={picked}
           onEndReached={tab === "recent" ? () => loadRecent(recent.length) : undefined}
@@ -242,23 +343,33 @@ export function PickPhotosScreen({ library, onPicked, onCamera, onClose }: PickP
               uri={item.id}
               label={copy.capture.pick.photoLabel(index + 1, photos.length)}
               picked={picked.includes(item.id)}
-              onPress={() => setPicked((current) => togglePicked(current, item.id))}
+              onPress={() => {
+                touched.current = true;
+                setPicked((current) => togglePicked(current, item.id));
+              }}
             />
           )}
         />
       )}
-      {failed > 0 ? (
-        <Banner variant="error" title={copy.capture.pick.failed(failed)} testID="pick-failed" />
-      ) : null}
-      <Inset x="lg">
-        <Button
-          label={pickButtonLabel(picked.length)}
-          testID="pick-confirm"
-          disabled={picked.length === 0}
-          loading={exporting}
-          onPress={() => void confirm()}
+      <View style={footer.dock} pointerEvents="box-none">
+        <LinearGradient
+          colors={[footer.fadeFrom, theme.color.canvas]}
+          style={footer.fade}
+          pointerEvents="none"
         />
-      </Inset>
+        <View style={footer.panel}>
+          {failed > 0 ? (
+            <Banner variant="error" title={copy.capture.pick.failed(failed)} testID="pick-failed" />
+          ) : null}
+          <Button
+            label={pickButtonLabel(picked.length)}
+            testID="pick-confirm"
+            disabled={picked.length === 0}
+            loading={exporting}
+            onPress={() => void confirm()}
+          />
+        </View>
+      </View>
     </Screen>
   );
 }

@@ -20,5 +20,12 @@ export function applyToAllDockStyle(theme: Theme, { bottomInset }: { bottomInset
       gap: theme.space.sm,
     },
     section: { gap: theme.space.xs },
+    bar: {
+      flexDirection: "row" as const,
+      alignItems: "center" as const,
+      justifyContent: "space-between" as const,
+      gap: theme.space.md,
+    },
+    title: { flexShrink: 1 },
   };
 }

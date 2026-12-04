@@ -40,11 +40,32 @@ export function togglePicked(picked: string[], id: string): string[] {
   return picked.includes(id) ? picked.filter((entry) => entry !== id) : [...picked, id];
 }
 
+/**
+ * Today's photos are chosen for the Collector only while Today is where they choose. Leaving it
+ * untouched drops them, so photos chosen elsewhere are never sorted together with unseen ones.
+ */
+export function pickedAfterLeavingToday(picked: string[], state: { touched: boolean }): string[] {
+  return state.touched ? picked : [];
+}
+
+/** Chooses every photo shown, or takes them all out when every one is chosen already. */
+export function toggleAllPicked(picked: string[], shown: string[]): string[] {
+  if (shown.every((id) => picked.includes(id))) {
+    return picked.filter((id) => !shown.includes(id));
+  }
+  return [...picked, ...shown.filter((id) => !picked.includes(id))];
+}
+
+/** Four or more photos are sorted into jerseys; fewer go straight to one jersey. */
+export function sortsPicked(count: number): boolean {
+  return count >= SORTED_FROM;
+}
+
 export function pickButtonLabel(count: number): string {
   if (count === 0) {
     return copy.capture.pick.choose;
   }
-  return count >= SORTED_FROM ? copy.capture.pick.sort(count) : copy.capture.pick.use(count);
+  return sortsPicked(count) ? copy.capture.pick.sort(count) : copy.capture.pick.use(count);
 }
 
 /**
@@ -53,13 +74,22 @@ export function pickButtonLabel(count: number): string {
  */
 export async function exportPickedPhotos(
   ids: string[],
-  deps: { fileUri: (id: string) => Promise<string>; toJpeg: (uri: string) => Promise<string> },
+  deps: {
+    fileUri: (id: string) => Promise<string>;
+    toJpeg: (uri: string) => Promise<string>;
+    /** Each copied photo as soon as it is done, for "Gør fotos klar". */
+    onExported?: (uri: string) => void;
+  },
 ): Promise<{ uris: string[]; failed: string[] }> {
   const uris: string[] = [];
   const failed: string[] = [];
   for (const batch of inBatches(ids, EXPORT_BATCH)) {
     const results = await Promise.allSettled(
-      batch.map(async (id) => deps.toJpeg(await deps.fileUri(id))),
+      batch.map(async (id) => {
+        const uri = await deps.toJpeg(await deps.fileUri(id));
+        deps.onExported?.(uri);
+        return uri;
+      }),
     );
     for (const [index, result] of results.entries()) {
       if (result.status === "fulfilled") {

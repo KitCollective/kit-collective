@@ -48,6 +48,23 @@ function view(own: CollectionJersey) {
   return buildJerseyDetailView({ jersey: own, formatTime });
 }
 
+describe("hidden by Staff", () => {
+  it("tells the owner others cannot see it and where to ask", () => {
+    const notice = view(jersey({ hiddenByStaff: true })).hiddenNotice;
+
+    expect(notice).toEqual({
+      title: copy.jerseyDetail.hiddenByStaff.title,
+      message: copy.jerseyDetail.hiddenByStaff.message,
+    });
+    expect(notice?.message).toContain("Hjælp og kontakt");
+  });
+
+  it("says nothing on a jersey Staff did not hide", () => {
+    expect(view(jersey({})).hiddenNotice).toBeNull();
+    expect(view(jersey({ hiddenByStaff: false })).hiddenNotice).toBeNull();
+  });
+});
+
 describe("header", () => {
   it("shows the club, the season, the type and the player with the number", () => {
     const header = view(jersey({ playerLabel: "Henry", playerNumber: "12" })).header;

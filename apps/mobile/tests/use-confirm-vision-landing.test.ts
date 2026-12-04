@@ -185,13 +185,14 @@ describe("a Vision result that lands while another jersey is open", () => {
     expect(draftA.clubId).toBe(CLUB_A);
     expect(draftA.seasonId).toBeNull();
     expect(draftA.kitType).toBeNull();
-    expect(identityStateFor(world.states, world.draftA).suggestion).toEqual(
-      buildSuggestOnlyVisionJob(partialPreselectJob),
-    );
-    expect(identityStateFor(world.states, world.draftA).suggestion?.suggestions).toEqual({
-      seasonId: SEASON_A,
-      seasonLabel: "2023/24",
-      type: "home",
+    // The side is settled, so its unsure season is asked about under it, not as part of the guess.
+    expect(identityStateFor(world.states, world.draftA).suggestion).toEqual({
+      ...buildSuggestOnlyVisionJob(partialPreselectJob),
+      suggestions: { type: "home" },
+    });
+    expect(identityStateFor(world.states, world.draftA).seasonOffer).toEqual({
+      sideId: CLUB_A,
+      seasons: [],
     });
     expect(getDraft(world.session, world.draftB)).toEqual(draftBBefore);
     expect(identityStateFor(world.states, world.draftB)).toEqual(stateBBefore);
@@ -199,10 +200,7 @@ describe("a Vision result that lands while another jersey is open", () => {
     expect(world.fetchSeasons).toHaveBeenCalledWith(TOKEN, CLUB_A);
   });
 
-  // AC2 reads as guess + suggest-only job + "filled by Vision" together. The partial path
-  // patches { suggestion } and returns before the applied patch, so A is not flagged as filled
-  // by Vision although the club was written. Pinned as a known gap, not fixed here.
-  it.fails("also flags A as filled by Vision when part of it was preselected", async () => {
+  it("also flags A as filled by Vision when part of it was preselected", async () => {
     const world = openTwoJerseys();
 
     await world.land(partialPreselectJob);

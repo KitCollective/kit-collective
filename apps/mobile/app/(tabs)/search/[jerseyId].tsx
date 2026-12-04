@@ -20,13 +20,13 @@ import { ForeignJerseyPhotos } from "@/search/foreign-jersey-photos";
 import { buildForeignJerseyView } from "@/search/foreign-jersey-view-model";
 import { ModerationSheet } from "@/search/moderation-sheet";
 import { OwnBidRow } from "@/search/own-bid-row";
-import { PageIdentity } from "@/search/page-identity";
+import { PageBlock, PageIdentity } from "@/search/page-identity";
 import { MessageDockRow, SearchDock } from "@/search/search-dock";
 import { SearchScroll } from "@/search/search-section";
-import { SearchFailureBanner, SearchLoading, SearchNotice } from "@/search/search-states";
+import { SearchFailureBanner, SearchLoading } from "@/search/search-states";
 import { type SearchFailure, searchFailure } from "@/search/search-view-model";
 import { useStableSafeAreaInsets } from "@/theme/use-stable-safe-area-insets";
-import { Button, Crest, DrillHeader, Screen } from "@/ui";
+import { Button, Crest, DrillHeader, Screen, Text } from "@/ui";
 
 export default function ForeignJerseyDetailScreen() {
   const { jerseyId } = useLocalSearchParams<{ jerseyId: string }>();
@@ -134,7 +134,12 @@ export default function ForeignJerseyDetailScreen() {
   if (!peerJersey || !view) {
     return (
       <Screen testID={loading ? "foreign-jersey-loading" : "foreign-jersey-not-found"}>
-        <DrillHeader title="" backLabel={copy.search.back} onBack={() => router.back()} />
+        <DrillHeader
+          // Not found is said on the back button's row; loading and a failure carry no title.
+          title={loading || failure ? "" : copy.search.notFoundTitle}
+          backLabel={copy.search.back}
+          onBack={() => router.back()}
+        />
         {loading ? (
           <SearchLoading />
         ) : failure ? (
@@ -147,7 +152,11 @@ export default function ForeignJerseyDetailScreen() {
             }}
           />
         ) : (
-          <SearchNotice title={copy.search.notFoundTitle} body={copy.search.jersey.notFoundBody} />
+          <PageBlock>
+            <Text variant="body" color="contentSecondary">
+              {copy.search.jersey.notFoundBody}
+            </Text>
+          </PageBlock>
         )}
       </Screen>
     );
@@ -262,6 +271,7 @@ export default function ForeignJerseyDetailScreen() {
         accessToken={accessToken}
         peerId={peerJersey.ownerId}
         handle={peerJersey.ownerHandle}
+        userJerseyId={peerJersey.id}
         testIDPrefix="foreign-jersey"
       />
     </Screen>

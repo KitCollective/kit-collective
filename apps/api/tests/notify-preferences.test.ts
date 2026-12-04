@@ -12,6 +12,7 @@ import {
   recordedMails,
   resetRecordedMails,
 } from "../dist/notify/recording-mailer.adapter.js";
+import { StaffAlertService } from "../dist/notify/staff-alert.service.js";
 
 const migrationsFolder = path.join(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -48,7 +49,11 @@ describe("Notify decides whether a mail is sent to a Collector", () => {
   beforeAll(async () => {
     await resetDatabase(DATABASE_URL, migrationsFolder);
     db = createDb(DATABASE_URL);
-    notify = new NotifyService(new RecordingMailerAdapter(), db.db, new ModerationService(db.db));
+    notify = new NotifyService(
+      new RecordingMailerAdapter(),
+      db.db,
+      new ModerationService(db.db, new StaffAlertService(new RecordingMailerAdapter(), db.db)),
+    );
   });
 
   afterAll(async () => {
@@ -150,7 +155,11 @@ describe("Notify gates a bid mail to a Collector", () => {
   };
 
   const serviceWith = (mailer: ConstructorParameters<typeof NotifyService>[0]) =>
-    new NotifyService(mailer, db.db, new ModerationService(db.db));
+    new NotifyService(
+      mailer,
+      db.db,
+      new ModerationService(db.db, new StaffAlertService(new RecordingMailerAdapter(), db.db)),
+    );
 
   async function createCollector(label: string): Promise<string> {
     counter += 1;

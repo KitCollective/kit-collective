@@ -1,3 +1,5 @@
+import { requireBetterAuthUrl } from "../config/better-auth-env.js";
+
 /**
  * The button targets of the mails, on the product domain. Every path carries opaque ids only: no
  * handle, amount or address. The app resolves exactly these paths (KIT-518,
@@ -26,4 +28,17 @@ export const appLink = {
   jersey: (userJerseyId: string) => `${linkBase()}/j/${userJerseyId}`,
   /** Send bud for one UserJersey. */
   sendBid: (userJerseyId: string) => `${linkBase()}/j/${userJerseyId}/bud`,
+};
+
+/**
+ * Where Admin answers, for mails to Staff. `ADMIN_BASE_URL`, or else the origin the Admin verify
+ * and reset mails already use (`BETTER_AUTH_URL`).
+ */
+function adminBase(): string {
+  return (process.env.ADMIN_BASE_URL?.trim() || requireBetterAuthUrl()).replace(/\/$/, "");
+}
+
+export const adminLink = {
+  /** One report in the Admin report drill. */
+  report: (reportId: string) => `${adminBase()}/collectors/reports/${reportId}`,
 };

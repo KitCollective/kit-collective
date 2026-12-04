@@ -60,13 +60,17 @@ If you still choose away on a predominantly white/light shirt, cap kitType confi
 SEASON
 Date the shirt from what is on the photos — manufacturer template (collar, sleeve cut, side panels), the unique graphic (diagonal sash, marble, gradient, commemorative crest years), and manufacturer + chest sponsor together. That is how an archive identifies a kit. Do not pick a year because a similar-coloured older shirt exists in memory.
 
-You MUST attempt a single season as "2024/25" (start year / next) when sponsor, template, or graphic gives a basis. A distinctive chest sponsor plus manufacturer (Nike + LP Promotion, Adidas + Unibet) belongs to specific years — use those years, not a generic recent season.
+NATIONAL TEAMS: their kits are named by one year, the year of the kit's tournament ("2014"), never a split year like "2013/14". Give seasonHint for a national team as that single year.
+
+PRODUCTION CODES: dates and month/year codes on neck labels, wash labels, size tags and swing tags (e.g. "11/13", "05/14", "SP13", a printed manufacture date) say when the garment was made or ordered. They are never the season. Do not copy or convert them into seasonHint.
+
+For a club you MUST attempt a single season as "2024/25" (start year / next) when sponsor, template, or graphic gives a basis. A distinctive chest sponsor plus manufacturer (Nike + LP Promotion, Adidas + Unibet) belongs to specific years — use those years, not a generic recent season.
 
 Schema examples like "2019/20" are format only. Never default every shirt to 2019/20 or 2021/22.
 
 Also use:
 - Crest commemorative years: a founding year plus an anniversary year (e.g. 1892 and 2017, "125 YEARS") dates the kit to that anniversary season (2017/18), not the year before.
-- Wash labels and size tags only as weak supporting evidence — never identify the club from a wash tag alone if other photos show the crest.
+- Wash labels and size tags never date the shirt, and never identify the club on their own if other photos show the crest.
 
 Season confidence:
 - 0.90–1.0 only with distinctive, corroborating evidence (sponsor+manufacturer+graphic).
@@ -179,6 +183,7 @@ export function identityVisionUserPrompt(
 Rules:
 - All images are one shirt. Combine crest, back print, sleeves, and labels.
 ${photoRolesMergeRules(photoCount)}- Date seasonHint from THIS shirt's template, graphic, and chest sponsor. Do not reuse a remembered year.
+- A date or code on a neck, wash or size label is a production code, never the season. National team: seasonHint is one year ("2014").
 - clubHintAlts: 0–3 alternate club or national-team names. [] if none.
 - kitType values are lowercase exactly as above.
 - badges: [] if no sleeve/chest patch is visible. Each visible patch: {"position":"right_sleeve"|"left_sleeve"|"front"|"other","category":"competition"|"league"|"partner"|"captain"|"unknown","nameText":"..."}.
@@ -223,6 +228,81 @@ ${lines.join("\n")}
 Return JSON only with seasonHint and kitType from that list. Do not invent a season or type that is not listed. Do not copy a catalog year you cannot see on the shirt.
 
 {"seasonHint":"2019/20"|null,"kitType":"home"|"away"|"third"|"fourth"|"gk"|"special"|null,"confidence":{"season":0.0,"kitType":0.0,"overall":0.0}}`;
+}
+
+export type IdentityCatalogMatchCandidate = IdentityRefinementCandidate & {
+  design?: string | null;
+};
+
+/** Catalog matches the model is asked for, best first. */
+const CATALOG_MATCH_ASKED = 4;
+
+function candidateLine(candidate: IdentityCatalogMatchCandidate, index: number): string {
+  const facts = [
+    `season ${candidate.seasonLabel}`,
+    `type ${candidate.type}`,
+    candidate.manufacturer,
+    candidate.sponsor ? `sponsor ${candidate.sponsor}` : "",
+    candidate.colorNames?.trim() ? `colours ${candidate.colorNames.trim()}` : "",
+    candidate.design?.trim() ? `design ${candidate.design.trim()}` : "",
+  ].filter(Boolean);
+  return `${index + 1}. ${facts.join(", ")}`;
+}
+
+/** The catalog match answers with list numbers, not with the identity JSON. */
+export const CATALOG_MATCH_VISION_SYSTEM_PROMPT = `You are an expert football kit analyst. You compare photos of one physical shirt with a list of catalog kits and answer with the numbers of the kits it can be. Output JSON only — no markdown, no comments.`;
+
+/** Second look once the side is known: choose among that side's catalog kits. */
+export function identityCatalogMatchUserPrompt(
+  sideName: string,
+  candidates: readonly IdentityCatalogMatchCandidate[],
+): string {
+  return `The shirt in the photos belongs to ${sideName}. Below are that team's kits in the catalog. Find the ones this shirt can be.
+
+${candidates.map(candidateLine).join("\n")}
+
+How to choose:
+- Compare the body colour first, then the second and trim colours, then the design (stripes, hoops, chevron, band), then manufacturer, sponsor, collar and sleeve cut.
+- Colours are listed with the main colour first. The shirt's kit type follows from the kit it matches, not from your idea of the team's home colours.
+- Ignore every date and code on neck, wash and size labels: they are production codes, not seasons.
+- Return up to ${CATALOG_MATCH_ASKED} numbers from the list, best first. Never a kit that is not listed. Return [] only if none can be this shirt.
+- confidence is 0–1 for each. Use above 0.85 only when the other listed kits are clearly different from this shirt. Similar-looking kits share the doubt.
+
+Return JSON only: {"matches":[{"n":1,"confidence":0.0}]}`;
+}
+
+/** The model's picks as list positions. Anything not on the list is dropped. */
+export function decodeCatalogMatch(
+  text: string | null,
+  candidateCount: number,
+): Array<{ index: number; confidence: number }> {
+  if (!text) {
+    return [];
+  }
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    return [];
+  }
+  if (!isRecord(parsed) || !Array.isArray(parsed.matches)) {
+    return [];
+  }
+  const byIndex = new Map<number, number>();
+  for (const entry of parsed.matches) {
+    if (!isRecord(entry) || typeof entry.n !== "number" || !Number.isInteger(entry.n)) {
+      continue;
+    }
+    const index = entry.n - 1;
+    const confidence = asUnitConfidence(entry.confidence) ?? 0;
+    if (index < 0 || index >= candidateCount || confidence <= 0 || byIndex.has(index)) {
+      continue;
+    }
+    byIndex.set(index, confidence);
+  }
+  return [...byIndex]
+    .map(([index, confidence]) => ({ index, confidence }))
+    .sort((left, right) => right.confidence - left.confidence);
 }
 
 /**

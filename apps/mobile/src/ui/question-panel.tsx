@@ -30,7 +30,7 @@ export function QuestionPanel({ question, close, children, testID }: QuestionPan
         </View>
         {close ? (
           <Button
-            variant="text"
+            size="compact"
             label={close.label}
             onPress={close.onPress}
             testID={close.testID}

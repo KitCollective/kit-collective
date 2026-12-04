@@ -9,6 +9,10 @@ export const STAFF_AUDIT_ACTIONS = [
   "vision_improve.dismissed",
   "kit_fetch.started",
   "report.closed",
+  "user_jersey.hidden",
+  "user_jersey.restored",
+  "user.suspended",
+  "user.suspension_lifted",
   "user.deleted",
   "user.exported",
 ] as const;
@@ -21,6 +25,7 @@ export const STAFF_AUDIT_TARGET_TYPES = [
   "vision_improve",
   "club",
   "report",
+  "user_jersey",
 ] as const;
 export type StaffAuditTargetType = (typeof STAFF_AUDIT_TARGET_TYPES)[number];
 

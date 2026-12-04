@@ -22,7 +22,13 @@ export function ConversationHeader({ handle, onBack, onMore }: ConversationHeade
       testID="conversation-header"
       style={[style.header, { paddingTop: insets.top + style.headerTop }]}
     >
-      <IconButton icon="chevron-back" label={copy.inbox.chrome.back} onPress={onBack} />
+      <IconButton
+        variant="soft"
+        icon="chevron-back"
+        label={copy.inbox.chrome.back}
+        onPress={onBack}
+        testID="conversation-back"
+      />
       <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
         <Avatar name={handle} label={handle} size="sm" />
       </View>
@@ -61,7 +67,12 @@ export function ConversationStatus({
           <Text variant="body" color="contentSecondary" align="center">
             {message}
           </Text>
-          <IconButton icon="chevron-back" label={copy.inbox.chrome.back} onPress={onBack} />
+          <IconButton
+            variant="soft"
+            icon="chevron-back"
+            label={copy.inbox.chrome.back}
+            onPress={onBack}
+          />
         </>
       ) : (
         <ActivityIndicator color={style.spinnerColor} />

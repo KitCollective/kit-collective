@@ -900,7 +900,7 @@ describe("VisionCatalogMapper", () => {
     expect(mapped?.playerNumber).toBe("21");
   });
 
-  it("fills the only squad season when the visual year is not on TeamSeason", async () => {
+  it("fills the only squad season when a weakly read year is not on TeamSeason", async () => {
     const fixture = await insertClubWithKits([
       { label: "2023/24", type: "home", manufacturer: "Adidas", sponsor: "Carlsberg" },
     ]);
@@ -922,7 +922,7 @@ describe("VisionCatalogMapper", () => {
       kitType: "home",
       playerHint: "Dybala",
       playerNumberHint: "21",
-      fieldConfidence: { club: 0.9, season: 0.9, kitType: 0.9, player: 1 },
+      fieldConfidence: { club: 0.9, season: 0.7, kitType: 0.9, player: 1 },
     });
     await mapperPool.end();
 

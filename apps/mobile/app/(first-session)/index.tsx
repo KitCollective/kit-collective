@@ -49,6 +49,7 @@ export default function FirstSessionHost() {
   const [email, setEmail] = useState("");
   const [emailError, setEmailError] = useState<string | null>(null);
   const [showThrottleBanner, setShowThrottleBanner] = useState(false);
+  const [showSuspendedBanner, setShowSuspendedBanner] = useState(false);
   const [socialBusy, setSocialBusy] = useState<IdentityLinkedProvider | null>(null);
   const [emailBusy, setEmailBusy] = useState(false);
   const [code, setCode] = useState("");
@@ -120,6 +121,7 @@ export default function FirstSessionHost() {
     setCode("");
     setCodeStatus("idle");
     setShowThrottleBanner(false);
+    setShowSuspendedBanner(false);
   }
 
   async function handleSubmitEmail() {
@@ -134,6 +136,7 @@ export default function FirstSessionHost() {
     }
     setEmailError(null);
     setShowThrottleBanner(false);
+    setShowSuspendedBanner(false);
     setEmailBusy(true);
     try {
       await requestSignInCode(email.trim());
@@ -143,6 +146,7 @@ export default function FirstSessionHost() {
     } catch (caught) {
       const feedback = resolveAuthErrorFeedback(caught, copy.firstSession.code.requestFailed);
       setShowThrottleBanner(feedback.showThrottleBanner);
+      setShowSuspendedBanner(feedback.showSuspendedBanner);
       setEmailError(feedback.fieldError);
     } finally {
       setEmailBusy(false);
@@ -166,6 +170,10 @@ export default function FirstSessionHost() {
         // Resend is available at once after a wrong code.
         resendCountdown.clear();
         setCodeStatus("wrong");
+      } else if (failure === "suspended") {
+        resendCountdown.clear();
+        setShowSuspendedBanner(true);
+        setCodeStatus("idle");
       } else if (failure === "expired" || failure === "throttled") {
         resendCountdown.clear();
         setShowThrottleBanner(failure === "throttled");
@@ -228,6 +236,7 @@ export default function FirstSessionHost() {
   async function handleSocial(provider: IdentityLinkedProvider) {
     setEmailError(null);
     setShowThrottleBanner(false);
+    setShowSuspendedBanner(false);
     setSocialBusy(provider);
     try {
       const askCookies = await shouldAskCookies(cookieDeviceStore);
@@ -235,12 +244,16 @@ export default function FirstSessionHost() {
       setDoorLeaving(askCookies && Platform.OS === "ios");
       dispatch({ type: "submitIdentity", method: "social", askCookies });
     } catch (caught) {
-      setShowThrottleBanner(resolveAuthErrorFeedback(caught, "").showThrottleBanner);
-      Toast.show({
-        type: "error",
-        position: "bottom",
-        text1: socialCancelledMessage(provider),
-      });
+      const feedback = resolveAuthErrorFeedback(caught, "");
+      setShowThrottleBanner(feedback.showThrottleBanner);
+      setShowSuspendedBanner(feedback.showSuspendedBanner);
+      if (!feedback.showSuspendedBanner) {
+        Toast.show({
+          type: "error",
+          position: "bottom",
+          text1: socialCancelledMessage(provider),
+        });
+      }
     } finally {
       setSocialBusy(null);
     }
@@ -294,6 +307,7 @@ export default function FirstSessionHost() {
           status={codeStatus}
           resendSeconds={resendCountdown.seconds}
           showThrottleBanner={showThrottleBanner}
+          showSuspendedBanner={showSuspendedBanner}
           onChangeCode={handleChangeCode}
           onResend={() => {
             void handleResend();
@@ -317,6 +331,7 @@ export default function FirstSessionHost() {
         email={email}
         emailError={emailError}
         showThrottleBanner={showThrottleBanner}
+        showSuspendedBanner={showSuspendedBanner}
         socialBusy={socialBusy}
         emailBusy={emailBusy}
         onClose={closeDoor}

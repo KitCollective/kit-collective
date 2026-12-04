@@ -1,9 +1,10 @@
 #!/usr/bin/env node
 /**
  * Ratchet (KIT-42): fail CI when the Expo bottom navigation drifts from the locked
- * native-tabs design (docs/design-system.md → Tab bar, Gap 2026-09-05). The bar is
- * `NativeTabs` (iOS 26 Liquid Glass) with five labelled tabs in a fixed order,
- * Søg in the center, and capture living as the Samling header action — never a tab.
+ * native-tabs design (docs/design-system.md → Tab bar, revision 2026-12-03). The bar
+ * is `NativeTabs` (iOS 26 Liquid Glass) with five icon-only tabs in a fixed order,
+ * Samling (Skjoldet) in the center, each tab's Danish name kept as a hidden label,
+ * our own template icons, and capture living as the Samling header action — never a tab.
  */
 import { readFileSync } from "node:fs";
 
@@ -12,7 +13,7 @@ const collectionHeaderPath = "apps/mobile/src/components/collection-header.tsx";
 const navigationLocalePath = "apps/mobile/src/locales/da/navigation.ts";
 const collectionLocalePath = "apps/mobile/src/locales/da/collection.ts";
 
-const EXPECTED_TAB_ORDER = ["collection", "inbox", "search", "wishlist", "profile"];
+const EXPECTED_TAB_ORDER = ["search", "inbox", "collection", "wishlist", "profile"];
 /** Danish label per tab. The layout reads it by key; the locale file holds the words. */
 const EXPECTED_LABELS = {
   collection: "Samling",
@@ -64,16 +65,31 @@ export function checkMobileTabBar(overrides = {}) {
     );
   }
 
-  if (names[2] !== "search") {
-    violations.push(`${tabLayoutPath}: Søg (search) must be the center tab`);
+  if (names[2] !== "collection") {
+    violations.push(`${tabLayoutPath}: Samling (collection) must be the center tab`);
   }
 
   const tabsBlock = /\btabs:\s*\{([^{}]*)\}/.exec(navigationLocaleSource)?.[1] ?? "";
   for (const [name, label] of Object.entries(EXPECTED_LABELS)) {
+    const block = triggerBlock(layoutSource, name);
     const used = new RegExp(`>\\s*\\{copy\\.navigation\\.tabs\\.${name}\\}\\s*<`);
-    if (!used.test(triggerBlock(layoutSource, name))) {
+    if (!used.test(block)) {
       violations.push(
         `${tabLayoutPath}: tab "${name}" must be labelled {copy.navigation.tabs.${name}}`,
+      );
+    }
+    // Icons only: the label stays (VoiceOver, large-content viewer) but is hidden.
+    if (!/<NativeTabs\.Trigger\.Label\s+hidden[\s>]/.test(block)) {
+      violations.push(
+        `${tabLayoutPath}: tab "${name}" label must be hidden with the Label \`hidden\` prop`,
+      );
+    }
+    const icon = new RegExp(
+      `<NativeTabs\\.Trigger\\.Icon\\s+renderingMode="template"\\s+src=\\{tabBarIcons\\.${name}\\}`,
+    );
+    if (!icon.test(block)) {
+      violations.push(
+        `${tabLayoutPath}: tab "${name}" must use its template icon {tabBarIcons.${name}}`,
       );
     }
     if (!tabsBlock.includes(`${name}: "${label}",`)) {

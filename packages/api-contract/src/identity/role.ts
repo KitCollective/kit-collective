@@ -4,6 +4,8 @@ import { identityRoleSchema } from "./session.js";
 export const IDENTITY_ROLE_ERROR_CODES = [
   "SELF_DEMOTE",
   "LAST_ADMIN_DEMOTE",
+  "SELF_SUSPEND",
+  "LAST_ADMIN_SUSPEND",
   "SELF_DELETE",
   "LAST_ADMIN_DELETE",
 ] as const;

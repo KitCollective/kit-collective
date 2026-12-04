@@ -88,5 +88,7 @@ export function confirmFailed(state: EmailChangeState, error: unknown): EmailCha
   if (error instanceof IdentityAuthError && error.status === 409) {
     return { ...failedAt(state, "taken"), step: "address" };
   }
-  return { ...failedAt(state, codeFailureFromError(error)), step: "code" };
+  const failure = codeFailureFromError(error);
+  // A suspended account is signed out by the session guard; here it is just a failed confirm.
+  return { ...failedAt(state, failure === "suspended" ? "failed" : failure), step: "code" };
 }

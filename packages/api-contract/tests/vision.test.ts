@@ -25,6 +25,19 @@ describe("vision contract", () => {
     expect(response.jobId).toBe("22222222-2222-2222-2222-222222222222");
   });
 
+  it("carries at most three season suggestions in the identity result", () => {
+    const season = { seasonId: "33333333-3333-3333-3333-333333333333", label: "2014" };
+    const job = (count: number) => ({
+      jobId: "22222222-2222-2222-2222-222222222222",
+      status: "ready",
+      suggestions: { seasonSuggestions: Array.from({ length: count }, () => season) },
+    });
+
+    expect(visionJobResponseSchema.parse(job(3)).suggestions?.seasonSuggestions).toHaveLength(3);
+    expect(visionJobResponseSchema.safeParse(job(4)).success).toBe(false);
+    expect(visionJobResponseSchema.safeParse(job(0)).success).toBe(false);
+  });
+
   it("parses job response with catalog UUID suggestions only", () => {
     const job: VisionJobResponse = {
       jobId: "22222222-2222-2222-2222-222222222222",

@@ -1,4 +1,4 @@
-import type { VisionJobResponse } from "@kit/api-contract";
+import type { VisionJobResponse, VisionSeasonSuggestion } from "@kit/api-contract";
 import type { JerseyCondition, JerseySize, KitType, PhotoRole, PhotoSource } from "@kit/domain";
 
 export type CaptureBranch = "single" | "bulk";
@@ -24,6 +24,14 @@ export type DraftIdentityRead = {
   applied: boolean;
   catalogMiss: boolean;
   catalogMissHint: string | null;
+  /** Vision found this side but not the season. Absent on reads saved before it. */
+  seasonOffer?: DraftSeasonOffer | null;
+};
+
+/** The seasons Vision offered for one side, best first; none is a valid offer. */
+export type DraftSeasonOffer = {
+  sideId: string;
+  seasons: VisionSeasonSuggestion[];
 };
 
 export type CaptureJerseyDraft = {

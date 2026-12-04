@@ -10,9 +10,10 @@ import {
   collectionBlockConversationResponseSchema,
   collectionReportConversationRequestSchema,
   collectionReportConversationResponseSchema,
+  collectionReportPeerRequestSchema,
 } from "@kit/api-contract";
 import type { Db } from "@kit/db";
-import { conversation, moderationBlock, moderationReport, user } from "@kit/db";
+import { conversation, moderationBlock, moderationReport, user, userJersey } from "@kit/db";
 import {
   BadRequestException,
   ConflictException,
@@ -20,10 +21,13 @@ import {
   Injectable,
   NotFoundException,
 } from "@nestjs/common";
-import { and, desc, eq, or, sql } from "drizzle-orm";
+import { and, desc, eq, gte, ne, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { recordStaffAction } from "../audit/staff-audit.js";
+import { visibleToOthers } from "../collection/visible-to-others.js";
 import { DB } from "../db/db.module.js";
+import { StaffAlertService } from "../notify/staff-alert.service.js";
+import { isBlockedPair, loadBlockedPeerIds } from "./blocked-peers.js";
 
 const reporterUser = alias(user, "report_reporter");
 const reportedUser = alias(user, "report_reported");
@@ -31,41 +35,17 @@ const closingUser = alias(user, "report_closed_by");
 
 @Injectable()
 export class ModerationService {
-  constructor(@Inject(DB) private readonly db: Db) {}
+  constructor(
+    @Inject(DB) private readonly db: Db,
+    private readonly staffAlert: StaffAlertService,
+  ) {}
 
   async getBlockedPeerIds(userId: string): Promise<Set<string>> {
-    const rows = await this.db
-      .select({
-        blockerId: moderationBlock.blockerId,
-        blockedId: moderationBlock.blockedId,
-      })
-      .from(moderationBlock)
-      .where(or(eq(moderationBlock.blockerId, userId), eq(moderationBlock.blockedId, userId)));
-
-    const blocked = new Set<string>();
-    for (const row of rows) {
-      if (row.blockerId === userId) {
-        blocked.add(row.blockedId);
-      } else {
-        blocked.add(row.blockerId);
-      }
-    }
-    return blocked;
+    return loadBlockedPeerIds(this.db, userId);
   }
 
   async isBlocked(userId: string, peerId: string): Promise<boolean> {
-    const [row] = await this.db
-      .select({ id: moderationBlock.id })
-      .from(moderationBlock)
-      .where(
-        or(
-          and(eq(moderationBlock.blockerId, userId), eq(moderationBlock.blockedId, peerId)),
-          and(eq(moderationBlock.blockerId, peerId), eq(moderationBlock.blockedId, userId)),
-        ),
-      )
-      .limit(1);
-
-    return Boolean(row);
+    return isBlockedPair(this.db, userId, peerId);
   }
 
   async blockConversationPeer(
@@ -111,18 +91,28 @@ export class ModerationService {
     conversationId: string,
     rawBody: unknown,
   ): Promise<CollectionReportConversationResponse> {
-    const body = collectionReportConversationRequestSchema.parse(rawBody);
+    const body = parseOr400(collectionReportConversationRequestSchema, rawBody);
     const peerId = await this.resolveConversationPeerId(userId, conversationId);
-    return this.reportPeer(userId, peerId, body, conversationId);
+    return this.fileReport(userId, peerId, body.reason, { conversationId });
   }
 
+  /** A report on a Collector, from their profile, or from one of their jerseys, which it names. */
   async reportPeer(
     userId: string,
     peerId: string,
     rawBody: unknown,
-    conversationId?: string,
   ): Promise<CollectionReportConversationResponse> {
-    const body = collectionReportConversationRequestSchema.parse(rawBody);
+    const body = parseOr400(collectionReportPeerRequestSchema, rawBody);
+    return this.fileReport(userId, peerId, body.reason, { userJerseyId: body.userJerseyId });
+  }
+
+  private async fileReport(
+    userId: string,
+    peerId: string,
+    rawReason: string | undefined,
+    from: { conversationId?: string; userJerseyId?: string },
+  ): Promise<CollectionReportConversationResponse> {
+    const reason = rawReason?.trim() || null;
 
     if (peerId === userId) {
       throw new BadRequestException("Cannot report yourself");
@@ -138,21 +128,73 @@ export class ModerationService {
       throw new NotFoundException("Peer not found");
     }
 
+    // The jersey must be the reported Collector's and one the reporter could see.
+    if (from.userJerseyId) {
+      const [jersey] = await this.db
+        .select({ id: userJersey.id })
+        .from(userJersey)
+        .where(
+          and(
+            eq(userJersey.id, from.userJerseyId),
+            eq(userJersey.userId, peerId),
+            visibleToOthers(),
+          ),
+        )
+        .limit(1);
+      if (!jersey) {
+        throw new BadRequestException("That jersey is not one of this Collector's to report.");
+      }
+    }
+
     const [inserted] = await this.db
       .insert(moderationReport)
       .values({
         reporterId: userId,
         peerId,
-        conversationId: conversationId ?? null,
-        reason: body.reason?.trim() || null,
+        conversationId: from.conversationId ?? null,
+        userJerseyId: from.userJerseyId ?? null,
+        reason,
       })
-      .returning({ id: moderationReport.id });
+      .returning({ id: moderationReport.id, createdAt: moderationReport.createdAt });
 
     if (!inserted) {
       throw new BadRequestException("Could not create report");
     }
 
+    if (!(await this.reportedJustBefore(userId, peerId, inserted.id, inserted.createdAt))) {
+      await this.staffAlert.reportFiled({
+        id: inserted.id,
+        reason,
+        filedAt: inserted.createdAt,
+      });
+    }
+
     return collectionReportConversationResponseSchema.parse({ reportId: inserted.id });
+  }
+
+  /**
+   * Whether the same Collector reported the same Collector in the minute before, so a report sent
+   * twice mails Staff once.
+   */
+  private async reportedJustBefore(
+    reporterId: string,
+    peerId: string,
+    reportId: string,
+    filedAt: Date,
+  ): Promise<boolean> {
+    const [earlier] = await this.db
+      .select({ id: moderationReport.id })
+      .from(moderationReport)
+      .where(
+        and(
+          eq(moderationReport.reporterId, reporterId),
+          eq(moderationReport.peerId, peerId),
+          ne(moderationReport.id, reportId),
+          gte(moderationReport.createdAt, new Date(filedAt.getTime() - 60_000)),
+        ),
+      )
+      .limit(1);
+    return Boolean(earlier);
   }
 
   /** The Staff queue: reports with one status, newest first. */
@@ -207,11 +249,38 @@ export class ModerationService {
         reason: note,
       });
     });
+    return this.getReport(id);
+  }
+
+  /** One report, as the queue shows it. */
+  async getReport(id: string): Promise<AdminReportRow> {
     const [row] = await this.selectReports().where(eq(moderationReport.id, id));
     if (!row) {
       throw new NotFoundException("Report not found");
     }
     return adminReportRowSchema.parse(toReportRow(row));
+  }
+
+  /** The other reports about one Collector, newest first, whatever their status. */
+  async listReportsAbout(
+    peerId: string,
+    exceptId: string,
+    { limit, offset }: { limit: number; offset: number },
+  ): Promise<AdminReportList> {
+    const where = and(eq(moderationReport.peerId, peerId), ne(moderationReport.id, exceptId));
+    const rows = await this.selectReports()
+      .where(where)
+      .orderBy(desc(moderationReport.createdAt), desc(moderationReport.id))
+      .limit(limit)
+      .offset(offset);
+    const [counted] = await this.db
+      .select({ total: sql<number>`count(*)::int` })
+      .from(moderationReport)
+      .where(where);
+    return adminReportListSchema.parse({
+      total: counted?.total ?? 0,
+      rows: rows.map(toReportRow),
+    });
   }
 
   private selectReports() {
@@ -273,9 +342,23 @@ function toReportRow({ report, ...people }: ReportSelection): AdminReportRow {
     reported: { id: report.peerId, email: people.reportedEmail, handle: people.reportedHandle },
     reason: report.reason,
     conversationId: report.conversationId,
+    // The admin layer names the jersey; the row is null until it does, as for a removed one.
+    userJersey: report.userJerseyId ? { id: report.userJerseyId, row: null } : null,
     status: report.status,
     closedBy: report.closedBy ? { id: report.closedBy, email: people.closedByEmail } : null,
     closedAt: report.closedAt?.toISOString() ?? null,
     note: report.note,
   };
+}
+
+/** A request body that does not fit the contract is a 400, not a 500. */
+function parseOr400<T>(
+  schema: { safeParse: (body: unknown) => { success: true; data: T } | { success: false } },
+  body: unknown,
+): T {
+  const parsed = schema.safeParse(body ?? {});
+  if (!parsed.success) {
+    throw new BadRequestException("Invalid report");
+  }
+  return parsed.data;
 }

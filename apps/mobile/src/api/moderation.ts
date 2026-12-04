@@ -3,6 +3,7 @@ import {
   collectionReportPeerRequestSchema,
   collectionReportPeerResponseSchema,
 } from "@kit/api-contract";
+import { apiFetch } from "@/api/api-fetch";
 import { copy, getLocale } from "@/locales";
 import { getApiBaseUrl } from "./config";
 
@@ -12,7 +13,7 @@ async function requestJson(path: string, init: RequestInit = {}): Promise<Respon
     headers.set("Content-Type", "application/json");
   }
 
-  return fetch(`${getApiBaseUrl()}${path}`, {
+  return apiFetch(`${getApiBaseUrl()}${path}`, {
     ...init,
     headers,
   });
@@ -31,7 +32,7 @@ export class ModerationFetchError extends Error {
 export async function reportPeer(
   accessToken: string,
   peerId: string,
-  body: { reason?: string },
+  body: { reason?: string; userJerseyId?: string },
 ): Promise<void> {
   const payload = collectionReportPeerRequestSchema.parse(body);
   const response = await requestJson(`/v1/moderation/peers/${peerId}/report`, {

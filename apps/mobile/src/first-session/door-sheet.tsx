@@ -14,6 +14,7 @@ type DoorSheetProps = {
   email: string;
   emailError: string | null;
   showThrottleBanner: boolean;
+  showSuspendedBanner: boolean;
   socialBusy: DoorSocialProvider | null;
   emailBusy: boolean;
   onClose: () => void;

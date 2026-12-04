@@ -16,6 +16,8 @@ import {
   useState,
 } from "react";
 import { Platform } from "react-native";
+import Toast from "react-native-toast-message";
+import { onAccountSuspended } from "@/api/api-fetch";
 import { fetchBillingOffer, startNestTrial } from "@/api/billing";
 import {
   fetchCookieConsent,
@@ -28,7 +30,9 @@ import { sessionFromLaunchArguments } from "@/auth/e2e-session";
 import { requestNativeIdToken } from "@/auth/native-id-token";
 import { restoreSession } from "@/auth/restore-session";
 import { clearSession, loadSession, saveSession } from "@/auth/session";
+import { suspendedSessionEnd } from "@/auth/suspended-session";
 import { loadAnalysisIfConsented } from "@/consent/analysis-loader";
+import { SUPPORT_EMAIL } from "@/links/legal-links";
 import { pushDevice } from "@/notify/push";
 import { createPaywallRunner, type PaywallActivity } from "@/premium/paywall-activity";
 import {
@@ -212,6 +216,31 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setSession(null);
     setUser(null);
   }, []);
+
+  // Staff suspended the account while it was signed in: sign out and say so, once (ticket 29).
+  const suspendedEnd = useRef(
+    suspendedSessionEnd({
+      signOut: () => signOutRef.current(),
+      show: (notice) =>
+        Toast.show({
+          type: "error",
+          position: "bottom",
+          text1: notice.title,
+          text2: notice.message,
+        }),
+      supportEmail: SUPPORT_EMAIL,
+    }),
+  );
+  const signOutRef = useRef(signOut);
+  signOutRef.current = signOut;
+  useEffect(() => onAccountSuspended(() => void suspendedEnd.current.run()), []);
+  // A new session can be told again.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the session is the trigger, not a value read.
+  useEffect(() => {
+    if (session) {
+      suspendedEnd.current.reset();
+    }
+  }, [session]);
 
   const refreshUser = useCallback(async () => {
     if (!session) {

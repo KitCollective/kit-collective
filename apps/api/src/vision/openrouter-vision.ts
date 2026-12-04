@@ -4,8 +4,11 @@ import {
   groupingVisionUserPrompt,
 } from "./grouping-vision-prompt.js";
 import {
+  CATALOG_MATCH_VISION_SYSTEM_PROMPT,
   IDENTITY_VISION_SYSTEM_PROMPT,
+  type IdentityCatalogMatchCandidate,
   type IdentityRefinementCandidate,
+  identityCatalogMatchUserPrompt,
   identityPhotoFingerprint,
   identitySquadSeasonUserPrompt,
   identityVisionPhotoRoles,
@@ -15,7 +18,9 @@ import {
 import type { VisionGroupingPhotoInput, VisionIdentityPhotoInput } from "./vision.adapter.js";
 
 export const OPENROUTER_CHAT_URL = "https://openrouter.ai/api/v1/chat/completions";
-export const OPENROUTER_VISION_MODEL = "google/gemini-2.5-flash-lite";
+export const OPENROUTER_VISION_MODEL = "google/gemini-3.5-flash-lite";
+/** This model refuses a request with reasoning switched off; `low` is its floor (ADR-0077). */
+export const OPENROUTER_VISION_REASONING = { effort: "low" } as const;
 export const OPENROUTER_VISION_PROVIDERS = ["google-ai-studio", "google-vertex"] as const;
 
 export type VisionTransport = "openrouter" | "gemini" | "noop";
@@ -33,7 +38,7 @@ export type OpenRouterChatBody = {
   messages: OpenRouterChatMessage[];
   temperature: number;
   response_format: { type: "json_object" };
-  reasoning: { enabled: false };
+  reasoning: { effort: "low" };
   provider: {
     only: string[];
     allow_fallbacks: false;
@@ -98,7 +103,7 @@ function chatBody(content: OpenRouterChatContent[], system?: string): OpenRouter
     messages,
     temperature: 0.1,
     response_format: { type: "json_object" },
-    reasoning: { enabled: false },
+    reasoning: OPENROUTER_VISION_REASONING,
     provider: openrouterProvider(),
   };
 }
@@ -139,6 +144,23 @@ export function buildOpenRouterIdentityRefinementBody(
     content.push({ type: "image_url", image_url: { url: jpegDataUrl(photo.bytes) } });
   }
   return chatBody(content, IDENTITY_VISION_SYSTEM_PROMPT);
+}
+
+export function buildOpenRouterCatalogMatchBody(
+  photos: VisionIdentityPhotoInput[],
+  sideName: string,
+  candidates: readonly IdentityCatalogMatchCandidate[],
+): OpenRouterChatBody {
+  const content: OpenRouterChatContent[] = [
+    { type: "text", text: identityCatalogMatchUserPrompt(sideName, candidates) },
+  ];
+  for (const photo of photos) {
+    if (photo.role) {
+      content.push({ type: "text", text: `role: ${photo.role}` });
+    }
+    content.push({ type: "image_url", image_url: { url: jpegDataUrl(photo.bytes) } });
+  }
+  return chatBody(content, CATALOG_MATCH_VISION_SYSTEM_PROMPT);
 }
 
 export function buildOpenRouterSquadSeasonBody(
