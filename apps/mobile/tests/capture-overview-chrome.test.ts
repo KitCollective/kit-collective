@@ -63,10 +63,10 @@ describe("bulk overview wiring", () => {
     expect(copy.capture.confirm.saveAndNext).toBe("Gem og næste");
   });
 
-  it("shows one parked row on Samling, between the header and the crest filter", () => {
-    const header = collection.search(/<CollectionHeader\s+count=\{totalJerseyCount\}/);
+  it("shows one parked row on Samling, between the header and the side chips", () => {
+    const header = collection.indexOf("summary={summary} />");
     const parked = collection.indexOf("<DraftResumeRow />", header);
-    const crests = collection.indexOf("<CrestFilterBar", header);
+    const crests = collection.indexOf("<SideChips", header);
     expect(header).toBeGreaterThan(-1);
     expect(parked).toBeGreaterThan(header);
     expect(crests).toBeGreaterThan(parked);

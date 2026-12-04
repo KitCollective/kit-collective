@@ -1,69 +1,49 @@
-import { useWindowDimensions, View } from "react-native";
+import { View } from "react-native";
 import { collectionHeaderStyle } from "@/collection/collection-header-style";
-import { COLLECTION_LAYOUTS, type CollectionLayout } from "@/collection/collection-view-prefs";
 import { useKitTheme } from "@/kit-theme";
 import { copy } from "@/locales";
-import { IconButton, ScreenHeader, SegmentedControl } from "@/ui";
-import { isLargeText } from "@/ui/large-text";
+import { ScreenHeader, Text } from "@/ui";
 
 type CollectionHeaderProps = {
-  /** Raised beside the title. */
-  count?: number;
-  /** Capture. Left out on the empty rail, where the two buttons below start it. */
+  /** Capture. Left out on the empty rail, where the button below starts it. */
   onAddPress?: () => void;
-  /** Grid or rail; the switch shows only where there is a collection to show both ways. */
-  layout?: CollectionLayout;
-  onLayoutChange?: (layout: CollectionLayout) => void;
+  /** "N trøjer · N hold · ældste fra YYYY" (`collectionSummary`); left out while empty. */
+  summary?: string | null;
 };
 
-export function CollectionHeader({
-  count,
-  onAddPress,
-  layout = "grid",
-  onLayoutChange,
-}: CollectionHeaderProps) {
-  const { fontScale } = useWindowDimensions();
-  const style = collectionHeaderStyle(useKitTheme(), { largeText: isLargeText(fontScale) });
-  const action = onAddPress
-    ? {
-        icon: "add" as const,
-        label: copy.collection.header.add,
-        testID: "collection-add",
-        onPress: onAddPress,
-      }
-    : undefined;
-  const layoutOptions = COLLECTION_LAYOUTS.map((value) => ({
-    value,
-    label: copy.collection.layouts[value],
-    testID: `collection-layout-${value}`,
-  }));
-  const title = (
+/**
+ * "Samling" and the capture button only, then the summary line (docs/design-system.md,
+ * Revision 2026-12-03 · Samling 2.1, A). The view switch is the tool row's.
+ */
+export function CollectionHeader({ onAddPress, summary }: CollectionHeaderProps) {
+  const style = collectionHeaderStyle(useKitTheme());
+  const header = (
     <ScreenHeader
       title={copy.collection.header.title}
-      count={count}
-      accessibilityLabel={
-        count ? copy.collection.header.titleWithCount(count) : copy.collection.header.title
+      action={
+        onAddPress
+          ? {
+              icon: "add",
+              label: copy.collection.header.add,
+              testID: "collection-add",
+              onPress: onAddPress,
+            }
+          : undefined
       }
-      action={onLayoutChange ? undefined : action}
     />
   );
 
-  if (!onLayoutChange) {
-    return title;
+  if (!summary) {
+    return header;
   }
 
-  // ScreenHeader takes one action, so the switch and capture sit beside it.
   return (
-    <View style={style.row}>
-      <View style={style.title}>{title}</View>
-      <View style={style.controls}>
-        <SegmentedControl
-          label={copy.collection.header.layoutSwitch}
-          options={layoutOptions}
-          value={layout}
-          onChange={onLayoutChange}
-        />
-        {action ? <IconButton variant="filled" {...action} /> : null}
+    <View>
+      {header}
+      <View style={style.summary}>
+        <Text testID="collection-summary" variant="caption" color="contentSecondary">
+          {summary}
+        </Text>
       </View>
     </View>
   );
