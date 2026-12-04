@@ -12,14 +12,17 @@ describe("Samling on the Trøjerummet system", () => {
     expect(screen()).not.toContain("@/theme/tokens");
   });
 
-  it("puts the count and the capture action in the new header", () => {
+  it("keeps only the title and the capture action in the header, the facts on one line", () => {
     const header = read("src/components/collection-header.tsx");
     expect(header).toContain("<ScreenHeader");
     expect(header).toContain("title={copy.collection.header.title}");
     expect(read("src/locales/da/collection.ts")).toContain('title: "Samling"');
-    expect(header).toContain("count={count}");
+    expect(header).not.toContain("count=");
+    expect(header).not.toContain("SegmentedControl");
     expect(header).toContain('testID: "collection-add"');
-    expect(screen()).toContain("count={totalJerseyCount}");
+    expect(header).toContain('variant="caption" color="contentSecondary"');
+    expect(screen()).toContain("collectionSummary(jerseys)");
+    expect(screen()).toContain("summary={summary}");
   });
 
   it("starts capture from the empty rail with one button that opens the chooser", () => {
@@ -43,13 +46,15 @@ describe("Samling on the Trøjerummet system", () => {
 });
 
 describe("Samling's rail", () => {
-  it("switches between grid and rail from the header, and remembers the choice", () => {
-    expect(read("src/components/collection-header.tsx")).toContain("<SegmentedControl");
+  it("switches between grid and rail from the tool row, and remembers the choice", () => {
+    expect(read("src/collection/collection-tool-row.tsx")).toContain(
+      "onPress={() => onLayoutChange(toggle.next)}",
+    );
     expect(screen()).toContain("onLayoutChange={selectLayout}");
     expect(screen()).toContain('prefs.layout === "rail"');
   });
 
-  it("shows the rail instead of the crest filter and the grid", () => {
+  it("shows the rail instead of the side chips and the grid", () => {
     expect(screen()).toContain("<JerseyRail");
     expect(read("src/collection/jersey-rail.tsx")).toContain("<TextTabs");
   });
@@ -75,10 +80,28 @@ describe("Samling's draft and offline states", () => {
   });
 });
 
-describe("Samling's crest filter", () => {
-  it("replaces the shortcut chips and the facts block", () => {
-    expect(screen()).toContain("<CrestFilterBar");
-    expect(screen()).not.toContain("CollectionFactsBlock");
+describe("Samling's tool row and side chips", () => {
+  it("replace the crest filter bar, the Vis og sortér sheet and the facts block", () => {
+    expect(screen()).toContain("<CollectionToolRow");
+    expect(screen()).toContain("<SideChips");
+    for (const gone of [
+      "CrestFilterBar",
+      "ViewSortSheet",
+      "ActiveViewChip",
+      "CollectionFactsBlock",
+    ]) {
+      expect(screen()).not.toContain(gone);
+    }
+  });
+
+  it("searches live over the Collector's own jerseys", () => {
+    expect(screen()).toContain("onQueryChange={setQuery}");
+    expect(screen()).toContain("buildCollectionView({ jerseys, query,");
+  });
+
+  it("opens a side's page from its chip, not a filtered grid", () => {
+    expect(screen()).toContain("router.push(sidePageHref(sideKey))");
+    expect(screen()).not.toContain("sideKey: teamKey");
   });
 
   it("leaves no way to create, edit or apply a shortcut", () => {

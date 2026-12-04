@@ -44,8 +44,6 @@ export const collection: Copy["collection"] = {
   header: {
     title: "Collection",
     add: "Add a jersey",
-    titleWithCount: (count: number) => `Collection, ${count} ${count === 1 ? "jersey" : "jerseys"}`,
-    layoutSwitch: "View the collection as",
   },
   empty: {
     title: "The rack is empty",
@@ -69,6 +67,17 @@ export const collection: Copy["collection"] = {
   },
   search: {
     placeholder: "Search the collection",
+    clear: "Clear search",
+  },
+  toolRow: {
+    sortTitle: "Sort",
+    sortPill: (current: string) => `Sort, ${current}`,
+    filter: "Filter",
+    showAs: (layout: string) => `View as ${layout}`,
+  },
+  sideChips: {
+    accessibilityLabel: (label: string, count: number) =>
+      `${label}, ${count} ${count === 1 ? "jersey" : "jerseys"}`,
   },
   sorts,
   filter: {
@@ -112,7 +121,7 @@ export const collection: Copy["collection"] = {
     view: "View",
     sort: "Sort",
   },
-  /** The active filter chip's remove action until slice 2 replaces `ActiveViewChip`. */
+  /** Profil's active filter chip (`ActiveViewChip`): it takes the filter off again. */
   clearView: (label: string) => `Remove filter ${label}`,
   favoritesMeta: (count: number) => `${count} ${count === 1 ? "jersey" : "jerseys"}`,
 };

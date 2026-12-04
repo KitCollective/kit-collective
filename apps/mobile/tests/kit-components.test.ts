@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { collectionHeaderStyle } from "@/collection/collection-header-style";
+import { collectionToolRowStyle } from "@/collection/collection-tool-row-style";
 import { buildTheme } from "@/kit-theme/theme";
 import { buttonStyle } from "@/ui/button-style";
 import { crestInitial, crestStyle } from "@/ui/crest-style";
@@ -241,13 +241,14 @@ describe("large text", () => {
     expect(isLargeText(1.786)).toBe(true);
   });
 
-  it("puts the Samling switch and add button under the title", () => {
-    expect(collectionHeaderStyle(light).row.flexDirection).toBe("row");
-    expect(collectionHeaderStyle(light, { largeText: true }).row).toMatchObject({
-      flexDirection: "column",
-      alignItems: "stretch",
-    });
-    expect(collectionHeaderStyle(light, { largeText: true }).controls.flexWrap).toBe("wrap");
+  it("draws Samling's tool row as 40 pills in 44 targets that wrap with large text", () => {
+    const style = collectionToolRowStyle(light);
+    expect(style.row).toMatchObject({ flexDirection: "row", flexWrap: "wrap" });
+    expect(style.pill.minHeight).toBe(40);
+    expect(style.search.minHeight).toBe(40);
+    expect(style.target.minHeight).toBe(light.size.hitTarget);
+    expect(style.pill.backgroundColor).toBe(light.color.fillSecondary);
+    expect(style.search.flexGrow).toBe(1);
   });
 
   it("lets a screen title shrink inside its header instead of breaking mid-word", () => {

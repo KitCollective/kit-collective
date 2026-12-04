@@ -43,8 +43,6 @@ export const collection = {
   header: {
     title: "Samling",
     add: "Tilføj trøje",
-    titleWithCount: (count: number) => `Samling, ${count} trøjer`,
-    layoutSwitch: "Vis samlingen som",
   },
   /** Samling's system states (Paper page 20: "14 Tom samling", "Fejl, prøv igen", "Offline-banner"). */
   empty: {
@@ -70,6 +68,19 @@ export const collection = {
   },
   search: {
     placeholder: "Søg i samlingen",
+    clear: "Ryd søgning",
+  },
+  /** The tool row under the summary line (Samling 2.1 → A). */
+  toolRow: {
+    sortTitle: "Sortér",
+    sortPill: (current: string) => `Sortér, ${current}`,
+    filter: "Filtrér",
+    showAs: (layout: string) => `Vis som ${layout}`,
+  },
+  /** "Alle N", then one chip per side; a tap opens the side's page. */
+  sideChips: {
+    accessibilityLabel: (label: string, count: number) =>
+      `${label}, ${count} ${count === 1 ? "trøje" : "trøjer"}`,
   },
   sorts,
   /** The sheet "Filtrér" (Samling 2.1 → B Filtre). */
@@ -114,7 +125,7 @@ export const collection = {
     view: "Vis",
     sort: "Sortér",
   },
-  /** The active filter chip's remove action until slice 2 replaces `ActiveViewChip`. */
+  /** Profil's active filter chip (`ActiveViewChip`): it takes the filter off again. */
   clearView: (label: string) => `Fjern filter ${label}`,
   favoritesMeta: (count: number) => `${count} trøjer`,
 };
