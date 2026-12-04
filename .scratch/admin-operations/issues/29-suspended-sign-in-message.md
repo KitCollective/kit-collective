@@ -1,6 +1,6 @@
 # 29 · The app tells a suspended Collector why sign-in fails
 
-Status: built
+Status: merged on development 2026-12-04
 Blocked by: 27
 write-scope: apps/mobile/src/**, apps/mobile/app/**, .scratch/admin-operations/**
 Stories: 44

@@ -1,6 +1,6 @@
 # 27 · Staff can suspend a Collector and lift it
 
-Status: built
+Status: merged on development 2026-12-04
 Blocked by: 21, ADR-0074 accepted
 write-scope: packages/db/**, packages/domain/src/**, packages/api-contract/src/**, apps/api/src/identity/**, apps/api/src/admin/**, apps/api/src/moderation/**, apps/api/tests/**, apps/admin/src/**, CONTEXT.md, .scratch/admin-operations/**
 Stories: 41, 42 (sessions), 43, 47

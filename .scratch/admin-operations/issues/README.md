@@ -1,6 +1,6 @@
 # Admin operations: tickets
 
-Local tickets (no Linear for now; decided 2026-12-01). Spec: `../spec.md`. A milestone is cut when the one before is done. Milestone 1 (01 to 13) is merged on `development` (2026-12-02). Milestone 2 (14 to 20) is merged on `development` (2026-12-02). Milestone 3 (21 to 33): 21 to 32 are merged on `development` (2026-12-04); 33 is built on its own branch.
+Local tickets (no Linear for now; decided 2026-12-01). Spec: `../spec.md`. A milestone is cut when the one before is done. Milestone 1 (01 to 13) is merged on `development` (2026-12-02). Milestone 2 (14 to 20) is merged on `development` (2026-12-02). Milestone 3 (21 to 33) is merged on `development` and its demo held (2026-12-04). Milestone 4 (34 to 40) is drafted.
 
 ## Milestone 1: Admin is correct (merged)
 
@@ -38,7 +38,7 @@ Not cut: story 25 (remove Pin, Notifications and Help). `docs/design-system.md` 
 
 Proposed order: 14, then 15, 16 and 17 one at a time (all three change the collection routes), with 18 beside them, then 19 and 20 (both read the same route; 19 and 20 touch different pages). Every Staff mutation that exists today is in 14 to 18 except refreshing Sentinel detections, which 18 leaves out and says why. Milestone 2 is done when the demo holds: a Take-down with a reason appears in the Audit table and on the Collector drill with actor and before and after.
 
-## Milestone 3: Moderation
+## Milestone 3: Moderation (merged)
 
 | Ticket | What it adds | Blocked by |
 | --- | --- | --- |
@@ -61,3 +61,25 @@ Proposed order: 21, then 23 and 24 beside 30 and 31, then 25, 27 and 28 one at a
 ADR-0074 is accepted (2026-12-02). ADR-0075 is accepted (2026-12-03). Milestone 3 is done when the demo holds: a report filed from a foreign jersey shows in Reports with the jersey; Staff opens the report, reads the reported Conversation with a reason, hides the jersey and suspends the Collector; the reporter no longer finds either; every step is in the Audit table; the report is closed as actioned.
 
 Each new action and target type joins the closed lists from ticket 14: `report.closed`, `user_jersey.hidden`, `user_jersey.restored`, `user.suspended`, `user.suspension_lifted`, `user.deleted`, `user.exported`, `conversation.read`; target types `report`, `user_jersey`, `conversation`.
+
+The demo held on 2026-12-04, in a browser against the API on `development`: both reports showed in Reports, Staff read the reported Conversation with a reason, hid the jersey and suspended the Collector; the reporter then found neither the jersey, the Collector nor the Conversation, and the suspended Collector's sign-in was refused; both reports were closed as actioned, and the Audit table held each step with its reason. Before collectors rely on it, the privacy policy says who can read messages (ADR-0075).
+
+## Milestone 4: Ingest in Admin
+
+| Ticket | What it adds | Blocked by |
+| --- | --- | --- |
+| 34 | An Ingest place: jobs and the credit budget | none |
+| 35 | A job's items; pause, resume, cancel and retry, audited | 34 |
+| 36 | Start a job for clubs or a season range, with a dry run, audited | 34 |
+| 37 | Ingest issues, and Resolve with a resolution, audited | 34 |
+| 38 | Coverage per club, and start a job from a row | 34, 36 |
+| 39 | Mappings: every source value and what it means | 37 |
+| 40 | Map a value; the pages it blocked are parsed again | 39 |
+
+Proposed order: 34, then 35, 36 and 37 one at a time (all three add to the same admin ingest controller and the Ingest page), then 38, then 39 and 40.
+
+Decided 2026-12-04: Ingest is a third place beside Master Data and User Data until Milestone 9's shell; a dropped value is a mapping marked dropped, not a list of its own. The signed machine API (`/v1/ingest`) does not change: Admin calls the same Ingest service. ADR-0072 still reads "proposed" though its code is merged; Nicklas decides whether to accept it.
+
+Milestone 4 is done when the demo holds: Staff starts a job for one club from Admin after a dry run, pauses and resumes it, resolves one issue and maps one unmapped value; every step is in the Audit table.
+
+New actions and target types for the closed lists: `ingest_job.started`, `ingest_job.paused`, `ingest_job.resumed`, `ingest_job.cancelled`, `ingest_job.retried`, `ingest_issue.resolved`, `ingest_mapping.saved`; target types `ingest_job`, `ingest_issue`, `ingest_mapping`.
