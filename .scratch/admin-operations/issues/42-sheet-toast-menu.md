@@ -10,7 +10,7 @@ Build the lock's Sheet (right side, 440 px, question title, consequence, now and
 
 ## Acceptance criteria
 - [ ] One Sheet component replaces `ConfirmSheet`, `CloseReportSheet`, `GrantCompSheet`, `ResolveIssueSheet`, `MapValueSheet` and the rest; each action keeps its API call and its wording of consequence.
-- [ ] Moderation actions (Hide, Take-down, suspend, close report, open messages) offer three quick reasons as chips above the editable reason. The reasons per action are in the Notes (decided 2026-12-04).
+- [ ] Hide, suspend and close report offer three quick reasons as chips above the editable reason (the reasons are in the Notes, decided 2026-12-04). Take-down and Open messages keep a free reason only until their quick reasons are decided; flag them, do not invent any.
 - [ ] Every successful action ends in a toast that links to its audit record (`/audit?…` filtered to that record). A failure keeps the sheet open with the API's sentence above the fields.
 - [ ] A running action shows the loading Button and refuses a second press; this holds for exports and Fetch kits too.
 - [ ] Menu, Select and Segmented control exist and are used where the moved sheets need them; native `<select>` inside the moved sheets is gone.
