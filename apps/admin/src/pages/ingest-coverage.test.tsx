@@ -102,7 +102,25 @@ async function answer(url: URL, init?: RequestInit): Promise<Response> {
   }
   if (path === "/admin/ingest/coverage") {
     reads.push(url.searchParams);
-    return json({ total: 1, rows: [ROW] });
+    return json({
+      total: 1,
+      totalAll: 4,
+      facets: {
+        status: [
+          { value: "missing", count: 1 },
+          { value: "failed", count: 1 },
+        ],
+        kind: [
+          { value: "club", count: 3 },
+          { value: "national_team", count: 1 },
+        ],
+        country: [
+          { value: "GB-SCT", label: "Scotland", count: 3 },
+          { value: "NO", label: null, count: 1 },
+        ],
+      },
+      rows: [ROW],
+    });
   }
   if (path === `/admin/ingest/coverage/${INVERNESS}`) {
     return json(DRILL);
@@ -190,18 +208,19 @@ async function click(element: HTMLElement | undefined | null) {
   await settle();
 }
 
-async function choose(label: string, value: string) {
-  const select = [...host.querySelectorAll<HTMLSelectElement>("select")].find(
-    (element) => host.querySelector(`label[for="${element.id}"]`)?.textContent === label,
+/** Opens a filter from the Filter button and toggles one of its values. */
+async function pick(filter: string, value: string) {
+  await click(buttons("Filter")[0]);
+  await click(
+    [...document.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')].find(
+      (item) => item.textContent === filter,
+    ),
   );
-  if (!select) {
-    throw new Error(`No select ${label}`);
-  }
-  await act(async () => {
-    Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")?.set?.call(select, value);
-    select.dispatchEvent(new Event("change", { bubbles: true }));
-  });
-  await settle();
+  await click(
+    [...document.querySelectorAll<HTMLButtonElement>('[role="menuitemcheckbox"]')].find(
+      (item) => item.textContent === value,
+    ),
+  );
 }
 
 const lastRead = () => reads[reads.length - 1];
@@ -241,23 +260,45 @@ describe("Ingest coverage (ticket 38)", () => {
     await open();
     const row = host.querySelector("tbody tr")?.textContent ?? "";
     expect(row).toContain("Inverness Caledonian Thistle");
-    expect(row).toContain("Club · GB-SCT");
     const cells = [...(host.querySelector("tbody tr")?.querySelectorAll("td") ?? [])].map(
       (cell) => cell.textContent,
     );
-    expect(cells.slice(1, 4)).toEqual(["3", "1", "1"]);
+    // The country by its name with its flag (Admin 2.0 · 5), the kind in its own column.
+    const meta = host.querySelector("tbody tr .data-table-meta");
+    expect(meta?.textContent).toBe("Scotland");
+    expect(meta?.querySelector("img.flag")?.getAttribute("src")).toMatch(/gb-sct\.svg/);
+    expect(cells.slice(1, 5)).toEqual(["Club", "3", "1", "1"]);
+    expect(host.querySelector(".record-count")?.textContent).toBe("1–1 of 1 · filtered from 4");
     expect(host.textContent).toContain(
       "Complete: every kit page found at the source is linked to a kit in master data.",
     );
   });
 
-  it("filters by coverage and kind in the address", async () => {
+  it("filters by coverage, kind and country with counts, in the address (ticket 47)", async () => {
     await open();
-    await choose("Coverage", "missing");
+    await pick("Coverage", "Missing kits1");
     expect(lastRead()?.get("status")).toBe("missing");
     expect(router.state.location.search).toContain("coverage=missing");
-    await choose("Kind", "national_team");
+    await pick("Kind", "National team1");
     expect(lastRead()?.get("kind")).toBe("national_team");
+    // A country with no name yet is named by its code, with its flag.
+    await click(buttons("Filter")[0]);
+    await click(
+      [...document.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')].find(
+        (item) => item.textContent === "Country",
+      ),
+    );
+    const norway = [...document.querySelectorAll('[role="menuitemcheckbox"]')].find(
+      (item) => item.textContent === "NO1",
+    );
+    expect(norway?.querySelector("img.flag")?.getAttribute("src")).toMatch(/no\.svg/);
+    await click(
+      [...document.querySelectorAll<HTMLElement>('[role="menuitemcheckbox"]')].find(
+        (item) => item.textContent === "Scotland3",
+      ),
+    );
+    expect(lastRead()?.get("country")).toBe("GB-SCT");
+    expect(host.querySelector("#coverage-country")).toBeNull();
   });
 
   it("opens a club's seasons from its row", async () => {

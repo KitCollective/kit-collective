@@ -81,6 +81,142 @@ export async function clubsOverview(
 }
 
 /** One page of the club overview for Staff in Admin, with how many rows match in all. */
+/**
+ * Every club and national team with a country, with its coverage under the season bounds and the
+ * competition: the `orgs` the Coverage list and its counts read (ticket 47). The placeholders are
+ * the caller's, so each query numbers its own parameters.
+ */
+function coverageOrgsCte(at: { competition: string; from: string; to: string }): string {
+  return `WITH bounds AS (
+       SELECT (SELECT starts_on FROM canonical_season WHERE label = ${at.from}) AS f,
+              (SELECT starts_on FROM canonical_season WHERE label = ${at.to}) AS t
+     ),
+     urls AS (
+       SELECT m.organization_id, cs.label, su.status, m.match_status, su.last_fetched_ok_at
+       FROM source_url_match m
+       JOIN source_url su ON su.id = m.source_url_id
+       JOIN organization_season os ON os.id = m.organization_season_id
+       JOIN canonical_season cs ON cs.id = os.season_id, bounds b
+       WHERE su.item_kind IN ('kit', 'gk_kit')
+         AND (b.f IS NULL OR cs.starts_on >= b.f) AND (b.t IS NULL OR cs.starts_on <= b.t)
+     ),
+     per_org AS (
+       SELECT organization_id,
+              count(*)::int AS expected,
+              count(*) FILTER (WHERE status = 'fetched')::int AS fetched,
+              count(*) FILTER (WHERE match_status = 'kit_linked')::int AS validated,
+              count(*) FILTER (WHERE status IN ('failed', 'blocked'))::int AS failed,
+              count(*) FILTER (WHERE status = 'new')::int AS pending,
+              max(last_fetched_ok_at) AS last_scraped_at,
+              array_agg(DISTINCT label ORDER BY label) FILTER (WHERE match_status <> 'kit_linked') AS seasons_missing
+       FROM urls GROUP BY organization_id
+     ),
+     kits AS (
+       SELECT os.organization_id, count(*)::int AS kits
+       FROM kit k JOIN organization_season os ON os.id = k.organization_season_id
+       JOIN canonical_season cs ON cs.id = os.season_id, bounds b
+       WHERE (b.f IS NULL OR cs.starts_on >= b.f) AND (b.t IS NULL OR cs.starts_on <= b.t)
+       GROUP BY os.organization_id
+     ),
+     orgs AS (
+       SELECT o.id, o.kind::text AS kind, c.iso3166 AS country_iso, o.country_id,
+              COALESCE(k.kits, 0) AS kits, COALESCE(p.expected, 0) AS expected,
+              COALESCE(p.fetched, 0) AS fetched, COALESCE(p.validated, 0) AS validated,
+              COALESCE(p.failed, 0) AS failed, COALESCE(p.pending, 0) AS pending,
+              p.last_scraped_at, p.seasons_missing,
+              COALESCE(p.expected, 0) > COALESCE(p.validated, 0) AS is_missing,
+              COALESCE(p.failed, 0) > 0 AS is_failed,
+              COALESCE(p.expected, 0) > 0 AND p.expected = p.validated AS is_complete
+       FROM organization o
+       JOIN country c ON c.id = o.country_id
+       LEFT JOIN per_org p ON p.organization_id = o.id
+       LEFT JOIN kits k ON k.organization_id = o.id
+       WHERE (${at.competition}::uuid IS NULL OR EXISTS (
+               SELECT 1 FROM team t JOIN competition_season cs2 ON cs2.id = t.competition_season_id
+               WHERE t.organization_id = o.id AND cs2.competition_id = ${at.competition}))
+     )`;
+}
+
+export type CoverageCounts = {
+  /** Every club and national team under the season range and competition. */
+  totalAll: number;
+  /** Each filter's values under the other filters, most first; values with none left out. */
+  status: { value: "missing" | "failed" | "complete"; count: number }[];
+  kind: { value: "club" | "national_team"; count: number }[];
+  country: { value: string; label: string | null; count: number }[];
+};
+
+type CoverageFacet = "status" | "kind" | "country";
+
+/** How many clubs each Coverage filter value holds (ticket 47): one grouped read. */
+export async function countCoverage(
+  db: Queryable,
+  filter: Omit<ClubOverviewFilter, "limit" | "offset">,
+): Promise<CoverageCounts> {
+  const result = await db.query<{
+    kind: "club" | "national_team";
+    country_iso: string;
+    country_label: string | null;
+    is_missing: boolean;
+    is_failed: boolean;
+    is_complete: boolean;
+    count: number;
+  }>(
+    `${coverageOrgsCte({ competition: "$1", from: "$2", to: "$3" })}
+     SELECT o.kind, o.country_iso,
+            (SELECT cl.text FROM catalog_label cl
+             WHERE cl.entity_type = 'country' AND cl.entity_id = o.country_id AND cl.kind = 'label'
+             ORDER BY CASE cl.locale WHEN 'en' THEN 0 WHEN 'da' THEN 1 ELSE 2 END LIMIT 1)
+              AS country_label,
+            o.is_missing, o.is_failed, o.is_complete, count(*)::int AS count
+     FROM orgs o
+     GROUP BY 1, 2, 3, 4, 5, 6`,
+    [filter.competitionId ?? null, seasonParam(filter.seasonFrom), seasonParam(filter.seasonTo)],
+  );
+  type Row = (typeof result.rows)[number];
+  const statusOf: Record<"missing" | "failed" | "complete", (row: Row) => boolean> = {
+    missing: (row) => row.is_missing,
+    failed: (row) => row.is_failed,
+    complete: (row) => row.is_complete,
+  };
+  const matches = (row: Row, except: CoverageFacet) =>
+    (except === "status" || !filter.status || statusOf[filter.status](row)) &&
+    (except === "kind" || !filter.kind || row.kind === filter.kind) &&
+    (except === "country" ||
+      !filter.countryIso ||
+      row.country_iso === filter.countryIso.toUpperCase());
+  const byCount = <Entry extends { value: string; count: number }>(entries: Entry[]) =>
+    entries
+      .filter((entry) => entry.count > 0)
+      .sort((left, right) => right.count - left.count || left.value.localeCompare(right.value));
+  const sum = (rows: Row[]) => rows.reduce((total, row) => total + row.count, 0);
+  const countries = new Map<string, { value: string; label: string | null; count: number }>();
+  for (const row of result.rows.filter((entry) => matches(entry, "country"))) {
+    const seen = countries.get(row.country_iso);
+    countries.set(row.country_iso, {
+      value: row.country_iso,
+      label: row.country_label,
+      count: (seen?.count ?? 0) + row.count,
+    });
+  }
+  return {
+    totalAll: sum(result.rows),
+    status: byCount(
+      (["missing", "failed", "complete"] as const).map((value) => ({
+        value,
+        count: sum(result.rows.filter((row) => matches(row, "status") && statusOf[value](row))),
+      })),
+    ),
+    kind: byCount(
+      (["club", "national_team"] as const).map((value) => ({
+        value,
+        count: sum(result.rows.filter((row) => matches(row, "kind") && row.kind === value)),
+      })),
+    ),
+    country: byCount([...countries.values()]),
+  };
+}
+
 export async function clubsOverviewPage(
   db: Queryable,
   filter: ClubOverviewFilter & { limit: number; offset: number },
@@ -113,55 +249,17 @@ async function clubsOverviewWithTotal(
     last_scraped_at: Date | null;
     seasons_missing: string[] | null;
   }>(
-    `WITH bounds AS (
-       SELECT (SELECT starts_on FROM canonical_season WHERE label = $3) AS f,
-              (SELECT starts_on FROM canonical_season WHERE label = $4) AS t
-     ),
-     urls AS (
-       SELECT m.organization_id, cs.label, su.status, m.match_status, su.last_fetched_ok_at
-       FROM source_url_match m
-       JOIN source_url su ON su.id = m.source_url_id
-       JOIN organization_season os ON os.id = m.organization_season_id
-       JOIN canonical_season cs ON cs.id = os.season_id, bounds b
-       WHERE su.item_kind IN ('kit', 'gk_kit')
-         AND (b.f IS NULL OR cs.starts_on >= b.f) AND (b.t IS NULL OR cs.starts_on <= b.t)
-     ),
-     per_org AS (
-       SELECT organization_id,
-              count(*)::int AS expected,
-              count(*) FILTER (WHERE status = 'fetched')::int AS fetched,
-              count(*) FILTER (WHERE match_status = 'kit_linked')::int AS validated,
-              count(*) FILTER (WHERE status IN ('failed', 'blocked'))::int AS failed,
-              count(*) FILTER (WHERE status = 'new')::int AS pending,
-              max(last_fetched_ok_at) AS last_scraped_at,
-              array_agg(DISTINCT label ORDER BY label) FILTER (WHERE match_status <> 'kit_linked') AS seasons_missing
-       FROM urls GROUP BY organization_id
-     ),
-     kits AS (
-       SELECT os.organization_id, count(*)::int AS kits
-       FROM kit k JOIN organization_season os ON os.id = k.organization_season_id
-       JOIN canonical_season cs ON cs.id = os.season_id, bounds b
-       WHERE (b.f IS NULL OR cs.starts_on >= b.f) AND (b.t IS NULL OR cs.starts_on <= b.t)
-       GROUP BY os.organization_id
-     )
-     SELECT o.id AS organization_id, o.kind::text AS kind, ${ORG_NAME_SQL} AS name, c.iso3166 AS country_iso,
-            COALESCE(k.kits, 0) AS kits, COALESCE(p.expected, 0) AS expected, COALESCE(p.fetched, 0) AS fetched,
-            COALESCE(p.validated, 0) AS validated, COALESCE(p.failed, 0) AS failed,
-            COALESCE(p.pending, 0) AS pending, p.last_scraped_at, p.seasons_missing,
-            count(*) OVER ()::int AS total
-     FROM organization o
-     JOIN country c ON c.id = o.country_id
-     LEFT JOIN per_org p ON p.organization_id = o.id
-     LEFT JOIN kits k ON k.organization_id = o.id
-     WHERE ($1::text IS NULL OR c.iso3166 = upper($1))
-       AND ($2::uuid IS NULL OR EXISTS (
-             SELECT 1 FROM team t JOIN competition_season cs2 ON cs2.id = t.competition_season_id
-             WHERE t.organization_id = o.id AND cs2.competition_id = $2))
-       AND ($5::text IS NULL OR o.kind::text = $5)
+    `${coverageOrgsCte({ competition: "$2", from: "$3", to: "$4" })}
+     SELECT o.id AS organization_id, o.kind, ${ORG_NAME_SQL} AS name, o.country_iso,
+            o.kits, o.expected, o.fetched, o.validated, o.failed, o.pending, o.last_scraped_at,
+            o.seasons_missing, count(*) OVER ()::int AS total
+     FROM orgs o
+     WHERE ($1::text IS NULL OR o.country_iso = upper($1))
+       AND ($5::text IS NULL OR o.kind = $5)
        AND ($6::text IS NULL
-            OR ($6 = 'missing' AND COALESCE(p.expected, 0) > COALESCE(p.validated, 0))
-            OR ($6 = 'failed' AND COALESCE(p.failed, 0) > 0)
-            OR ($6 = 'complete' AND COALESCE(p.expected, 0) > 0 AND p.expected = p.validated))
+            OR ($6 = 'missing' AND o.is_missing)
+            OR ($6 = 'failed' AND o.is_failed)
+            OR ($6 = 'complete' AND o.is_complete))
      ORDER BY name NULLS LAST, o.id
      LIMIT $7 OFFSET $8`,
     [

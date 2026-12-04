@@ -41,6 +41,7 @@ import {
   clubsOverview,
   clubsOverviewPage,
   controlIngestJob,
+  countCoverage,
   countIssues,
   countMappings,
   createIngestJob,
@@ -461,16 +462,18 @@ export class IngestService {
         throw new BadRequestException(`Unknown season ${label}; write it as 2010/11.`);
       }
     }
-    const page = await clubsOverviewPage(this.pool, {
+    const filter = {
       status: query.status,
       kind: query.kind,
       countryIso: query.country,
       competitionId: query.competition,
       seasonFrom: query.seasonFrom,
       seasonTo: query.seasonTo,
-      limit: query.limit,
-      offset: query.offset,
-    });
+    };
+    const [page, counts] = await Promise.all([
+      clubsOverviewPage(this.pool, { ...filter, limit: query.limit, offset: query.offset }),
+      countCoverage(this.pool, filter),
+    ]);
     const images = await kitsWithImageByOrganization(
       this.pool,
       page.rows.map((row) => row.organizationId),
@@ -478,6 +481,8 @@ export class IngestService {
     );
     return adminIngestCoverageListSchema.parse({
       total: page.total,
+      totalAll: counts.totalAll,
+      facets: { status: counts.status, kind: counts.kind, country: counts.country },
       rows: page.rows.map((row) => ({
         organizationId: row.organizationId,
         kind: row.kind,

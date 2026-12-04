@@ -313,8 +313,32 @@ export const adminIngestCoverageRowSchema = z
 
 export type AdminIngestCoverageRow = z.infer<typeof adminIngestCoverageRowSchema>;
 
+const coverageCount = z.number().int().nonnegative();
+
 export const adminIngestCoverageListSchema = z
-  .object({ rows: z.array(adminIngestCoverageRowSchema), total: z.number().int().nonnegative() })
+  .object({
+    rows: z.array(adminIngestCoverageRowSchema),
+    total: coverageCount,
+    /** Every club and national team under the season range and competition (ticket 47). */
+    totalAll: coverageCount,
+    /** Each filter's values under the other filters, most first. */
+    facets: z
+      .object({
+        status: z.array(
+          z.object({ value: z.enum(INGEST_COVERAGE_STATUSES), count: coverageCount }).strict(),
+        ),
+        kind: z.array(
+          z.object({ value: z.enum(["club", "national_team"]), count: coverageCount }).strict(),
+        ),
+        /** By ISO 3166 code; the label is null when the country has no name yet. */
+        country: z.array(
+          z
+            .object({ value: z.string(), label: z.string().nullable(), count: coverageCount })
+            .strict(),
+        ),
+      })
+      .strict(),
+  })
   .strict();
 
 export type AdminIngestCoverageList = z.infer<typeof adminIngestCoverageListSchema>;
