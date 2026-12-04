@@ -61,7 +61,22 @@ export const adminIngestJobRowSchema = z
 export type AdminIngestJobRow = z.infer<typeof adminIngestJobRowSchema>;
 
 export const adminIngestJobListSchema = z
-  .object({ rows: z.array(adminIngestJobRowSchema), total: z.number().int().nonnegative() })
+  .object({
+    rows: z.array(adminIngestJobRowSchema),
+    total: z.number().int().nonnegative(),
+    /** Every job, whatever the status filter (ticket 47). */
+    totalAll: z.number().int().nonnegative(),
+    /** Jobs per status, most first, whatever the status filter. */
+    facets: z
+      .object({
+        status: z.array(
+          z
+            .object({ value: ingestJobStatusSchema, count: z.number().int().nonnegative() })
+            .strict(),
+        ),
+      })
+      .strict(),
+  })
   .strict();
 
 export type AdminIngestJobList = z.infer<typeof adminIngestJobListSchema>;

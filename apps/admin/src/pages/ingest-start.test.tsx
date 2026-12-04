@@ -99,7 +99,7 @@ async function answer(url: URL, init?: RequestInit): Promise<Response> {
   }
   if (path === "/admin/ingest/jobs") {
     jobReads += 1;
-    return json({ total: rows.length, rows });
+    return json({ total: rows.length, totalAll: rows.length, facets: { status: [] }, rows });
   }
   if (path === "/admin/ingest/budget") {
     return json({

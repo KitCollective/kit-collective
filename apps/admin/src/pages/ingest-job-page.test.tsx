@@ -113,7 +113,12 @@ async function answer(url: URL, init?: RequestInit): Promise<Response> {
     return json({ total: shown.length, rows: shown });
   }
   if (path === "/admin/ingest/jobs") {
-    return json({ total: 1, rows: [current] });
+    return json({
+      total: 1,
+      totalAll: 1,
+      facets: { status: [{ value: current.status, count: 1 }] },
+      rows: [current],
+    });
   }
   if (path === "/admin/ingest/budget") {
     return json({

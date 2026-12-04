@@ -322,7 +322,12 @@ export class IngestService {
       limit: query.limit,
       offset: query.offset,
     });
-    return adminIngestJobListSchema.parse({ total: page.total, rows: page.rows.map(adminJobRow) });
+    return adminIngestJobListSchema.parse({
+      total: page.total,
+      totalAll: page.totalAll,
+      facets: { status: page.statuses },
+      rows: page.rows.map(adminJobRow),
+    });
   }
 
   /** One job for Staff in Admin (ticket 35). */
