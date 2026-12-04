@@ -38,6 +38,29 @@ export async function recordStaffAction(
   });
 }
 
+/**
+ * The same record, written on a plain pg connection: for a change that runs in a transaction the
+ * ingest package holds (ADR-0072), not a Drizzle one.
+ */
+export async function recordStaffActionOnConnection(
+  client: { query: (text: string, params?: unknown[]) => Promise<unknown> },
+  action: StaffAction,
+): Promise<void> {
+  await client.query(
+    `INSERT INTO staff_audit (actor_id, action, target_type, target_id, before, after, reason)
+     VALUES ($1, $2, $3, $4, $5::jsonb, $6::jsonb, $7)`,
+    [
+      action.actorId,
+      action.action,
+      action.target.type,
+      action.target.id,
+      action.before === null ? null : JSON.stringify(action.before),
+      action.after === null ? null : JSON.stringify(action.after),
+      action.reason ?? null,
+    ],
+  );
+}
+
 const actor = alias(user, "audit_actor");
 const targetUser = alias(user, "audit_target_user");
 

@@ -1,9 +1,15 @@
 import {
   type AdminIngestBudget,
+  type AdminIngestJobItemList,
+  type AdminIngestJobItemQuery,
   type AdminIngestJobList,
   type AdminIngestJobQuery,
+  type AdminIngestJobRow,
   adminIngestBudgetSchema,
+  adminIngestJobItemListSchema,
   adminIngestJobListSchema,
+  adminIngestJobRowSchema,
+  type IngestJobControl,
 } from "@kit/api-contract";
 import {
   type ClubOverviewFilter,
@@ -14,11 +20,13 @@ import {
   createIngestJob,
   creditBudget,
   getIngestJob,
+  getIngestJobForAdmin,
   issueSummary,
   type JobControlAction,
   type JobMode,
   JobRequestError,
   listIngestJobItems,
+  listIngestJobItemsPage,
   listIngestJobs,
   listIngestJobsPage,
   listIssues,
@@ -34,6 +42,7 @@ import {
   NotFoundException,
   UnprocessableEntityException,
 } from "@nestjs/common";
+import { recordStaffActionOnConnection } from "../audit/staff-audit.js";
 import { INGEST_POOL } from "./ingest-pool.js";
 
 const JOB_MODES: readonly JobMode[] = ["fetch", "reparse", "revalidate"];
@@ -277,25 +286,74 @@ export class IngestService {
       limit: query.limit,
       offset: query.offset,
     });
-    return adminIngestJobListSchema.parse({
-      total: page.total,
-      rows: page.rows.map((job) => ({
-        id: job.id,
-        scope: job.scope,
-        mode: job.mode,
-        status: job.status,
-        statusReason: job.statusReason,
-        items: job.progress,
-        itemTotal: job.itemTotal,
-        creditsUsed: job.creditsUsed,
-        creditsEstimated: job.creditsEstimated,
-        maxCredits: job.maxCredits,
-        requestedBy: job.requestedBy,
-        createdAt: job.createdAt,
-        startedAt: job.startedAt,
-        finishedAt: job.finishedAt,
-      })),
-    });
+    return adminIngestJobListSchema.parse({ total: page.total, rows: page.rows.map(adminJobRow) });
+  }
+
+  /** One job for Staff in Admin (ticket 35). */
+  async adminJob(jobId: string): Promise<AdminIngestJobRow> {
+    const job = await getIngestJobForAdmin(this.pool, jobId);
+    if (!job) {
+      throw new NotFoundException("Job not found");
+    }
+    return adminIngestJobRowSchema.parse(adminJobRow(job));
+  }
+
+  /** One page of a job's pages for Staff in Admin (ticket 35). */
+  async adminJobItems(
+    jobId: string,
+    query: AdminIngestJobItemQuery,
+  ): Promise<AdminIngestJobItemList> {
+    await this.adminJob(jobId);
+    return adminIngestJobItemListSchema.parse(
+      await listIngestJobItemsPage(this.pool, jobId, {
+        status: query.status,
+        limit: query.limit,
+        offset: query.offset,
+      }),
+    );
+  }
+
+  /**
+   * A Staff control on a job: the same control the signed API runs, refused when the job's status
+   * does not allow it, and recorded in the Staff audit log in the control's own transaction.
+   */
+  async adminControl(
+    actorId: string,
+    jobId: string,
+    control: IngestJobControl,
+  ): Promise<AdminIngestJobRow> {
+    try {
+      const result = await controlIngestJob(this.pool, jobId, control, async (tx, change) => {
+        if (!ADMIN_CONTROL_FROM[control].includes(change.before)) {
+          throw new ConflictException({
+            message: `A ${change.before.replace("_", " ")} job cannot be ${CONTROL_PAST[control]}.`,
+            code: "job_state",
+          });
+        }
+        await recordStaffActionOnConnection(tx, {
+          actorId,
+          action: `ingest_job.${CONTROL_PAST[control]}`,
+          target: { type: "ingest_job", id: jobId },
+          before: { status: change.before },
+          after:
+            change.requeued === undefined
+              ? { status: change.after }
+              : { status: change.after, requeued: change.requeued },
+        });
+      });
+      if (!result) {
+        throw new NotFoundException("Job not found");
+      }
+    } catch (error) {
+      if (error instanceof JobRequestError) {
+        throw new ConflictException({
+          message: `A job in this state cannot be ${CONTROL_PAST[control]}.`,
+          code: error.code,
+        });
+      }
+      throw error;
+    }
+    return this.adminJob(jobId);
   }
 
   /** The month's credits for Staff in Admin: the same read the signed API answers. */
@@ -315,3 +373,38 @@ function monthlyCreditBudget(): number | null {
   const raw = process.env.INGEST_MONTHLY_CREDIT_BUDGET;
   return raw && Number.isFinite(Number(raw)) ? Number(raw) : null;
 }
+
+/** A job as Admin shows it. */
+function adminJobRow(job: Awaited<ReturnType<typeof getIngestJobForAdmin>> & object) {
+  return {
+    id: job.id,
+    scope: job.scope,
+    mode: job.mode,
+    status: job.status,
+    statusReason: job.statusReason,
+    items: job.progress,
+    itemTotal: job.itemTotal,
+    creditsUsed: job.creditsUsed,
+    creditsEstimated: job.creditsEstimated,
+    maxCredits: job.maxCredits,
+    requestedBy: job.requestedBy,
+    createdAt: job.createdAt,
+    startedAt: job.startedAt,
+    finishedAt: job.finishedAt,
+  };
+}
+
+/** The statuses each Staff control is allowed from (ticket 35). */
+const ADMIN_CONTROL_FROM: Record<IngestJobControl, readonly string[]> = {
+  pause: ["queued", "running"],
+  resume: ["paused", "paused_blocked"],
+  cancel: ["queued", "running", "paused", "paused_blocked"],
+  retry: ["completed", "failed", "cancelled"],
+};
+
+const CONTROL_PAST = {
+  pause: "paused",
+  resume: "resumed",
+  cancel: "cancelled",
+  retry: "retried",
+} as const satisfies Record<IngestJobControl, string>;

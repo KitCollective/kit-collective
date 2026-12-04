@@ -9,6 +9,7 @@ import { CollectorJerseyDrillPage } from "./pages/CollectorJerseyDrillPage.js";
 import { CollectorsPage } from "./pages/CollectorsPage.js";
 import { CollectorUserDrillPage } from "./pages/CollectorUserDrillPage.js";
 import { ConversationDrillPage } from "./pages/ConversationDrillPage.js";
+import { IngestJobPage } from "./pages/IngestJobPage.js";
 import { IngestPage } from "./pages/IngestPage.js";
 import { KitDrillPage } from "./pages/KitDrillPage.js";
 import { LeagueDrillPage } from "./pages/LeagueDrillPage.js";
@@ -47,6 +48,7 @@ export function App() {
               />
               <Route path="/collectors" element={<CollectorsPage />} />
               <Route path="/ingest" element={<IngestPage />} />
+              <Route path="/ingest/jobs/:jobId" element={<IngestJobPage />} />
               <Route path="/account" element={<AccountPage />} />
               <Route path="/collectors/offers" element={<OfferDrillPage />} />
               <Route path="/collectors/reports/:reportId" element={<ReportDrillPage />} />

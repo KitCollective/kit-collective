@@ -36,6 +36,14 @@ export function formatAuditAction(action: StaffAuditAction): string {
       return "Data exported";
     case "conversation.read":
       return "Conversation read";
+    case "ingest_job.paused":
+      return "Ingest job paused";
+    case "ingest_job.resumed":
+      return "Ingest job resumed";
+    case "ingest_job.cancelled":
+      return "Ingest job cancelled";
+    case "ingest_job.retried":
+      return "Ingest job retried";
     default: {
       const exhaustive: never = action;
       return exhaustive;
@@ -59,6 +67,8 @@ export function formatAuditTargetType(type: StaffAuditTargetType): string {
       return "Jersey";
     case "conversation":
       return "Conversation";
+    case "ingest_job":
+      return "Ingest job";
     default: {
       const exhaustive: never = type;
       return exhaustive;
@@ -94,6 +104,8 @@ export function auditTargetPath(target: Target): string | null {
       return null;
     case "conversation":
       return target.id ? `/collectors/conversations/${target.id}` : null;
+    case "ingest_job":
+      return target.id ? `/ingest/jobs/${target.id}` : null;
     default: {
       const exhaustive: never = target.type;
       return exhaustive;
@@ -123,6 +135,7 @@ const FIELD_LABELS: Record<string, string> = {
   note: "Note",
   reportId: "Report",
   messageCount: "Messages",
+  requeued: "Pages queued again",
 };
 
 /** A stored field name in words: a known one by name, an unknown one split at its capitals. */

@@ -1,5 +1,6 @@
 import { adminIngestBudgetSchema, adminIngestJobListSchema } from "@kit/api-contract";
 import { INGEST_JOB_STATUSES } from "@kit/domain";
+import { useNavigate } from "react-router-dom";
 import { useApiResource } from "../api/use-api-resource.js";
 import { oneOf, useListAddress } from "../components/list-address.js";
 import { pageParams, TablePagination } from "../components/TablePagination.js";
@@ -16,6 +17,7 @@ const COLUMNS = 6;
 
 /** The FKA ingest: the month's credits and the jobs, newest first (ticket 34). */
 export function IngestPage() {
+  const navigate = useNavigate();
   const { params: address, page, change } = useListAddress();
   const status = oneOf(INGEST_JOB_STATUSES, address.get("status"));
 
@@ -124,7 +126,17 @@ export function IngestPage() {
               </tr>
             ) : (
               jobs.data.rows.map((row) => (
-                <tr key={row.id}>
+                <tr
+                  key={row.id}
+                  tabIndex={0}
+                  aria-label={`Open job ${formatIngestScope(row.scope)}, ${formatIngestJobStatus(row.status)}`}
+                  onClick={() => navigate(`/ingest/jobs/${row.id}`)}
+                  onKeyDown={(event) => {
+                    if (event.target === event.currentTarget && event.key === "Enter") {
+                      navigate(`/ingest/jobs/${row.id}`);
+                    }
+                  }}
+                >
                   <td className="data-table-meta">{formatAuthDateTime(row.createdAt)}</td>
                   <td className="data-table-primary">
                     <div>{formatIngestScope(row.scope)}</div>
