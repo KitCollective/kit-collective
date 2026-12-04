@@ -19,6 +19,7 @@ import type { CatalogMarksFetcher } from "./fetch/adapter.js";
 import { TransfermarktCircuitOpenError } from "./fetch/transfermarkt-rate-limit.js";
 import { parseLane, resolveDatabaseUrl } from "./lane.js";
 import type { PortraitStore } from "./map/index.js";
+import { markBytesToStore } from "./mark-trim.js";
 import { resolvePortraitStoreFromEnv } from "./portrait-store.js";
 import { describeSeedError, seedProgress } from "./progress.js";
 import type { Lane } from "./types.js";
@@ -80,7 +81,7 @@ async function writeMark(
   bytes: Uint8Array,
   store: PortraitStore,
 ): Promise<"created" | "existing"> {
-  await store.putObject(objectKey, bytes);
+  await store.putObject(objectKey, await markBytesToStore(bytes));
   const [existing] = await db
     .select({ id: catalogMark.id })
     .from(catalogMark)
