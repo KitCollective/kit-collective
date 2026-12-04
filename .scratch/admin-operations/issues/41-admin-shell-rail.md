@@ -21,5 +21,5 @@ Replace the waffle and the header with the Admin 2.0 shell: a left rail that nam
 Admin behaviour tests against a fake API: every place reachable from the rail, every old address redirects, the count, the drawer.
 
 ## Notes
-- The lock says a page follows Admin 2.0 when Milestone 9 moves it into the new shell. Here the chrome moves at once and each page body moves with its own ticket; the old shell is deleted in this ticket, not in 53. Flag it to Nicklas if that reading is wrong.
+- The lock says a page follows Admin 2.0 when Milestone 9 moves it into the new shell. Here the chrome moves at once and each page body moves with its own ticket; the old shell is deleted in this ticket, not in 53. Nicklas confirmed this reading on 2026-12-04.
 - Overview, Waitlist, Entitlements, Settings and the rest join the rail with the milestones that build them.

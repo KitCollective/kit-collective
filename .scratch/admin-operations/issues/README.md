@@ -1,6 +1,6 @@
 # Admin operations: tickets
 
-Local tickets (no Linear for now; decided 2026-12-01). Spec: `../spec.md`. A milestone is cut when the one before is done. Milestone 1 (01 to 13) is merged on `development` (2026-12-02). Milestone 2 (14 to 20) is merged on `development` (2026-12-02). Milestone 3 (21 to 33) is merged on `development` and its demo held (2026-12-04). Milestone 4 (34 to 40) is merged on `development` and its demo held (2026-12-04). Milestone 9 (41 to 53) is drafted; Nicklas chose it before Milestones 5 to 8 (2026-12-04), so every later page is built once in the new shell.
+Local tickets (no Linear for now; decided 2026-12-01). Spec: `../spec.md`. A milestone is cut when the one before is done. Milestone 1 (01 to 13) is merged on `development` (2026-12-02). Milestone 2 (14 to 20) is merged on `development` (2026-12-02). Milestone 3 (21 to 33) is merged on `development` and its demo held (2026-12-04). Milestone 4 (34 to 40) is merged on `development` and its demo held (2026-12-04). Milestone 9 (41 to 53) is approved (2026-12-04); Nicklas chose it before Milestones 5 to 8 (2026-12-04), so every later page is built once in the new shell.
 
 ## Milestone 1: Admin is correct (merged)
 
@@ -110,9 +110,9 @@ Design lock: `docs/design-system.md`, Revision 2026-12-04 (Admin 2.0), locked by
 
 Proposed order: 41, then 42 and 43 one at a time (both touch every page), then 44 to 52 (each its own place; 51 and 52 can run beside the others), then 53.
 
-To settle before build:
-- 41 moves the chrome of every page at once and deletes the old shell; the page bodies follow ticket by ticket. The lock's rollout line reads as if a page moves whole; Nicklas confirms this reading.
-- 42's quick reasons per moderation action (a proposal is in the ticket).
-- 46 keeps tables where the prototype shows 3:4 photo cards and a timeline; those need a short `/to-design` Gap first.
+Settled by Nicklas, 2026-12-04, with the tickets approved:
+- 41 moves the chrome of every page at once and deletes the old shell; the page bodies follow ticket by ticket.
+- 42's quick reasons are the ones proposed in the ticket.
+- 46 keeps tables where the prototype shows 3:4 photo cards and a timeline; those wait for a short `/to-design` Gap.
 
 Milestone 9 is done when the demo holds: Find opens a Collector; Collectors filtered to trials and sorted by join date; a Vision miss read in plain words and a proposal applied; the Offer asks before it changes; every page runs in the new shell on the shared table, and the old shell is gone.

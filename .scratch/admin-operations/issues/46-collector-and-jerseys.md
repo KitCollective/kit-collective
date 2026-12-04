@@ -19,4 +19,4 @@ Move the Collector page onto the record layout and the UserJerseys list onto the
 `/v1/admin/users/:id` and the UserJersey list over HTTP; Admin behaviour tests against a fake API.
 
 ## Notes
-- Photo cards (3:4) and the Staff action timeline need a short `/to-design` Gap before they replace the tables here.
+- Photo cards (3:4) and the Staff action timeline need a short `/to-design` Gap before they replace the tables here (decided 2026-12-04).

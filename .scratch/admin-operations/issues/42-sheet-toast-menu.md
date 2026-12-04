@@ -10,7 +10,7 @@ Build the lock's Sheet (right side, 440 px, question title, consequence, now and
 
 ## Acceptance criteria
 - [ ] One Sheet component replaces `ConfirmSheet`, `CloseReportSheet`, `GrantCompSheet`, `ResolveIssueSheet`, `MapValueSheet` and the rest; each action keeps its API call and its wording of consequence.
-- [ ] Moderation actions (Hide, Take-down, suspend, close report, open messages) offer three quick reasons as chips above the editable reason. The reasons are per action and written in the ticket's table below before build.
+- [ ] Moderation actions (Hide, Take-down, suspend, close report, open messages) offer three quick reasons as chips above the editable reason. The reasons per action are in the Notes (decided 2026-12-04).
 - [ ] Every successful action ends in a toast that links to its audit record (`/audit?…` filtered to that record). A failure keeps the sheet open with the API's sentence above the fields.
 - [ ] A running action shows the loading Button and refuses a second press; this holds for exports and Fetch kits too.
 - [ ] Menu, Select and Segmented control exist and are used where the moved sheets need them; native `<select>` inside the moved sheets is gone.
@@ -21,4 +21,4 @@ Build the lock's Sheet (right side, 440 px, question title, consequence, now and
 Admin behaviour tests against a fake API for each moved action; API tests only where a response gains the audit record's id.
 
 ## Notes
-- Quick reasons to settle with Nicklas before build (proposal): Hide: "Not the Collector's own photo", "Offensive content", "Spam or advertising". Suspend: "Repeated reports", "Harassment in Conversations", "Fake deals". Close report: "Nothing against the rules", "Dealt with", "Duplicate report".
+- Quick reasons, decided by Nicklas 2026-12-04: Hide: "Not the Collector's own photo", "Offensive content", "Spam or advertising". Suspend: "Repeated reports", "Harassment in Conversations", "Fake deals". Close report: "Nothing against the rules", "Dealt with", "Duplicate report".
