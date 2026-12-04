@@ -10,7 +10,7 @@ Load `factory.config.json` then `WORKFLOW.md`. Read `CONTEXT.md` first.
 
 This is Matt’s `/grill-with-docs`, not `/grill-me`. `/grill-me` is stateless (no repo, no files, not necessarily code). We always have a repo, so we grill **and** write the glossary.
 
-Do not invent Linear statuses. Do not publish tickets. Next step is `/to-spec` in the **same** conversation. If surfaces need a shared visual lock first, `/to-design` then `/to-spec`.
+Do not invent ticket statuses. Do not write tickets. Next step is `/to-spec` in the **same** conversation. If surfaces need a shared visual lock first, `/to-design` then `/to-spec`.
 
 ## Which tree you are grilling
 
@@ -18,10 +18,10 @@ Ask once, then grill that tree:
 
 | Mode | When | Tree |
 | --- | --- | --- |
-| **Kickoff** | New product, or the repo has no Linear project for this effort | The product. Outcome is a shared language plus a map `/to-spec` will turn into one Linear **project** and several **milestones** (each milestone = one staging increment). |
-| **Feature** | Product already specified; this is a new slice on an existing Linear project | That change only. Do not re-litigate the whole product. Outcome is terms/ADRs for this change; `/to-spec` attaches a document (and maybe one new milestone) on the existing project. |
+| **Kickoff** | New product, or a new body of work with no spec yet | The whole of it. Outcome is a shared language plus a map `/to-spec` will turn into an effort's **spec** and several **milestones** (each milestone = one staging increment). |
+| **Feature** | Product already specified; this is a new slice on it | That change only. Do not re-litigate the whole product. Outcome is terms/ADRs for this change; `/to-spec` writes the effort's spec (and maybe one new milestone). |
 
-An effort too big for one sitting is still this skill, in rounds — not `/grill-me`, not a second tracker. Linear project + milestones **are** the map.
+An effort too big for one sitting is still this skill, in rounds — not `/grill-me`, not a second tracker. The effort's spec and milestone README **are** the map.
 
 ## Interview (grilling)
 

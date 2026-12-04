@@ -1,12 +1,12 @@
 ---
 name: to-tickets
-description: Break a spec into tracer-bullet Linear issues under a **project milestone** (the staging batch). Does not delegate. Use after /to-spec.
+description: Break a spec into tracer-bullet ticket files under a **milestone** (the staging batch). Starts nothing. Use after /to-spec.
 disable-model-invocation: true
 ---
 
 # To tickets
 
-Load `factory.config.json` then `WORKFLOW.md`. Resolve names from [../_shared/factory.md](../_shared/factory.md). If `linear.setup.json` is missing, stop and run `/bootstrap-linear`.
+Load `factory.config.json` then `WORKFLOW.md`. Resolve names from [../_shared/factory.md](../_shared/factory.md).
 
 Break a plan, spec, or conversation into a set of **tickets** — tracer-bullet vertical slices, each declaring the tickets that **block** it.
 
@@ -14,7 +14,7 @@ Break a plan, spec, or conversation into a set of **tickets** — tracer-bullet 
 
 ### 1. Gather context
 
-Work from whatever is already in the conversation context. If the user passes a reference (a spec path, an issue number or URL) as an argument, fetch it and read its full body and comments (`get_issue` **and** `list_comments`).
+Work from whatever is already in the conversation context. If the user passes a reference (a spec path, a ticket `<effort>/NN`, a pull request) as an argument, read it in full: the file including `## Notes`, and for a pull request `gh pr view <n> --comments`.
 
 ### 2. Explore the codebase (optional)
 
@@ -56,35 +56,34 @@ Ask the user:
 
 Iterate until the user approves the breakdown.
 
-### 5. Publish to Linear
+### 5. Write the tickets
 
-Publish to team `linear.teamKey`. Not GitHub Issues. Local `.scratch/.../issues/` files only if Linear is down.
+One file per ticket, `{paths.specs}/<effort>/issues/NN-slug.md`, in the format of `docs/agents/issue-tracker.md`, and a row per ticket under its milestone in `issues/README.md` with the milestone's demo line.
 
-Every issue:
+Every ticket:
 
-- Status = `dispatch.state` (To-do). Publishing is the human's approval to dispatch: the quiz step is the sign-off. Unshaped or deferred work stays in `Backlog`, which is not dispatchable. A slice that depends on another is still `To-do` with `blockedBy`; it is not dispatchable until the blocker is Done.
-- Parent **project + milestone** from the spec. Every issue belongs to exactly one milestone. A milestone is a handful of slices that promote to staging **together**. Do not dump the whole product into one milestone.
-- Native `blockedBy`
-- Label `ready-for-agent`
-- Optional `write-scope: path/globs` in the body when the slice is obviously bounded. If the slice adds a required process env, include `.github/workflows/**`. If it has UI, point the body at `docs/design-system.md`. If it has Nest/auth, point at the relevant `{paths.specs}/Architecture/tech-stack.md` section.
-- **What to build ↔ AC:** every clause in What to build must have a matching acceptance-criterion checkbox. Implement and checker treat the **whole issue body** as spec — an orphan What to build sentence (e.g. national teams in the picker) is still in scope even if AC forgot it. Prefer making it an AC line at publish time.
-- Surface labels from `labels.surfaces` (`surface:<name>`) are hints for `/implement` helpers — **not** a reason to split horizontally
-- **Do not delegate. Do not set Linear Agent to Cursor.**
-- **Do not set Linear priority** unless the user named it. Default is None (`0`). The human sets Urgent/High/Medium/Low. Planner uses that as claim order.
+- `Status: draft`, or `ready` for those Nicklas approved in the quiz: the quiz is the sign-off, and no other approval makes a ticket `ready`. Unshaped or deferred work stays `draft`.
+- Exactly one **milestone**. A milestone is a handful of slices that promote to staging **together**. Do not dump the whole product into one milestone.
+- `Blocked by`: ticket numbers in the same effort, `<effort>/NN`, or `none`.
+- A `write-scope:` line with path globs. Include the ticket's own files (`{paths.specs}/<effort>/**`, `{paths.specs}/triage/**`). If the slice adds a required process env, include `.github/workflows/**`. If it touches `apps/mobile` with something a screen can show, include its slice flow under `apps/mobile/.maestro/slices/`. If it has UI, point the body at `docs/design-system.md`. If it has Nest/auth, point at the relevant `{paths.specs}/Architecture/tech-stack.md` section.
+- **What to build ↔ AC:** every clause in What to build must have a matching acceptance-criterion checkbox. Implement and review treat the **whole ticket body** as spec — an orphan What to build sentence (e.g. national teams in the picker) is still in scope even if AC forgot it. Prefer making it an AC line at write time.
+- Slices are vertical; the surfaces they touch are hints for `/implement` helpers, **not** a reason to split horizontally.
 
-Without a Linear MCP, create each issue with `node scripts/linear.mjs create "<title>" --body-file <path> --state To-do --label ready-for-agent --project <name> [--blocked-by KIT-n]...`. It refuses `ready-for-agent` unless the body has a non-empty `write-scope:` line and an `## Acceptance criteria` section with at least one `- [ ]` item, refuses `signal-up` and `proposal`, and defaults to Backlog when `--state` is left out. `node scripts/linear.mjs list --state To-do --label ready-for-agent --unblocked` shows what the planner would claim. See `docs/agents/issue-tracker.md`.
+Writing a ticket starts nothing. Nicklas starts a session for named tickets.
 
-After publish: an unblocked `dispatch.state` issue with `ready-for-agent` is claimed by the planner cron. No Assignee → Agents click.
+Work the **frontier**: any ticket whose blockers are all `merged`. For a purely linear chain that means top to bottom.
 
-Work the **frontier**: any ticket whose blockers are all done. For a purely linear chain that means top to bottom.
+Do NOT rewrite the spec or older tickets.
 
-Do NOT close or modify any parent issue.
+<ticket-template>
 
-<issue-template>
+# NN · Title
 
-## Parent
-
-A reference to the parent spec / Linear project (if the source was an existing issue, otherwise omit this section).
+Status: draft
+Milestone: 1. Name
+Blocked by: none
+write-scope: apps/api/src/**, .scratch/<effort>/**, .scratch/triage/**
+Stories: 1, 2
 
 ## What to build
 
@@ -99,10 +98,8 @@ The end-to-end behaviour this ticket makes work, from the user's perspective —
 
 The TDD seams from the spec that this ticket covers.
 
-## Blocked by
+## Notes
 
-- A reference to each blocking ticket, or "None — can start immediately".
+</ticket-template>
 
-</issue-template>
-
-Avoid specific file paths or code snippets — they go stale fast. Exception: if a prototype produced a snippet that encodes a decision more precisely than prose can (state machine, reducer, schema, type shape), inline it and note briefly that it came from a prototype. Trim to the decision-rich parts — not a working demo, just the important bits.
+Outside the `write-scope:` line, avoid specific file paths or code snippets — they go stale fast. Exception: if a prototype produced a snippet that encodes a decision more precisely than prose can (state machine, reducer, schema, type shape), inline it and note briefly that it came from a prototype. Trim to the decision-rich parts — not a working demo, just the important bits.

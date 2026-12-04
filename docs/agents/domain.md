@@ -6,7 +6,7 @@ How skills consume this repo’s domain documentation. Single-context (one `CONT
 
 - **`CONTEXT.md`** at the repo root (or `CONTEXT-MAP.md` if this repo ever grows a second context)
 - **`docs/adr/`** that touch the area you are about to work in
-- **`factory.config.json`** then **`WORKFLOW.md`** before Linear or git lane work
+- **`factory.config.json`** then **`WORKFLOW.md`** before ticket or git lane work
 
 If `CONTEXT.md` or `docs/adr/` is thin, proceed. `/grill-with-docs` creates terms and ADRs when they actually get resolved — not as an empty scaffold ritual.
 
@@ -14,15 +14,15 @@ If `CONTEXT.md` or `docs/adr/` is thin, proceed. `/grill-with-docs` creates term
 
 | File | Job |
 | --- | --- |
-| `factory.config.json` | This product’s team, lanes, labels, approver. |
+| `factory.config.json` | This product’s lanes, tracker paths, approver. |
 | `CONTEXT.md` | Shared vocabulary. Matt format: **Term** + `_Avoid_`. |
 | `WORKFLOW.md` | Generic control-plane prompt. |
-| `AGENTS.md` | Generated harness entrypoint. Do not edit by hand. |
+| `AGENTS.md` | Harness entrypoint, maintained by hand (ADR-0079). |
 | `docs/adr/` | Architecture Decision Records from `/grill-with-docs`. |
 | `docs/design-system.md` | Visual and interaction lock from `/to-design`. Agents flag gaps; they do not invent taste. |
 | `{paths.specs}/` | Product specs, PRD, architecture lock. |
 
-When `/grill-with-docs` coins a term, add it to `CONTEXT.md` **Language** (never the generated Orchestration block). When it locks a decision, write an ADR under `docs/adr/`.
+When `/grill-with-docs` coins a term, add it to `CONTEXT.md` **Language** . When it locks a decision, write an ADR under `docs/adr/`.
 
 ## Use the glossary’s vocabulary
 

@@ -1,28 +1,26 @@
 # Batch
 
-Read this when the human named more than one issue, or said parallel.
+Read this when the human named more than one ticket, or said parallel.
 
 ## Sequential (default)
 
-Run the [SKILL.md](../SKILL.md) **pipeline** to completion (or skip/cap) on the first identifier, then the next.
+Run the [SKILL.md](../SKILL.md) **pipeline** through the handover to Nicklas (or skip/cap) on the first ticket, then the next.
 
-Honor `blockedBy`: if B is blocked by A and both are in the batch, finish A (ideally `Done`) before starting B. If A is not in the batch and still blocks B, skip B.
+Honor `Blocked by`: B starts only when A is `merged`, and only Nicklas merges. When B waits on A, hand over A, say what waits on it, and go on with tickets that are not blocked. Do not stack B on A's branch.
 
-Honor write-scope: two issues with overlapping `write-scope:` globs never share an In Progress stay. Sequential already serializes them. An issue with no `write-scope:` line does not skip others for path overlap.
+Honor write-scope: two tickets with overlapping `write-scope:` globs are not built at the same time; the later one waits until the earlier is `merged`. Test globs under `apps/` and `packages/` do not count (`docs/agents/write-scope.md`). A ticket with no `write-scope:` line does not skip others for path overlap.
 
-One git checkout: sequential uses this workspace. Land A before branching B from latest `origin/<lanes.integration>`.
+One git checkout: sequential uses this workspace. Branch every ticket from the latest `origin/<lanes.integration>`.
 
 ## Parallel
 
 Fan-out only when the human asked for parallel.
 
-Each identifier gets its own Task. That child follows the full **pipeline** for that issue alone. Isolated git worktree (or Cloud Agent environment) per child — two pipelines must not share one dirty working tree.
+Each ticket gets its own Task. That child follows the full **pipeline** for that ticket alone. Isolated git worktree (or Cloud Agent environment) per child — two pipelines must not share one dirty working tree.
 
-Do **not** start two children whose `write-scope:` globs overlap. Put the later one (priority, then list order) in a sequential remainder after the earlier lands.
+Do **not** start two children whose `write-scope:` globs overlap, and do **not** start B while its blocker A is not `merged`. Put the later ones in a remainder for after Nicklas has merged.
 
-Do **not** start B in parallel if B `blockedBy` A. Queue B until A is `Done`.
-
-Parent: one message with multiple Task calls for the current wave. After the wave, start the next wave (unblocked, non-overlapping). Aggregate the after-batch list.
+Parent: one message with multiple Task calls for the current wave. Aggregate the after-batch list.
 
 If worktrees or Cloud Agents are unavailable, say so and run sequential instead of overlapping branches on one tree.
 

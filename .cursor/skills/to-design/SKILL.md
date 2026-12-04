@@ -12,7 +12,7 @@ This skill interviews the human until visual and interaction decisions are **AI-
 
 The loop follows the [AI-ready Design System Roadmap](https://designsystems.surf): **Define** then **Create**. **Adopt** and **Evolve** wait for a later **Gap** pass. **Clarity first**: lock meaning, usage, relationships, and constraints for what current screens need. Coverage without those four is guesswork with extra files.
 
-Do not invent Linear statuses. Do not publish tickets or open a PR. Next slash is `/to-spec` when the product spec is still open; otherwise implementing agents just read the file.
+Do not invent ticket statuses. Do not write tickets or open a PR. Next slash is `/to-spec` when the product spec is still open; otherwise implementing agents just read the file.
 
 ## Factory twist
 

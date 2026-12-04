@@ -1,5 +1,7 @@
 # Device flows
 
+> **With local tickets (ADR-0079):** the hosted run finds a slice flow by a `kit-<n>` branch name, so it does not pick up a ticket's flow. Write the flow under `apps/mobile/.maestro/slices/`, run it on the Mac with `apps/mobile/.maestro/device-run.sh`, and put the evidence on the pull request. Where this file says issue, `KIT-n`, workpad or Linear, it describes the hosted run and the earlier tracker.
+
 A slice that touches `apps/mobile/**` proves itself with **its own Device flow**, `apps/mobile/.maestro/slices/<KEY>.yaml`, written in the same PR and run against an iOS Simulator build: by the hosted run on a GitHub macOS runner (what an issue session asks for, ADR-0059), or on the approver's Mac. The five flows that used to be the gate, three more for the states of the identity block (KIT-284), one for the paywall and one for the Club page, are the **regression set** under `regression/`: ten flows, run only on request. Decisions: `docs/adr/0048-device-flows-as-pr-evidence.md`, changed by `docs/adr/0049-slice-flows-queue-and-native-cache.md`. Terms (**Device flow**, **Test Collector**, **Evidence run**, **Design finding**): `CONTEXT.md`.
 
 ## Write the slice flow

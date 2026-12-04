@@ -15,10 +15,10 @@ Writing discipline: [WRITING.md](WRITING.md). Frontmatter and invocation: [SKILL
 
 - Working skills live in **`.cursor/skills/<name>/`**. Never `~/.cursor/skills-cursor/`. Never recreate `.agents/`.
 - Vendored third-party packs (Expo) stay namespaced at **`.cursor/skills/expo/<skill>/`**. Do not flatten them into factory skills. Do not add factory `agents/openai.yaml` on top.
-- **Role subagents** (Frontend, Backend, DevOps) live in `paths.helpers` (default `.cursor/agents/`). Expo, Nest, and design-system are **Area skills** under `.cursor/skills/`, not agent ids. Roles never own Linear issues. If the user wants product specialization, write a Role or Area skill — not a stack-named helper.
+- **Role subagents** (Frontend, Backend, DevOps) live in `paths.helpers` (default `.cursor/agents/`). Expo, Nest, and design-system are **Area skills** under `.cursor/skills/`, not agent ids. Roles never own tickets. If the user wants product specialization, write a Role or Area skill — not a stack-named helper.
 - Skills stay **generic**. Product names, team keys, and lanes come from `factory.config.json`.
 - Every skill gets `agents/openai.yaml` (`display_name`, `short_description`). User-invoked skills also set `policy.allow_implicit_invocation: false` and `disable-model-invocation: true`.
-- After the files exist: `skills-lock.json`, this repo’s `/ask-me` map, and — if agents must discover it — a pointer in `scripts/generate-harness-docs.mjs` then `node scripts/generate-harness-docs.mjs`.
+- After the files exist: `skills-lock.json`, this repo’s `/ask-me` map, and — if agents must discover it — a pointer in `AGENTS.md`, edited by hand. Never run `scripts/generate-harness-docs.mjs`: it writes archived tracker text back (ADR-0079).
 - A user-invoked skill may invoke model-invoked skills, never another user-invoked one. `/ask-me` is the router; update it when a user-reachable skill is added or renamed.
 
 ## Process
@@ -75,7 +75,7 @@ Show the draft. Confirm invocation, triggers, and that it is not a helper in dis
 
 - `skills-lock.json` — `source`, `sourceType`, `skillPath` (Matt path or `factory` if original).
 - `/ask-me` — add the skill to the correct section (main flow, on-ramp, vocabulary, factory-only, standalone).
-- Agent-facing pointer → edit `.cursor/skills/bootstrap-linear/scripts/generate-harness-docs.mjs`, then `node scripts/generate-harness-docs.mjs`.
-- Do not invent Linear statuses. Do not teach the skill to push `lanes.staging` or `lanes.production` from an issue land.
+- Agent-facing pointer → edit `AGENTS.md` by hand.
+- Do not invent ticket statuses. Do not teach the skill to merge, or to push `lanes.staging` or `lanes.production` from a ticket run.
 
-Done when the skill directory exists, lock + ask-me are updated, and (if needed) generated `AGENTS.md` mentions it.
+Done when the skill directory exists, lock + ask-me are updated, and (if needed) `AGENTS.md` mentions it.

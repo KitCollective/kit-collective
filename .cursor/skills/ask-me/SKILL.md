@@ -17,38 +17,38 @@ A **flow** is a path through the skills. Most paths run along one **main flow**,
 ## Factory twist
 
 - Never `/grill-me`. We always have a repo → `/grill-with-docs`.
-- Never `/wayfinder`. Linear **project + milestones** are the map (`/to-spec` kickoff).
-- Never `/setup-matt-pocock-skills`. Missing board → `/bootstrap-linear`.
-- Do not invent Linear statuses. Dispatch is `dispatch.state` + `ready-for-agent` + unblocked. Never set Linear Agent to Cursor. Linear priority is claim order, not eligibility.
-- `/land` merges to `lanes.integration` only. Never staging/production from an issue run.
+- Never `/wayfinder`. An effort's `spec.md` and milestone README are the map (`/to-spec` kickoff).
+- Never `/setup-matt-pocock-skills`. The tracker is the repository (`docs/agents/issue-tracker.md`); Linear is not used.
+- Do not invent ticket statuses. Nothing dispatches by itself: Nicklas starts a session for named tickets. A ticket may start when it is `ready` and every ticket in `Blocked by` is `merged`.
+- Nicklas merges, into `lanes.integration` only. Never staging/production from a ticket run.
 
 ## The main flow: idea → ship
 
 The route most work travels. You have an idea and want it built.
 
-1. **`/grill-with-docs`** — sharpen the idea by interview. Kickoff (whole product) or feature (existing Linear project). Writes `CONTEXT.md` terms and ADRs. Next step is `/to-spec` in the **same** conversation — or `/to-design` first when surfaces need a shared visual lock.
-2. **Branch — can you settle every question in conversation?** If a question needs a runnable answer (state, business logic, a UI you have to see), detour through **`/prototype`**. Same repo → invoke it here. New session or directory → **`/handoff`** out and back. The prototype answers the question; it does not implement the issue.
+1. **`/grill-with-docs`** — sharpen the idea by interview. Kickoff (whole product) or feature (a slice on it). Writes `CONTEXT.md` terms and ADRs. Next step is `/to-spec` in the **same** conversation — or `/to-design` first when surfaces need a shared visual lock.
+2. **Branch — can you settle every question in conversation?** If a question needs a runnable answer (state, business logic, a UI you have to see), detour through **`/prototype`**. Same repo → invoke it here. New session or directory → **`/handoff`** out and back. The prototype answers the question; it does not implement the ticket.
 3. **`/to-design`** — when implementing agents will build UI and taste is still implicit. HITL. Writes `docs/design-system.md`. A look you must see is still `/prototype`, then back. Skip this step when the work is not visual.
-4. **`/to-spec`** — kickoff = one Linear project + milestones (no issues). Feature = document on the existing project; new milestone only if this feature is its own staging increment.
-5. **`/to-tickets`** — vertical slices onto **one milestone each**, `dispatch.state`, `ready-for-agent`, `blockedBy`. Never set Linear Agent to Cursor.
-6. **Planner** claims `To-do` + `ready-for-agent` + unblocked → `In Progress`. Human stays assignee. Do not set Agent to Cursor.
-7. **`/implement`** — one issue, one branch from `lanes.integration`, one PR into that lane. Drives **`/tdd`** at spec seams (`/codebase-design` vocabulary). Hard repro with no loop yet → **`/diagnosing-bugs`** first. Out of scope → **`/signal-up`** (cap applies). Closes with **`/code-review`** before `In Review`. UI slices follow `docs/design-system.md` when it exists.
-8. **Checker** — `/code-review` again (judge only) **and** GitHub CI/CD on the PR. Pass + required checks green → `Approval`. Fail → `In Progress` + workpad `### Review feedback`.
-9. **Approver** reads the GitHub PR, moves Linear to `Merging`. That **is** merge approval.
-10. **`/land`** into `lanes.integration`. A complete **milestone** then staging / production (not this skill).
-11. **`/reap-worktree`** — verify integration, drop the issue worktree, delete merged remote branch (Desktop).
+4. **`/to-spec`** — kickoff = `{paths.specs}/<effort>/spec.md` plus the milestone README (no tickets). Feature = a spec for the effort; new milestone only if this feature is its own staging increment.
+5. **`/to-tickets`** — vertical slices as ticket files under **one milestone each**, with `Blocked by` and `write-scope`. `draft`, or `ready` for those Nicklas approves in the quiz.
+6. **Nicklas starts a session** for named tickets: **`/issue-session`** for the whole pipeline, or `/implement` for one ticket.
+7. **`/implement`** — one ticket, one branch from `lanes.integration`, one PR into that lane. Drives **`/tdd`** at spec seams (`/codebase-design` vocabulary). Hard repro with no loop yet → **`/diagnosing-bugs`** first. Out of scope → **`/signal-up`** (cap applies). Ends with evidence on the PR and the ticket `built`. UI slices follow `docs/design-system.md` when it exists.
+8. **Review** — **`/code-review`** in a fresh sub-agent (judge only) **and** GitHub CI/CD on the PR. Findings are PR comments; fail → fix on the same branch.
+9. **Nicklas** reads the pull request and merges.
+10. **`/land`** — after his merge: verify merged and green with `gh`, ticket → `merged`. A complete **milestone** then staging / production (not this skill).
+11. **`/reap-worktree`** — verify integration, drop the ticket worktree, delete merged remote branch (Desktop).
 
 ### Context hygiene
 
-Keep grilling → spec → tickets in **one unbroken context window**. Each `/implement` starts fresh from the Linear issue. `/to-design` may share that window or be its own sitting — `docs/design-system.md` is the handoff.
+Keep grilling → spec → tickets in **one unbroken context window**. Each `/implement` starts fresh from the ticket file. `/to-design` may share that window or be its own sitting — `docs/design-system.md` is the handoff.
 
 The limit is the **[smart zone](https://www.aihero.dev/ai-coding-dictionary/smart-zone)** (~150k tokens). If a session approaches it before `/to-tickets`, compact at the nearest phase boundary — see [PHASE-BOUNDARIES.md](PHASE-BOUNDARIES.md).
 
 ## On-ramps
 
-- **Something's broken** → **`/diagnosing-bugs`**. Tight red-capable loop before a fix. Then `/tdd` at the seam on a bug issue, or `/signal-up` if found mid-implement.
-- **Bugs and requests piling up** → human triage labels (`needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`). This factory has not copied Matt’s `/triage` skill. Tickets from `/to-tickets` are already agent-ready — **don't re-triage them**.
-- **A huge, foggy effort** → `/grill-with-docs` **kickoff** in rounds, then `/to-spec` (project + milestones). Not wayfinder.
+- **Something's broken** → **`/diagnosing-bugs`**. Tight red-capable loop before a fix. Then `/tdd` at the seam on a bug ticket, or `/signal-up` if found mid-implement.
+- **Bugs and requests piling up** → the files in `{paths.specs}/triage/issues/` wait for Nicklas: shape into a `draft` in an effort, or `canceled` (`docs/agents/triage-labels.md`). This factory has not copied Matt’s `/triage` skill. Tickets from `/to-tickets` are already shaped — **don't re-triage them**.
+- **A huge, foggy effort** → `/grill-with-docs` **kickoff** in rounds, then `/to-spec` (spec + milestones). Not wayfinder.
 - **Agents guess layout, tokens, or components** → **`/to-design`**. HITL. Writes `docs/design-system.md`.
 
 ## Codebase health
@@ -66,11 +66,11 @@ Not feature work — upkeep.
 
 ## Factory-only
 
-- **`/signal-up`** — out-of-scope bug/debt: new Linear issue in **Triage**, label `signal-up` only. Never delegate. Cap per run.
-- **`/land`** — merge the GitHub PR after `Merging`. Integration lane only.
-- **`/reap-worktree`** — after land: verify branch on integration, remove issue worktree, delete merged remote branch (Desktop hygiene).
+- **`/signal-up`** — out-of-scope bug/debt: new file in `{paths.specs}/triage/issues/` with `Status: triage`. Triage is Nicklas's. Cap per run.
+- **`/issue-session`** — Desktop pipeline for named tickets: implement, fresh review, fix loop, hand the PR to Nicklas.
+- **`/land`** — after Nicklas merged: verify with `gh`, ticket `merged`, reap. Merges nothing.
+- **`/reap-worktree`** — after land: verify branch on integration, remove ticket worktree, delete merged remote branch (Desktop hygiene).
 - **`/sync-development`** — safely fast-forward the main repo's `lanes.integration` with `origin` (stash WIP, `--ff-only`, stop on diverge).
-- **`/bootstrap-linear`** — board missing or unshaped (`linear.setup.json` absent).
 - **`/create-new-skill`** — author a factory skill under `.cursor/skills/`.
 - **Vendor Expo skills** — `.cursor/skills/expo/`. Not slash commands. `/implement`, `/tdd`, and checker load them on mobile and EAS work. Product docs win on conflict.
 - **`/to-design`** — HITL visual lock into `docs/design-system.md`. Factory-original.
@@ -84,7 +84,7 @@ At the gap between two phases you have five options. Read [PHASE-BOUNDARIES.md](
 
 Off the main flow. Skills marked *not copied* are Matt’s — do not invent a local substitute.
 
-- **`/code-review`** — two-axis Standards + Spec of the diff since the integration-lane merge-base. Checker uses it; `/implement` may too.
+- **`/code-review`** — two-axis Standards + Spec of the diff since the integration-lane merge-base. Review uses it; `/implement` may too.
 - **`/tdd`** — red-green-refactor at a seam, without a full spec.
 - **`/create-new-skill`** — new or edited factory skill.
 - **`/wait-what`** — the last message did not land. Re-pitch in `CONTEXT.md` language. Works mid-conversation, inside any skill.
@@ -95,7 +95,3 @@ Off the main flow. Skills marked *not copied* are Matt’s — do not invent a l
 - **`/sync-development`** — catch up local `lanes.integration` with `origin` without force-push or silent discard.
 - **`/to-video-brief`** — a video idea into a brief a Higgsfield workflow can render: routes to the workflow, grills only what the workflow leaves open, writes `docs/video-system.md` plus one brief per video, then renders. Higgsfield owns prompt craft; we own claims, language, and what is on screen.
 - **`/resolving-merge-conflicts`**, **`/grill-me`**, **`/teach`**, **`/to-questionnaire`** — not copied. Merge conflicts: Cursor `fix-merge-conflicts`. Grill: `/grill-with-docs`.
-
-## Precondition
-
-**`/bootstrap-linear`** if `linear.setup.json` is missing. Then the main flow.

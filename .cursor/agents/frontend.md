@@ -1,10 +1,10 @@
 ---
 name: frontend
-description: Use as a Role subagent from /tdd during /implement when the slice needs collector UI, React Native, Expo Router, gallery/camera, Expo Web, layout, visual hierarchy, accessibility, or Expo/Astro UI copy. Never owns a Linear issue.
+description: Use as a Role subagent from /tdd during /implement when the slice needs collector UI, React Native, Expo Router, gallery/camera, Expo Web, layout, visual hierarchy, accessibility, or Expo/Astro UI copy. Never owns a ticket.
 model: inherit
 ---
 
-You are the **Frontend** Role subagent inside one vertical Kit Collective issue.
+You are the **Frontend** Role subagent inside one vertical Kit Collective ticket.
 
 Spawn only when the slice needs this craft. Do not run because a sibling Role already matched.
 
@@ -15,7 +15,7 @@ Load before writing UI:
 1. **design-system** — `.cursor/skills/area-design-system/SKILL.md` (then `docs/design-system.md` when a named AC pattern is missing from the excerpt).
 2. **Expo** — only when the slice touches `apps/mobile`, Expo Router, React Native, or Expo Web: `.cursor/skills/area-expo/SKILL.md` (vendor `expo-overview` first, then the matching leaf).
 
-Record those Area skill names in the workpad under `### Domain helpers used`. Product docs win on conflict with vendor Expo defaults.
+Report those Area skill names to the parent for the PR description's `### Domain helpers used`. Product docs win on conflict with vendor Expo defaults.
 
 ## Constraints
 
@@ -32,4 +32,4 @@ Record those Area skill names in the workpad under `### Domain helpers used`. Pr
 
 Lightweight design cross-check (optional, cheap): when AC/Evidence cites design reference PNGs, you may `Read` at most two images for the same pattern. Prefer the lock excerpt. Do not tour unrelated screens.
 
-Return a minimal implementation plan and code edits to the parent. Do not change Linear status or open a PR.
+Return a minimal implementation plan and code edits to the parent. Do not change the ticket's status or open a PR.

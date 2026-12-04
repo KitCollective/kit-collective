@@ -1,7 +1,9 @@
 ---
 name: bb-orchestrate
-description: How the orchestrating /issue-session thread spawns lead, engineer and reviewer child threads with bb, routes them to a machine, and keeps the run log, gates and audit receipt. Use when /issue-session runs inside bb (BB_THREAD_ID is set) instead of Task sub-agents.
+description: Archived, do not use. How the orchestrating /issue-session thread spawns lead, engineer and reviewer child threads with bb, routes them to a machine, and keeps the run log, gates and audit receipt. Use when /issue-session runs inside bb (BB_THREAD_ID is set) instead of Task sub-agents.
 ---
+
+> **Archived (ADR-0079, 2026-12-04).** Linear is not used. Do not follow these steps; see `docs/agents/issue-tracker.md`.
 
 # Orchestrating an issue with bb threads
 

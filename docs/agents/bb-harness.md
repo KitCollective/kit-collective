@@ -1,5 +1,7 @@
 # The bb-harness machine and the AFK developer run
 
+> **Archived (ADR-0079, 2026-12-04).** Linear is not used. This file describes the earlier Linear-driven factory and is kept for reference; do not follow its steps. The current contract is `docs/agents/issue-tracker.md`.
+
 **Retired.** The harness containers are stopped and Optio is removed (ADR-0073). What this page says about Optio no longer runs.
 
 How the isolated machine that runs the AFK developer (`afk-developer`) is set up, and how a run is started. This page is a summary of facts that live elsewhere (`.cursor/skills/bb-orchestrate/SKILL.md`, `docs/adr/0058-kit-issue-workflow-and-the-first-run-fixes.md`); when they disagree with this page, they win and this page is stale. Values below were read from inside the container on 2026-10-12 and, for the image and the limits, on 2026-10-17; re-read them with the command beside each before relying on them.

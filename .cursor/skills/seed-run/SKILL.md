@@ -23,7 +23,7 @@ HTTP 402 / `TransfermarktProxyQuotaError` is **fatal**. The circuit opens on the
 - Football Kit Archive uses listing HTTP / `FKAPI_BASE_URL` (ADR-0041) or `SEED_FK_FETCH=fixture`. **Never Decodo.**
 - The live HTML/portrait cache is **on by default** (`SEED_KADER_CACHE`, default `seed/apify/.cache/transfermarkt`, gitignored). A cache hit costs Transfermarkt nothing. Delete that directory to force a refetch.
 - Portraits go to **R2** when `R2_*` is complete and are mirrored to `SEED_OBJECT_DIR` when both are set. Either name alone is the whole store; neither means no portraits.
-- Squad/club counts in Linear come from `seed/mcp/scripts/verify-development-db.mjs` stdout, never typed by hand.
+- Squad/club counts in evidence (ticket or PR) come from `seed/mcp/scripts/verify-development-db.mjs` stdout, never typed by hand.
 - `DATABASE_URL` for a live run is the lane. Tests that `DROP SCHEMA` use `*_TEST_DATABASE_URL` — never the lane.
 
 ## Process
@@ -148,7 +148,7 @@ On `TransfermarktProxyQuotaError`, `TransfermarktCircuitOpenError`, or HTTP 403/
 
 Open Catalog peek on the lane API (`GET /v1/catalog/peek` — development Nest is `https://api.kitcollective.app/v1/catalog/peek`) for a human eyeball.
 
-Linear Evidence counts:
+Evidence counts:
 
 ```bash
 node --env-file=.env seed/mcp/scripts/verify-development-db.mjs
@@ -156,4 +156,4 @@ node --env-file=.env seed/mcp/scripts/verify-development-db.mjs
 
 Attach that JSON. Leave `scripts/record-seed-development-proof.sh` for the MCP-path walker — it re-seeds and is the wrong proof after a grain/join CLI.
 
-**Done when:** peek shows the scope you ran (sides, squads, kits as applicable), and any Linear counts are the verify script’s stdout.
+**Done when:** peek shows the scope you ran (sides, squads, kits as applicable), and any counts on the ticket or PR are the verify script’s stdout.

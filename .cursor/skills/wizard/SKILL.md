@@ -17,9 +17,9 @@ A wizard is ephemeral by default — built for one run, saved to `{paths.specs}/
 
 - Reach for this only where a **human** is genuinely in the loop. If the agent can do the step, it should.
 - Product secrets live in GitHub Environments `development` / `staging` / `production`. Do not put production secrets in staging or development. For those values, author a stage that runs `gh secret set NAME --env <environment>` (or the dashboard click) — do not dump them as repo-level `set_secret`.
-- `LINEAR_API_KEY` is for `scripts/bootstrap-linear.mjs` only. Never write it into Expo, Astro, admin, or a client bundle. Document **names** in `.env.example`, never values.
+- A server-side API key is never written into Expo, Astro, admin, or a client bundle. Document **names** in `.env.example`, never values.
 - Never log secrets. `ask_secret` + `write_env` / environment secret — the value stays in the environment.
-- The wizard does not `/land`, push `lanes.staging` / `lanes.production`, or move Linear. A cutover that *is* the procedure must still be confirmed by the human at that stage.
+- The wizard does not `/land`, push `lanes.staging` / `lanes.production`, or change a ticket's status. A cutover that *is* the procedure must still be confirmed by the human at that stage.
 
 ## Process
 

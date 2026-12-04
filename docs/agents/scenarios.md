@@ -1,5 +1,7 @@
 # Scenarios: the Holdout repo, the file format and the CLI
 
+> **Archived (ADR-0079, 2026-12-04).** Linear is not used. This file describes the earlier Linear-driven factory and is kept for reference; do not follow its steps. The current contract is `docs/agents/issue-tracker.md`.
+
 Where the Holdout lives, how a milestone's Scenarios are written, and the one command that reads and writes them. Terms (Scenario, Holdout, Scenario judge, AFK developer, Milestone scenarios) are in `CONTEXT.md`; the decisions are ADR-0060.
 
 ## The Holdout repo

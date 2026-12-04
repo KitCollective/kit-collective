@@ -1,5 +1,5 @@
 interface:
   display_name: "To Spec"
-  short_description: "Kickoff project+milestones + Holdout Scenarios (no app surface: demo), or a feature document"
+  short_description: "Write the spec and milestones as local files"
 policy:
   allow_implicit_invocation: false

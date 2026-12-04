@@ -37,7 +37,7 @@ PATTERNS=(
 
 for pattern in "${PATTERNS[@]}"; do
   if printf '%s' "$COMMAND" | grep -qE "$pattern"; then
-    deny "BLOCKED: cannot loosen the factory ratchet via shell. Open a signal-up Linear issue (docs/agents/signal-up.md)."
+    deny "BLOCKED: cannot loosen the factory ratchet via shell. File a signal-up triage file (docs/agents/signal-up.md)."
   fi
 done
 

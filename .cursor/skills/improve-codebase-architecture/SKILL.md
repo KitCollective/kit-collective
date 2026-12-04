@@ -18,7 +18,7 @@ This is a **survey**, not a rescue, and not an implement run. Picking a candidat
 - `grilling` and `domain-modeling` are inlined in `/grill-with-docs`. This skill **inlines the interview** after the user picks — do not tell them to type `/grill-with-docs` mid-loop, and do not fire that user-invoked skill.
 - Specs and deepenings may not fight `{paths.specs}/Architecture/`. If the winner fights the lock, change the lock first (ADR), then the spec.
 - Clients (`apps/mobile`, `apps/web`, `apps/admin`) must not import `apps/api` or `packages/db`. A seam that would require that is the wrong seam.
-- Do **not** write product code, open a PR, move Linear, or land. After shared understanding: `/to-spec` in the **same** conversation if they want to build it. Out of a current issue → `proposal` + `needs-triage`, never auto-delegate.
+- Do **not** write product code, open a PR, change a ticket's status, or land. After shared understanding: `/to-spec` in the **same** conversation if they want to build it. Out of a current ticket → a proposal file with `Status: triage` (`docs/agents/qualified-proposals.md`), at most one per run.
 - Report HTML goes in the OS temp directory. Nothing from this skill lands in the repo except `CONTEXT.md` Language terms and ADRs the user accepted.
 
 ## Vocabulary
@@ -95,4 +95,4 @@ Side effects happen inline as decisions crystallize:
 - **User rejects the candidate with a load-bearing reason?** Offer an ADR under `docs/adr/` only when all three are true: hard to reverse, surprising without context, real trade-off. Frame as: _"Want me to record this as an ADR so future architecture reviews don't re-suggest it?"_ Skip ephemeral reasons ("not worth it right now") and self-evident ones.
 - **Want to explore alternative interfaces for the deepened module?** Read `.cursor/skills/codebase-design/DESIGN-IT-TWICE.md` and run that parallel sub-agent pattern. Human session only.
 
-Done when the frontier is empty. Do not run `/to-spec` until the user confirms shared understanding. Then, if they want it built, `/to-spec` **feature** in this conversation (existing Linear project). This skill does not publish tickets.
+Done when the frontier is empty. Do not run `/to-spec` until the user confirms shared understanding. Then, if they want it built, `/to-spec` **feature** in this conversation. This skill does not write tickets.

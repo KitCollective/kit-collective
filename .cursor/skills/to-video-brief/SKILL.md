@@ -24,7 +24,7 @@ What Higgsfield cannot know is our side: which product this is, what we are allo
 - **Claims are the risk, not phrasing.** The workflow writes the monologue itself. Absent an allowlist it will invent authenticity checks, prices, and user counts. The brief carries claims we can stand behind, in the wording we stand behind.
 - **`CONTEXT.md` is the noun authority.** A script that renames our domain in marketing language teaches collectors the wrong words. `docs/design-system.md` says what the app looks like on screen.
 - **Say the language out loud.** UGC workflows render American-accented English *"even when the brief is in another language"*, and honour Danish only on an explicit override. The brief states language and accent every time.
-- **Nothing enters Linear.** No issue, no status, no branch, no PR. This skill writes two Markdown files and spends Higgsfield credits.
+- **Nothing enters the tracker.** No ticket, no status, no branch, no PR. This skill writes two Markdown files and spends Higgsfield credits.
 - **Interview in the user's language.** Write both files in English; quote spoken script lines verbatim in the language they ship in.
 
 ## Mode

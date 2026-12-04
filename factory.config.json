@@ -7,6 +7,24 @@
   "github": {
     "ownerRepo": "KitCollective/kit-collective"
   },
+  "tracker": {
+    "kind": "local",
+    "specs": ".scratch/<effort>/spec.md",
+    "tickets": ".scratch/<effort>/issues",
+    "triage": ".scratch/triage/issues",
+    "statuses": [
+      "triage",
+      "draft",
+      "ready",
+      "in-progress",
+      "built",
+      "merged",
+      "needs-decision",
+      "canceled"
+    ],
+    "startStatus": "ready",
+    "note": "ADR-0079. The linear, states, dispatch and labels keys are read only by archived scripts."
+  },
   "linear": {
     "teamKey": "KIT",
     "teamName": "Engineering",

@@ -4,41 +4,36 @@ import {
   CREATE_CONTRACT_PATHS,
   leftoverCreateViolations,
   readCreateContractFiles,
+  TRIAGE_DIR,
 } from "./check-signal-up-create-contract.mjs";
 
 /** Spec literals — independent of current repo files. */
+const LEFTOVER = "File it with `Status: triage` (Triage) under `.scratch/triage/issues/`.";
+const CONTRACT =
+  "**Required**\n- `Status: triage`\n**Forbidden**\n- `Status: ready` or `Status: draft`\n";
 const GOOD_FILES = {
-  [CREATE_CONTRACT_PATHS.signalUpSkill]:
-    "Files an out-of-scope finding as a new Linear Triage issue with signal-up.",
-  [CREATE_CONTRACT_PATHS.signalUpRules]:
-    "Create a Linear issue: status `Triage` (the Linear state), label `signal-up` only. Do not file into Backlog.",
-  [CREATE_CONTRACT_PATHS.signalUpYaml]:
-    'short_description: "File out-of-scope work as a new Triage issue"',
-  [CREATE_CONTRACT_PATHS.scopeRule]:
-    "Follow the `signal-up` skill: new `Triage` issue, label `signal-up` only, related to the origin, at most 3 per run.",
-  [CREATE_CONTRACT_PATHS.askMe]:
-    "`/signal-up` — out-of-scope bug/debt: new Linear issue in **Triage**, label `signal-up` only. Never delegate.",
-  [CREATE_CONTRACT_PATHS.signalUpDocs]:
-    "Status = Linear **Triage** (the state, not the label group)\nLabel: `signal-up` only",
-  [CREATE_CONTRACT_PATHS.proposalDocs]:
-    "Status = Linear **Triage** (the state, not the label group)\nLabel: `proposal` only",
-  [CREATE_CONTRACT_PATHS.issueTracker]:
-    "`/signal-up` | New issue in Linear **Triage** with `signal-up` only. Never Backlog.",
-  [CREATE_CONTRACT_PATHS.harnessDocs]:
-    "Out-of-scope bugs/debt: new Linear issue in **Triage** (the state), label `signal-up` only.",
-  [CREATE_CONTRACT_PATHS.agentsMd]:
-    "Out-of-scope bugs/debt: new Linear issue in **Triage** (the state), label `signal-up` only.",
-  [CREATE_CONTRACT_PATHS.contextMd]:
-    "Out-of-scope bug or debt, filed as a new Linear **Triage** issue.",
-  [CREATE_CONTRACT_PATHS.readme]:
-    "The PI worker (Compose + `gh` + Linear CLI) is the runtime. Cursor Cloud Agents are not factory dispatch.",
+  [CREATE_CONTRACT_PATHS.signalUpSkill]: LEFTOVER,
+  [CREATE_CONTRACT_PATHS.signalUpRules]: `${LEFTOVER} status \`Triage\``,
+  [CREATE_CONTRACT_PATHS.signalUpYaml]: 'short_description: "File a Triage file, Status: triage"',
+  [CREATE_CONTRACT_PATHS.scopeRule]: `Follow the \`signal-up\` skill. ${LEFTOVER}`,
+  [CREATE_CONTRACT_PATHS.askMe]: LEFTOVER,
+  [CREATE_CONTRACT_PATHS.signalUpDocs]: CONTRACT.concat("Triage"),
+  [CREATE_CONTRACT_PATHS.proposalDocs]: CONTRACT.concat("Triage"),
+  [CREATE_CONTRACT_PATHS.issueTracker]: "| `/signal-up` | A Triage file with `Status: triage` |",
+  [CREATE_CONTRACT_PATHS.harnessDocs]: "new Linear issue in **Triage** (the state)",
+  [CREATE_CONTRACT_PATHS.agentsMd]: `**Triage**: ${LEFTOVER}`,
+  [CREATE_CONTRACT_PATHS.contextMd]: "Out-of-scope bug or debt, filed with `Status: triage`.",
+  [CREATE_CONTRACT_PATHS.readme]: "Nothing dispatches by itself. Leftovers get `Status: triage`.",
   [CREATE_CONTRACT_PATHS.workflow]:
-    "4. It is not labelled `signal-up`\n\nNever claim from Linear **Triage** or **Duplicate**.",
-  [CREATE_CONTRACT_PATHS.orchestration]:
-    "Planner still never claims Triage and never claims `signal-up`.",
+    "Never start a ticket with `Status: triage` or `draft`.\nNever set a `triage` or `draft` ticket to `ready`.",
+  [CREATE_CONTRACT_PATHS.orchestration]: "A session never claims Triage work, such as `signal-up`.",
   [CREATE_CONTRACT_PATHS.ciWorkflow]:
     "run: node --test scripts/tests/check-signal-up-create-contract.test.mjs",
 };
+
+function violationsWith(path, source) {
+  return leftoverCreateViolations({ ...GOOD_FILES, [path]: source });
+}
 
 test("good create-contract fixtures have no leftover Backlog violations", () => {
   assert.deepEqual(leftoverCreateViolations(GOOD_FILES), []);
@@ -70,7 +65,7 @@ test("fails when scope-signal-up pairs signal-up with needs-triage", () => {
 test("fails when README treats Cloud Agents as execute/dispatch", () => {
   const files = { ...GOOD_FILES };
   files[CREATE_CONTRACT_PATHS.readme] =
-    "Linear is the board. Cursor Cloud Agents execute. The PI worker (Compose + `gh` + Linear CLI).";
+    "Cursor Cloud Agents execute. Nothing dispatches by itself. `Status: triage`.";
   const missing = leftoverCreateViolations(files);
   assert.ok(missing.some((item) => item.includes("Cloud Agents")));
 });
@@ -80,6 +75,40 @@ test("fails when the required test job omits the create-contract check", () => {
   files[CREATE_CONTRACT_PATHS.ciWorkflow] = "run: pnpm test";
   const missing = leftoverCreateViolations(files);
   assert.ok(missing.some((item) => item.includes("check-signal-up-create-contract")));
+});
+
+test("fails when a leftover is filed as startable work", () => {
+  for (const source of [
+    `${LEFTOVER} Or file it as \`Status: ready\`.`,
+    `${LEFTOVER} Create a new file with \`Status: draft\`.`,
+  ]) {
+    assert.notDeepEqual(violationsWith(CREATE_CONTRACT_PATHS.signalUpRules, source), []);
+  }
+});
+
+test("fails when a leftover instruction drops the triage status", () => {
+  const missing = violationsWith(CREATE_CONTRACT_PATHS.askMe, "File it under Triage.");
+  assert.ok(missing.some((item) => item.includes("Status: triage")));
+});
+
+test("fails when a create contract stops forbidding ready and draft", () => {
+  const missing = violationsWith(
+    CREATE_CONTRACT_PATHS.signalUpDocs,
+    "Triage\n**Required**\n- `Status: triage`\n**Forbidden**\n- delegate\n",
+  );
+  assert.ok(missing.some((item) => item.includes("does not forbid")));
+});
+
+test("fails when a leftover file in the triage folder is startable", () => {
+  const path = `${TRIAGE_DIR}/2026-12-04-example.md`;
+  assert.deepEqual(violationsWith(path, "# A\n\nStatus: triage\n"), []);
+  assert.notDeepEqual(violationsWith(path, "# A\n\nStatus: ready\n"), []);
+  assert.notDeepEqual(violationsWith(path, "# A\n"), []);
+});
+
+test("fails when WORKFLOW.md lets a session start a leftover", () => {
+  const missing = violationsWith(CREATE_CONTRACT_PATHS.workflow, "Start anything.");
+  assert.ok(missing.some((item) => item.includes("never-start-Triage")));
 });
 
 test("repo create-contract files must not file leftovers into Backlog", () => {
