@@ -1,7 +1,6 @@
 import { JERSEY_SIZES, type JerseyCondition, type JerseySize } from "@kit/domain";
 import { View } from "react-native";
 import { sortingCloseLabel } from "@/capture/sortingPiles";
-import { conditionSpoken } from "@/jersey-detail/condition";
 import { copy } from "@/locales";
 import { Button, ConditionScale, QuestionPanel, SegmentedControl } from "@/ui";
 
@@ -103,16 +102,11 @@ export function SortingConditionPanel({
       }
     >
       <ConditionScale
-        surface="panel"
         value={condition}
         onChange={onCondition}
         // Lifting a finger after sorting has ended moves on; before that the answer stays.
         onRelease={sizeStep ? sizeStep.onNext : analyzing ? undefined : onClose}
         label={copy.jerseyDetail.condition.title}
-        valueText={conditionSpoken(condition)}
-        hint={copy.jerseyDetail.condition.hint}
-        lowEnd={copy.jerseyDetail.condition.lowEnd}
-        highEnd={copy.jerseyDetail.condition.highEnd}
       />
       {sortByHand}
     </QuestionPanel>
