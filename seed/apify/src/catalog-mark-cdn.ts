@@ -25,10 +25,12 @@ export function leagueBadgeObjectKey(tmCompetitionCode: string): string {
 }
 
 /**
- * Object-store key for a Transfermarkt image CDN URL. Club crests, competition logos,
- * and honour trophies share the same host; the path decides the key. Query strings drop.
+ * Object-store key for an honour's mark, from the Transfermarkt image CDN URL its titles
+ * table renders. A title can show a trophy, a competition's tiny logo or a club's tiny
+ * crest; every one gets a key under `honour/`, so an honour never replaces the big league
+ * logo or club crest stored at `league/<code>/badge` or `club/<id>/crest`. Query strings drop.
  */
-export function catalogMarkObjectKeyFromCdnUrl(src: string): string | undefined {
+export function honourMarkObjectKeyFromCdnUrl(src: string): string | undefined {
   if (!isTransfermarktImageCdnUrl(src)) {
     return undefined;
   }
@@ -36,15 +38,15 @@ export function catalogMarkObjectKeyFromCdnUrl(src: string): string | undefined 
     const path = new URL(src).pathname.replace(/\/+$/, "");
     const wappen = /\/wappen\/(?:tiny|head|big)\/(\d+)/i.exec(path);
     if (wappen?.[1]) {
-      return clubCrestObjectKey(wappen[1]);
+      return `honour/wappen/${wappen[1]}`;
     }
     const logo = /\/logo\/(?:tiny|header|head|big)\/([a-z0-9]+)/i.exec(path);
     if (logo?.[1]) {
-      return leagueBadgeObjectKey(logo[1]);
+      return `honour/logo/${logo[1].toLowerCase()}`;
     }
-    const honour = /\/erfolge\/(?:tiny|big)\/(\d+)/i.exec(path);
-    if (honour?.[1]) {
-      return `honour/erfolge/${honour[1]}`;
+    const trophy = /\/erfolge\/(?:tiny|big)\/(\d+)/i.exec(path);
+    if (trophy?.[1]) {
+      return `honour/erfolge/${trophy[1]}`;
     }
     return undefined;
   } catch {
