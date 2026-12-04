@@ -122,7 +122,7 @@ async function open(entry = "/collectors?table=audit") {
     createRoutesFromElements(
       <Route element={<AdminShell />}>
         <Route path="/collectors" element={<CollectorsPage />} />
-        <Route path="/collectors/offers" element={<p>Offer page</p>} />
+        <Route path="/offer" element={<p>Offer page</p>} />
         <Route path="/collectors/:userId" element={<p>Collector page</p>} />
         <Route path="/stamdata/clubs/:clubId" element={<p>Club page</p>} />
       </Route>,
@@ -246,7 +246,8 @@ describe("The Audit table", () => {
     await act(async () => router.navigate(-1));
     await settle();
     await click(bodyRows()[3]);
-    expect(router.state.location.pathname).toBe("/collectors/offers");
+    // The Offer is a place of its own since ticket 41.
+    expect(router.state.location.pathname).toBe("/offer");
   });
 
   it("does not open a target that is gone, or one without a page", async () => {

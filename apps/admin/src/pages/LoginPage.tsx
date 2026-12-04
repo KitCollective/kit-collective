@@ -24,7 +24,8 @@ export function LoginPage() {
       "from" in location.state &&
       typeof location.state.from === "string"
         ? location.state.from
-        : "/stamdata";
+        : // Admin's own landing place (ticket 41) is decided by the routes.
+          "/";
     return <Navigate to={redirectTo} replace />;
   }
 

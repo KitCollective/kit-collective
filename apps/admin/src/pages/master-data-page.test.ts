@@ -9,7 +9,7 @@ describe("Admin Master Data chrome", () => {
   it("uses Clubs, Leagues, and Players underline tabs with pagination and searchable filters", () => {
     const page = readFileSync(join(here, "MasterDataPage.tsx"), "utf8");
     const filters = readFileSync(join(here, "../components/FiltersSheet.tsx"), "utf8");
-    const app = readFileSync(join(here, "../App.tsx"), "utf8");
+    const app = readFileSync(join(here, "../AdminRoutes.tsx"), "utf8");
 
     expect(page).toContain("MasterDataPage");
     expect(page).toContain("Clubs");

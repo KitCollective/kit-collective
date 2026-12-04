@@ -14,6 +14,8 @@ const ALLOWED_TYPOGRAPHY = [
   { size: "16px", weight: "400", lineHeight: "24px", role: "type.body" },
   { size: "16px", weight: "500", lineHeight: "20px", role: "type.label" },
   { size: "13px", weight: "400", lineHeight: "18px", role: "type.caption" },
+  // Admin only, locked in docs/design-system.md, Revision 2026-12-04 (Admin 2.0).
+  { size: "14px", weight: "400", lineHeight: "20px", role: "type.body-dense" },
 ];
 
 const DEFAULT_TYPOGRAPHY = { size: "16px", weight: "400", lineHeight: "24px" };

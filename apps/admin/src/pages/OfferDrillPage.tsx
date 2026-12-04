@@ -3,7 +3,6 @@ import { type FormEvent, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { apiFetch } from "../api/client.js";
 import { useAuth } from "../auth/AuthProvider.js";
-import { BackLink } from "../components/BackLink.js";
 import { ConfirmSheet } from "../components/ConfirmSheet.js";
 import { Switch } from "../components/Switch.js";
 
@@ -106,8 +105,7 @@ export function OfferDrillPage() {
   return (
     <div className="drill-page">
       <div className="drill-header">
-        <BackLink to="/collectors" />
-        <h2>Offers</h2>
+        <h2>Offer</h2>
       </div>
 
       {error ? <div className="banner-error">{error}</div> : null}

@@ -1,39 +1,10 @@
 import { adminReportListSchema } from "@kit/api-contract";
-import {
-  type KeyboardEvent,
-  type ReactNode,
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-} from "react";
-import { Outlet, useLocation, useNavigate, useOutletContext } from "react-router-dom";
+import { type KeyboardEvent, useCallback, useEffect, useRef, useState } from "react";
+import { Link, Outlet, useLocation, useNavigate, useOutletContext } from "react-router-dom";
 import { useApiResource } from "../api/use-api-resource.js";
 import { useAuth } from "../auth/AuthProvider.js";
 import { BrandLogo } from "../brand/BrandLogo.js";
-
-const PLACES = [
-  {
-    to: "/stamdata",
-    label: "Master Data",
-    match: (pathname: string) => pathname.startsWith("/stamdata"),
-    icon: "master" as const,
-  },
-  {
-    to: "/collectors",
-    label: "User Data",
-    match: (pathname: string) => pathname.startsWith("/collectors"),
-    icon: "users" as const,
-  },
-  {
-    to: "/ingest",
-    label: "Ingest",
-    match: (pathname: string) => pathname.startsWith("/ingest"),
-    icon: "ingest" as const,
-  },
-] as const;
-
-type HeaderMenu = "pin" | "alerts" | "help" | "places" | "account";
+import { PLACE_GROUPS, PLACES, placeFor } from "./places.js";
 
 export type AdminChromeContext = {
   /** Where the page's HeaderSearch goes. */
@@ -71,27 +42,18 @@ function operatorMonogram(email: string): string {
   return local.slice(0, 2).toUpperCase() || "?";
 }
 
-function emptyMenuCopy(menu: "pin" | "alerts" | "help"): string {
-  switch (menu) {
-    case "pin":
-      return "Nothing pinned yet.";
-    case "alerts":
-      return "No notifications.";
-    case "help":
-      return "Help isn’t available in this gap.";
-    default: {
-      const exhaustive: never = menu;
-      return exhaustive;
-    }
-  }
-}
-
+/**
+ * The Admin 2.0 shell (docs/design-system.md, Revision 2026-12-04; ticket 41): a left rail with every
+ * place in its group, the open-report count beside Reports, the signed-in Staff member at the bottom,
+ * and a top bar. Below 900 px the rail is a drawer.
+ */
 export function AdminShell() {
   const { logout, user } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
-  const menuRef = useRef<HTMLDivElement>(null);
-  const [openMenu, setOpenMenu] = useState<HeaderMenu | null>(null);
+  const accountRef = useRef<HTMLDivElement>(null);
+  const [accountOpen, setAccountOpen] = useState(false);
+  const [drawerOpen, setDrawerOpen] = useState(false);
   const [searchSlot, setSearchSlot] = useState<HTMLElement | null>(null);
   const views = useRef(new Map<string, string>());
   const [reportRevision, setReportRevision] = useState(0);
@@ -103,6 +65,7 @@ export function AdminShell() {
   const openReports = openReportList.data?.total ?? null;
   const openReportsLabel = openReportsPhrase(openReports);
   const reportsChanged = useCallback(() => setReportRevision((value) => value + 1), []);
+  const currentPlace = placeFor(location.pathname);
 
   useEffect(() => {
     views.current.set(location.pathname, location.search);
@@ -110,31 +73,30 @@ export function AdminShell() {
 
   const lastView = useCallback((path: string) => `${path}${views.current.get(path) ?? ""}`, []);
 
-  const closeMenu = useCallback(() => setOpenMenu(null), []);
-
-  function toggleMenu(menu: HeaderMenu) {
-    setOpenMenu((current) => (current === menu ? null : menu));
-  }
-
+  // A new page closes the drawer and the account menu.
   useEffect(() => {
-    setOpenMenu((current) => (location.pathname ? null : current));
+    if (location.pathname) {
+      setDrawerOpen(false);
+      setAccountOpen(false);
+    }
   }, [location.pathname]);
 
   useEffect(() => {
-    if (!openMenu) {
+    if (!accountOpen && !drawerOpen) {
       return;
     }
 
     function onPointerDown(event: PointerEvent) {
       const target = event.target;
-      if (menuRef.current && target instanceof Node && !menuRef.current.contains(target)) {
-        closeMenu();
+      if (accountRef.current && target instanceof Node && !accountRef.current.contains(target)) {
+        setAccountOpen(false);
       }
     }
 
     function onKeyDown(event: globalThis.KeyboardEvent) {
       if (event.key === "Escape") {
-        closeMenu();
+        setAccountOpen(false);
+        setDrawerOpen(false);
       }
     }
 
@@ -144,7 +106,7 @@ export function AdminShell() {
       document.removeEventListener("pointerdown", onPointerDown);
       document.removeEventListener("keydown", onKeyDown);
     };
-  }, [openMenu, closeMenu]);
+  }, [accountOpen, drawerOpen]);
 
   function handleMenuKeyDown(event: KeyboardEvent<HTMLDivElement>) {
     if (event.key !== "ArrowDown" && event.key !== "ArrowUp") {
@@ -165,305 +127,139 @@ export function AdminShell() {
   const operatorEmail = user?.email ?? "Account";
 
   return (
-    <div className="app-shell">
-      <header className="app-header">
-        <h1 className="app-wordmark">
-          <BrandLogo variant="wordmark" />
-        </h1>
-
-        <div ref={setSearchSlot} />
-
-        <div className="header-actions" ref={menuRef}>
-          <div className="header-menu">
-            <HeaderMenuButton
-              label="Pin"
-              expanded={openMenu === "pin"}
-              onToggle={() => toggleMenu("pin")}
-            >
-              <PinIcon />
-            </HeaderMenuButton>
-            {openMenu === "pin" ? (
-              <HeaderEmptyMenu label="Pin" copy={emptyMenuCopy("pin")} />
-            ) : null}
-          </div>
-
-          <div className="header-menu">
-            <HeaderMenuButton
-              label="Notifications"
-              expanded={openMenu === "alerts"}
-              onToggle={() => toggleMenu("alerts")}
-            >
-              <BellIcon />
-            </HeaderMenuButton>
-            {openMenu === "alerts" ? (
-              <HeaderEmptyMenu label="Notifications" copy={emptyMenuCopy("alerts")} />
-            ) : null}
-          </div>
-
-          <div className="header-menu">
-            <HeaderMenuButton
-              label="Help"
-              expanded={openMenu === "help"}
-              onToggle={() => toggleMenu("help")}
-            >
-              <HelpIcon />
-            </HeaderMenuButton>
-            {openMenu === "help" ? (
-              <HeaderEmptyMenu label="Help" copy={emptyMenuCopy("help")} />
-            ) : null}
-          </div>
-
-          <div className="header-menu">
-            <HeaderMenuButton
-              label={openReportsLabel ? `Open place menu, ${openReportsLabel}` : "Open place menu"}
-              expanded={openMenu === "places"}
-              onToggle={() => toggleMenu("places")}
-            >
-              <GridIcon />
-              {openReports ? (
-                <span className="count-badge" aria-hidden="true">
-                  {openReports}
-                </span>
-              ) : null}
-            </HeaderMenuButton>
-            {openMenu === "places" ? (
-              <div
-                className="header-menu-list header-menu-list--places"
-                role="menu"
-                aria-label="Admin places"
-                onKeyDown={handleMenuKeyDown}
-              >
-                {PLACES.map((place) => (
-                  <button
-                    key={place.to}
-                    type="button"
-                    role="menuitem"
-                    className="place-tile"
-                    aria-current={place.match(location.pathname) ? "page" : undefined}
-                    onClick={() => {
-                      navigate(place.to);
-                      closeMenu();
-                    }}
-                  >
-                    <span className="place-tile-icon" aria-hidden="true">
-                      {place.icon === "master" ? (
-                        <MasterDataIcon />
-                      ) : place.icon === "users" ? (
-                        <UserDataIcon />
-                      ) : (
-                        <IngestIcon />
-                      )}
-                    </span>
-                    <span className="place-tile-label">{place.label}</span>
-                    {place.to === "/collectors" && openReportsLabel ? (
-                      <span className="place-tile-count">{openReportsLabel}</span>
-                    ) : null}
-                  </button>
-                ))}
-              </div>
-            ) : null}
-          </div>
-
-          <div className="header-menu">
-            <button
-              type="button"
-              className="profile-action"
-              aria-label="Account menu"
-              aria-haspopup="menu"
-              aria-expanded={openMenu === "account"}
-              onClick={() => toggleMenu("account")}
-            >
-              <span className="profile-avatar" aria-hidden="true">
-                {operatorMonogram(operatorEmail)}
-              </span>
-              <ChevronIcon />
-            </button>
-            {openMenu === "account" ? (
-              <div
-                className="header-menu-list"
-                role="menu"
-                aria-label="Account"
-                onKeyDown={handleMenuKeyDown}
-              >
-                <button
-                  type="button"
-                  role="menuitem"
-                  className="header-menu-item"
-                  onClick={() => {
-                    closeMenu();
-                    navigate("/account");
-                  }}
-                >
-                  {operatorEmail}
-                </button>
-                <button
-                  type="button"
-                  role="menuitem"
-                  className="header-menu-item"
-                  onClick={() => {
-                    closeMenu();
-                    logout();
-                  }}
-                >
-                  Sign out
-                </button>
-              </div>
-            ) : null}
-          </div>
+    <div className="app-shell" data-drawer={drawerOpen ? "open" : "closed"}>
+      <nav id="admin-rail" className="app-rail" aria-label="Admin places">
+        <div className="rail-brand">
+          <BrandLogo variant="lockup" />
         </div>
-      </header>
+        <div className="rail-places">
+          {PLACE_GROUPS.map((group) => (
+            <section key={group} className="rail-group" aria-labelledby={`rail-group-${group}`}>
+              <h2 id={`rail-group-${group}`} className="rail-group-label">
+                {group}
+              </h2>
+              <ul className="rail-list">
+                {PLACES.filter((place) => place.group === group).map((place) => {
+                  const counted = place.path === "/reports" && openReports ? openReports : null;
+                  return (
+                    <li key={place.path}>
+                      <Link
+                        to={lastView(place.path)}
+                        className="rail-link"
+                        data-place={place.label}
+                        aria-current={currentPlace === place ? "page" : undefined}
+                        aria-label={
+                          counted && openReportsLabel
+                            ? `${place.label}, ${openReportsLabel}`
+                            : undefined
+                        }
+                      >
+                        <span className="rail-link-label">{place.label}</span>
+                        {counted ? (
+                          <span className="rail-count" aria-hidden="true">
+                            {counted}
+                          </span>
+                        ) : null}
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+          ))}
+        </div>
+        <div className="rail-account" ref={accountRef}>
+          {accountOpen ? (
+            <div
+              className="header-menu-list rail-account-menu"
+              role="menu"
+              aria-label="Account"
+              onKeyDown={handleMenuKeyDown}
+            >
+              <button
+                type="button"
+                role="menuitem"
+                className="header-menu-item"
+                onClick={() => {
+                  setAccountOpen(false);
+                  navigate("/account");
+                }}
+              >
+                Account
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                className="header-menu-item"
+                onClick={() => {
+                  setAccountOpen(false);
+                  logout();
+                }}
+              >
+                Sign out
+              </button>
+            </div>
+          ) : null}
+          <button
+            type="button"
+            className="rail-account-button"
+            aria-label="Account menu"
+            aria-haspopup="menu"
+            aria-expanded={accountOpen}
+            onClick={() => setAccountOpen((open) => !open)}
+          >
+            <span className="profile-avatar" aria-hidden="true">
+              {operatorMonogram(operatorEmail)}
+            </span>
+            <span className="rail-account-email">{operatorEmail}</span>
+            <ChevronIcon />
+          </button>
+        </div>
+      </nav>
 
-      <main className="app-main">
-        <Outlet
-          context={
-            { searchSlot, lastView, openReports, reportsChanged } satisfies AdminChromeContext
-          }
+      {drawerOpen ? (
+        <button
+          type="button"
+          className="rail-scrim"
+          aria-label="Close places"
+          tabIndex={-1}
+          onClick={() => setDrawerOpen(false)}
         />
-      </main>
+      ) : null}
+
+      <div className="app-body">
+        <header className="app-topbar">
+          <button
+            type="button"
+            className="icon-btn rail-toggle"
+            aria-label="Open places"
+            aria-controls="admin-rail"
+            aria-expanded={drawerOpen}
+            onClick={() => setDrawerOpen((open) => !open)}
+          >
+            <MenuIcon />
+          </button>
+          {/* A page's own search sits here until the data table carries it (ticket 43). */}
+          <div className="topbar-search" ref={setSearchSlot} />
+        </header>
+
+        <main className="app-main">
+          <Outlet
+            context={
+              { searchSlot, lastView, openReports, reportsChanged } satisfies AdminChromeContext
+            }
+          />
+        </main>
+      </div>
     </div>
   );
 }
 
-function HeaderMenuButton({
-  label,
-  expanded,
-  onToggle,
-  children,
-}: {
-  label: string;
-  expanded: boolean;
-  onToggle: () => void;
-  children: ReactNode;
-}) {
-  return (
-    <button
-      type="button"
-      className="icon-btn header-icon-btn"
-      aria-label={label}
-      aria-haspopup="menu"
-      aria-expanded={expanded}
-      onClick={onToggle}
-    >
-      {children}
-    </button>
-  );
-}
-
-function HeaderEmptyMenu({ label, copy }: { label: string; copy: string }) {
-  return (
-    <div className="header-menu-list header-menu-list--empty" role="status" aria-label={label}>
-      <p className="header-menu-empty">{copy}</p>
-    </div>
-  );
-}
-
-function PinIcon() {
+function MenuIcon() {
   return (
     <svg width="20" height="20" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
       <path
-        d="M8 14.5V9.5M5.5 3.5h5l-.8 3.2 1.8 1.8H5.5l1.8-1.8L5.5 3.5Z"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.5"
-        strokeLinejoin="round"
-        strokeLinecap="round"
-      />
-    </svg>
-  );
-}
-
-function BellIcon() {
-  return (
-    <svg width="20" height="20" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
-      <path
-        d="M4 6.5a4 4 0 0 1 8 0v3.2l1 1.8H3l1-1.8V6.5Z"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.5"
-        strokeLinejoin="round"
-      />
-      <path
-        d="M6.5 13a1.5 1.5 0 0 0 3 0"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.5"
-        strokeLinecap="round"
-      />
-    </svg>
-  );
-}
-
-function HelpIcon() {
-  return (
-    <svg width="20" height="20" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
-      <circle cx="8" cy="8" r="5.5" fill="none" stroke="currentColor" strokeWidth="1.5" />
-      <path
-        d="M6.4 6.3a1.6 1.6 0 0 1 3.1.8c0 1.1-1.5 1.4-1.5 2.4"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.5"
-        strokeLinecap="round"
-      />
-      <circle cx="8" cy="11.3" r="0.7" fill="currentColor" />
-    </svg>
-  );
-}
-
-function GridIcon() {
-  return (
-    <svg width="20" height="20" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
-      <rect x="1" y="1" width="4" height="4" rx="0.5" fill="currentColor" />
-      <rect x="6" y="1" width="4" height="4" rx="0.5" fill="currentColor" />
-      <rect x="11" y="1" width="4" height="4" rx="0.5" fill="currentColor" />
-      <rect x="1" y="6" width="4" height="4" rx="0.5" fill="currentColor" />
-      <rect x="6" y="6" width="4" height="4" rx="0.5" fill="currentColor" />
-      <rect x="11" y="6" width="4" height="4" rx="0.5" fill="currentColor" />
-      <rect x="1" y="11" width="4" height="4" rx="0.5" fill="currentColor" />
-      <rect x="6" y="11" width="4" height="4" rx="0.5" fill="currentColor" />
-      <rect x="11" y="11" width="4" height="4" rx="0.5" fill="currentColor" />
-    </svg>
-  );
-}
-
-function MasterDataIcon() {
-  return (
-    <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-      <path
-        d="M4 7.5C4 6.12 7.58 5 12 5s8 1.12 8 2.5S16.42 10 12 10 4 8.88 4 7.5Z"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.5"
-      />
-      <path
-        d="M4 7.5V12c0 1.38 3.58 2.5 8 2.5s8-1.12 8-2.5V7.5"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.5"
-      />
-      <path
-        d="M4 12v4.5c0 1.38 3.58 2.5 8 2.5s8-1.12 8-2.5V12"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.5"
-      />
-    </svg>
-  );
-}
-
-function UserDataIcon() {
-  return (
-    <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-      <circle cx="9" cy="8" r="2.5" fill="none" stroke="currentColor" strokeWidth="1.5" />
-      <path
-        d="M4.5 18c.4-2.4 2.4-4 4.5-4s4.1 1.6 4.5 4"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.5"
-        strokeLinecap="round"
-      />
-      <circle cx="16.5" cy="9" r="2" fill="none" stroke="currentColor" strokeWidth="1.5" />
-      <path
-        d="M19.5 18c-.3-1.8-1.7-3.2-3.4-3.7"
+        d="M2.5 4h11M2.5 8h11M2.5 12h11"
         fill="none"
         stroke="currentColor"
         strokeWidth="1.5"
@@ -478,29 +274,6 @@ function ChevronIcon() {
     <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" focusable="false">
       <path
         d="M2.5 4.5L6 8l3.5-3.5"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.5"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
-}
-
-function IngestIcon() {
-  return (
-    <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-      <path
-        d="M12 4v10m0 0-4-4m4 4 4-4"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.5"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <path
-        d="M4.5 14v4.5h15V14"
         fill="none"
         stroke="currentColor"
         strokeWidth="1.5"

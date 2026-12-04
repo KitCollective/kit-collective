@@ -47,7 +47,7 @@ const USER_DATA_TABLES = [
 
 const FIELD_HIT_ORDER = VISION_EVAL_FIELD_HIT_KEYS;
 
-type UserDataTable = (typeof USER_DATA_TABLES)[number];
+export type UserDataTable = (typeof USER_DATA_TABLES)[number];
 
 function tableLabel(table: UserDataTable): string {
   switch (table) {
@@ -174,12 +174,17 @@ async function refreshAuthSecurity(token: string): Promise<string | null> {
   }
 }
 
-export function CollectorsPage() {
+/**
+ * A place's User Data tables (ticket 41: Reports, Security, Vision Matcher …). Without `tables` the
+ * page shows every table behind chips, as the old User Data place did.
+ */
+export function CollectorsPage({ tables }: { tables?: readonly UserDataTable[] } = {}) {
   const { openReports } = useAdminChrome();
   const { token } = useAuth();
   const navigate = useNavigate();
   const { params: address, page, q: addressSearch, change } = useListAddress();
-  const table = oneOf(USER_DATA_TABLES, address.get("table")) ?? "user";
+  const shownTables = tables ?? USER_DATA_TABLES;
+  const table = oneOf(shownTables, address.get("table")) ?? shownTables[0] ?? "user";
   const classFilter = oneOf(VISION_EVAL_CLASSES, address.get("class")) ?? "";
   const userActionFilter = oneOf(VISION_USER_ACTIONS, address.get("action")) ?? "";
   const searchLabel = tableSearchPlaceholder(table);
@@ -415,43 +420,47 @@ export function CollectorsPage() {
         />
       ) : null}
       <div className="toolbar">
-        <fieldset className="chip-group toolbar-chips">
-          <legend className="chip-group-legend">User Data tables</legend>
-          {USER_DATA_TABLES.map((entityType) => (
-            <button
-              key={entityType}
-              type="button"
-              className="chip"
-              aria-pressed={table === entityType}
-              aria-label={
-                entityType === "reports" && openReports
-                  ? `${tableLabel(entityType)}, ${openReports} open`
-                  : undefined
-              }
-              onClick={() => {
-                // A search belongs to the table it was typed for.
-                change({ set: { table: entityType, q: null } });
-                setImproveFailure(null);
-                setFocusedRowIndex(0);
-              }}
-            >
-              {tableLabel(entityType)}
-              {entityType === "reports" && openReports ? (
-                <span className="count-badge count-badge--inline" aria-hidden="true">
-                  {openReports}
-                </span>
-              ) : null}
-            </button>
-          ))}
-          <button
-            type="button"
-            className="chip"
-            aria-pressed={false}
-            onClick={() => navigate("/collectors/offers")}
-          >
-            Offers
-          </button>
-        </fieldset>
+        {shownTables.length > 1 ? (
+          <fieldset className="chip-group toolbar-chips">
+            <legend className="chip-group-legend">User Data tables</legend>
+            {shownTables.map((entityType) => (
+              <button
+                key={entityType}
+                type="button"
+                className="chip"
+                aria-pressed={table === entityType}
+                aria-label={
+                  entityType === "reports" && openReports
+                    ? `${tableLabel(entityType)}, ${openReports} open`
+                    : undefined
+                }
+                onClick={() => {
+                  // A search belongs to the table it was typed for.
+                  change({ set: { table: entityType, q: null } });
+                  setImproveFailure(null);
+                  setFocusedRowIndex(0);
+                }}
+              >
+                {tableLabel(entityType)}
+                {entityType === "reports" && openReports ? (
+                  <span className="count-badge count-badge--inline" aria-hidden="true">
+                    {openReports}
+                  </span>
+                ) : null}
+              </button>
+            ))}
+            {tables ? null : (
+              <button
+                type="button"
+                className="chip"
+                aria-pressed={false}
+                onClick={() => navigate("/offer")}
+              >
+                Offers
+              </button>
+            )}
+          </fieldset>
+        ) : null}
         {table === "vision-labels" ? (
           <>
             <fieldset className="chip-group toolbar-chips">

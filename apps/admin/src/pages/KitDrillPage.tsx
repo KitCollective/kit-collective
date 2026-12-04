@@ -108,7 +108,7 @@ function KitDrillSkeleton() {
     <div className="kit-drill" aria-busy="true">
       <section className="kit-drill-facts">
         <div className="kit-drill-identity">
-          <BackLink to="/stamdata" />
+          <BackLink to="/clubs" />
           <span className="kit-skel kit-skel--mark" />
           <div>
             <span className="kit-skel kit-skel--title" />
@@ -181,7 +181,7 @@ export function KitDrillPage() {
         <div className="kit-drill kit-drill--ready">
           <section className="kit-drill-facts">
             <div className="kit-drill-identity">
-              <BackLink to={clubHref ?? "/stamdata"} />
+              <BackLink to={clubHref ?? "/clubs"} />
               {kit.clubId && kit.clubMonogram && token ? (
                 <span className="identity-mark" aria-hidden="true">
                   <CatalogMark
@@ -357,7 +357,7 @@ export function KitDrillPage() {
         </div>
       ) : error ? (
         <div className="drill-header">
-          <BackLink to="/stamdata" />
+          <BackLink to="/clubs" />
         </div>
       ) : (
         <KitDrillSkeleton />
