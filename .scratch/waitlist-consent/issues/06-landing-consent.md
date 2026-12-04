@@ -16,7 +16,7 @@ Stories: spec § Web
 - [ ] The success message is the approved one.
 - [ ] A screenshot of both new forms is stored with the text version.
 - [ ] The hero layout follows the design pass, phone and desktop.
-- [ ] Nicklas approves going live, after the lawyer has read the text.
+- [ ] Nicklas approves going live, after legal review.
 - [ ] Follows `.scratch/waitlist-consent/spec.md` and `copy.md`; anything they do not cover is flagged on this ticket, not invented.
 
 ## Seams

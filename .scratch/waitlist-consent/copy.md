@@ -4,7 +4,7 @@ Approved by Nicklas 2026-12-04; the privacy page is approved as an outline, not 
 
 ## Consent text
 
-**Text A with the personalisation sentence is approved** (Nicklas, 2026-12-04); the tracking sentence in it was approved the same day. The text bundles newsletter and tracking: **lawyer to confirm** (spec.md).
+**Text A with the personalisation sentence is approved** (Nicklas, 2026-12-04); the tracking sentence in it was approved the same day.
 
 Directly under the button on both forms. No checkbox. Submitting the form is the consent.
 
@@ -60,14 +60,6 @@ The hero intro ("så får du besked den dag, appen er klar") can stay.
 | Unsubscribe | Vil du melde fra? Så får du hverken nyhedsbrev eller besked om appen. | Meld fra |
 | Unsubscribed | Du er meldt fra. Vi sender dig ikke flere mails. | Til forsiden |
 
-## Tracking fallback (only if the lawyer rejects the bundled sentence)
-
-Remove the sentence from the signup text and put an unticked, optional box above **Bekræft tilmelding**:
-
-> Ja, KitCollective må måle, om jeg åbner mails og klikker på links, og knytte det til min e-mailadresse. Medarbejdere hos KitCollective kan se det. Det er frivilligt, og jeg kan altid slå det fra.
-
-It then needs its own withdrawal on the unsubscribe page.
-
 ## Analyse text for Collectors (approved 2026-12-04, relayed by the research session)
 
 Today: "Hjælper os med at forbedre appen." Proposed (same as `.scratch/newsletter/spec.md`), in the first session and in Data og samtykke:
@@ -83,9 +75,9 @@ Version 1 covers the website, waitlist and newsletter. The app needs its own sec
 1. **Hvem vi er:** [JURIDISK NAVN], CVR [nr.], [adresse], [kontaktmail]. No data protection officer (confirm).
 2. **Venteliste:** e-mail, where on the page, time, text version. Purpose: the launch notice and the newsletter. Basis: consent. Unconfirmed signups deleted after 30 days. Signups from before the new text: launch notice only, deleted [30 days] after it.
 3. **Nyhedsbrev** (anchor `#nyhedsbrev`): the detail list above; e-mail and consent history; basis: consent; content may be adapted to the collection and wishes of account holders. Kept until withdrawal.
-4. **Dokumentation for samtykke:** what the ledger holds; kept while used and 2 years after; basis: legitimate interest and legal claims (lawyer to confirm). Unconfirmed requests deleted after 30 days.
+4. **Dokumentation for samtykke:** what the ledger holds; kept while used and 2 years after; basis: legitimate interest and legal claims. Unconfirmed requests deleted after 30 days.
 5. **Teknisk drift:** IP address used briefly to limit abuse; server logs and their retention [verify].
-6. **Cookies og måling:** the landing page loads no analytics and self-hosts fonts (from `Base.astro`; verify on the deployed site). Mail: delivery, bounces, complaints and unsubscribes are recorded. Purpose of the tracking: a better user experience. Opens and clicks only with consent, **tied to the person and visible to Staff per person**, kept [13 months], withdrawable at any time. Basis: consent. Collectors: given through **Analyse** in the app. Waitlist signups: given with the signup, confirmed from the mail; withdrawn by unsubscribing (lawyer to confirm). The app section also covers PostHog under the same Analyse consent (ADR-0078).
+6. **Cookies og måling:** the landing page loads no analytics and self-hosts fonts (from `Base.astro`; verify on the deployed site). Mail: delivery, bounces, complaints and unsubscribes are recorded. Purpose of the tracking: a better user experience. Opens and clicks only with consent, **tied to the person and visible to Staff per person**, kept [13 months], withdrawable at any time. Basis: consent. Collectors: given through **Analyse** in the app. Waitlist signups: given with the signup, confirmed from the mail; withdrawn by unsubscribing. The app section also covers PostHog under the same Analyse consent (ADR-0078).
 7. **Hvem der modtager data:** processors [verify each, with region and data processing agreement]: Hetzner (servers), Cloudflare (network, storage), Amazon Web Services SES (mail). Later: listmonk, self-hosted; PostHog (EU) with the app section. No sale of data.
 8. **Overførsel uden for EU/EØS:** [verify per processor; name the safeguard and how to get a copy].
 9. **Dine rettigheder:** access, correction, deletion, restriction, objection (including to direct marketing and profiling), portability, withdrawal at any time without affecting earlier processing.

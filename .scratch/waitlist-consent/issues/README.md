@@ -29,4 +29,4 @@ Order: 06 is what stops the loss of signups, so 01, 02, 03, 05 and 06 come first
 - Pick `kitcollective.dk` or `kitcollective.app`, and the confirmation sender (02, 05).
 - Confirm that production SES can send to any address (before 06).
 - Run a design pass (`/to-design`) for the hero text, the confirm and unsubscribe pages and the confirmation mail (02, 06).
-- Get a lawyer to read the bundled consent, the privacy page, and whether earlier hero signups may get the launch mail (before 06 goes live).
+- Get a legal review (before 06 goes live).

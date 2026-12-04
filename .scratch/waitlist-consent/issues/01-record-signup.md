@@ -44,7 +44,7 @@ write-scope: packages/db/**, packages/domain/src/**, packages/api-contract/src/*
 4. `request_id` is required and `text_version` may be null. A later event without a request (an old signup's withdrawal, ticket 03) needs a new request id.
 5. `TRUNCATE` on the ledger is refused too.
 6. Every versioned signup appends `requested`, also a repeat. The per-address mail limits are ticket 02.
-7. The version is pinned from now on. If the lawyer changes the text, add a new version; replacing `newsletter-da-1` is only safe if the form never showed it, and needs the fingerprint changed on purpose.
+7. The version is pinned from now on. If legal review changes the text, add a new version; replacing `newsletter-da-1` is only safe if the form never showed it, and needs the fingerprint changed on purpose.
 8. Ticket 03 must decide whether a confirmed version names tracking, but its write-scope leaves out `packages/domain`, where the versions live.
 9. The migration is 0077, not the number in the notes above: KitCollective/kit-collective#665 merged first with the earlier one. The ADR is 0080 because KitCollective/kit-collective#668 uses 0079.
 10. Resolved: read literally, "latest event" let a repeat signup make a confirmed, withdrawn or suppressed address look merely requested. Nicklas decided the rule on 2026-12-04; see spec.md § Consent ledger and tickets 02 and 03.

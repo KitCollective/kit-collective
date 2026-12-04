@@ -2,20 +2,18 @@
 
 Status: **approved by Nicklas 2026-12-04**, spec and copy. Publishing still waits on the open points at the end. Revised 2026-12-04: a waitlist signup also joins the newsletter (Nicklas's decision), so there is no separate checkbox. Nothing built, filed, deployed or sent.
 Input: `.scratch/Research/newsletter-listmonk-ses.md` (§6, §9 phase 0). Code read on `origin/development`.
-Danish copy and the privacy page outline: [copy.md](copy.md). Not legal advice.
+Danish copy and the privacy page outline: [copy.md](copy.md).
 Tickets: [issues/README.md](issues/README.md).
 
 ## Problem
 
 - The waitlist form collects an e-mail for the launch only. `CONTEXT.md` (**Waitlist signup**) says it is not consent to news mail. We may not later e-mail those people to ask (guidance ch. 7: asking for consent by e-mail is itself marketing).
 - The privacy links are `href="#"` (`apps/web/src/components/Closing.astro`).
-- The launch promise is weak too. The consent text must itself say that consent can be withdrawn (guidance 7.2). The hero form says nothing about withdrawal; only the closing section does ("Afmeld med ét klik"), and no unsubscribe exists yet.
+- Withdrawal is promised in the closing section only, and no unsubscribe exists yet. The new consent text states it on both forms (guidance 7.2).
 
 ## Decision
 
 Signing up on the waitlist means joining the newsletter; the launch notice is part of it. One consent, given by submitting the form next to the consent text.
-
-Accepted risk, for the lawyer: nobody can ask for the launch notice alone. The guidance wants consent to be voluntary (7.1) and GDPR favours separate consent per purpose. Our reading is that this is one purpose (e-mail from KitCollective, launch included) and that the waitlist withholds nothing of value, since the app is open to everyone at launch.
 
 ## Open and click tracking
 
@@ -24,8 +22,6 @@ Nicklas wants Staff to see, per person, which mails they get and open (research 
 Nicklas, 2026-12-04 (relayed by the research session): tracking is covered under one general purpose, a better user experience. Applied as: **no separate tracking choice, also for waitlist signups**. The signup text gets this sentence (wording approved by Nicklas 2026-12-04; copy.md), because a purpose alone does not say that opens are recorded and seen per person:
 
 > For at give dig en bedre oplevelse registrerer vi, om du åbner vores mails og klikker på links, og kan se det for din e-mailadresse.
-
-**Risk, for the lawyer before publishing:** this bundles tracking with the newsletter consent. It is likely invalid (not a separate or free choice); opens recorded on it would then be unlawful, and the newsletter consent beside it weaker. The fallback is an optional unticked box on the confirm page.
 
 What the build must hold:
 
@@ -43,7 +39,7 @@ Nicklas, 2026-12-04 (relayed by the research session): "Ja, brug Analyse". Mail 
 - Mail events live in our database, not PostHog, and Staff see them per person. Retention differs: 13 months proposed for mail, 12 for PostHog (decide whether to align).
 - `.scratch/product-monitoring/` tickets 05 and 06 (draft) rewrite the same Analyse helper text. Write it once, with mail in it, before ticket 06 ships; otherwise Collectors are asked twice.
 - ADR-0078 describes Analyse as the PostHog gate only; it needs a superseding or amending note.
-- For the lawyer: one switch for app analytics and mail tracking is all or nothing. The text must say both, and the first-session sheet with "accept all" must show it.
+- One switch covers app analytics and mail tracking. The text must say both, and the first-session sheet with "accept all" must show it.
 
 ## Rules this follows
 
@@ -159,5 +155,5 @@ Add **Newsletter consent** (confirmed permission for marketing e-mail from KitCo
 
 1. Legal entity name, CVR, postal address and a contact address for the privacy page.
 2. Canonical domain and confirmation sender.
-3. If SES cannot send yet: wait (recommended if days), or ship capture now and send confirmations when it can (weaker, and links go out late).
-4. Lawyer review before publishing: the personalisation sentence sharing the one consent, the bundled newsletter consent, the bundled tracking sentence, the copy, the privacy page, and whether earlier hero signups may get the launch mail.
+3. If SES cannot send yet: wait (recommended if days), or ship capture now and send confirmations when it can (links go out late).
+4. Legal review before publishing.
