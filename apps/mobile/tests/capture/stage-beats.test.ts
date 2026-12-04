@@ -5,6 +5,7 @@ import {
   PICKED_CARDS,
   pickedFlights,
   pileRest,
+  pileTickDue,
   STACK_CARDS,
   stackFlights,
   stageFlowStep,
@@ -84,6 +85,22 @@ describe("pileRest: a pile laid by hand", () => {
 
   it("lays every card straight under reduce motion", () => {
     expect(pileRest(3, { reduced: true })).toEqual({ x: 0, y: 0, rotate: 0 });
+  });
+});
+
+describe("pileTickDue: beat 2, the top photo gets its tick and goes to the back", () => {
+  const due = { ticks: 3, cycled: 1, ticking: false, cards: 7 };
+
+  it("ticks the next photo when one more is ready and none is moving", () => {
+    expect(pileTickDue({ ...due, reduced: false })).toBe(true);
+    expect(pileTickDue({ ...due, ticking: true, reduced: false })).toBe(false);
+    expect(pileTickDue({ ...due, cycled: 3, reduced: false })).toBe(false);
+    expect(pileTickDue({ ...due, cards: 0, reduced: false })).toBe(false);
+  });
+
+  it("under reduce motion the pile stands still: only the number changes", () => {
+    expect(pileTickDue({ ...due, reduced: true })).toBe(false);
+    expect(pileTickDue({ ...due, ticks: 7, cycled: 0, reduced: true })).toBe(false);
   });
 });
 
