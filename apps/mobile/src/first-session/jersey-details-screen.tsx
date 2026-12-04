@@ -1,7 +1,6 @@
 import type { CatalogPickerItem, VisionJobResponse } from "@kit/api-contract";
 import { resolveVisionSaveAction } from "@kit/api-contract";
 import {
-  JERSEY_SIZES,
   KIT_TYPES,
   PHOTO_ROLES,
   type PhotoRole,
@@ -74,6 +73,7 @@ import { copy, getLocale } from "@/locales";
 import { markJerseySaved } from "@/session/addSession";
 import { useKitFontsEnabled } from "@/theme/brand-fonts";
 import { Text } from "@/ui";
+import { SizeSegment } from "@/ui/size-segment";
 import { jerseyDetailsStyle } from "./jersey-details-style";
 
 const MIN_CLUB_SEARCH_LENGTH = 2;
@@ -1098,26 +1098,18 @@ export function JerseyDetailsScreen({
 
         <View style={style.section}>
           <Text variant="label">{copy.firstSession.jerseyDetails.size}</Text>
-          <View style={style.chipRow}>
-            {JERSEY_SIZES.map((value) => (
-              <Chip
-                key={value}
-                label={copy.labels.size[value]}
-                selected={draft.sizeSelected && draft.size === value}
-                accessibilityRole="radio"
-                onPress={() => {
-                  mutate((current) => selectDraftSize(current, current.activeDraftId, value));
-                }}
-              />
-            ))}
-          </View>
+          <SizeSegment
+            label={copy.firstSession.jerseyDetails.size}
+            testIDPrefix="detail-size"
+            value={draft.sizeSelected && draft.size ? draft.size : null}
+            onChange={(size) => {
+              mutate((current) => selectDraftSize(current, current.activeDraftId, size));
+            }}
+          />
         </View>
 
         <View style={style.section}>
           <Text variant="label">{copy.jerseyDetail.condition.title}</Text>
-          <Text variant="caption" color="contentSecondary">
-            {copy.jerseyDetail.condition.hint}
-          </Text>
           <JerseyConditionScale
             testID="condition-scale"
             value={draft.conditionSelected ? draft.condition : null}

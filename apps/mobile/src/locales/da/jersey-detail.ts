@@ -12,7 +12,6 @@ export const jerseyDetail = {
   /** Words around the 1–10 condition scale. */
   condition: {
     title: conditionTitle,
-    hint: "1 er slidt, 10 er som ny",
     /** Under the stars while nothing is chosen. */
     choose: "Vælg stand",
     /** The number under the stars. */

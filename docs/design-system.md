@@ -165,7 +165,7 @@ Every component: variants and states listed here; hit target ≥ 44; an accessib
 | `JerseyHeader` | crest, club, type and player, season |
 | `FactsRow` | up to four free columns: large value, caption. No box |
 | `ConditionScale` | Five stars with halves, 1–10 stored; tap or drag; number and one word under the stars; "stand 8" in lists *(until 2026-12-03 a 1–10 number row with "1 er slidt, 10 er som ny"; superseded by Revision 2026-12-03 · Opstramning)* |
-| `SizeSegment` | XS–XXL, `SegmentedControl` `number` `grow`; the one size picker (Ønsker adds "Alle" first) |
+| `SizeSegment` | XS–XXL as choice chips in the Type look (ink outline when chosen, `fill.secondary` otherwise), `minHeight` and `minWidth` 44; the row wraps at large text and no size breaks inside its word; the one size picker (Ønsker adds "Alle" first) *(until 2026-12-04 a `SegmentedControl` `number` `grow`; superseded by Nicklas on 2026-12-04, see Revision 2026-12-03 · Opstramning part 3)* |
 | `PhotoStrip` | edge-to-edge photos (back, details, signature) |
 | `OwnerRow`, `ThreadRow`, `ChatBubble`, `BidCard`, `MessageComposer` | as in the current lock, restyled. `ThreadRow` `jerseyBids` *(2026-12-01)*: one row for all incoming pending bids on one jersey. `ThreadRow` `bid` *(2026-12-01)*: one waiting bid on the screen a `jerseyBids` row opens. See Changes 2026-12-01, second set |
 | `WishMatch`, `WishRow` | match is a large photo; searching is a hairline row |
@@ -365,6 +365,7 @@ This revision **supersedes** the "Collection" line in Changes above (title with 
 - **Motion**: each half step is a `selection` haptic; the star under the finger scales to 1.1 and settles (`spring.snappy`, no overshoot); number and word cross-fade. Reduced motion: no scale, fade only. Screen reader: adjustable, value "9 af 10, næsten som ny".
 - This replaces the 1–10 number row, the "1 er slidt, 10 er som ny" hint, the Trøjerummet 6 row "thumb follows the finger; number grows 1.15", and the accessibility-floor note on 35pt cells. Lists still read "stand 9".
 - **`SizeSegment`** is the one size picker: `SegmentedControl` `number` `grow`, XS–XXL. Chips for size (first-session details, the own-jersey edit sheet) and the wishlist's own radio group move to it; Ønsker adds "Alle" as the first segment.
+  - *Changed 2026-12-04 (Nicklas):* `SizeSegment` is choice chips in the Type look, not a `SegmentedControl`. Seven equal segment cells broke "Alle" and "XXL" inside the word already at normal text and stood apart from the Type choices on Ønsker. The chips share one line at normal text and wrap at large text.
 
 *4 · Even crests, short copy.*
 - **Crests**: the transparent margin of every mark is trimmed when the mark is stored, so marks fill the `Crest` box alike. Sizes stay 20, 28, 40, 52; `crest.xs` 16 is unused and may go. Every `Crest` that has a side passes its mark: capture and wishlist crests that today show only a letter are a bug, not a style.
