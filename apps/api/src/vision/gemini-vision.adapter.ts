@@ -276,7 +276,8 @@ export class GeminiVisionAdapter implements VisionAdapter {
     }
 
     const started = Date.now();
-    const plannedCalls = Math.ceil(photos.length / VISION_GROUPING_CHUNK_SIZE);
+    const chunkSize = options.chunkSize ?? VISION_GROUPING_CHUNK_SIZE;
+    const plannedCalls = Math.ceil(photos.length / chunkSize);
     let callNumber = 0;
     const outcome = await groupInChunks(
       photos,
@@ -293,7 +294,7 @@ export class GeminiVisionAdapter implements VisionAdapter {
         }
         return answer.groups;
       },
-      { onPiles: options.onPiles },
+      { onPiles: options.onPiles, chunkSize },
     );
 
     const latencyMs = Date.now() - started;
