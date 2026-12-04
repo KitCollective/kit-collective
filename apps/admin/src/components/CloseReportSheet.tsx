@@ -2,7 +2,11 @@ import { type AdminReportRow, adminReportRowSchema, type ReportOutcome } from "@
 import { useState } from "react";
 import { apiFetch } from "../api/client.js";
 import { useAuth } from "../auth/AuthProvider.js";
-import { ConfirmSheet } from "./ConfirmSheet.js";
+import { QUICK_REASONS } from "./quick-reasons.js";
+import { ReasonField } from "./ReasonField.js";
+import { Select } from "./Select.js";
+import { Sheet } from "./Sheet.js";
+import { useToast } from "./Toast.js";
 
 type CloseReportSheetProps = {
   /** The report to close; null keeps the Sheet shut. */
@@ -18,6 +22,7 @@ type CloseReportSheetProps = {
  */
 export function CloseReportSheet({ report, onCancel, onClosed }: CloseReportSheetProps) {
   const { token } = useAuth();
+  const toast = useToast();
   const [shownFor, setShownFor] = useState<string | null>(null);
   const [outcome, setOutcome] = useState<ReportOutcome | null>(null);
   const [note, setNote] = useState("");
@@ -46,6 +51,10 @@ export function CloseReportSheet({ report, onCancel, onClosed }: CloseReportShee
       });
       setShownFor(null);
       onClosed(adminReportRowSchema.parse(body));
+      toast.show({
+        message: outcome === "actioned" ? "Report closed as actioned." : "Report dismissed.",
+        audit: { action: "report.closed", targetType: "report", targetId: report.id },
+      });
     } catch (closeFailure) {
       setError(closeFailure instanceof Error ? closeFailure.message : "Failed to close the report");
     } finally {
@@ -54,7 +63,7 @@ export function CloseReportSheet({ report, onCancel, onClosed }: CloseReportShee
   }
 
   return (
-    <ConfirmSheet
+    <Sheet
       open={report !== null}
       title="Close this report?"
       description="Choose what came of it and write a note. The note is kept in the audit log."
@@ -71,43 +80,26 @@ export function CloseReportSheet({ report, onCancel, onClosed }: CloseReportShee
       confirmDisabled={outcome === null || note.trim().length === 0}
     >
       {error ? <div className="banner-error">{error}</div> : null}
-      <fieldset className="field field-choices">
-        <legend>Outcome</legend>
-        <label>
-          <input
-            type="radio"
-            name="report-outcome"
-            value="actioned"
-            checked={outcome === "actioned"}
-            disabled={saving}
-            onChange={() => setOutcome("actioned")}
-          />
-          Actioned
-        </label>
-        <label>
-          <input
-            type="radio"
-            name="report-outcome"
-            value="dismissed"
-            checked={outcome === "dismissed"}
-            disabled={saving}
-            onChange={() => setOutcome("dismissed")}
-          />
-          Dismissed
-        </label>
-      </fieldset>
-      <div className="field">
-        <label htmlFor="report-close-note">Note</label>
-        <textarea
-          id="report-close-note"
-          value={note}
-          maxLength={500}
-          rows={3}
-          required
-          disabled={saving}
-          onChange={(event) => setNote(event.target.value)}
-        />
-      </div>
-    </ConfirmSheet>
+      <Select
+        id="report-outcome"
+        label="Outcome"
+        placeholder="Choose what came of it"
+        value={outcome}
+        disabled={saving}
+        options={[
+          { value: "actioned", label: "Actioned" },
+          { value: "dismissed", label: "Dismissed" },
+        ]}
+        onChange={setOutcome}
+      />
+      <ReasonField
+        id="report-close-note"
+        label="Note"
+        value={note}
+        disabled={saving}
+        reasons={QUICK_REASONS.closeReport}
+        onChange={setNote}
+      />
+    </Sheet>
   );
 }

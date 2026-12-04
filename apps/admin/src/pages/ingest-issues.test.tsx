@@ -298,6 +298,11 @@ describe("Ingest issues (ticket 37)", () => {
       { id: issue(1).id, body: { resolution: "Retried later, it went through" } },
     ]);
     expect(rowsText().join(" ")).not.toContain("Blocked by the source");
+    // Ticket 42: the resolve ends in a toast linked to its audit record.
+    expect(document.querySelector(".toast > span")?.textContent).toBe("Issue resolved.");
+    expect(document.querySelector(".toast a")?.getAttribute("href")).toBe(
+      `/audit?audit_action=ingest_issue.resolved&audit_target=ingest_issue&audit_target_id=${issue(1).id}`,
+    );
   });
 
   it("maps an unmapped team to the club it means while resolving", async () => {

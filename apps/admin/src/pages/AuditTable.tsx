@@ -26,12 +26,16 @@ export function AuditTable() {
   const actorParam = address.get("audit_actor");
   const actorId = actorParam && UUID.test(actorParam) ? actorParam : null;
   const actorLabel = address.get("audit_actor_label");
+  // One target, from a toast's "View in audit log" (ticket 42).
+  const targetParam = address.get("audit_target_id");
+  const targetId = targetParam && UUID.test(targetParam) ? targetParam : null;
   const [opened, setOpened] = useState<string | null>(null);
 
   const query = pageParams(page);
   if (action) query.set("action", action);
   if (targetType) query.set("targetType", targetType);
   if (actorId) query.set("actorId", actorId);
+  if (targetId) query.set("targetId", targetId);
   const { data, error, loading } = useApiResource(
     `/admin/audit?${query}`,
     adminStaffAuditListSchema,
@@ -92,6 +96,17 @@ export function AuditTable() {
             onClick={() => filter({ audit_actor: null, audit_actor_label: null })}
           >
             {`By ${actorLabel ?? actorId} ×`}
+          </button>
+        ) : null}
+        {targetId ? (
+          <button
+            type="button"
+            className="chip"
+            aria-pressed={true}
+            aria-label="Clear the one target"
+            onClick={() => filter({ audit_target_id: null })}
+          >
+            One target ×
           </button>
         ) : null}
       </div>

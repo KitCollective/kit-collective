@@ -194,13 +194,22 @@ async function typeNote(text: string) {
 }
 
 async function pick(outcome: string) {
-  const radio = document.querySelector<HTMLInputElement>(
-    `input[name="report-outcome"][value="${outcome}"]`,
+  await pickOutcome(outcome);
+}
+
+async function pickOutcome(outcome: string) {
+  const trigger = document.querySelector<HTMLButtonElement>("#report-outcome");
+  if (!trigger) {
+    throw new Error("No outcome field");
+  }
+  await act(async () => trigger.click());
+  const option = [...document.querySelectorAll<HTMLElement>('[role="option"]')].find(
+    (element) => element.textContent?.toLowerCase() === outcome,
   );
-  if (!radio) {
+  if (!option) {
     throw new Error(`No outcome ${outcome}`);
   }
-  await act(async () => radio.click());
+  await act(async () => option.click());
 }
 
 beforeEach(() => {
@@ -294,9 +303,10 @@ describe("Reports on User Data", () => {
     await press("Close report from @carl");
 
     expect(document.querySelector<HTMLTextAreaElement>("#report-close-note")?.value).toBe("");
-    expect(
-      document.querySelector<HTMLInputElement>('input[name="report-outcome"]:checked'),
-    ).toBeNull();
+    // No outcome chosen: the Select shows its placeholder (ticket 42).
+    expect(document.querySelector("#report-outcome .select-placeholder")?.textContent).toBe(
+      "Choose what came of it",
+    );
     expect(closeButtonDisabled()).toBe(true);
   });
 

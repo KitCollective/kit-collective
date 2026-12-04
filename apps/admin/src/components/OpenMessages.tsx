@@ -4,7 +4,8 @@ import { apiFetch } from "../api/client.js";
 import { useAuth } from "../auth/AuthProvider.js";
 import { formatAuthDateTime } from "../pages/auth-event-labels.js";
 import { formatBidStatus } from "../pages/conversation-labels.js";
-import { ConfirmSheet } from "./ConfirmSheet.js";
+import { Sheet } from "./Sheet.js";
+import { useToast } from "./Toast.js";
 
 /**
  * "Open messages" for a reported Conversation (ADR-0075): a Sheet asks for a reason, the API
@@ -19,6 +20,7 @@ export function OpenMessages({
   names: ReadonlyMap<string, string>;
 }) {
   const { token } = useAuth();
+  const toast = useToast();
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState("");
   const [reading, setReading] = useState(false);
@@ -39,6 +41,14 @@ export function OpenMessages({
       });
       setRead(adminConversationMessagesSchema.parse(body));
       setOpen(false);
+      toast.show({
+        message: "Messages opened.",
+        audit: {
+          action: "conversation.read",
+          targetType: "conversation",
+          targetId: conversationId,
+        },
+      });
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : "Failed to open the messages");
     } finally {
@@ -75,7 +85,7 @@ export function OpenMessages({
         </div>
       )}
 
-      <ConfirmSheet
+      <Sheet
         open={open}
         title="Open the messages?"
         description="A report names this conversation. Reading it is recorded in the audit log with your name and the reason."
@@ -103,7 +113,7 @@ export function OpenMessages({
             onChange={(event) => setReason(event.target.value)}
           />
         </div>
-      </ConfirmSheet>
+      </Sheet>
     </>
   );
 }

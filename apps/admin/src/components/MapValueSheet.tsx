@@ -7,7 +7,7 @@ import {
 import { useEffect, useState } from "react";
 import { apiFetch } from "../api/client.js";
 import { useAuth } from "../auth/AuthProvider.js";
-import { ConfirmSheet } from "./ConfirmSheet.js";
+import { Sheet } from "./Sheet.js";
 
 type Target = { type: "map"; id: string; name: string } | { type: "dropped" };
 
@@ -101,7 +101,7 @@ export function MapValueSheet({
   }
 
   return (
-    <ConfirmSheet
+    <Sheet
       open={value !== null}
       title={`Map ${value?.name ?? value?.key ?? "this value"}?`}
       description={`Its waiting issues are resolved and their pages parsed again, with no credits. The mapping is kept in the audit log.`}
@@ -163,6 +163,6 @@ export function MapValueSheet({
           </>
         )}
       </div>
-    </ConfirmSheet>
+    </Sheet>
   );
 }

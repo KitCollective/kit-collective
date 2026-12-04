@@ -5,6 +5,7 @@ import { useApiResource } from "../api/use-api-resource.js";
 import { useAuth } from "../auth/AuthProvider.js";
 import { BrandLogo } from "../brand/BrandLogo.js";
 import { PLACE_GROUPS, PLACES, placeFor } from "./places.js";
+import { ToastProvider } from "./Toast.js";
 
 export type AdminChromeContext = {
   /** Where the page's HeaderSearch goes. */
@@ -127,131 +128,133 @@ export function AdminShell() {
   const operatorEmail = user?.email ?? "Account";
 
   return (
-    <div className="app-shell" data-drawer={drawerOpen ? "open" : "closed"}>
-      <nav id="admin-rail" className="app-rail" aria-label="Admin places">
-        <div className="rail-brand">
-          <BrandLogo variant="lockup" />
-        </div>
-        <div className="rail-places">
-          {PLACE_GROUPS.map((group) => (
-            <section key={group} className="rail-group" aria-labelledby={`rail-group-${group}`}>
-              <h2 id={`rail-group-${group}`} className="rail-group-label">
-                {group}
-              </h2>
-              <ul className="rail-list">
-                {PLACES.filter((place) => place.group === group).map((place) => {
-                  const counted = place.path === "/reports" && openReports ? openReports : null;
-                  return (
-                    <li key={place.path}>
-                      <Link
-                        to={lastView(place.path)}
-                        className="rail-link"
-                        data-place={place.label}
-                        aria-current={currentPlace === place ? "page" : undefined}
-                        aria-label={
-                          counted && openReportsLabel
-                            ? `${place.label}, ${openReportsLabel}`
-                            : undefined
-                        }
-                      >
-                        <span className="rail-link-label">{place.label}</span>
-                        {counted ? (
-                          <span className="rail-count" aria-hidden="true">
-                            {counted}
-                          </span>
-                        ) : null}
-                      </Link>
-                    </li>
-                  );
-                })}
-              </ul>
-            </section>
-          ))}
-        </div>
-        <div className="rail-account" ref={accountRef}>
-          {accountOpen ? (
-            <div
-              className="header-menu-list rail-account-menu"
-              role="menu"
-              aria-label="Account"
-              onKeyDown={handleMenuKeyDown}
+    <ToastProvider>
+      <div className="app-shell" data-drawer={drawerOpen ? "open" : "closed"}>
+        <nav id="admin-rail" className="app-rail" aria-label="Admin places">
+          <div className="rail-brand">
+            <BrandLogo variant="lockup" />
+          </div>
+          <div className="rail-places">
+            {PLACE_GROUPS.map((group) => (
+              <section key={group} className="rail-group" aria-labelledby={`rail-group-${group}`}>
+                <h2 id={`rail-group-${group}`} className="rail-group-label">
+                  {group}
+                </h2>
+                <ul className="rail-list">
+                  {PLACES.filter((place) => place.group === group).map((place) => {
+                    const counted = place.path === "/reports" && openReports ? openReports : null;
+                    return (
+                      <li key={place.path}>
+                        <Link
+                          to={lastView(place.path)}
+                          className="rail-link"
+                          data-place={place.label}
+                          aria-current={currentPlace === place ? "page" : undefined}
+                          aria-label={
+                            counted && openReportsLabel
+                              ? `${place.label}, ${openReportsLabel}`
+                              : undefined
+                          }
+                        >
+                          <span className="rail-link-label">{place.label}</span>
+                          {counted ? (
+                            <span className="rail-count" aria-hidden="true">
+                              {counted}
+                            </span>
+                          ) : null}
+                        </Link>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </section>
+            ))}
+          </div>
+          <div className="rail-account" ref={accountRef}>
+            {accountOpen ? (
+              <div
+                className="header-menu-list rail-account-menu"
+                role="menu"
+                aria-label="Account"
+                onKeyDown={handleMenuKeyDown}
+              >
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="header-menu-item"
+                  onClick={() => {
+                    setAccountOpen(false);
+                    navigate("/account");
+                  }}
+                >
+                  Account
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="header-menu-item"
+                  onClick={() => {
+                    setAccountOpen(false);
+                    logout();
+                  }}
+                >
+                  Sign out
+                </button>
+              </div>
+            ) : null}
+            <button
+              type="button"
+              className="rail-account-button"
+              aria-label="Account menu"
+              aria-haspopup="menu"
+              aria-expanded={accountOpen}
+              onClick={() => setAccountOpen((open) => !open)}
             >
-              <button
-                type="button"
-                role="menuitem"
-                className="header-menu-item"
-                onClick={() => {
-                  setAccountOpen(false);
-                  navigate("/account");
-                }}
-              >
-                Account
-              </button>
-              <button
-                type="button"
-                role="menuitem"
-                className="header-menu-item"
-                onClick={() => {
-                  setAccountOpen(false);
-                  logout();
-                }}
-              >
-                Sign out
-              </button>
-            </div>
-          ) : null}
+              <span className="profile-avatar" aria-hidden="true">
+                {operatorMonogram(operatorEmail)}
+              </span>
+              <span className="rail-account-email">{operatorEmail}</span>
+              <ChevronIcon />
+            </button>
+          </div>
+        </nav>
+
+        {drawerOpen ? (
           <button
             type="button"
-            className="rail-account-button"
-            aria-label="Account menu"
-            aria-haspopup="menu"
-            aria-expanded={accountOpen}
-            onClick={() => setAccountOpen((open) => !open)}
-          >
-            <span className="profile-avatar" aria-hidden="true">
-              {operatorMonogram(operatorEmail)}
-            </span>
-            <span className="rail-account-email">{operatorEmail}</span>
-            <ChevronIcon />
-          </button>
-        </div>
-      </nav>
-
-      {drawerOpen ? (
-        <button
-          type="button"
-          className="rail-scrim"
-          aria-label="Close places"
-          tabIndex={-1}
-          onClick={() => setDrawerOpen(false)}
-        />
-      ) : null}
-
-      <div className="app-body">
-        <header className="app-topbar">
-          <button
-            type="button"
-            className="icon-btn rail-toggle"
-            aria-label="Open places"
-            aria-controls="admin-rail"
-            aria-expanded={drawerOpen}
-            onClick={() => setDrawerOpen((open) => !open)}
-          >
-            <MenuIcon />
-          </button>
-          {/* A page's own search sits here until the data table carries it (ticket 43). */}
-          <div className="topbar-search" ref={setSearchSlot} />
-        </header>
-
-        <main className="app-main">
-          <Outlet
-            context={
-              { searchSlot, lastView, openReports, reportsChanged } satisfies AdminChromeContext
-            }
+            className="rail-scrim"
+            aria-label="Close places"
+            tabIndex={-1}
+            onClick={() => setDrawerOpen(false)}
           />
-        </main>
+        ) : null}
+
+        <div className="app-body">
+          <header className="app-topbar">
+            <button
+              type="button"
+              className="icon-btn rail-toggle"
+              aria-label="Open places"
+              aria-controls="admin-rail"
+              aria-expanded={drawerOpen}
+              onClick={() => setDrawerOpen((open) => !open)}
+            >
+              <MenuIcon />
+            </button>
+            {/* A page's own search sits here until the data table carries it (ticket 43). */}
+            <div className="topbar-search" ref={setSearchSlot} />
+          </header>
+
+          <main className="app-main">
+            <Outlet
+              context={
+                { searchSlot, lastView, openReports, reportsChanged } satisfies AdminChromeContext
+              }
+            />
+          </main>
+        </div>
       </div>
-    </div>
+    </ToastProvider>
   );
 }
 
