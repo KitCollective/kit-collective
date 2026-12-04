@@ -7,7 +7,10 @@ import { useState } from "react";
 import { apiFetch } from "../api/client.js";
 import { useAuth } from "../auth/AuthProvider.js";
 import { formatAuthDateTime } from "../pages/auth-event-labels.js";
-import { ConfirmSheet } from "./ConfirmSheet.js";
+import { QUICK_REASONS } from "./quick-reasons.js";
+import { ReasonField } from "./ReasonField.js";
+import { Sheet } from "./Sheet.js";
+import { useToast } from "./Toast.js";
 
 const SELF_HINT = "You cannot suspend your own account.";
 
@@ -25,6 +28,7 @@ export function SuspendCollector({
   onChanged: (collector: AdminCollectorUser) => void;
 }) {
   const { token, user: currentUser } = useAuth();
+  const toast = useToast();
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState("");
   const [saving, setSaving] = useState(false);
@@ -46,6 +50,14 @@ export function SuspendCollector({
       });
       onChanged(adminCollectorUserSchema.parse(body));
       setOpen(false);
+      toast.show({
+        message: lifting ? "Suspension lifted." : "Collector suspended.",
+        audit: {
+          action: lifting ? "user.suspension_lifted" : "user.suspended",
+          targetType: "user",
+          targetId: userId,
+        },
+      });
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : "Failed to change the suspension");
     } finally {
@@ -77,7 +89,7 @@ export function SuspendCollector({
         {!lifting && isSelf ? <p className="type-caption toolbar-hint">{SELF_HINT}</p> : null}
       </div>
 
-      <ConfirmSheet
+      <Sheet
         open={open}
         title={lifting ? "Lift this suspension?" : "Suspend this collector?"}
         description={
@@ -97,19 +109,15 @@ export function SuspendCollector({
         onConfirm={() => void confirm()}
       >
         {error ? <div className="banner-error">{error}</div> : null}
-        <div className="field">
-          <label htmlFor="suspend-reason">Reason</label>
-          <textarea
-            id="suspend-reason"
-            value={reason}
-            maxLength={500}
-            rows={3}
-            required
-            disabled={saving}
-            onChange={(event) => setReason(event.target.value)}
-          />
-        </div>
-      </ConfirmSheet>
+        <ReasonField
+          id="suspend-reason"
+          label="Reason"
+          value={reason}
+          disabled={saving}
+          reasons={lifting ? [] : QUICK_REASONS.suspend}
+          onChange={setReason}
+        />
+      </Sheet>
     </>
   );
 }

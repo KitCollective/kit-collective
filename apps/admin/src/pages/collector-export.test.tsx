@@ -35,6 +35,8 @@ const json = (body: unknown, status = 200) =>
 let exports: { auth: string | null }[];
 let auditReads: number;
 let exportFails: boolean;
+/** While set, the export answers only once it resolves. */
+let exportHeld: Promise<void> | null = null;
 let saved: { name: string; text: string }[];
 let host: HTMLElement;
 let root: Root;
@@ -48,6 +50,9 @@ async function answer(url: URL, init?: RequestInit): Promise<Response> {
   }
   if (path === `/admin/collectors/${COLLECTOR}/export`) {
     exports.push({ auth: new Headers(init?.headers).get("authorization") });
+    if (exportHeld) {
+      await exportHeld;
+    }
     return exportFails
       ? json({ message: "Export failed." }, 500)
       : json({ id: COLLECTOR, email: "collector@example.com", handle: "bo" });
@@ -178,6 +183,27 @@ describe("Exporting a Collector's data from the drill", () => {
     expect(saved.map((file) => file.name)).toEqual([`kitcollective-export-${COLLECTOR}.json`]);
     expect(JSON.parse(saved[0]?.text ?? "{}")).toMatchObject({ email: "collector@example.com" });
     expect(auditReads).toBeGreaterThan(before);
+  });
+
+  it("shows that it is working and refuses a second press (ticket 42)", async () => {
+    let release = () => {};
+    exportHeld = new Promise((resolve) => {
+      release = resolve;
+    });
+    await open();
+
+    await click(button("Export data"));
+    const working = button("Export data");
+    expect(working.getAttribute("aria-busy")).toBe("true");
+    expect(working.disabled).toBe(true);
+    expect(working.querySelector(".btn-spinner")).not.toBeNull();
+    await click(working);
+    expect(exports).toHaveLength(1);
+
+    release();
+    exportHeld = null;
+    await settle();
+    expect(button("Export data").getAttribute("aria-busy")).toBe("false");
   });
 
   it("says when the export failed and saves nothing", async () => {

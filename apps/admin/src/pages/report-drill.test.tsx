@@ -257,15 +257,27 @@ function sheetButton(name: string): HTMLButtonElement {
   return found;
 }
 
-async function closeAs(outcome: string, note: string) {
-  const radio = document.querySelector<HTMLInputElement>(
-    `input[name="report-outcome"][value="${outcome}"]`,
+async function pickOutcome(outcome: string) {
+  const trigger = document.querySelector<HTMLButtonElement>("#report-outcome");
+  if (!trigger) {
+    throw new Error("No outcome field");
+  }
+  await act(async () => trigger.click());
+  const option = [...document.querySelectorAll<HTMLElement>('[role="option"]')].find(
+    (element) => element.textContent?.toLowerCase() === outcome,
   );
+  if (!option) {
+    throw new Error(`No outcome ${outcome}`);
+  }
+  await act(async () => option.click());
+}
+
+async function closeAs(outcome: string, note: string) {
   const area = document.querySelector<HTMLTextAreaElement>("#report-close-note");
-  if (!radio || !area) {
+  if (!area) {
     throw new Error("No close Sheet");
   }
-  await act(async () => radio.click());
+  await pickOutcome(outcome);
   await act(async () => {
     Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")?.set?.call(area, note);
     area.dispatchEvent(new Event("input", { bubbles: true }));
@@ -281,6 +293,15 @@ async function closeAs(outcome: string, note: string) {
 }
 
 const page = () => host.textContent ?? "";
+/** The toast's message and its audit link (ticket 42). */
+const toast = () => ({
+  message: host.querySelector(".toast > span")?.textContent ?? null,
+  link: host.querySelector(".toast a")?.getAttribute("href") ?? null,
+});
+const quickReasons = () =>
+  [...document.querySelectorAll('[role="dialog"] .quick-reasons button')].map(
+    (chip) => chip.textContent,
+  );
 
 beforeEach(() => {
   reports = [
@@ -364,6 +385,7 @@ describe("Report drill", () => {
     await open(`/collectors/reports/${report(1).id}`);
 
     await press("Close report");
+    expect(quickReasons()).toEqual(["Nothing against the rules", "Dealt with", "Duplicate report"]);
     await closeAs("actioned", "Hid the jersey");
 
     expect(closes).toEqual([
@@ -372,12 +394,21 @@ describe("Report drill", () => {
     expect(page()).toContain("Actioned");
     expect(page()).toContain("Hid the jersey");
     expect(() => control("Close report")).toThrow();
+    expect(toast()).toEqual({
+      message: "Report closed as actioned.",
+      link: `/audit?audit_action=report.closed&audit_target=report&audit_target_id=${report(1).id}`,
+    });
   });
 
   it("suspends the reported Collector with a reason and lifts it again", async () => {
     await open(`/collectors/reports/${report(1).id}`);
 
     await press("Suspend");
+    expect(quickReasons()).toEqual([
+      "Repeated reports",
+      "Harassment in Conversations",
+      "Fake deals",
+    ]);
     await writeReason("Sells fakes again");
     await act(async () => sheetButton("Suspend").click());
     await settle();
@@ -385,14 +416,21 @@ describe("Report drill", () => {
     expect(suspensions).toEqual([{ action: "suspend", body: { reason: "Sells fakes again" } }]);
     expect(page()).toContain("Suspended by staff@example.com");
     expect(page()).toContain("Sells fakes again");
+    expect(toast()).toEqual({
+      message: "Collector suspended.",
+      link: `/audit?audit_action=user.suspended&audit_target=user&audit_target_id=${REPORTED}`,
+    });
 
     await press("Lift suspension");
+    // Lifting has no quick reasons; only the decided ones exist (ticket 42).
+    expect(quickReasons()).toEqual([]);
     await writeReason("Proved the shirts real");
     await act(async () => sheetButton("Lift suspension").click());
     await settle();
 
     expect(suspensions[1]).toEqual({ action: "lift", body: { reason: "Proved the shirts real" } });
     expect(page()).not.toContain("Suspended by");
+    expect(toast().message).toBe("Suspension lifted.");
   });
 
   it("says the reported Collector deleted their account, and still closes", async () => {
@@ -461,6 +499,10 @@ describe("Report drill", () => {
     ]);
     expect(page()).toContain("@bo");
     expect(page()).toContain("Pay me first");
+    expect(toast()).toEqual({
+      message: "Messages opened.",
+      link: `/audit?audit_action=conversation.read&audit_target=conversation&audit_target_id=${CONVERSATION}`,
+    });
   });
 
   it("offers no messages for a report filed from a profile or a jersey", async () => {

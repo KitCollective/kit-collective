@@ -5,6 +5,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AuthProvider } from "../auth/AuthProvider.js";
+import { ToastProvider } from "../components/Toast.js";
 import { OfferDrillPage } from "./OfferDrillPage.js";
 
 const STAFF: IdentityMe = {
@@ -77,7 +78,9 @@ async function open() {
       <StrictMode>
         <AuthProvider>
           <MemoryRouter>
-            <OfferDrillPage />
+            <ToastProvider>
+              <OfferDrillPage />
+            </ToastProvider>
           </MemoryRouter>
         </AuthProvider>
       </StrictMode>,
@@ -205,40 +208,43 @@ describe("Saving the Offer", () => {
     expect(save().disabled).toBe(false);
   });
 
-  it("saves once confirmed and says so until the next edit", async () => {
+  it("saves once confirmed and says so in a toast linked to the audit log", async () => {
     await open();
     await type("trial-days", "7");
     await press(save());
     await confirm();
     expect(patches).toEqual([{ ...LIVE, trialDays: 7 }]);
     expect(sheet()).toBeNull();
-    expect(need(".banner-success").textContent).toBe("Offer saved.");
+    // Admin 2.0 (ticket 42): a finished action ends in a toast, not a banner on the page.
+    const toast = need(".toast");
+    expect(toast.textContent).toContain("Offer saved.");
+    expect(toast.querySelector("a")?.getAttribute("href")).toBe(
+      "/audit?audit_action=offer.changed&audit_target=offer",
+    );
+    expect(host.querySelector(".banner-success")).toBeNull();
     expect(save().disabled).toBe(true);
 
     await type("trial-days", "3");
-    expect(host.querySelector(".banner-success")).toBeNull();
     await press(save());
     expect(changes()).toEqual([["Trial days", "7", "3"]]);
   });
 
-  it("keeps the edits and shows the message when the save is refused", async () => {
+  it("keeps the Sheet open with the message and the edits when the save is refused", async () => {
     await open();
     await type("trial-days", "7");
     await press(save());
     refusal = json({ message: "Could not update offer" }, 503);
     await confirm();
-    expect(sheet()).toBeNull();
-    expect(need(".banner-error").textContent).toBe("Could not update offer");
-    expect(host.querySelector(".banner-success")).toBeNull();
+    // The Sheet stays open with the answer above the change (ticket 42).
+    expect(need(".banner-error", sheet() ?? host).textContent).toBe("Could not update offer");
+    expect(host.querySelector(".toast")).toBeNull();
     expect(fieldValue("trial-days")).toBe("7");
-    expect(save().disabled).toBe(false);
-    expect(document.activeElement).toBe(save());
 
     refusal = null;
-    await press(save());
     await confirm();
+    expect(sheet()).toBeNull();
     expect(host.querySelector(".banner-error")).toBeNull();
-    expect(need(".banner-success").textContent).toBe("Offer saved.");
+    expect(need(".toast").textContent).toContain("Offer saved.");
   });
 
   it("sends one save and stays open while it is under way", async () => {
@@ -250,7 +256,10 @@ describe("Saving the Offer", () => {
     await type("trial-days", "7");
     await press(save());
     await confirm();
-    expect(button("Working…").disabled).toBe(true);
+    // Admin 2.0 (ticket 42): the confirm keeps its name and shows a spinner while it works.
+    const working = sheet()?.querySelector<HTMLButtonElement>('button[aria-busy="true"]');
+    expect(working?.textContent).toBe("Save Offer");
+    expect(working?.disabled).toBe(true);
     expect(document.activeElement).not.toBe(save());
     await act(async () => {
       document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));

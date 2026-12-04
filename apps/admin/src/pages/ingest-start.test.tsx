@@ -236,6 +236,11 @@ describe("Start job on the Ingest page (ticket 36)", () => {
     });
     expect(jobReads).toBeGreaterThan(readsBefore);
     expect(host.querySelector("tbody tr")?.textContent).toContain(STAFF.email);
+    // Ticket 42: the start ends in a toast linked to the new job's audit record.
+    expect(document.querySelector(".toast > span")?.textContent).toBe("Job started.");
+    expect(document.querySelector(".toast a")?.getAttribute("href")).toBe(
+      `/audit?audit_action=ingest_job.started&audit_target=ingest_job&audit_target_id=${job(9).id}`,
+    );
   });
 
   it("will not start what the check refused, and says why", async () => {
@@ -263,8 +268,12 @@ describe("Start job on the Ingest page (ticket 36)", () => {
   it("needs both seasons for a season range", async () => {
     await open();
     await click(buttons("Start job")[0]);
-    const range = document.querySelector<HTMLInputElement>('input[value="season_range"]');
-    await click(range ?? undefined);
+    // The scope is a Select since ticket 42.
+    await click(document.querySelector<HTMLButtonElement>("#ingest-scope") ?? undefined);
+    const range = [...document.querySelectorAll<HTMLElement>('[role="option"]')].find(
+      (option) => option.textContent === "Season range",
+    );
+    await click(range);
     await type("ingest-season-from", "2009/10");
     expect(buttons("Check pages and credits")[0]?.disabled).toBe(true);
     await type("ingest-season-to", "2010/11");

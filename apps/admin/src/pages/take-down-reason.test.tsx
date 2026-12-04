@@ -2,9 +2,10 @@
 import type { IdentityMe } from "@kit/api-contract";
 import { act, StrictMode } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { createMemoryRouter, RouterProvider } from "react-router-dom";
+import { createMemoryRouter, Outlet, RouterProvider } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AuthProvider } from "../auth/AuthProvider.js";
+import { ToastProvider } from "../components/Toast.js";
 import { CollectorJerseyDrillPage } from "./CollectorJerseyDrillPage.js";
 
 const STAFF: IdentityMe = {
@@ -73,8 +74,18 @@ async function settle() {
 async function open() {
   router = createMemoryRouter(
     [
-      { path: "/collectors/:userId/jerseys/:jerseyId", element: <CollectorJerseyDrillPage /> },
-      { path: "/collectors/:userId", element: <p>Collector</p> },
+      {
+        // Toasts outlive a page, as in the shell (ticket 42).
+        element: (
+          <ToastProvider>
+            <Outlet />
+          </ToastProvider>
+        ),
+        children: [
+          { path: "/collectors/:userId/jerseys/:jerseyId", element: <CollectorJerseyDrillPage /> },
+          { path: "/collectors/:userId", element: <p>Collector</p> },
+        ],
+      },
     ],
     { initialEntries: [`/collectors/${OWNER}/jerseys/${JERSEY}`] },
   );
@@ -181,6 +192,11 @@ describe("Taking a jersey down", () => {
 
     expect(deletes).toEqual([{ reason: "Photos from a shop" }]);
     expect(router.state.location.pathname).toBe(`/collectors/${OWNER}`);
+    // The take-down record names the owner; the toast outlives the jersey's page (ticket 42).
+    expect(host.querySelector(".toast > span")?.textContent).toBe("Jersey taken down.");
+    expect(host.querySelector(".toast a")?.getAttribute("href")).toBe(
+      `/audit?audit_action=user_jersey.taken_down&audit_target=user&audit_target_id=${OWNER}`,
+    );
   });
 
   it("keeps the Sheet and the reason open with the message when it is refused", async () => {

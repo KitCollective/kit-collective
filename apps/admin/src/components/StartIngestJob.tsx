@@ -7,7 +7,9 @@ import {
 import { useEffect, useState } from "react";
 import { apiFetch } from "../api/client.js";
 import { useAuth } from "../auth/AuthProvider.js";
-import { ConfirmSheet } from "./ConfirmSheet.js";
+import { Select } from "./Select.js";
+import { Sheet } from "./Sheet.js";
+import { useToast } from "./Toast.js";
 import { useOrganizationSearch } from "./use-organization-search.js";
 
 export type Picked = { id: string; name: string };
@@ -54,6 +56,7 @@ export function StartIngestJobSheet({
   onStarted: () => void;
 }) {
   const { token } = useAuth();
+  const toast = useToast();
   const [kind, setKind] = useState<ScopeKind>("clubs");
   const [search, setSearch] = useState("");
   const found = useOrganizationSearch(search);
@@ -126,8 +129,12 @@ export function StartIngestJobSheet({
       if (dryRun) {
         setPreview(adminIngestStartPreviewSchema.parse(answer));
       } else {
-        adminIngestJobRowSchema.parse(answer);
+        const job = adminIngestJobRowSchema.parse(answer);
         onStarted();
+        toast.show({
+          message: "Job started.",
+          audit: { action: "ingest_job.started", targetType: "ingest_job", targetId: job.id },
+        });
       }
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : "The job could not be started");
@@ -159,7 +166,7 @@ export function StartIngestJobSheet({
 
   return (
     <>
-      <ConfirmSheet
+      <Sheet
         open={open}
         title="Start an ingest job"
         description="Pick what to fetch and check what it takes. Starting uses credits and is kept in the audit log."
@@ -175,31 +182,17 @@ export function StartIngestJobSheet({
         onConfirm={() => void send(false)}
       >
         {error ? <div className="banner-error">{error}</div> : null}
-        <fieldset className="field field-choices">
-          <legend>Scope</legend>
-          <label>
-            <input
-              type="radio"
-              name="ingest-scope"
-              value="clubs"
-              checked={kind === "clubs"}
-              disabled={busy}
-              onChange={() => setKind("clubs")}
-            />
-            Clubs or national teams
-          </label>
-          <label>
-            <input
-              type="radio"
-              name="ingest-scope"
-              value="season_range"
-              checked={kind === "season_range"}
-              disabled={busy}
-              onChange={() => setKind("season_range")}
-            />
-            Season range
-          </label>
-        </fieldset>
+        <Select
+          id="ingest-scope"
+          label="Scope"
+          value={kind}
+          disabled={busy}
+          options={[
+            { value: "clubs", label: "Clubs or national teams" },
+            { value: "season_range", label: "Season range" },
+          ]}
+          onChange={setKind}
+        />
 
         <div className="field">
           <label htmlFor="ingest-org-search">
@@ -307,7 +300,7 @@ export function StartIngestJobSheet({
             {preview.refusal ? <div className="banner-error">{preview.refusal}</div> : null}
           </section>
         ) : null}
-      </ConfirmSheet>
+      </Sheet>
     </>
   );
 }

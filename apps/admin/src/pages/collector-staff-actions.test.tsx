@@ -5,6 +5,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { createMemoryRouter, RouterProvider } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AuthProvider } from "../auth/AuthProvider.js";
+import { ToastProvider } from "../components/Toast.js";
 import { CollectorUserDrillPage } from "./CollectorUserDrillPage.js";
 
 const STAFF: IdentityMe = {
@@ -130,7 +131,16 @@ async function settle() {
 
 async function open(entry = `/collectors/${COLLECTOR}`) {
   router = createMemoryRouter(
-    [{ path: "/collectors/:userId", element: <CollectorUserDrillPage /> }],
+    [
+      {
+        path: "/collectors/:userId",
+        element: (
+          <ToastProvider>
+            <CollectorUserDrillPage />
+          </ToastProvider>
+        ),
+      },
+    ],
     { initialEntries: [entry] },
   );
   await act(async () => {
@@ -176,6 +186,11 @@ async function press(target: HTMLElement) {
 }
 
 const sheet = () => host.querySelector<HTMLElement>('[role="dialog"]') ?? host;
+/** The toast's message and its audit link (ticket 42). */
+const toast = () => ({
+  message: host.querySelector(".toast > span")?.textContent ?? null,
+  link: host.querySelector(".toast a")?.getAttribute("href") ?? null,
+});
 const lastAudit = () => auditReads[auditReads.length - 1];
 
 beforeEach(() => {
@@ -226,10 +241,15 @@ describe("Staff actions on the Collector page", () => {
   it("shows a Comp without a reload", async () => {
     await open();
     await press(button("Grant comp"));
-    await press(button("Save", sheet()));
+    // The confirm is named after the action (ticket 42).
+    await press(button("Grant comp", sheet()));
 
     expect(actionRows()).toHaveLength(3);
     expect(actionRows()[0]?.[2]).toBe("Comp granted");
+    expect(toast()).toEqual({
+      message: "Comp granted.",
+      link: `/audit?audit_action=entitlement.comp_granted&audit_target=user&audit_target_id=${COLLECTOR}`,
+    });
   });
 
   it("shows a role change without a reload", async () => {
@@ -238,6 +258,10 @@ describe("Staff actions on the Collector page", () => {
     await press(button("Grant access", sheet()));
 
     expect(actionRows()[0]?.[2]).toBe("Staff access changed");
+    expect(toast()).toEqual({
+      message: "Staff access granted.",
+      link: `/audit?audit_action=staff_access.changed&audit_target=user&audit_target_id=${COLLECTOR}`,
+    });
   });
 
   it("shows a revoke, and reads the Auth events again", async () => {
@@ -248,6 +272,10 @@ describe("Staff actions on the Collector page", () => {
 
     expect(actionRows()[0]?.[2]).toBe("Sessions ended");
     expect(eventReads).toBeGreaterThan(before);
+    expect(toast()).toEqual({
+      message: "Sessions revoked.",
+      link: `/audit?audit_action=sessions.revoked&audit_target=user&audit_target_id=${COLLECTOR}`,
+    });
   });
 
   it("pages past 50 without moving the jerseys", async () => {

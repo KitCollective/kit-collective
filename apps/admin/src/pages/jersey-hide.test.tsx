@@ -2,9 +2,10 @@
 import type { IdentityMe } from "@kit/api-contract";
 import { act, StrictMode } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { createMemoryRouter, RouterProvider } from "react-router-dom";
+import { createMemoryRouter, Outlet, RouterProvider } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AuthProvider } from "../auth/AuthProvider.js";
+import { ToastProvider } from "../components/Toast.js";
 import { CollectorJerseyDrillPage } from "./CollectorJerseyDrillPage.js";
 
 const STAFF: IdentityMe = {
@@ -79,8 +80,18 @@ async function settle() {
 async function open() {
   router = createMemoryRouter(
     [
-      { path: "/collectors/:userId/jerseys/:jerseyId", element: <CollectorJerseyDrillPage /> },
-      { path: "/collectors/:userId", element: <p>Collector</p> },
+      {
+        // Toasts outlive a page, as in the shell (ticket 42).
+        element: (
+          <ToastProvider>
+            <Outlet />
+          </ToastProvider>
+        ),
+        children: [
+          { path: "/collectors/:userId/jerseys/:jerseyId", element: <CollectorJerseyDrillPage /> },
+          { path: "/collectors/:userId", element: <p>Collector</p> },
+        ],
+      },
     ],
     { initialEntries: [`/collectors/${OWNER}/jerseys/${JERSEY}`] },
   );
@@ -167,6 +178,10 @@ describe("Hiding a jersey from other Collectors", () => {
     await press(button("Hide"));
     expect(sheet()?.textContent).toContain("Other collectors no longer see it");
     expect(button("Hide", sheet() ?? host).disabled).toBe(true);
+    // Quick reasons decided 2026-12-04 (ticket 42).
+    expect(
+      [...(sheet()?.querySelectorAll(".quick-reasons button") ?? [])].map((c) => c.textContent),
+    ).toEqual(["Not the Collector's own photo", "Offensive content", "Spam or advertising"]);
     await write("  Photos from a shop  ");
     await press(button("Hide", sheet() ?? host));
 
@@ -175,6 +190,10 @@ describe("Hiding a jersey from other Collectors", () => {
     expect(host.textContent).toContain("Hidden by Staff");
     expect(host.textContent).toContain("staff@example.com");
     expect(() => button("Hide")).toThrow();
+    expect(host.querySelector(".toast > span")?.textContent).toBe("Jersey hidden.");
+    expect(host.querySelector(".toast a")?.getAttribute("href")).toBe(
+      `/audit?audit_action=user_jersey.hidden&audit_target=user_jersey&audit_target_id=${JERSEY}`,
+    );
   });
 
   it("restores a hidden jersey with a reason", async () => {
