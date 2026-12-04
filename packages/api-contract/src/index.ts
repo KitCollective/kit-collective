@@ -146,6 +146,19 @@ export {
   adminConversationRowSchema,
 } from "./admin/conversations.js";
 export {
+  type AdminIngestBudget,
+  type AdminIngestJobList,
+  type AdminIngestJobQuery,
+  type AdminIngestJobRow,
+  adminIngestBudgetSchema,
+  adminIngestJobListSchema,
+  adminIngestJobQuerySchema,
+  adminIngestJobRowSchema,
+  adminIngestJobScopeSchema,
+  ingestItemStatusSchema,
+  ingestJobStatusSchema,
+} from "./admin/ingest.js";
+export {
   type AdminReportCloseRequest,
   type AdminReportDrill,
   type AdminReportList,

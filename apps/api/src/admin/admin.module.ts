@@ -3,6 +3,7 @@ import { AuditModule } from "../audit/audit.module.js";
 import { BillingModule } from "../billing/billing.module.js";
 import { CollectionModule } from "../collection/collection.module.js";
 import { IdentityModule } from "../identity/identity.module.js";
+import { IngestModule } from "../ingest/ingest.module.js";
 import { ModerationModule } from "../moderation/moderation.module.js";
 import { AdminAuditController } from "./admin-audit.controller.js";
 import { AdminAuthController } from "./admin-auth.controller.js";
@@ -13,6 +14,7 @@ import { ADMIN_OBJECT_STORE, AdminCatalogService } from "./admin-catalog.service
 import { AdminCollectionController } from "./admin-collection.controller.js";
 import { AdminCollectionService } from "./admin-collection.service.js";
 import { AdminConversationsController } from "./admin-conversations.controller.js";
+import { AdminIngestController } from "./admin-ingest.controller.js";
 import { AdminReportDrillService } from "./admin-report-drill.service.js";
 import { AdminReportsController } from "./admin-reports.controller.js";
 import { AdminVisionController } from "./admin-vision.controller.js";
@@ -25,7 +27,14 @@ import {
 } from "./kit-fetch-run.service.js";
 
 @Module({
-  imports: [IdentityModule, CollectionModule, BillingModule, AuditModule, ModerationModule],
+  imports: [
+    IdentityModule,
+    CollectionModule,
+    BillingModule,
+    AuditModule,
+    ModerationModule,
+    IngestModule,
+  ],
   controllers: [
     AdminCatalogController,
     AdminCollectionController,
@@ -34,6 +43,7 @@ import {
     AdminAuthController,
     AdminAuditController,
     AdminReportsController,
+    AdminIngestController,
     AdminConversationsController,
   ],
   providers: [

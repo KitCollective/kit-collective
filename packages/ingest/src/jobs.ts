@@ -417,6 +417,33 @@ export async function listIngestJobs(
   return result.rows.map(toJobView);
 }
 
+/**
+ * One page of jobs for Staff in Admin, with who asked for each and the total. The signed API's
+ * `listIngestJobs` keeps its own shape.
+ */
+export async function listIngestJobsPage(
+  db: Queryable,
+  filter: { status?: string; limit: number; offset: number },
+): Promise<{ rows: Array<JobView & { requestedBy: string | null }>; total: number }> {
+  const status = filter.status ?? null;
+  const [page, counted] = await Promise.all([
+    db.query<JobRow & { requested_by: string | null }>(
+      `${JOB_SELECT.replace("j.finished_at,", "j.finished_at, j.requested_by,")}
+       WHERE ($1::text IS NULL OR j.status::text = $1)
+       ORDER BY j.created_at DESC, j.id DESC LIMIT $2 OFFSET $3`,
+      [status, filter.limit, filter.offset],
+    ),
+    db.query<{ total: number }>(
+      "SELECT count(*)::int AS total FROM ingest_job j WHERE ($1::text IS NULL OR j.status::text = $1)",
+      [status],
+    ),
+  ]);
+  return {
+    rows: page.rows.map((row) => ({ ...toJobView(row), requestedBy: row.requested_by })),
+    total: counted.rows[0]?.total ?? 0,
+  };
+}
+
 export async function listIngestJobItems(
   db: Queryable,
   jobId: string,
