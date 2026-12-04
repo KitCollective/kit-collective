@@ -5,10 +5,15 @@ import {
   type AdminIngestJobList,
   type AdminIngestJobQuery,
   type AdminIngestJobRow,
+  type AdminIngestOrganizationList,
+  type AdminIngestStartPreview,
+  type AdminIngestStartRequest,
   adminIngestBudgetSchema,
   adminIngestJobItemListSchema,
   adminIngestJobListSchema,
   adminIngestJobRowSchema,
+  adminIngestOrganizationListSchema,
+  adminIngestStartPreviewSchema,
   type IngestJobControl,
 } from "@kit/api-contract";
 import {
@@ -25,6 +30,7 @@ import {
   type JobControlAction,
   type JobMode,
   JobRequestError,
+  type JobScope,
   listIngestJobItems,
   listIngestJobItemsPage,
   listIngestJobs,
@@ -32,6 +38,7 @@ import {
   listIssues,
   parseJobScope,
   resolveIssue,
+  searchOrganizations,
   sha256Hex,
 } from "@kit/ingest";
 import {
@@ -313,6 +320,95 @@ export class IngestService {
     );
   }
 
+  /** Clubs and national teams by name, to pick a job's scope (ticket 36). */
+  async adminOrganizations(q: string): Promise<AdminIngestOrganizationList> {
+    return adminIngestOrganizationListSchema.parse({
+      rows: await searchOrganizations(this.pool, { q, limit: 20 }),
+    });
+  }
+
+  /** What a start would take, without starting it (ticket 36). */
+  async adminPreviewStart(request: AdminIngestStartRequest): Promise<AdminIngestStartPreview> {
+    try {
+      const summary = await createIngestJob(this.pool, {
+        scope: parseJobScope(request.scope),
+        mode: request.mode,
+        dryRun: true,
+        maxCredits: request.maxCredits ?? null,
+      });
+      const budget = await creditBudget(this.pool, monthlyCreditBudget());
+      const remaining = remainingOf(budget);
+      return adminIngestStartPreviewSchema.parse({
+        pages: summary.itemTotal,
+        creditsEstimated: summary.creditsEstimated,
+        maxCredits: request.maxCredits ?? null,
+        creditsRemainingThisMonth: remaining,
+        refusal:
+          summary.itemTotal === 0
+            ? "No page in this scope is waiting to be fetched."
+            : limitRefusal(summary.creditsEstimated, request.maxCredits, remaining),
+      });
+    } catch (error) {
+      rethrow(error);
+    }
+  }
+
+  /**
+   * Starts a job for Staff: the same job the signed API creates, with the Staff account as who
+   * asked. Refused when it would pass its cap or the month's remaining budget; the check and the
+   * audit record run in the job's own transaction, so a refused start writes nothing.
+   */
+  async adminStart(actorId: string, request: AdminIngestStartRequest): Promise<AdminIngestJobRow> {
+    let jobId: string | null = null;
+    try {
+      const created = await createIngestJob(
+        this.pool,
+        {
+          scope: parseJobScope(request.scope),
+          mode: request.mode,
+          maxCredits: request.maxCredits ?? null,
+          requestedBy: actorId,
+        },
+        async (tx, job) => {
+          const refusal = limitRefusal(
+            job.creditsEstimated,
+            request.maxCredits,
+            remainingOf(await creditBudget(tx, monthlyCreditBudget())),
+          );
+          if (refusal) {
+            throw new UnprocessableEntityException({ message: refusal, code: "over_limit" });
+          }
+          await recordStaffActionOnConnection(tx, {
+            actorId,
+            action: "ingest_job.started",
+            target: { type: "ingest_job", id: job.id },
+            before: null,
+            after: {
+              scope: job.scope.kind,
+              organizations:
+                job.scope.kind === "clubs" || job.scope.kind === "season_range"
+                  ? (job.scope.orgIds?.length ?? 0)
+                  : 0,
+              seasonFrom: seasonBoundsOf(job.scope).from,
+              seasonTo: seasonBoundsOf(job.scope).to,
+              mode: job.mode,
+              maxCredits: job.maxCredits,
+              pages: job.itemTotal,
+              creditsEstimated: job.creditsEstimated,
+            },
+          });
+        },
+      );
+      jobId = created.id;
+    } catch (error) {
+      rethrow(error);
+    }
+    if (!jobId) {
+      throw new BadRequestException("The job was not created");
+    }
+    return this.adminJob(jobId);
+  }
+
   /**
    * A Staff control on a job: the same control the signed API runs, refused when the job's status
    * does not allow it, and recorded in the Staff audit log in the control's own transaction.
@@ -388,6 +484,7 @@ function adminJobRow(job: Awaited<ReturnType<typeof getIngestJobForAdmin>> & obj
     creditsEstimated: job.creditsEstimated,
     maxCredits: job.maxCredits,
     requestedBy: job.requestedBy,
+    requestedByEmail: job.requestedByEmail,
     createdAt: job.createdAt,
     startedAt: job.startedAt,
     finishedAt: job.finishedAt,
@@ -408,3 +505,36 @@ const CONTROL_PAST = {
   cancel: "cancelled",
   retry: "retried",
 } as const satisfies Record<IngestJobControl, string>;
+
+/** The month's remaining credits from a budget read; null when no budget is set. */
+function remainingOf(budget: Record<string, unknown>): number | null {
+  const remaining = budget.creditsRemainingThisMonth;
+  return typeof remaining === "number" ? remaining : null;
+}
+
+/** Why a job of this estimate cannot start, in a sentence that names the numbers; null if it can. */
+function limitRefusal(
+  creditsEstimated: number,
+  maxCredits: number | undefined,
+  remaining: number | null,
+): string | null {
+  if (maxCredits !== undefined && creditsEstimated > maxCredits) {
+    return `This job needs ${creditsEstimated} credits; its cap is ${maxCredits}.`;
+  }
+  if (remaining !== null && creditsEstimated > remaining) {
+    return `This job needs ${creditsEstimated} credits; ${remaining} remain this month.`;
+  }
+  return null;
+}
+
+/** A scope's season bounds, for the audit record. */
+function seasonBoundsOf(scope: JobScope): { from: string | null; to: string | null } {
+  switch (scope.kind) {
+    case "season_range":
+      return { from: scope.from, to: scope.to };
+    case "clubs":
+      return { from: scope.seasonFrom ?? null, to: scope.seasonTo ?? null };
+    default:
+      return { from: null, to: null };
+  }
+}
