@@ -30,6 +30,7 @@ import { useConfirmExit } from "@/capture/use-confirm-exit";
 import { useConfirmPhotos } from "@/capture/use-confirm-photos";
 import { useConfirmVision } from "@/capture/use-confirm-vision";
 import { useConfirmSave } from "@/capture/useConfirmSave";
+import { markPath } from "@/catalog/side-mark";
 import { JerseyTabBar } from "@/components/bulk/JerseyTabBar";
 import { UnboundPhotosRow } from "@/components/bulk/UnboundPhotosRow";
 import { ConfirmIdentityBlock } from "@/components/confirm-identity-block";
@@ -315,6 +316,7 @@ export default function ConfirmScreen() {
         accessToken={sessionToken}
         sideId={catalogSideId(draft)}
         sideName={draft.clubLabel ?? draft.nationalTeamLabel}
+        markPath={markPath(draft)}
         onChoose={(season) => chooseSeason(season.id, season.label)}
         onDismiss={() => setSeasonsOpen(false)}
       />

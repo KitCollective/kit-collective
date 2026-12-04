@@ -12,6 +12,9 @@ export type BulkTileProps = {
   photoUri: string;
   caption: string;
   crestName?: string | null;
+  /** The side's mark; the crest shows the side's first letter without one. */
+  crestUri?: string | null;
+  crestHeaders?: Record<string, string>;
   /** Only on a jersey that waits for an answer. */
   pill?: string | null;
   /** Still being read: a bar stands where the caption will be. */
@@ -27,6 +30,8 @@ export function BulkTile({
   photoUri,
   caption,
   crestName,
+  crestUri,
+  crestHeaders,
   pill,
   reading = false,
   label,
@@ -58,7 +63,7 @@ export function BulkTile({
             </View>
           ) : (
             <>
-              {crestName ? <Crest name={crestName} /> : null}
+              {crestName ? <Crest uri={crestUri} headers={crestHeaders} name={crestName} /> : null}
               <View style={style.text}>
                 <Text variant="seasonSm" numberOfLines={1}>
                   {caption}

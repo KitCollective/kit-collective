@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { WishlistEntry } from "@kit/api-contract";
 import { describe, expect, it } from "vitest";
+import { bulkOverviewView } from "../src/capture/bulkOverview";
 import {
   applyGroupingSuggestion,
   createCaptureSession,
@@ -61,6 +62,11 @@ describe("capture piles carry the side's mark", () => {
     // Newest first.
     const piles = sortingView(sides(), { analyzing: false }).piles;
     expect(piles.map((pile) => pile.crestPath)).toEqual([null, TEAM_MARK, CLUB_MARK]);
+  });
+
+  it("on the overview tiles", () => {
+    const tiles = bulkOverviewView(sides(), { readingIds: new Set() }).tiles;
+    expect(tiles.map((tile) => tile.crestPath)).toEqual([CLUB_MARK, TEAM_MARK, null]);
   });
 
   it("on the piles a photo is moved between", () => {
@@ -150,6 +156,8 @@ describe("every crest with a side is handed its mark", () => {
     "src/ui/pile-row.tsx",
     "src/ui/move-target.tsx",
     "src/ui/landing-jersey.tsx",
+    "src/ui/bulk-tile.tsx",
+    "src/components/season-picker-overlay.tsx",
     "src/components/catalog-picker-modal.tsx",
     "src/components/confirm-data-screen.tsx",
     "src/components/confirm-identity-block.tsx",
@@ -166,6 +174,23 @@ describe("every crest with a side is handed its mark", () => {
       expect(crest).toMatch(/\buri=\{/);
       expect(crest).toMatch(/\bheaders=\{/);
     }
+  });
+
+  // The season picker's title crest is the side the seasons belong to: both capture callers
+  // hand it that side's mark path.
+  it.each(["src/components/confirm-data-screen.tsx", "src/components/confirm-season-picker.tsx"])(
+    "%s hands the season picker its side's mark",
+    (file) => {
+      const source = readFileSync(join(__dirname, "..", file), "utf8");
+      const picker = source.match(/<SeasonPickerOverlay\b[\s\S]*?\/>/)?.[0] ?? "";
+      expect(picker).toMatch(/\bmarkPath=\{/);
+    },
+  );
+
+  it("Confirm hands its season picker the draft's mark", () => {
+    const source = readFileSync(join(__dirname, "../app/(capture)/confirm.tsx"), "utf8");
+    const picker = source.match(/<ConfirmSeasonPicker\b[\s\S]*?\/>/)?.[0] ?? "";
+    expect(picker).toMatch(/\bmarkPath=\{markPath\(draft\)\}/);
   });
 
   it("Crest shows the first letter without a mark", () => {

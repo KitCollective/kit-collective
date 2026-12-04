@@ -183,7 +183,7 @@ export function ConfirmDataScreen() {
       <SeasonPickerOverlay
         visible={openPicker === "season"}
         seasons={liveSeasons}
-        clubId={sideId}
+        markPath={markPath(draft)}
         sideName={sideLabel}
         selectedId={draft.seasonId}
         loading={seasonsLoading}
