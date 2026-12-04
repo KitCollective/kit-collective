@@ -178,6 +178,16 @@ describe("facts", () => {
     });
   });
 
+  it("gives the league column the league's own mark", () => {
+    const { facts } = view(
+      jersey({ leagueId: "00000000-0000-4000-8000-0000000000b1", leagueLabel: "Superligaen" }),
+    );
+
+    expect(facts.find((fact) => fact.key === "league")?.markPath).toBe(
+      "/v1/collection/marks/league/00000000-0000-4000-8000-0000000000b1",
+    );
+  });
+
   it("has no league column without a league", () => {
     expect(view(jersey()).facts.map((fact) => fact.key)).toEqual(["size", "condition", "badge"]);
   });

@@ -90,7 +90,8 @@ export default function EditProfileScreen() {
               size="lg"
             />
             <Button
-              variant="text"
+              size="compact"
+              icon="camera-outline"
               label={copy.profile.changePhoto}
               onPress={() => void changePhoto(accessToken)}
               testID="profile-change-photo"

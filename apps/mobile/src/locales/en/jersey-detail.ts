@@ -49,7 +49,6 @@ export const jerseyDetail: Copy["jerseyDetail"] = {
   },
   loadError: {
     title: "We can't load the jersey",
-    body: "It's still there. Try again in a moment.",
     retry: "Try again",
   },
   add: "Add",

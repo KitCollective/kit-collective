@@ -20,6 +20,8 @@ export function searchSectionStyle(theme: Theme) {
       paddingTop: theme.space.xl,
       gap: theme.space.sm,
     },
+    /** The pill keeps its own width under the line. */
+    noticeAction: { alignItems: "flex-start" as const, paddingTop: theme.space.sm },
     rows: { paddingHorizontal: theme.space.lg },
     loadingLine: { paddingHorizontal: theme.space.lg, width: "40%" as const },
   };
