@@ -67,6 +67,24 @@ export function suggestionPicks(suggestions: StageRowSuggestions | null): StageR
 /** What a tap on the row's pill opens: the side picker, all seasons, size and condition, the pile check. */
 export type StageRowAction = "side" | "season" | "details" | "piles";
 
+/**
+ * Where a row's pill answers its question. "Vælg hold" opens the club picker over the rows, and
+ * the row then asks its season itself; Bekræft and its jersey index are not on this path.
+ */
+export type StageRowPlace =
+  | { kind: "sidePicker" }
+  | { kind: "route"; pathname: "/(capture)/check" | "/(capture)/piles" };
+
+export function rowActionPlace(action: Exclude<StageRowAction, "details">): StageRowPlace {
+  if (action === "season") {
+    return { kind: "route", pathname: "/(capture)/check" };
+  }
+  if (action === "piles") {
+    return { kind: "route", pathname: "/(capture)/piles" };
+  }
+  return { kind: "sidePicker" };
+}
+
 export type StageRow = {
   key: string;
   state: StageRowState;

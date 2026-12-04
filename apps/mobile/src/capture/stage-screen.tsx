@@ -52,7 +52,7 @@ import {
 } from "@/capture/stage-finale-model";
 import { StageHeader } from "@/capture/stage-header";
 import { StageRows } from "@/capture/stage-rows";
-import { StageRowsDock, useStageRowActions } from "@/capture/stage-rows-host";
+import { StageRowsDock, StageSidePicker, useStageRowActions } from "@/capture/stage-rows-host";
 import { rowEvents, rowFlights, stageRowsView } from "@/capture/stage-rows-model";
 import { layoutFor, StageScene, type StageStack } from "@/capture/stage-scene";
 import {
@@ -411,7 +411,9 @@ export function StageScreen({ thumbs: pickedThumbs, exported, sessionId }: Stage
       sendRows(rowNews);
     }
   }, [rowNewsKey, rowsStarted, sendRows]);
-  const rowActions = useStageRowActions({ sessionId, mutate });
+  const { actions: rowActions, sidePicker } = useStageRowActions({ sessionId, mutate });
+  const sidePickerHint =
+    drafts.find((draft) => draft.id === sidePicker.draftKey)?.identityRead?.catalogMissHint ?? null;
   const hang = useHangUp({ sessionId: sessionId ?? undefined, accessToken: sessionToken, mutate });
 
   // Beat 5: the Collector's tap hangs the ready jerseys up, on this same stage.
@@ -698,6 +700,7 @@ export function StageScreen({ thumbs: pickedThumbs, exported, sessionId }: Stage
           sortByHandGone={!grouping.analyzing || !sessionId}
         />
       </StageSheetSlot>
+      <StageSidePicker {...sidePicker} hint={sidePickerHint} />
     </Screen>
   );
 }

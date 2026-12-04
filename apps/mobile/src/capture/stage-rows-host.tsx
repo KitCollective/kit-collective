@@ -1,21 +1,28 @@
 import type { JerseyCondition, JerseySize } from "@kit/domain";
 import { useRouter } from "expo-router";
+import { useState } from "react";
 import Animated, { cubicBezier } from "react-native-reanimated";
+import { useAuth } from "@/auth/AuthProvider";
 import {
   selectDraftCondition,
   selectDraftKitType,
   selectDraftSize,
-  setActiveDraft,
+  setDraftCatalogSide,
 } from "@/capture/captureSession";
 import type { CaptureSessionMutator } from "@/capture/captureSessionTypes";
 import { answerDraftSeason } from "@/capture/seasonCheck";
-import type { StageRowAction, StageRowPick } from "@/capture/stage-rows-model";
+import { rowActionPlace, type StageRowAction, type StageRowPick } from "@/capture/stage-rows-model";
 import type { StageTiming } from "@/capture/stageBeats";
+import type { CatalogPickerRow } from "@/catalog/catalogPickerRow";
+import { ClubPickerOverlay } from "@/components/club-picker-overlay";
 import { useKitTheme } from "@/kit-theme";
 import { copy } from "@/locales";
 import { Button, Inset, Stack } from "@/ui";
 
-/** What a row's suggestion or pill does: answer in place, or open the place that answers it. */
+/**
+ * What a row's suggestion or pill does: answer in place, open the club picker over the rows, or
+ * open the place that answers it. `sidePicker` names the jersey whose side is being picked.
+ */
 export function useStageRowActions({
   sessionId,
   mutate,
@@ -24,15 +31,17 @@ export function useStageRowActions({
   mutate: CaptureSessionMutator;
 }) {
   const router = useRouter();
-  const open = (
-    pathname: "/(capture)/check" | "/(capture)/piles" | "/(capture)/confirm",
-    draftId: string,
-  ) => {
-    if (sessionId) {
-      router.push({ pathname, params: { sessionId, draftId } });
-    }
+  const [sidePickerKey, setSidePickerKey] = useState<string | null>(null);
+  const sidePicker = {
+    draftKey: sidePickerKey,
+    onSelect: (club: CatalogPickerRow) => {
+      if (sidePickerKey) {
+        mutate((current) => setDraftCatalogSide(current, sidePickerKey, club));
+      }
+    },
+    onDismiss: () => setSidePickerKey(null),
   };
-  return {
+  const actions = {
     onSuggestion: (key: string, pick: StageRowPick) => {
       if (pick.kind === "season") {
         const { id, label } = pick.option;
@@ -42,13 +51,11 @@ export function useStageRowActions({
       }
     },
     onAction: (key: string, action: Exclude<StageRowAction, "details">) => {
-      if (action === "season") {
-        open("/(capture)/check", key);
-      } else if (action === "piles") {
-        open("/(capture)/piles", key);
-      } else {
-        mutate((current) => setActiveDraft(current, key));
-        open("/(capture)/confirm", key);
+      const place = rowActionPlace(action);
+      if (place.kind === "sidePicker") {
+        setSidePickerKey(key);
+      } else if (sessionId) {
+        router.push({ pathname: place.pathname, params: { sessionId, draftId: key } });
       }
     },
     onSize: (key: string, size: JerseySize) =>
@@ -61,6 +68,33 @@ export function useStageRowActions({
       }
     },
   };
+  return { actions, sidePicker };
+}
+
+/** "Vælg hold" from a row: the club picker over the stage, seeded with what Vision read. */
+export function StageSidePicker({
+  draftKey,
+  hint,
+  onSelect,
+  onDismiss,
+}: {
+  draftKey: string | null;
+  hint: string | null;
+  onSelect: (club: CatalogPickerRow) => void;
+  onDismiss: () => void;
+}) {
+  const { accessToken } = useAuth();
+  return (
+    <ClubPickerOverlay
+      visible={draftKey !== null}
+      accessToken={accessToken}
+      selectedClubId={null}
+      initialQuery={hint}
+      catalogMissHint={hint}
+      onSelect={onSelect}
+      onDismiss={onDismiss}
+    />
+  );
 }
 
 /**
