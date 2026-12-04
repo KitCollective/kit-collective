@@ -7,7 +7,7 @@ import { copy } from "@/locales";
 import { securePromptStore } from "@/profile-prompt/secure-prompt-store";
 import { bulkOverviewView } from "./bulkOverview";
 import { loadPersistedCaptureSession } from "./captureFlow";
-import { restoreHungDrafts } from "./captureSession";
+import { canSave, restoreHungDrafts } from "./captureSession";
 import type { CaptureJerseyDraft, CaptureSessionMutator } from "./captureSessionTypes";
 import { addRun, batchScreen, continueWithHung, type HangBatch } from "./hangBatch";
 import { hangUpJerseys } from "./hangUpJerseys";
@@ -108,9 +108,18 @@ export function useHangUp({
     setBatch((previous) => addRun(previous, drafts, result));
   };
 
-  const hangUp = () => {
+  /**
+   * Hæng op. The overview hangs every settled jersey once all of them are complete; the stage
+   * names the ready jerseys itself (`draftIds`), and only those that can still be saved go.
+   */
+  const hangUp = (draftIds?: readonly string[]) => {
     const state = sessionId ? loadPersistedCaptureSession(sessionId) : null;
     if (!state) {
+      return;
+    }
+    if (draftIds) {
+      const wanted = new Set(draftIds);
+      void run(state.drafts.filter((draft) => wanted.has(draft.id) && canSave(draft)));
       return;
     }
     const { hang } = bulkOverviewView(state, { readingIds: new Set() });

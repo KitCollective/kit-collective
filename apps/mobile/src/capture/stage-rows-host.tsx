@@ -1,22 +1,16 @@
 import type { JerseyCondition, JerseySize } from "@kit/domain";
 import { useRouter } from "expo-router";
 import Animated, { cubicBezier } from "react-native-reanimated";
-import { useCaptureChooser } from "@/capture/capture-chooser";
-import { unsavedDraftCount } from "@/capture/captureOverview";
 import {
   selectDraftCondition,
   selectDraftKitType,
   selectDraftSize,
   setActiveDraft,
 } from "@/capture/captureSession";
-import type { CaptureSessionMutator, CaptureSessionState } from "@/capture/captureSessionTypes";
-import { failedUploadView, hungUpView } from "@/capture/hangBatch";
-import { HungUpScreen } from "@/capture/hung-up-screen";
+import type { CaptureSessionMutator } from "@/capture/captureSessionTypes";
 import { answerDraftSeason } from "@/capture/seasonCheck";
 import type { StageRowAction, StageRowPick } from "@/capture/stage-rows-model";
 import type { StageTiming } from "@/capture/stageBeats";
-import { UploadFailedScreen } from "@/capture/upload-failed-screen";
-import type { useHangUp } from "@/capture/use-hang-up";
 import { useKitTheme } from "@/kit-theme";
 import { copy } from "@/locales";
 import { Button, Inset, Stack } from "@/ui";
@@ -123,59 +117,5 @@ export function StageRowsDock({
         </Stack>
       </Inset>
     </Animated.View>
-  );
-}
-
-/**
- * After "Hæng N trøjer op", until beat 5 replaces it: the existing hung-up and failed-upload
- * screens, as the overview shows them.
- */
-export function StageHangUp({
-  hang,
-  state,
-  onLeave,
-}: {
-  hang: ReturnType<typeof useHangUp>;
-  state: CaptureSessionState;
-  onLeave: () => void;
-}) {
-  const captureChooser = useCaptureChooser();
-  if (!hang.batch) {
-    return null;
-  }
-  if (hang.screen === "failed") {
-    return (
-      <UploadFailedScreen
-        view={failedUploadView(hang.batch)}
-        retrying={hang.hanging}
-        onRetryAll={() => hang.retry()}
-        onRetryOne={hang.retry}
-        onContinue={hang.continueOn}
-        onClose={onLeave}
-      />
-    );
-  }
-  if (hang.screen !== "hung") {
-    return null;
-  }
-  const view = hungUpView(hang.batch, {
-    total: hang.total,
-    unfinished: unsavedDraftCount(state) > 0 || state.unboundUris.length > 0,
-  });
-  return (
-    <HungUpScreen
-      view={view}
-      undoing={hang.undoing}
-      onSeeCollection={onLeave}
-      onSecondary={() => {
-        if (view.secondary.kind === "rest") {
-          hang.done();
-          return;
-        }
-        onLeave();
-        captureChooser.open();
-      }}
-      onUndo={() => void hang.undo()}
-    />
   );
 }

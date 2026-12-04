@@ -136,6 +136,23 @@ export const capture = {
       count === 1 ? "Vision kunne ikke placere det" : "Vision kunne ikke placere dem",
     noneReady: "Ingen trøjer er klar endnu",
   },
+  /** Beat 5 of the add flow's stage: the Collector's tap hangs the ready jerseys up. */
+  finale: {
+    hangingTitle: "Hænger trøjerne op",
+    saving: (count: number) => `${jerseys(count)} gemmes…`,
+    hungTitle: (count: number) =>
+      count > 0 ? `${jerseys(count)} hængt op` : "Ingen trøjer kom op",
+    inCollection: (count: number) => `${count} i samlingen`,
+    missing: (count: number) => `${count} mangler`,
+    failed: (count: number) => `${count} kom ikke op`,
+    bigCaption: (sides: number) => `hængt op · ${sides} hold`,
+    oldest: "Ældste trøje",
+    playerPrint: "Med spillertryk",
+    seeJerseys: "Se trøjerne",
+    finishRest: (count: number) => `${count} mangler · gør dem færdige`,
+    retryFailed: (count: number) => `${count} kom ikke op · Prøv igen`,
+    progressLabel: "Hænger trøjer op",
+  },
   sorting: {
     byHand: "Sortér selv i stedet",
     byHandShort: "Sortér selv",

@@ -1,6 +1,7 @@
 import type { JerseyCondition, JerseySize } from "@kit/domain";
 import { Image } from "expo-image";
 import { useFocusEffect, useRouter } from "expo-router";
+import type { ComponentRef } from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   BackHandler,
@@ -36,9 +37,22 @@ import { handOffPrepare } from "@/capture/prepareHandoff";
 import { type PrepareProgress, prepareView } from "@/capture/preparePhotos";
 import { SortingConditionPanel } from "@/capture/sorting-condition-panel";
 import { identityReadWaits, sortingReadIds } from "@/capture/sortingPiles";
+import { useAt } from "@/capture/stage-clock";
+import { type CardStart, StageFinale } from "@/capture/stage-finale";
+import {
+  FINALE_CARDS,
+  type FinaleJersey,
+  type FinaleOutcome,
+  finaleJerseys,
+  finaleOutcome,
+  finalePlan,
+  finaleTiming,
+  finaleView,
+  unfinishedJerseys,
+} from "@/capture/stage-finale-model";
 import { StageHeader } from "@/capture/stage-header";
 import { StageRows } from "@/capture/stage-rows";
-import { StageHangUp, StageRowsDock, useStageRowActions } from "@/capture/stage-rows-host";
+import { StageRowsDock, useStageRowActions } from "@/capture/stage-rows-host";
 import { rowEvents, rowFlights, stageRowsView } from "@/capture/stage-rows-model";
 import { layoutFor, StageScene, type StageStack } from "@/capture/stage-scene";
 import {
@@ -76,6 +90,9 @@ import { useVisionSwitch } from "@/prefs/vision-switch-device";
 import { useReduceMotion } from "@/theme/use-reduce-motion";
 import { Screen } from "@/ui";
 
+/** A mounted View, as a ref holds it. */
+type ViewNode = ComponentRef<typeof View>;
+
 const COLLECTION_ROUTE = "/(tabs)/collection";
 /** The sheet over the stage never takes more than this share of the screen; the pile stays seen. */
 const SHEET_MAX_SHARE = 0.55;
@@ -88,19 +105,6 @@ type StageScreenProps = {
   /** The capture session, once the picked photos have become one. */
   sessionId: string | null;
 };
-
-/** Runs `run` at `at` (ms since epoch), once per `at`. */
-function useAt(at: number | null, run: () => void) {
-  const runRef = useRef(run);
-  runRef.current = run;
-  useEffect(() => {
-    if (at === null) {
-      return;
-    }
-    const timer = setTimeout(() => runRef.current(), Math.max(0, at - Date.now()));
-    return () => clearTimeout(timer);
-  }, [at]);
-}
 
 /** One choreographer beat in React state: `send` feeds backend news, timers meter the rest. */
 function useMeteredBeat<T>() {
@@ -141,13 +145,14 @@ function sideOf(draft: CaptureSessionState["drafts"][number]): string | null {
 }
 
 /**
- * The add flow's one stage, beats 1–4 (design system, "Revision 2026-12-03 · Ét flow"): the picked
+ * The add flow's one stage, beats 1–5 (design system, "Revision 2026-12-03 · Ét flow"): the picked
  * photos fly onto one pile, the pile breathes while they are made ready, a sheet asks condition
  * and size while Vision groups them, they fly into one stack per jersey, and the stacks become
  * rows that resolve as Vision reads them. The backend runs at its own pace; the choreographer
  * meters what reaches the screen, and each beat ends only when its backend step is done, its moves
- * have played and its loop is at a cycle boundary. "Hæng N trøjer op" leads to the existing
- * hung-up screen until beat 5 replaces it.
+ * have played and its loop is at a cycle boundary. "Hæng N trøjer op" starts beat 5 on the same
+ * stage: the rows let go, the ready jerseys gather while they are saved, and the stack fans out
+ * to the number really saved (`stage-finale.tsx`).
  */
 export function StageScreen({ thumbs: pickedThumbs, exported, sessionId }: StageScreenProps) {
   const router = useRouter();
@@ -409,6 +414,26 @@ export function StageScreen({ thumbs: pickedThumbs, exported, sessionId }: Stage
   const rowActions = useStageRowActions({ sessionId, mutate });
   const hang = useHangUp({ sessionId: sessionId ?? undefined, accessToken: sessionToken, mutate });
 
+  // Beat 5: the Collector's tap hangs the ready jerseys up, on this same stage.
+  const fTiming = useMemo(() => finaleTiming(theme.motion), [theme.motion]);
+  const [finale, setFinale] = useState<{
+    tapAt: number;
+    jerseys: FinaleJersey[];
+    sent: ReadonlySet<string>;
+    rows: number;
+    starts: Record<string, CardStart> | null;
+  } | null>(null);
+  const photoRefs = useRef(new Map<string, ViewNode>());
+  const areaRef = useRef<ViewNode>(null);
+  const [rowsGone, setRowsGone] = useState(false);
+  // A retry keeps the moment as it stands; only a first run waits for the saves.
+  const lastOutcome = useRef<FinaleOutcome | null>(null);
+  const outcomeNow = finaleOutcome(hang.batch, hang.hanging);
+  if (outcomeNow) {
+    lastOutcome.current = outcomeNow;
+  }
+  const outcome = finale ? (outcomeNow ?? lastOutcome.current) : null;
+
   // Back from the season check, the side picker or the sorting place: pick up what changed there.
   useFocusEffect(
     useCallback(() => {
@@ -521,22 +546,57 @@ export function StageScreen({ thumbs: pickedThumbs, exported, sessionId }: Stage
       }))
     : [];
 
-  if (hang.batch && state && (hang.screen === "hung" || hang.screen === "failed")) {
-    return <StageHangUp hang={hang} state={state} onLeave={leave} />;
-  }
+  const finalePlanned = finale
+    ? finalePlan(finale.rows, Math.min(finale.jerseys.length, FINALE_CARDS), fTiming)
+    : null;
+  useAt(finale && finalePlanned ? finale.tapAt + finalePlanned.letGoEnds : null, () =>
+    setRowsGone(true),
+  );
+  const fView = finale
+    ? finaleView({
+        jerseys: finale.jerseys,
+        outcome,
+        unfinished: unfinishedJerseys(state, finale.sent),
+        loose: state?.unboundUris.length ?? 0,
+      })
+    : null;
+
+  const beginFinale = () => {
+    if (!rowsView || !state || finale || !rowsView.hang.enabled) {
+      return;
+    }
+    const keys = rowsView.hang.draftIds;
+    hang.hangUp(keys);
+    const rows = rowsView.rows.length + (rowsView.loose ? 1 : 0) + (rowsView.failed ? 1 : 0);
+    setFinale({
+      tapAt: Date.now(),
+      jerseys: finaleJerseys(state, keys),
+      sent: new Set(keys),
+      rows,
+      starts: null,
+    });
+    // Where each front photo stands now, so the cards start there.
+    void measureStarts(areaRef.current, photoRefs.current, keys).then((starts) =>
+      setFinale((current) => (current ? { ...current, starts } : current)),
+    );
+  };
 
   return (
     <Screen testID="capture-stage">
       <StageHeader
-        step={rowsView?.step ?? stageFlowStep({ beat: stage.beat, total, count, placed })}
+        step={
+          fView?.step ?? rowsView?.step ?? stageFlowStep({ beat: stage.beat, total, count, placed })
+        }
         working={grouping.accepted}
-        title={rowsView?.title ?? text.title}
+        title={fView?.title ?? rowsView?.title ?? text.title}
         line={rowsView ? undefined : line}
-        counter={rowsView?.counter ?? text.counter}
+        counter={fView?.counter ?? rowsView?.counter ?? text.counter}
         progressLabel={
-          stage.beat === "picked" || stage.beat === "prepare"
-            ? copy.capture.prepare.progressLabel
-            : copy.capture.sorting.progressLabel
+          fView
+            ? copy.capture.finale.progressLabel
+            : stage.beat === "picked" || stage.beat === "prepare"
+              ? copy.capture.prepare.progressLabel
+              : copy.capture.sorting.progressLabel
         }
         onBack={sessionId ? leave : undefined}
         backTestID="stage-back"
@@ -545,13 +605,14 @@ export function StageScreen({ thumbs: pickedThumbs, exported, sessionId }: Stage
         counterTestID="stage-counter"
       />
       <View
+        ref={areaRef}
         style={{ flex: 1, marginTop: theme.space.lg }}
         onLayout={(event) => {
           const measured = event.nativeEvent.layout;
           setArea((current) => current ?? measured);
         }}
       >
-        {rowsView ? (
+        {rowsView && !rowsGone ? (
           <StageRows
             view={rowsView}
             origins={origins}
@@ -559,8 +620,45 @@ export function StageScreen({ thumbs: pickedThumbs, exported, sessionId }: Stage
             timing={timing}
             {...rowActions}
             onRetryUpload={() => void grouping.retryUpload()}
+            letGo={
+              finale && finalePlanned
+                ? { at: finalePlanned.letGoAt, duration: fTiming.letGo, hidden: finale.sent }
+                : null
+            }
+            photoRef={(key, node) => {
+              if (node) {
+                photoRefs.current.set(key, node);
+              } else {
+                photoRefs.current.delete(key);
+              }
+            }}
           />
-        ) : (
+        ) : null}
+        {finale && finalePlanned && fView && area ? (
+          <View style={{ position: "absolute", left: 0, top: 0, right: 0, bottom: 0 }}>
+            <StageFinale
+              jerseys={finale.jerseys}
+              starts={finale.starts}
+              width={area.width}
+              view={fView}
+              saved={outcome ? new Set(outcome.saved) : null}
+              tapAt={finale.tapAt}
+              plan={finalePlanned}
+              timing={fTiming}
+              retrying={hang.hanging}
+              onSee={leave}
+              onRest={() => {
+                const target = fView.buttons?.rest?.target;
+                if (target) {
+                  rowActions.onAction(target.key, target.action);
+                }
+              }}
+              onRetry={() => hang.retry()}
+              onLoose={rowActions.onLoose}
+            />
+          </View>
+        ) : null}
+        {rowsView ? null : (
           <StageScene
             beat={stage.beat}
             thumbs={thumbs}
@@ -573,14 +671,14 @@ export function StageScreen({ thumbs: pickedThumbs, exported, sessionId }: Stage
           />
         )}
       </View>
-      {rowsView ? (
+      {rowsView && !finale ? (
         <StageRowsDock
           label={rowsView.hang.label}
           enabled={rowsView.hang.enabled}
           hanging={hang.hanging}
           appearAt={rowPlan.endsAt}
           timing={timing}
-          onHang={hang.hangUp}
+          onHang={beginFinale}
           onBackground={leave}
         />
       ) : null}
@@ -671,3 +769,39 @@ function StageSheetSlot({ up, children }: { up: boolean; children: React.ReactNo
 }
 
 function noop() {}
+
+/** Each key's front photo, centred, in `area`'s frame; a photo that cannot be measured is left out. */
+async function measureStarts(
+  area: ViewNode | null,
+  photos: ReadonlyMap<string, ViewNode>,
+  keys: readonly string[],
+): Promise<Record<string, CardStart>> {
+  // Left, top, width and height in the window: a tuple, as `measureInWindow` gives them.
+  const measure = (node: ViewNode) =>
+    new Promise<[number, number, number, number]>((resolve) => {
+      node.measureInWindow((...box) => resolve(box));
+    });
+  if (!area) {
+    return {};
+  }
+  const [areaLeft, areaTop] = await measure(area);
+  const entries = await Promise.all(
+    keys.map(async (key) => {
+      const node = photos.get(key);
+      if (!node) {
+        return null;
+      }
+      const [left, top, width, tall] = await measure(node);
+      if (width === 0) {
+        return null;
+      }
+      const start: CardStart = {
+        x: left - areaLeft + width / 2,
+        y: top - areaTop + tall / 2,
+        width,
+      };
+      return [key, start] as const;
+    }),
+  );
+  return Object.fromEntries(entries.filter((entry) => entry !== null));
+}
