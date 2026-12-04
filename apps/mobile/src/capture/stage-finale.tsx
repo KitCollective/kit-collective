@@ -1,6 +1,6 @@
 import { Image } from "expo-image";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Pressable, View } from "react-native";
+import { Pressable, ScrollView, View } from "react-native";
 import Animated, {
   cubicBezier,
   Easing,
@@ -181,7 +181,9 @@ export function StageFinale({
           }
         : null
       : {
-          animationName: { from: { opacity: 0, transform: [{ translateY: theme.space.md }] } },
+          animationName: {
+            from: { opacity: 0, transform: [{ translateY: theme.space.md }] },
+          },
           animationDuration: duration,
           animationDelay: delay,
           animationFillMode: "backwards" as const,
@@ -192,73 +194,76 @@ export function StageFinale({
 
   return (
     <View style={{ flex: 1 }} testID="stage-finale">
-      <Pressable
-        style={{ flex: 1 }}
-        accessible={false}
-        disabled={!fanned || skipped}
-        onPress={() => setSkipped(true)}
-        testID="stage-finale-skip"
-      >
-        <View style={style.stackZone}>
-          {cards.map((jersey, index) => (
-            <FinaleCard
-              key={jersey.key}
-              uri={jersey.uri}
-              index={index}
-              count={cards.length}
-              start={starts?.[jersey.key] ?? null}
-              measured={starts !== null}
-              // The others in the rows' order, then the hero (the first row) on top.
-              gatherAt={plan.gatherAt[index === 0 ? cards.length - 1 : index - 1] ?? 0}
-              fan={open ? (fanIndex.get(jersey.key) ?? null) : null}
-              fading={open && !fanIndex.has(jersey.key)}
-              skipped={skipped}
-              style={style}
-              timing={timing}
-            />
-          ))}
-        </View>
-        {open && view.big ? (
-          <Animated.View
-            style={rise(timing.numberAfter, timing.numberRise)}
-            accessible
-            accessibilityLabel={`${total} ${view.big.caption}`}
-            testID="stage-finale-number"
-          >
-            <Text variant="heroTitle" align="center">
-              {String(shown)}
-            </Text>
-            <Text variant="body" color="contentSecondary" align="center">
-              {view.big.caption}
-            </Text>
-          </Animated.View>
-        ) : null}
-        {counted && view.best ? (
-          <Inset x="lg" y="lg">
-            <Animated.View
-              style={[style.best, rise(0, timing.best)]}
-              accessible
-              accessibilityLabel={`${view.best.heading}, ${view.best.label}`}
-              testID="stage-finale-best"
-            >
-              <Image
-                source={{ uri: view.best.uri }}
-                contentFit="cover"
-                transition={0}
-                style={style.bestPhoto}
+      {/* At large text sizes the body runs taller than the stage: it scrolls above the buttons. */}
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1 }}>
+        <Pressable
+          style={{ flexGrow: 1 }}
+          accessible={false}
+          disabled={!fanned || skipped}
+          onPress={() => setSkipped(true)}
+          testID="stage-finale-skip"
+        >
+          <View style={style.stackZone}>
+            {cards.map((jersey, index) => (
+              <FinaleCard
+                key={jersey.key}
+                uri={jersey.uri}
+                index={index}
+                count={cards.length}
+                start={starts?.[jersey.key] ?? null}
+                measured={starts !== null}
+                // The others in the rows' order, then the hero (the first row) on top.
+                gatherAt={plan.gatherAt[index === 0 ? cards.length - 1 : index - 1] ?? 0}
+                fan={open ? (fanIndex.get(jersey.key) ?? null) : null}
+                fading={open && !fanIndex.has(jersey.key)}
+                skipped={skipped}
+                style={style}
+                timing={timing}
               />
-              <View style={{ flex: 1 }}>
-                <Stack gap="xxs">
-                  <Text variant="caption" color="contentSecondary">
-                    {view.best.heading}
-                  </Text>
-                  <Text variant="heading">{view.best.label}</Text>
-                </Stack>
-              </View>
+            ))}
+          </View>
+          {open && view.big ? (
+            <Animated.View
+              style={rise(timing.numberAfter, timing.numberRise)}
+              accessible
+              accessibilityLabel={`${total} ${view.big.caption}`}
+              testID="stage-finale-number"
+            >
+              <Text variant="heroTitle" align="center">
+                {String(shown)}
+              </Text>
+              <Text variant="body" color="contentSecondary" align="center">
+                {view.big.caption}
+              </Text>
             </Animated.View>
-          </Inset>
-        ) : null}
-      </Pressable>
+          ) : null}
+          {counted && view.best ? (
+            <Inset x="lg" y="lg">
+              <Animated.View
+                style={[style.best, rise(0, timing.best)]}
+                accessible
+                accessibilityLabel={`${view.best.heading}, ${view.best.label}`}
+                testID="stage-finale-best"
+              >
+                <Image
+                  source={{ uri: view.best.uri }}
+                  contentFit="cover"
+                  transition={0}
+                  style={style.bestPhoto}
+                />
+                <View style={{ flex: 1 }}>
+                  <Stack gap="xxs">
+                    <Text variant="caption" color="contentSecondary">
+                      {view.best.heading}
+                    </Text>
+                    <Text variant="heading">{view.best.label}</Text>
+                  </Stack>
+                </View>
+              </Animated.View>
+            </Inset>
+          ) : null}
+        </Pressable>
+      </ScrollView>
       {open && view.buttons ? (
         <Animated.View style={rise(0, timing.buttons)}>
           <Inset x="lg" y="sm">
@@ -401,7 +406,10 @@ function FinaleCard({
       opacity.set(withTiming(0, { duration: timing.fade, easing: out }));
       return;
     }
-    const spring = { duration: timing.fan.duration, dampingRatio: timing.fan.dampingRatio };
+    const spring = {
+      duration: timing.fan.duration,
+      dampingRatio: timing.fan.dampingRatio,
+    };
     x.set(withSpring(centre.x + rest.x, spring));
     y.set(withSpring(centre.y + rest.y, spring));
     rotate.set(withSpring(rest.rotate, spring));
