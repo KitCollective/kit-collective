@@ -84,7 +84,7 @@ export const capture: Copy["capture"] = {
     tabRecent: "Recent",
     tabAlbums: "Albums",
     camera: "Camera",
-    title: "Choose everything at once",
+    title: "Choose",
     body: "Fronts, backs and labels. The order doesn't matter.",
     allAlbums: "All albums",
     noAlbums: "No albums",
