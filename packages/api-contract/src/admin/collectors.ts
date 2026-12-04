@@ -50,6 +50,22 @@ export const adminCollectorUserIdParamSchema = z
 
 export type AdminCollectorUserIdParam = z.infer<typeof adminCollectorUserIdParamSchema>;
 
+/** Who suspended a Collector, when and why (ADR-0074). */
+export const adminSuspensionSchema = z
+  .object({
+    at: z.string().datetime(),
+    by: z.object({ id: z.string().uuid(), email: z.string().email().nullable() }).strict(),
+    reason: z.string().min(1),
+  })
+  .strict();
+
+export type AdminSuspension = z.infer<typeof adminSuspensionSchema>;
+
+/** Staff suspends a Collector or lifts it; the reason goes to the audit log. */
+export const adminSuspendRequestSchema = z
+  .object({ reason: z.string().trim().min(1).max(500) })
+  .strict();
+
 export const adminCollectorUserSchema = z
   .object({
     id: z.string().uuid(),
@@ -60,6 +76,7 @@ export const adminCollectorUserSchema = z
     createdAt: z.string().datetime(),
     monogram: z.string().min(1).max(3),
     entitlement: entitlementSchema,
+    suspended: adminSuspensionSchema.nullable(),
   })
   .strict();
 
@@ -145,7 +162,20 @@ export const adminCollectorJerseyDrillSchema = z
     size: z.enum(JERSEY_SIZES),
     condition: jerseyConditionSchema,
     photos: z.array(adminCollectorJerseyPhotoSchema),
+    /** Hidden by Staff (ADR-0074): when and by whom, or null. `email` is null once that Staff is gone. */
+    hiddenByStaff: z
+      .object({
+        at: z.string().datetime(),
+        by: z.object({ id: z.string().uuid(), email: z.string().email().nullable() }).strict(),
+      })
+      .strict()
+      .nullable(),
   })
+  .strict();
+
+/** Staff hides or restores a jersey; the reason goes to the audit log. */
+export const adminJerseyHideRequestSchema = z
+  .object({ reason: z.string().trim().min(1).max(500) })
   .strict();
 
 export type AdminCollectorJerseyDrill = z.infer<typeof adminCollectorJerseyDrillSchema>;

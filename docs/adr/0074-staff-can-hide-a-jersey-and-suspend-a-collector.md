@@ -1,6 +1,6 @@
 # Staff can hide a jersey and suspend a collector
 
-Nicklas, 2026-12-01. Status: proposed. Terms: **Take-down**, **Hidden by Staff**, **Suspended** in `CONTEXT.md`. Spec: `.scratch/admin-operations/spec.md`.
+Nicklas, 2026-12-01. Status: accepted (Nicklas, 2026-12-02). Terms: **Take-down**, **Hidden by Staff**, **Suspended** in `CONTEXT.md`. Spec: `.scratch/admin-operations/spec.md`.
 
 A collector can report another collector, but the only thing Staff can do about content is Take-down, which is permanent and destroys the evidence. Nothing stops a collector from signing in.
 
@@ -17,3 +17,7 @@ A collector can report another collector, but the only thing Staff can do about 
 - Each read that filters blocked peers or private jerseys gains the new condition; a missed one shows hidden content, so each is tested through the collector routes.
 - Declined Bids stay declined when a suspension is lifted.
 - The app needs a message for a suspended sign-in and a notice on a hidden own jersey, in the locale files (ADR-0072, app text).
+
+## Note 2026-12-02
+
+Point 3's "mail and push stop" has one exception, decided by Nicklas while building ticket 29: the sign-in code is still mailed. Typing it is how a suspended Collector learns that sign-in is refused, and the code route answers the same for any e-mail, so refusing it there would tell anyone that an address is suspended.

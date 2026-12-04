@@ -101,6 +101,8 @@ export type VisibilityControlView = {
 };
 
 export type JerseyDetailView = {
+  /** Set when Staff hid the jersey from other Collectors (ADR-0074). */
+  hiddenNotice: { title: string; message: string } | null;
   /** Club and season, for the header that stays when the photo has scrolled away. */
   pageTitle: string;
   header: JerseyHeaderView;
@@ -312,6 +314,12 @@ export function buildJerseyDetailView(input: {
   const signature = signatureFor(jersey);
   const story = storyFor(jersey);
   return {
+    hiddenNotice: jersey.hiddenByStaff
+      ? {
+          title: copy.jerseyDetail.hiddenByStaff.title,
+          message: copy.jerseyDetail.hiddenByStaff.message,
+        }
+      : null,
     pageTitle: `${jerseyTitle(jersey)} ${jersey.seasonLabel}`,
     header: headerFor(jersey),
     bidRow: bidRowFor(jersey, formatTime),

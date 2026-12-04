@@ -1,6 +1,7 @@
 import { type Db, pushNotice } from "@kit/db";
 import { Inject, Injectable, Logger } from "@nestjs/common";
 import { DB } from "../../db/db.module.js";
+import { isSuspended } from "../../moderation/blocked-peers.js";
 import { ModerationService } from "../../moderation/moderation.service.js";
 import { loadNotificationPrefs } from "../notification-prefs.js";
 import { PushService } from "./push.service.js";
@@ -9,7 +10,7 @@ import { PUSH_RULES } from "./push-rules.js";
 
 /**
  * The one way a push is decided. Nothing is sent for a Collector's own action, between two
- * Collectors where either blocked the other, with push or the topic switched off, without a
+ * Collectors where either blocked the other, to a Suspended Collector, with push or the topic switched off, without a
  * device, or when this Collector has had this news before. It never throws, so the action that
  * caused the event succeeds whatever happens here.
  */
@@ -37,6 +38,9 @@ export class PushGate {
         if (await this.moderation.isBlocked(recipientId, event.actorId)) {
           return;
         }
+      }
+      if (await isSuspended(this.db, { id: recipientId })) {
+        return;
       }
       if (rule.topic && !(await loadNotificationPrefs(this.db, recipientId)).push[rule.topic]) {
         return;

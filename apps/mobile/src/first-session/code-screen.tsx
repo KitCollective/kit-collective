@@ -1,3 +1,4 @@
+import { SuspendedBanner } from "@/auth/suspended-banner";
 import { CODE_CELL_COUNT, type CodeStepStatus, codeStepState } from "@/first-session/code-entry";
 import { copy } from "@/locales";
 import { Banner, Button, CodeField, IconButton, Inline, Inset, Screen, Stack, Text } from "@/ui";
@@ -12,6 +13,8 @@ export type CodeScreenProps = {
   /** Seconds left before Send igen is allowed; 0 or less means it is enabled. */
   resendSeconds: number;
   showThrottleBanner: boolean;
+  /** Only the sign-in code says this; changing an e-mail does not. */
+  showSuspendedBanner?: boolean;
   /** Digits only; the host decides when to submit. */
   onChangeCode: (value: string) => void;
   /** Send igen (enabled) or Send ny kode (status "expired"). */
@@ -30,6 +33,7 @@ export function CodeScreen({
   status,
   resendSeconds,
   showThrottleBanner,
+  showSuspendedBanner = false,
   onChangeCode,
   onResend,
   onWrongEmail,
@@ -64,6 +68,7 @@ export function CodeScreen({
                 />
               </Stack>
             </Inline>
+            {showSuspendedBanner ? <SuspendedBanner /> : null}
             {showThrottleBanner ? <Banner title={copy.auth.throttleBanner} /> : null}
             <Stack gap="sm">
               <CodeField

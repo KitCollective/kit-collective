@@ -20,6 +20,16 @@ export function formatAuditAction(action: StaffAuditAction): string {
       return "Vision improve dismissed";
     case "kit_fetch.started":
       return "Fetch kits started";
+    case "report.closed":
+      return "Report closed";
+    case "user_jersey.hidden":
+      return "Jersey hidden";
+    case "user_jersey.restored":
+      return "Jersey restored";
+    case "user.suspended":
+      return "Collector suspended";
+    case "user.suspension_lifted":
+      return "Suspension lifted";
     default: {
       const exhaustive: never = action;
       return exhaustive;
@@ -37,6 +47,10 @@ export function formatAuditTargetType(type: StaffAuditTargetType): string {
       return "Vision improve";
     case "club":
       return "Club";
+    case "report":
+      return "Report";
+    case "user_jersey":
+      return "Jersey";
     default: {
       const exhaustive: never = type;
       return exhaustive;
@@ -65,6 +79,11 @@ export function auditTargetPath(target: Target): string | null {
       return "/collectors/offers";
     case "vision_improve":
       return null;
+    case "report":
+      return "/collectors?table=reports";
+    // The record names the jersey, not its owner, so there is no drill address to open.
+    case "user_jersey":
+      return null;
     default: {
       const exhaustive: never = target.type;
       return exhaustive;
@@ -91,6 +110,7 @@ const FIELD_LABELS: Record<string, string> = {
   aliasText: "Alias",
   seasonId: "Season",
   runId: "Run",
+  note: "Note",
 };
 
 /** A stored field name in words: a known one by name, an unknown one split at its capitals. */

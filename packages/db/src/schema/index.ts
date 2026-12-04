@@ -23,6 +23,7 @@ import {
   OCR_STATUSES,
   PHOTO_SOURCES,
   PREFERRED_FOOT,
+  REPORT_STATUSES,
   STAFF_AUDIT_ACTIONS,
   STAFF_AUDIT_TARGET_TYPES,
   type StaffAuditFields,
@@ -512,6 +513,11 @@ export const user = pgTable(
     cookieAnalysis: boolean("cookie_analysis").notNull().default(false),
     cookieMarketing: boolean("cookie_marketing").notNull().default(false),
     role: userRoleEnum("role").notNull().default("user"),
+    /** Suspended (ADR-0074): set with `suspendedBy` and `suspendedReason`, or none of them. */
+    suspendedAt: timestamp("suspended_at", { withTimezone: true }),
+    /** The Staff who suspended the User. No foreign key, as in the Staff audit log. */
+    suspendedBy: uuid("suspended_by"),
+    suspendedReason: text("suspended_reason"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
@@ -741,6 +747,10 @@ export const userJersey = pgTable(
     draftId: uuid("draft_id"),
     biddingEnabled: boolean("bidding_enabled").notNull().default(false),
     private: boolean("private").notNull().default(false),
+    /** Hidden by Staff (ADR-0074): set with `hiddenBy`, separate from the owner's visibility. */
+    hiddenAt: timestamp("hidden_at", { withTimezone: true }),
+    /** The Staff who hid it. No foreign key, as in the Staff audit log. */
+    hiddenBy: uuid("hidden_by"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
@@ -826,18 +836,31 @@ export const moderationBlock = pgTable(
   (table) => [uniqueIndex("moderation_block_pair_unique").on(table.blockerId, table.blockedId)],
 );
 
-export const moderationReport = pgTable("moderation_report", {
-  id: uuid("id").primaryKey().defaultRandom(),
-  reporterId: uuid("reporter_id")
-    .notNull()
-    .references(() => user.id),
-  peerId: uuid("peer_id")
-    .notNull()
-    .references(() => user.id),
-  conversationId: uuid("conversation_id").references(() => conversation.id),
-  reason: text("reason"),
-  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-});
+export const reportStatusEnum = pgEnum("report_status", REPORT_STATUSES);
+
+export const moderationReport = pgTable(
+  "moderation_report",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    /** No foreign key: a report outlives the account that filed it (migration 0070). */
+    reporterId: uuid("reporter_id").notNull(),
+    /** No foreign key: a report outlives the account it is about (migration 0070). */
+    peerId: uuid("peer_id").notNull(),
+    conversationId: uuid("conversation_id").references(() => conversation.id),
+    /** The jersey it was filed from. No foreign key: the report outlives the jersey (0072). */
+    userJerseyId: uuid("user_jersey_id"),
+    reason: text("reason"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    status: reportStatusEnum("status").notNull().default("open"),
+    /** The Staff who closed it. No foreign key, as in the Staff audit log. */
+    closedBy: uuid("closed_by"),
+    closedAt: timestamp("closed_at", { withTimezone: true }),
+    note: text("note"),
+  },
+  (table) => [
+    index("moderation_report_status_created_idx").on(table.status, table.createdAt.desc()),
+  ],
+);
 
 export const conversationMessage = pgTable(
   "conversation_message",

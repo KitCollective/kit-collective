@@ -627,19 +627,19 @@ Removing one UserJersey and its UserJerseyPhoto bytes. Its patches, Vision logs 
 _Avoid_: unpublish; soft-hide without a column; deleting the collector by default
 
 **Hidden by Staff**:
-A reversible state Staff sets on one UserJersey, with a reason. Other Collectors do not see it, wherever they would not see a Private UserJersey; the owner does, with a notice. Not the owner's Jersey visibility, and not a Take-down. Decided 2026-12-01, not built (ADR-0074, proposed).
+A reversible state Staff sets on one UserJersey, with a reason. Other Collectors do not see it, wherever they would not see a Private UserJersey; the owner does, with a notice. Not the owner's Jersey visibility, and not a Take-down. Staff hides and restores it on the Collector jersey drill in Admin (ADR-0074).
 _Avoid_: setting the owner's `private` from Staff; calling it unpublish or soft delete; using Take-down when the decision may be reversed
 
 **Suspended**:
-A reversible state Staff sets on a User, with a reason. The Collector cannot sign in, their Auth sessions are revoked and their mail and push stop. For other Collectors it works as a block does. Not a deletion. Decided 2026-12-01, not built (ADR-0074, proposed).
+A reversible state Staff sets on a User, with a reason. The Collector cannot sign in, their Auth sessions are revoked and their mail and push stop, all but the sign-in code, which is how they learn that sign-in is refused. For other Collectors it works as a block does. Not a deletion. Nobody suspends themselves or the last Staff account that is not suspended. Staff suspends and lifts it on the Collector drill and the report drill in Admin (ADR-0074). Suspending also declines every pending Bid in their Conversations, and a lift reopens none. Built 2026-12-02.
 _Avoid_: ban, disable or deactivate as terms; deleting the Collector; a separate visibility rule beside the block
 
 **Report** (UI: **Rapportér**):
-One Collector telling Staff about another, stored in **`moderation_report`** with a reason and, when filed from a thread, the Conversation. It is not a block and changes nothing the Collectors see. Staff has no page for it yet; naming the UserJersey it was filed from is decided 2026-12-01 and not built.
+One Collector telling Staff about another, stored in **`moderation_report`** with a reason and, when filed from a thread, the Conversation. It is not a block and changes nothing the Collectors see. A report stays when either Collector deletes their account, with the deleted account's id and nothing behind it. A report is **open** until Staff closes it as **actioned** or **dismissed**, with a note; Staff reads and closes them under Reports in Admin. Naming the UserJersey it was filed from is decided 2026-12-01 and not built.
 _Avoid_: hiding anything because a Report exists; telling the reported Collector who filed it; a Report as a Linear or Notion item
 
 **Staff audit log**:
-The append-only record of Staff actions: who, what, on whom or what, before, after, why and when. Opening a reported Conversation is an action. Not the Auth events, which record what the User did. Decided 2026-12-01, not built.
+The append-only record of Staff actions: who, what, on whom or what, before, after, why and when. Opening a reported Conversation is an action. Not the Auth events, which record what the User did. Built 2026-12-02 for every Staff action in Admin; Staff reads it under Audit in Admin.
 _Avoid_: editing or deleting a record; message text or photo bytes in a record; calling Auth events the audit log
 
 **Signal**:

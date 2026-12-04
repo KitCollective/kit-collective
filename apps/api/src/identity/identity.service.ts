@@ -71,6 +71,7 @@ import {
   conversationMessage,
   conversationParticipant,
   country,
+  entitlement,
   identityProvider,
   jerseyDraft,
   moderationBlock,
@@ -83,6 +84,7 @@ import {
   userJerseyPhoto,
   verification,
   visionLog,
+  wishlistEntry,
 } from "@kit/db";
 import type { AuthEventKind } from "@kit/domain";
 import {
@@ -91,6 +93,7 @@ import {
   ConflictException,
   forwardRef,
   GoneException,
+  HttpStatus,
   Inject,
   Injectable,
   NotFoundException,
@@ -110,6 +113,7 @@ import { DB, type DbToken } from "../db/db.module.js";
 import { ModerationService } from "../moderation/moderation.service.js";
 import { loadNotificationPrefs, saveNotificationPrefs } from "../notify/notification-prefs.js";
 import { NotifyService } from "../notify/notify.service.js";
+import { throwAccountSuspended } from "./account-suspended.js";
 import { AUTH, type AuthInstance } from "./auth.js";
 import { AuthThrottleService, tooManyLoginAttempts } from "./auth-throttle.service.js";
 import type { IdTokenVerifierAdapter, VerifiedIdToken } from "./id-token.adapter.js";
@@ -379,6 +383,8 @@ export class IdentityService {
       .limit(1);
 
     if (existingUser) {
+      // Before the e-mail is marked verified and the provider linked.
+      await this.refuseSuspended(existingUser.id);
       const [updated] = await this.db
         .update(user)
         .set({ emailVerified: true })
@@ -775,6 +781,7 @@ export class IdentityService {
   async verifyEmail(rawBody: unknown): Promise<IdentityVerifyResponse> {
     const { token } = identityVerifyRequestSchema.parse(rawBody);
     const userId = await this.consumeAuthToken(token, "verify");
+    await this.refuseSuspended(userId);
     await this.db.update(user).set({ emailVerified: true }).where(eq(user.id, userId));
     return identityVerifyResponseSchema.parse({ emailVerified: true });
   }
@@ -809,6 +816,7 @@ export class IdentityService {
   async completePasswordReset(rawBody: unknown): Promise<IdentityPasswordResetAccepted> {
     const { token, password } = identityPasswordResetCompleteSchema.parse(rawBody);
     const userId = await this.consumeAuthToken(token, "reset");
+    await this.refuseSuspended(userId);
     const passwordHash = await hash(password, 12);
     await this.db.update(user).set({ passwordHash }).where(eq(user.id, userId));
     await this.db.delete(session).where(eq(session.userId, userId));
@@ -1228,6 +1236,13 @@ export class IdentityService {
         await tx.delete(userJersey).where(eq(userJersey.userId, userId));
       }
 
+      // Blocks either way, wishes and the entitlement row belong to this account only. Reports
+      // stay for Staff: they carry the id without a foreign key.
+      await tx
+        .delete(moderationBlock)
+        .where(or(eq(moderationBlock.blockerId, userId), eq(moderationBlock.blockedId, userId)));
+      await tx.delete(wishlistEntry).where(eq(wishlistEntry.userId, userId));
+      await tx.delete(entitlement).where(eq(entitlement.userId, userId));
       await tx.delete(collectionShortcut).where(eq(collectionShortcut.userId, userId));
       await tx.delete(identityProvider).where(eq(identityProvider.userId, userId));
       await tx.delete(notificationPreference).where(eq(notificationPreference.userId, userId));
@@ -1686,13 +1701,26 @@ export class IdentityService {
     return row.identifier.slice(kind.length + 1);
   }
 
+  /** Every route that signs a User in makes its session here, so a Suspended User gets none. */
   private async createSessionToken(userId: string): Promise<string> {
+    await this.refuseSuspended(userId);
     const ctx = await this.auth.$context;
     const created = await ctx.internalAdapter.createSession(userId);
     if (!created?.token) {
       throw new UnauthorizedException();
     }
     return created.token;
+  }
+
+  private async refuseSuspended(userId: string): Promise<void> {
+    const [row] = await this.db
+      .select({ suspendedAt: user.suspendedAt })
+      .from(user)
+      .where(eq(user.id, userId))
+      .limit(1);
+    if (row && row.suspendedAt !== null) {
+      throwAccountSuspended(HttpStatus.FORBIDDEN);
+    }
   }
 
   private async listAuthEventsForUser(userId: string): Promise<AuthEvents> {

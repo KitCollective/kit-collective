@@ -8,11 +8,23 @@ export const STAFF_AUDIT_ACTIONS = [
   "vision_improve.applied",
   "vision_improve.dismissed",
   "kit_fetch.started",
+  "report.closed",
+  "user_jersey.hidden",
+  "user_jersey.restored",
+  "user.suspended",
+  "user.suspension_lifted",
 ] as const;
 export type StaffAuditAction = (typeof STAFF_AUDIT_ACTIONS)[number];
 
 /** What a Staff action can be done to. */
-export const STAFF_AUDIT_TARGET_TYPES = ["user", "offer", "vision_improve", "club"] as const;
+export const STAFF_AUDIT_TARGET_TYPES = [
+  "user",
+  "offer",
+  "vision_improve",
+  "club",
+  "report",
+  "user_jersey",
+] as const;
 export type StaffAuditTargetType = (typeof STAFF_AUDIT_TARGET_TYPES)[number];
 
 /**
@@ -20,3 +32,11 @@ export type StaffAuditTargetType = (typeof STAFF_AUDIT_TARGET_TYPES)[number];
  * address, message text or photo bytes.
  */
 export type StaffAuditFields = Record<string, string | number | boolean | null>;
+
+/** Where a report is in the Staff queue. A closed report is actioned or dismissed. */
+export const REPORT_STATUSES = ["open", "actioned", "dismissed"] as const;
+export type ReportStatus = (typeof REPORT_STATUSES)[number];
+
+/** How Staff can close an open report. */
+export const REPORT_OUTCOMES = ["actioned", "dismissed"] as const;
+export type ReportOutcome = (typeof REPORT_OUTCOMES)[number];

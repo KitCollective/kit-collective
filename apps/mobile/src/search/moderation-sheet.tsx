@@ -3,7 +3,7 @@ import { Alert } from "react-native";
 import { blockPeer, reportPeer } from "@/api/moderation";
 import { copy } from "@/locales";
 import { Button, ListRow, Sheet } from "@/ui";
-import { type ModerationAction, moderationConfirm } from "./browse-view-model";
+import { type ModerationAction, moderationConfirm, reportPeerBody } from "./browse-view-model";
 
 /**
  * More on another Collector: Rapportér and Blokér, each asking first. One Sheet changes content,
@@ -16,6 +16,7 @@ export function ModerationSheet({
   accessToken,
   peerId,
   handle,
+  userJerseyId,
   testIDPrefix = "moderation",
 }: {
   visible: boolean;
@@ -25,6 +26,8 @@ export function ModerationSheet({
   accessToken: string | null;
   peerId: string;
   handle: string;
+  /** The jersey the sheet was opened from, which a report names; null from a profile. */
+  userJerseyId: string | null;
   testIDPrefix?: string;
 }) {
   const [asking, setAsking] = useState<ModerationAction | null>(null);
@@ -43,7 +46,7 @@ export function ModerationSheet({
     setBusy(true);
     try {
       await (asking === "report"
-        ? reportPeer(accessToken, peerId, {})
+        ? reportPeer(accessToken, peerId, reportPeerBody(userJerseyId))
         : blockPeer(accessToken, peerId));
       close();
       Alert.alert(confirm.confirmLabel, copy.search.moderation.done, [

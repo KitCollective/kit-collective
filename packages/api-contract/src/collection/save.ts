@@ -127,6 +127,11 @@ export const collectionJerseySchema = z
     private: z.boolean(),
     /** Jersey visibility, read from the two columns above. Only on the owner's own jersey. */
     visibility: jerseyVisibilitySchema.optional(),
+    /**
+     * Hidden by Staff (ADR-0074): other Collectors do not see it, whatever its visibility. Only on
+     * the owner's own jersey.
+     */
+    hiddenByStaff: z.boolean().optional(),
     // Owner only: another Collector never gets these two.
     signed: z.boolean().optional(),
     /** The story, saved in the UserJersey's notes. */

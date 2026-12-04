@@ -61,6 +61,7 @@ const collector = (which: string) => ({
   createdAt: "2026-01-01T00:00:00.000Z",
   monogram: "CO",
   entitlement,
+  suspended: null,
 });
 
 const bodies: Record<string, (which: string) => unknown> = {
@@ -132,6 +133,7 @@ function body(path: string): unknown {
       size: "m",
       condition: 8,
       photos: [],
+      hiddenByStaff: null,
     };
   }
   if (path.endsWith("/jerseys") || path === "/admin/audit") {
