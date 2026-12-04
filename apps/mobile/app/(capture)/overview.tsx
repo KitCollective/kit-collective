@@ -1,4 +1,3 @@
-import { JERSEY_SIZES, type JerseySize } from "@kit/domain";
 import { useFocusEffect, useLocalSearchParams, useNavigation, useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { BackHandler, ScrollView } from "react-native";
@@ -65,10 +64,10 @@ import {
   Inset,
   PresentedHeader,
   Screen,
-  SegmentedControl,
   Stack,
   Text,
 } from "@/ui";
+import { SizeSegment } from "@/ui/size-segment";
 
 /**
  * The bulk overview (board Bulk 3): four or more photos with Vision on land here before Confirm.
@@ -471,18 +470,12 @@ export default function CaptureOverviewScreen() {
           openLabel={copy.capture.bulk.sharedOpen}
           closeLabel={copy.capture.bulk.sharedClose}
           size={
-            <SegmentedControl<JerseySize | "">
-              kind="number"
-              grow
+            <SizeSegment
               label={copy.capture.details.size}
-              options={JERSEY_SIZES.map((value) => ({
-                value,
-                label: copy.labels.size[value],
-                testID: `overview-size-${value}`,
-              }))}
-              value={view.size ?? ""}
+              testIDPrefix="overview-size"
+              value={view.size ?? null}
               onChange={(value) => {
-                if (value && !hanging) {
+                if (!hanging) {
                   mutate((current) => applySharedSize(current, value));
                 }
               }}

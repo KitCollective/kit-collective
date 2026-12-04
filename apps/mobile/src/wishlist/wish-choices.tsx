@@ -8,22 +8,16 @@ type WishChoicesProps<T extends string> = {
   label: string;
   options: WishChipOption<T>[];
   onSelect: (value: T | null) => void;
-  grow?: boolean;
 };
 
-export function WishChoices<T extends string>({
-  label,
-  options,
-  onSelect,
-  grow = false,
-}: WishChoicesProps<T>) {
+export function WishChoices<T extends string>({ label, options, onSelect }: WishChoicesProps<T>) {
   const theme = useKitTheme();
-  const { row } = wishChoiceStyle(theme, { selected: false, grow });
+  const { row } = wishChoiceStyle(theme, { selected: false, grow: false });
 
   return (
     <View accessibilityRole="radiogroup" accessibilityLabel={label} style={row}>
       {options.map((option) => {
-        const style = wishChoiceStyle(theme, { selected: option.selected, grow });
+        const style = wishChoiceStyle(theme, { selected: option.selected, grow: false });
         return (
           <NativePressable
             key={option.value ?? "all"}
