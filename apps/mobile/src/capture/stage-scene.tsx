@@ -103,7 +103,7 @@ function sceneStyle(theme: Theme) {
 type Layout = ReturnType<typeof layoutFor>;
 
 /** Where everything sits for a stage `width` × `height`; one fixed card size, scaled. */
-function layoutFor(theme: Theme, width: number, height: number, stackCount: number) {
+export function layoutFor(theme: Theme, width: number, height: number, stackCount: number) {
   const style = sceneStyle(theme);
   const { cardWidth, cardHeight, gap, inset, labelHeight } = style;
   const inner = width - inset * 2;
