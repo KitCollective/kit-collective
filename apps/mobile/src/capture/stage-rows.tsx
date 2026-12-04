@@ -13,11 +13,13 @@ import Animated, {
   withDelay,
   withTiming,
 } from "react-native-reanimated";
+import { stageFade } from "@/capture/stage-fade";
 import {
   type StageRow,
   type StageRowAction,
   type StageRowPick,
   type StageRowsView,
+  suggestionHaptic,
   suggestionPicks,
 } from "@/capture/stage-rows-model";
 import type { StageTiming } from "@/capture/stageBeats";
@@ -265,7 +267,7 @@ function RowPhotos({
     started.current = true;
     const out = Easing.bezier(...theme.motion.easing.out);
     if (timing.reduced || !origin) {
-      opacity.set(withDelay(startAt, withTiming(1, { duration: timing.fade, easing: out })));
+      opacity.set(stageFade(1, { duration: timing.fade, delay: startAt, easing: out }));
       return;
     }
     // From the stack's centre to the block's centre, in the list's frame (which is the stage's).
@@ -457,6 +459,7 @@ function JerseyRow({
                 label={pick.option.short}
                 spokenName={pick.option.label}
                 testID={`${testID}-suggestion-${pick.option.id}`}
+                haptic={suggestionHaptic(pick) ?? undefined}
                 onPress={() => onSuggestion(pick)}
               />
             ))}

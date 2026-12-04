@@ -12,6 +12,7 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 import { useAt } from "@/capture/stage-clock";
+import { stageFade } from "@/capture/stage-fade";
 import {
   countUp,
   FINALE_CARDS,
@@ -21,8 +22,9 @@ import {
   type FinaleView,
   fanRest,
   finaleCard,
+  landingHaptic,
 } from "@/capture/stage-finale-model";
-import { useKitTheme } from "@/kit-theme";
+import { performHaptic, useKitTheme } from "@/kit-theme";
 import type { Theme } from "@/kit-theme/theme";
 import { Button, Inline, Inset, Stack, Text } from "@/ui";
 
@@ -145,13 +147,24 @@ export function StageFinale({
   const [counted, setCounted] = useState(false);
   const shownRef = useRef(0);
   shownRef.current = shown;
+  /** The number the landing haptic last played for. */
+  const landedRef = useRef<number | null>(null);
   useEffect(() => {
     if (!open) {
       return;
     }
+    // The number lands on the jerseys saved: success, or error when none got up; once per number.
+    const land = () => {
+      setCounted(true);
+      const token = landingHaptic({ saved: total, landed: landedRef.current });
+      landedRef.current = total;
+      if (token) {
+        performHaptic(theme, token);
+      }
+    };
     if (skipped || timing.reduced) {
       setShown(total);
-      setCounted(true);
+      land();
       return;
     }
     const from = shownRef.current;
@@ -163,12 +176,12 @@ export function StageFinale({
       if (Date.now() - begin < timing.countUp) {
         frame = requestAnimationFrame(step);
       } else {
-        setCounted(true);
+        land();
       }
     };
     frame = requestAnimationFrame(step);
     return () => cancelAnimationFrame(frame);
-  }, [open, skipped, timing.countUp, timing.numberAfter, timing.reduced, total]);
+  }, [open, skipped, theme, timing.countUp, timing.numberAfter, timing.reduced, total]);
 
   const rise = (delay: number, duration: number) =>
     timing.reduced || skipped
@@ -360,7 +373,7 @@ function FinaleCard({
       x.set(centre.x);
       y.set(centre.y);
       rotate.set(timing.reduced ? 0 : tilt);
-      opacity.set(withDelay(gatherAt, withTiming(1, { duration: timing.fade, easing: out })));
+      opacity.set(stageFade(1, { duration: timing.fade, delay: gatherAt, easing: out }));
       return;
     }
     x.set(start.x);
@@ -396,14 +409,16 @@ function FinaleCard({
         y.set(centre.y + rest.y);
         rotate.set(rest.rotate);
         scale.set(rest.scale);
-        opacity.set(timing.reduced && !skipped ? withTiming(1, { duration: timing.fade }) : 1);
+        opacity.set(
+          timing.reduced && !skipped ? stageFade(1, { duration: timing.fade, easing: out }) : 1,
+        );
       } else {
-        opacity.set(skipped ? 0 : withTiming(0, { duration: timing.fade, easing: out }));
+        opacity.set(skipped ? 0 : stageFade(0, { duration: timing.fade, easing: out }));
       }
       return;
     }
     if (!rest) {
-      opacity.set(withTiming(0, { duration: timing.fade, easing: out }));
+      opacity.set(stageFade(0, { duration: timing.fade, easing: out }));
       return;
     }
     const spring = {

@@ -59,6 +59,7 @@ import {
   cycleBoundaryAfter,
   nextSheet,
   pickedFlights,
+  STAGE_HAPTICS,
   type StageBeat,
   type StageSheet,
   stackFlights,
@@ -83,7 +84,7 @@ import { useConfirmGrouping } from "@/capture/use-confirm-grouping";
 import { useConfirmVision } from "@/capture/use-confirm-vision";
 import { useHangUp } from "@/capture/use-hang-up";
 import { usePersistedCaptureSession } from "@/capture/usePersistedCaptureSession";
-import { useKitTheme } from "@/kit-theme";
+import { performHaptic, useKitTheme } from "@/kit-theme";
 import { copy } from "@/locales";
 import { stickySize } from "@/prefs/stickySizeStore";
 import { useVisionSwitch } from "@/prefs/vision-switch-device";
@@ -162,6 +163,18 @@ export function StageScreen({ thumbs: pickedThumbs, exported, sessionId }: Stage
   const [thumbs] = useState(() => [...pickedThumbs]);
   const total = thumbs.length;
   const picked = useMemo(() => pickedFlights(total, timing), [timing, total]);
+
+  // The tap on "Sortér" in the app's own picker mounts the stage with the picker's copying
+  // progress; its light impact plays now, the frame the photos lift (design lock, "Haptics").
+  // A stage built after the system picker has no such tap in this frame, so it stays quiet.
+  const [sortTapped] = useState(() => exported !== null);
+  const sortPlayedRef = useRef(false);
+  useEffect(() => {
+    if (sortTapped && !sortPlayedRef.current) {
+      sortPlayedRef.current = true;
+      performHaptic(theme, STAGE_HAPTICS.sort);
+    }
+  }, [sortTapped, theme]);
 
   // Vision and the session, as the overview runs them.
   const { accessToken: sessionToken, entitlement, requestPremiumAccess } = useAuth();

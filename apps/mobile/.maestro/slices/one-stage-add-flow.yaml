@@ -1,0 +1,131 @@
+# Device flow for the one-stage add flow (spec .scratch/one-stage-add-flow/spec.md, slice 6): seven
+# photos through all five beats on one stage, picked → preparing → finding and sorting → reading
+# (rows) → hung up.
+#
+#   apps/mobile/.maestro/run-local.sh slices/one-stage-add-flow.yaml
+#
+# run-local.sh turns Reduce Motion on for the run, so the recording shows the reduced beats: the
+# pile stands still, found cards and rows fade in, the finale cross-fades without a fan. Haptics
+# and 120 Hz pacing cannot be seen in a simulator; they are on the on-device list in the PR.
+#
+# design-sections: Trøjerummet 6: motion
+# simulator-photos: barca-blue-away-2007-front, argentina-home-2022-messi-back, argentina-home-2022-messi-front, argentina-home-2006-back, argentina-home-2006-front, arsenal-red-home-o2-back, arsenal-red-home-o2-front
+#
+# FIXTURE: the Test Collector's Vision answers are fixed (VISION_FIXED_FOR_TEST_COLLECTOR), so the
+# seven photos come back as known jerseys and a row can be finished with size and condition alone.
+appId: app.kitcollective.mobile
+name: one-stage-add-flow
+---
+- runFlow:
+    file: ../subflows/sign-in.yaml
+    env:
+      EMAIL: ${MAESTRO_COLLECTOR_EMAIL}
+- startRecording: kc__one-stage-add-flow
+- tapOn:
+    id: collection-add
+- extendedWaitUntil:
+    visible:
+      id: capture-source-gallery
+    timeout: 10000
+- tapOn:
+    id: capture-source-gallery
+- tapOn: Fotos
+- extendedWaitUntil:
+    visible: "Allow Full Access|Tillad fuld adgang"
+    timeout: 5000
+    optional: true
+- runFlow:
+    when:
+      visible: "Allow Full Access|Tillad fuld adgang"
+    commands:
+      - tapOn: "Allow Full Access|Tillad fuld adgang"
+- extendedWaitUntil:
+    visible:
+      id: pick-photo-0
+    timeout: 60000
+- waitForAnimationToEnd:
+    timeout: 5000
+# On a simulator created today the seven fixture photos are today's and chosen already. On an older
+# one the picker opens with nothing chosen and the fixtures are the first seven cells.
+- runFlow:
+    when:
+      visible: "Vælg fotos"
+    commands:
+      - tapOn:
+          id: pick-photo-0
+      - tapOn:
+          id: pick-photo-1
+      - tapOn:
+          id: pick-photo-2
+      - tapOn:
+          id: pick-photo-3
+      - tapOn:
+          id: pick-photo-4
+      - tapOn:
+          id: pick-photo-5
+      - tapOn:
+          id: pick-photo-6
+- extendedWaitUntil:
+    visible: "Sortér 7 fotos"
+    timeout: 10000
+# Beat 1, picked: the photos lift onto the stage (light haptic on a device).
+- tapOn:
+    id: pick-confirm
+- extendedWaitUntil:
+    visible:
+      id: capture-stage
+    timeout: 15000
+- takeScreenshot: kc__one-stage-add-flow__01-picked
+# Beat 2, preparing: one pile, the counter runs.
+- extendedWaitUntil:
+    visible: "Gør 7 fotos klar"
+    timeout: 15000
+    optional: true
+- takeScreenshot: kc__one-stage-add-flow__02-preparing
+# Beat 3, finding and sorting: the condition question may come up; skipping keeps the run the same
+# whether or not it shows.
+- extendedWaitUntil:
+    visible: "Finder dine trøjer"
+    timeout: 60000
+    optional: true
+- takeScreenshot: kc__one-stage-add-flow__03-finding
+- tapOn:
+    id: sorting-condition-close
+    optional: true
+# Beat 4, reading: one row per jersey; the first gets a size and a condition so it can hang.
+- extendedWaitUntil:
+    visible:
+      id: stage-row-0
+    timeout: 90000
+- runFlow: ../subflows/settle.yaml
+- takeScreenshot: kc__one-stage-add-flow__04-rows
+- tapOn:
+    id: stage-row-0-action
+- tapOn:
+    id: stage-row-0-size-l
+- tapOn:
+    id: stage-row-0-condition
+- runFlow: ../subflows/settle.yaml
+- takeScreenshot: kc__one-stage-add-flow__05-row-ready
+# Beat 5, hung up: the number lands (success haptic on a device), then the finished buttons.
+- tapOn:
+    id: stage-hang
+- extendedWaitUntil:
+    visible:
+      id: stage-finale-number
+    timeout: 60000
+- extendedWaitUntil:
+    visible:
+      id: stage-finale-see
+    timeout: 15000
+- runFlow: ../subflows/settle.yaml
+- takeScreenshot: kc__one-stage-add-flow__06-hung-up
+- tapOn:
+    id: stage-finale-see
+- extendedWaitUntil:
+    visible:
+      id: crest-filter-bar
+    timeout: 15000
+- runFlow: ../subflows/settle.yaml
+- takeScreenshot: kc__one-stage-add-flow__07-samling-ny
+- stopRecording
