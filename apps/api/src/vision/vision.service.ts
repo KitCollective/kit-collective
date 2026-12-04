@@ -352,6 +352,9 @@ export class VisionService {
     jobId: string,
     { allowFinished = false }: { allowFinished?: boolean } = {},
   ): Promise<{ keys: string[] }> {
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(jobId)) {
+      throw new GroupingFeedRefusal("not-found");
+    }
     const [row] = await this.db
       .select({
         userId: visionLog.userId,
