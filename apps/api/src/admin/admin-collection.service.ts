@@ -41,7 +41,7 @@ import {
   userJersey,
   userJerseyPhoto,
 } from "@kit/db";
-import { KIT_TYPE_LABELS_DA } from "@kit/domain";
+import { type EntitlementSource, KIT_TYPE_LABELS_DA } from "@kit/domain";
 import {
   ConflictException,
   ForbiddenException,
@@ -63,6 +63,7 @@ import {
   isNotNull,
   isNull,
   or,
+  sql,
 } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { recordStaffAction } from "../audit/staff-audit.js";
@@ -133,54 +134,65 @@ export class AdminCollectionService {
     private readonly notifyService: NotifyService,
   ) {}
 
+  /**
+   * The Collectors list as the shared data table reads it (ticket 43): search by e-mail or handle,
+   * a view (all, on a live plan, suspended), a sort either way, the matching total, every Collector,
+   * and the matching count in each view.
+   */
   async listCollectors(query: AdminCollectorQuery): Promise<AdminCollectorList> {
-    const searchPattern = query.q ? containsPattern(query.q) : null;
-    const where = searchPattern ? ilike(user.email, searchPattern) : undefined;
+    const search = query.q ? containsPattern(query.q) : null;
+    const onPlan = sql`e.source IS NOT NULL AND (e.expires IS NULL OR e.expires > now())`;
+    const suspended = sql`u.suspended_at IS NOT NULL`;
+    const inView = { all: sql`TRUE`, plan: onPlan, suspended }[query.view];
+    const orderBy = {
+      joined: sql`u.created_at`,
+      jerseys: sql`jersey_count`,
+      email: sql`u.email`,
+    }[query.sort];
+    const direction = query.direction === "asc" ? sql`ASC` : sql`DESC`;
+    const matches = sql`FROM "user" u
+      LEFT JOIN entitlement e ON e.user_id = u.id
+      WHERE (${search}::text IS NULL OR u.email ILIKE ${search} OR u.handle ILIKE ${search})`;
 
-    const [counted] = await this.db.select({ total: count() }).from(user).where(where);
-    const userRows = await this.db
-      .select({
-        id: user.id,
-        email: user.email,
-        role: user.role,
-        createdAt: user.createdAt,
-      })
-      .from(user)
-      .where(where)
-      .orderBy(desc(user.createdAt), desc(user.id))
-      .limit(query.limit)
-      .offset(query.offset);
-
-    const jerseyCountRows =
-      userRows.length === 0
-        ? []
-        : await this.db
-            .select({
-              userId: userJersey.userId,
-              jerseyCount: count(userJersey.id),
-            })
-            .from(userJersey)
-            .where(
-              inArray(
-                userJersey.userId,
-                userRows.map((row) => row.id),
-              ),
-            )
-            .groupBy(userJersey.userId);
-
-    const countsByUser = new Map(
-      jerseyCountRows.map((row) => [row.userId, Number(row.jerseyCount)]),
+    const rows = await this.db.execute<{
+      id: string;
+      email: string;
+      role: "user" | "admin";
+      created_at: string;
+      handle: string;
+      plan: EntitlementSource | null;
+      suspended: boolean;
+      jersey_count: number;
+    }>(sql`SELECT u.id, u.email, u.role, u.created_at, u.handle,
+              CASE WHEN ${onPlan} THEN e.source ELSE NULL END AS plan,
+              ${suspended} AS suspended,
+              (SELECT count(*)::int FROM user_jersey j WHERE j.user_id = u.id) AS jersey_count
+       ${matches} AND ${inView}
+       ORDER BY ${orderBy} ${direction}, u.id ${direction}
+       LIMIT ${query.limit} OFFSET ${query.offset}`);
+    const counts = await this.db.execute<{ all: number; plan: number; suspended: number }>(
+      sql`SELECT count(*)::int AS all,
+                 (count(*) FILTER (WHERE ${onPlan}))::int AS plan,
+                 (count(*) FILTER (WHERE ${suspended}))::int AS suspended
+          ${matches}`,
     );
+    const [everyone] = await this.db.select({ total: count() }).from(user);
+    const views = counts.rows[0] ?? { all: 0, plan: 0, suspended: 0 };
 
     return adminCollectorListSchema.parse({
-      total: counted?.total ?? 0,
-      rows: userRows.map((row) => ({
+      total: views[query.view],
+      totalAll: everyone?.total ?? 0,
+      views,
+      rows: rows.rows.map((row) => ({
         id: row.id,
         email: row.email,
         role: row.role,
-        jerseyCount: countsByUser.get(row.id) ?? 0,
-        createdAt: row.createdAt.toISOString(),
+        jerseyCount: row.jersey_count,
+        createdAt: new Date(row.created_at).toISOString(),
         monogram: monogramFromEmail(row.email),
+        handle: row.handle,
+        plan: row.plan,
+        suspended: row.suspended,
       })),
     });
   }

@@ -1,4 +1,4 @@
-import { JERSEY_SIZES, KIT_TYPES, USER_JERSEY_PHOTO_ROLES } from "@kit/domain";
+import { ENTITLEMENT_SOURCES, JERSEY_SIZES, KIT_TYPES, USER_JERSEY_PHOTO_ROLES } from "@kit/domain";
 import { z } from "zod";
 import { entitlementSchema } from "../billing/entitlement.js";
 import { jerseyConditionSchema } from "../collection/condition.js";
@@ -14,8 +14,18 @@ export const adminPageQuerySchema = z
 
 export type AdminPageQuery = z.infer<typeof adminPageQuerySchema>;
 
+const count = z.number().int().nonnegative();
+
+/** The Collectors list's views, sorts and their directions (ticket 43). */
+export const ADMIN_COLLECTOR_VIEWS = ["all", "plan", "suspended"] as const;
+export const ADMIN_COLLECTOR_SORTS = ["joined", "jerseys", "email"] as const;
+export const SORT_DIRECTIONS = ["asc", "desc"] as const;
+
 export const adminCollectorQuerySchema = adminPageQuerySchema.extend({
   q: z.string().trim().optional(),
+  view: z.enum(ADMIN_COLLECTOR_VIEWS).default("all"),
+  sort: z.enum(ADMIN_COLLECTOR_SORTS).default("joined"),
+  direction: z.enum(SORT_DIRECTIONS).default("desc"),
 });
 
 export type AdminCollectorQuery = z.infer<typeof adminCollectorQuerySchema>;
@@ -28,6 +38,10 @@ export const adminCollectorRowSchema = z
     jerseyCount: z.number().int().nonnegative(),
     createdAt: z.string().datetime(),
     monogram: z.string().min(1).max(3),
+    handle: z.string(),
+    /** The source of a live Entitlement, or null when the Collector is on no plan. */
+    plan: z.enum(ENTITLEMENT_SOURCES).nullable(),
+    suspended: z.boolean(),
   })
   .strict();
 
@@ -35,7 +49,12 @@ export type AdminCollectorRow = z.infer<typeof adminCollectorRowSchema>;
 
 export const adminCollectorListSchema = z
   .object({
+    /** Rows matching the search and the view. */
     total: z.number().int().nonnegative(),
+    /** Every Collector, whatever the search and view. */
+    totalAll: z.number().int().nonnegative(),
+    /** Rows matching the search in each view. */
+    views: z.object({ all: count, plan: count, suspended: count }).strict(),
     rows: z.array(adminCollectorRowSchema),
   })
   .strict();

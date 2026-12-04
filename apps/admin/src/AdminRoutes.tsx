@@ -8,6 +8,7 @@ import { ClubDrillPage } from "./pages/ClubDrillPage.js";
 import { ClubSeasonDrillPage } from "./pages/ClubSeasonDrillPage.js";
 import { CollectorJerseyDrillPage } from "./pages/CollectorJerseyDrillPage.js";
 import { CollectorsPage } from "./pages/CollectorsPage.js";
+import { CollectorsTable } from "./pages/CollectorsTable.js";
 import { CollectorUserDrillPage } from "./pages/CollectorUserDrillPage.js";
 import { ConversationDrillPage } from "./pages/ConversationDrillPage.js";
 import { IngestCoveragePage } from "./pages/IngestCoveragePage.js";
@@ -47,10 +48,7 @@ export const adminRoutes = (
           path="/conversations"
           element={<CollectorsPage key="conversations" tables={["conversations"]} />}
         />
-        <Route
-          path="/collectors"
-          element={<Moved otherwise={<CollectorsPage key="collectors" tables={["user"]} />} />}
-        />
+        <Route path="/collectors" element={<Moved otherwise={<CollectorsTable />} />} />
         <Route path="/jerseys" element={<CollectorsPage key="jerseys" tables={["jersey"]} />} />
         <Route path="/offer" element={<OfferDrillPage />} />
         <Route path="/clubs" element={<MasterDataPage key="club" table="club" />} />
