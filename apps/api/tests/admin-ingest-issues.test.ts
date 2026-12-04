@@ -335,4 +335,20 @@ describe("Admin ingest issues", () => {
     expect(response.statusCode).toBe(200);
     expect(Object.keys(JSON.parse(response.body)).sort()).toEqual(["items", "summary"]);
   });
+
+  it("lists and filters an issue the image worker raised", async () => {
+    // The image worker records its own stage (migration 0050); the list must not fail on it.
+    await recordIssue(pool, {
+      code: "image_fetch_failed",
+      severity: "warning",
+      stage: "image",
+      message: "Kit image could not be downloaded",
+      fingerprint: "image:image_fetch_failed:demo",
+    });
+    const all = await get("/v1/admin/ingest/issues");
+    expect(all.statusCode, all.body).toBe(200);
+    const images = await list("?stage=image");
+    expect(images.rows.map((row) => row.code)).toEqual(["image_fetch_failed"]);
+    expect(images.rows[0]?.stage).toBe("image");
+  });
 });

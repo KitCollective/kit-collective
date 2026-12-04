@@ -41,7 +41,7 @@ function savedSentence({ issuesResolved, pagesQueued }: AdminIngestMappingSaveRe
 }
 
 /** Source values and what they mean in master data, the most-carried first (ticket 39). */
-export function IngestMappingsTable() {
+export function IngestMappingsTable({ onSaved }: { onSaved?: () => void } = {}) {
   const { params: address, page, change } = useListAddress();
   const view = oneOf(INGEST_MAPPING_VIEWS, address.get("mapping")) ?? "unmapped";
   const kind = oneOf(INGEST_MAPPING_KINDS, address.get("kind"));
@@ -67,6 +67,8 @@ export function IngestMappingsTable() {
       change({ page: Math.min(page - 1, lastPage(data.total - 1)) });
     }
     setRevision((value) => value + 1);
+    // A queued reparse changes the page's active jobs.
+    onSaved?.();
   }
 
   return (
