@@ -15,6 +15,8 @@ import {
   bestFind,
   countUp,
   type FinaleJersey,
+  fanRest,
+  finaleCard,
   finaleJerseys,
   finaleOutcome,
   finalePlan,
@@ -288,5 +290,39 @@ describe("countUp: the big number lands on what was saved", () => {
     expect(countUp(0, 5, 7, 700)).toBe(5);
     expect(countUp(700, 5, 7, 700)).toBe(7);
     expect(countUp(10, 0, 7, 0)).toBe(7);
+  });
+});
+
+describe("the fan stays on screen", () => {
+  const theme = buildTheme({ scheme: "light", reduceMotion: false });
+  const tokenWidth = theme.size.rowTall * 2;
+
+  /** Half the horizontal reach of a card turned `rotate` degrees about its centre. */
+  function halfReach(width: number, height: number, rotate: number) {
+    const turn = (Math.abs(rotate) * Math.PI) / 180;
+    return (width * Math.cos(turn) + height * Math.sin(turn)) / 2;
+  }
+
+  it.each([320, 375, 390, 402, 440])("on a %i pt wide screen, with the hero centred", (screen) => {
+    const card = finaleCard(tokenWidth, screen);
+    const height = card / theme.size.tileAspect;
+    const centre = screen / 2;
+    for (const index of [0, 1, 2]) {
+      const rest = fanRest(index, height, screen);
+      const half = halfReach(card * rest.scale, height * rest.scale, rest.rotate);
+      expect(centre + rest.x - half).toBeGreaterThanOrEqual(theme.space.sm);
+      expect(centre + rest.x + half).toBeLessThanOrEqual(screen - theme.space.sm);
+    }
+    expect(fanRest(0, height, screen)).toEqual({ x: 0, y: 0, rotate: 0, scale: 1 });
+  });
+
+  it("puts the side cards out to either side, tilted away from the hero", () => {
+    const left = fanRest(1, 150, 390);
+    const right = fanRest(2, 150, 390);
+    expect(left.x).toBeLessThan(0);
+    expect(right.x).toBe(-left.x);
+    expect(left.rotate).toBe(-right.rotate);
+    expect(left.rotate).toBeLessThan(0);
+    expect(left.scale).toBeLessThan(1);
   });
 });

@@ -19,6 +19,8 @@ import {
   type FinalePlan,
   type FinaleTiming,
   type FinaleView,
+  fanRest,
+  finaleCard,
 } from "@/capture/stage-finale-model";
 import { useKitTheme } from "@/kit-theme";
 import type { Theme } from "@/kit-theme/theme";
@@ -28,19 +30,17 @@ import { Button, Inline, Inset, Stack, Text } from "@/ui";
 const SETTLE_FROM = 1.02;
 /** Each gathered card lies a little askew, so the stack looks laid by hand (degrees). */
 const STACK_TILT = [-4, 5, -2, 3, -5, 2, -1, 4] as const;
-/** The fan: the hero in the middle, two cards out to the sides, tilted and a little smaller. */
-const FAN_TILT = 14;
-const FAN_SIDE_SCALE = 0.88;
 
 /** Where a row's front photo was on screen at the tap, in the finale's frame. */
 export type CardStart = { x: number; y: number; width: number };
 
 function finaleStyle(theme: Theme, width: number) {
-  const cardWidth = theme.size.rowTall * 2;
+  const cardWidth = finaleCard(theme.size.rowTall * 2, width);
   const cardHeight = cardWidth / theme.size.tileAspect;
   return {
     cardWidth,
     cardHeight,
+    screenWidth: width,
     /** The stack's centre. */
     centre: { x: width / 2, y: theme.space.lg + cardHeight / 2 },
     /** Room the cards take above the number, with the fan's lower sides. */
@@ -299,20 +299,6 @@ export function StageFinale({
   );
 }
 
-/** Where fan position `index` rests, from the stack's centre. */
-function fanRest(index: number, style: FinaleStyle) {
-  if (index === 0) {
-    return { x: 0, y: 0, rotate: 0, scale: 1 };
-  }
-  const side = index === 1 ? -1 : 1;
-  return {
-    x: side * style.cardWidth * 0.9,
-    y: style.cardHeight * 0.12,
-    rotate: side * FAN_TILT,
-    scale: FAN_SIDE_SCALE,
-  };
-}
-
 /**
  * One jersey's front photo: from its row into the stack in an arc (x eases in and out, y eases
  * out, so the path bends), a small settle, then out into the fan or away. Translate, rotate,
@@ -398,7 +384,7 @@ function FinaleCard({
     if (fan === null && !fading) {
       return;
     }
-    const rest = fan === null ? null : fanRest(fan, style);
+    const rest = fan === null ? null : fanRest(fan, style.cardHeight, style.screenWidth);
     if (skipped || timing.reduced) {
       if (rest) {
         x.set(centre.x + rest.x);

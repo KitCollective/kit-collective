@@ -4,6 +4,7 @@ import { deleteUserJerseys, fetchCollectionJerseys } from "@/api/collection";
 import { useAuth } from "@/auth/AuthProvider";
 import { recordHangUp } from "@/collection/new-since-hang-up";
 import { copy } from "@/locales";
+import { writePlaceOverview } from "@/navigation/place-overview-cache";
 import { securePromptStore } from "@/profile-prompt/secure-prompt-store";
 import { bulkOverviewView } from "./bulkOverview";
 import { loadPersistedCaptureSession } from "./captureFlow";
@@ -100,6 +101,19 @@ export function useHangUp({
       const earlier = batchRef.current?.hung.map((entry) => entry.jerseyId) ?? [];
       const saved = result.saved.map((entry) => entry.jerseyId);
       void recordHangUp(securePromptStore, userId, [...earlier, ...saved], Date.now());
+    }
+    // Samling shows its cached list first: refresh it now, so "Se trøjerne" lands on the new
+    // jerseys instead of the collection as it was before the hang-up.
+    if (accessToken && result.saved.length > 0) {
+      fetchCollectionJerseys(accessToken).then(
+        ({ jerseys }) =>
+          writePlaceOverview("collection", {
+            jerseys,
+            allJerseys: jerseys,
+            totalJerseyCount: jerseys.length,
+          }),
+        () => undefined,
+      );
     }
     if (leftRef.current) {
       return;

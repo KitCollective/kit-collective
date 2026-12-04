@@ -312,3 +312,33 @@ export function countUp(elapsed: number, from: number, to: number, duration: num
   const eased = 1 - (1 - share) ** 3;
   return Math.min(to, from + Math.round(eased * (to - from)));
 }
+
+/**
+ * The fan: the hero in the middle, two cards out to the sides, tilted and a little smaller. Sizes
+ * follow the prototype (v7) on its 390 pt screen: the hero is 118 wide, the side cards' centres sit
+ * 113 out and 11 lower; so the fan scales with the screen and never runs off its edges.
+ */
+const FAN_TILT = 14;
+const FAN_SIDE_SCALE = 0.88;
+const HERO_SHARE = 118 / 390;
+const SIDE_SHARE = 113 / 390;
+const SIDE_DROP = 11 / 154;
+
+/** The finale card's width on a screen `screenWidth` wide: the size token, narrowed to fit. */
+export function finaleCard(tokenWidth: number, screenWidth: number): number {
+  return Math.min(tokenWidth, Math.round(screenWidth * HERO_SHARE));
+}
+
+/** Where fan position `index` rests, from the stack's centre. */
+export function fanRest(index: number, cardHeight: number, screenWidth: number) {
+  if (index === 0) {
+    return { x: 0, y: 0, rotate: 0, scale: 1 };
+  }
+  const side = index === 1 ? -1 : 1;
+  return {
+    x: side * Math.round(screenWidth * SIDE_SHARE),
+    y: cardHeight * SIDE_DROP,
+    rotate: side * FAN_TILT,
+    scale: FAN_SIDE_SCALE,
+  };
+}
