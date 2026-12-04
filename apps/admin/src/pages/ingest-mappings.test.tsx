@@ -80,6 +80,7 @@ const JOB = "00000000-0000-4000-9800-000000000001";
 let reads: URLSearchParams[];
 let targetReads: URLSearchParams[];
 let saves: unknown[];
+let budgetReads = 0;
 let saveAnswer: () => Response;
 let host: HTMLElement;
 let root: Root;
@@ -107,6 +108,7 @@ async function answer(url: URL, init?: RequestInit): Promise<Response> {
     return json({ total: 0, rows: [] });
   }
   if (path === "/admin/ingest/budget") {
+    budgetReads += 1;
     return json({
       monthlyBudget: null,
       creditsUsedThisMonth: 0,
@@ -284,7 +286,10 @@ describe("Map a value (ticket 40)", () => {
     expect(targetReads[targetReads.length - 1]?.get("q")).toBe("prem");
     await click(button("Map to Scottish Premiership"));
     const before = reads.length;
+    const budgetBefore = budgetReads;
     await click(button("Save mapping"));
+    // The queued reparse is an active job, so the budget is read again too.
+    expect(budgetReads).toBeGreaterThan(budgetBefore);
     expect(saves).toEqual([
       { kind: "competition", key: "c1", target: { type: "map", id: PREMIERSHIP } },
     ]);
