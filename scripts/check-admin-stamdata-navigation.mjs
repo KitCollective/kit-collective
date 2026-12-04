@@ -22,11 +22,11 @@ if (openRowStart === -1 || openRowEnd === -1) {
   const openRowBody = masterDataSource.slice(openRowStart, openRowEnd);
 
   const entityTypesMatch = catalogSource.match(
-    /ADMIN_STAMDATA_LIST_ENTITY_TYPES\s*=\s*\[([\s\S]*?)\]\s*as const/,
+    /ADMIN_CATALOG_LIST_ENTITY_TYPES\s*=\s*\[([\s\S]*?)\]\s*as const/,
   );
   if (!entityTypesMatch) {
     violations.push(
-      "packages/api-contract/src/admin/catalog.ts: ADMIN_STAMDATA_LIST_ENTITY_TYPES not found",
+      "packages/api-contract/src/admin/catalog.ts: ADMIN_CATALOG_LIST_ENTITY_TYPES not found",
     );
   } else {
     const entityTypes = [...entityTypesMatch[1].matchAll(/"([^"]+)"/g)].map((match) => match[1]);
