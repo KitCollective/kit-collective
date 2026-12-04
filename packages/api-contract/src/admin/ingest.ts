@@ -348,8 +348,21 @@ export const adminIngestMappingRowSchema = z
 
 export type AdminIngestMappingRow = z.infer<typeof adminIngestMappingRowSchema>;
 
+const count = z.number().int().nonnegative();
+
 export const adminIngestMappingListSchema = z
-  .object({ rows: z.array(adminIngestMappingRowSchema), total: z.number().int().nonnegative() })
+  .object({
+    rows: z.array(adminIngestMappingRowSchema),
+    total: count,
+    /** Values in each view under the kind filter: the Segmented control's counts (ticket 47). */
+    views: z.object({ unmapped: count, mapped: count, dropped: count }).strict(),
+    /** Values of each kind in the view, without the kind filter; kinds with none left out. */
+    facets: z
+      .object({
+        kind: z.array(z.object({ value: z.enum(INGEST_MAPPING_KINDS), count }).strict()),
+      })
+      .strict(),
+  })
   .strict();
 
 export type AdminIngestMappingList = z.infer<typeof adminIngestMappingListSchema>;

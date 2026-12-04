@@ -41,6 +41,7 @@ import {
   clubsOverview,
   clubsOverviewPage,
   controlIngestJob,
+  countMappings,
   createIngestJob,
   createIngestJobIn,
   creditBudget,
@@ -520,14 +521,16 @@ export class IngestService {
 
   /** Source values and what they mean, most-carried first (ticket 39). */
   async adminMappings(query: AdminIngestMappingQuery): Promise<AdminIngestMappingList> {
-    return adminIngestMappingListSchema.parse(
-      await listMappings(this.pool, {
-        kind: query.kind,
-        view: query.view,
-        limit: query.limit,
-        offset: query.offset,
-      }),
-    );
+    const filter = { kind: query.kind, view: query.view };
+    const [list, counts] = await Promise.all([
+      listMappings(this.pool, { ...filter, limit: query.limit, offset: query.offset }),
+      countMappings(this.pool, filter),
+    ]);
+    return adminIngestMappingListSchema.parse({
+      ...list,
+      views: counts.views,
+      facets: { kind: counts.kinds },
+    });
   }
 
   /** Competitions or manufacturers by name, to map a value to (ticket 40). */

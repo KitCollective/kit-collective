@@ -255,27 +255,8 @@ export type MappingRow = {
   dropped: boolean;
 };
 
-/**
- * Every competition and manufacturer value the ingest could not map, and every stored mapping,
- * with how many source pages carry it (the pages of the issues that name it). Unmapped means an
- * issue still waits on it and no mapping is stored; Mapped and Dropped are the stored mappings.
- */
-export async function listMappings(
-  db: Queryable,
-  filter: { kind?: MappingKind; view: MappingView; limit: number; offset: number },
-): Promise<{ rows: MappingRow[]; total: number }> {
-  const result = await db.query<{
-    kind: MappingKind;
-    key: string;
-    name: string | null;
-    pages: number;
-    open_issues: number;
-    internal_id: string | null;
-    target_name: string | null;
-    dropped: boolean | null;
-    total: number;
-  }>(
-    `WITH named AS (
+/** Every value an issue names joined with every stored mapping; `joined` is what the lists read. */
+const MAPPING_CTE = `WITH named AS (
        SELECT CASE i.code WHEN 'unmapped_competition' THEN 'competition' ELSE 'manufacturer' END AS kind,
               COALESCE(NULLIF(i.details->>'fkaId', ''), 'name:' || lower(i.details->>'name')) AS key,
               i.details->>'name' AS name, i.source_url_id, i.resolved_at
@@ -298,7 +279,68 @@ export async function listMappings(
               COALESCE(s.pages, 0) AS pages, COALESCE(s.open_issues, 0) AS open_issues,
               r.internal_id, r.dropped, (r.key IS NOT NULL) AS is_stored
        FROM seen s FULL JOIN stored r ON r.kind = s.kind AND r.key = s.key
-     )
+     )`;
+
+/** Which view a joined value is in, or null when it is in none (unstored, nothing waits on it). */
+const MAPPING_VIEW_SQL = `CASE
+  WHEN NOT j.is_stored AND j.open_issues > 0 THEN 'unmapped'
+  WHEN j.is_stored AND NOT j.dropped THEN 'mapped'
+  WHEN j.is_stored AND j.dropped THEN 'dropped'
+END`;
+
+export type MappingCounts = {
+  /** Values in each view, under the kind filter. */
+  views: Record<MappingView, number>;
+  /** Values of each kind in the view, without the kind filter; kinds with none are left out. */
+  kinds: { value: MappingKind; count: number }[];
+};
+
+/** How many values each view and each kind holds (ticket 47): one grouped read. */
+export async function countMappings(
+  db: Queryable,
+  filter: { kind?: MappingKind; view: MappingView },
+): Promise<MappingCounts> {
+  const result = await db.query<{ view: MappingView; kind: MappingKind; count: number }>(
+    `${MAPPING_CTE}
+     SELECT ${MAPPING_VIEW_SQL} AS view, j.kind, count(*)::int AS count
+     FROM joined j
+     WHERE ${MAPPING_VIEW_SQL} IS NOT NULL
+     GROUP BY 1, 2`,
+  );
+  const views: Record<MappingView, number> = { unmapped: 0, mapped: 0, dropped: 0 };
+  for (const row of result.rows) {
+    if (!filter.kind || row.kind === filter.kind) {
+      views[row.view] += row.count;
+    }
+  }
+  const kinds = MAPPING_KINDS.flatMap((kind) => {
+    const count = result.rows.find((row) => row.view === filter.view && row.kind === kind)?.count;
+    return count ? [{ value: kind, count }] : [];
+  });
+  return { views, kinds };
+}
+
+/**
+ * Every competition and manufacturer value the ingest could not map, and every stored mapping,
+ * with how many source pages carry it (the pages of the issues that name it). Unmapped means an
+ * issue still waits on it and no mapping is stored; Mapped and Dropped are the stored mappings.
+ */
+export async function listMappings(
+  db: Queryable,
+  filter: { kind?: MappingKind; view: MappingView; limit: number; offset: number },
+): Promise<{ rows: MappingRow[]; total: number }> {
+  const result = await db.query<{
+    kind: MappingKind;
+    key: string;
+    name: string | null;
+    pages: number;
+    open_issues: number;
+    internal_id: string | null;
+    target_name: string | null;
+    dropped: boolean | null;
+    total: number;
+  }>(
+    `${MAPPING_CTE}
      SELECT j.kind, j.key, j.name, j.pages, j.open_issues, j.internal_id, j.dropped,
             CASE j.kind
               WHEN 'competition' THEN (SELECT c.name FROM competition c WHERE c.id = j.internal_id)
@@ -310,11 +352,7 @@ export async function listMappings(
             count(*) OVER ()::int AS total
      FROM joined j
      WHERE ($1::text IS NULL OR j.kind = $1)
-       AND CASE $2::text
-             WHEN 'unmapped' THEN NOT j.is_stored AND j.open_issues > 0
-             WHEN 'mapped' THEN j.is_stored AND NOT j.dropped
-             ELSE j.is_stored AND j.dropped
-           END
+       AND ${MAPPING_VIEW_SQL} = $2::text
      ORDER BY j.pages DESC, j.name NULLS LAST, j.key
      LIMIT $3 OFFSET $4`,
     [filter.kind ?? null, filter.view, filter.limit, filter.offset],

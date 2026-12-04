@@ -7,12 +7,66 @@ import {
 } from "@kit/api-contract";
 import { useState } from "react";
 import { useApiResource } from "../api/use-api-resource.js";
+import { DataTable, type DataTableColumn } from "../components/DataTable.js";
 import { oneOf, useListAddress } from "../components/list-address.js";
 import { MapValueSheet } from "../components/MapValueSheet.js";
-import { lastPage, pageParams, TablePagination } from "../components/TablePagination.js";
+import { Segmented } from "../components/Segmented.js";
+import { lastPage, PAGE_SIZE, pageParams } from "../components/TablePagination.js";
 import { useToast } from "../components/Toast.js";
 
-const COLUMNS = 6;
+function columns(
+  view: (typeof INGEST_MAPPING_VIEWS)[number],
+  onMap: (row: AdminIngestMappingRow) => void,
+): DataTableColumn<AdminIngestMappingRow>[] {
+  return [
+    {
+      key: "value",
+      header: "Value",
+      identity: true,
+      cell: (row) => (
+        <div className="data-table-primary">
+          <div>{row.name ?? row.key}</div>
+          {row.fkaId ? <div className="data-table-meta">{`FKA ${row.fkaId}`}</div> : null}
+        </div>
+      ),
+    },
+    { key: "kind", header: "Kind", cell: (row) => formatMappingKind(row.kind) },
+    {
+      key: "pages",
+      header: "Pages",
+      numeric: true,
+      cell: (row) => <span className="data-table-mono">{row.pages}</span>,
+    },
+    {
+      key: "issues",
+      header: "Waiting issues",
+      numeric: true,
+      cell: (row) => <span className="data-table-mono">{row.openIssues}</span>,
+    },
+    {
+      key: "means",
+      header: "Means",
+      cell: (row) => (row.dropped ? "Dropped" : (row.mapsTo?.name ?? "—")),
+    },
+    {
+      key: "action",
+      header: "",
+      cell: (row) => (
+        <button
+          type="button"
+          className="btn btn-secondary"
+          aria-label={`Map ${row.name ?? row.key}`}
+          onClick={(event) => {
+            event.stopPropagation();
+            onMap(row);
+          }}
+        >
+          {view === "unmapped" ? "Map" : "Change"}
+        </button>
+      ),
+    },
+  ];
+}
 
 function formatMappingView(view: (typeof INGEST_MAPPING_VIEWS)[number]): string {
   switch (view) {
@@ -77,112 +131,59 @@ export function IngestMappingsTable({ onSaved }: { onSaved?: () => void } = {}) 
 
   return (
     <>
-      <div className="toolbar audit-filters">
-        <fieldset className="chip-group toolbar-chips">
-          <legend className="chip-group-legend">Mapping views</legend>
-          {INGEST_MAPPING_VIEWS.map((value) => (
-            <button
-              key={value}
-              type="button"
-              className="chip"
-              aria-pressed={view === value}
-              onClick={() => change({ set: { mapping: value === "unmapped" ? null : value } })}
-            >
-              {formatMappingView(value)}
-            </button>
-          ))}
-        </fieldset>
-        <div className="field season-field">
-          <label htmlFor="mapping-kind">Kind</label>
-          <select
-            id="mapping-kind"
-            value={kind ?? ""}
-            onChange={(event) => change({ set: { kind: event.target.value || null } })}
-          >
-            <option value="">Competitions and manufacturers</option>
-            {INGEST_MAPPING_KINDS.map((value) => (
-              <option key={value} value={value}>
-                {formatMappingKind(value)}
-              </option>
-            ))}
-          </select>
-        </div>
-      </div>
-
-      {error ? <div className="banner-error">{error}</div> : null}
-
-      <div className="data-table-wrap">
-        <table className="data-table">
-          <thead>
-            <tr>
-              <th scope="col">Value</th>
-              <th scope="col">Kind</th>
-              <th scope="col">Pages</th>
-              <th scope="col">Waiting issues</th>
-              <th scope="col">Means</th>
-              <th scope="col" aria-label="Actions" />
-            </tr>
-          </thead>
-          <tbody>
-            {loading ? (
-              <tr>
-                <td colSpan={COLUMNS}>
-                  <div className="empty-state data-table-empty">Loading mappings…</div>
-                </td>
-              </tr>
-            ) : error ? (
-              <tr>
-                <td colSpan={COLUMNS}>
-                  <div className="empty-state data-table-empty">Could not be loaded.</div>
-                </td>
-              </tr>
-            ) : !data || data.rows.length === 0 ? (
-              <tr>
-                <td colSpan={COLUMNS}>
-                  <div className="empty-state data-table-empty">
-                    <h2>{`No ${formatMappingView(view).toLowerCase()} values`}</h2>
-                    <p>
-                      {view === "unmapped"
-                        ? "Competitions and manufacturers the ingest could not map wait here."
-                        : "Values mapped or dropped appear here."}
-                    </p>
-                  </div>
-                </td>
-              </tr>
-            ) : (
-              data.rows.map((row) => (
-                <tr key={`${row.kind}:${row.key}`}>
-                  <td className="data-table-primary">
-                    <div>{row.name ?? row.key}</div>
-                    {row.fkaId ? <div className="data-table-meta">{`FKA ${row.fkaId}`}</div> : null}
-                  </td>
-                  <td>{formatMappingKind(row.kind)}</td>
-                  <td className="data-table-mono">{row.pages}</td>
-                  <td className="data-table-mono">{row.openIssues}</td>
-                  <td>{row.dropped ? "Dropped" : (row.mapsTo?.name ?? "—")}</td>
-                  <td className="data-table-row-actions">
-                    <button
-                      type="button"
-                      className="btn btn-secondary"
-                      aria-label={`Map ${row.name ?? row.key}`}
-                      onClick={() => setMapping(row)}
-                    >
-                      {view === "unmapped" ? "Map" : "Change"}
-                    </button>
-                  </td>
-                </tr>
-              ))
-            )}
-          </tbody>
-        </table>
-      </div>
-
-      <TablePagination
-        label="values"
-        page={page}
-        list={data}
+      <DataTable
+        label="Mappings"
+        noun="values"
+        columns={columns(view, setMapping)}
+        rows={data?.rows ?? null}
+        rowKey={(row) => `${row.kind}:${row.key}`}
+        rowLabel={(row) => row.name ?? row.key}
         loading={loading}
+        error={error}
+        onRetry={() => setRevision((value) => value + 1)}
+        sort={null}
+        onSort={() => {}}
+        page={page}
+        pageSize={PAGE_SIZE}
+        total={data?.total ?? 0}
+        // The view's values of every kind: what the kind filter narrows.
+        totalAll={(data?.facets.kind ?? []).reduce((sum, facet) => sum + facet.count, 0)}
         onPage={(next) => change({ page: next })}
+        above={
+          <Segmented
+            label="Mapping views"
+            value={view}
+            options={INGEST_MAPPING_VIEWS.map((value) => ({
+              value,
+              label: formatMappingView(value),
+              count: data?.views[value],
+            }))}
+            onChange={(next) => change({ set: { mapping: next === "unmapped" ? null : next } })}
+          />
+        }
+        filters={[
+          {
+            key: "kind",
+            label: "Kind",
+            values: (data?.facets.kind ?? []).map((facet) => ({
+              value: facet.value,
+              label: formatMappingKind(facet.value),
+              count: facet.count,
+            })),
+            selected: kind ? [kind] : [],
+            // The API takes one kind: another replaces it.
+            onChange: (next) =>
+              change({ set: { kind: next.filter((value) => value !== kind)[0] ?? null } }),
+          },
+        ]}
+        onClearFilters={() => change({ set: { kind: null } })}
+        empty={{
+          title: `No ${formatMappingView(view).toLowerCase()} values`,
+          body:
+            view === "unmapped"
+              ? "Competitions and manufacturers the ingest could not map wait here."
+              : "Values mapped or dropped appear here.",
+        }}
       />
 
       <MapValueSheet value={mapping} onCancel={() => setMapping(null)} onSaved={saved} />
