@@ -122,6 +122,20 @@ export const capture = {
     waitLine: "Vi kigger på kraver og sponsorer…",
     sizeQuestion: "Hvilken størrelse er de fleste i?",
   },
+  /** Beat 4 of the add flow's stage: the stacks became rows, and Vision reads them. */
+  rows: {
+    readingTitle: "Læser dine trøjer",
+    readCounter: (read: number, total: number, sides: number) =>
+      `${read} af ${total} · ${sides} hold`,
+    whichSeason: (side: string) => `${side} · hvilken sæson?`,
+    whichType: (side: string) => `${side} · hvilken type?`,
+    chooseSideMeta: (count: number) => `${photos(count)} · vælg hold`,
+    otherSeason: "Andet",
+    sizeAndCondition: "Størrelse og stand",
+    looseCaption: (count: number): string =>
+      count === 1 ? "Vision kunne ikke placere det" : "Vision kunne ikke placere dem",
+    noneReady: "Ingen trøjer er klar endnu",
+  },
   sorting: {
     byHand: "Sortér selv i stedet",
     byHandShort: "Sortér selv",
