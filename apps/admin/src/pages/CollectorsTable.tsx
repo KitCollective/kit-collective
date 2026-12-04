@@ -119,11 +119,11 @@ export function CollectorsTable() {
   const direction = oneOf(SORT_DIRECTIONS, address.get("direction")) ?? "asc";
   const sort: SortState = sortKey ? { key: sortKey, direction } : null;
   const plans = chosen(address.get("plan"), (value) =>
-    (ADMIN_COLLECTOR_PLAN_VALUES as readonly string[]).includes(value),
+    ADMIN_COLLECTOR_PLAN_VALUES.some((allowed) => allowed === value),
   );
   const countries = chosen(address.get("country"), (value) => value === "none" || UUID.test(value));
   const roles = chosen(address.get("role"), (value) =>
-    (ADMIN_COLLECTOR_ROLE_VALUES as readonly string[]).includes(value),
+    ADMIN_COLLECTOR_ROLE_VALUES.some((allowed) => allowed === value),
   );
   const [revision, setRevision] = useState(0);
   const [revoking, setRevoking] = useState<AdminCollectorRow | null>(null);

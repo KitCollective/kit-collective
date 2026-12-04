@@ -150,20 +150,19 @@ export class AdminCollectionService {
     const filters = { plan: query.plan, country: query.country, role: query.role };
     const filterOn = { plan: planOf, country: countryOf, role: roleOf };
     type Filter = keyof typeof filters;
+    const FILTER_NAMES: readonly Filter[] = ["plan", "country", "role"];
     /** The search and every filter but `except`, ANDed; values within one filter are ORed. */
     const matching = (except?: Filter) =>
       sql.join(
         [
           sql`(${search}::text IS NULL OR u.email ILIKE ${search} OR u.handle ILIKE ${search})`,
-          ...(Object.keys(filters) as Filter[])
-            .filter((name) => name !== except && filters[name].length > 0)
-            .map(
-              (name) =>
-                sql`${filterOn[name]} IN (${sql.join(
-                  filters[name].map((value) => sql`${value}`),
-                  sql`, `,
-                )})`,
-            ),
+          ...FILTER_NAMES.filter((name) => name !== except && filters[name].length > 0).map(
+            (name) =>
+              sql`${filterOn[name]} IN (${sql.join(
+                filters[name].map((value) => sql`${value}`),
+                sql`, `,
+              )})`,
+          ),
         ],
         sql` AND `,
       );
