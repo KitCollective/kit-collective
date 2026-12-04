@@ -115,4 +115,19 @@ export const collection: Copy["collection"] = {
   /** The active filter chip's remove action until slice 2 replaces `ActiveViewChip`. */
   clearView: (label: string) => `Remove filter ${label}`,
   favoritesMeta: (count: number) => `${count} ${count === 1 ? "jersey" : "jerseys"}`,
+  /** Samling 2.1 C: the side page (`app/(tabs)/collection/side/[sideKey].tsx`). */
+  sidePage: {
+    back: "Back to collection",
+    owned: "Your jerseys",
+    seasons: {
+      span: (from: number, to: number) =>
+        from === to ? `home jerseys from ${from}` : `home jerseys from ${from} to ${to}`,
+      progress: (owned: number, total: number) => `${owned} of ${total} home jerseys`,
+      owned: (season: string) => `The home jersey from ${season}`,
+      wish: "+ Wish",
+      wished: "Wished",
+      wishLabel: (season: string) => `Wish for the home jersey from ${season}`,
+      wishedLabel: (season: string) => `The home jersey from ${season} is on your wishlist`,
+    },
+  },
 };
