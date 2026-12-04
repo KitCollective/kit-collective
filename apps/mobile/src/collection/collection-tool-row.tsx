@@ -1,4 +1,5 @@
-import { useState } from "react";
+import type { CollectionJersey } from "@kit/api-contract";
+import { useReducer, useState } from "react";
 import { Pressable as NativePressable, TextInput, View } from "react-native";
 import type { CollectionFilters } from "@/collection/collection-filter";
 import {
@@ -10,6 +11,8 @@ import {
 import { collectionToolRowStyle, sortMenuStyle } from "@/collection/collection-tool-row-style";
 import type { CollectionSort } from "@/collection/collection-view-model";
 import type { CollectionLayout } from "@/collection/collection-view-prefs";
+import { FilterSheet } from "@/collection/filter-sheet";
+import { CLOSED_FILTER_SHEET, filterSheetReducer } from "@/collection/filter-sheet-model";
 import { Sheet } from "@/components/sheet";
 import { useKitTheme } from "@/kit-theme";
 import { copy } from "@/locales";
@@ -22,13 +25,16 @@ type CollectionToolRowProps = {
   /** Left out where the list keeps its own order (the rail): the sort pill is not shown. */
   sort?: CollectionSort;
   onSortChange?: (sort: CollectionSort) => void;
-  /** Opens the sheet "Filtrér". Left out until that sheet exists: the button is not shown. */
-  onFilterPress?: () => void;
   layout: CollectionLayout;
   onLayoutChange: (layout: CollectionLayout) => void;
   /** Left out where filters do not apply (the rail): no active filter chips. */
   filters?: CollectionFilters;
   onFiltersChange?: (filters: CollectionFilters) => void;
+  /**
+   * The list before filters (side and search applied): the sheet "Filtrér" counts over it.
+   * Left out where filters do not apply (the rail): no filter button.
+   */
+  filterBase?: CollectionJersey[];
 };
 
 /**
@@ -40,16 +46,17 @@ export function CollectionToolRow({
   onQueryChange,
   sort,
   onSortChange,
-  onFilterPress,
   layout,
   onLayoutChange,
   filters,
   onFiltersChange,
+  filterBase,
 }: CollectionToolRowProps) {
   const theme = useKitTheme();
   const style = collectionToolRowStyle(theme);
   const fontsEnabled = useKitFontsEnabled();
   const [sortOpen, setSortOpen] = useState(false);
+  const [filterSheet, dispatchFilterSheet] = useReducer(filterSheetReducer, CLOSED_FILTER_SHEET);
   const toggle = viewToggle(layout);
   const chips = filters && onFiltersChange ? activeFilterChips(filters) : [];
 
@@ -96,13 +103,13 @@ export function CollectionToolRow({
           </View>
         </Pressable>
       ) : null}
-      {onFilterPress ? (
+      {filterBase && filters ? (
         <IconButton
           variant="soft"
           icon="options-outline"
           label={copy.collection.toolRow.filter}
           testID="collection-filter"
-          onPress={onFilterPress}
+          onPress={() => dispatchFilterSheet({ type: "open", applied: filters })}
         />
       ) : null}
       <IconButton
@@ -138,6 +145,20 @@ export function CollectionToolRow({
             setSortOpen(false);
           }}
           onDismiss={() => setSortOpen(false)}
+        />
+      ) : null}
+      {filterBase && onFiltersChange ? (
+        <FilterSheet
+          visible={filterSheet.open}
+          jerseys={filterBase}
+          draft={filterSheet.draft}
+          onToggle={(choice) => dispatchFilterSheet({ type: "toggle", choice })}
+          onReset={() => dispatchFilterSheet({ type: "reset" })}
+          onApply={() => {
+            onFiltersChange(filterSheet.draft);
+            dispatchFilterSheet({ type: "close" });
+          }}
+          onDismiss={() => dispatchFilterSheet({ type: "close" })}
         />
       ) : null}
     </View>
