@@ -69,7 +69,7 @@ Slice 5 touches the hang-up code that Ét flow's slice 5 (finale) also changes. 
 
 ## Open decisions
 
-- **Views that go**: the lock's Vis kun has Åben for bud, Med spillertryk, Signeret, Mangler data. Today's views "Med bud" and "Private" are not in it. Proposal: "Med bud" is covered by the "N bud" pill and Indbakke; "Private" goes as a filter. Nicklas decides.
+- Decided 2026-12-04 (Nicklas): today's views "Med bud" and "Private" go. "Med bud" is covered by the "N bud" pill and Indbakke; "Private" is not a filter. Vis kun is exactly the lock's four.
 - **"Mangler sæson / hold" and "Mangler data"**: the collection contract requires a side and a season on every saved jersey, so these never show today. Proposal: build them from the data (they light up if the save rule ever allows a missing season) and keep them out of the filter count until then.
 - **"Nyeste" without a timestamp**: the contract has no `createdAt`. Proposal: keep the API's list order as "Nyeste", as today's "latest" does; add `createdAt` only if the order proves wrong.
 - How "Ny" behaves across several hang-ups in a row: the lock proposes the latest hang-up only.
