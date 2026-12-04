@@ -26,7 +26,7 @@ export function ConversationDrillPage() {
   return (
     <div className="drill-page">
       <div className="drill-header">
-        <BackLink to="/collectors?table=conversations" />
+        <BackLink to="/conversations" />
         <h2>
           {data ? `Conversation between ${conversationPairName(data.collectors)}` : "Conversation"}
         </h2>

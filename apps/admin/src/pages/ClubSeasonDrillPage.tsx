@@ -21,7 +21,7 @@ export function ClubSeasonDrillPage() {
   return (
     <div className="drill-page">
       <div className="drill-header">
-        <BackLink to="/stamdata" />
+        <BackLink to="/clubs" />
         <h2>{drill ? `${drill.clubLabel} · ${drill.seasonLabel}` : "Club season"}</h2>
       </div>
 

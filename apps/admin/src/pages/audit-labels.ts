@@ -104,11 +104,11 @@ export function auditTargetPath(target: Target): string | null {
     case "club":
       return target.id ? `/stamdata/clubs/${target.id}` : null;
     case "offer":
-      return "/collectors/offers";
+      return "/offer";
     case "vision_improve":
       return null;
     case "report":
-      return "/collectors?table=reports";
+      return "/reports";
     // The record names the jersey, not its owner, so there is no drill address to open.
     case "user_jersey":
       return null;

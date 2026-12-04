@@ -343,7 +343,7 @@ export function ClubDrillPage() {
   return (
     <div className="drill-page">
       <div className="drill-header">
-        <BackLink to="/stamdata" />
+        <BackLink to="/clubs" />
         <h2>{routedClub?.label ?? "Club"}</h2>
       </div>
 

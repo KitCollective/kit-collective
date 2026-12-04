@@ -21,7 +21,7 @@ export function PlayerDrillPage() {
   return (
     <div className="drill-page">
       <div className="drill-header">
-        <BackLink to="/stamdata" />
+        <BackLink to="/players" />
         <h2>{player?.label ?? "Player"}</h2>
       </div>
 
