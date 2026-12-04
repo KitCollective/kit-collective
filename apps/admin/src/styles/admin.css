@@ -2579,3 +2579,8 @@ img.monogram-slot {
   align-items: center;
   gap: var(--space-gap-sm);
 }
+
+/* A list with no record page yet: its rows are read, not opened. */
+.data-table tbody tr.data-table-row--static {
+  cursor: default;
+}

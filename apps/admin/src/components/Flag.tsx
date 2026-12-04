@@ -10,9 +10,10 @@ const FLAGS: Record<string, string> = import.meta.glob("/node_modules/flag-icons
 
 /** The bundled flag of a country by its `iso3166` code (`DK`, `gb-sct`), or null when it has none. */
 export function flagUrl(code: string | null | undefined): string | null {
-  if (!code || !/^[a-z]{2}(-[a-z]{3})?$/i.test(code)) {
+  if (!code) {
     return null;
   }
+  // Only the bundled files are keys, so nothing else (`../dk`, `zz`) finds a flag.
   return FLAGS[`/node_modules/flag-icons/flags/4x3/${code.toLowerCase()}.svg`] ?? null;
 }
 

@@ -142,14 +142,21 @@ async function answer(url: URL): Promise<Response> {
     case "/admin/auth/security/refresh":
       return new Response(null, { status: 204 });
     case "/admin/catalog/stamdata":
-      return json(
-        page(url, total, (index) => ({
+      // The catalog lists on the shared data table answer all and the filters too (ticket 47).
+      return json({
+        ...page(url, total, (index) => ({
           entityType: url.searchParams.get("entityType"),
           id: id(index),
           label: `${q || "Row"} ${index}`,
           monogram: "RO",
         })),
-      );
+        totalAll: total,
+        views: { club: total, national_team: total },
+        facets: {
+          country: [{ value: COUNTRY, label: "Denmark", code: "DK", count: total }],
+          league: [],
+        },
+      });
     default:
       throw new Error(`Unexpected request ${path}`);
   }
@@ -177,7 +184,7 @@ async function open(entry: string) {
   router = createMemoryRouter(
     createRoutesFromElements(
       <Route element={<AdminShell />}>
-        <Route path="/stamdata" element={<MasterDataPage />} />
+        <Route path="/clubs" element={<MasterDataPage table="club" />} />
         <Route path="/stamdata/leagues/:leagueId" element={<LeagueDrillPage />} />
         <Route path="/collectors" element={<CollectorsPage />} />
         <Route path="/collectors/:userId" element={<CollectorUserDrillPage />} />
@@ -275,9 +282,9 @@ afterEach(async () => {
 });
 
 describe.each([
-  // The Collectors table reads 25 at a time (ticket 43).
+  // The Collectors table reads 25 at a time (ticket 43), and so do the catalog lists (ticket 47).
   ["/collectors", "/admin/collectors?limit=25&offset=0&q=row"],
-  ["/stamdata", "/admin/catalog/stamdata?limit=50&offset=0&q=row&entityType=club"],
+  ["/clubs", "/admin/catalog/stamdata?limit=25&offset=0&entityType=club&q=row"],
 ])("Search on %s", (entry, read) => {
   it("sends one request after a pause", async () => {
     await open(entry);
@@ -316,13 +323,13 @@ describe.each([
     await type("row");
     await pause();
     expect(reads).toEqual([read]);
-    expect(range()).toContain(entry === "/collectors" ? "1–25 of 120" : "1–50 of 120");
+    expect(range()).toContain("1–25 of 120");
   });
 
   it("is dropped when the place or the table is left before the pause", async () => {
     await open(entry);
     await type("row");
-    await act(async () => router.navigate(entry === "/collectors" ? "/stamdata" : "/collectors"));
+    await act(async () => router.navigate(entry === "/collectors" ? "/clubs" : "/collectors"));
     await pause();
     expect(reads.join()).not.toContain("q=row");
     expect(field()?.value).toBe("");
@@ -331,7 +338,7 @@ describe.each([
 
 describe("Search belongs to one table", () => {
   it("does not follow from Master Data to User Data, or to the next table", async () => {
-    await open("/stamdata");
+    await open("/clubs");
     await type("row");
     await pause();
     await act(async () => router.navigate("/collectors"));
@@ -364,13 +371,12 @@ describe("Search belongs to one table", () => {
     expect(field()).toBeNull();
   });
 
-  it.each([
-    ["/collectors", "Jerseys"],
-    ["/stamdata", "Leagues"],
-  ])("drops what was typed on %s when the table changes to %s", async (entry, table) => {
-    await open(entry);
+  // The catalog's Club and National team are views of one list and keep the search, as the
+  // Collectors views do (ticket 47); the old Master Data tables were separate lists.
+  it("drops what was typed on /collectors when the table changes to Jerseys", async () => {
+    await open("/collectors");
     await type("row");
-    await press(table);
+    await press("Jerseys");
     await pause();
     expect(field()?.value).toBe("");
     expect(reads.join()).not.toContain("q=");
@@ -378,15 +384,15 @@ describe("Search belongs to one table", () => {
     await type("row");
     await pause();
     expect(reads.at(-1)).toContain("q=row");
-    await press(table === "Leagues" ? "Players" : "Users");
+    await press("Users");
     expect(field()?.value).toBe("");
     expect(reads.at(-1)).not.toContain("q=");
   });
 
-  it("empties with Clear filters", async () => {
+  it("empties with Clear search", async () => {
     total = 0;
-    await open("/stamdata?q=nobody");
-    await press("Clear filters");
+    await open("/clubs?q=nobody");
+    await press("Clear search");
     expect(field()?.value).toBe("");
     expect(reads).toHaveLength(1);
     expect(reads[0]).not.toContain("q=");
@@ -430,22 +436,21 @@ describe("The address holds the view", () => {
     expect(pressed).toEqual(["Vision labels", "Alias", "Edited"]);
   });
 
-  it("keeps the Master Data table, page and filters over a refresh", async () => {
-    await open("/stamdata");
-    await press("Leagues");
-    await press("Filters");
-    await press("Any country");
-    await press("Denmark");
+  it("keeps the Master Data view, page and filters over a refresh", async () => {
+    await open("/clubs");
+    await press("National team120");
+    await press("Filter");
+    await press("Country");
     reads = [];
-    await press("Apply");
+    await press("Denmark120");
     expect(reads).toHaveLength(1);
     await press("Next");
     await refresh();
-    expect(range()).toBe("51–100 of 120 leagues");
+    expect(range()).toBe("26–50 of 120");
     await press("Next");
     expect(reads.at(-1)).toContain(`countryIds=${COUNTRY}`);
-    await press("Filters on");
-    expect(host.querySelector(".filter-combobox-trigger")?.textContent).toContain("Denmark");
+    expect(reads.at(-1)).toContain("entityType=national_team");
+    expect(host.querySelector(".filter-token-values")?.textContent).toBe("CountryDenmark");
   });
 
   it("goes back from a drill to the same view, with the browser and with the Back link", async () => {
@@ -494,7 +499,7 @@ describe("The address holds the view", () => {
 });
 
 describe("A list that could not be read", () => {
-  it.each(["/collectors", "/stamdata"])("does not look empty on %s", async (entry) => {
+  it.each(["/collectors", "/clubs"])("does not look empty on %s", async (entry) => {
     failLists = true;
     await open(entry);
     // The shared data table says it in its body with Retry (ticket 43); the old tables in a banner.

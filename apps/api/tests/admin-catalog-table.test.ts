@@ -21,12 +21,17 @@ import { FastifyAdapter, type NestFastifyApplication } from "@nestjs/platform-fa
 import { Test } from "@nestjs/testing";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { ADMIN_OBJECT_STORE } from "../dist/admin/admin-catalog.service.js";
 import { AppModule } from "../dist/app.module.js";
+import { createMemoryObjectStore } from "../dist/collection/object-store.js";
 
 const migrationsFolder = path.join(
   path.dirname(fileURLToPath(import.meta.url)),
   "../../../packages/db/migrations",
 );
+
+const objectStore = createMemoryObjectStore();
+const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 
 const DATABASE_URL =
   process.env.API_TEST_DATABASE_URL ?? "postgresql://kit:kit@localhost:5432/kit_api_test";
@@ -84,7 +89,10 @@ describe("The catalog lists in the database (ticket 47)", () => {
     process.env.JWT_SECRET = "test-jwt-secret";
     await resetDatabase(DATABASE_URL, migrationsFolder);
 
-    const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
+    const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
+      .overrideProvider(ADMIN_OBJECT_STORE)
+      .useValue(objectStore)
+      .compile();
     app = moduleRef.createNestApplication<NestFastifyApplication>(new FastifyAdapter());
     app.setGlobalPrefix("v1");
     await app.init();
@@ -158,6 +166,7 @@ describe("The catalog lists in the database (ticket 47)", () => {
       entityId: ids.norwayTeam ?? "",
       objectKey: "marks/national_team/norway.png",
     });
+    await objectStore.putObject("marks/national_team/norway.png", PNG);
 
     ids.player = (await one(db.insert(player).values({ primaryCountryId: no }).returning())).id;
     await label("player", ids.player, "Test Player");
@@ -282,5 +291,32 @@ describe("The catalog lists in the database (ticket 47)", () => {
       league: [{ value: ids.eliteserien, label: "Testserien", count: 1 }],
     });
     expect(page.rows[0]?.countryCode).toBe("NO");
+  });
+
+  it("serves a national team's mark to Staff, and refuses a bad id", async () => {
+    const mark = await app.inject({
+      method: "GET",
+      url: `/v1/admin/catalog/national-teams/${ids.norwayTeam}/mark`,
+      headers: { authorization: `Bearer ${token}` },
+    });
+    expect(mark.statusCode).toBe(200);
+    expect(mark.headers["content-type"]).toContain("image/png");
+    const none = await app.inject({
+      method: "GET",
+      url: `/v1/admin/catalog/national-teams/${ids.denmarkTeam}/mark`,
+      headers: { authorization: `Bearer ${token}` },
+    });
+    expect(none.statusCode).toBe(404);
+    const bad = await app.inject({
+      method: "GET",
+      url: "/v1/admin/catalog/national-teams/norway/mark",
+      headers: { authorization: `Bearer ${token}` },
+    });
+    expect(bad.statusCode).toBe(400);
+    const anonymous = await app.inject({
+      method: "GET",
+      url: `/v1/admin/catalog/national-teams/${ids.norwayTeam}/mark`,
+    });
+    expect(anonymous.statusCode).toBe(401);
   });
 });

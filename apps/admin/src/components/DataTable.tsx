@@ -132,7 +132,8 @@ export function DataTable<Row>({
   rows: readonly Row[] | null;
   rowKey: (row: Row) => string;
   rowLabel: (row: Row) => string;
-  onOpen: (row: Row) => void;
+  /** Opens a row's record page; without it the rows do not open (a list with no record page). */
+  onOpen?: (row: Row) => void;
   menu?: (row: Row) => readonly MenuItem[];
   loading: boolean;
   error: string | null;
@@ -250,7 +251,7 @@ export function DataTable<Row>({
     }
     if (event.key === "Enter" || event.key === " ") {
       event.preventDefault();
-      onOpen(row);
+      onOpen?.(row);
     } else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
       event.preventDefault();
       const next = index + (event.key === "ArrowDown" ? 1 : -1);
@@ -266,7 +267,7 @@ export function DataTable<Row>({
     if (event.target instanceof Element && event.target.closest(".menu")) {
       return;
     }
-    onOpen(row);
+    onOpen?.(row);
   }
 
   let body: ReactNode;
@@ -308,6 +309,7 @@ export function DataTable<Row>({
       <tr
         key={rowKey(row)}
         data-row
+        className={onOpen ? undefined : "data-table-row--static"}
         tabIndex={index === focused ? 0 : -1}
         aria-label={rowLabel(row)}
         onFocus={() => setFocused(index)}
