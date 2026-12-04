@@ -1,8 +1,9 @@
-import { Image, ScrollView, View } from "react-native";
+import { Image, View } from "react-native";
 import Animated, { cubicBezier } from "react-native-reanimated";
 import { useMarks } from "@/catalog/use-mark";
 import { useKitTheme } from "@/kit-theme";
 import { copy } from "@/locales";
+import { SwipeLockedScrollView } from "@/navigation/place-swipe-lock";
 import { Button, Crest, IconButton, JerseyPhoto, Pressable, StatusPill, Text } from "@/ui";
 import { foundMomentKey } from "./found-moment";
 import { useFoundMoment } from "./use-found-moment";
@@ -114,8 +115,8 @@ export function WishMatch({
         />
       </View>
       {wish.others.length > 0 ? (
-        <ScrollView
-          horizontal
+        // Swipe lock (Tab bar revision 2026-12-03, rule 5): the row keeps the finger until its edge.
+        <SwipeLockedScrollView
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={style.others}
         >
@@ -133,7 +134,7 @@ export function WishMatch({
               </View>
             </Pressable>
           ))}
-        </ScrollView>
+        </SwipeLockedScrollView>
       ) : null}
     </View>
   );

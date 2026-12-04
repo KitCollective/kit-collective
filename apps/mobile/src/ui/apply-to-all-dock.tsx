@@ -44,7 +44,7 @@ export function ApplyToAllDock({
     <View testID={testID} style={style.panel}>
       <View style={style.bar}>
         <View style={style.title}>
-          <Text variant="heading" accessibilityRole="header" numberOfLines={1}>
+          <Text variant="heading" accessibilityRole="header" numberOfLines={2}>
             {title}
           </Text>
         </View>
