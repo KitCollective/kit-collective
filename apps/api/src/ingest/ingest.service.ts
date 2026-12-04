@@ -41,6 +41,7 @@ import {
   clubsOverview,
   clubsOverviewPage,
   controlIngestJob,
+  countIssues,
   countMappings,
   createIngestJob,
   createIngestJobIn,
@@ -64,7 +65,6 @@ import {
   listIssuesPage,
   listMappings,
   MAX_URLS_PER_REQUEST,
-  openIssueCounts,
   parseJobScope,
   resolveIssue,
   searchOrganizations,
@@ -351,20 +351,23 @@ export class IngestService {
 
   /** The ingest issues for Staff in Admin, with the open count per code (ticket 37). */
   async adminIssues(query: AdminIngestIssueQuery): Promise<AdminIngestIssueList> {
+    const filter = {
+      code: query.code,
+      severity: query.severity,
+      stage: query.stage,
+      open: query.open === "true",
+    };
     const [page, counts] = await Promise.all([
-      listIssuesPage(this.pool, {
-        code: query.code,
-        severity: query.severity,
-        stage: query.stage,
-        open: query.open === "true",
-        limit: query.limit,
-        offset: query.offset,
-      }),
-      openIssueCounts(this.pool),
+      listIssuesPage(this.pool, { ...filter, limit: query.limit, offset: query.offset }),
+      countIssues(this.pool, filter),
     ]);
     return adminIngestIssueListSchema.parse({
       total: page.total,
-      openByCode: counts.map((count) => ({ ...count, reason: issueReason(count.code) })),
+      views: counts.views,
+      facets: {
+        ...counts.facets,
+        code: counts.facets.code.map((facet) => ({ ...facet, label: issueReason(facet.value) })),
+      },
       rows: page.rows.map((row) => ({
         id: row.id,
         code: row.code,

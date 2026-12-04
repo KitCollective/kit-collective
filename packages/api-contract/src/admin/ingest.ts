@@ -222,14 +222,26 @@ export const adminIngestIssueRowSchema = z
 
 export type AdminIngestIssueRow = z.infer<typeof adminIngestIssueRowSchema>;
 
+const issueCount = z.number().int().nonnegative();
+
 export const adminIngestIssueListSchema = z
   .object({
     rows: z.array(adminIngestIssueRowSchema),
     total: z.number().int().nonnegative(),
-    /** Open issues per code, most first. */
-    openByCode: z.array(
-      z.object({ code: z.string(), reason: z.string(), open: z.number().int() }).strict(),
-    ),
+    /** Issues in Open and in Resolved under the filters: the Segmented control's counts. */
+    views: z.object({ open: issueCount, resolved: issueCount }).strict(),
+    /** Each filter's values in the view under the other filters, most first (ticket 47). */
+    facets: z
+      .object({
+        code: z.array(
+          z.object({ value: z.string(), label: z.string(), count: issueCount }).strict(),
+        ),
+        severity: z.array(
+          z.object({ value: ingestIssueSeveritySchema, count: issueCount }).strict(),
+        ),
+        stage: z.array(z.object({ value: ingestIssueStageSchema, count: issueCount }).strict()),
+      })
+      .strict(),
   })
   .strict();
 

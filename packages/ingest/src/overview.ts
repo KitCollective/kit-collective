@@ -537,15 +537,57 @@ export async function listIssuesPage(
   };
 }
 
-/** Open issues counted per code, most first. */
-export async function openIssueCounts(
+export type IssueFilter = { code?: string; severity?: string; stage?: string };
+type IssueFacet = keyof IssueFilter;
+const ISSUE_FACETS: readonly IssueFacet[] = ["code", "severity", "stage"];
+
+export type IssueCounts = {
+  /** Issues in Open and in Resolved, under every filter. */
+  views: { open: number; resolved: number };
+  /** Each filter's values in the view under the other filters, most first; none left out. */
+  facets: Record<IssueFacet, { value: string; count: number }[]>;
+};
+
+/** How many issues each view and each filter value holds (ticket 47): one grouped read. */
+export async function countIssues(
   db: Queryable,
-): Promise<Array<{ code: string; open: number }>> {
-  const result = await db.query<{ code: string; open: number }>(
-    `SELECT code, count(*)::int AS open FROM ingest_issue
-     WHERE resolved_at IS NULL GROUP BY code ORDER BY open DESC, code`,
+  filter: IssueFilter & { open: boolean },
+): Promise<IssueCounts> {
+  const result = await db.query<{
+    open: boolean;
+    code: string;
+    severity: string;
+    stage: string;
+    count: number;
+  }>(
+    `SELECT resolved_at IS NULL AS open, code, severity, stage, count(*)::int AS count
+     FROM ingest_issue GROUP BY 1, 2, 3, 4`,
   );
-  return result.rows;
+  const matches = (row: (typeof result.rows)[number], except?: IssueFacet) =>
+    ISSUE_FACETS.every(
+      (facet) => facet === except || !filter[facet] || row[facet] === filter[facet],
+    );
+  const views = { open: 0, resolved: 0 };
+  for (const row of result.rows) {
+    if (matches(row)) {
+      views[row.open ? "open" : "resolved"] += row.count;
+    }
+  }
+  const facet = (name: IssueFacet) => {
+    const counts = new Map<string, number>();
+    for (const row of result.rows) {
+      if (row.open === filter.open && matches(row, name)) {
+        counts.set(row[name], (counts.get(row[name]) ?? 0) + row.count);
+      }
+    }
+    return [...counts]
+      .map(([value, count]) => ({ value, count }))
+      .sort((left, right) => right.count - left.count || left.value.localeCompare(right.value));
+  };
+  return {
+    views,
+    facets: { code: facet("code"), severity: facet("severity"), stage: facet("stage") },
+  };
 }
 
 export async function issueSummary(db: Queryable): Promise<Record<string, unknown>[]> {

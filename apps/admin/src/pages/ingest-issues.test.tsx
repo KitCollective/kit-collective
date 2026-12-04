@@ -115,17 +115,40 @@ async function answer(url: URL, init?: RequestInit): Promise<Response> {
   if (path === "/admin/ingest/issues") {
     issueReads.push(url.searchParams);
     const open = url.searchParams.get("open") !== "false";
-    const code = url.searchParams.get("code");
-    const shown = issues.filter(
-      (row) => (row.resolvedAt === null) === open && (!code || row.code === code),
-    );
-    const openRows = issues.filter((row) => row.resolvedAt === null);
-    const counts = new Map<string, { code: string; reason: string; open: number }>();
-    for (const row of openRows) {
-      const seen = counts.get(row.code);
-      counts.set(row.code, { code: row.code, reason: row.reason, open: (seen?.open ?? 0) + 1 });
-    }
-    return json({ total: shown.length, rows: shown, openByCode: [...counts.values()] });
+    const facets = ["code", "severity", "stage"] as const;
+    const matches = (row: AdminIngestIssueRow, except?: (typeof facets)[number]) =>
+      facets.every((facet) => {
+        const wanted = url.searchParams.get(facet);
+        return facet === except || !wanted || row[facet] === wanted;
+      });
+    const shown = issues.filter((row) => (row.resolvedAt === null) === open && matches(row));
+    const count = (facet: (typeof facets)[number]) => {
+      const counts = new Map<string, { value: string; label: string; count: number }>();
+      for (const row of issues) {
+        if ((row.resolvedAt === null) === open && matches(row, facet)) {
+          const seen = counts.get(row[facet]);
+          counts.set(row[facet], {
+            value: row[facet],
+            label: row.reason,
+            count: (seen?.count ?? 0) + 1,
+          });
+        }
+      }
+      return [...counts.values()];
+    };
+    return json({
+      total: shown.length,
+      rows: shown,
+      views: {
+        open: issues.filter((row) => row.resolvedAt === null && matches(row)).length,
+        resolved: issues.filter((row) => row.resolvedAt !== null && matches(row)).length,
+      },
+      facets: {
+        code: count("code"),
+        severity: count("severity").map(({ value, count }) => ({ value, count })),
+        stage: count("stage").map(({ value, count }) => ({ value, count })),
+      },
+    });
   }
   throw new Error(`Unexpected request ${path}`);
 }
@@ -173,18 +196,20 @@ async function click(element: HTMLElement | undefined) {
   await settle();
 }
 
-async function choose(label: string, value: string) {
-  const select = [...host.querySelectorAll<HTMLSelectElement>("select")].find(
-    (element) => host.querySelector(`label[for="${element.id}"]`)?.textContent === label,
+const menuItems = () =>
+  [...document.querySelectorAll('[role="menuitemcheckbox"], [role="menuitem"]')].map(
+    (item) => item.textContent ?? "",
   );
-  if (!select) {
-    throw new Error(`No select ${label}`);
-  }
-  await act(async () => {
-    Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")?.set?.call(select, value);
-    select.dispatchEvent(new Event("change", { bubbles: true }));
-  });
-  await settle();
+
+/** Opens a filter from the Filter button and toggles one of its values. */
+async function pick(filter: string, value: string) {
+  await click(buttons("Filter")[0]);
+  await click(buttons(filter)[0]);
+  await click(
+    [...document.querySelectorAll<HTMLButtonElement>('[role="menuitemcheckbox"]')].find(
+      (item) => item.textContent === value,
+    ),
+  );
 }
 
 async function fill(selector: string, value: string, wait = 0) {
@@ -261,24 +286,48 @@ describe("Ingest issues (ticket 37)", () => {
     expect(first).toContain("Blocked by the source");
     expect(first).toContain("https://www.footballkitarchive.com/kit-1/");
     expect(second).toContain("validate");
-    const reasons = [...host.querySelectorAll("#issue-code option")].map((o) => o.textContent);
-    expect(reasons).toEqual(
-      expect.arrayContaining([
-        "Source returned 403 (blocked) (1)",
-        "FKA team could not be mapped to an organization (1)",
-      ]),
+    // Open and Resolved are a Segmented view with counts (ticket 47).
+    const views = [...host.querySelectorAll("fieldset")].find(
+      (fieldset) => fieldset.querySelector("legend")?.textContent === "Issue views",
     );
+    expect(
+      [...(views?.querySelectorAll(".segmented-option") ?? [])].map((option) => [
+        option.textContent,
+        option.getAttribute("aria-pressed"),
+      ]),
+    ).toEqual([
+      ["Open2", "true"],
+      ["Resolved1", "false"],
+    ]);
+    // Each reason with its count, in the Reason filter.
+    await click(buttons("Filter")[0]);
+    expect(menuItems()).toEqual(["Reason", "Severity", "Stage"]);
+    await click(buttons("Reason")[0]);
+    expect(menuItems()).toEqual([
+      "Source returned 403 (blocked)1",
+      "FKA team could not be mapped to an organization1",
+    ]);
+    expect(host.querySelector("#issue-code")).toBeNull();
   });
 
-  it("filters by reason, severity, stage and resolved, in the address", async () => {
+  it("filters by reason, severity and stage with counts, and switches to Resolved, in the address", async () => {
     await open();
-    await choose("Reason", "unmapped_team");
+    await pick("Reason", "FKA team could not be mapped to an organization1");
     expect(lastRead()?.get("code")).toBe("unmapped_team");
-    await choose("Severity", "warning");
-    expect(lastRead()?.get("severity")).toBe("warning");
-    await choose("Stage", "validate");
+    expect(rowsText()).toHaveLength(1);
+    await pick("Severity", "Error1");
+    expect(lastRead()?.get("severity")).toBe("error");
+    await pick("Stage", "Validate1");
     expect(lastRead()?.get("stage")).toBe("validate");
     expect(router.state.location.search).toContain("stage=validate");
+    // One value a filter: the chosen one again takes it off.
+    await pick("Stage", "Validate1");
+    expect(lastRead()?.get("stage")).toBeNull();
+    // A view keeps the filters; the count says what it would show.
+    await click(buttons("Resolved0")[0]);
+    expect(lastRead()?.get("open")).toBe("false");
+    expect(lastRead()?.get("code")).toBe("unmapped_team");
+    expect(router.state.location.search).toContain("open=false");
   });
 
   it("shows who resolved an issue and how", async () => {

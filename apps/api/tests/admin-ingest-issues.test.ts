@@ -185,7 +185,7 @@ describe("Admin ingest issues", () => {
   });
 
   it("lists open issues newest first, with the reason, page, team and count per code", async () => {
-    const { rows, total, openByCode } = await list();
+    const { rows, total, facets } = await list();
     expect(total).toBe(3);
     expect(rows.map((row) => row.id)).toEqual([ids.blocked, ids.team, ids.competition]);
     expect(rows[0]).toMatchObject({
@@ -202,13 +202,51 @@ describe("Admin ingest issues", () => {
       team: { fkaTeamId: "9999", name: "Inverness CT" },
     });
     expect(rows[2]).toMatchObject({ severity: "warning", url: null });
-    expect(openByCode).toEqual(
+    expect(facets.code).toEqual(
       expect.arrayContaining([
-        { code: "http_403", reason: ISSUE_CODES.http_403, open: 1 },
-        { code: "unmapped_team", reason: ISSUE_CODES.unmapped_team, open: 1 },
+        { value: "http_403", label: ISSUE_CODES.http_403, count: 1 },
+        { value: "unmapped_team", label: ISSUE_CODES.unmapped_team, count: 1 },
       ]),
     );
-    expect(openByCode.find((row) => row.code === "http_404")).toBeUndefined();
+    expect(facets.code.find((facet) => facet.value === "http_404")).toBeUndefined();
+  });
+
+  it("counts Open and Resolved under the filters, and each filter's values without itself (ticket 47)", async () => {
+    const all = await list();
+    expect(all.views).toEqual({ open: 3, resolved: 1 });
+    expect(all.facets.severity).toEqual([
+      { value: "error", count: 2 },
+      { value: "warning", count: 1 },
+    ]);
+    expect(all.facets.stage).toEqual([
+      { value: "validate", count: 2 },
+      { value: "fetch", count: 1 },
+    ]);
+    expect(all.facets.code.map((facet) => facet.value)).toEqual([
+      "http_403",
+      "unmapped_competition",
+      "unmapped_team",
+    ]);
+
+    const fetch = await list("?stage=fetch");
+    expect(fetch.views).toEqual({ open: 1, resolved: 1 });
+    // Its own values stay; the others narrow to the stage.
+    expect(fetch.facets.stage).toEqual(all.facets.stage);
+    expect(fetch.facets.severity).toEqual([{ value: "error", count: 1 }]);
+    expect(fetch.facets.code.map((facet) => facet.value)).toEqual(["http_403"]);
+
+    const warnings = await list("?severity=warning&code=unmapped_competition");
+    expect(warnings.views).toEqual({ open: 1, resolved: 0 });
+    expect(warnings.facets.severity).toEqual([{ value: "warning", count: 1 }]);
+    expect(warnings.facets.code).toEqual([
+      { value: "unmapped_competition", label: ISSUE_CODES.unmapped_competition, count: 1 },
+    ]);
+
+    // The resolved view counts its own values.
+    const resolved = await list("?open=false");
+    expect(resolved.facets.code).toEqual([
+      { value: "http_404", label: ISSUE_CODES.http_404, count: 1 },
+    ]);
   });
 
   it("filters by code, severity, stage and resolved, and pages", async () => {

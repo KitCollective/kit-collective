@@ -8,7 +8,7 @@ import {
 import { useState } from "react";
 import { useApiResource } from "../api/use-api-resource.js";
 import { DataTable, type DataTableColumn } from "../components/DataTable.js";
-import { oneOf, useListAddress } from "../components/list-address.js";
+import { oneOf, onlyPicked, useListAddress } from "../components/list-address.js";
 import { MapValueSheet } from "../components/MapValueSheet.js";
 import { Segmented } from "../components/Segmented.js";
 import { lastPage, PAGE_SIZE, pageParams } from "../components/TablePagination.js";
@@ -171,9 +171,7 @@ export function IngestMappingsTable({ onSaved }: { onSaved?: () => void } = {}) 
               count: facet.count,
             })),
             selected: kind ? [kind] : [],
-            // The API takes one kind: another replaces it.
-            onChange: (next) =>
-              change({ set: { kind: next.filter((value) => value !== kind)[0] ?? null } }),
+            onChange: (next) => change({ set: { kind: onlyPicked(kind ?? null, next) } }),
           },
         ]}
         onClearFilters={() => change({ set: { kind: null } })}
