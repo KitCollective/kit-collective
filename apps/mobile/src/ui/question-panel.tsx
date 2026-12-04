@@ -5,6 +5,7 @@ import { useStableSafeAreaInsets } from "@/theme/use-stable-safe-area-insets";
 import { Button } from "./button";
 import { questionPanelStyle } from "./question-panel-style";
 import { Text } from "./text";
+import { useLargeText } from "./use-large-text";
 
 export type QuestionPanelProps = {
   question: string;
@@ -18,7 +19,8 @@ export type QuestionPanelProps = {
 export function QuestionPanel({ question, close, children, testID }: QuestionPanelProps) {
   const theme = useKitTheme();
   const insets = useStableSafeAreaInsets();
-  const style = questionPanelStyle(theme, { bottomInset: insets.bottom });
+  const { largeText } = useLargeText();
+  const style = questionPanelStyle(theme, { bottomInset: insets.bottom, largeText });
 
   return (
     <View testID={testID} style={style.panel}>

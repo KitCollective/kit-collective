@@ -11,6 +11,7 @@ import {
 } from "../../src/capture/captureSession";
 import type { CaptureSessionState } from "../../src/capture/captureSessionTypes";
 import {
+  rowActionPlace,
   rowEvents,
   rowFlights,
   stageRowsView,
@@ -260,6 +261,12 @@ describe("stageRowsView: unknown and unfinished rows", () => {
     expect(row?.state).toBe("details");
     expect(row?.action).toBe("details");
     expect(row?.title).toBe("Arsenal");
+  });
+
+  it("answers 'vælg hold' in the club picker over the rows, not on Bekræft", () => {
+    expect(rowActionPlace("side")).toEqual({ kind: "sidePicker" });
+    expect(rowActionPlace("season")).toEqual({ kind: "route", pathname: "/(capture)/check" });
+    expect(rowActionPlace("piles")).toEqual({ kind: "route", pathname: "/(capture)/piles" });
   });
 
   it("sends a pile Vision was unsure of to the pile check", () => {

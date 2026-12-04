@@ -45,6 +45,9 @@ const collectorRow = (index: number): AdminCollectorRow => ({
   jerseyCount: 0,
   createdAt: "2026-01-01T00:00:00.000Z",
   monogram: "RO",
+  handle: `row_${index}`,
+  plan: null,
+  suspended: false,
 });
 
 const jerseyRow = (index: number) => ({
@@ -64,7 +67,12 @@ function answer(url: URL): unknown {
     case "/identity/me":
       return STAFF;
     case "/admin/collectors":
-      return page(url, totals.users, collectorRow);
+      // The Collectors table's answer since ticket 43.
+      return {
+        ...page(url, totals.users, collectorRow),
+        totalAll: totals.users,
+        views: { all: totals.users, plan: 0, suspended: 0 },
+      };
     case "/admin/collectors/jerseys":
       return page(url, totals.jerseys, (index) => ({
         ...jerseyRow(index),
@@ -170,21 +178,24 @@ afterEach(async () => {
 });
 
 describe("User Data paging", () => {
+  // The Collectors table reads 25 at a time and says "1–25 of 120" (ticket 43).
   it("shows the range, and Previous / Next walk the pages", async () => {
     await open("/collectors");
-    expect(range()).toBe("1–50 of 120 users");
+    expect(range()).toBe("1–25 of 120");
     expect(button("Previous")?.disabled).toBe(true);
 
     await press("Next");
-    expect(range()).toBe("51–100 of 120 users");
-    expect(firstRow()).toContain("row-50@example.com");
-
-    await press("Next");
-    expect(range()).toBe("101–120 of 120 users");
-    expect(button("Next")?.disabled).toBe(true);
+    expect(range()).toBe("26–50 of 120");
+    expect(firstRow()).toContain("row-25@example.com");
 
     await press("Previous");
-    expect(range()).toBe("51–100 of 120 users");
+    expect(range()).toBe("1–25 of 120");
+  });
+
+  it("stops at the last page", async () => {
+    await open("/collectors?page=5");
+    expect(range()).toBe("101–120 of 120");
+    expect(button("Next")?.disabled).toBe(true);
   });
 
   it("starts at the first page, with one request, when the search changes", async () => {
@@ -193,8 +204,8 @@ describe("User Data paging", () => {
     listRequests = [];
 
     await search("row");
-    expect(listRequests).toEqual(["?limit=50&offset=0&q=row"]);
-    expect(range()).toBe("1–50 of 120 users");
+    expect(listRequests).toEqual(["?limit=25&offset=0&q=row"]);
+    expect(range()).toBe("1–25 of 120");
   });
 
   it("starts at the first page when the table changes", async () => {
@@ -206,11 +217,13 @@ describe("User Data paging", () => {
 
   it("can go back from a page whose rows are gone", async () => {
     await open("/collectors");
-    totals.users = 50;
+    totals.users = 25;
     await press("Next");
-    expect(range()).toBe("0 of 50 users");
+    expect(range()).toBe("0 of 25");
+    // The page is empty, the list is not: no "No collectors yet".
+    expect(host.querySelector("tbody")?.textContent).not.toContain("No collectors");
     await press("Previous");
-    expect(range()).toBe("1–50 of 50 users");
+    expect(range()).toBe("1–25 of 25");
   });
 
   it("shows a dash for a jersey without a club label", async () => {

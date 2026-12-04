@@ -45,6 +45,9 @@ export class AdminCollectionController {
   listCollectors(@Query() query: Record<string, string | string[] | undefined>) {
     const parsed = adminCollectorQuerySchema.safeParse({
       q: typeof query.q === "string" ? query.q : undefined,
+      view: query.view,
+      sort: query.sort,
+      direction: query.direction,
       limit: query.limit,
       offset: query.offset,
     });
@@ -58,6 +61,9 @@ export class AdminCollectionController {
   listAllJerseys(@Query() query: Record<string, string | string[] | undefined>) {
     const parsed = adminCollectorQuerySchema.safeParse({
       q: typeof query.q === "string" ? query.q : undefined,
+      view: query.view,
+      sort: query.sort,
+      direction: query.direction,
       limit: query.limit,
       offset: query.offset,
     });

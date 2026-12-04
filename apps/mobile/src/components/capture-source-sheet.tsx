@@ -5,6 +5,7 @@ import type { ChooserVisionModel } from "@/capture/chooserVision";
 import { useKitTheme } from "@/kit-theme";
 import { copy } from "@/locales";
 import { Button, Divider, Icon, type IconName, Inline, Sheet, Stack, Switch, Text } from "@/ui";
+import { useLargeText } from "@/ui/use-large-text";
 
 type CaptureSourceSheetProps = {
   visible: boolean;
@@ -43,7 +44,8 @@ export function CaptureSourceSheet({
   onOpenPaywall,
 }: CaptureSourceSheetProps) {
   const theme = useKitTheme();
-  const style = sourceSheetStyle(theme);
+  const { largeText } = useLargeText();
+  const style = sourceSheetStyle(theme, { largeText });
 
   return (
     <Sheet
@@ -54,7 +56,7 @@ export function CaptureSourceSheet({
       dismissLabel={copy.capture.common.close}
       onModalHide={onModalHide}
     >
-      <Inline gap="md" align="stretch">
+      <View style={style.tiles}>
         {SOURCE_OPTIONS.map((option) => {
           const { title, helper } = copy.capture.source.options[option.source];
           return (
@@ -80,7 +82,7 @@ export function CaptureSourceSheet({
             </NativePressable>
           );
         })}
-      </Inline>
+      </View>
 
       <Inline gap="md" justify="between" testID="capture-vision-row">
         <View style={style.grow}>
