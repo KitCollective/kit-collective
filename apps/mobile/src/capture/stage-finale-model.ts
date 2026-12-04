@@ -5,7 +5,7 @@
  * counts up to the jerseys really saved. Pure: what the finale says, which jersey is the best
  * find, and when each of its moves starts. Every duration comes from `theme.motion`.
  */
-import type { Theme } from "@/kit-theme/theme";
+import type { HapticToken, Theme } from "@/kit-theme/theme";
 import { copy } from "@/locales";
 import { jerseyQuestion } from "./bulkOverview";
 import type { CaptureJerseyDraft, CaptureSessionState } from "./captureSessionTypes";
@@ -341,4 +341,22 @@ export function fanRest(index: number, cardHeight: number, screenWidth: number) 
     rotate: side * FAN_TILT,
     scale: FAN_SIDE_SCALE,
   };
+}
+
+/**
+ * The haptic the big number plays when it lands on the jerseys saved: success, or error when none
+ * got up (design lock, "Haptics"). Once per number: `landed` is the number it last played for, so a
+ * skip to the end after the landing stays quiet, and a retry that hangs more plays again.
+ */
+export function landingHaptic({
+  saved,
+  landed,
+}: {
+  saved: number;
+  landed: number | null;
+}): HapticToken | null {
+  if (landed === saved) {
+    return null;
+  }
+  return saved > 0 ? "success" : "error";
 }

@@ -6,6 +6,7 @@
  */
 import type { JerseyCondition, JerseySize, KitType } from "@kit/domain";
 import { markPath } from "@/catalog/side-mark";
+import type { HapticToken } from "@/kit-theme/theme";
 import { copy } from "@/locales";
 import { shortSeason } from "@/profile/profile-view-model";
 import { jerseyQuestion } from "./bulkOverview";
@@ -351,4 +352,12 @@ export function rowFlights(
   const startAt = Array.from({ length: count }, (_, index) => Math.round(index * every));
   const last = startAt[startAt.length - 1] ?? 0;
   return { startAt, move: timing.fly, endsAt: count > 0 ? last + timing.fly : 0 };
+}
+
+/**
+ * The haptic a tap on a suggestion plays: a selection tick for a season (design lock, "Haptics").
+ * A kit type is not one of the flow's haptic moments.
+ */
+export function suggestionHaptic(pick: StageRowPick): HapticToken | null {
+  return pick.kind === "season" ? "step" : null;
 }
