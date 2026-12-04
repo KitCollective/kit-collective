@@ -123,7 +123,7 @@ name: kit-296
 - tapOn:
     id: conversation-confirm-submit
 # AC 8: the hidden Conversation is not listed; with none left Indbakke is empty.
-# AC 9: Ingen samtaler endnu, one line of explanation, primary Find trøjer and secondary Åbn for bud.
+# AC 9 (Opstramning 2026-12-03): Ingen samtaler endnu and one button, Find trøjer.
 - extendedWaitUntil:
     visible:
       id: inbox-empty-find
@@ -137,17 +137,5 @@ name: kit-296
 - extendedWaitUntil:
     visible:
       id: search-input
-    timeout: 15000
-# AC 9: Åbn for bud opens Samling.
-- tapOn: Indbakke
-- extendedWaitUntil:
-    visible:
-      id: inbox-empty-open-for-bid
-    timeout: 15000
-- tapOn:
-    id: inbox-empty-open-for-bid
-- extendedWaitUntil:
-    visible:
-      id: collection-add
     timeout: 15000
 - stopRecording

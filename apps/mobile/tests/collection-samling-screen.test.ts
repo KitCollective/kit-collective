@@ -22,9 +22,9 @@ describe("Samling on the Trøjerummet system", () => {
     expect(screen()).toContain("count={totalJerseyCount}");
   });
 
-  it("starts capture straight from the empty rail, by camera or from photos", () => {
-    expect(screen()).toContain('startCaptureFrom("camera")');
-    expect(screen()).toContain('startCaptureFrom("gallery")');
+  it("starts capture from the empty rail with one button that opens the chooser", () => {
+    expect(screen()).toContain("onPress: () => void startCapture(),");
+    expect(screen()).not.toContain("startCaptureFrom(");
   });
 
   it("shows tile skeletons while loading, not a spinner", () => {
@@ -61,7 +61,7 @@ describe("Samling's draft and offline states", () => {
   });
 
   it("says when there is no connection and keeps the jerseys on screen", () => {
-    expect(screen()).toContain('variant="offline"');
+    expect(screen()).toContain("<CollectionOfflinePill />");
     expect(screen()).toContain("setOffline(isUnreachable(error))");
     expect(screen()).toContain("retryWhileOffline(");
   });

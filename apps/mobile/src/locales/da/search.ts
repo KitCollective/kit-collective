@@ -25,7 +25,6 @@ export const search = {
   offlineBody: "Søg kræver forbindelse.",
   errorTitle: "Søg kunne ikke hentes",
   emptyTitle: "Ingen trøjer at browse",
-  emptyBody: "Når andre samlere gemmer synlige trøjer, vises de her.",
   noResultsTitle: "Ingen resultater",
   noResultsBody: "Prøv et andet klub-, landsholds-, kit-, spiller- eller samlernavn.",
   noOpenForBidTitle: "Ingen trøjer åbne for bud",

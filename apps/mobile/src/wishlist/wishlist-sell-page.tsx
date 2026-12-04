@@ -20,8 +20,8 @@ const EXAMPLE = {
 };
 
 /**
- * Ønsker for a Collector without Plus: it says what the feature does, shows one example Wish and
- * one button. Nothing opens or starts by itself (docs/design-system.md → Ønsker, Without Plus).
+ * Ønsker for a Collector without Plus: one heading, one example Wish and one button (Revision
+ * 2026-12-03 · Opstramning, part 4). Nothing opens or starts by itself (docs/design-system.md → Ønsker, Without Plus).
  */
 export function WishlistSellPage({ sell, priceLoading, onPressPlus }: WishlistSellPageProps) {
   const style = wishlistSellPageStyle(useKitTheme());
@@ -32,9 +32,8 @@ export function WishlistSellPage({ sell, priceLoading, onPressPlus }: WishlistSe
       <ScreenHeader title={copy.wishlist.sell.header} />
       <ScrollView style={style.body}>
         <View style={style.pitch}>
-          <Text variant="title">{copy.wishlist.sell.title}</Text>
-          <Text variant="body" color="contentSecondary">
-            {copy.wishlist.sell.body}
+          <Text variant="title" accessibilityRole="header">
+            {copy.wishlist.sell.title}
           </Text>
         </View>
         <View

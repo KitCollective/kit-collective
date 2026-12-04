@@ -126,15 +126,16 @@ describe("Samling profile prompt and first arrival chrome", () => {
   const collection = readFileSync(join(__dirname, "../app/(tabs)/collection/index.tsx"), "utf8");
   const prompt = readFileSync(join(__dirname, "../src/profile-prompt/profile-prompt.tsx"), "utf8");
 
-  it("the prompt is dismissible and offers the profile editor", () => {
+  it("the prompt is one chip to the profile editor with a quiet close spoken Ikke nu", () => {
     expect(prompt).toContain('testID="profile-prompt"');
+    expect(prompt).toContain('testID="profile-prompt-open"');
     expect(prompt).toContain('testID="profile-prompt-dismiss"');
-    expect(copy.profilePrompt).toEqual({
-      message: "Din første trøje er gemt. Vil du udfylde din profil?",
-      open: "Udfyld profil",
-      dismiss: "Ikke nu",
-    });
-    for (const key of ["message", "open", "dismiss"]) {
+    expect(copy.profilePrompt).toEqual({ open: "Udfyld profil", dismiss: "Ikke nu" });
+    expect(prompt).toContain('size="compact"');
+    expect(prompt).toContain('trailingIcon="chevron-forward"');
+    expect(prompt).toContain("<IconButton");
+    expect(prompt).not.toContain("Banner");
+    for (const key of ["open", "dismiss"]) {
       expect(prompt).toContain(`copy.profilePrompt.${key}`);
     }
     expect(collection).toContain("ProfilePrompt");

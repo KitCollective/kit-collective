@@ -17,9 +17,7 @@ export const inbox: Copy["inbox"] = {
   },
   empty: {
     title: "No conversations yet",
-    body: "A conversation starts with a bid or a message.",
     find: "Find jerseys",
-    openForBid: "Open for bids",
   },
   pickConversation: {
     title: "Choose a conversation",

@@ -5,11 +5,11 @@ import { AppState } from "react-native";
 import { fetchCollectionJerseys } from "@/api/collection";
 import { useAuth } from "@/auth/AuthProvider";
 import { useCaptureChooser } from "@/capture/capture-chooser";
-import { type CaptureSource, startCaptureFromSource } from "@/capture/captureSourceFlow";
 import { ActiveViewChip } from "@/collection/active-view-chip";
 import { CollectionGrid } from "@/collection/collection-grid";
 import { CollectionLoading } from "@/collection/collection-loading";
 import { isUnreachable, retryWhileOffline } from "@/collection/collection-offline";
+import { CollectionOfflinePill } from "@/collection/collection-offline-pill";
 import {
   buildCollectionView,
   type CollectionSort,
@@ -49,7 +49,7 @@ import {
 import { ProfilePrompt } from "@/profile-prompt/profile-prompt";
 import { securePromptStore } from "@/profile-prompt/secure-prompt-store";
 import { useStableSafeAreaInsets } from "@/theme/use-stable-safe-area-insets";
-import { Banner, EmptyState, Inset, Screen, Text } from "@/ui";
+import { EmptyState, Inset, Screen } from "@/ui";
 import { useGridColumns } from "@/ui/use-large-text";
 
 export default function CollectionScreen() {
@@ -58,12 +58,10 @@ export default function CollectionScreen() {
 
 function CollectionHome() {
   const router = useRouter();
-  const { firstSessionResult, firstSessionArrival, firstSessionSaved } = useLocalSearchParams<{
-    firstSessionResult?: string;
+  const { firstSessionArrival, firstSessionSaved } = useLocalSearchParams<{
     firstSessionSaved?: string;
     firstSessionArrival?: string;
   }>();
-  const showResultCollectionCaption = firstSessionResult === "1";
   const savedInFirstSession = Number.parseInt(firstSessionSaved ?? "0", 10) || 0;
   const isFirstArrival = firstSessionArrival === "1";
   const { accessToken, requestPremiumAccess, user } = useAuth();
@@ -235,12 +233,6 @@ function CollectionHome() {
     }
   };
 
-  const startCaptureFrom = async (source: CaptureSource) => {
-    if (await requestPremiumAccess()) {
-      startCaptureFromSource(source, { router });
-    }
-  };
-
   const showAll = () => {
     setTeamKey(null);
     selectView("all");
@@ -252,13 +244,6 @@ function CollectionHome() {
   };
 
   const state = samlingState({ loading, loadFailed, jerseyCount: totalJerseyCount });
-  const resultCaption = showResultCollectionCaption ? (
-    <Inset x="lg" y="sm">
-      <Text variant="body" color="contentSecondary">
-        {copy.firstSession.resultCollection.budCaption}
-      </Text>
-    </Inset>
-  ) : null;
 
   if (state === "loading") {
     return (
@@ -299,7 +284,6 @@ function CollectionHome() {
       <Screen>
         <CollectionHeader onAddPress={isFirstArrival ? () => void startCapture() : undefined} />
         <DraftResumeRow />
-        {resultCaption}
         {isFirstArrival ? (
           <FirstArrivalSlot
             testID="collection-first-slot"
@@ -312,16 +296,10 @@ function CollectionHome() {
             <EmptyState
               testID="collection-empty"
               title={copy.collection.empty.title}
-              body={copy.collection.empty.body}
               action={{
-                label: copy.collection.empty.camera,
-                onPress: () => void startCaptureFrom("camera"),
-                testID: "collection-empty-camera",
-              }}
-              secondary={{
-                label: copy.collection.empty.gallery,
-                onPress: () => void startCaptureFrom("gallery"),
-                testID: "collection-empty-gallery",
+                label: copy.collection.empty.add,
+                onPress: () => void startCapture(),
+                testID: "collection-empty-add",
               }}
             />
           </Inset>
@@ -338,15 +316,7 @@ function CollectionHome() {
         layout={prefs.layout}
         onLayoutChange={selectLayout}
       />
-      {offline ? (
-        <Banner
-          testID="collection-offline"
-          variant="offline"
-          title={copy.collection.offline.title}
-          message={copy.collection.offline.message}
-        />
-      ) : null}
-      {resultCaption}
+      {offline ? <CollectionOfflinePill /> : null}
       {shouldShowProfilePrompt({
         jerseyCount: totalJerseyCount,
         state: profilePromptState,

@@ -26,7 +26,6 @@ export const search: Copy["search"] = {
   offlineBody: "Search needs a connection.",
   errorTitle: "Search couldn't be loaded",
   emptyTitle: "No jerseys to browse",
-  emptyBody: "When other collectors save visible jerseys, they show up here.",
   noResultsTitle: "No results",
   noResultsBody: "Try another club, national team, kit, player or collector name.",
   noOpenForBidTitle: "No jerseys open for bids",

@@ -12,19 +12,33 @@ const chooserPath = join(__dirname, "../src/capture/capture-chooser.tsx");
 const postSavePath = join(__dirname, "../src/components/post-save-sheet.tsx");
 
 describe("Collection empty chrome", () => {
-  it("shows the empty rail with two ways to start, from the Samling copy", () => {
+  it("shows the empty rail with one line and one button that opens the chooser", () => {
     const source = readFileSync(collectionPath, "utf8");
     const copy = readFileSync(copyPath, "utf8");
 
     expect(copy).toContain('title: "Stativet er tomt"');
-    expect(copy).toContain('camera: "Tag billeder"');
-    expect(copy).toContain('gallery: "Vælg fra fotos"');
+    expect(copy).toContain('add: "Tilføj trøje"');
+    expect(copy).not.toContain("Start med den trøje");
     expect(source).toContain("title={copy.collection.empty.title}");
-    expect(source).toContain("label: copy.collection.empty.camera");
-    expect(source).toContain("label: copy.collection.empty.gallery");
-    expect(source).toContain("collection-empty-camera");
-    expect(source).toContain("collection-empty-gallery");
+    expect(source).not.toContain("copy.collection.empty.body");
+    expect(source).toContain("label: copy.collection.empty.add");
+    expect(source).toContain("collection-empty-add");
+    expect(source).not.toContain("secondary={{");
     expect(source).not.toContain("ButtonDock");
+  });
+
+  it("shows offline as one pill whose message is its accessibility hint", () => {
+    const source = readFileSync(collectionPath, "utf8");
+    const pill = readFileSync(
+      join(__dirname, "../src/collection/collection-offline-pill.tsx"),
+      "utf8",
+    );
+
+    expect(source).toContain("{offline ? <CollectionOfflinePill /> : null}");
+    expect(source).not.toContain("<Banner");
+    expect(pill).toContain('testID="collection-offline"');
+    expect(pill).toContain("accessibilityHint={copy.collection.offline.hint}");
+    expect(pill).toContain("{copy.collection.offline.label}");
   });
 
   it("offers a retry when the collection cannot be fetched", () => {
