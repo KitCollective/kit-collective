@@ -11,6 +11,7 @@ import {
 } from "../../src/capture/captureSession";
 import type { CaptureSessionState } from "../../src/capture/captureSessionTypes";
 import {
+  rowActionPlace,
   rowEvents,
   rowFlights,
   stageRowsView,
@@ -262,6 +263,12 @@ describe("stageRowsView: unknown and unfinished rows", () => {
     expect(row?.title).toBe("Arsenal");
   });
 
+  it("answers 'vælg hold' in the club picker over the rows, not on Bekræft", () => {
+    expect(rowActionPlace("side")).toEqual({ kind: "sidePicker" });
+    expect(rowActionPlace("season")).toEqual({ kind: "route", pathname: "/(capture)/check" });
+    expect(rowActionPlace("piles")).toEqual({ kind: "route", pathname: "/(capture)/piles" });
+  });
+
   it("sends a pile Vision was unsure of to the pile check", () => {
     const start = grouped();
     const [a] = ids(start);
@@ -295,15 +302,20 @@ describe("stageRowsView: Hæng N trøjer op counts what can be saved", () => {
     const [a, b, c] = ids(state);
     state = complete(complete(complete(state, a), b, "Chelsea"), c, "Ajax");
     const hang = view(state, [read(a), read(b)]).hang;
-    expect(hang).toEqual({ count: 2, enabled: true, label: "Hæng 2 trøjer op" });
+    expect(hang).toEqual({ count: 2, enabled: true, label: "Hæng 2 trøjer op", draftIds: [a, b] });
   });
 
   it("is disabled with its own words while nothing is ready", () => {
     const hang = view(grouped(), []).hang;
-    expect(hang).toEqual({ count: 0, enabled: false, label: "Ingen trøjer er klar endnu" });
+    expect(hang).toEqual({
+      count: 0,
+      enabled: false,
+      label: "Ingen trøjer er klar endnu",
+      draftIds: [],
+    });
   });
 
-  it("waits while a settled row still misses size or condition, as the hang-up does", () => {
+  it("hangs the ready jerseys while another still misses size or condition (spec story 11)", () => {
     let state = grouped();
     const [a, b] = ids(state);
     state = complete(state, a);
@@ -311,8 +323,7 @@ describe("stageRowsView: Hæng N trøjer op counts what can be saved", () => {
     state = setDraftSeason(state, b, SEASON_A, "2011/12");
     state = selectDraftKitType(state, b, "home");
     const hang = view(state, [read(a), read(b)]).hang;
-    expect(hang.count).toBe(1);
-    expect(hang.enabled).toBe(false);
+    expect(hang).toEqual({ count: 1, enabled: true, label: "Hæng 1 trøje op", draftIds: [a] });
   });
 });
 

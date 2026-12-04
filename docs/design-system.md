@@ -611,7 +611,7 @@ This revision **supersedes** "Bulk add while Vision works" and "Fra bunke til tr
 3. Answers land one at a time (~0.3 s for stack names, ~0.45 s for rows). Beyond `LANDING_BACKLOG` (6), the backlog lands at once.
 4. A beat ends only when three things hold: its backend step is done, its minimum time on screen has passed, and its loop has finished the current cycle.
 5. A second grouping wave (more than 20 photos) only adds stacks and rows; it never re-sorts.
-6. A failure or timeout lands as an "Ukendt trøje" row through the same queue, never as a toast.
+6. A failure or timeout lands as an "Ukendt trøje" row through the same queue, never as a toast. Its "Vælg hold" opens the club picker (`ClubPickerOverlay`, seeded with what Vision read) over the stage; after a pick the row asks its season itself. Not Bekræft, and not its jersey index *(decided by Nicklas 2026-12-04)*.
 
 *Motion rules* (the animation skills, binding on this flow):
 - Easing, durations and springs come only from `theme.motion`: `easing.out` for enter and exit, `easing.inOut` for movement across the screen, and no ease-in anywhere. One move is ≤ 350 ms (≤ 700 ms in beat 5). Calm comes from rests and staggers between moves, not from slow moves.

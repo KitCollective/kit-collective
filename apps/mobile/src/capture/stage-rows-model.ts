@@ -67,6 +67,24 @@ export function suggestionPicks(suggestions: StageRowSuggestions | null): StageR
 /** What a tap on the row's pill opens: the side picker, all seasons, size and condition, the pile check. */
 export type StageRowAction = "side" | "season" | "details" | "piles";
 
+/**
+ * Where a row's pill answers its question. "Vælg hold" opens the club picker over the rows, and
+ * the row then asks its season itself; Bekræft and its jersey index are not on this path.
+ */
+export type StageRowPlace =
+  | { kind: "sidePicker" }
+  | { kind: "route"; pathname: "/(capture)/check" | "/(capture)/piles" };
+
+export function rowActionPlace(action: Exclude<StageRowAction, "details">): StageRowPlace {
+  if (action === "season") {
+    return { kind: "route", pathname: "/(capture)/check" };
+  }
+  if (action === "piles") {
+    return { kind: "route", pathname: "/(capture)/piles" };
+  }
+  return { kind: "sidePicker" };
+}
+
 export type StageRow = {
   key: string;
   state: StageRowState;
@@ -93,7 +111,8 @@ export type StageRowsView = {
   loose: { title: string; caption: string; uris: string[] } | null;
   /** Photos that did not upload, with "Prøv igen". */
   failed: { title: string; caption: string; pill: string; uris: string[] } | null;
-  hang: { count: number; enabled: boolean; label: string };
+  /** The jerseys the tap hangs up, in the rows' order. */
+  hang: { count: number; enabled: boolean; label: string; draftIds: string[] };
 };
 
 function sideOf(draft: CaptureJerseyDraft): string | null {
@@ -248,11 +267,15 @@ export function stageRowsView(
   const read = rows.filter((entry) => entry.state !== "reading");
   const sides = new Set(read.flatMap((entry) => (entry.crest ? [entry.crest.name] : []))).size;
 
-  // As the existing hang-up: every settled jersey must be complete, and it hangs the ready ones.
-  const settled = drafts.filter(
-    (draft) => byKey.has(draft.id) && hasCatalogSide(draft) && jerseyQuestion(draft) === null,
+  // Every landed jersey that can be saved hangs; the unfinished ones stay as drafts (spec story
+  // 11), so one jersey missing its size never holds back the rest.
+  const ready = drafts.filter(
+    (draft) =>
+      byKey.has(draft.id) &&
+      hasCatalogSide(draft) &&
+      jerseyQuestion(draft) === null &&
+      canSave(draft),
   );
-  const ready = settled.filter(canSave);
   const failed = uploadFailureRow(failedUris.length, [...failedUris]);
   const text = copy.capture.rows;
 
@@ -274,8 +297,9 @@ export function stageRowsView(
       : null,
     hang: {
       count: ready.length,
-      enabled: ready.length > 0 && ready.length === settled.length,
+      enabled: ready.length > 0,
       label: ready.length > 0 ? copy.capture.bulk.hang(ready.length) : text.noneReady,
+      draftIds: ready.map((draft) => draft.id),
     },
   };
 }

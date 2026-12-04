@@ -1,5 +1,6 @@
 import type { JerseyCondition, JerseySize } from "@kit/domain";
 import { Image } from "expo-image";
+import type { ComponentRef } from "react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { type LayoutRectangle, ScrollView, View } from "react-native";
 import Animated, {
@@ -28,6 +29,9 @@ import { copy } from "@/locales";
 import { Button, Crest, Inline, Stack, Text } from "@/ui";
 import { SizeSegment } from "@/ui/size-segment";
 
+/** A mounted View, as a ref holds it. */
+type ViewNode = ComponentRef<typeof View>;
+
 type Point = { x: number; y: number };
 
 /** Where beat 3 left a stack: its centre in the stage and how big its top card was drawn. */
@@ -46,6 +50,14 @@ type StageRowsProps = {
   onCondition: (key: string, condition: JerseyCondition) => void;
   onLoose: () => void;
   onRetryUpload: () => void;
+  /**
+   * Beat 5 has started: every row lets go, bottom row first (`at`, ms per row in the list's
+   * order, loose and failed rows last), and the photos of the jerseys being hung (`hidden`) give
+   * way at once to the finale's cards.
+   */
+  letGo?: { at: readonly number[]; duration: number; hidden: ReadonlySet<string> } | null;
+  /** Each jersey row's front photo, so the finale can start its cards where they stand. */
+  photoRef?: (key: string, node: ViewNode | null) => void;
 };
 
 function rowsStyle(theme: Theme) {
@@ -115,6 +127,8 @@ export function StageRows({
   onCondition,
   onLoose,
   onRetryUpload,
+  letGo = null,
+  photoRef,
 }: StageRowsProps) {
   const theme = useKitTheme();
   const style = rowsStyle(theme);
@@ -131,16 +145,32 @@ export function StageRows({
     [theme.motion.duration.base, theme.motion.easing.out, timing.reduced],
   );
   const lastStart = startAt[startAt.length - 1] ?? 0;
+  // Beat 5: the row's words fade where they stand; nothing moves.
+  const goes = (index: number) =>
+    letGo
+      ? {
+          animationName: { to: { opacity: 0 } },
+          animationDuration: letGo.duration,
+          animationDelay: letGo.at[index] ?? 0,
+          animationFillMode: "forwards" as const,
+          animationTimingFunction: cubicBezier(...theme.motion.easing.out),
+        }
+      : null;
+  const looseIndex = view.rows.length;
+  const failedIndex = looseIndex + (view.loose ? 1 : 0);
 
   return (
     <ScrollView
+      pointerEvents={letGo ? "none" : "auto"}
       testID="stage-rows"
       contentContainerStyle={{ paddingHorizontal: theme.space.lg, paddingBottom: theme.space.lg }}
     >
       {view.rows.map((row, index) => (
-        <Animated.View key={row.key} layout={rowsMove}>
+        <Animated.View key={row.key} layout={rowsMove} style={goes(index)}>
           <JerseyRow
             row={row}
+            hidden={letGo?.hidden.has(row.key) ?? false}
+            photoRef={(node) => photoRef?.(row.key, node)}
             testID={`stage-row-${index}`}
             origin={origins[index] ?? null}
             startAt={startAt[index] ?? 0}
@@ -160,7 +190,7 @@ export function StageRows({
         </Animated.View>
       ))}
       {view.loose ? (
-        <Animated.View layout={rowsMove}>
+        <Animated.View layout={rowsMove} style={goes(looseIndex)}>
           <PhotosRow
             testID="stage-row-loose"
             uris={view.loose.uris}
@@ -176,7 +206,7 @@ export function StageRows({
         </Animated.View>
       ) : null}
       {view.failed ? (
-        <Animated.View layout={rowsMove}>
+        <Animated.View layout={rowsMove} style={goes(failedIndex)}>
           <PhotosRow
             testID="stage-row-upload-failed"
             uris={view.failed.uris}
@@ -206,7 +236,12 @@ function RowPhotos({
   rowY,
   timing,
   style,
+  hidden = false,
+  frontRef,
 }: {
+  /** The finale's card has taken this photo's place. */
+  hidden?: boolean;
+  frontRef?: (node: ViewNode | null) => void;
   uris: readonly string[];
   origin: StackOrigin | null;
   startAt: number;
@@ -248,6 +283,12 @@ function RowPhotos({
     scale.set(withDelay(startAt, withTiming(1, move)));
   }, [block, opacity, origin, rowY, scale, startAt, style.photoWidth, theme, timing, x, y]);
 
+  useEffect(() => {
+    if (hidden) {
+      opacity.set(0);
+    }
+  }, [hidden, opacity]);
+
   const moved = useAnimatedStyle(() => ({
     opacity: opacity.get(),
     transform: [{ translateX: x.get() }, { translateY: y.get() }, { scale: scale.get() }],
@@ -268,7 +309,7 @@ function RowPhotos({
         </View>
       ) : null}
       {front ? (
-        <View style={style.front}>
+        <View ref={frontRef} style={style.front}>
           <Image source={{ uri: front }} contentFit="cover" transition={0} style={style.image} />
         </View>
       ) : null}
@@ -292,6 +333,8 @@ function useArrival(startAt: number, timing: StageTiming) {
 
 function JerseyRow({
   row,
+  hidden,
+  photoRef,
   testID,
   origin,
   startAt,
@@ -305,6 +348,8 @@ function JerseyRow({
   onCondition,
 }: {
   row: StageRow;
+  hidden: boolean;
+  photoRef: (node: ViewNode | null) => void;
   testID: string;
   origin: StackOrigin | null;
   startAt: number;
@@ -356,6 +401,8 @@ function JerseyRow({
       <View style={style.line}>
         <RowPhotos
           uris={row.photoUris}
+          hidden={hidden}
+          frontRef={photoRef}
           origin={origin}
           startAt={startAt}
           rowY={rowY === null ? null : rowY + theme.space.md}
