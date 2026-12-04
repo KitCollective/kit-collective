@@ -18,7 +18,8 @@
       },
       "infoPlist": {
         "NSPhotoLibraryUsageDescription": "KitCollective viser dine fotos, så du kan vælge flere billeder af dine trøjer på én gang.",
-        "PHPhotoLibraryPreventAutomaticLimitedAccessAlert": true
+        "PHPhotoLibraryPreventAutomaticLimitedAccessAlert": true,
+        "CADisableMinimumFrameDurationOnPhone": true
       }
     },
     "android": {
