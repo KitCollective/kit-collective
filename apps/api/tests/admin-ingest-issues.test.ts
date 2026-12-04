@@ -228,8 +228,12 @@ describe("Admin ingest issues", () => {
       "unmapped_team",
     ]);
 
+    expect(all.totalAll).toBe(3);
     const fetch = await list("?stage=fetch");
     expect(fetch.views).toEqual({ open: 1, resolved: 1 });
+    // Every issue in the view, whatever the filters: what "filtered from" counts.
+    expect(fetch.totalAll).toBe(3);
+    expect((await list("?open=false&stage=validate")).totalAll).toBe(1);
     // Its own values stay; the others narrow to the stage.
     expect(fetch.facets.stage).toEqual(all.facets.stage);
     expect(fetch.facets.severity).toEqual([{ value: "error", count: 1 }]);

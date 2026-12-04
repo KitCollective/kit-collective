@@ -243,6 +243,8 @@ export const adminIngestIssueListSchema = z
   .object({
     rows: z.array(adminIngestIssueRowSchema),
     total: z.number().int().nonnegative(),
+    /** Every issue in the view, whatever the filters (ticket 47). */
+    totalAll: issueCount,
     /** Issues in Open and in Resolved under the filters: the Segmented control's counts. */
     views: z.object({ open: issueCount, resolved: issueCount }).strict(),
     /** Each filter's values in the view under the other filters, most first (ticket 47). */

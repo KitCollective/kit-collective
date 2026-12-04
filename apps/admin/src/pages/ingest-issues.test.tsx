@@ -138,6 +138,7 @@ async function answer(url: URL, init?: RequestInit): Promise<Response> {
     };
     return json({
       total: shown.length,
+      totalAll: issues.filter((row) => (row.resolvedAt === null) === open).length,
       rows: shown,
       views: {
         open: issues.filter((row) => row.resolvedAt === null && matches(row)).length,
@@ -315,6 +316,8 @@ describe("Ingest issues (ticket 37)", () => {
     await pick("Reason", "FKA team could not be mapped to an organization1");
     expect(lastRead()?.get("code")).toBe("unmapped_team");
     expect(rowsText()).toHaveLength(1);
+    // The count is out of the view's issues.
+    expect(host.querySelector(".record-count")?.textContent).toBe("1–1 of 1 · filtered from 2");
     await pick("Severity", "Error1");
     expect(lastRead()?.get("severity")).toBe("error");
     await pick("Stage", "Validate1");
@@ -328,6 +331,13 @@ describe("Ingest issues (ticket 37)", () => {
     expect(lastRead()?.get("open")).toBe("false");
     expect(lastRead()?.get("code")).toBe("unmapped_team");
     expect(router.state.location.search).toContain("open=false");
+  });
+
+  it("replaces one stage with another", async () => {
+    await open();
+    await pick("Stage", "Validate1");
+    await pick("Stage", "Fetch1");
+    expect(lastRead()?.get("stage")).toBe("fetch");
   });
 
   it("shows who resolved an issue and how", async () => {

@@ -298,6 +298,9 @@ describe("Ingest coverage (ticket 38)", () => {
       ),
     );
     expect(lastRead()?.get("country")).toBe("GB-SCT");
+    // Another country replaces it.
+    await pick("Country", "NO1");
+    expect(lastRead()?.get("country")).toBe("NO");
     expect(host.querySelector("#coverage-country")).toBeNull();
   });
 

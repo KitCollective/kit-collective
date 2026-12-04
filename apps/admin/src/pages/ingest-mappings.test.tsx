@@ -287,6 +287,9 @@ describe("Ingest mappings (ticket 39)", () => {
     expect(router.state.location.search).toContain("mapping=mapped");
     expect(rowsText()[0]).toContain("Macron");
     expect(rowsText()[0]).toContain("m2");
+    // Unmapped is the default, so going back leaves it out of the address.
+    await click(button("Unmapped2"));
+    expect(router.state.location.search).not.toContain("mapping=");
   });
 
   it("marks dropped values", async () => {

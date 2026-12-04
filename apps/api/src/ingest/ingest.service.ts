@@ -369,6 +369,7 @@ export class IngestService {
     ]);
     return adminIngestIssueListSchema.parse({
       total: page.total,
+      totalAll: counts.totalAll,
       views: counts.views,
       facets: {
         ...counts.facets,

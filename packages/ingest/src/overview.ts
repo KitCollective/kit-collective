@@ -642,6 +642,8 @@ const ISSUE_FACETS: readonly IssueFacet[] = ["code", "severity", "stage"];
 export type IssueCounts = {
   /** Issues in Open and in Resolved, under every filter. */
   views: { open: number; resolved: number };
+  /** Every issue in the view, whatever the filters. */
+  totalAll: number;
   /** Each filter's values in the view under the other filters, most first; none left out. */
   facets: Record<IssueFacet, { value: string; count: number }[]>;
 };
@@ -684,6 +686,9 @@ export async function countIssues(
   };
   return {
     views,
+    totalAll: result.rows
+      .filter((row) => row.open === filter.open)
+      .reduce((sum, row) => sum + row.count, 0),
     facets: { code: facet("code"), severity: facet("severity"), stage: facet("stage") },
   };
 }

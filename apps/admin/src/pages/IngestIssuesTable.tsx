@@ -129,8 +129,7 @@ export function IngestIssuesTable() {
         page={page}
         pageSize={PAGE_SIZE}
         total={data?.total ?? 0}
-        // The view's issues of every reason: what the filters narrow.
-        totalAll={open ? (data?.views.open ?? 0) : (data?.views.resolved ?? 0)}
+        totalAll={data?.totalAll ?? 0}
         onPage={(next) => change({ page: next })}
         above={
           <Segmented
