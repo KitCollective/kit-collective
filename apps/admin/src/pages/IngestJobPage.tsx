@@ -70,6 +70,20 @@ const CONTROL_COPY: Record<
 const ITEM_COLUMNS = 5;
 
 /** One ingest job: its facts, its pages by state, and the controls its status allows. */
+/** The stored codes a job's controls and the fetch worker write; anything else is a sentence already. */
+const STATUS_REASONS: Record<string, string> = {
+  paused_by_admin: "Paused by Staff.",
+  cancelled_by_admin: "Cancelled by Staff.",
+  retry: "Queued again by Staff.",
+  credit_cap_reached: "Paused: the job reached its credit cap.",
+  firecrawl_payment_required: "Paused: Firecrawl needs payment.",
+  firecrawl_auth_failed: "Paused: Firecrawl refused our key.",
+};
+
+function statusReasonSentence(reason: string): string {
+  return Object.entries(STATUS_REASONS).find(([code]) => code === reason)?.[1] ?? reason;
+}
+
 export function IngestJobPage() {
   const { jobId } = useParams();
   const { token } = useAuth();
@@ -150,7 +164,9 @@ export function IngestJobPage() {
                 <dd className="type-mono">{formatAuthDateTime(data.createdAt)}</dd>
               </div>
             </dl>
-            {data.statusReason ? <p className="type-body">{data.statusReason}</p> : null}
+            {data.statusReason ? (
+              <p className="type-body">{statusReasonSentence(data.statusReason)}</p>
+            ) : null}
             <p className="type-caption">{formatIngestItems(data)}</p>
             <div className="toolbar toolbar--actions">
               {CONTROLS_FOR[data.status].map((control) => (

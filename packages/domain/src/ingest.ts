@@ -39,6 +39,8 @@ export const INGEST_ISSUE_STAGES = [
   "parse",
   "validate",
   "promote",
+  // The image worker downloads a kit's image to our storage (migration 0050).
+  "image",
 ] as const;
 export type IngestIssueStage = (typeof INGEST_ISSUE_STAGES)[number];
 

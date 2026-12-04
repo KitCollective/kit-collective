@@ -1,6 +1,6 @@
 # Admin operations: tickets
 
-Local tickets (no Linear for now; decided 2026-12-01). Spec: `../spec.md`. A milestone is cut when the one before is done. Milestone 1 (01 to 13) is merged on `development` (2026-12-02). Milestone 2 (14 to 20) is merged on `development` (2026-12-02). Milestone 3 (21 to 33) is merged on `development` and its demo held (2026-12-04). Milestone 4 (34 to 40) is drafted.
+Local tickets (no Linear for now; decided 2026-12-01). Spec: `../spec.md`. A milestone is cut when the one before is done. Milestone 1 (01 to 13) is merged on `development` (2026-12-02). Milestone 2 (14 to 20) is merged on `development` (2026-12-02). Milestone 3 (21 to 33) is merged on `development` and its demo held (2026-12-04). Milestone 4 (34 to 40) is merged on `development` and its demo held (2026-12-04).
 
 ## Milestone 1: Admin is correct (merged)
 
@@ -85,3 +85,5 @@ Milestone 4 is done when the demo holds: Staff starts a job for one club from Ad
 New actions and target types for the closed lists: `ingest_job.started`, `ingest_job.paused`, `ingest_job.resumed`, `ingest_job.cancelled`, `ingest_job.retried`, `ingest_issue.resolved`, `ingest_mapping.saved`; target types `ingest_job`, `ingest_issue`, `ingest_mapping`.
 
 All seven tickets are built (2026-12-04). Milestone 8's story 79 (map a value once) is met by 39 and 40. Sponsors and Kit type values are left out of the mappings (no issue waits on them); a manufacturer alias set by a mapping has no Admin page to show on yet.
+
+The demo held on 2026-12-04, in a browser against the API with #642's code and a local database: a dry run for Inverness Caledonian Thistle from Coverage (2 pages, 2 credits), the job started, paused and resumed, an issue resolved with a resolution, and an unmapped competition mapped (1 issue resolved, 1 page queued to parse again, 0 credits); the Audit table held all five steps. It found that the Issues list failed as soon as the image worker had raised an issue (its stage `image` was missing from the domain list), that a job's stop reason showed as its stored code, and that the budget's active jobs did not count a reparse a mapping had queued; all three are fixed after the milestone.

@@ -121,7 +121,7 @@ export function IngestPage() {
       {view === "issues" ? (
         <IngestIssuesTable />
       ) : view === "mappings" ? (
-        <IngestMappingsTable />
+        <IngestMappingsTable onSaved={() => setRevision((value) => value + 1)} />
       ) : view === "coverage" ? (
         <IngestCoverageTable
           onStarted={() => {
