@@ -15,6 +15,7 @@ export const STAFF_AUDIT_ACTIONS = [
   "user.suspension_lifted",
   "user.deleted",
   "user.exported",
+  "conversation.read",
 ] as const;
 export type StaffAuditAction = (typeof STAFF_AUDIT_ACTIONS)[number];
 
@@ -26,6 +27,7 @@ export const STAFF_AUDIT_TARGET_TYPES = [
   "club",
   "report",
   "user_jersey",
+  "conversation",
 ] as const;
 export type StaffAuditTargetType = (typeof STAFF_AUDIT_TARGET_TYPES)[number];
 

@@ -1,6 +1,6 @@
 # Admin operations: tickets
 
-Local tickets (no Linear for now; decided 2026-12-01). Spec: `../spec.md`. A milestone is cut when the one before is done. Milestone 1 (01 to 13) is merged on `development` (2026-12-02). Milestone 2 (14 to 20) is merged on `development` (2026-12-02). Milestone 3 (21 to 33): 21 to 29 and 32 are merged on `development` (2026-12-04); 30 and 31 are built on their own branches.
+Local tickets (no Linear for now; decided 2026-12-01). Spec: `../spec.md`. A milestone is cut when the one before is done. Milestone 1 (01 to 13) is merged on `development` (2026-12-02). Milestone 2 (14 to 20) is merged on `development` (2026-12-02). Milestone 3 (21 to 33): 21 to 32 are merged on `development` (2026-12-04); 33 is built on its own branch.
 
 ## Milestone 1: Admin is correct (merged)
 
@@ -58,6 +58,6 @@ Proposed order: 14, then 15, 16 and 17 one at a time (all three change the colle
 
 Proposed order: 21, then 23 and 24 beside 30 and 31, then 25, 27 and 28 one at a time (all three change Collector reads or the identity routes), then 22, 26 and 29 (the app), then 32 and 33.
 
-ADR-0074 is accepted (2026-12-02). Before 33 starts, Nicklas accepts ADR-0075 (proposed). Milestone 3 is done when the demo holds: a report filed from a foreign jersey shows in Reports with the jersey; Staff opens the report, reads the reported Conversation with a reason, hides the jersey and suspends the Collector; the reporter no longer finds either; every step is in the Audit table; the report is closed as actioned.
+ADR-0074 is accepted (2026-12-02). ADR-0075 is accepted (2026-12-03). Milestone 3 is done when the demo holds: a report filed from a foreign jersey shows in Reports with the jersey; Staff opens the report, reads the reported Conversation with a reason, hides the jersey and suspends the Collector; the reporter no longer finds either; every step is in the Audit table; the report is closed as actioned.
 
 Each new action and target type joins the closed lists from ticket 14: `report.closed`, `user_jersey.hidden`, `user_jersey.restored`, `user.suspended`, `user.suspension_lifted`, `user.deleted`, `user.exported`, `conversation.read`; target types `report`, `user_jersey`, `conversation`.

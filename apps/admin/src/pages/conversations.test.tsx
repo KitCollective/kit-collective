@@ -38,6 +38,7 @@ const BO = { id: "00000000-0000-4000-9000-0000000000b1", email: "b@example.com",
 const CONVERSATION = "00000000-0000-4000-9000-0000000000c1";
 const JERSEY = "00000000-0000-4000-9000-0000000000d1";
 const REPORT = "00000000-0000-4000-9000-0000000000e1";
+const OTHER = "00000000-0000-4000-9000-0000000000c2";
 
 const jersey = {
   id: JERSEY,
@@ -81,12 +82,46 @@ const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 
 let reads: URLSearchParams[];
+let opens: { path: string; body: unknown }[];
+let drill: AdminConversationDrill;
+let refuseOpen: boolean;
 let host: HTMLElement;
 let root: Root;
 let router: ReturnType<typeof createMemoryRouter>;
 
-async function answer(url: URL): Promise<Response> {
+async function answer(url: URL, init?: RequestInit): Promise<Response> {
   const path = url.pathname.replace(/^.*\/v1/, "");
+  if (path === `/admin/conversations/${CONVERSATION}/messages` && init?.method === "POST") {
+    opens.push({ path, body: JSON.parse(String(init.body)) });
+    if (refuseOpen) {
+      return json({ message: "No report names this conversation." }, 403);
+    }
+    return json({
+      reportId: REPORT,
+      messages: [
+        {
+          id: "00000000-0000-4000-9000-000000000101",
+          senderId: ANNA.id,
+          kind: "text",
+          text: "Is it still for sale?",
+          hasPhoto: false,
+          bidAmountDkk: null,
+          bidStatus: null,
+          createdAt: "2026-12-02T10:00:00.000Z",
+        },
+        {
+          id: "00000000-0000-4000-9000-000000000102",
+          senderId: BO.id,
+          kind: "bid",
+          text: null,
+          hasPhoto: false,
+          bidAmountDkk: 400,
+          bidStatus: "declined",
+          createdAt: "2026-12-02T10:05:00.000Z",
+        },
+      ],
+    });
+  }
   if (path === "/identity/me") {
     return json(STAFF);
   }
@@ -97,8 +132,8 @@ async function answer(url: URL): Promise<Response> {
     reads.push(url.searchParams);
     return json({ total: 1, rows: [ROW] });
   }
-  if (path === `/admin/conversations/${CONVERSATION}`) {
-    return json(DRILL);
+  if (path === `/admin/conversations/${CONVERSATION}` || path === `/admin/conversations/${OTHER}`) {
+    return json(drill);
   }
   if (path === "/admin/collectors") {
     return json({ total: 0, rows: [] });
@@ -185,12 +220,17 @@ async function search(value: string) {
 
 beforeEach(() => {
   reads = [];
+  opens = [];
+  drill = DRILL;
+  refuseOpen = false;
   sessionStorage.setItem(
     "kit.admin.session",
     JSON.stringify({ token: "staff-token", user: STAFF }),
   );
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
-  vi.stubGlobal("fetch", (input: string) => answer(new URL(input, "http://localhost")));
+  vi.stubGlobal("fetch", (input: string, init?: RequestInit) =>
+    answer(new URL(input, "http://localhost"), init),
+  );
   host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
@@ -250,8 +290,9 @@ describe("Conversation drill (ticket 32)", () => {
     expect(host.textContent).toContain("Conversation between @anna and @bo");
     const messages = host.querySelector('section[aria-label="Messages"]');
     expect(messages?.textContent).toContain("4 messages, closed.");
-    // Ticket 33 adds the way in; nothing here opens them yet.
-    expect(messages?.querySelector("button")).toBeNull();
+    // Closed until Staff asks with a reason (ticket 33): the way in is a button, not the text.
+    expect(messages?.querySelector("button")?.textContent).toBe("Open messages");
+    expect(messages?.querySelector('ol[aria-label="Messages"]')).toBeNull();
 
     expect(host.textContent).toContain("400 kr");
     expect(host.textContent).toContain("Declined");
@@ -270,5 +311,104 @@ describe("Conversation drill (ticket 32)", () => {
     await open(`/collectors/conversations/${CONVERSATION}`);
     await press("Open collector @bo");
     expect(router.state.location.pathname).toBe(`/collectors/${BO.id}`);
+  });
+});
+
+async function typeReason(text: string) {
+  const area = document.querySelector<HTMLTextAreaElement>("#open-messages-reason");
+  if (!area) {
+    throw new Error("No reason field");
+  }
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")?.set?.call(area, text);
+    area.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+}
+
+/** The Sheet's own confirm button, not the one on the page that opened it. */
+function sheetConfirm(): HTMLButtonElement {
+  const buttons = [...document.querySelectorAll<HTMLButtonElement>("button")].filter(
+    (button) => button.textContent?.trim() === "Open messages",
+  );
+  const last = buttons[buttons.length - 1];
+  if (!last) {
+    throw new Error("No confirm");
+  }
+  return last;
+}
+
+describe("Open messages on a reported Conversation (ticket 33)", () => {
+  it("asks for a reason, sends it, and shows the messages with who sent them", async () => {
+    await open(`/collectors/conversations/${CONVERSATION}`);
+    expect(opens).toEqual([]);
+    expect(host.textContent).not.toContain("Is it still for sale?");
+
+    await press("Open messages");
+    expect(sheetConfirm().disabled).toBe(true);
+    await typeReason("   ");
+    expect(sheetConfirm().disabled).toBe(true);
+    await typeReason("Checking the report");
+    await act(async () => sheetConfirm().click());
+    await settle();
+
+    expect(opens).toEqual([
+      {
+        path: `/admin/conversations/${CONVERSATION}/messages`,
+        body: { reason: "Checking the report" },
+      },
+    ]);
+    const log = host.querySelector('ol[aria-label="Messages"]')?.textContent ?? "";
+    expect(log).toContain("@anna");
+    expect(log).toContain("Is it still for sale?");
+    expect(log).toContain("Bid: 400 kr · Declined");
+  });
+
+  it("keeps nothing once Staff leaves: back on the page, the messages are closed again", async () => {
+    await open(`/collectors/conversations/${CONVERSATION}`);
+    await press("Open messages");
+    await typeReason("Checking");
+    await act(async () => sheetConfirm().click());
+    await settle();
+    expect(host.textContent).toContain("Is it still for sale?");
+
+    await act(async () => router.navigate("/collectors?table=conversations"));
+    await settle();
+    await act(async () => router.navigate(`/collectors/conversations/${CONVERSATION}`));
+    await settle();
+    expect(host.textContent).not.toContain("Is it still for sale?");
+    expect(opens).toHaveLength(1);
+  });
+
+  it("says why when the API refuses, and shows no messages", async () => {
+    refuseOpen = true;
+    await open(`/collectors/conversations/${CONVERSATION}`);
+    await press("Open messages");
+    await typeReason("Checking");
+    await act(async () => sheetConfirm().click());
+    await settle();
+
+    expect(document.body.textContent).toContain("No report names this conversation.");
+    expect(host.querySelector('ol[aria-label="Messages"]')).toBeNull();
+  });
+
+  it("closes them again when Staff moves to another Conversation's page", async () => {
+    await open(`/collectors/conversations/${CONVERSATION}`);
+    await press("Open messages");
+    await typeReason("Checking");
+    await act(async () => sheetConfirm().click());
+    await settle();
+    expect(host.textContent).toContain("Is it still for sale?");
+
+    drill = { ...DRILL, id: OTHER };
+    await act(async () => router.navigate(`/collectors/conversations/${OTHER}`));
+    await settle();
+    expect(host.textContent).not.toContain("Is it still for sale?");
+  });
+
+  it("offers no way in when no report names the Conversation", async () => {
+    drill = { ...DRILL, reports: [] };
+    await open(`/collectors/conversations/${CONVERSATION}`);
+    expect(() => control("Open messages")).toThrow();
+    expect(host.textContent).toContain("cannot be opened");
   });
 });

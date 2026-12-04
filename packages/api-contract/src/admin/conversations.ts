@@ -4,8 +4,8 @@ import { adminPageQuerySchema } from "./collectors.js";
 import { reportStatusSchema } from "./reports.js";
 
 /**
- * Staff finds a Conversation without reading it (ADR-0075 proposed): who is talking, about which
- * UserJersey, the Bids and the reports. No schema here has room for message text.
+ * Staff finds a Conversation without reading it (ADR-0075): who is talking, about which UserJersey,
+ * the Bids and the reports. Only the messages schemas, behind a report and a reason, carry text.
  */
 export const adminConversationQuerySchema = adminPageQuerySchema.extend({
   /** Matches either Collector's handle. */
@@ -102,3 +102,42 @@ export const adminConversationDrillSchema = z
   .strict();
 
 export type AdminConversationDrill = z.infer<typeof adminConversationDrillSchema>;
+
+/** Opening a reported Conversation's messages needs a reason, kept in the audit record. */
+export const adminConversationMessagesRequestSchema = z
+  .object({ reason: z.string().trim().min(1).max(500) })
+  .strict();
+
+export type AdminConversationMessagesRequest = z.infer<
+  typeof adminConversationMessagesRequestSchema
+>;
+
+/**
+ * One message as Staff reads it once a report names the Conversation (ADR-0075). A photo is only
+ * said to be there: its bytes are not served to Staff.
+ */
+export const adminConversationMessageSchema = z
+  .object({
+    id: z.string().uuid(),
+    senderId: z.string().uuid(),
+    kind: z.enum(["text", "image", "bid", "system"]),
+    text: z.string().nullable(),
+    hasPhoto: z.boolean(),
+    bidAmountDkk: z.number().int().nonnegative().nullable(),
+    bidStatus: bidStatusSchema.nullable(),
+    createdAt: z.string().datetime(),
+  })
+  .strict();
+
+export type AdminConversationMessage = z.infer<typeof adminConversationMessageSchema>;
+
+export const adminConversationMessagesSchema = z
+  .object({
+    /** The report the read rests on: the newest one naming the Conversation. */
+    reportId: z.string().uuid(),
+    /** Oldest first, as the Collectors read them. */
+    messages: z.array(adminConversationMessageSchema),
+  })
+  .strict();
+
+export type AdminConversationMessages = z.infer<typeof adminConversationMessagesSchema>;

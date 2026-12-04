@@ -35,6 +35,7 @@ const STAFF: IdentityMe = {
 
 const REPORTED = "00000000-0000-4000-9000-0000000000c2";
 const JERSEY = "00000000-0000-4000-9000-0000000000e1";
+const CONVERSATION = "00000000-0000-4000-9000-0000000000d1";
 
 const report = (index: number, over: Partial<AdminReportRow> = {}): AdminReportRow => ({
   id: `00000000-0000-4000-9000-${String(index).padStart(12, "0")}`,
@@ -58,6 +59,7 @@ let reports: AdminReportRow[];
 let countReads: number;
 let closes: { id: string; body: unknown }[];
 let suspensions: { action: string; body: unknown }[];
+let messageReads: { conversationId: string; body: unknown }[] = [];
 let suspendedReason: string | null;
 let host: HTMLElement;
 let root: Root;
@@ -152,6 +154,28 @@ async function answer(url: URL, init?: RequestInit): Promise<Response> {
       monogram: "BO",
       entitlement: { live: false, source: null, expires: null, trialUsed: false },
       suspended: null,
+    });
+  }
+  const messages = path.match(/^\/admin\/conversations\/([^/]+)\/messages$/);
+  if (messages && init?.method === "POST") {
+    messageReads.push({
+      conversationId: messages[1] ?? "",
+      body: JSON.parse(String(init.body)),
+    });
+    return json({
+      reportId: report(1).id,
+      messages: [
+        {
+          id: "00000000-0000-4000-9000-000000000201",
+          senderId: REPORTED,
+          kind: "text",
+          text: "Pay me first",
+          hasPhoto: false,
+          bidAmountDkk: null,
+          bidStatus: null,
+          createdAt: "2026-12-02T10:00:00.000Z",
+        },
+      ],
     });
   }
   const reading = path.match(/^\/admin\/reports\/([^/]+)$/);
@@ -409,6 +433,40 @@ describe("Report drill", () => {
     expect(page()).toContain("FC Copenhagen · 2024/25 · home");
     await press("Open reported jersey FC Copenhagen 2024/25 home");
     expect(router.state.location.pathname).toBe(`/collectors/${REPORTED}/jerseys/${JERSEY}`);
+  });
+
+  it("opens the reported Conversation's messages with a reason (ticket 33)", async () => {
+    messageReads = [];
+    reports = [report(1, { conversationId: CONVERSATION })];
+    await open(`/collectors/reports/${report(1).id}`);
+    expect(page()).not.toContain("Pay me first");
+
+    await press("Open messages");
+    const area = document.querySelector<HTMLTextAreaElement>("#open-messages-reason");
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")?.set?.call(
+        area,
+        "Checking the report",
+      );
+      area?.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    const confirms = [...document.querySelectorAll<HTMLButtonElement>("button")].filter(
+      (button) => button.textContent?.trim() === "Open messages",
+    );
+    await act(async () => confirms[confirms.length - 1]?.click());
+    await settle();
+
+    expect(messageReads).toEqual([
+      { conversationId: CONVERSATION, body: { reason: "Checking the report" } },
+    ]);
+    expect(page()).toContain("@bo");
+    expect(page()).toContain("Pay me first");
+  });
+
+  it("offers no messages for a report filed from a profile or a jersey", async () => {
+    reports = [report(1)];
+    await open(`/collectors/reports/${report(1).id}`);
+    expect(() => control("Open messages")).toThrow();
   });
 
   it("says when the report does not exist", async () => {
