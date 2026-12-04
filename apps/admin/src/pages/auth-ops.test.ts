@@ -23,7 +23,12 @@ describe("Admin Auth ops chrome", () => {
 
     expect(shell).toContain('label: "Master Data"');
     expect(shell).toContain('label: "User Data"');
-    expect(shell.match(/label: "/g)?.length).toBe(2);
+    // The places are exactly these three; Ingest is the third (decided 2026-12-04, ticket 34).
+    expect(shell.match(/label: "[^"]+"/g)).toEqual([
+      'label: "Master Data"',
+      'label: "User Data"',
+      'label: "Ingest"',
+    ]);
     expect(shell).toContain('navigate("/account")');
     expect(shell).not.toContain("Auth ops");
 
@@ -53,7 +58,11 @@ describe("Admin Auth ops chrome", () => {
 
     expect(shell).toContain('label: "Master Data"');
     expect(shell).toContain('label: "User Data"');
-    expect(shell.match(/label: "/g)?.length).toBe(2);
+    expect(shell.match(/label: "[^"]+"/g)).toEqual([
+      'label: "Master Data"',
+      'label: "User Data"',
+      'label: "Ingest"',
+    ]);
     expect(shell).not.toContain("Vision labels");
   });
 
@@ -71,7 +80,11 @@ describe("Admin Auth ops chrome", () => {
 
     expect(shell).toContain('label: "Master Data"');
     expect(shell).toContain('label: "User Data"');
-    expect(shell.match(/label: "/g)?.length).toBe(2);
+    expect(shell.match(/label: "[^"]+"/g)).toEqual([
+      'label: "Master Data"',
+      'label: "User Data"',
+      'label: "Ingest"',
+    ]);
     expect(shell).not.toContain("Vision improve");
   });
 });

@@ -25,6 +25,12 @@ const PLACES = [
     match: (pathname: string) => pathname.startsWith("/collectors"),
     icon: "users" as const,
   },
+  {
+    to: "/ingest",
+    label: "Ingest",
+    match: (pathname: string) => pathname.startsWith("/ingest"),
+    icon: "ingest" as const,
+  },
 ] as const;
 
 type HeaderMenu = "pin" | "alerts" | "help" | "places" | "account";
@@ -240,7 +246,13 @@ export function AdminShell() {
                     }}
                   >
                     <span className="place-tile-icon" aria-hidden="true">
-                      {place.icon === "master" ? <MasterDataIcon /> : <UserDataIcon />}
+                      {place.icon === "master" ? (
+                        <MasterDataIcon />
+                      ) : place.icon === "users" ? (
+                        <UserDataIcon />
+                      ) : (
+                        <IngestIcon />
+                      )}
                     </span>
                     <span className="place-tile-label">{place.label}</span>
                     {place.to === "/collectors" && openReportsLabel ? (
@@ -466,6 +478,29 @@ function ChevronIcon() {
     <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" focusable="false">
       <path
         d="M2.5 4.5L6 8l3.5-3.5"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+function IngestIcon() {
+  return (
+    <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      <path
+        d="M12 4v10m0 0-4-4m4 4 4-4"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M4.5 14v4.5h15V14"
         fill="none"
         stroke="currentColor"
         strokeWidth="1.5"
