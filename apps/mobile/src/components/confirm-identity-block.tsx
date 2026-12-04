@@ -6,6 +6,7 @@ import type {
   IdentityBlockModel,
   IdentityPillTone,
 } from "@/capture/confirmIdentityBlock";
+import { useMarks } from "@/catalog/use-mark";
 import { ConfirmSeasonStrip } from "@/components/confirm-season-strip";
 import { useKitTheme } from "@/kit-theme";
 import { copy } from "@/locales";
@@ -68,6 +69,7 @@ export function ConfirmIdentityBlock({
   const side = model.facts.find((fact) => fact.key === "club")?.value;
   const showSide = inFlight ? Boolean(side) : model.kind !== "empty";
   const crestName = model.headline.replace(/\?$/, "");
+  const crest = useMarks()(model.crestPath);
 
   const handleAction = (action: IdentityBlockAction) => {
     if (action === "apply-suggestion") {
@@ -110,7 +112,9 @@ export function ConfirmIdentityBlock({
                 ) : (
                   <View style={style.side}>
                     <Inline gap="md">
-                      {showSide && crestName ? <Crest name={crestName} size="lg" /> : null}
+                      {showSide && crestName ? (
+                        <Crest uri={crest.uri} headers={crest.headers} name={crestName} size="lg" />
+                      ) : null}
                       <View style={style.name}>
                         <Text
                           variant="title"

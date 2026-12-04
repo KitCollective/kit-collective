@@ -1,4 +1,5 @@
 import type { WishlistEntry, WishlistMatch } from "@kit/api-contract";
+import { markPath } from "@/catalog/side-mark";
 import { copy } from "@/locales";
 import { sendBidHrefReturningTo } from "@/search/send-bid-return";
 
@@ -20,6 +21,8 @@ export type WishRowView = {
   season: string | null;
   /** The name the crest stands for. */
   mark: string;
+  /** Where the side's mark is served; null for a wish without a side. */
+  crestPath: string | null;
   /** What the wish is about, for the delete sentence. */
   subject: string;
   accessibilityLabel: string;
@@ -81,6 +84,7 @@ function buildRow(entry: WishlistEntry): WishRowView {
     detail,
     season: seasonInTitle ? null : season,
     mark: side ?? title,
+    crestPath: markPath(entry),
     subject,
     accessibilityLabel: [
       title,

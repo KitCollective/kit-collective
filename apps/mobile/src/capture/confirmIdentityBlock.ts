@@ -1,5 +1,6 @@
 import type { VisionSeasonSuggestion, VisionSuggestions } from "@kit/api-contract";
 
+import { markPath } from "@/catalog/side-mark";
 import { copy } from "@/locales";
 import { canSave, catalogSideId } from "./captureSession";
 import type { CaptureJerseyDraft, DraftSeasonOffer } from "./captureSessionTypes";
@@ -47,6 +48,8 @@ export type IdentityBlockModel = {
   labelTone: "success" | "secondary";
   headline: string;
   headlineTone: "primary" | "muted";
+  /** Where the mark of the side in the headline is served; null without a side. */
+  crestPath: string | null;
   /** Printed large beside the club. Null while unknown. */
   season: string | null;
   /**
@@ -106,7 +109,7 @@ function joinDetail(parts: Array<string | null | undefined>): string {
   return parts.filter((part): part is string => Boolean(part)).join(", ");
 }
 
-function speak(model: Omit<IdentityBlockModel, "accessibilityLabel">): string {
+function speak(model: Omit<IdentityBlockModel, "accessibilityLabel" | "crestPath">): string {
   const pills = [model.pill, ...model.actions].filter(Boolean).map((pill) => pill?.label);
   return [model.label, model.headline, model.season, model.detail, ...pills]
     .filter(Boolean)
@@ -146,7 +149,7 @@ export function resolveIdentityBlock(input: IdentityBlockInput): IdentityBlockMo
       ? input.seasonOffer
       : null;
 
-  let base: Omit<IdentityBlockModel, "accessibilityLabel">;
+  let base: Omit<IdentityBlockModel, "accessibilityLabel" | "crestPath">;
 
   if (input.inFlight) {
     base = {
@@ -241,5 +244,8 @@ export function resolveIdentityBlock(input: IdentityBlockInput): IdentityBlockMo
     };
   }
 
-  return { ...base, accessibilityLabel: speak(base) };
+  // A guess names its own side in the headline; otherwise the headline is the jersey's side.
+  const guess = base.kind === "low-confidence" ? input.suggestion : null;
+  const named = guess?.clubLabel || guess?.nationalTeamLabel ? guess : draft;
+  return { ...base, crestPath: markPath(named), accessibilityLabel: speak(base) };
 }

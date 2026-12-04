@@ -6,6 +6,8 @@ import { catalogSideId } from "@/capture/captureSession";
 import { answerDraftSeason, seasonChoices } from "@/capture/seasonCheck";
 import { useClubSeasons } from "@/capture/use-club-seasons";
 import { usePersistedCaptureSession } from "@/capture/usePersistedCaptureSession";
+import { markPath } from "@/catalog/side-mark";
+import { useMarks } from "@/catalog/use-mark";
 import { copy } from "@/locales";
 import {
   Button,
@@ -43,6 +45,7 @@ export default function CheckSeasonScreen() {
   const draft = asking.find((entry) => entry.id === params.draftId) ?? asking[0] ?? null;
   const sideId = draft ? (catalogSideId(draft) ?? null) : null;
   const seasons = useClubSeasons(accessToken, sideId);
+  const mark = useMarks();
 
   const finished = isSessionResolved && !draft;
   useEffect(() => {
@@ -56,6 +59,7 @@ export default function CheckSeasonScreen() {
   }
 
   const side = draft.clubLabel ?? draft.nationalTeamLabel ?? "";
+  const sideMark = mark(markPath(draft));
   const suggestedId = draft.identityRead?.suggestion?.suggestions?.seasonId ?? null;
   const offer = draft.identityRead?.seasonOffer;
   const offeredIds =
@@ -113,7 +117,7 @@ export default function CheckSeasonScreen() {
             </Inline>
           ) : null}
           <Inline gap="md">
-            <Crest name={side} size="lg" />
+            <Crest uri={sideMark.uri} headers={sideMark.headers} name={side} size="lg" />
             <Stack fill>
               <Text variant="heading" accessibilityRole="header">
                 {copy.capture.seasonCheck.question}
