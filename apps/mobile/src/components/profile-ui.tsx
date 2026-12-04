@@ -1,7 +1,6 @@
 import type { ReactNode } from "react";
 import { Pressable, StyleSheet, TextInput, View } from "react-native";
 import { Avatar } from "@/components/avatar";
-import { IconButton } from "@/components/ui";
 import { type Theme, useKitTheme } from "@/kit-theme";
 import { copy } from "@/locales";
 import { useKitFontsEnabled } from "@/theme/brand-fonts";
@@ -12,15 +11,6 @@ import { textStyle } from "@/ui/text-style";
 function profileStyle(theme: Theme) {
   const { space, size, radius, color } = theme;
   return {
-    drillHeader: {
-      flexDirection: "row" as const,
-      alignItems: "center" as const,
-      paddingHorizontal: space.lg,
-      paddingBottom: space.lg,
-      gap: space.sm,
-    },
-    trailing: { minWidth: size.hitTarget, alignItems: "flex-end" as const },
-    trailingSpacer: { width: size.hitTarget, height: size.hitTarget },
     field: { gap: space.sm },
     labelRow: { flexDirection: "row" as const, alignItems: "baseline" as const, gap: space.sm },
     input: {
@@ -82,29 +72,6 @@ function profileStyle(theme: Theme) {
       borderRadius: radius.pill,
     },
   };
-}
-
-type DrillHeaderProps = {
-  title: string;
-  onBack: () => void;
-  trailing?: ReactNode;
-};
-
-export function DrillHeader({ title, onBack, trailing }: DrillHeaderProps) {
-  const theme = useKitTheme();
-  const style = profileStyle(theme);
-
-  return (
-    <View style={style.drillHeader}>
-      <IconButton name="Tilbage" icon="arrow-back" onPress={onBack} />
-      <View style={style.flex}>
-        <Text variant="title" align="center">
-          {title}
-        </Text>
-      </View>
-      <View style={style.trailing}>{trailing ?? <View style={style.trailingSpacer} />}</View>
-    </View>
-  );
 }
 
 type TextFieldProps = {

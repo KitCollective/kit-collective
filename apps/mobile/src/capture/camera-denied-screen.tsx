@@ -3,7 +3,7 @@ import type { CameraAccess, CameraAccessAction } from "@/capture/cameraAccess";
 import { cameraDeniedStyle } from "@/capture/capture-style";
 import { useKitTheme } from "@/kit-theme";
 import { copy } from "@/locales";
-import { Button, Icon, IconButton, Inline, Inset, Screen, Stack, Text } from "@/ui";
+import { Button, Icon, Inset, PresentedHeader, Screen, Stack, Text } from "@/ui";
 
 type CameraDeniedScreenProps = {
   access: Extract<CameraAccess, { kind: "denied" }>;
@@ -16,23 +16,16 @@ export function CameraDeniedScreen({ access, onAction, onClose }: CameraDeniedSc
 
   return (
     <Screen testID="camera-denied" safeBottom>
-      <Inset x="lg">
-        <Inline align="center">
-          <IconButton icon="close" label={copy.capture.common.close} onPress={onClose} />
-        </Inline>
-      </Inset>
+      <PresentedHeader
+        title={access.title.join(" ")}
+        onClose={onClose}
+        closeLabel={copy.capture.common.close}
+        closeTestID="camera-denied-close"
+      />
       <View style={cameraDeniedStyle(theme).body}>
         <Inset x="lg">
           <Stack gap="md" align="start">
             <Icon name="videocam-off-outline" />
-            <View accessible accessibilityRole="header">
-              {/* One Text per line: a printed face spaces wrapped lines too far apart. */}
-              {access.title.map((line) => (
-                <Text key={line} variant="screenTitle">
-                  {line}
-                </Text>
-              ))}
-            </View>
             <Text variant="body" color="contentSecondary">
               {access.body}
             </Text>

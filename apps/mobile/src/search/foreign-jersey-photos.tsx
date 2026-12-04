@@ -8,7 +8,7 @@ import { foreignPhotosStyle } from "./foreign-jersey-style";
 
 type Photo = { id: string; source: ImageSourcePropType; accessibilityLabel: string };
 
-/** The photo across the top, swiped between, with Back, Favorit and More on it and a count. */
+/** The photo across the top, swiped between, with Luk, Favorit and More on it and a count. */
 export function ForeignJerseyPhotos({
   photos,
   onBack,
@@ -49,9 +49,9 @@ export function ForeignJerseyPhotos({
       </ScrollView>
       <View style={style.chrome} pointerEvents="box-none">
         <IconButton
-          variant="onPhoto"
-          icon="chevron-back"
-          label={copy.search.back}
+          variant="soft"
+          icon="close"
+          label={copy.ui.sheet.close}
           onPress={onBack}
           testID="jersey-detail-back"
         />

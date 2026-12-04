@@ -3,7 +3,7 @@ import { captureScrollStyle, offlineGridStyle } from "@/capture/capture-style";
 import { offlinePhotosCopy } from "@/capture/offline";
 import { useKitTheme } from "@/kit-theme";
 import { copy } from "@/locales";
-import { Button, IconButton, Inline, Inset, Screen, Stack, Text } from "@/ui";
+import { Button, Inset, PresentedHeader, Screen, Stack, Text } from "@/ui";
 
 type OfflinePhotosScreenProps = {
   uris: string[];
@@ -26,26 +26,17 @@ export function OfflinePhotosScreen({
 
   return (
     <Screen testID="capture-offline" safeBottom>
-      <Inset x="lg">
-        <Inline align="center">
-          <IconButton
-            icon="close"
-            label={copy.capture.common.close}
-            testID="confirm-close"
-            onPress={onClose}
-          />
-        </Inline>
-      </Inset>
+      <PresentedHeader
+        title={text.title}
+        onClose={onClose}
+        closeLabel={copy.capture.common.close}
+        closeTestID="confirm-close"
+      />
       <ScrollView style={scroll.fill} contentContainerStyle={scroll.content}>
         <Inset x="lg">
-          <Stack gap="sm">
-            <Text variant="screenTitle" accessibilityRole="header">
-              {text.title}
-            </Text>
-            <Text variant="body" color="contentSecondary">
-              {text.body}
-            </Text>
-          </Stack>
+          <Text variant="body" color="contentSecondary">
+            {text.body}
+          </Text>
         </Inset>
         <View style={grid.grid}>
           {uris.map((uri) => (

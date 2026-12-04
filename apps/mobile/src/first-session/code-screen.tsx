@@ -47,17 +47,27 @@ export function CodeScreen({
       <Stack fill>
         <Inset x="lg" y="xl">
           <Stack gap="lg">
-            <Stack gap="sm" align="start">
-              <Text variant="title" accessibilityRole="header" testID="code-title">
-                {copy.firstSession.code.title(CODE_CELL_COUNT, email)}
-              </Text>
-              <Button
-                label={copy.firstSession.code.wrongEmail}
-                testID="code-wrong-email"
-                variant="link"
-                onPress={onWrongEmail}
+            {/* Back and the title share the top row; the title wraps beside the button. */}
+            <Inline gap="md" align="start">
+              <IconButton
+                variant="soft"
+                icon="chevron-back"
+                label={copy.firstSession.code.back}
+                onPress={onBack}
+                testID="code-back"
               />
-            </Stack>
+              <Stack gap="sm" align="start" fill>
+                <Text variant="title" accessibilityRole="header" testID="code-title">
+                  {copy.firstSession.code.title(CODE_CELL_COUNT, email)}
+                </Text>
+                <Button
+                  label={copy.firstSession.code.wrongEmail}
+                  testID="code-wrong-email"
+                  variant="link"
+                  onPress={onWrongEmail}
+                />
+              </Stack>
+            </Inline>
             {showSuspendedBanner ? <SuspendedBanner /> : null}
             {showThrottleBanner ? <Banner title={copy.auth.throttleBanner} /> : null}
             <Stack gap="sm">
@@ -96,16 +106,6 @@ export function CodeScreen({
           </Stack>
         </Inset>
       </Stack>
-      <Inset x="lg">
-        <Inline>
-          <IconButton
-            icon="chevron-back"
-            label={copy.firstSession.code.back}
-            onPress={onBack}
-            testID="code-back"
-          />
-        </Inline>
-      </Inset>
     </Screen>
   );
 }
