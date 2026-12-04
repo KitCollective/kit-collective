@@ -11,6 +11,8 @@ import {
   type AdminIngestJobList,
   type AdminIngestJobQuery,
   type AdminIngestJobRow,
+  type AdminIngestMappingList,
+  type AdminIngestMappingQuery,
   type AdminIngestOrganizationList,
   type AdminIngestStartPreview,
   type AdminIngestStartRequest,
@@ -21,6 +23,7 @@ import {
   adminIngestJobItemListSchema,
   adminIngestJobListSchema,
   adminIngestJobRowSchema,
+  adminIngestMappingListSchema,
   adminIngestOrganizationListSchema,
   adminIngestStartPreviewSchema,
   type IngestJobControl,
@@ -52,6 +55,7 @@ import {
   listIngestJobsPage,
   listIssues,
   listIssuesPage,
+  listMappings,
   openIssueCounts,
   parseJobScope,
   resolveIssue,
@@ -505,6 +509,18 @@ export class IngestService {
         };
       }),
     });
+  }
+
+  /** Source values and what they mean, most-carried first (ticket 39). */
+  async adminMappings(query: AdminIngestMappingQuery): Promise<AdminIngestMappingList> {
+    return adminIngestMappingListSchema.parse(
+      await listMappings(this.pool, {
+        kind: query.kind,
+        view: query.view,
+        limit: query.limit,
+        offset: query.offset,
+      }),
+    );
   }
 
   /** Clubs and national teams by name, to pick a job's scope (ticket 36). */

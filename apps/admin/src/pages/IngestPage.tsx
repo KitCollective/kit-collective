@@ -9,6 +9,7 @@ import { pageParams, TablePagination } from "../components/TablePagination.js";
 import { formatAuthDateTime } from "./auth-event-labels.js";
 import { IngestCoverageTable } from "./IngestCoverageTable.js";
 import { IngestIssuesTable } from "./IngestIssuesTable.js";
+import { IngestMappingsTable } from "./IngestMappingsTable.js";
 import {
   formatIngestCredits,
   formatIngestItems,
@@ -19,11 +20,18 @@ import {
 
 const COLUMNS = 6;
 
+const VIEW_LABELS = {
+  jobs: "Jobs",
+  issues: "Issues",
+  coverage: "Coverage",
+  mappings: "Mappings",
+} as const;
+
 /** The FKA ingest: the month's credits and the jobs, newest first (ticket 34). */
 export function IngestPage() {
   const navigate = useNavigate();
   const { params: address, page, change } = useListAddress();
-  const view = oneOf(["issues", "coverage"] as const, address.get("view")) ?? "jobs";
+  const view = oneOf(["issues", "coverage", "mappings"] as const, address.get("view")) ?? "jobs";
   const status = oneOf(INGEST_JOB_STATUSES, address.get("status"));
   const [revision, setRevision] = useState(0);
 
@@ -81,7 +89,7 @@ export function IngestPage() {
 
       <fieldset className="chip-group toolbar-chips">
         <legend className="chip-group-legend">Ingest views</legend>
-        {(["jobs", "issues", "coverage"] as const).map((value) => (
+        {(["jobs", "issues", "coverage", "mappings"] as const).map((value) => (
           <button
             key={value}
             type="button"
@@ -100,17 +108,20 @@ export function IngestPage() {
                   coverage: null,
                   kind: null,
                   country: null,
+                  mapping: null,
                 },
               })
             }
           >
-            {value === "jobs" ? "Jobs" : value === "issues" ? "Issues" : "Coverage"}
+            {VIEW_LABELS[value]}
           </button>
         ))}
       </fieldset>
 
       {view === "issues" ? (
         <IngestIssuesTable />
+      ) : view === "mappings" ? (
+        <IngestMappingsTable />
       ) : view === "coverage" ? (
         <IngestCoverageTable
           onStarted={() => {
