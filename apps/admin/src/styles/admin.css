@@ -2487,6 +2487,74 @@ img.monogram-slot {
   }
 }
 
+/* Filters with counts (ticket 44). */
+.data-table-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-gap-sm);
+}
+
+.menu-list.menu-list--start {
+  right: auto;
+  left: 0;
+}
+
+.menu-item.menu-item--count {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-gap-md);
+}
+
+.menu-item-count {
+  color: var(--content-secondary);
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 18px;
+}
+
+.menu-item[role="menuitemcheckbox"][aria-checked="true"]::before {
+  content: "✓";
+  margin-right: var(--space-gap-sm);
+}
+
+.filter-token {
+  display: inline-flex;
+  align-items: center;
+  border-radius: var(--radius-pill);
+  background: var(--fill-secondary);
+}
+
+.filter-token-values,
+.filter-token-remove {
+  min-height: 32px;
+  padding: 0 var(--space-inset-sm);
+  border: 0;
+  background: transparent;
+  color: var(--content-primary);
+  cursor: pointer;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 20px;
+}
+
+.filter-token-values {
+  padding-left: var(--space-inset-md);
+}
+
+.filter-token-field {
+  margin-right: var(--space-gap-sm);
+  color: var(--content-secondary);
+}
+
+.filter-token-remove {
+  padding-right: var(--space-inset-md);
+  color: var(--content-secondary);
+}
+
 /* Ticket 50: the Offer place. Rows of the two store products and the trial in the main column, and
  * what the Offer touches as label-over-value details in the right rail (docs/design-system.md,
  * Revision 2026-12-04: record page, lines not boxes). */

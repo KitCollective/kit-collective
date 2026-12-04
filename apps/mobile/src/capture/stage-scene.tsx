@@ -5,6 +5,7 @@ import Animated, {
   cubicBezier,
   Easing,
   FadeIn,
+  ReduceMotion,
   useAnimatedStyle,
   useSharedValue,
   withDelay,
@@ -12,9 +13,11 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
+import { stageFade } from "@/capture/stage-fade";
 import {
   type PickedFlights,
   pileRest,
+  pileTickDue,
   STACK_CARDS,
   type StackFlight,
   type StageBeat,
@@ -222,17 +225,13 @@ function Pile({
   const [cycled, setCycled] = useState(0);
   const [ticking, setTicking] = useState(false);
   // One tick at a time; a burst of ready photos waits its turn, the counter does not.
-  const tickDue = ticks > cycled && !ticking && count > 0;
+  // Under reduce motion the pile stands still: only the number changes.
+  const tickDue = pileTickDue({ ticks, cycled, ticking, cards: count, reduced: timing.reduced });
   useEffect(() => {
-    if (!tickDue) {
-      return;
+    if (tickDue) {
+      setTicking(true);
     }
-    if (timing.reduced) {
-      setCycled((current) => current + 1);
-      return;
-    }
-    setTicking(true);
-  }, [tickDue, timing.reduced]);
+  }, [tickDue]);
 
   const top = count > 0 ? (((count - 1 - cycled) % count) + count) % count : -1;
   // Top card first: the k-th from the top leaves with the k-th flight to a stack.
@@ -333,7 +332,7 @@ function PileCard({
   // biome-ignore lint/correctness/useExhaustiveDependencies: runs once, when the card is laid out.
   useEffect(() => {
     if (timing.reduced) {
-      opacity.set(withDelay(flyAt, withTiming(1, { duration: timing.fade, easing: out })));
+      opacity.set(stageFade(1, { duration: timing.fade, delay: flyAt, easing: out }));
       return;
     }
     const fly = { duration: timing.fly, easing: inOut };
@@ -386,7 +385,7 @@ function PileCard({
     if (leaveAt === null) {
       return;
     }
-    opacity.set(withDelay(leaveAt, withTiming(0, { duration: timing.fade, easing: out })));
+    opacity.set(stageFade(0, { duration: timing.fade, delay: leaveAt, easing: out }));
   }, [leaveAt, opacity, out, timing.fade]);
 
   const moved = useAnimatedStyle(() => ({
@@ -473,7 +472,8 @@ function Stack({
             key={label}
             entering={FadeIn.delay(stack.name === null ? lastLanding : 0)
               .duration(timing.fade)
-              .easing(Easing.bezier(...theme.motion.easing.out))}
+              .easing(Easing.bezier(...theme.motion.easing.out))
+              .reduceMotion(ReduceMotion.Never)}
           >
             <Text variant="headingSm" align="center" numberOfLines={2}>
               {label}
@@ -517,7 +517,7 @@ function StackCard({
   // biome-ignore lint/correctness/useExhaustiveDependencies: runs once, when the stack forms.
   useEffect(() => {
     if (timing.reduced) {
-      opacity.set(withTiming(1, { duration: timing.fade, easing: out }));
+      opacity.set(stageFade(1, { duration: timing.fade, easing: out }));
       return;
     }
     const fly = { duration: timing.fly, easing: inOut };

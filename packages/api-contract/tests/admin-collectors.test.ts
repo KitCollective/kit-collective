@@ -10,11 +10,17 @@ import {
 
 describe("adminCollectorListSchema", () => {
   it("accepts collector rows without passwordHash", () => {
-    // The Collectors table's answer since ticket 43: totals, views, handle, plan and suspension.
+    // The Collectors table's answer since tickets 43 and 44: totals, views, facets, and per row
+    // the handle, plan and suspension.
     const list = {
       total: 1,
       totalAll: 1,
       views: { all: 1, plan: 0, suspended: 0 },
+      facets: {
+        plan: [{ value: "none" as const, count: 1 }],
+        country: [{ value: "none", label: null, count: 1 }],
+        role: [{ value: "user" as const, count: 1 }],
+      },
       rows: [
         {
           id: "550e8400-e29b-41d4-a716-446655440000",
@@ -38,6 +44,7 @@ describe("adminCollectorListSchema", () => {
         total: 1,
         totalAll: 1,
         views: { all: 1, plan: 0, suspended: 0 },
+        facets: { plan: [], country: [], role: [] },
         rows: [
           {
             id: "550e8400-e29b-41d4-a716-446655440000",

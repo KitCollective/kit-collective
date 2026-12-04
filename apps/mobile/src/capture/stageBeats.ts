@@ -4,7 +4,7 @@
  * every duration comes from `theme.motion`. The choreographer (`stageChoreographer.ts`) meters the
  * backend's answers; this module times the stage's own moves.
  */
-import type { Theme } from "@/kit-theme/theme";
+import type { HapticToken, Theme } from "@/kit-theme/theme";
 import { copy } from "@/locales";
 import type { FlowStep } from "./stageHeader";
 
@@ -235,4 +235,35 @@ export function stageFlowStep({
     case "stacks":
       return { beat: "sorting", done: placed, total };
   }
+}
+
+/**
+ * The flow's haptics (design lock, "Haptics"): only what the Collector causes, plus the payoff.
+ * The tap on "Sortér" plays with the lift; the season pick and the landing are decided in
+ * `stage-rows-model.ts` and `stage-finale-model.ts`. Rows, stacks and the gather play none.
+ */
+export const STAGE_HAPTICS = { sort: "commit" } as const satisfies Record<string, HapticToken>;
+
+/**
+ * Beat 2: the top photo gets its tick and goes to the back, one at a time, when one more photo is
+ * ready than has ticked. Under reduce motion the pile stands still and only the number changes.
+ */
+export function pileTickDue({
+  ticks,
+  cycled,
+  ticking,
+  cards,
+  reduced,
+}: {
+  /** Photos counted ready so far. */
+  ticks: number;
+  /** Times the top photo has gone to the back. */
+  cycled: number;
+  /** A tick is playing. */
+  ticking: boolean;
+  /** Cards drawn on the pile. */
+  cards: number;
+  reduced: boolean;
+}): boolean {
+  return !reduced && cards > 0 && !ticking && ticks > cycled;
 }
