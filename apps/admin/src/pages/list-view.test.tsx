@@ -214,7 +214,9 @@ async function type(value: string) {
 }
 
 async function press(name: string) {
-  const target = [...host.querySelectorAll<HTMLElement>("button, a")].find(
+  // The page's own controls; the rail names the same places.
+  const page = host.querySelector("main") ?? host;
+  const target = [...page.querySelectorAll<HTMLElement>("button, a")].find(
     (element) => (element.getAttribute("aria-label") ?? element.textContent?.trim()) === name,
   );
   if (!target) {

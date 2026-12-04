@@ -5,6 +5,7 @@ import {
   adminFilterOptionsSchema,
   adminStamdataListSchema,
 } from "@kit/api-contract";
+
 import { type KeyboardEvent, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { apiFetch } from "../api/client.js";
@@ -66,11 +67,13 @@ function ids(value: string | null): string[] | undefined {
   return value ? value.split(",") : undefined;
 }
 
-export function MasterDataPage() {
+/** One Master Data table per place (ticket 41); without `table` the old tabs pick it. */
+export function MasterDataPage({ table: placeTable }: { table?: MasterDataTable } = {}) {
   const { token } = useAuth();
   const navigate = useNavigate();
   const { params: address, page, q, change } = useListAddress();
-  const table = oneOf(ADMIN_STAMDATA_LIST_ENTITY_TYPES, address.get("table")) ?? "club";
+  const table =
+    placeTable ?? oneOf(ADMIN_STAMDATA_LIST_ENTITY_TYPES, address.get("table")) ?? "club";
   const countryIds = address.get("countryIds");
   const leagueIds = address.get("leagueIds");
   const filters = useMemo(
@@ -234,26 +237,28 @@ export function MasterDataPage() {
         onSearch={(next) => change({ set: { q: next || null }, replace: true })}
       />
       <div className="toolbar toolbar--table">
-        <div
-          className="toolbar-tabs"
-          role="tablist"
-          aria-label="Master Data tables"
-          onKeyDown={handleTabKeyDown}
-        >
-          {ADMIN_STAMDATA_LIST_ENTITY_TYPES.map((entityType) => (
-            <button
-              key={entityType}
-              type="button"
-              className="top-tab"
-              role="tab"
-              aria-selected={table === entityType}
-              tabIndex={table === entityType ? 0 : -1}
-              onClick={() => showTable(entityType)}
-            >
-              {tableLabel(entityType)}
-            </button>
-          ))}
-        </div>
+        {placeTable ? null : (
+          <div
+            className="toolbar-tabs"
+            role="tablist"
+            aria-label="Master Data tables"
+            onKeyDown={handleTabKeyDown}
+          >
+            {ADMIN_STAMDATA_LIST_ENTITY_TYPES.map((entityType) => (
+              <button
+                key={entityType}
+                type="button"
+                className="top-tab"
+                role="tab"
+                aria-selected={table === entityType}
+                tabIndex={table === entityType ? 0 : -1}
+                onClick={() => showTable(entityType)}
+              >
+                {tableLabel(entityType)}
+              </button>
+            ))}
+          </div>
+        )}
         <button
           type="button"
           className="icon-btn icon-btn--toolbar"
