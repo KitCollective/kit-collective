@@ -7,6 +7,7 @@ import { useAdminChrome } from "../components/AdminShell.js";
 import { AuthenticatedImage } from "../components/AuthenticatedImage.js";
 import { BackLink } from "../components/BackLink.js";
 import { CloseReportSheet } from "../components/CloseReportSheet.js";
+import { OpenMessages } from "../components/OpenMessages.js";
 import { SuspendCollector } from "../components/SuspendCollector.js";
 import { formatAuthDateTime } from "./auth-event-labels.js";
 import { formatReportStatus, reportName, reportOrigin, reportPartyName } from "./report-labels.js";
@@ -82,6 +83,20 @@ export function ReportDrillPage() {
               </div>
             </dl>
             <p className="type-body report-reason">{report.reason ?? "No reason given."}</p>
+            {report.conversationId ? (
+              <section className="section-block section-block--compact" aria-label="Messages">
+                <h3 className="section-title">Reported conversation</h3>
+                <OpenMessages
+                  conversationId={report.conversationId}
+                  names={
+                    new Map([
+                      [report.reporter.id, reportPartyName(report.reporter)],
+                      [report.reported.id, reportPartyName(report.reported)],
+                    ])
+                  }
+                />
+              </section>
+            ) : null}
             {report.status === "open" ? (
               <div className="toolbar toolbar--actions">
                 <button

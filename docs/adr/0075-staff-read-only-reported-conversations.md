@@ -1,6 +1,6 @@
 # Staff read only reported Conversations
 
-Nicklas, 2026-12-01. Status: proposed. Builds on ADR-0039. Terms: **Conversation**, **Report** in `CONTEXT.md`.
+Nicklas, 2026-12-01. Status: accepted (Nicklas, 2026-12-03). Builds on ADR-0039. Terms: **Conversation**, **Report** in `CONTEXT.md`.
 
 ADR-0039 drew the line for sessions: an admin can kick devices and cannot see Peer Profil. Handling a report about a Conversation is not possible without reading it, and reading any Conversation at will would be a different product.
 

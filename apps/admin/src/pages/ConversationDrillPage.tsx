@@ -2,6 +2,7 @@ import { adminConversationDrillSchema } from "@kit/api-contract";
 import { useNavigate, useParams } from "react-router-dom";
 import { useApiResource } from "../api/use-api-resource.js";
 import { BackLink } from "../components/BackLink.js";
+import { OpenMessages } from "../components/OpenMessages.js";
 import { formatAuthDateTime } from "./auth-event-labels.js";
 import {
   bidSenderName,
@@ -69,10 +70,23 @@ export function ConversationDrillPage() {
             <p className="type-body">
               {`${data.messageCount} ${data.messageCount === 1 ? "message" : "messages"}, closed.`}
             </p>
-            <p className="type-caption">
-              Staff does not read a conversation by default. Only a reported conversation can be
-              opened, with a reason that is recorded.
-            </p>
+            {data.reports.length > 0 ? (
+              <OpenMessages
+                conversationId={data.id}
+                names={
+                  new Map(
+                    data.collectors.map((collector) => [
+                      collector.id,
+                      conversationCollectorName(collector),
+                    ]),
+                  )
+                }
+              />
+            ) : (
+              <p className="type-caption">
+                No report names this conversation, so its messages cannot be opened.
+              </p>
+            )}
           </section>
 
           <section className="section-block">

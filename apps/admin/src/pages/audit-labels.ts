@@ -30,6 +30,8 @@ export function formatAuditAction(action: StaffAuditAction): string {
       return "Collector suspended";
     case "user.suspension_lifted":
       return "Suspension lifted";
+    case "conversation.read":
+      return "Conversation read";
     default: {
       const exhaustive: never = action;
       return exhaustive;
@@ -51,6 +53,8 @@ export function formatAuditTargetType(type: StaffAuditTargetType): string {
       return "Report";
     case "user_jersey":
       return "Jersey";
+    case "conversation":
+      return "Conversation";
     default: {
       const exhaustive: never = type;
       return exhaustive;
@@ -84,6 +88,8 @@ export function auditTargetPath(target: Target): string | null {
     // The record names the jersey, not its owner, so there is no drill address to open.
     case "user_jersey":
       return null;
+    case "conversation":
+      return target.id ? `/collectors/conversations/${target.id}` : null;
     default: {
       const exhaustive: never = target.type;
       return exhaustive;
@@ -111,6 +117,8 @@ const FIELD_LABELS: Record<string, string> = {
   seasonId: "Season",
   runId: "Run",
   note: "Note",
+  reportId: "Report",
+  messageCount: "Messages",
 };
 
 /** A stored field name in words: a known one by name, an unknown one split at its capitals. */
