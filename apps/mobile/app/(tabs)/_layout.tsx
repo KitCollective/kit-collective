@@ -5,7 +5,7 @@ import { DynamicColorIOS, Platform } from "react-native";
 import { fetchConversations } from "@/api/conversations";
 import { fetchWishlistUnseenCount } from "@/api/wishlist";
 import { useAuth } from "@/auth/AuthProvider";
-import { useTabBarIconSrc } from "@/components/tab-bar-icon";
+import { tabBarIcons } from "@/components/tab-bar-icon";
 import { InboxChromeProvider } from "@/inbox/inbox-chrome";
 import { buildTheme } from "@/kit-theme/theme";
 import { copy } from "@/locales";
@@ -21,9 +21,11 @@ import { useAppearanceOptional } from "@/theme/appearance";
 import { WishlistBadgeProvider } from "@/wishlist/wishlist-badge";
 
 /**
- * Bottom navigation (docs/design-system.md → Tab bar). Five native tabs so iOS 26
- * renders the system Liquid Glass bar. Order: Samling, Indbakke, Søg (center),
- * Ønsker, Profil. Capture is not a tab — it is the header action on Samling.
+ * Bottom navigation (docs/design-system.md → Tab bar, revision 2026-12-03). Five
+ * native tabs so iOS 26 renders the system Liquid Glass bar. Order: Søg, Indbakke,
+ * Samling (center, Skjoldet), Ønsker, Profil — the same order as the swipe row
+ * (`PLACE_ORDER`). Icons only: each label is hidden but stays the tab's Danish
+ * accessibility name. Capture is not a tab — it is the header action on Samling.
  */
 export default function TabsLayout() {
   const { accessToken } = useAuth();
@@ -88,11 +90,6 @@ export default function TabsLayout() {
   const tabContentStyle = { backgroundColor: kitTabColor("canvas") };
   const tint = kitTabColor("contentPrimary");
   const label = kitTabColor("contentSecondary");
-  const collectionIcon = useTabBarIconSrc("grid-outline", "grid");
-  const inboxIcon = useTabBarIconSrc("mail-outline", "mail");
-  const searchIcon = useTabBarIconSrc("search");
-  const wishlistIcon = useTabBarIconSrc("bookmark-outline", "bookmark");
-  const profileIcon = useTabBarIconSrc("person-outline", "person");
 
   return (
     <InboxChromeProvider refreshUnreadCount={refreshUnreadCount}>
@@ -104,12 +101,14 @@ export default function TabsLayout() {
             labelStyle={{ color: label }}
           >
             <NativeTabs.Trigger
-              name="collection"
+              name="search"
               disableAutomaticContentInsets
               contentStyle={tabContentStyle}
             >
-              <NativeTabs.Trigger.Label>{copy.navigation.tabs.collection}</NativeTabs.Trigger.Label>
-              <NativeTabs.Trigger.Icon renderingMode="template" src={collectionIcon} />
+              <NativeTabs.Trigger.Label hidden>
+                {copy.navigation.tabs.search}
+              </NativeTabs.Trigger.Label>
+              <NativeTabs.Trigger.Icon renderingMode="template" src={tabBarIcons.search} />
             </NativeTabs.Trigger>
 
             <NativeTabs.Trigger
@@ -117,20 +116,24 @@ export default function TabsLayout() {
               disableAutomaticContentInsets
               contentStyle={tabContentStyle}
             >
-              <NativeTabs.Trigger.Label>{copy.navigation.tabs.inbox}</NativeTabs.Trigger.Label>
-              <NativeTabs.Trigger.Icon renderingMode="template" src={inboxIcon} />
+              <NativeTabs.Trigger.Label hidden>
+                {copy.navigation.tabs.inbox}
+              </NativeTabs.Trigger.Label>
+              <NativeTabs.Trigger.Icon renderingMode="template" src={tabBarIcons.inbox} />
               {unreadCount > 0 ? (
                 <NativeTabs.Trigger.Badge>{String(unreadCount)}</NativeTabs.Trigger.Badge>
               ) : null}
             </NativeTabs.Trigger>
 
             <NativeTabs.Trigger
-              name="search"
+              name="collection"
               disableAutomaticContentInsets
               contentStyle={tabContentStyle}
             >
-              <NativeTabs.Trigger.Label>{copy.navigation.tabs.search}</NativeTabs.Trigger.Label>
-              <NativeTabs.Trigger.Icon renderingMode="template" src={searchIcon} />
+              <NativeTabs.Trigger.Label hidden>
+                {copy.navigation.tabs.collection}
+              </NativeTabs.Trigger.Label>
+              <NativeTabs.Trigger.Icon renderingMode="template" src={tabBarIcons.collection} />
             </NativeTabs.Trigger>
 
             <NativeTabs.Trigger
@@ -138,8 +141,10 @@ export default function TabsLayout() {
               disableAutomaticContentInsets
               contentStyle={tabContentStyle}
             >
-              <NativeTabs.Trigger.Label>{copy.navigation.tabs.wishlist}</NativeTabs.Trigger.Label>
-              <NativeTabs.Trigger.Icon renderingMode="template" src={wishlistIcon} />
+              <NativeTabs.Trigger.Label hidden>
+                {copy.navigation.tabs.wishlist}
+              </NativeTabs.Trigger.Label>
+              <NativeTabs.Trigger.Icon renderingMode="template" src={tabBarIcons.wishlist} />
               {wishlistUnseenCount > 0 ? (
                 <NativeTabs.Trigger.Badge>{String(wishlistUnseenCount)}</NativeTabs.Trigger.Badge>
               ) : null}
@@ -150,8 +155,10 @@ export default function TabsLayout() {
               disableAutomaticContentInsets
               contentStyle={tabContentStyle}
             >
-              <NativeTabs.Trigger.Label>{copy.navigation.tabs.profile}</NativeTabs.Trigger.Label>
-              <NativeTabs.Trigger.Icon renderingMode="template" src={profileIcon} />
+              <NativeTabs.Trigger.Label hidden>
+                {copy.navigation.tabs.profile}
+              </NativeTabs.Trigger.Label>
+              <NativeTabs.Trigger.Icon renderingMode="template" src={tabBarIcons.profile} />
             </NativeTabs.Trigger>
           </NativeTabs>
         </PlaceSwipeProvider>

@@ -1,12 +1,12 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { tabBarContentInset } from "../src/components/tab-bar-metrics";
-import { isPlaceHomeLive } from "../src/navigation/place-homes";
+import { tabBarContentInset } from "../../src/components/tab-bar-metrics";
+import { isPlaceHomeLive } from "../../src/navigation/place-homes";
 import {
   clearPlaceOverviews,
   readPlaceOverview,
   subscribePlaceOverviews,
   writePlaceOverview,
-} from "../src/navigation/place-overview-cache";
+} from "../../src/navigation/place-overview-cache";
 import {
   inboxOuterPanShouldActivate,
   inboxTabAtIndex,
@@ -20,14 +20,15 @@ import {
   placePagerHoldsNeighbourPages,
   placePagerHoldUntilAfterBlur,
   placePagerSnapIndex,
-} from "../src/navigation/place-swipe";
-import { stackRouteMotion, stackScreenMotion } from "../src/navigation/stack-motion";
-import { coalesceSafeAreaInsets } from "../src/theme/stable-safe-area";
+} from "../../src/navigation/place-swipe";
+import { stackRouteMotion, stackScreenMotion } from "../../src/navigation/stack-motion";
+import { coalesceSafeAreaInsets } from "../../src/theme/stable-safe-area";
 
 describe("place swipe", () => {
-  it("orders the five parent places left to right", () => {
-    expect(PLACE_ORDER).toEqual(["collection", "inbox", "search", "wishlist", "profile"]);
-    expect(placeIndex("search")).toBe(2);
+  it("orders the five parent places left to right, with Samling in the center", () => {
+    expect(PLACE_ORDER).toEqual(["search", "inbox", "collection", "wishlist", "profile"]);
+    expect(placeIndex("collection")).toBe(2);
+    expect(placeAtIndex(0)).toBe("search");
     expect(placeAtIndex(4)).toBe("profile");
     expect(placeAtIndex(-1)).toBeNull();
     expect(PLACE_HREFS.inbox).toBe("/(tabs)/inbox");
@@ -37,11 +38,11 @@ describe("place swipe", () => {
     expect(inboxTabIndex("messages")).toBe(0);
     expect(inboxTabAtIndex(1)).toBe("activity");
 
-    // Next place is Søg: only after Aktivitet.
+    // Next place is Samling: only after Aktivitet.
     expect(inboxYieldsToPlaceSwipe("messages", 1)).toBe(false);
     expect(inboxYieldsToPlaceSwipe("activity", 1)).toBe(true);
 
-    // Previous place is Samling: only from Beskeder.
+    // Previous place is Søg: only from Beskeder.
     expect(inboxYieldsToPlaceSwipe("activity", -1)).toBe(false);
     expect(inboxYieldsToPlaceSwipe("messages", -1)).toBe(true);
 
