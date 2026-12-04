@@ -27,6 +27,22 @@ describe("bidCardStyle", () => {
     );
     expect(bidCardStyle(light, { align: "end", waiting: false }).card.alignSelf).toBe("flex-end");
   });
+
+  it("keeps one row for who and amount, and the two answers side by side, at usual sizes", () => {
+    const usual = bidCardStyle(light, { align: "start", waiting: true });
+
+    expect(usual.card.width).toBe(300);
+    expect(usual.amountRow.flexDirection).toBe("row");
+    expect(usual.actions.flexDirection).toBe("row");
+  });
+
+  it("takes the thread's width and stacks who, amount and answers at large text (rules 5, 6)", () => {
+    const large = bidCardStyle(light, { align: "start", waiting: true, largeText: true });
+
+    expect(large.card.width).toBe("100%");
+    expect(large.amountRow.flexDirection).toBe("column");
+    expect(large.actions.flexDirection).toBe("column");
+  });
 });
 
 describe("chatBubbleStyle", () => {

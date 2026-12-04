@@ -50,7 +50,7 @@ describe("BidCard (Revision 2026-10-10, KIT-297)", () => {
     const source = readFileSync(bidCardPath, "utf8");
 
     expect(source).toMatch(/<JerseyPhoto/);
-    expect(source).toMatch(/bidCardStyle\(useKitTheme\(\), \{ align: card\.align/);
+    expect(source).toMatch(/bidCardStyle\(useKitTheme\(\), \{\s*align: card\.align/);
   });
 });
 

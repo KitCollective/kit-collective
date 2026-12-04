@@ -25,7 +25,7 @@ export function SendBidSummaryRow({
     >
       <JerseyPhoto source={photo} variant="thumb" />
       <View style={style.text}>
-        <Text variant="heading" numberOfLines={1}>
+        <Text variant="heading" numberOfLines={2}>
           {summary.title}
         </Text>
         <Text variant="caption" color="contentSecondary" numberOfLines={1}>
