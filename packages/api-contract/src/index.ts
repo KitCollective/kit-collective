@@ -217,6 +217,15 @@ export {
   ingestJobStatusSchema,
 } from "./admin/ingest.js";
 export {
+  ADMIN_STORE_NOTIFICATION_STATES,
+  type AdminOffer,
+  type AdminOfferChangeRequest,
+  type AdminOfferLastChange,
+  adminOfferChangeRequestSchema,
+  adminOfferLastChangeSchema,
+  adminOfferSchema,
+} from "./admin/offer.js";
+export {
   type AdminReportCloseRequest,
   type AdminReportDrill,
   type AdminReportList,

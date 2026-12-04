@@ -3,10 +3,10 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   adminCollectorUserSchema,
+  adminOfferSchema,
   entitlementSchema,
   grantCompResponseSchema,
   identitySessionSchema,
-  offerSchema,
 } from "@kit/api-contract";
 import { createDb, entitlement, resetDatabase, user } from "@kit/db";
 import { FastifyAdapter, type NestFastifyApplication } from "@nestjs/platform-fastify";
@@ -138,10 +138,12 @@ describe("Admin billing /v1", () => {
         yearProductId: "com.example.year",
         trialEnabled: false,
         trialDays: 0,
+        reason: "Example products for the test",
       },
     });
     expect(offerResponse.statusCode).toBe(200);
-    expect(offerSchema.parse(JSON.parse(offerResponse.body))).toEqual({
+    // Ticket 50: a change answers with the Offer place; its Offer is the saved one.
+    expect(adminOfferSchema.parse(JSON.parse(offerResponse.body)).offer).toEqual({
       monthProductId: "com.example.month",
       yearProductId: "com.example.year",
       trialEnabled: false,
