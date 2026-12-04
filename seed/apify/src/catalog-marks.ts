@@ -9,9 +9,9 @@ import {
 import { type CatalogMarkEntityType, catalogMarkVisibility } from "@kit/domain";
 import { and, asc, eq } from "drizzle-orm";
 import {
-  catalogMarkObjectKeyFromCdnUrl,
   clubCrestCdnUrl,
   clubCrestObjectKey,
+  honourMarkObjectKeyFromCdnUrl,
   leagueBadgeCdnUrl,
   leagueBadgeObjectKey,
 } from "./catalog-mark-cdn.js";
@@ -196,7 +196,7 @@ export async function backfillCatalogMarks(options: {
         if (!match || !parsedRow.imageSrc) {
           continue;
         }
-        const objectKey = catalogMarkObjectKeyFromCdnUrl(parsedRow.imageSrc);
+        const objectKey = honourMarkObjectKeyFromCdnUrl(parsedRow.imageSrc);
         if (!objectKey) {
           continue;
         }
