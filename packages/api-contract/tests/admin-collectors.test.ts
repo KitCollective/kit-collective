@@ -10,8 +10,11 @@ import {
 
 describe("adminCollectorListSchema", () => {
   it("accepts collector rows without passwordHash", () => {
+    // The Collectors table's answer since ticket 43: totals, views, handle, plan and suspension.
     const list = {
       total: 1,
+      totalAll: 1,
+      views: { all: 1, plan: 0, suspended: 0 },
       rows: [
         {
           id: "550e8400-e29b-41d4-a716-446655440000",
@@ -20,6 +23,9 @@ describe("adminCollectorListSchema", () => {
           jerseyCount: 2,
           createdAt: "2026-08-23T00:00:00.000Z",
           monogram: "CO",
+          handle: "collector",
+          plan: null,
+          suspended: false,
         },
       ],
     };
@@ -30,6 +36,8 @@ describe("adminCollectorListSchema", () => {
     expect(() =>
       adminCollectorListSchema.parse({
         total: 1,
+        totalAll: 1,
+        views: { all: 1, plan: 0, suspended: 0 },
         rows: [
           {
             id: "550e8400-e29b-41d4-a716-446655440000",
@@ -38,6 +46,9 @@ describe("adminCollectorListSchema", () => {
             jerseyCount: 0,
             createdAt: "2026-08-23T00:00:00.000Z",
             monogram: "CO",
+            handle: "collector",
+            plan: null,
+            suspended: false,
             passwordHash: "secret",
           },
         ],

@@ -292,10 +292,13 @@ describe("The Collectors table (ticket 43)", () => {
     await key(document.body, { key: "/" });
     expect(document.activeElement).toBe(host.querySelector(".data-table-search input"));
     const [first, second] = bodyRows();
-    first?.focus();
-    await key(first as HTMLElement, { key: "ArrowDown" });
+    if (!first || !second) {
+      throw new Error("Two rows expected");
+    }
+    first.focus();
+    await key(first, { key: "ArrowDown" });
     expect(document.activeElement).toBe(second);
-    await key(second as HTMLElement, { key: "Enter" });
+    await key(second, { key: "Enter" });
     expect(router.state.location.pathname).toBe(`/collectors/${row(2).id}`);
   });
 

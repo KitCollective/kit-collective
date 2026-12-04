@@ -56,7 +56,7 @@ export function Menu({ label, items }: { label: string; items: readonly MenuItem
     }
     event.preventDefault();
     const entries = [...event.currentTarget.querySelectorAll<HTMLElement>('[role="menuitem"]')];
-    const index = entries.indexOf(document.activeElement as HTMLElement);
+    const index = entries.findIndex((entry) => entry === document.activeElement);
     const step = event.key === "ArrowDown" ? 1 : -1;
     entries[(index + step + entries.length) % entries.length]?.focus();
   }
