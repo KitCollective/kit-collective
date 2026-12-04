@@ -1,21 +1,49 @@
 import type { IdentityLinkedProvider } from "@kit/api-contract";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useRef, useState } from "react";
 import { Link, Navigate, useLocation } from "react-router-dom";
 import { useAuth } from "../auth/AuthProvider.js";
 import { resolveAuthErrorFeedback } from "../auth/auth-error-feedback.js";
 import { AUTH_THROTTLE_BANNER_MESSAGE } from "../auth/identity-auth-error.js";
-import { requestSocialIdToken } from "../auth/social-id-token.js";
+import { requestSocialIdToken, type SocialIdTokenRequester } from "../auth/social-id-token.js";
 import { BrandLogo } from "../brand/BrandLogo.js";
+import {
+  CARD_MESSAGE_ID,
+  type CardMessage,
+  cardError,
+  fieldErrorProps,
+  useFocusOnMessage,
+} from "../components/card-message.js";
 
-export function LoginPage() {
+const SESSION_ENDED: CardMessage = {
+  text: "Your session has ended. Sign in again.",
+  tone: "warning",
+  field: null,
+};
+
+/** One message for a refused sign-in: the throttle, or the error about the given field. */
+function refusal(error: unknown, fallback: string, field: string | null): CardMessage {
+  const feedback = resolveAuthErrorFeedback(error, fallback);
+  if (feedback.showThrottleBanner) {
+    return { text: AUTH_THROTTLE_BANNER_MESSAGE, tone: "warning", field: null };
+  }
+  return cardError(feedback.error ?? fallback, field);
+}
+
+export function LoginPage({
+  requestIdToken = requestSocialIdToken,
+}: {
+  /** Asks Google or Facebook for an id token; a test passes its own. */
+  requestIdToken?: SocialIdTokenRequester;
+}) {
   const { login, loginSocial, sessionExpired, user } = useAuth();
   const location = useLocation();
+  const form = useRef<HTMLFormElement>(null);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  const [showThrottleBanner, setShowThrottleBanner] = useState(false);
+  const [error, setError] = useState<CardMessage | null>(null);
   const [submitting, setSubmitting] = useState<"password" | "social" | null>(null);
   const busy = submitting !== null;
+  useFocusOnMessage(error, form);
 
   if (user?.role === "admin") {
     const redirectTo =
@@ -31,15 +59,20 @@ export function LoginPage() {
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault();
+    if (!email.trim()) {
+      setError(cardError("Enter your e-mail.", "email"));
+      return;
+    }
+    if (!password) {
+      setError(cardError("Enter your password.", "password"));
+      return;
+    }
     setSubmitting("password");
     setError(null);
-    setShowThrottleBanner(false);
     try {
       await login(email, password);
     } catch (submitError) {
-      const feedback = resolveAuthErrorFeedback(submitError, "Invalid email or password");
-      setError(feedback.error);
-      setShowThrottleBanner(feedback.showThrottleBanner);
+      setError(refusal(submitError, "Invalid email or password", "email"));
     } finally {
       setSubmitting(null);
     }
@@ -48,55 +81,58 @@ export function LoginPage() {
   async function onSocial(provider: IdentityLinkedProvider) {
     setSubmitting("social");
     setError(null);
-    setShowThrottleBanner(false);
     try {
-      const idToken = await requestSocialIdToken(provider);
+      const idToken = await requestIdToken(provider);
       await loginSocial(provider, idToken);
     } catch (submitError) {
-      const feedback = resolveAuthErrorFeedback(submitError, "Sign in failed");
-      setError(feedback.error);
-      setShowThrottleBanner(feedback.showThrottleBanner);
+      setError(refusal(submitError, "Sign in failed", null));
     } finally {
       setSubmitting(null);
     }
   }
 
+  // One message above the fields: what just went wrong wins over the session that had ended.
+  const message = error ?? (sessionExpired ? SESSION_ENDED : null);
+
   return (
     <div className="login-page">
-      <form className="login-card" onSubmit={onSubmit}>
+      <form className="login-card" onSubmit={onSubmit} noValidate ref={form}>
         <BrandLogo variant="lockup" className="login-lockup" />
-        <h1>Sign in</h1>
-        {sessionExpired ? (
-          <div className="banner-warning" role="alert">
-            Your session has ended. Sign in again.
+        <h1>Sign in to Admin</h1>
+        {message ? (
+          <div
+            id={CARD_MESSAGE_ID}
+            role="alert"
+            className={message.tone === "warning" ? "banner-warning" : "banner-error"}
+          >
+            {message.text}
           </div>
         ) : null}
-        {showThrottleBanner ? (
-          <div className="banner-warning" role="alert">
-            {AUTH_THROTTLE_BANNER_MESSAGE}
-          </div>
-        ) : null}
-        {error ? <div className="banner-error">{error}</div> : null}
         <div className="field">
-          <label htmlFor="email">Email</label>
+          <label htmlFor="email">E-mail</label>
           <input
             id="email"
             type="email"
             autoComplete="username"
             value={email}
             onChange={(event) => setEmail(event.target.value)}
-            required
+            {...fieldErrorProps(message, "email")}
           />
         </div>
         <div className="field">
-          <label htmlFor="password">Password</label>
+          <div className="field-label-row">
+            <label htmlFor="password">Password</label>
+            <Link to="/reset" className="field-link">
+              Forgot it?
+            </Link>
+          </div>
           <input
             id="password"
             type="password"
             autoComplete="current-password"
             value={password}
             onChange={(event) => setPassword(event.target.value)}
-            required
+            {...fieldErrorProps(message, "password")}
           />
         </div>
         <button type="submit" className="btn btn-primary" disabled={busy}>
@@ -118,11 +154,6 @@ export function LoginPage() {
         >
           Continue with Facebook
         </button>
-        <p>
-          <Link to="/reset">Forgot password</Link>
-          {" · "}
-          <Link to="/verify">Verify email</Link>
-        </p>
       </form>
     </div>
   );
