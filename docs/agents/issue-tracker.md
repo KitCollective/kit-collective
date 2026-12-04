@@ -9,7 +9,7 @@ Specs and tickets are files in this repository (ADR-0079). Linear is not used: n
 | Spec | `.scratch/<effort>/spec.md` |
 | Milestones | `.scratch/<effort>/issues/README.md`: per milestone a table (ticket, what it adds, blocked by) and a demo line |
 | Ticket | `.scratch/<effort>/issues/NN-slug.md`, referred to as `<effort>/NN` |
-| Leftovers | `.scratch/triage/issues/YYYY-MM-DD-slug.md` |
+| Leftovers | `.scratch/triage/issues/`, one file each, named `YYYY-MM-DD-slug.md` |
 
 ## Ticket format
 

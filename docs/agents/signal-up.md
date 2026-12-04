@@ -15,7 +15,7 @@ When you find work that is **out of scope** for the current ticket, file it so a
 
 ## Create contract
 
-One new file, `.scratch/triage/issues/YYYY-MM-DD-slug.md`. Do not edit tickets you did not create, except to link the new file from the current one.
+One new file in `.scratch/triage/issues/`, named `YYYY-MM-DD-slug.md`. Do not edit tickets you did not create, except to link the new file from the current one.
 
 **Required**
 
