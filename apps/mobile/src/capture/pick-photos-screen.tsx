@@ -31,11 +31,11 @@ import {
   Banner,
   Button,
   Icon,
-  IconButton,
   Inline,
   Inset,
   ListRow,
   PickCell,
+  PresentedHeader,
   Pressable,
   Screen,
   Text,
@@ -229,29 +229,18 @@ export function PickPhotosScreen({
 
   return (
     <Screen testID="capture-pick">
-      <Inset x="lg">
-        <Inline justify="between">
-          <IconButton
-            variant="soft"
-            icon="close"
-            label={copy.capture.common.close}
-            testID="pick-close"
-            onPress={onClose}
-          />
-          <Button
-            size="compact"
-            icon="camera-outline"
-            label={copy.capture.pick.camera}
-            testID="pick-camera"
-            onPress={onCamera}
-          />
-        </Inline>
-      </Inset>
-      <Inset x="lg">
-        <Text variant="screenTitle" accessibilityRole="header">
-          {copy.capture.pick.title}
-        </Text>
-      </Inset>
+      <PresentedHeader
+        title={copy.capture.pick.title}
+        onClose={onClose}
+        closeLabel={copy.capture.common.close}
+        closeTestID="pick-close"
+        iconAction={{
+          icon: "camera-outline",
+          label: copy.capture.pick.camera,
+          testID: "pick-camera",
+          onPress: onCamera,
+        }}
+      />
       <TextTabs
         tabs={tabs}
         value={tab}
@@ -266,7 +255,8 @@ export function PickPhotosScreen({
       />
       {!showAlbumList && (tab !== "recent" || album !== null) && photos.length > 0 ? (
         <Inset x="lg">
-          <Inline justify="between" align="center">
+          {/* The dock says how many are picked, so the row holds no count. It wraps at large text. */}
+          <Inline justify={album !== null ? "between" : "end"} align="center" gap="sm" wrap>
             {album !== null ? (
               <Pressable
                 testID="pick-album-switch"
@@ -278,16 +268,9 @@ export function PickPhotosScreen({
                     {album.title}
                   </Text>
                   <Icon name="chevron-down" size="sm" />
-                  <Text variant="caption" color="contentSecondary">
-                    {copy.capture.pick.count(photos.length)}
-                  </Text>
                 </Inline>
               </Pressable>
-            ) : (
-              <Text variant="caption" color="contentSecondary">
-                {copy.capture.pick.count(photos.length)}
-              </Text>
-            )}
+            ) : null}
             <Button
               size="compact"
               icon="checkmark-circle-outline"

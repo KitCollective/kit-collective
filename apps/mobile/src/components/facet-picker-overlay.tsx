@@ -14,10 +14,9 @@ import {
   resolveFacetPickerTitle,
   resolveFacetSearchPlaceholder,
 } from "@/components/genveje-sheet-logic";
-import { IconButton } from "@/components/ui";
 import { type Theme, useKitTheme } from "@/kit-theme";
 import { copy } from "@/locales";
-import { Text } from "@/ui";
+import { PresentedHeader, Text } from "@/ui";
 
 type FacetPickerOverlayProps = {
   visible: boolean;
@@ -130,11 +129,12 @@ export function FacetPickerOverlay({
         ]}
       >
         <View style={styles.header}>
-          <IconButton name={copy.catalog.facet.back} icon="arrow-back" onPress={onDismiss} />
-          <View style={styles.title}>
-            <Text variant="title">{resolveFacetPickerTitle(facetKind)}</Text>
-          </View>
-          <IconButton name={copy.catalog.facet.close} icon="close" onPress={onDismiss} />
+          <PresentedHeader
+            title={resolveFacetPickerTitle(facetKind)}
+            onClose={onDismiss}
+            closeLabel={copy.catalog.facet.close}
+            closeTestID="facet-picker-close"
+          />
         </View>
 
         <View style={styles.body}>
@@ -188,14 +188,7 @@ function facetPickerStyles(theme: Theme) {
       flex: 1,
     },
     header: {
-      flexDirection: "row",
-      alignItems: "center",
-      gap: theme.space.sm,
-      paddingHorizontal: theme.space.lg,
       paddingBottom: theme.space.lg,
-    },
-    title: {
-      flex: 1,
     },
     body: {
       flex: 1,

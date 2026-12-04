@@ -6,13 +6,13 @@ import type { CatalogPickerRow } from "@/catalog/catalogPickerRow";
 import { resolveSeasonPickerRows } from "@/catalog/liveCatalogPicker";
 import { CatalogPickerModal } from "@/components/catalog-picker-modal";
 import { copy } from "@/locales";
-import { ChoiceRow, Crest, Inline, Inset, Text, TextTabs } from "@/ui";
+import { ChoiceRow, Crest, Inline, TextTabs } from "@/ui";
 
 type SeasonPickerOverlayProps = {
   visible: boolean;
   seasons?: CatalogPickerItem[];
   clubId?: string | null;
-  /** The club or national team the seasons belong to, shown above them. */
+  /** The club or national team the seasons belong to, beside the title. */
   sideName?: string | null;
   selectedId: string | null;
   loading?: boolean;
@@ -59,34 +59,24 @@ export function SeasonPickerOverlay({
       loading={loading}
       errorMessage={errorMessage}
       emptyMessage={copy.catalog.season.empty}
+      titleMark={sideName ? <Crest name={sideName} size="lg" /> : undefined}
+      titleCaption={sideName}
       header={
-        <>
-          {sideName ? (
-            <Inset x="lg" y="sm">
-              <Inline gap="md">
-                <Crest name={sideName} size="lg" />
-                <Text variant="title" numberOfLines={1}>
-                  {sideName}
-                </Text>
-              </Inline>
-            </Inset>
-          ) : null}
-          {decades.length > 1 && activeDecade ? (
-            <Inline>
-              <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-                <TextTabs
-                  tabs={decades.map((decade) => ({
-                    value: decade.key,
-                    label: decade.label,
-                    testID: `season-decade-${decade.key}`,
-                  }))}
-                  value={activeDecade}
-                  onChange={setTab}
-                />
-              </ScrollView>
-            </Inline>
-          ) : null}
-        </>
+        decades.length > 1 && activeDecade ? (
+          <Inline>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+              <TextTabs
+                tabs={decades.map((decade) => ({
+                  value: decade.key,
+                  label: decade.label,
+                  testID: `season-decade-${decade.key}`,
+                }))}
+                value={activeDecade}
+                onChange={setTab}
+              />
+            </ScrollView>
+          </Inline>
+        ) : null
       }
       renderRow={(item, row) => (
         <ChoiceRow

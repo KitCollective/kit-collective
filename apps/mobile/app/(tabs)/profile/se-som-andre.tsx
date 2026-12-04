@@ -41,7 +41,12 @@ export default function SeeAsOthersScreen() {
   return (
     <Screen testID="profile-own-view">
       <Inline>
-        <IconButton icon="chevron-back" label={copy.profile.back} onPress={() => router.back()} />
+        <IconButton
+          variant="soft"
+          icon="chevron-back"
+          label={copy.profile.back}
+          onPress={() => router.back()}
+        />
       </Inline>
       {state.status === "loading" ? <JerseyGridLoading /> : null}
       {state.status === "error" ? (

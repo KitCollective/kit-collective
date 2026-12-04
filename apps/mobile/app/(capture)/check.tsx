@@ -10,12 +10,12 @@ import { copy } from "@/locales";
 import {
   Button,
   Crest,
-  IconButton,
   Inline,
   Inset,
   ListRow,
   PhotoStage,
   PhotoThumb,
+  PresentedHeader,
   Screen,
   SeasonChoice,
   Sheet,
@@ -82,24 +82,18 @@ export default function CheckSeasonScreen() {
 
   return (
     <Screen testID="capture-check" safeBottom>
-      <Inset x="lg">
-        <Inline justify="between" align="center">
-          <IconButton
-            variant="soft"
-            icon="chevron-back"
-            label={copy.capture.common.back}
-            testID="check-back"
-            onPress={() => router.back()}
-          />
-          <Button
-            size="compact"
-            trailingIcon="chevron-forward"
-            label={copy.capture.seasonCheck.skip}
-            testID="check-skip"
-            onPress={pass}
-          />
-        </Inline>
-      </Inset>
+      <PresentedHeader
+        onClose={() => router.back()}
+        closeLabel={copy.capture.common.back}
+        closeIcon="chevron-back"
+        closeTestID="check-back"
+        action={{
+          trailingIcon: "chevron-forward",
+          label: copy.capture.seasonCheck.skip,
+          testID: "check-skip",
+          onPress: pass,
+        }}
+      />
 
       <Inset x="lg" fill>
         <Stack gap="md" fill>

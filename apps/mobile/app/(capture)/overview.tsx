@@ -62,9 +62,8 @@ import {
   BulkGrid,
   BulkTile,
   Button,
-  IconButton,
-  Inline,
   Inset,
+  PresentedHeader,
   Screen,
   SegmentedControl,
   Stack,
@@ -363,31 +362,24 @@ export default function CaptureOverviewScreen() {
 
   return (
     <Screen testID="capture-overview" safeBottom={!hasTiles}>
-      <Inset x="lg">
-        <Inline justify="between" align="center">
-          <IconButton
-            variant="soft"
-            icon="close"
-            label={copy.capture.common.close}
-            testID="overview-close"
-            onPress={exitToCollection}
-          />
-          {hasTiles && !hanging ? (
-            <Button
-              size="compact"
-              icon="swap-horizontal-outline"
-              label={copy.capture.bulk.fixPiles}
-              testID="overview-fix-piles"
-              onPress={openPiles}
-            />
-          ) : null}
-        </Inline>
-      </Inset>
+      <PresentedHeader
+        title={title}
+        onClose={exitToCollection}
+        closeLabel={copy.capture.common.close}
+        closeTestID="overview-close"
+        action={
+          hasTiles && !hanging
+            ? {
+                icon: "swap-horizontal-outline",
+                label: copy.capture.bulk.fixPiles,
+                testID: "overview-fix-piles",
+                onPress: openPiles,
+              }
+            : undefined
+        }
+      />
       <Inset x="lg" y="sm">
         <Stack gap="xs">
-          <Text variant="screenTitle" accessibilityRole="header">
-            {title}
-          </Text>
           {view.askingLine && view.firstAsking ? (
             <AttentionBar
               message={view.askingLine}

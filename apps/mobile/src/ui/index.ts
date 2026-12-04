@@ -33,6 +33,7 @@ export { PhotoStage, type PhotoStageProps } from "./photo-stage";
 export { PhotoThumb, type PhotoThumbProps } from "./photo-thumb";
 export { PickCell, type PickCellProps } from "./pick-cell";
 export { PileRow, type PileRowProps } from "./pile-row";
+export { PresentedHeader, type PresentedHeaderProps } from "./presented-header";
 export { Pressable, type PressableProps } from "./pressable";
 export { ProgressBar, type ProgressBarProps } from "./progress-bar";
 export { QuestionPanel, type QuestionPanelProps } from "./question-panel";

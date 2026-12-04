@@ -194,6 +194,8 @@ Copy: **Ret bunker** on the overview is now **Flyt fotos** (the screen it opens 
 
 Open: the camera's "Vælg fra galleri" still is plain text on the dark camera chrome, and screens outside the add flow are not yet swept for rule 1 and 3.
 
+*Vælg fotos (decided 2026-12-04, Nicklas).* On Vælg fotos the camera is an icon-only `IconButton` `soft` (camera, spoken "Kamera") at the right of the top row, so the row reads close · title · camera and the long title keeps one line; a round soft button still reads as a button. The photo count above the grid ("7 fotos") is dropped, since the dock already says **Sortér *n* fotos**; **Vælg alle / Fravælg alle** stays a `Button` `compact` pill, and its row wraps at large text. *(Until 2026-12-04 rule 1 named Kamera here as a `Button` `compact` with an icon, and the grid had a count left of the pill; superseded on this screen only.)*
+
 Screens follow page 20, row by row: start and add, collection, search and bid, inbox, wishlist and Plus, profile, system. Behaviour not named below stays as the current lock describes it.
 
 Changes from the current lock:

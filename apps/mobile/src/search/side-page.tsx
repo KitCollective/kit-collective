@@ -1,16 +1,13 @@
 import type { CollectionDiscoverCatalogDrill } from "@kit/api-contract";
 import { useState } from "react";
 import { View } from "react-native";
-import { resolvePhotoUrl } from "@/api/collection";
 import { useKitTheme } from "@/kit-theme";
 import { copy } from "@/locales";
-import { Crest, JerseyOfferTile, SeasonTabs, WishTile } from "@/ui";
+import { JerseyOfferTile, SeasonTabs, WishTile } from "@/ui";
 import { inRows } from "@/ui/large-text";
 import { useGridColumns } from "@/ui/use-large-text";
 import { jerseyGridStyle } from "./jersey-grid-style";
-import { PageIdentity } from "./page-identity";
 import { searchTilePhotoSource } from "./search-tile-photo";
-import { sideMarkPath } from "./search-view-model";
 import {
   ALL_SEASONS,
   buildSidePage,
@@ -20,7 +17,7 @@ import {
 } from "./side-page-view-model";
 
 /**
- * The page of a club or national team: what it is, its seasons, one card per jersey and, last,
+ * The page of a club or national team under its DrillHeader (crest, name, count line): its seasons, one card per jersey and, last,
  * the wish tile (docs/design-system.md → Søg: Club page).
  */
 export function SidePageBody({
@@ -42,26 +39,10 @@ export function SidePageBody({
   const season = page.seasons.some((candidate) => candidate.value === chosen)
     ? chosen
     : ALL_SEASONS;
-  const headers = accessToken ? { Authorization: `Bearer ${accessToken}` } : undefined;
   const cells: (SideCard | "wish")[] = [...cardsForSeason(page, season), "wish"];
 
   return (
     <>
-      <PageIdentity
-        testID="catalog-drill-identity"
-        captionTestID="side-page-count"
-        leading={
-          <Crest
-            uri={resolvePhotoUrl(sideMarkPath(page.side))}
-            headers={headers}
-            name={page.title}
-            size="xl"
-            plate
-          />
-        }
-        title={page.title}
-        caption={page.countLine}
-      />
       <SeasonTabs
         testID="season-tabs"
         tabs={page.seasons.map(({ value, label }) => ({
