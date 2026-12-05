@@ -1,4 +1,4 @@
-import { adminReportListSchema } from "@kit/api-contract";
+import { adminReportTableSchema } from "@kit/api-contract";
 import { type KeyboardEvent, useCallback, useEffect, useRef, useState } from "react";
 import { Link, Outlet, useLocation, useNavigate, useOutletContext } from "react-router-dom";
 import { useApiResource } from "../api/use-api-resource.js";
@@ -60,7 +60,7 @@ export function AdminShell() {
   const [reportRevision, setReportRevision] = useState(0);
   const openReportList = useApiResource(
     "/admin/reports?status=open&limit=1&offset=0",
-    adminReportListSchema,
+    adminReportTableSchema,
     { failure: "Failed to count open reports", revision: reportRevision },
   );
   const openReports = openReportList.data?.total ?? null;

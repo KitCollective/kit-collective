@@ -2862,3 +2862,44 @@ img.monogram-slot {
   align-items: center;
   gap: var(--space-gap-sm);
 }
+
+/* The report's page: what the reporter wrote, kept as written; the reported Collector in the rail. */
+.report-words {
+  margin: 0;
+  white-space: pre-wrap;
+}
+
+.report-reported {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-gap-sm);
+}
+
+.report-reported p {
+  margin: 0;
+}
+
+/* A jersey in a record page's list opens its page; the whole row is the button. */
+.record-row-button {
+  display: block;
+  width: 100%;
+  padding: var(--space-gap-sm);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  .record-row-button:hover {
+    background: var(--fill-secondary);
+  }
+}
+
+.record-row-button:focus-visible {
+  outline: 2px solid var(--content-primary);
+  outline-offset: -2px;
+}
