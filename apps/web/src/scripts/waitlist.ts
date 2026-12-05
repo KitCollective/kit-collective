@@ -2,6 +2,8 @@
  * Waitlist forms. Sends `{ email, source }` as JSON to the form's endpoint and shows the result
  * in the form's status line. Every form on the page turns to "done" after one sign-up.
  */
+import { failureMessages } from "./waitlist-messages";
+
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 const messages = {
@@ -9,8 +11,7 @@ const messages = {
   sending: "Skriver dig op …",
   done: "Du er på listen. Vi skriver, når appen er klar.",
   closed: "Ventelisten åbner om lidt. Prøv igen senere.",
-  busy: "Der kom mange tilmeldinger på én gang. Prøv igen om et kvarter.",
-  failed: "Det gik ikke. Prøv igen om lidt.",
+  ...failureMessages,
 };
 
 type Outcome = "done" | "closed" | "invalid" | "busy" | "failed";

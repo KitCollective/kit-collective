@@ -31,12 +31,14 @@ export class NotifyService {
     return event.kind !== "code" && (await isSuspended(this.db, { email: event.to }));
   }
 
-  async send(event: MailEvent): Promise<void> {
+  /** True when the mailer accepted the mail; false when it was withheld. Throws when it refuses. */
+  async send(event: MailEvent): Promise<boolean> {
     const { subject, preheader, html, text } = composeMail(event);
     if (await this.withheld(event)) {
-      return;
+      return false;
     }
     await this.mailer.send({ to: event.to, subject, preheader, html, text });
+    return true;
   }
 
   /**
