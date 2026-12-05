@@ -38,7 +38,21 @@ const ENGINEER = [
   { path: ".agents/skills/tdd/tests.md", why: "tdd: see tests.md" },
   { path: ".agents/skills/tdd/mocking.md", why: "tdd: see mocking.md" },
   { path: "CONTEXT.md", why: "tdd: read CONTEXT.md for domain language" },
+  {
+    path: ".agents/skills/principle-test-behavior/SKILL.md",
+    why: "build Principles: read when you write or keep a test",
+  },
+  {
+    path: ".agents/skills/principle-smallest-change/SKILL.md",
+    why: "build Principles: read when you size the change",
+  },
+  {
+    path: ".agents/skills/principle-prove-it-works/SKILL.md",
+    why: "build Principles: read before you say it is done",
+  },
 ];
+
+const TECH_STACK = ".scratch/Architecture/tech-stack.md";
 
 /** @typedef {{ path: string, why: string, sections?: string[] }} Doc */
 /** @type {{ id: string, title: string, documents: Doc[] }[]} */
@@ -61,6 +75,8 @@ export const CASES = [
         why: "build Reads it when UI changes; Frontend loads it",
         sections: UI_LOCK_SECTIONS,
       },
+      { path: "docs/agents/device-flows.md", why: "WORKFLOW step 6 and verify PROOF: a mobile slice" },
+      { path: TECH_STACK, why: "WORKFLOW step 7: diff re-read against the architecture lock" },
     ],
   },
   {
@@ -72,8 +88,8 @@ export const CASES = [
       { path: ".agents/specialists/backend.md", why: "tdd spawns the Backend Role for /v1" },
       { path: ".agents/skills/area-nest/SKILL.md", why: "Backend loads Nest for HTTP/auth" },
       {
-        path: ".scratch/Architecture/tech-stack.md",
-        why: "build Reads it when Nest /v1 or auth changes",
+        path: TECH_STACK,
+        why: "build Reads it when Nest /v1 or auth changes; WORKFLOW step 7",
       },
       { path: ".scratch/Architecture/data-model.md", why: "Backend reads it for schema work" },
     ],
@@ -122,21 +138,26 @@ export function measureCases(root, cases = CASES) {
 }
 
 /**
- * Claude Code keeps one folder per working directory, named by the path with separators as `-`.
- * This project's folders are its checkout (`…-<project>`), folders inside it (`…-<project>--…`) and
- * its worktrees (`…-worktrees-<project>-…`).
- * @param {string} folder
+ * Whether a session's working directory belongs to this project: the first path segment that
+ * contains the project name must be the project name exactly. So `…/kit-collective`, a folder
+ * inside it and a worktree under `…/worktrees/kit-collective/<branch>` count; a folder whose name
+ * only contains or ends with the project name does not, whatever lies below it.
+ * @param {string} cwd
  * @param {string} project
  */
-function isProjectFolder(folder, project) {
-  return (
-    folder.endsWith(`-${project}`) ||
-    folder.includes(`-${project}--`) ||
-    folder.includes(`-worktrees-${project}-`)
-  );
+export function isProjectDirectory(cwd, project) {
+  const name = project.toLowerCase();
+  const segment = cwd
+    .split(/[\\/]/)
+    .map((part) => part.toLowerCase())
+    .find((part) => part.includes(name));
+  return segment === name;
 }
 
 /**
+ * Candidate log files: Claude Code keeps one folder per working directory, named by the path with
+ * every other character as `-`, so the name only narrows the search. Which entries count is decided
+ * by each entry's working directory (`isProjectDirectory`) in `readSessions`.
  * @param {string} projectsDir
  * @param {string} project
  * @returns {string[]}
@@ -151,15 +172,20 @@ export function findSessionLogs(projectsDir, project) {
       else if (name.endsWith(".jsonl")) files.push(path);
     }
   };
+  const name = project.toLowerCase();
   for (const folder of readdirSync(projectsDir)) {
     const path = join(projectsDir, folder);
-    if (isProjectFolder(folder, project) && statSync(path).isDirectory()) walk(path);
+    if (folder.toLowerCase().includes(name) && statSync(path).isDirectory()) walk(path);
   }
   return files;
 }
 
 const slash = (path) => path.replaceAll("\\", "/");
 const escapeRegExp = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/** The committed links resolve to the one source under `.agents/` (ADR-0082). */
+const unlink = (path) =>
+  path.replace(/^\.claude\/skills\//, ".agents/skills/").replace(/^\.claude\/agents\//, ".agents/specialists/");
 
 /** @param {unknown} content */
 function resultLength(content) {
@@ -173,31 +199,39 @@ function resultLength(content) {
   return 0;
 }
 
+/** Tool calls that read: a read, a search, a shell command, or a Skill call that loads a file. */
+const READING_TOOLS = new Set(["Read", "Grep", "Glob", "Bash", "PowerShell", "Skill"]);
+
 /**
- * The documents one tool call names: a file path relative to the session's directory, or a
+ * The documents one reading call names: a file path relative to the session's directory, or a
  * repository path inside a shell command, or the SKILL.md a Skill call loads.
  * @param {{ name: string, input: Record<string, unknown> }} use
  * @param {string} cwd
  * @param {string[]} docs
  */
 function documentsNamed(use, cwd, docs) {
+  if (!READING_TOOLS.has(use.name)) return [];
   const input = use.input ?? {};
-  if (use.name === "Skill" && typeof input.skill === "string") {
-    const path = `.agents/skills/${input.skill}/SKILL.md`;
-    return docs.includes(path) ? [path] : [];
+  if (use.name === "Skill") {
+    if (typeof input.skill !== "string") return [];
+    const ending = `/${input.skill.split(":").at(-1)}/SKILL.md`;
+    return docs.filter((doc) => doc.startsWith(".agents/skills/") && doc.endsWith(ending));
   }
   const root = `${slash(cwd)}/`.toLowerCase();
   const filePath = input.file_path ?? input.path;
   if (typeof filePath === "string") {
-    const rel = slash(filePath).toLowerCase().replace(root, "");
+    const rel = unlink(slash(filePath).toLowerCase().replace(root, ""));
     return docs.filter((doc) => rel === doc.toLowerCase());
   }
   if (typeof input.command === "string") {
     const unixRoot = root.replace(/^(\w):/, "/$1");
-    const command = [root, unixRoot].reduce(
-      (text, prefix) => text.replace(new RegExp(escapeRegExp(prefix), "gi"), ""),
-      slash(input.command),
-    );
+    const command = [root, unixRoot]
+      .reduce(
+        (text, prefix) => text.replace(new RegExp(escapeRegExp(prefix), "gi"), ""),
+        slash(input.command),
+      )
+      .replace(/\.claude\/skills\//g, ".agents/skills/")
+      .replace(/\.claude\/agents\//g, ".agents/specialists/");
     return docs.filter((doc) =>
       new RegExp(`(^|[\\s"'=(:])(\\./)?${escapeRegExp(doc)}($|[\\s"')|;:>])`, "i").test(command),
     );
@@ -216,20 +250,23 @@ function editedArea(filePath, cwd) {
 }
 
 /**
- * Per session: characters of tool output from calls that named each document (a call that names
- * several splits its output evenly), and which areas it edited. A Skill call counts the file size.
+ * Per session of this project: characters of tool output from reading calls that named each
+ * document (a call that names several splits its output evenly), and which areas it edited.
+ * A Skill call counts the file's characters; one this checkout cannot size is listed in `unsized`.
+ * Only entries whose working directory is this project's count (`isProjectDirectory`).
  * @param {string[]} files
  * @param {string[]} docs
- * @param {(path: string) => number} [skillSize]
+ * @param {{ project: string, skillSize?: (path: string) => number }} options
  */
-export function readSessions(files, docs, skillSize = () => 0) {
-  /** @type {Map<string, { id: string, chars: Record<string, number>, areas: Set<string> }>} */
+export function readSessions(files, docs, { project, skillSize = () => 0 }) {
+  /** @type {Map<string, { id: string, chars: Record<string, number>, areas: Set<string>, unsized: string[] }>} */
   const sessions = new Map();
   /** @type {Map<string, { session: string, docs: string[] }>} */
   const pending = new Map();
   const seen = new Set();
+  const counted = new Set();
   const session = (id) => {
-    if (!sessions.has(id)) sessions.set(id, { id, chars: {}, areas: new Set() });
+    if (!sessions.has(id)) sessions.set(id, { id, chars: {}, areas: new Set(), unsized: [] });
     return sessions.get(id);
   };
   const add = (s, doc, n) => {
@@ -246,14 +283,21 @@ export function readSessions(files, docs, skillSize = () => 0) {
       }
       const content = entry?.message?.content;
       if (!entry.sessionId || !Array.isArray(content)) continue;
-      const s = session(entry.sessionId);
+      const cwd = typeof entry.cwd === "string" ? entry.cwd : "";
+      const ours = cwd !== "" && isProjectDirectory(cwd, project);
       for (const block of content) {
-        if (block?.type === "tool_use" && !seen.has(block.id)) {
+        if (block?.type === "tool_use" && ours && !seen.has(block.id)) {
           seen.add(block.id);
-          const cwd = entry.cwd ?? "";
+          counted.add(file);
+          const s = session(entry.sessionId);
           const named = documentsNamed(block, cwd, docs);
-          if (block.name === "Skill") for (const doc of named) add(s, doc, skillSize(doc));
-          else if (named.length) pending.set(block.id, { session: s.id, docs: named });
+          if (block.name === "Skill") {
+            for (const doc of named) {
+              const size = skillSize(doc);
+              if (size > 0) add(s, doc, size);
+              else s.unsized.push(doc);
+            }
+          } else if (named.length) pending.set(block.id, { session: s.id, docs: named });
           const target = block.input?.file_path;
           if (["Edit", "Write", "MultiEdit"].includes(block.name) && typeof target === "string") {
             const area = editedArea(target, cwd);
@@ -268,11 +312,18 @@ export function readSessions(files, docs, skillSize = () => 0) {
       }
     }
   }
-  return [...sessions.values()];
+  return { sessions: [...sessions.values()], logFiles: counted.size };
+}
+
+/** @param {number[]} sorted */
+function median(sorted) {
+  if (sorted.length === 0) return 0;
+  const mid = sorted.length / 2;
+  return Number.isInteger(mid) ? Math.round((sorted[mid - 1] + sorted[mid]) / 2) : sorted[Math.floor(mid)];
 }
 
 /**
- * @param {ReturnType<typeof readSessions>} sessions
+ * @param {{ chars: Record<string, number> }[]} sessions
  * @param {string[]} docs
  */
 function readStats(sessions, docs) {
@@ -280,14 +331,13 @@ function readStats(sessions, docs) {
   const reading = sessions.filter((s) => charsOf(s) > 0);
   const tokens = reading.map((s) => Math.ceil(charsOf(s) / 4));
   tokens.sort((a, b) => a - b);
-  const median = tokens.length ? tokens[Math.floor((tokens.length - 1) / 2)] : 0;
-  return { sessions: reading.length, median, max: tokens.at(-1) ?? 0 };
+  return { sessions: reading.length, median: median(tokens), max: tokens.at(-1) ?? 0 };
 }
 
 const n = (value) => value.toLocaleString("en-US");
 
 /**
- * @param {{ cases: ReturnType<typeof measureCases>, sessions: ReturnType<typeof readSessions>, logFiles: number, logsDir: string, machines?: number }} report
+ * @param {{ cases: ReturnType<typeof measureCases>, sessions: ReturnType<typeof readSessions>["sessions"], logFiles: number, logsDir: string, machines?: number }} report
  */
 export function formatReport({ cases, sessions, logFiles, logsDir, machines = 1 }) {
   const out = [];
@@ -295,11 +345,15 @@ export function formatReport({ cases, sessions, logFiles, logsDir, machines = 1 
   out.push(`Estimating method: ${METHOD}.`, "");
   out.push(
     "Counted set: instructions loaded at every session start (AGENTS.md and the two files it says to read first),",
-    "the files the engineer, build, verify and tdd skills and the case's Role and area skills say to read,",
+    "the files the engineer, build, verify and tdd skills, WORKFLOW.md, the principles every ticket meets",
+    "and the case's Role and area skills say to read,",
     "and for the design lock both the whole file and only the sections the case needs",
     `(${UI_LOCK_SECTIONS.join("; ")}; plus the text before the first section).`,
-    "Not counted: the ticket and its spec (the work itself), the skill list the harness shows, component",
-    "and pattern sections a ticket names (they vary by ticket), and documents only pointed at with “See”.",
+    "Not counted: the ticket, its spec and milestone README (the work itself); the skill list the harness shows;",
+    "component and pattern sections and the Expo leaf skill a ticket names (they vary by ticket);",
+    "principle-fix-root-causes and principle-model-the-domain (only for a bug, red check or review finding,",
+    "or logic with state); codebase-design, diagnosing-bugs and signal-up (only for a plan, a fix round or",
+    "an out-of-scope finding); and documents only pointed at with “See”.",
     "",
   );
   for (const c of cases) {
@@ -325,7 +379,8 @@ export function formatReport({ cases, sessions, logFiles, logsDir, machines = 1 
   }
   out.push(
     `Source: Claude Code session logs on ${machines === 1 ? "this machine" : `${machines} machines`} (${n(logFiles)} files, subagents included in their session).`,
-    "Read = tool output from calls that named the document (Read, Grep, shell); a Skill call counts the file.",
+    "Read = tool output of a Read, Grep, Glob or shell call that named the document (a call naming several splits it);",
+    "a Skill call counts the file. Only sessions whose working directory is this project's checkout or worktree count.",
     "A session is a UI session when it edited apps/mobile, an API session when it edited apps/api.",
     "",
   );

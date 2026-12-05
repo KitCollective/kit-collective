@@ -8,7 +8,7 @@
  *   --json        print this machine's sessions as numbers only, to merge on another machine
  *   --add <file>  merge a --json file from another machine (repeatable)
  */
-import { readFileSync, statSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -20,43 +20,51 @@ import {
   readSessions,
 } from "./lib/context-budget.mjs";
 
+/** The value after a flag; a flag given without one is an error the report catches. */
 function option(name, fallback) {
   const i = process.argv.indexOf(name);
-  return i === -1 ? fallback : process.argv[i + 1];
+  if (i === -1) return fallback;
+  const value = process.argv[i + 1];
+  if (value === undefined || value.startsWith("--")) throw new Error(`${name} needs a value`);
+  return value;
 }
 
-const repo = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const root = resolve(option("--root", repo));
-const logsDir = option("--logs", join(homedir(), ".claude", "projects"));
-const project = option("--project", "kit-collective");
-
 try {
+  const repo = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+  const root = resolve(option("--root", repo));
+  const logsDir = option("--logs", join(homedir(), ".claude", "projects"));
+  const project = option("--project", "kit-collective");
   const cases = measureCases(root, CASES);
   const docs = [...new Set(CASES.flatMap((c) => c.documents.map((doc) => doc.path)))];
-  const logFiles = findSessionLogs(logsDir, project);
+  // A Skill call loads the file: size it in characters, as the instruction side is sized.
   const skillSize = (path) => {
     try {
-      return statSync(join(root, path)).size;
+      return readFileSync(join(root, path), "utf8").length;
     } catch {
       return 0;
     }
   };
-  const sessions = readSessions(logFiles, docs, skillSize).map(({ chars, areas }) => ({
+  const local = readSessions(findSessionLogs(logsDir, project), docs, { project, skillSize });
+  const sessions = local.sessions.map(({ chars, areas, unsized }) => ({
     chars,
     areas: [...areas],
+    unsized,
   }));
   if (process.argv.includes("--json")) {
-    console.log(JSON.stringify({ logFiles: logFiles.length, sessions }));
+    console.log(JSON.stringify({ logFiles: local.logFiles, sessions }));
     process.exit(0);
   }
   const added = process.argv
     .flatMap((arg, i) => (arg === "--add" ? [process.argv[i + 1]] : []))
-    .map((file) => JSON.parse(readFileSync(file, "utf8")));
-  // A Skill call on a machine whose checkout lacks the file is logged as 0: size it from this checkout.
+    .map((file) => {
+      if (file === undefined || file.startsWith("--")) throw new Error("--add needs a value");
+      return JSON.parse(readFileSync(file, "utf8"));
+    });
+  // A Skill call another machine could not size (its checkout lacks the file) is sized from this checkout.
   for (const machine of added) {
     for (const session of machine.sessions) {
-      for (const [path, chars] of Object.entries(session.chars)) {
-        if (chars === 0) session.chars[path] = skillSize(path);
+      for (const path of session.unsized ?? []) {
+        session.chars[path] = (session.chars[path] ?? 0) + skillSize(path);
       }
       sessions.push(session);
     }
@@ -66,7 +74,7 @@ try {
       cases,
       sessions: sessions.map((s) => ({ ...s, areas: new Set(s.areas) })),
       machines: 1 + added.length,
-      logFiles: added.reduce((sum, machine) => sum + machine.logFiles, logFiles.length),
+      logFiles: added.reduce((sum, machine) => sum + machine.logFiles, local.logFiles),
       logsDir: logsDir.replace(homedir(), "~").replaceAll("\\", "/"),
     }),
   );
