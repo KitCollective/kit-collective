@@ -5,6 +5,7 @@ import {
   adminCollectorJerseyRowSchema,
   adminPageQuerySchema,
   adminSuspensionSchema,
+  SORT_DIRECTIONS,
 } from "./collectors.js";
 
 export type { ReportOutcome, ReportStatus } from "@kit/domain";
@@ -13,9 +14,28 @@ export { REPORT_OUTCOMES, REPORT_STATUSES };
 export const reportStatusSchema = z.enum(REPORT_STATUSES);
 export const reportOutcomeSchema = z.enum(REPORT_OUTCOMES);
 
-/** The Staff queue of reports, newest first. Shows open reports unless a status is given. */
+/** The report queue's sort: how long a report has been open (ticket 45). */
+export const ADMIN_REPORT_SORTS = ["open_for"] as const;
+/**
+ * Whether the reporter wrote a reason. Reasons are free text; there is no closed list of report
+ * reasons yet, so this is what a filter on reason can count (ticket 45).
+ */
+export const ADMIN_REPORT_REASON_VALUES = ["written", "none"] as const;
+/** Where a report was filed from: a profile, a jersey or a Conversation. */
+export const ADMIN_REPORT_ORIGINS = ["profile", "jersey", "conversation"] as const;
+
+/**
+ * The Staff queue of reports. Shows open reports unless a status is given, newest first unless a
+ * sort is given. `q` matches either Collector's handle and the reason.
+ */
 export const adminReportQuerySchema = adminPageQuerySchema.extend({
   status: reportStatusSchema.default("open"),
+  q: z.string().trim().optional(),
+  sort: z.enum(ADMIN_REPORT_SORTS).optional(),
+  direction: z.enum(SORT_DIRECTIONS).default("asc"),
+  /** Filters: values within one are OR, filters are AND. */
+  reason: z.array(z.enum(ADMIN_REPORT_REASON_VALUES)).default([]),
+  from: z.array(z.enum(ADMIN_REPORT_ORIGINS)).default([]),
 });
 
 export type AdminReportQuery = z.infer<typeof adminReportQuerySchema>;
@@ -64,6 +84,30 @@ export const adminReportListSchema = z
   .strict();
 
 export type AdminReportList = z.infer<typeof adminReportListSchema>;
+
+const count = z.number().int().nonnegative();
+
+/** The report queue on the data table: the page, its views and the filters' counts (ticket 45). */
+export const adminReportTableSchema = z
+  .object({
+    /** Rows matching the search, the filters and the status. */
+    total: count,
+    /** Every report, whatever the search, filters and status. */
+    totalAll: count,
+    /** Rows matching the search and the filters under each status. */
+    views: z.object({ open: count, actioned: count, dismissed: count }).strict(),
+    /** Each filter's values with their count under the search, the status and the other filter. */
+    facets: z
+      .object({
+        reason: z.array(z.object({ value: z.enum(ADMIN_REPORT_REASON_VALUES), count }).strict()),
+        from: z.array(z.object({ value: z.enum(ADMIN_REPORT_ORIGINS), count }).strict()),
+      })
+      .strict(),
+    rows: z.array(adminReportRowSchema),
+  })
+  .strict();
+
+export type AdminReportTable = z.infer<typeof adminReportTableSchema>;
 
 export const adminReportIdParamSchema = z.object({ id: z.string().uuid() }).strict();
 

@@ -302,7 +302,7 @@ export function CollectorUserDrillPage() {
             <SuspendCollector
               userId={userId}
               suspended={collector.suspended}
-              button
+              inHeader
               onChanged={(changed) => {
                 user.replace(changed);
                 // A suspend is a Staff action, and it ends every session.

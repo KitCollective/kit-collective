@@ -11,8 +11,8 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AuthProvider } from "../auth/AuthProvider.js";
 import { AdminShell } from "../components/AdminShell.js";
-import { CollectorsPage } from "./CollectorsPage.js";
 import { ReportDrillPage } from "./ReportDrillPage.js";
+import { ReportsTable } from "./ReportsTable.js";
 
 const STAFF: IdentityMe = {
   id: "00000000-0000-4000-8000-000000000001",
@@ -61,9 +61,13 @@ let closes: { id: string; body: unknown }[];
 let suspensions: { action: string; body: unknown }[];
 let messageReads: { conversationId: string; body: unknown }[] = [];
 let suspendedReason: string | null;
+/** How many earlier reports the API says there are, when more than it sends. */
+let earlierTotal: number | null;
+/** How many jerseys others can see, when more than the API sends. */
+let jerseyTotal: number;
 let host: HTMLElement;
 let root: Root;
-let router: ReturnType<typeof createMemoryRouter>;
+let router: ReturnType<typeof createMemoryRouter> | undefined;
 
 function drillOf(id: string): AdminReportDrill | null {
   const current = reports.find((row) => row.id === id);
@@ -76,13 +80,13 @@ function drillOf(id: string): AdminReportDrill | null {
       report: current,
       reported: null,
       jerseys: { total: 0, rows: [] },
-      earlierReports: { total: earlier.length, rows: earlier },
+      earlierReports: { total: earlierTotal ?? earlier.length, rows: earlier },
     };
   }
   return {
     report: current,
     reported: {
-      id: REPORTED,
+      id: current.reported.id,
       handle: "bo",
       aboutMe: "Collects Danish shirts",
       countryLabel: "Denmark",
@@ -97,10 +101,10 @@ function drillOf(id: string): AdminReportDrill | null {
         : null,
     },
     jerseys: {
-      total: 1,
+      total: jerseyTotal,
       rows: [{ id: JERSEY, clubLabel: "FC Copenhagen", seasonLabel: "2024/25", type: "home" }],
     },
-    earlierReports: { total: earlier.length, rows: earlier },
+    earlierReports: { total: earlierTotal ?? earlier.length, rows: earlier },
   };
 }
 
@@ -115,8 +119,13 @@ async function answer(url: URL, init?: RequestInit): Promise<Response> {
     if (url.searchParams.get("limit") === "1") {
       countReads += 1;
     }
+    const count = (value: string) => reports.filter((row) => row.status === value).length;
+    // The answer the API gives the data table, which the rail's count reads too.
     return json({
       total: shown.length,
+      totalAll: reports.length,
+      views: { open: count("open"), actioned: count("actioned"), dismissed: count("dismissed") },
+      facets: { reason: [], from: [] },
       rows: shown.slice(0, Number(url.searchParams.get("limit"))),
     });
   }
@@ -199,10 +208,15 @@ async function settle() {
 }
 
 async function open(entry: string) {
-  router = createMemoryRouter(
+  if (router) {
+    // A second visit in one test starts from a fresh page.
+    await act(async () => root.unmount());
+    root = createRoot(host);
+  }
+  const next = createMemoryRouter(
     createRoutesFromElements(
       <Route element={<AdminShell />}>
-        <Route path="/collectors" element={<CollectorsPage />} />
+        <Route path="/reports" element={<ReportsTable />} />
         <Route path="/collectors/reports/:reportId" element={<ReportDrillPage />} />
         <Route path="/collectors/:userId" element={<p>Collector page</p>} />
         <Route path="/collectors/:userId/jerseys/:jerseyId" element={<p>Jersey page</p>} />
@@ -210,11 +224,12 @@ async function open(entry: string) {
     ),
     { initialEntries: [entry] },
   );
+  router = next;
   await act(async () => {
     root.render(
       <StrictMode>
         <AuthProvider>
-          <RouterProvider router={router} />
+          <RouterProvider router={next} />
         </AuthProvider>
       </StrictMode>,
     );
@@ -321,6 +336,8 @@ beforeEach(() => {
   closes = [];
   suspensions = [];
   suspendedReason = null;
+  earlierTotal = null;
+  jerseyTotal = 1;
   sessionStorage.setItem(
     "kit.admin.session",
     JSON.stringify({ token: "staff-token", user: STAFF }),
@@ -332,6 +349,7 @@ beforeEach(() => {
   host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
+  router = undefined;
 });
 
 afterEach(async () => {
@@ -341,48 +359,104 @@ afterEach(async () => {
   vi.unstubAllGlobals();
 });
 
-describe("Report drill", () => {
+const header = () => host.querySelector(".record-header");
+const main = () => host.querySelector(".record-main")?.textContent ?? "";
+/** The rail's details as label → text. */
+const rail = () =>
+  Object.fromEntries(
+    [...host.querySelectorAll(".record-rail dl > div")].map((entry) => [
+      entry.querySelector("dt")?.textContent,
+      entry.querySelector("dd")?.textContent,
+    ]),
+  );
+const headerActions = () =>
+  [...(header()?.querySelectorAll(".record-header-actions button") ?? [])].map(
+    (button) => button.textContent,
+  );
+const path = () => router?.state.location.pathname;
+
+describe("The report's record page (ticket 45)", () => {
   it("opens from a row in Reports", async () => {
-    await open("/collectors?table=reports");
-
-    await press(`Open report from @anna: Selling fakes`);
-
-    expect(router.state.location.pathname).toBe(`/collectors/reports/${report(1).id}`);
+    await open("/reports");
+    await press("Report from @anna: Selling fakes");
+    expect(path()).toBe(`/collectors/reports/${report(1).id}`);
   });
 
-  it("shows the report, the reported Collector, their jerseys and earlier reports", async () => {
+  it("puts the decisions in the header, the reversible one first", async () => {
     await open(`/collectors/reports/${report(1).id}`);
 
-    expect(page()).toContain("Selling fakes");
-    expect(page()).toContain("@anna");
-    expect(page()).toContain("Open");
-    expect(page()).toContain("@bo");
-    expect(page()).toContain("Collects Danish shirts");
-    expect(page()).toContain("Aarhus, Denmark");
-    expect(page()).toContain("FC Copenhagen");
-    expect(page()).toContain("Rude");
-    expect(page()).toContain("Spam");
-    expect(page()).toContain("Dismissed");
-    expect(page()).not.toContain("b@example.com");
+    expect(header()?.querySelector("h2")?.textContent).toBe("Report about @bo");
+    expect(header()?.querySelector(".record-header-state")?.innerHTML).toBe(
+      '<span class="status-pill status-pill--warning">Open</span>',
+    );
+    expect(headerActions()).toEqual(["Suspend", "Close report"]);
+    expect(
+      [...(header()?.querySelectorAll(".record-header-actions button") ?? [])].map(
+        (button) => button.className,
+      ),
+    ).toEqual(["btn btn-secondary", "btn btn-primary"]);
   });
 
-  it("opens an earlier report, the jersey and the Collector from the drill", async () => {
+  it("shows the reporter's words in the main column and the facts in the rail", async () => {
     await open(`/collectors/reports/${report(1).id}`);
 
-    await press(`Open report from @anna: Rude`);
-    expect(router.state.location.pathname).toBe(`/collectors/reports/${report(2).id}`);
-    expect(page()).toContain("Rude");
+    expect(host.querySelector(".record-main .report-words")?.textContent).toBe("Selling fakes");
+    expect(host.querySelector(".record-main h3")?.textContent).toBe("What @anna wrote");
+    expect(rail()).toEqual({
+      "Reported collector": "@boAarhus, DenmarkCollects Danish shirts",
+      Filed: "2026-12-02 10:15",
+      "Open for": expect.stringMatching(/^\d+ (min|h|d)$/),
+      Reporter: "@anna",
+      "Filed from": "Profile",
+      "Earlier reports": "2026-12-01 · Open · Rude2026-11-30 · Dismissed · Spam",
+    });
+    // As other Collectors see the reported Collector: no e-mail.
+    expect(host.textContent).not.toContain("b@example.com");
+    expect(main()).toContain("FC Copenhagen");
+  });
+
+  it("opens an earlier report, the reporter, the reported Collector and their jerseys", async () => {
+    await open(`/collectors/reports/${report(1).id}`);
+
+    await press("Report from @anna: Rude");
+    expect(path()).toBe(`/collectors/reports/${report(2).id}`);
+    expect(host.querySelector(".report-words")?.textContent).toBe("Rude");
 
     await press("Open collector @bo");
-    expect(router.state.location.pathname).toBe(`/collectors/${REPORTED}`);
+    expect(path()).toBe(`/collectors/${REPORTED}`);
 
-    await act(async () => router.navigate(`/collectors/reports/${report(1).id}`));
-    await settle();
+    await open(`/collectors/reports/${report(1).id}`);
+    await press("Open collector @anna");
+    expect(path()).toBe(`/collectors/${report(1).reporter.id}`);
+
+    await open(`/collectors/reports/${report(1).id}`);
     await press("Open jersey FC Copenhagen 2024/25");
-    expect(router.state.location.pathname).toBe(`/collectors/${REPORTED}/jerseys/${JERSEY}`);
+    expect(path()).toBe(`/collectors/${REPORTED}/jerseys/${JERSEY}`);
   });
 
-  it("closes the report from the drill and shows its new status", async () => {
+  it("says when no reason was written and there is no earlier report", async () => {
+    reports = [report(1, { reason: null })];
+    await open(`/collectors/reports/${report(1).id}`);
+    expect(host.querySelector(".report-words")?.textContent).toBe("No reason given.");
+    expect(rail()["Earlier reports"]).toBe("None");
+  });
+
+  it("says how many earlier reports there are when the page shows only some", async () => {
+    reports = [report(1), report(2, { reason: "Rude" })];
+    earlierTotal = 9;
+    await open(`/collectors/reports/${report(1).id}`);
+    expect(rail()["Earlier reports"]).toBe("2026-12-02 · Open · RudeShowing 1 of 9.");
+  });
+
+  it("says how many jerseys there are when the page shows only some", async () => {
+    jerseyTotal = 12;
+    await open(`/collectors/reports/${report(1).id}`);
+    expect(
+      host.querySelector('.record-main section[aria-label="Jerseys"] .type-caption')?.textContent,
+    ).toBe("Showing 1 of 12 jerseys.");
+  });
+
+  it("closes the report from the header and shows how it was closed", async () => {
     await open(`/collectors/reports/${report(1).id}`);
 
     await press("Close report");
@@ -392,16 +466,19 @@ describe("Report drill", () => {
     expect(closes).toEqual([
       { id: report(1).id, body: { outcome: "actioned", note: "Hid the jersey" } },
     ]);
-    expect(page()).toContain("Actioned");
-    expect(page()).toContain("Hid the jersey");
-    expect(() => control("Close report")).toThrow();
+    expect(header()?.querySelector(".record-header-state")?.innerHTML).toBe(
+      '<span class="status-pill">Actioned</span>',
+    );
+    expect(headerActions()).toEqual(["Suspend"]);
+    expect(rail().Closed).toBe("2026-12-02 11:00 by staff@example.com");
+    expect(rail().Note).toBe("Hid the jersey");
     expect(toast()).toEqual({
       message: "Report closed as actioned.",
       link: `/audit?audit_action=report.closed&audit_target=report&audit_target_id=${report(1).id}`,
     });
   });
 
-  it("suspends the reported Collector with a reason and lifts it again", async () => {
+  it("suspends the reported Collector from the header and lifts it again", async () => {
     await open(`/collectors/reports/${report(1).id}`);
 
     await press("Suspend");
@@ -415,15 +492,18 @@ describe("Report drill", () => {
     await settle();
 
     expect(suspensions).toEqual([{ action: "suspend", body: { reason: "Sells fakes again" } }]);
-    expect(page()).toContain("Suspended by staff@example.com");
-    expect(page()).toContain("Sells fakes again");
+    expect(rail()["Reported collector"]).toContain("Suspended");
+    expect(rail()["Reported collector"]).toContain(
+      "Suspended by staff@example.com, 2026-12-02 12:00: Sells fakes again",
+    );
+    expect(host.querySelector(".record-rail .status-pill--danger")?.textContent).toBe("Suspended");
     expect(toast()).toEqual({
       message: "Collector suspended.",
       link: `/audit?audit_action=user.suspended&audit_target=user&audit_target_id=${REPORTED}`,
     });
+    expect(headerActions()).toEqual(["Lift suspension", "Close report"]);
 
     await press("Lift suspension");
-    // Lifting has no quick reasons; only the decided ones exist (ticket 42).
     expect(quickReasons()).toEqual([]);
     await writeReason("Proved the shirts real");
     await act(async () => sheetButton("Lift suspension").click());
@@ -434,7 +514,15 @@ describe("Report drill", () => {
     expect(toast().message).toBe("Suspension lifted.");
   });
 
-  it("says the reported Collector deleted their account, and still closes", async () => {
+  it("offers no suspension for one's own account", async () => {
+    reports = [report(1, { reported: { id: STAFF.id, email: STAFF.email, handle: "bo" } })];
+    await open(`/collectors/reports/${report(1).id}`);
+    const suspend = control("Suspend");
+    expect(suspend instanceof HTMLButtonElement && suspend.disabled).toBe(true);
+    expect(suspend.getAttribute("title")).toBe("You cannot suspend your own account.");
+  });
+
+  it("says the reported Collector deleted their account, offers no suspension, and still closes", async () => {
     reports = [
       report(1, { reported: { id: REPORTED, email: null, handle: null } }),
       report(2, {
@@ -445,20 +533,20 @@ describe("Report drill", () => {
     ];
     await open(`/collectors/reports/${report(1).id}`);
 
-    expect(page()).toContain("Report about Deleted collector");
-    expect(page()).toContain("This collector deleted their account.");
+    expect(header()?.querySelector("h2")?.textContent).toBe("Report about Deleted collector");
+    expect(rail()["Reported collector"]).toBe("This collector deleted their account.");
     expect(page()).not.toContain("@null");
     expect(page()).not.toContain("Jerseys other collectors can see");
-    expect(page()).toContain("Rude");
+    expect(headerActions()).toEqual(["Close report"]);
     expect(() => control("Open collector Deleted collector")).toThrow();
-    expect(control("Open report from Deleted collector: Rude")).toBeTruthy();
+    expect(control("Report from Deleted collector: Rude")).toBeTruthy();
 
     await press("Close report");
     await closeAs("dismissed", "Account gone");
     expect(closes).toHaveLength(1);
   });
 
-  it("says which jersey the report was filed from and opens it", async () => {
+  it("shows the jersey the report was filed from in the main column and opens it", async () => {
     reports = [
       report(1, {
         userJersey: {
@@ -469,15 +557,25 @@ describe("Report drill", () => {
     ];
     await open(`/collectors/reports/${report(1).id}`);
 
-    expect(page()).toContain("FC Copenhagen · 2024/25 · home");
+    expect(rail()["Filed from"]).toBe("Jersey");
+    const section = host.querySelector('.record-main section[aria-label="Reported jersey"]');
+    expect(section?.querySelector(".jersey-cell")?.textContent).toBe("FC Copenhagen2024/25 · home");
     await press("Open reported jersey FC Copenhagen 2024/25 home");
-    expect(router.state.location.pathname).toBe(`/collectors/${REPORTED}/jerseys/${JERSEY}`);
+    expect(path()).toBe(`/collectors/${REPORTED}/jerseys/${JERSEY}`);
   });
 
-  it("opens the reported Conversation's messages with a reason (ticket 33)", async () => {
+  it("says when the reported jersey is gone", async () => {
+    reports = [report(1, { userJersey: { id: JERSEY, row: null } })];
+    await open(`/collectors/reports/${report(1).id}`);
+    expect(main()).toContain("The jersey was removed.");
+    expect(() => control("Open reported jersey")).toThrow();
+  });
+
+  it("opens the reported Conversation's messages with a reason (ADR-0075)", async () => {
     messageReads = [];
     reports = [report(1, { conversationId: CONVERSATION })];
     await open(`/collectors/reports/${report(1).id}`);
+    expect(rail()["Filed from"]).toBe("Conversation");
     expect(page()).not.toContain("Pay me first");
 
     await press("Open messages");
@@ -498,8 +596,7 @@ describe("Report drill", () => {
     expect(messageReads).toEqual([
       { conversationId: CONVERSATION, body: { reason: "Checking the report" } },
     ]);
-    expect(page()).toContain("@bo");
-    expect(page()).toContain("Pay me first");
+    expect(main()).toContain("Pay me first");
     expect(toast()).toEqual({
       message: "Messages opened.",
       link: `/audit?audit_action=conversation.read&audit_target=conversation&audit_target_id=${CONVERSATION}`,
@@ -514,29 +611,28 @@ describe("Report drill", () => {
 
   it("says when the report does not exist", async () => {
     await open("/collectors/reports/00000000-0000-4000-9000-000000000099");
-
     expect(page()).toContain("Report not found");
+    expect(headerActions()).toEqual([]);
   });
 });
 
 describe("Open report count", () => {
-  // Admin 2.0 (ticket 41): the count sits beside Reports in the rail, not on a place menu.
-  it("shows the count in the rail and on the Reports chip, and updates it after a close", async () => {
-    await open("/collectors?table=reports");
+  // Admin 2.0 (ticket 41): the count sits beside Reports in the rail.
+  it("reads the table's answer, and updates after a close from the list", async () => {
+    await open("/reports");
 
     expect(control("Reports, 2 open reports")).toBeTruthy();
-    expect(control("Reports, 2 open")).toBeTruthy();
     const readsBefore = countReads;
 
-    await press("Close report from @anna");
+    await press("Actions for Report from @anna: Selling fakes");
+    await press("Close report…");
     await closeAs("dismissed", "Fine");
 
     expect(countReads).toBeGreaterThan(readsBefore);
     expect(control("Reports, 1 open report")).toBeTruthy();
-    expect(control("Reports, 1 open")).toBeTruthy();
   });
 
-  it("updates the count after a close on the drill", async () => {
+  it("updates the count after a close on the report's page", async () => {
     await open(`/collectors/reports/${report(1).id}`);
 
     await press("Close report");
@@ -547,7 +643,7 @@ describe("Open report count", () => {
 
   it("shows nothing when no report is open", async () => {
     reports = reports.map((row) => ({ ...row, status: "dismissed" as const, note: "x" }));
-    await open("/collectors?table=reports");
+    await open("/reports");
 
     expect(document.querySelector(".rail-count")).toBeNull();
     expect(control("Reports")).toBeTruthy();

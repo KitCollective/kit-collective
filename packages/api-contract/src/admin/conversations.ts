@@ -1,7 +1,10 @@
 import { KIT_TYPES } from "@kit/domain";
 import { z } from "zod";
-import { adminPageQuerySchema } from "./collectors.js";
+import { adminPageQuerySchema, SORT_DIRECTIONS } from "./collectors.js";
 import { reportStatusSchema } from "./reports.js";
+
+/** The Conversations list's sorts (ticket 45). Without one, newest activity first. */
+export const ADMIN_CONVERSATION_SORTS = ["activity", "messages"] as const;
 
 /**
  * Staff finds a Conversation without reading it (ADR-0075): who is talking, about which UserJersey,
@@ -12,6 +15,8 @@ export const adminConversationQuerySchema = adminPageQuerySchema.extend({
   q: z.string().trim().optional(),
   /** "true" lists only Conversations a report was filed from; "false" only the others. */
   reported: z.enum(["true", "false"]).optional(),
+  sort: z.enum(ADMIN_CONVERSATION_SORTS).optional(),
+  direction: z.enum(SORT_DIRECTIONS).default("asc"),
 });
 
 export type AdminConversationQuery = z.infer<typeof adminConversationQuerySchema>;
@@ -35,6 +40,8 @@ const conversationJerseySchema = z
     clubLabel: z.string(),
     seasonLabel: z.string(),
     type: z.enum(KIT_TYPES),
+    /** The jersey's first photo, read with the bearer; null without one or once it is gone. */
+    photoPath: z.string().nullable(),
   })
   .strict();
 
@@ -70,8 +77,18 @@ export const adminConversationRowSchema = z
 
 export type AdminConversationRow = z.infer<typeof adminConversationRowSchema>;
 
+const count = z.number().int().nonnegative();
+
 export const adminConversationListSchema = z
-  .object({ rows: z.array(adminConversationRowSchema), total: z.number().int().nonnegative() })
+  .object({
+    /** Rows matching the search and the view. */
+    total: count,
+    /** Every Conversation, whatever the search and view (ticket 45). */
+    totalAll: count,
+    /** Rows matching the search in each view: all, reported, not reported. */
+    views: z.object({ all: count, reported: count, unreported: count }).strict(),
+    rows: z.array(adminConversationRowSchema),
+  })
   .strict();
 
 export type AdminConversationList = z.infer<typeof adminConversationListSchema>;

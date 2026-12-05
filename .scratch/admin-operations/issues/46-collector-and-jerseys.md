@@ -32,7 +32,7 @@ Admin:
 - The identity cells are shared (`components/IdentityCells.tsx`: `PersonCell`, `JerseyCell`); the Collectors table uses `PersonCell`.
 - A Collector's page is `RecordPage`: the 56 px avatar of initials (ink for Staff), `@handle` over the e-mail, a status pill (Suspended in danger, Staff or Active) and the live plan. On the right Grant comp, Suspend or Lift suspension (the reversible action, so the plain button), and a More actions menu with Staff access (disabled with the reason when it may not be used) and Revoke sessions last in danger. The main column: their UserJerseys on the same data table (`owner`), the Staff actions (the audit rows that exist), the Auth events. The rail: Plan, Jerseys, Joined, Role, who suspended them and why, and Data requests (Export data, then Delete account in red text).
 - A UserJersey's page is `RecordPage`: club · season, Hidden by Staff as a pill, Hide or Restore then Take down in red text, the photos in the main column, type, size, condition and who hid it in the rail.
-- `RecordPage` takes an optional `subtitle` (under the name) and `rail` (under the details); `SuspendCollector` an optional `button` (only the button, plain, for a record header). Both additive.
+- `RecordPage` takes an optional `subtitle` (under the name) and `rail` (under the details); `SuspendCollector` uses ticket 45's `inHeader` (only the button, plain, for a record header), which now also shows why it is disabled on your own account. All additive.
 
 Gaps (flagged, not invented):
 - Record-page photo cards in 3:4 and the Staff action timeline are not built (Admin 2.0 · 6, deferred); the jerseys are the data table and the Staff actions the audit rows, as the ticket says. They need a `/to-design` Gap.

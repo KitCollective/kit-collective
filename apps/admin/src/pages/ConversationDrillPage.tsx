@@ -1,9 +1,9 @@
-import { adminConversationDrillSchema } from "@kit/api-contract";
+import { type AdminConversationBid, adminConversationDrillSchema } from "@kit/api-contract";
 import { useNavigate, useParams } from "react-router-dom";
 import { useApiResource } from "../api/use-api-resource.js";
-import { BackLink } from "../components/BackLink.js";
+import { JerseyCell } from "../components/IdentityCells.js";
 import { OpenMessages } from "../components/OpenMessages.js";
-import { formatAuthDateTime } from "./auth-event-labels.js";
+import { RecordPage } from "../components/RecordPage.js";
 import {
   bidSenderName,
   conversationCollectorName,
@@ -11,9 +11,24 @@ import {
   conversationPairName,
   formatBidStatus,
 } from "./conversation-labels.js";
-import { formatReportStatus } from "./report-labels.js";
+import { formatReportStatus, isoMinute } from "./report-labels.js";
 
-/** One Conversation for Staff: the Collectors, the Bids and the reports. The messages stay closed. */
+function bidJersey(bid: AdminConversationBid) {
+  return (
+    <JerseyCell
+      clubLabel={bid.userJersey.clubLabel}
+      seasonLabel={bid.userJersey.seasonLabel}
+      type={bid.userJersey.type}
+      photoPath={bid.userJersey.photoPath ?? undefined}
+    />
+  );
+}
+
+/**
+ * One Conversation on the record layout (ticket 45): who talks in the header, the closed messages
+ * and the Bids in the main column, the Collectors, dates and reports in the rail. The messages open
+ * only for a reported Conversation, behind a reason (ADR-0075).
+ */
 export function ConversationDrillPage() {
   const { conversationId } = useParams();
   const navigate = useNavigate();
@@ -22,55 +37,92 @@ export function ConversationDrillPage() {
     adminConversationDrillSchema,
     { failure: "Failed to load the conversation" },
   );
+  const reported = (data?.reports.length ?? 0) > 0;
 
   return (
-    <div className="drill-page">
-      <div className="drill-header">
-        <BackLink to="/conversations" />
-        <h2>
-          {data ? `Conversation between ${conversationPairName(data.collectors)}` : "Conversation"}
-        </h2>
-      </div>
-
-      {error ? <div className="banner-error">{error}</div> : null}
-      {loading ? <p className="type-body">Loading conversation…</p> : null}
-
+    <RecordPage
+      back="/conversations"
+      noun="Conversation"
+      title={data ? `Conversation between ${conversationPairName(data.collectors)}` : null}
+      state={
+        data ? (
+          <span className={reported ? "status-pill status-pill--warning" : "status-pill"}>
+            {reported ? "Reported" : "Not reported"}
+          </span>
+        ) : null
+      }
+      details={
+        data
+          ? [
+              {
+                label: "Collectors",
+                value: (
+                  <ul className="record-list">
+                    {data.collectors.map((collector) => (
+                      <li key={collector.id}>
+                        <button
+                          type="button"
+                          className="btn btn-tertiary"
+                          aria-label={`Open collector ${conversationCollectorName(collector)}`}
+                          onClick={() => navigate(`/collectors/${collector.id}`)}
+                        >
+                          {conversationCollectorName(collector)}
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                ),
+              },
+              {
+                label: "Started",
+                value: <span className="type-mono">{isoMinute(data.createdAt)}</span>,
+              },
+              {
+                label: "Last activity",
+                value: <span className="type-mono">{isoMinute(data.lastActivityAt)}</span>,
+              },
+              { label: "Messages", value: <span className="type-mono">{data.messageCount}</span> },
+              {
+                label: "Reports",
+                value:
+                  data.reports.length === 0 ? (
+                    "None"
+                  ) : (
+                    <ol className="record-list">
+                      {data.reports.map((report) => {
+                        const reporter = report.reporterHandle
+                          ? `@${report.reporterHandle}`
+                          : "Deleted collector";
+                        return (
+                          <li key={report.id}>
+                            <button
+                              type="button"
+                              className="btn btn-tertiary"
+                              aria-label={`Open report from ${reporter}`}
+                              onClick={() => navigate(`/collectors/reports/${report.id}`)}
+                            >
+                              {`${report.createdAt.slice(0, 10)} · ${formatReportStatus(report.status)} · ${reporter}`}
+                            </button>
+                          </li>
+                        );
+                      })}
+                    </ol>
+                  ),
+              },
+            ]
+          : []
+      }
+      error={error}
+      loading={loading}
+    >
       {data ? (
         <>
-          <section className="summary-panel">
-            <dl className="stats-row">
-              {data.collectors.map((collector) => (
-                <div key={collector.id}>
-                  <dt>Collector</dt>
-                  <dd className="type-mono">
-                    <button
-                      type="button"
-                      className="btn btn-tertiary"
-                      aria-label={`Open collector ${conversationCollectorName(collector)}`}
-                      onClick={() => navigate(`/collectors/${collector.id}`)}
-                    >
-                      {conversationCollectorName(collector)}
-                    </button>
-                  </dd>
-                </div>
-              ))}
-              <div>
-                <dt>Started</dt>
-                <dd className="type-mono">{formatAuthDateTime(data.createdAt)}</dd>
-              </div>
-              <div>
-                <dt>Last activity</dt>
-                <dd className="type-mono">{formatAuthDateTime(data.lastActivityAt)}</dd>
-              </div>
-            </dl>
-          </section>
-
-          <section className="section-block section-block--compact" aria-label="Messages">
-            <h3 className="section-title">Messages</h3>
-            <p className="type-body">
+          <section className="record-section" aria-label="Messages">
+            <h3 className="record-section-title">Messages</h3>
+            <p className="type-body-dense">
               {`${data.messageCount} ${data.messageCount === 1 ? "message" : "messages"}, closed.`}
             </p>
-            {data.reports.length > 0 ? (
+            {reported ? (
               <OpenMessages
                 conversationId={data.id}
                 names={
@@ -89,116 +141,48 @@ export function ConversationDrillPage() {
             )}
           </section>
 
-          <section className="section-block">
-            <h3 className="section-title">Bids</h3>
-            <div className="data-table-wrap">
-              <table className="data-table">
-                <thead>
-                  <tr>
-                    <th scope="col">Sent</th>
-                    <th scope="col">By</th>
-                    <th scope="col">Jersey</th>
-                    <th scope="col">Amount</th>
-                    <th scope="col">State</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {data.bids.length === 0 ? (
-                    <tr>
-                      <td colSpan={5}>
-                        <div className="empty-state data-table-empty">
-                          <h2>No bids</h2>
-                          <p>Neither collector has sent a bid in this conversation.</p>
-                        </div>
-                      </td>
-                    </tr>
-                  ) : (
-                    data.bids.map((bid) => (
-                      <tr key={bid.id}>
-                        <td className="data-table-meta">{formatAuthDateTime(bid.createdAt)}</td>
-                        <td>{bidSenderName(bid, data.collectors)}</td>
-                        <td>
-                          {bid.userJersey.id && bid.userJersey.ownerId ? (
-                            <button
-                              type="button"
-                              className="btn btn-tertiary"
-                              aria-label={`Open jersey ${conversationJerseyLabel(bid.userJersey)}`}
-                              onClick={() =>
-                                navigate(
-                                  `/collectors/${bid.userJersey.ownerId}/jerseys/${bid.userJersey.id}`,
-                                )
-                              }
-                            >
-                              {conversationJerseyLabel(bid.userJersey)}
-                            </button>
-                          ) : (
-                            `${conversationJerseyLabel(bid.userJersey)} (removed)`
-                          )}
-                        </td>
-                        <td className="data-table-mono">{`${bid.amountDkk} kr`}</td>
-                        <td>{formatBidStatus(bid.status)}</td>
-                      </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </section>
-
-          <section className="section-block">
-            <h3 className="section-title">Reports from this conversation</h3>
-            <div className="data-table-wrap">
-              <table className="data-table">
-                <thead>
-                  <tr>
-                    <th scope="col">Filed</th>
-                    <th scope="col">Reporter</th>
-                    <th scope="col">Status</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {data.reports.length === 0 ? (
-                    <tr>
-                      <td colSpan={3}>
-                        <div className="empty-state data-table-empty">
-                          <h2>Not reported</h2>
-                          <p>No collector has reported this conversation.</p>
-                        </div>
-                      </td>
-                    </tr>
-                  ) : (
-                    data.reports.map((report) => {
-                      const open = () => navigate(`/collectors/reports/${report.id}`);
-                      const reporter = report.reporterHandle
-                        ? `@${report.reporterHandle}`
-                        : "Deleted collector";
-                      return (
-                        <tr
-                          key={report.id}
-                          tabIndex={0}
-                          aria-label={`Open report from ${reporter}`}
-                          onClick={open}
-                          onKeyDown={(event) => {
-                            if (event.target === event.currentTarget && event.key === "Enter") {
-                              open();
-                            }
-                          }}
+          <section className="record-section" aria-label="Bids">
+            <h3 className="record-section-title">Bids</h3>
+            {data.bids.length === 0 ? (
+              <p className="type-body-dense">
+                Neither collector has sent a bid in this conversation.
+              </p>
+            ) : (
+              <ul className="record-list">
+                {data.bids.map((bid) => {
+                  const { id: jerseyId, ownerId } = bid.userJersey;
+                  return (
+                    <li key={bid.id} className="conversation-bid-row">
+                      {jerseyId && ownerId ? (
+                        <button
+                          type="button"
+                          className="record-row-button"
+                          aria-label={`Open jersey ${conversationJerseyLabel(bid.userJersey)}`}
+                          onClick={() => navigate(`/collectors/${ownerId}/jerseys/${jerseyId}`)}
                         >
-                          <td className="data-table-meta">
-                            {formatAuthDateTime(report.createdAt)}
-                          </td>
-                          <td>{reporter}</td>
-                          <td>{formatReportStatus(report.status)}</td>
-                        </tr>
-                      );
-                    })
-                  )}
-                </tbody>
-              </table>
-            </div>
+                          {bidJersey(bid)}
+                        </button>
+                      ) : (
+                        <div className="conversation-bid-gone">
+                          {bidJersey(bid)}
+                          <span className="type-caption">(removed)</span>
+                        </div>
+                      )}
+                      <span className="conversation-bid">
+                        <span className="type-mono">{`${bid.amountDkk} kr`}</span>
+                        <span className="status-pill">{formatBidStatus(bid.status)}</span>
+                      </span>
+                      <span className="type-caption">
+                        {`${bidSenderName(bid, data.collectors)} · ${isoMinute(bid.createdAt)}`}
+                      </span>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
           </section>
         </>
       ) : null}
-    </div>
+    </RecordPage>
   );
 }
