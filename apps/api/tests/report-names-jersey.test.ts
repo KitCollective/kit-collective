@@ -3,7 +3,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   adminReportDrillSchema,
-  adminReportListSchema,
+  adminReportTableSchema,
   collectionReportConversationResponseSchema,
   identitySessionSchema,
 } from "@kit/api-contract";
@@ -92,7 +92,7 @@ describe("A report filed from a foreign jersey names that jersey", () => {
       headers: { authorization: `Bearer ${staff.token}` },
     });
     expect(response.statusCode, response.body).toBe(200);
-    return adminReportListSchema.parse(JSON.parse(response.body)).rows;
+    return adminReportTableSchema.parse(JSON.parse(response.body)).rows;
   }
 
   async function reportCount(): Promise<number> {
