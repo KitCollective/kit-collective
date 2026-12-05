@@ -126,6 +126,8 @@ export const capture: Copy["capture"] = {
   /** Beat 4 of the add flow's stage: the stacks became rows, and Vision reads them. */
   rows: {
     readingTitle: "Reading your jerseys",
+    /** While jerseys are still found or read: "12 of 34 jerseys read". */
+    readArriving: (read: number, total: number) => `${read} of ${jerseys(total)} read`,
     readCounter: (read: number, total: number, sides: number) =>
       `${read} of ${total} · ${sides} ${sides === 1 ? "team" : "teams"}`,
     whichSeason: (side: string) => `${side} · which season?`,
