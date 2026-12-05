@@ -12,7 +12,10 @@ export class VisionProcessor extends WorkerHost {
     super();
   }
 
+  /** A `VisionTransientError` thrown here makes BullMQ try the job again after its backoff. */
   async process(job: Job<VisionJobPayload>): Promise<void> {
-    await this.visionService.processJob(job.data);
+    await this.visionService.processJob(job.data, {
+      final: job.attemptsMade + 1 >= (job.opts.attempts ?? 1),
+    });
   }
 }
