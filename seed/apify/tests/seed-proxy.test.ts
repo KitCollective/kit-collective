@@ -357,7 +357,6 @@ describe("createProxyFetchHtml", () => {
 function liveKaderEnv() {
   delete process.env.SEED_APIFY_FIXTURE;
   delete process.env.SEED_KADER_HTML;
-  delete process.env.SEED_FETCH;
   delete process.env.SEED_TM_TRANSPORT;
 }
 

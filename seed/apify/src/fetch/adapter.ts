@@ -63,8 +63,8 @@ export interface FetchAdapter {
  * Career squad-number history for one player.
  *
  * Kept off `FetchAdapter` on purpose: `/rueckennummern/spieler/{id}` is addressed by
- * player id alone and belongs to no competition walk, and the Apify and fixture-payload
- * adapters have no source for it. Transports that can serve it widen their return type.
+ * player id alone and belongs to no competition walk, and the fixture-payload adapter has
+ * no source for it. Transports that can serve it widen their return type.
  */
 export interface JerseyNumbersFetcher {
   fetchPlayerJerseyNumbers(playerExternalId: string): Promise<TransfermarktRawPlayerJerseyNumbers>;
@@ -73,7 +73,7 @@ export interface JerseyNumbersFetcher {
 /**
  * CDN bytes and club honours HTML for catalog marks (crests, badges, trophies).
  *
- * Kept off `FetchAdapter` the same way jersey numbers are: Apify JSON payloads have no
+ * Kept off `FetchAdapter` the same way jersey numbers are: fixture JSON payloads have no
  * image bytes, and a walk can succeed without marks.
  */
 export interface CatalogMarksFetcher {

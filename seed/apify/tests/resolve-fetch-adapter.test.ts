@@ -10,9 +10,6 @@ afterEach(() => {
 function liveEnv(): void {
   delete process.env.SEED_APIFY_FIXTURE;
   delete process.env.SEED_KADER_HTML;
-  delete process.env.SEED_APIFY_RECORDINGS;
-  delete process.env.APIFY_TOKEN;
-  delete process.env.SEED_FETCH;
   delete process.env.SEED_PROXY_URL;
   delete process.env.SEED_REQUIRE_PROXY;
   delete process.env.SEED_TM_TRANSPORT;
@@ -49,41 +46,35 @@ describe("resolveFetchAdapter", () => {
     expect(resolved.adapter.fetchClubSeason).toBeTypeOf("function");
   });
 
-  it("uses kader fetch by default even when SEED_APIFY_RECORDINGS is set", async () => {
-    liveEnv();
-    process.env.SEED_APIFY_RECORDINGS = "/tmp/actor-recordings";
-    process.env.SEED_TM_TRANSPORT = "direct";
+  describe("with the settings of the removed paid fetch still in the environment", () => {
+    function oldSettingsEnv(): void {
+      liveEnv();
+      process.env.SEED_FETCH = "apify";
+      process.env.SEED_APIFY_RECORDINGS = "/tmp/actor-recordings";
+      process.env.SEED_APIFY_ACTOR_ID = "someone/some-actor";
+      process.env.APIFY_TOKEN = "test-token";
+    }
 
-    const resolved = await resolveFetchAdapter();
-    expect(resolved.adapter.fetchClubSeason).toBeTypeOf("function");
-    expect(resolved.transport).toBe("direct");
-    await resolved.close?.();
-  });
+    it("uses the default fetch", async () => {
+      oldSettingsEnv();
+      process.env.SEED_TM_TRANSPORT = "direct";
 
-  it("uses Apify recordings only when SEED_FETCH=apify", async () => {
-    process.env.SEED_FETCH = "apify";
-    process.env.SEED_APIFY_RECORDINGS = "/tmp/actor-recordings";
+      const resolved = await resolveFetchAdapter();
+      expect(resolved.transport).toBe("direct");
+      expect(resolved.jerseyNumbers).toBe(resolved.adapter);
+      expect(resolved.catalogMarks).toBe(resolved.adapter);
+      await resolved.close?.();
+    });
 
-    const resolved = await resolveFetchAdapter();
-    expect(resolved.adapter.fetchClubSeason).toBeTypeOf("function");
-  });
+    it("refuses an unnamed transport like any default run, without naming Apify", async () => {
+      oldSettingsEnv();
 
-  it("throws when SEED_FETCH=apify without recordings or token", async () => {
-    process.env.SEED_FETCH = "apify";
-    delete process.env.SEED_APIFY_RECORDINGS;
-    delete process.env.APIFY_TOKEN;
-
-    await expect(resolveFetchAdapter()).rejects.toThrow(/SEED_FETCH=apify requires/);
-  });
-
-  it("does not select Apify when only APIFY_TOKEN is set", async () => {
-    liveEnv();
-    process.env.APIFY_TOKEN = "test-token";
-    process.env.SEED_TM_TRANSPORT = "direct";
-
-    const resolved = await resolveFetchAdapter();
-    expect(resolved.adapter.fetchClubSeason).toBeTypeOf("function");
-    expect(resolved.transport).toBe("direct");
-    await resolved.close?.();
+      const refusal = await resolveFetchAdapter().then(
+        () => "resolved",
+        (error: unknown) => String(error),
+      );
+      expect(refusal).toMatch(/Refusing to fetch from this machine's IP by default/);
+      expect(refusal).not.toMatch(/apify/i);
+    });
   });
 });
