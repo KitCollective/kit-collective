@@ -129,7 +129,8 @@ async function answer(url: URL): Promise<Response> {
     return found === "fail" ? json({ message: "Boom" }, 500) : json(found);
   }
   if (path.startsWith("/admin/collectors/") || path.startsWith("/admin/catalog/")) {
-    return new Response(new Blob(["x"], { type: "image/png" }));
+    // Bytes, not a jsdom Blob: Node 22's Response cannot read a jsdom Blob as a body.
+    return new Response(new Uint8Array([0x89, 0x50]), { headers: { "content-type": "image/png" } });
   }
   unexpected.push(path);
   throw new Error(`Unexpected request ${path}`);
