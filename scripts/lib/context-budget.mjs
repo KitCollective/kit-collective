@@ -273,11 +273,12 @@ export function readSessions(files, docs, skillSize = () => 0) {
 
 /**
  * @param {ReturnType<typeof readSessions>} sessions
- * @param {string} doc
+ * @param {string[]} docs
  */
-function readStats(sessions, doc) {
-  const reading = sessions.filter((s) => s.chars[doc]);
-  const tokens = reading.map((s) => Math.ceil(s.chars[doc] / 4));
+function readStats(sessions, docs) {
+  const charsOf = (s) => docs.reduce((sum, doc) => sum + (s.chars[doc] ?? 0), 0);
+  const reading = sessions.filter((s) => charsOf(s) > 0);
+  const tokens = reading.map((s) => Math.ceil(charsOf(s) / 4));
   tokens.sort((a, b) => a - b);
   const median = tokens.length ? tokens[Math.floor((tokens.length - 1) / 2)] : 0;
   return { sessions: reading.length, median, max: tokens.at(-1) ?? 0 };
@@ -345,11 +346,15 @@ export function formatReport({ cases, sessions, logFiles, logsDir, machines = 1 
       "| --- | ---: | ---: | ---: |",
     );
     for (const doc of docs) {
-      const stats = readStats(group, doc);
+      const stats = readStats(group, [doc]);
       if (stats.sessions === 0) continue;
       out.push(`| \`${doc}\` | ${stats.sessions} | ${n(stats.median)} | ${n(stats.max)} |`);
     }
-    out.push("");
+    const all = readStats(group, docs);
+    out.push(
+      `| **All of them together** | ${all.sessions} | ${n(all.median)} | ${n(all.max)} |`,
+      "",
+    );
   }
   return out.join("\n");
 }

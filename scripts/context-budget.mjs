@@ -52,7 +52,15 @@ try {
   const added = process.argv
     .flatMap((arg, i) => (arg === "--add" ? [process.argv[i + 1]] : []))
     .map((file) => JSON.parse(readFileSync(file, "utf8")));
-  for (const machine of added) sessions.push(...machine.sessions);
+  // A Skill call on a machine whose checkout lacks the file is logged as 0: size it from this checkout.
+  for (const machine of added) {
+    for (const session of machine.sessions) {
+      for (const [path, chars] of Object.entries(session.chars)) {
+        if (chars === 0) session.chars[path] = skillSize(path);
+      }
+      sessions.push(session);
+    }
+  }
   console.log(
     formatReport({
       cases,

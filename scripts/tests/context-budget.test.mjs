@@ -49,6 +49,7 @@ function tree() {
   };
   put("AGENTS.md", "a".repeat(40));
   put("docs/design-system.md", LOCK);
+  put(".agents/skills/build/SKILL.md", "b".repeat(100));
   return root;
 }
 
@@ -192,6 +193,7 @@ test("the command prints both cases, the method, the counted set and the session
   assert.match(out, /Counted set/);
   assert.match(out, /docs\/design-system\.md/);
   assert.match(out, /Sessions counted: 3/);
+  assert.match(out, /### UI sessions[\s\S]*\| \*\*All of them together\*\* \| 1 \| 55 \| 55 \|/);
   assert.doesNotMatch(out, /x{40}|y{80}|z{40}/);
 });
 
@@ -228,7 +230,9 @@ test("--json prints one machine's sessions as numbers only, and --add merges ano
   assert.equal(machine.sessions.length, 3);
   assert.doesNotMatch(json.stdout, /"s1"|work|x{40}|y{80}/);
   const file = join(mkdtempSync(join(tmpdir(), "budget-add-")), "other.json");
-  writeFileSync(file, json.stdout);
+  const other = JSON.parse(json.stdout);
+  other.sessions.push({ chars: { ".agents/skills/build/SKILL.md": 0 }, areas: [] });
+  writeFileSync(file, JSON.stringify(other));
   const merged = spawnSync(
     process.execPath,
     [SCRIPT, "--root", tree(), "--logs", logs(), "--project", "kit-collective", "--add", file],
@@ -237,6 +241,8 @@ test("--json prints one machine's sessions as numbers only, and --add merges ano
   assert.equal(merged.status, 0, merged.stderr);
   assert.match(merged.stdout, /2 machines/);
   assert.match(merged.stdout, /8 files/);
-  assert.match(merged.stdout, /Sessions counted: 6/);
+  assert.match(merged.stdout, /Sessions counted: 7/);
+  // A Skill call the other machine could not size (0) takes this checkout's file size.
+  assert.match(merged.stdout, /`\.agents\/skills\/build\/SKILL\.md` \| 3 \| 25 \|/);
   assert.match(merged.stdout, /### UI sessions\n\nSessions counted: 4/);
 });
