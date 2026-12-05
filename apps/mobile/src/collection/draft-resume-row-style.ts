@@ -56,7 +56,9 @@ export function draftResumeLabel(row: ParkedRowModel): string {
 
 /**
  * Jerseys ready to hang up lead the line, "N klar til at hænge op · M mangler" (Revision
- * 2026-12-04 · upload først, løbende trøjer), so a Collector told by push sees the same N here.
+ * 2026-12-04 · upload først, løbende trøjer). N is what "Hæng N trøjer op" would hang now
+ * (`readyToHang`). The push "Hæng N op" counts the stacks the server has read, which it cannot
+ * know are savable (size and condition live on the phone), so the two can differ.
  * After a hang-up, unfinished jerseys read as one line (Samling 2.1, A "After a hang-up") in
  * place of the parked card. A session with only loose photos keeps the card.
  */
