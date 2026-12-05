@@ -7,6 +7,8 @@ RUN corepack enable
 
 FROM base AS build
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml turbo.json tsconfig.base.json ./
+# pnpm.patchedDependencies: install needs the patch files.
+COPY patches patches
 COPY packages/domain/package.json packages/domain/
 COPY packages/db/package.json packages/db/
 COPY packages/ingest-core/package.json packages/ingest-core/
@@ -21,6 +23,7 @@ RUN pnpm --filter @kit/domain build && pnpm --filter @kit/db build && pnpm --fil
 FROM base AS runtime
 ENV NODE_ENV=production
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+COPY patches patches
 COPY packages/domain/package.json packages/domain/
 COPY packages/db/package.json packages/db/
 COPY packages/ingest-core/package.json packages/ingest-core/

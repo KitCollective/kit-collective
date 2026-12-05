@@ -41,10 +41,29 @@ function stages(dockerfile) {
   return { build: text.slice(0, split), runtime: text.slice(split) };
 }
 
-for (const [dockerfile, target] of [
+const IMAGES = [
   ["Dockerfile", "@kit/api"],
   ["packages/ingest/coolify/Dockerfile", "@kit/ingest"],
-]) {
+];
+
+const rootManifest = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8"));
+const patches = Object.values(rootManifest.pnpm?.patchedDependencies ?? {});
+
+for (const [dockerfile] of IMAGES) {
+  test(`${dockerfile} copies the patch files before every install`, () => {
+    for (const [name, stage] of Object.entries(stages(dockerfile))) {
+      const lines = stage.split("\n");
+      const install = lines.findIndex((line) => line.startsWith("RUN pnpm install"));
+      if (patches.length === 0 || install < 0) continue;
+      assert.ok(
+        lines.slice(0, install).includes("COPY patches patches"),
+        `${name}: pnpm install needs COPY patches patches before it`,
+      );
+    }
+  });
+}
+
+for (const [dockerfile, target] of IMAGES) {
   test(`${dockerfile} copies every workspace package ${target} needs`, () => {
     const { build, runtime } = stages(dockerfile);
     const has = (stage, line) => stage.split("\n").includes(line);

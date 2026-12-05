@@ -4,7 +4,7 @@ The ingest is two workspace packages.
 
 | Package | Directory | Holds | Used by |
 | --- | --- | --- | --- |
-| `@kit/ingest-core` | `packages/ingest-core` | Jobs, queue, issues, mappings and overview, request signing, webhook intake, image retry, database handle | The API (and so the admin pages), the worker |
+| `@kit/ingest-core` | `packages/ingest-core` | Jobs, queue, issues, mappings and overview, request signing, outgoing webhooks, image retry, database handle | The API (and so the admin pages), the worker |
 | `@kit/ingest` | `packages/ingest` | Everything that knows a particular source: page fetching, parsing, source addresses, validation and promotion, image and raw storage, the worker process, the import scripts | The worker image and the scripts only |
 
 The dependency goes one way: `@kit/ingest` imports `@kit/ingest-core`. The API and its image (the root
@@ -28,8 +28,9 @@ that both images copy every workspace package their target needs.
 A job scoped to `url` or `urls` takes only pages already in the registry (`source_url`). The lookup
 ignores the scheme, a leading `www.`, letter case, the query, the fragment and the slashes around the
 path (`touchRegisteredUrl`). An address that is not registered comes back in `unknownUrls`, and a job
-with nothing else fails with `empty_scope`. The shared part never builds or registers a source address;
-that is done by the import scripts and the worker.
+with nothing else fails with `empty_scope`. The shared part never builds or registers a source address.
+Only the sitemap import script (`packages/ingest/src/scripts/import-sitemap.ts`) registers new pages;
+the worker registers none.
 
 ## What in the public part still names a source
 
