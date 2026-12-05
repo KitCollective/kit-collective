@@ -230,6 +230,45 @@ describe("Admin UserJerseys table", () => {
     expect(filtered.facets.state).toEqual([{ value: "shown", count: 1 }]);
   });
 
+  it("names a national team, skips other languages, marks a Staff owner and sorts by handle", async () => {
+    const country = await pool.query<{ id: string }>("SELECT id FROM country LIMIT 1");
+    const team = await pool.query<{ id: string }>(
+      "INSERT INTO national_team (country_id, gender) VALUES ($1, 'men') RETURNING id",
+      [country.rows[0]?.id],
+    );
+    const club = await pool.query<{ id: string }>(
+      "INSERT INTO club (country_id) VALUES ($1) RETURNING id",
+      [country.rows[0]?.id],
+    );
+    await pool.query(
+      `INSERT INTO catalog_label (entity_type, entity_id, locale, kind, text)
+       VALUES ('national_team', $1, 'en', 'label', 'Denmark'), ('club', $2, 'sv', 'label', 'Malmö FF')`,
+      [team.rows[0]?.id, club.rows[0]?.id],
+    );
+    const season = await pool.query<{ id: string }>("SELECT id FROM season LIMIT 1");
+    for (const [name, side] of [
+      ["staffTeam", { national_team_id: team.rows[0]?.id, club_id: null }],
+      ["staffSwedish", { national_team_id: null, club_id: club.rows[0]?.id }],
+    ] as const) {
+      const inserted = await pool.query<{ id: string }>(
+        `INSERT INTO user_jersey (user_id, club_id, national_team_id, season_id, type, size, condition)
+         VALUES ($1, $2, $3, $4, 'home', 'm', 8) RETURNING id`,
+        [staff.id, side.club_id, side.national_team_id, season.rows[0]?.id],
+      );
+      jersey[name] = inserted.rows[0]?.id ?? "";
+    }
+
+    const own = await list(`?owner=${staff.id}&sort=club&direction=asc`);
+    const byName = Object.fromEntries(own.rows.map((row, index) => [names(own.rows)[index], row]));
+    expect(byName.staffTeam).toMatchObject({ clubLabel: "Denmark", userRole: "admin" });
+    // Admin reads English, the default and Danish; a Swedish name alone is no name.
+    expect(byName.staffSwedish?.clubLabel).toBe("");
+
+    // By handle, "staff_kits" sorts last; by e-mail, "jerseys-staff@" would sort before "bo@".
+    const byOwner = await list("?sort=owner&direction=asc");
+    expect(names(byOwner.rows).slice(-2).sort()).toEqual(["staffSwedish", "staffTeam"]);
+  });
+
   it("names the Collector by handle on their page", async () => {
     const response = await get(`/v1/admin/collectors/${bo.id}`);
     expect(response.statusCode, response.body).toBe(200);
