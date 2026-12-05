@@ -16,6 +16,7 @@ A Claude Code session on Windows finds the factory's skills and specialists. The
 - [ ] No symbolic link remains for skills or specialists, and the old folders are gone.
 - [ ] A test fails if a living document, script, test or setting names the old skill or specialist folder. ADRs and `.scratch/` history are not rewritten.
 - [ ] A test checks that every listed skill has a name matching its folder and a description.
+- [ ] In that session, `/build` and `/review` run the factory skills. If `/review` still reaches Claude Code's own review, the ticket stops and asks. Proof: what the session loaded, in the pull request.
 - [ ] Skill and specialist files differ from before only in paths. Proof: a rename-aware diff summary in the pull request.
 - [ ] Every skill that points at a vendor Expo skill points at a file that exists.
 - [ ] `AGENTS.md` and `CONTEXT.md` are edited by hand; the old documentation generator is not run.
