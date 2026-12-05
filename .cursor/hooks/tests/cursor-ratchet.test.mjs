@@ -196,6 +196,30 @@ describe("PowerShell spellings behind an assignment or cmd are denied", { concur
     }));
 });
 
+describe("seed runs against a substitute database", { concurrency: 4 }, () => {
+  const SUBSTITUTE_DB = "postgresql://localhost:5432/kit";
+  const seedRun = "node seed/apify/dist/cli.js";
+  const inlineRun = `DATABASE_URL=${SUBSTITUTE_DB} ${seedRun}`;
+
+  test("denied with SEED_APIFY_RECORDINGS and an inline override", () =>
+    denied(`SEED_APIFY_RECORDINGS=recordings ${inlineRun}`, /localhost\/kit_test override/, {
+      tool: "Bash",
+    }));
+  test("denied with SEED_APIFY_RECORDINGS and DATABASE_URL from the environment", () =>
+    denied(`SEED_APIFY_RECORDINGS=recordings ${seedRun}`, /substitute\/local database/, {
+      tool: "Bash",
+      env: { DATABASE_URL: SUBSTITUTE_DB },
+    }));
+
+  for (const [name, command] of [
+    ["SEED_APIFY_FIXTURE", `SEED_APIFY_FIXTURE=mini.json ${inlineRun}`],
+    ["SEED_KADER_HTML", `SEED_KADER_HTML=kader-html ${inlineRun}`],
+    ["the staging lane", `${inlineRun} superligaen 2010 2011 staging`],
+  ]) {
+    test(`allowed with ${name}`, () => allowed(command, { tool: "Bash" }));
+  }
+});
+
 test("one snapshot of checks piped on is not polling", () =>
   allowed("gh pr checks 690 --json name | ForEach-Object { $_ }"));
 

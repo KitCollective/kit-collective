@@ -1,6 +1,6 @@
 # Seed reference — Transfermarkt Hierarchy grains
 
-**Vendor:** Transfermarkt (Kader fetch / Opt-in Apify / fixtures)  
+**Vendor:** Transfermarkt (Kader fetch / fixtures)  
 **Field catalog (accept):** [`.scratch/football-data-seed/field-catalog.md`](../../.scratch/football-data-seed/field-catalog.md)  
 **Postgres landing:** [`.scratch/football-data-seed/schema-gap.md`](../../.scratch/football-data-seed/schema-gap.md)  
 **Forbidden (ADR-0002):** market value, agent PII, TM branding URLs (`tmLogoUrl`, profile URLs as product assets). Club/league/honour **bytes** may land on `catalog_mark` (admin_only), never as hot-linked TM URLs.  
@@ -19,7 +19,7 @@ This file is the seed-module interface for Transfermarkt grains. Not Nest OpenAP
 | Vendor id | `external_id` with `system=transfermarkt` |
 | Upsert | Same vendor id → update, do not duplicate |
 | Lane | Default `development`; `staging` only when named; `production` rejected |
-| Fetch | Injected `FetchAdapter` (live kader via Seed proxy, Opt-in Apify, fixture) |
+| Fetch | Injected `FetchAdapter` (live kader via Seed proxy, fixture) |
 | Forbidden | Strip before map (`normalize` / `stripForbiddenFields`) |
 | Rich grain | While on a page, persist every **stamdata now** field — human-only ingest does not defer Club facts or kader body depth |
 | CLI (Hierarchy grains) | `seed-apify grain league <competition> [lane]` · `seed-apify grain league-season <competition> <season> [lane]` · `seed-apify grain club <competition> <clubId> [lane]` · `seed-apify grain club-season <competition> <clubId> <season> [lane]` · `seed-apify grain club-proof <competition> <season> [lane]` · `seed-apify grain national-team <ntRef> [lane]` · `seed-apify grain national-team-season <ntRef> <season> [lane]` · `seed-apify grain national-team-proof <ntRef> <season> [lane]` |

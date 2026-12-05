@@ -38,7 +38,6 @@ jq -n \
           SEED_STAGING_DATABASE_URL: "${env:SEED_STAGING_DATABASE_URL}",
           SEED_PROXY_URL: "${env:SEED_PROXY_URL}",
           SEED_REQUIRE_PROXY: "${env:SEED_REQUIRE_PROXY}",
-          APIFY_TOKEN: "${env:APIFY_TOKEN}",
           FKAPI_BASE_URL: "${env:FKAPI_BASE_URL}",
           FKAPI_TOKEN: "${env:FKAPI_TOKEN}",
           R2_ACCOUNT_ID: "${env:R2_ACCOUNT_ID}",
