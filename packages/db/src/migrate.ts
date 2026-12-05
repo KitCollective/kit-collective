@@ -10,9 +10,11 @@ export type Db = ReturnType<typeof createDb>["db"];
 
 export type CreateDbOptions = {
   statementTimeoutMillis?: number;
+  connectionTimeoutMillis?: number;
 };
 
 export const NEST_STATEMENT_TIMEOUT_MILLIS = 5000;
+export const NEST_CONNECTION_TIMEOUT_MILLIS = 2000;
 export const SEED_CREATE_DB_OPTIONS: CreateDbOptions = { statementTimeoutMillis: 0 };
 
 function statementTimeoutSql(millis: number): string {
@@ -27,7 +29,7 @@ export function createDb(connectionString: string, options?: CreateDbOptions) {
   const statementTimeoutMillis = options?.statementTimeoutMillis ?? NEST_STATEMENT_TIMEOUT_MILLIS;
   const pool = new Pool({
     connectionString,
-    connectionTimeoutMillis: 2000,
+    connectionTimeoutMillis: options?.connectionTimeoutMillis ?? NEST_CONNECTION_TIMEOUT_MILLIS,
     onConnect: async (client) => {
       await client.query(statementTimeoutSql(statementTimeoutMillis));
     },

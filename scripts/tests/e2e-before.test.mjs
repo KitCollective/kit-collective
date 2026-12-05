@@ -1,3 +1,4 @@
+import "./offline-github.mjs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { selectBefore } from "../e2e/before.mjs";
