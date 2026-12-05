@@ -222,7 +222,10 @@ describe("The Jerseys list (ticket 46)", () => {
     const jersey = first?.querySelector(".jersey-cell");
     expect(jersey?.querySelector(".data-table-primary")?.textContent).toBe("Arsenal");
     expect(jersey?.querySelector(".data-table-meta")?.textContent).toBe("2023/24 · home");
-    expect(jersey?.querySelector(".jersey-thumb img")?.getAttribute("src")).toBe("blob:photo");
+    // The photo loads with the session's token, so it can arrive after the rows.
+    await vi.waitFor(() =>
+      expect(jersey?.querySelector(".jersey-thumb img")?.getAttribute("src")).toBe("blob:photo"),
+    );
     // No photo: the empty slot, and a side with no name yet is a dash.
     expect(hidden?.querySelector(".jersey-thumb img")).toBeNull();
     expect(hidden?.querySelector(".jersey-thumb")).not.toBeNull();

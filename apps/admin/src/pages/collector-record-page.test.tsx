@@ -319,7 +319,10 @@ describe("A UserJersey's record page (ticket 46)", () => {
     );
     const photos = host.querySelector(".record-main .record-section");
     expect(photos?.querySelector(".record-section-title")?.textContent).toBe("Photos");
-    expect(photos?.querySelector("img")?.getAttribute("alt")).toBe("front photo");
+    // The photo loads with the session's token, so it can arrive after the page.
+    await vi.waitFor(() =>
+      expect(photos?.querySelector("img")?.getAttribute("alt")).toBe("front photo"),
+    );
     expect(details()).toEqual([
       ["Type", "home"],
       ["Size", "m"],
