@@ -1,10 +1,14 @@
 import {
+  ADMIN_REPORT_ORIGINS,
+  ADMIN_REPORT_REASON_VALUES,
   type AdminReportCloseRequest,
   type AdminReportList,
   type AdminReportQuery,
   type AdminReportRow,
+  type AdminReportTable,
   adminReportListSchema,
   adminReportRowSchema,
+  adminReportTableSchema,
   type CollectionBlockConversationResponse,
   type CollectionReportConversationResponse,
   collectionBlockConversationResponseSchema,
@@ -21,8 +25,9 @@ import {
   Injectable,
   NotFoundException,
 } from "@nestjs/common";
-import { and, desc, eq, gte, ne, sql } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, ne, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
+import { containsPattern } from "../admin/like-pattern.js";
 import { recordStaffAction } from "../audit/staff-audit.js";
 import { visibleToOthers } from "../collection/visible-to-others.js";
 import { DB } from "../db/db.module.js";
@@ -197,21 +202,86 @@ export class ModerationService {
     return Boolean(earlier);
   }
 
-  /** The Staff queue: reports with one status, newest first. */
-  async listReports({ status, limit, offset }: AdminReportQuery): Promise<AdminReportList> {
-    const where = eq(moderationReport.status, status);
-    const rows = await this.selectReports()
-      .where(where)
-      .orderBy(desc(moderationReport.createdAt), desc(moderationReport.id))
-      .limit(limit)
-      .offset(offset);
-    const [counted] = await this.db
-      .select({ total: sql<number>`count(*)::int` })
-      .from(moderationReport)
-      .where(where);
-    return adminReportListSchema.parse({
-      total: counted?.total ?? 0,
-      rows: rows.map(toReportRow),
+  /**
+   * The Staff queue on the data table (ticket 45): reports with one status, newest first unless
+   * sorted by how long they have been open. The search matches either Collector's handle and the
+   * reason; each filter's counts leave out that filter, and the views count every status.
+   */
+  async listReports(query: AdminReportQuery): Promise<AdminReportTable> {
+    const search = query.q ? containsPattern(query.q) : null;
+    const reasonOf = sql`CASE WHEN r.reason IS NULL THEN 'none' ELSE 'written' END`;
+    const originOf = sql`CASE WHEN r.user_jersey_id IS NOT NULL THEN 'jersey'
+      WHEN r.conversation_id IS NOT NULL THEN 'conversation' ELSE 'profile' END`;
+    const filters = { reason: query.reason, from: query.from };
+    const filterOn = { reason: reasonOf, from: originOf };
+    type Filter = keyof typeof filters;
+    const FILTER_NAMES: readonly Filter[] = ["reason", "from"];
+    /** The search and every filter but `except`, ANDed; values within one filter are ORed. */
+    const matching = (except?: Filter) =>
+      sql.join(
+        [
+          sql`(${search}::text IS NULL OR reporter.handle ILIKE ${search}
+               OR peer.handle ILIKE ${search} OR r.reason ILIKE ${search})`,
+          ...FILTER_NAMES.filter((name) => name !== except && filters[name].length > 0).map(
+            (name) =>
+              sql`${filterOn[name]} IN (${sql.join(
+                filters[name].map((value) => sql`${value}`),
+                sql`, `,
+              )})`,
+          ),
+        ],
+        sql` AND `,
+      );
+    const from = sql`FROM moderation_report r
+      LEFT JOIN "user" reporter ON reporter.id = r.reporter_id
+      LEFT JOIN "user" peer ON peer.id = r.peer_id`;
+    const inView = sql`r.status = ${query.status}`;
+    const direction = query.direction === "asc" ? sql`ASC` : sql`DESC`;
+    const orderBy = query.sort
+      ? sql`COALESCE(r.closed_at, now()) - r.created_at ${direction}, r.id ${direction}`
+      : sql`r.created_at DESC, r.id DESC`;
+
+    const page = await this.db.execute<{ id: string }>(
+      sql`SELECT r.id ${from} WHERE ${matching()} AND ${inView}
+          ORDER BY ${orderBy} LIMIT ${query.limit} OFFSET ${query.offset}`,
+    );
+    const ids = page.rows.map((row) => row.id);
+    const selected = ids.length
+      ? await this.selectReports().where(inArray(moderationReport.id, ids))
+      : [];
+    const byId = new Map(selected.map((row) => [row.report.id, row]));
+    const counts = await this.db.execute<{ open: number; actioned: number; dismissed: number }>(
+      sql`SELECT (count(*) FILTER (WHERE r.status = 'open'))::int AS open,
+                 (count(*) FILTER (WHERE r.status = 'actioned'))::int AS actioned,
+                 (count(*) FILTER (WHERE r.status = 'dismissed'))::int AS dismissed
+          ${from} WHERE ${matching()}`,
+    );
+    const facet = (name: Filter) =>
+      this.db.execute<{ value: string; count: number }>(
+        sql`SELECT ${filterOn[name]} AS value, count(*)::int AS count
+            ${from} WHERE ${matching(name)} AND ${inView} GROUP BY 1`,
+      );
+    const [reasonFacet, fromFacet, everything] = await Promise.all([
+      facet("reason"),
+      facet("from"),
+      this.db.execute<{ total: number }>(sql`SELECT count(*)::int AS total FROM moderation_report`),
+    ]);
+    const inOrder = (rows: { value: string; count: number }[], order: readonly string[]) =>
+      [...rows].sort((a, b) => order.indexOf(a.value) - order.indexOf(b.value));
+    const views = counts.rows[0] ?? { open: 0, actioned: 0, dismissed: 0 };
+
+    return adminReportTableSchema.parse({
+      total: views[query.status],
+      totalAll: everything.rows[0]?.total ?? 0,
+      views,
+      facets: {
+        reason: inOrder(reasonFacet.rows, ADMIN_REPORT_REASON_VALUES),
+        from: inOrder(fromFacet.rows, ADMIN_REPORT_ORIGINS),
+      },
+      rows: ids.flatMap((id) => {
+        const row = byId.get(id);
+        return row ? [toReportRow(row)] : [];
+      }),
     });
   }
 

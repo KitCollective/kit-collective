@@ -2,8 +2,8 @@ import "reflect-metadata";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import {
-  adminReportListSchema,
   adminReportRowSchema,
+  adminReportTableSchema,
   adminStaffAuditListSchema,
   collectionReportConversationResponseSchema,
   identitySessionSchema,
@@ -85,7 +85,7 @@ describe("Staff reads and closes reports", () => {
   async function reports(query = "") {
     const response = await list(query);
     expect(response.statusCode, response.body).toBe(200);
-    return adminReportListSchema.parse(JSON.parse(response.body));
+    return adminReportTableSchema.parse(JSON.parse(response.body));
   }
 
   function close(id: string, payload: unknown, as: Account = staff) {
@@ -276,12 +276,176 @@ describe("Staff reads and closes reports", () => {
       expect(row?.reason).toBe("Old");
     });
 
-    it.each(["status=closed", "limit=0", "limit=101", "offset=-1", "unknown=1"])(
-      "refuses %s",
-      async (query) => {
-        expect((await list(query)).statusCode).toBe(400);
-      },
-    );
+    it.each([
+      "status=closed",
+      "limit=0",
+      "limit=101",
+      "offset=-1",
+      "unknown=1",
+      "sort=filed",
+      "direction=up",
+      "reason=rude",
+      "from=email",
+      "q=a&q=b",
+    ])("refuses %s", async (query) => {
+      expect((await list(query)).statusCode).toBe(400);
+    });
+  });
+
+  describe("the queue on the data table", () => {
+    /** A report stored directly: filed `daysAgo` days ago, closed `closedAfter` days later. */
+    async function stored(
+      values: {
+        reason?: string | null;
+        conversationId?: string | null;
+        userJerseyId?: string | null;
+        daysAgo?: number;
+        status?: "open" | "actioned" | "dismissed";
+        closedAfter?: number;
+        about?: Account;
+      } = {},
+    ): Promise<string> {
+      const created = new Date(Date.now() - (values.daysAgo ?? 0) * 86_400_000);
+      const closed =
+        values.closedAfter === undefined
+          ? null
+          : new Date(created.getTime() + values.closedAfter * 86_400_000);
+      const [row] = await db
+        .insert(moderationReport)
+        .values({
+          reporterId: reporter.id,
+          peerId: (values.about ?? reported).id,
+          reason: values.reason === undefined ? "Rude" : values.reason,
+          conversationId: values.conversationId ?? null,
+          userJerseyId: values.userJerseyId ?? null,
+          createdAt: created,
+          status: values.status ?? "open",
+          closedAt: closed,
+          closedBy: closed ? staff.id : null,
+          note: closed ? "Done" : null,
+        })
+        .returning({ id: moderationReport.id });
+      return row?.id ?? "";
+    }
+
+    const JERSEY = "550e8400-e29b-41d4-a716-446655440045";
+
+    it("counts each status under the search and filters, and every report in all", async () => {
+      await stored({ reason: "Fakes" });
+      await stored({ reason: "Rude" });
+      await stored({ reason: "Fakes", status: "actioned", closedAfter: 1, daysAgo: 2 });
+      await stored({ reason: null, status: "dismissed", closedAfter: 1, daysAgo: 2 });
+
+      const all = await reports();
+      expect(all.views).toEqual({ open: 2, actioned: 1, dismissed: 1 });
+      expect(all.total).toBe(2);
+      expect(all.totalAll).toBe(4);
+
+      const fakes = await reports("q=fakes&status=actioned");
+      expect(fakes.views).toEqual({ open: 1, actioned: 1, dismissed: 0 });
+      expect(fakes.total).toBe(1);
+      expect(fakes.totalAll).toBe(4);
+
+      const none = await reports("reason=none");
+      expect(none.views).toEqual({ open: 0, actioned: 0, dismissed: 1 });
+      expect(none.totalAll).toBe(4);
+    });
+
+    it("searches the reporter's and the reported Collector's handle and the reason", async () => {
+      await db.update(user).set({ handle: "rita_reports" }).where(eq(user.id, reporter.id));
+      const other = await register("reports-other@example.com");
+      await db.update(user).set({ handle: "otto_other" }).where(eq(user.id, other.id));
+      await db.update(user).set({ handle: "pia_peer" }).where(eq(user.id, reported.id));
+      const aboutPia = await stored({ reason: "Selling fakes", daysAgo: 1 });
+      const aboutOtto = await stored({ reason: "Rude in chat", about: other });
+
+      const ids = async (q: string) =>
+        (await reports(`q=${encodeURIComponent(q)}`)).rows.map((row) => row.id);
+
+      expect(await ids("RITA")).toEqual([aboutOtto, aboutPia]);
+      expect(await ids("pia_")).toEqual([aboutPia]);
+      expect(await ids("otto")).toEqual([aboutOtto]);
+      expect(await ids("FAKES")).toEqual([aboutPia]);
+      expect(await ids("nobody")).toEqual([]);
+      // A LIKE wildcard in the search is a character, not a pattern.
+      expect(await ids("%")).toEqual([]);
+    });
+
+    it("filters by reason and by where it was filed from, counting each without itself", async () => {
+      const conversationId = await openConversation(reporter, reported);
+      const profileWritten = await stored({ reason: "Rude", daysAgo: 3 });
+      const profileBlank = await stored({ reason: null, daysAgo: 2 });
+      const jerseyWritten = await stored({ reason: "Fake", userJerseyId: JERSEY, daysAgo: 1 });
+      const chatBlank = await stored({ reason: null, conversationId });
+      // Another status: not in the open view's rows or counts.
+      await stored({ reason: null, userJerseyId: JERSEY, status: "dismissed", closedAfter: 0 });
+
+      const everything = await reports();
+      expect(everything.facets).toEqual({
+        reason: [
+          { value: "written", count: 2 },
+          { value: "none", count: 2 },
+        ],
+        from: [
+          { value: "profile", count: 2 },
+          { value: "jersey", count: 1 },
+          { value: "conversation", count: 1 },
+        ],
+      });
+
+      const blank = await reports("reason=none");
+      expect(blank.rows.map((row) => row.id)).toEqual([chatBlank, profileBlank]);
+      expect(blank.total).toBe(2);
+      // Reason keeps both values; where from is counted under the reason filter.
+      expect(blank.facets.reason).toEqual([
+        { value: "written", count: 2 },
+        { value: "none", count: 2 },
+      ]);
+      expect(blank.facets.from).toEqual([
+        { value: "profile", count: 1 },
+        { value: "conversation", count: 1 },
+      ]);
+
+      // Values in one filter are OR; filters are AND.
+      const twoPlaces = await reports("from=profile&from=jersey");
+      expect(twoPlaces.rows.map((row) => row.id)).toEqual([
+        jerseyWritten,
+        profileBlank,
+        profileWritten,
+      ]);
+      expect(twoPlaces.facets.reason).toEqual([
+        { value: "written", count: 2 },
+        { value: "none", count: 1 },
+      ]);
+      const both = await reports("from=jersey&from=conversation&reason=written");
+      expect(both.rows.map((row) => row.id)).toEqual([jerseyWritten]);
+      expect((await reports("from=conversation")).rows.map((row) => row.id)).toEqual([chatBlank]);
+      expect((await reports("reason=written")).rows.map((row) => row.id)).toEqual([
+        jerseyWritten,
+        profileWritten,
+      ]);
+    });
+
+    it("sorts by how long a report has been open, a closed one until it was closed", async () => {
+      const week = await stored({ daysAgo: 7 });
+      const today = await stored({ daysAgo: 0 });
+      const twoDays = await stored({ daysAgo: 2 });
+      const shortClosed = await stored({ daysAgo: 30, status: "actioned", closedAfter: 1 });
+      const longClosed = await stored({ daysAgo: 10, status: "actioned", closedAfter: 5 });
+
+      const order = async (query: string) => (await reports(query)).rows.map((row) => row.id);
+
+      // Without a sort: newest first.
+      expect(await order("")).toEqual([today, twoDays, week]);
+      expect(await order("sort=open_for")).toEqual([today, twoDays, week]);
+      expect(await order("sort=open_for&direction=desc")).toEqual([week, twoDays, today]);
+      expect(await order("status=actioned")).toEqual([longClosed, shortClosed]);
+      expect(await order("status=actioned&sort=open_for")).toEqual([shortClosed, longClosed]);
+      expect(await order("status=actioned&sort=open_for&direction=desc")).toEqual([
+        longClosed,
+        shortClosed,
+      ]);
+    });
   });
 
   describe("closing", () => {

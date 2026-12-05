@@ -9,7 +9,20 @@ import {
   userJersey,
 } from "@kit/db";
 import type { KitType } from "@kit/domain";
-import { and, count, desc, eq, exists, ilike, inArray, isNotNull, not, or } from "drizzle-orm";
+import {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  exists,
+  ilike,
+  inArray,
+  isNotNull,
+  not,
+  or,
+  sql,
+} from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { containsPattern } from "../admin/like-pattern.js";
 
@@ -178,10 +191,18 @@ async function messageCounts(
   return new Map(rows.map((row) => [row.id, row.total]));
 }
 
+/** The Conversations a list shows, with how many match in each view and in all (ticket 45). */
+export type StaffConversationList = {
+  rows: StaffConversationRow[];
+  total: number;
+  totalAll: number;
+  views: { all: number; reported: number; unreported: number };
+};
+
 export async function listConversationsForStaff(
   db: Db,
   query: AdminConversationQuery,
-): Promise<{ rows: StaffConversationRow[]; total: number }> {
+): Promise<StaffConversationList> {
   const pattern = query.q ? containsPattern(query.q) : null;
   const reported = exists(
     db
@@ -189,31 +210,56 @@ export async function listConversationsForStaff(
       .from(moderationReport)
       .where(eq(moderationReport.conversationId, conversation.id)),
   );
+  const searched = pattern
+    ? or(ilike(lower.handle, pattern), ilike(upper.handle, pattern))
+    : undefined;
   const where = and(
-    pattern ? or(ilike(lower.handle, pattern), ilike(upper.handle, pattern)) : undefined,
+    searched,
     query.reported === "true" ? reported : query.reported === "false" ? not(reported) : undefined,
   );
-  const base = () =>
+  const messages = sql`(SELECT count(*) FROM conversation_message m
+    WHERE m.conversation_id = ${conversation.id})`;
+  const order = query.direction === "asc" ? asc : desc;
+  const orderBy =
+    query.sort === "messages"
+      ? [order(messages), order(conversation.id)]
+      : query.sort === "activity"
+        ? [order(conversation.updatedAt), order(conversation.id)]
+        : [desc(conversation.updatedAt), desc(conversation.id)];
+
+  const [[counted], [everything]] = await Promise.all([
     db
-      .select(head)
+      .select({
+        all: count(),
+        reported: sql<number>`(count(*) FILTER (WHERE ${reported}))::int`,
+        unreported: sql<number>`(count(*) FILTER (WHERE NOT ${reported}))::int`,
+      })
       .from(conversation)
       .innerJoin(lower, eq(lower.id, conversation.lowerCollectorId))
       .innerJoin(upper, eq(upper.id, conversation.upperCollectorId))
-      .where(where);
-
-  const [counted] = await db
-    .select({ total: count() })
+      .where(searched),
+    db.select({ total: count() }).from(conversation),
+  ]);
+  const views = counted ?? { all: 0, reported: 0, unreported: 0 };
+  const total =
+    query.reported === "true"
+      ? views.reported
+      : query.reported === "false"
+        ? views.unreported
+        : views.all;
+  const totals = { total, totalAll: everything?.total ?? 0, views };
+  const heads = await db
+    .select(head)
     .from(conversation)
     .innerJoin(lower, eq(lower.id, conversation.lowerCollectorId))
     .innerJoin(upper, eq(upper.id, conversation.upperCollectorId))
-    .where(where);
-  const heads = await base()
-    .orderBy(desc(conversation.updatedAt), desc(conversation.id))
+    .where(where)
+    .orderBy(...orderBy)
     .limit(query.limit)
     .offset(query.offset);
   const ids = heads.map((row) => row.id);
   if (ids.length === 0) {
-    return { rows: [], total: counted?.total ?? 0 };
+    return { rows: [], ...totals };
   }
 
   const [counts, bids, jerseyRows, reportRows] = await Promise.all([
@@ -250,7 +296,7 @@ export async function listConversationsForStaff(
   const reportedIds = new Set(reportRows.map((row) => row.id));
 
   return {
-    total: counted?.total ?? 0,
+    ...totals,
     rows: heads.map((row) => ({
       id: row.id,
       collectors: collectorsOf(row),

@@ -255,6 +255,8 @@ describe("Admin Conversations without message text", () => {
     expect((await get(`/v1/admin/conversations/${annaBo}`, anna)).statusCode).toBe(403);
     expect((await get("/v1/admin/conversations/not-a-uuid")).statusCode).toBe(400);
     expect((await get("/v1/admin/conversations?reported=maybe")).statusCode).toBe(400);
+    expect((await get("/v1/admin/conversations?sort=bids")).statusCode).toBe(400);
+    expect((await get("/v1/admin/conversations?direction=up")).statusCode).toBe(400);
     expect(
       (await get("/v1/admin/conversations/00000000-0000-4000-8000-000000000032")).statusCode,
     ).toBe(404);
@@ -305,6 +307,40 @@ describe("Admin Conversations without message text", () => {
     expect((await list("?reported=false")).rows.map((row) => row.id)).toEqual([annaBo]);
   });
 
+  it("counts each view under the search, and every Conversation in all", async () => {
+    const all = await list();
+    expect(all.views).toEqual({ all: 2, reported: 1, unreported: 1 });
+    expect(all.totalAll).toBe(2);
+
+    const anna = await list("?q=anna&reported=false");
+    expect(anna.views).toEqual({ all: 1, reported: 0, unreported: 1 });
+    expect(anna.total).toBe(1);
+    expect(anna.totalAll).toBe(2);
+    expect((await list("?reported=true")).total).toBe(1);
+  });
+
+  it("sorts by last activity and by message count", async () => {
+    const order = async (query: string) => (await list(query)).rows.map((row) => row.id);
+    expect(await order("?sort=activity")).toEqual([annaBo, cyBo]);
+    expect(await order("?sort=activity&direction=desc")).toEqual([cyBo, annaBo]);
+    expect(await order("?sort=messages")).toEqual([cyBo, annaBo]);
+    expect(await order("?sort=messages&direction=desc")).toEqual([annaBo, cyBo]);
+    // Sorted, still paged.
+    expect(await order("?sort=messages&limit=1&offset=1")).toEqual([annaBo]);
+  });
+
+  it("names the jersey's first photo, for the row's photo", async () => {
+    const [, annaRow] = (await list()).rows;
+    expect(annaRow?.userJersey?.photoPath).toMatch(
+      new RegExp(
+        `^/admin/collectors/${bo.id}/jerseys/${jerseyId}/photos/[0-9a-f-]+\\?variant=grid$`,
+      ),
+    );
+    expect(annaRow?.latestBid?.userJersey.photoPath).toBe(annaRow?.userJersey?.photoPath);
+    const photo = await get(`/v1${annaRow?.userJersey?.photoPath ?? ""}`);
+    expect(photo.statusCode).toBe(200);
+  });
+
   it("reads one Conversation with every Bid and its reports", async () => {
     const answer = await get(`/v1/admin/conversations/${annaBo}`);
     expect(answer.statusCode, answer.body).toBe(200);
@@ -317,6 +353,7 @@ describe("Admin Conversations without message text", () => {
       clubLabel: "F.C. København",
       seasonLabel: "2023/24",
       type: "home",
+      photoPath: expect.stringMatching(`^/admin/collectors/${bo.id}/jerseys/${jerseyId}/photos/`),
     };
     expect(drill.bids).toEqual([
       {
@@ -333,13 +370,7 @@ describe("Admin Conversations without message text", () => {
         amountDkk: 400,
         status: "declined",
         createdAt: expect.any(String),
-        userJersey: {
-          id: jerseyId,
-          ownerId: bo.id,
-          clubLabel: "F.C. København",
-          seasonLabel: "2023/24",
-          type: "home",
-        },
+        userJersey: jersey,
       },
     ]);
     expect(drill.reports).toEqual([]);
