@@ -1,6 +1,6 @@
 # 00 · The guards hold on Windows
 
-Status: in-progress
+Status: built
 Milestone: 1. Foundation
 Blocked by: none
 write-scope: .claude/**, .cursor/hooks/**, .cursor/hooks.json, scripts/tests/**, docs/agents/**, .scratch/harness-v2/**, .scratch/triage/**
@@ -158,3 +158,8 @@ The third review was red. Fixed, each with a test: every PowerShell common param
 A 20,000 character command costs the same as a short one in Bash and in an ordinary PowerShell table (about 7 s and 13 s); the third review measured up to 19 s for some long PowerShell commands.
 
 Each review round found further spellings, and matching command text has no end. Nicklas set a new bar for criterion 3 the same day; a check on the guard files themselves is a later ticket.
+
+### Last review and new-session check (2026-12-05)
+The fifth review of `5fc0424c` was red on one text finding: the pull request did not name one kind of harmless denial. The description was corrected and a re-check of that finding was green.
+
+Last criterion, at Nicklas's request run by the session: a new headless Claude Code session (2.1.337, `claude -p`, PowerShell as its only built-in tool) in this worktree on Windows ran `Get-Item .claude\settings.json` and was denied `Remove-Item .claude\settings.json -WhatIf` with the reason `BLOCKED: cannot loosen the factory ratchet via shell.` The file was unchanged. No interactive session was tried.
