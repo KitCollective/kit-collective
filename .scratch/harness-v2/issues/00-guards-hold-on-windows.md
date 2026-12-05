@@ -14,7 +14,7 @@ What a guard forbids in Bash it also forbids in every other tool that runs a she
 
 - [ ] The ratchet hooks and the holdout guard run for every tool that runs a shell command: Bash, PowerShell and Monitor. The auto-approval hook still runs for Bash only. Proof: a test of the settings file.
 - [ ] On Windows the ratchets run under Git Bash whatever shell the session used, and ordinary PowerShell commands are allowed. Proof: tests, and a local Windows run in the pull request.
-- [ ] No shell command can delete, move, rename, empty or overwrite the hook files, the hook list, the hook settings, the files under `.claude/hooks/`, or a folder that holds them, with either path separator and through the built-in PowerShell aliases. Proof: tests.
+- [ ] Every spelling in the tests of `protect-ratchet.sh` that would delete, move, rename, empty or overwrite the hook files, the hook list, the hook settings, the files under `.claude/hooks/`, or a folder that holds them, with either path separator and through the built-in PowerShell aliases, is denied. A further spelling found later is filed as a finding and does not block this ticket. (Changed by Nicklas on 2026-12-05 from "no shell command can": matching command text cannot hold that.)
 - [ ] Every ratchet that denies a command in Bash denies its PowerShell spelling: `.exe` and `.cmd` suffixes, backslashes, `$env:`, mixed case and `Set-Location`. Proof: at least one test per ratchet; any that cannot is named in the pull request with the reason.
 - [ ] The holdout guard denies Read, Grep and shell calls that reach the holdout, with Windows and POSIX paths, and its exception for the Scenario CLI does not let a PowerShell expression read a file. Proof: its tests, with PowerShell cases.
 - [ ] All hook tests and holdout guard tests pass in CI and in a local Windows run shown in the pull request, and a denial on Windows shows its reason.
@@ -157,4 +157,4 @@ The third review was red. Fixed, each with a test: every PowerShell common param
 
 A 20,000 character command costs the same as a short one in Bash and in an ordinary PowerShell table (about 7 s and 13 s); the third review measured up to 19 s for some long PowerShell commands.
 
-Each review round has found further spellings. Matching command text has no end, so criterion 3 as written cannot be shown to be met; the bar for it is Nicklas's to set.
+Each review round found further spellings, and matching command text has no end. Nicklas set a new bar for criterion 3 the same day; a check on the guard files themselves is a later ticket.
