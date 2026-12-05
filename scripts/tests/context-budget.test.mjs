@@ -265,7 +265,10 @@ test("the command prints each document with why and tokens, the totals, the meth
   const out = result.stdout;
   const [ui, api] = out.split(/^## API ticket$/m);
   assert.match(ui, /^## Mobile UI ticket$/m);
-  assert.match(out, /^Estimating method: characters \/ 4, rounded up \(four characters per token; no tokenizer\)\.$/m);
+  assert.match(
+    out,
+    /^Estimating method: characters \/ 4, rounded up \(four characters per token; no tokenizer\)\.$/m,
+  );
   // The counted set, part by part.
   for (const part of [
     /Counted set: instructions loaded at every session start/,
@@ -280,12 +283,16 @@ test("the command prints each document with why and tokens, the totals, the meth
     assert.match(out, part);
   }
   const lock = estimateTokens(LOCK);
-  const lockSections = estimateTokens(
-    extractSections(LOCK, ["Tokens"]),
-  );
+  const lockSections = estimateTokens(extractSections(LOCK, ["Tokens"]));
   // Rows: path, reason, tokens; a missing file says so; the lock shows whole and sections.
-  assert.match(ui, /^\| `AGENTS\.md` \| loaded at every session start \(project instructions\) \| 10 \|$/m);
-  assert.match(ui, /^\| `\.agents\/skills\/build\/SKILL\.md` \| engineer preloads build \| 25 \|$/m);
+  assert.match(
+    ui,
+    /^\| `AGENTS\.md` \| loaded at every session start \(project instructions\) \| 10 \|$/m,
+  );
+  assert.match(
+    ui,
+    /^\| `\.agents\/skills\/build\/SKILL\.md` \| engineer preloads build \| 25 \|$/m,
+  );
   assert.match(ui, /^\| `WORKFLOW\.md` \| AGENTS\.md: read before writing code \| missing \|$/m);
   assert.match(
     ui,
@@ -307,7 +314,10 @@ test("the command prints each document with why and tokens, the totals, the meth
     /^\| `\.scratch\/Architecture\/tech-stack\.md` \| WORKFLOW step 7: diff re-read against the architecture lock \| missing \|$/m,
   );
   const uiWhole = 10 + 25 + 3 + 20 + 5 + lock;
-  assert.match(ui, new RegExp(`^\\| \\*\\*Total\\*\\* \\| whole files \\| \\*\\*${uiWhole}\\*\\* \\|$`, "m"));
+  assert.match(
+    ui,
+    new RegExp(`^\\| \\*\\*Total\\*\\* \\| whole files \\| \\*\\*${uiWhole}\\*\\* \\|$`, "m"),
+  );
   assert.match(
     ui,
     new RegExp(
@@ -352,7 +362,11 @@ test("an error inside the command is reported and still exits 0", () => {
   ]) {
     const result = run(...args);
     assert.equal(result.status, 0, `${args.join(" ")}: ${result.stderr}`);
-    assert.match(result.stdout, /^context-budget: could not measure \(.+\)\. Exiting 0/m, args.join(" "));
+    assert.match(
+      result.stdout,
+      /^context-budget: could not measure \(.+\)\. Exiting 0/m,
+      args.join(" "),
+    );
   }
 });
 
@@ -375,7 +389,14 @@ test("--json prints one machine's sessions as numbers only, and --add merges ano
   other.sessions.push({ chars: { "docs/design-system.md": 0 }, areas: [], unsized: [] });
   writeFileSync(file, JSON.stringify(other));
   const merged = run(
-    "--root", tree(), "--logs", logs(), "--project", "kit-collective", "--add", file,
+    "--root",
+    tree(),
+    "--logs",
+    logs(),
+    "--project",
+    "kit-collective",
+    "--add",
+    file,
   );
   assert.equal(merged.status, 0, merged.stderr);
   assert.match(merged.stdout, /2 machines/);

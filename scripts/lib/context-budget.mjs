@@ -75,7 +75,10 @@ export const CASES = [
         why: "build Reads it when UI changes; Frontend loads it",
         sections: UI_LOCK_SECTIONS,
       },
-      { path: "docs/agents/device-flows.md", why: "WORKFLOW step 6 and verify PROOF: a mobile slice" },
+      {
+        path: "docs/agents/device-flows.md",
+        why: "WORKFLOW step 6 and verify PROOF: a mobile slice",
+      },
       { path: TECH_STACK, why: "WORKFLOW step 7: diff re-read against the architecture lock" },
     ],
   },
@@ -185,7 +188,9 @@ const escapeRegExp = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 /** The committed links resolve to the one source under `.agents/` (ADR-0082). */
 const unlink = (path) =>
-  path.replace(/^\.claude\/skills\//, ".agents/skills/").replace(/^\.claude\/agents\//, ".agents/specialists/");
+  path
+    .replace(/^\.claude\/skills\//, ".agents/skills/")
+    .replace(/^\.claude\/agents\//, ".agents/specialists/");
 
 /** @param {unknown} content */
 function resultLength(content) {
@@ -319,7 +324,9 @@ export function readSessions(files, docs, { project, skillSize = () => 0 }) {
 function median(sorted) {
   if (sorted.length === 0) return 0;
   const mid = sorted.length / 2;
-  return Number.isInteger(mid) ? Math.round((sorted[mid - 1] + sorted[mid]) / 2) : sorted[Math.floor(mid)];
+  return Number.isInteger(mid)
+    ? Math.round((sorted[mid - 1] + sorted[mid]) / 2)
+    : sorted[Math.floor(mid)];
 }
 
 /**
