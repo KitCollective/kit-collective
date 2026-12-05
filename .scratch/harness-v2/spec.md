@@ -90,7 +90,7 @@ When two fixes that share a premise fail the same gate, the premise is written d
 
 The specialist decides what can be undone and says afterwards what it chose and why. It stops for: merge, deploy, data deletion, force-push, a message outside the repository, product, copy and design decisions, and any change to the trust root.
 
-Trust root: `.claude/**`, `.github/**`, hooks and gate scripts, `factory.config.json`, secrets, migrations, production promotion.
+Trust root: `.claude/**`, `.github/**`, hooks and gate scripts, `factory.config.json`, secrets, migrations, production promotion, and the Cloudflare account with its MCP portals.
 
 ### Rules, choices and decisions
 

@@ -14,7 +14,7 @@ When two docs disagree, resolve in this order rather than following whichever yo
 4. **`.scratch/<effort>/spec.md`** — what one effort set out to build, frozen at write time. Specs go stale; treat them as intent, not as truth.
 5. **The ticket file** — tickets are subordinate to their spec.
 
-**Notion is outside this order.** The planning workspace in Notion (Signals, Features, roadmap, decisions) is Nicklas's planning surface and input to `/grill-with-docs` and `/to-spec`. It has no authority over code, and agents do not act on it directly.
+**Product planning lives in `kit-collective-private` under `product/`** (signals, ideas, briefs, specs, research, decisions, business), kept by the Product specialist (ADR-0081). It has no authority over code. Notion is no longer the planning source; read a Notion page only when Nicklas points at it.
 
 **Code is evidence, not authority** — if the code contradicts `CONTEXT.md` or `docs/design-system.md`, one of them is a bug; say which rather than silently following the code.
 

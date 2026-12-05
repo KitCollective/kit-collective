@@ -607,7 +607,7 @@ A System place in Admin that shows a fixed set of numbers Nest reads from Sentry
 _Avoid_: PostHog or Sentry keys in Admin; a second count of what the database counts
 
 **Signal**:
-One dated piece of raw evidence about collectors or the market (a quote, a review, a metric shift, a Vision eval result). Lives in Notion, owned by Nicklas. Not `signal-up`, which is an agent filing an out-of-scope finding as a Linear Triage issue. A `signal-up` issue may be the source of a Signal, never the reverse.
+One dated piece of raw evidence about collectors or the market (a quote, a review, a metric shift, a Vision eval result). Lives in `product/signals/` in the private repository, owned by Nicklas and kept by the Product specialist. Not `signal-up`, which is an agent filing an out-of-scope finding as a triage ticket. A `signal-up` issue may be the source of a Signal, never the reverse.
 _Avoid_: calling a `signal-up` issue a Signal; a Signal as a ticket or a spec; rewriting the quote into an opinion; names or profiles of private persons on a Signal
 
 **Role subagent**:
