@@ -116,7 +116,7 @@ Throwaway design question: `/prototype`. Visual lock: `/to-design`. Cited primar
 2. `/to-design` — HITL visual lock into `docs/design-system.md` when agents will implement UI
 3. `/to-spec` — `.scratch/<effort>/spec.md` and its milestones
 4. `/to-tickets` — vertical slices as ticket files; the quiz step is the approval to `ready`
-5. Nicklas starts a session → implement → pull request with evidence → review
+5. Nicklas starts a session → build → pull request with evidence → review
 6. Nicklas merges into `development`; the session marks the ticket `merged`. A complete **milestone** then `staging` / `production` promotions
 
 Product truth lives under `.scratch`. If a spec fights a stack lock, change the lock first.

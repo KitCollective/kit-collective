@@ -18,7 +18,7 @@ This skill is Desktop / Cloud Agent. Nothing dispatches by itself: this session 
 - Invoke `/review` only inside a **fresh** Task sub-agent (empty conversation, judge only). The parent never treats its own reading of the diff as the pass verdict.
 - Invoking this skill is **not** merge permission. Nicklas merges; the session never merges and never enables auto-merge. Follow [land/SKILL.md](../land/SKILL.md) only to verify a merge he made.
 - Statuses are the ones in `docs/agents/issue-tracker.md`. Do not invent others. Only Nicklas moves `draft` to `ready`.
-- `/tdd`, `/signal-up`, `/diagnosing-bugs`, `/codebase-design` may run from inside the implement follow-through (model-invoked).
+- `/tdd`, `/signal-up`, `/diagnosing-bugs`, `/codebase-design` may run from inside the build follow-through (model-invoked).
 
 ## Inputs
 
@@ -64,7 +64,7 @@ node -e 'process.stdout.write(JSON.stringify({body:require("fs").readFileSync(0,
 
 It prints one JSON line with `plan`, `roles`, `engineerModel` (add `--red-audits <n>` and `--replan` when they apply). Spawn the **lead** (`.cursor/agents/lead.md`, strong model) in a fresh Task sub-agent with the ticket reference, mode `start` and that line. It writes `### Plan` under `## Notes` and returns `LEAD-RESULT <effort>/NN plan|plan-approval|stop <sentence>`. `plan-approval` and `stop` end this ticket's run until a person answers; `plan` goes on. A resumed ticket that already has `### Plan` skips the lead. The lead is spawned at start and at replan, never by the implementer.
 
-### 4. Implement
+### 4. Build
 
 Follow [build/SKILL.md](../build/SKILL.md), which **reads** `### Plan` instead of planning, through its last step. Set `built` only when its Done when is pass. Do not merge.
 

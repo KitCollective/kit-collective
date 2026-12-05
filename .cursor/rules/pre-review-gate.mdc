@@ -5,7 +5,7 @@ alwaysApply: true
 
 # Pre-review gate
 
-When you are the **implement** runtime about to set a ticket to `built`:
+When you are the **build** runtime about to set a ticket to `built`:
 
 1. Rebase/merge `origin/<lanes.integration>` until `gh pr view --json mergeable` is
    `MERGEABLE`.

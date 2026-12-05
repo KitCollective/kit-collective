@@ -48,9 +48,9 @@ The helper:
 
 1. Writes the **failing** test at that seam (red)
 2. Writes only enough production code to pass it (green)
-3. Returns the diff and the test command to the implementer
+3. Returns the diff and the test command to the Engineer
 
-The implementer (or a human `/tdd` session):
+The Engineer (or a human `/tdd` session):
 
 - Verifies red then green. Do not skip red.
 - Runs the helper’s targeted test command

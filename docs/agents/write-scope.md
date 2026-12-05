@@ -1,6 +1,6 @@
 # Write scope
 
-Parallel implement runs stay physically isolated (Cloud Agent VM + one branch per ticket). **Write scope** is so two tickets do not *logically* fight over the same paths at merge time.
+Parallel build runs stay physically isolated (Cloud Agent VM + one branch per ticket). **Write scope** is so two tickets do not *logically* fight over the same paths at merge time.
 
 Not a board card. See **Write scope** in `CONTEXT.md`.
 
@@ -39,7 +39,7 @@ Do not use this exception to expand product features. Checker must not treat the
 ## What the factory does
 
 1. **Start** — two tickets whose globs overlap are not built at the same time (test globs under `apps/` and `packages/` never count: they are companion paths, see above).
-2. **Implement** — treat the globs as a hard path boundary. Out of scope → `/signal-up`, not a wider PR. The ratchet exception applies when review required it.
+2. **Build** — treat the globs as a hard path boundary. Out of scope → `/signal-up`, not a wider PR. The ratchet exception applies when review required it.
 3. **Review** — files outside the declared globs are a Spec/Standards finding unless the ticket said the scope was unset, or the file is a required ratchet (exception above).
 
 The CI scope step reads the PR description from the event that started the run, so a corrected `write-scope:` line in the description starts a CI run of its own (`pull_request` type `edited`). No new commit is needed, and the head, with its `Device flows` status, stays the same.

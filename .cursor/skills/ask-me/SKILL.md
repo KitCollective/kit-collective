@@ -67,7 +67,7 @@ Not feature work — upkeep.
 ## Factory-only
 
 - **`/signal-up`** — out-of-scope bug/debt: new file in `{paths.specs}/triage/issues/` with `Status: triage`. Triage is Nicklas's. Cap per run.
-- **`/issue-session`** — Desktop pipeline for named tickets: implement, fresh review, fix loop, hand the PR to Nicklas.
+- **`/issue-session`** — Desktop pipeline for named tickets: build, fresh review, fix loop, hand the PR to Nicklas.
 - **`/land`** — after Nicklas merged: verify with `gh`, ticket `merged`, reap. Merges nothing.
 - **`/reap-worktree`** — after land: verify branch on integration, remove ticket worktree, delete merged remote branch (Desktop hygiene).
 - **`/sync-development`** — safely fast-forward the main repo's `lanes.integration` with `origin` (stash WIP, `--ff-only`, stop on diverge).

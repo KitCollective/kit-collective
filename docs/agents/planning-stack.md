@@ -43,7 +43,7 @@ Lost? `/ask-me` (Matt's `/ask-matt`). Hints the next slash. Does not fire anothe
 
 Message didn't land? `/wait-what`.
 
-Architecture upkeep? `/improve-codebase-architecture` (survey → grill → `/to-spec`, no implement).
+Architecture upkeep? `/improve-codebase-architecture` (survey → grill → `/to-spec`, no build).
 
 Design question you can't settle on paper? `/prototype`. Visual system still implicit? `/to-design`. Reading legwork? `/research`. Session must travel? `/handoff`. Human-only setup? `/wizard`.
 
