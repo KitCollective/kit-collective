@@ -173,27 +173,45 @@ function filesUnder(directory) {
 const directoriesIn = (records) =>
   records.map((record) => record.cwd).filter((cwd) => typeof cwd === "string");
 
+const spoke = (records) => records.some((r) => r.type === "user" || r.type === "assistant");
+
+/**
+ * A session file that is not used. Only its unreadable lines are counted and its timestamps read:
+ * `span` is when it ran, or `null` where an unreadable line or no timestamp leaves that unknown.
+ */
+function leftOut(why, files) {
+  const unreadable = files.reduce((sum, file) => sum + file.unreadable, 0);
+  const times = files
+    .flatMap((file) => file.records.map((record) => Date.parse(record.timestamp)))
+    .filter(Number.isFinite);
+  const span =
+    unreadable === 0 && times.length > 0 ? [Math.min(...times), Math.max(...times)] : null;
+  return { leftOut: why, span, unreadable };
+}
+
 /**
  * A session file and its subagents, if every working directory they record is one of this
  * repository's checkouts. Without `holds` (folders given by hand) they are read as they are.
- * @returns {{ main: any, subagents: any[] } | { leftOut: "elsewhere" | "unconfirmed" | null }}
+ * @returns {{ main: any, subagents: any[] } |
+ *   { leftOut: "elsewhere" | "unconfirmed" | null, span?: number[] | null, unreadable?: number }}
  */
 function readFiles(path, holds) {
   const main = readRecords(path);
   const directories = directoriesIn(main.records);
-  if (holds) {
-    if (directories.length === 0) {
-      const spoke = main.records.some((r) => r.type === "user" || r.type === "assistant");
-      return { leftOut: spoke ? "unconfirmed" : null };
-    }
-    if (!holds(directories[0])) {
-      return { leftOut: "elsewhere" };
-    }
+  if (holds && directories.length > 0 && !holds(directories[0])) {
+    return { leftOut: "elsewhere" };
+  }
+  // Every line of the conversation torn: whose session it was cannot be read from it.
+  if (main.unreadable > 0 && !spoke(main.records)) {
+    return leftOut("unconfirmed", [main]);
+  }
+  if (holds && directories.length === 0) {
+    return spoke(main.records) ? leftOut("unconfirmed", [main]) : { leftOut: null };
   }
   const subagents = filesUnder(join(path.slice(0, -".jsonl".length), "subagents")).map(readRecords);
   const all = [...directories, ...subagents.flatMap((sub) => directoriesIn(sub.records))];
   if (holds && !all.every(holds)) {
-    return { leftOut: "unconfirmed" };
+    return leftOut("unconfirmed", [main, ...subagents]);
   }
   return { main, subagents };
 }
@@ -211,6 +229,14 @@ function addUsage(messages, record) {
   });
 }
 
+/** Whether an edit wrote a ticket or planning file: under `.scratch/`, or a clone's `tracker/`. */
+function writesTickets(input, cwd) {
+  const path = samePath(input?.file_path ?? input?.notebook_path ?? "");
+  const base = cwd ? `${samePath(cwd)}/` : "";
+  const local = base && path.startsWith(base) ? path.slice(base.length) : path;
+  return /(?:^|\/)\.scratch\/|^tracker\/|-private\/tracker\//.test(local);
+}
+
 /** What the tool calls of one record say: changed files, delegated tasks and refused calls. */
 function addCalls(session, record, failed) {
   for (const block of blocks(record)) {
@@ -220,7 +246,7 @@ function addCalls(session, record, failed) {
     if (record.type !== "assistant" || block.type !== "tool_use") {
       continue;
     }
-    session.edited ||= EDIT_TOOLS.has(block.name);
+    session.edited ||= EDIT_TOOLS.has(block.name) && !writesTickets(block.input, record.cwd);
     if (block.name.endsWith("__delegate_task")) {
       session.delegations.push({
         useId: block.id,
@@ -257,6 +283,7 @@ function readSession(path, refs, holds) {
     branchTickets: new Set(),
     linkTickets: new Set(),
     linkedOther: false,
+    planned: new Set(),
     reviewLike: false,
     edited: false,
     parent: null,
@@ -282,6 +309,9 @@ function readSession(path, refs, holds) {
       for (const ticket of refs.branch(record.gitBranch)) {
         session.branchTickets.add(ticket);
       }
+      for (const ticket of refs.plannedOn(record.gitBranch)) {
+        session.planned.add(ticket);
+      }
     }
     if (record.type === "custom-title") {
       session.title = String(record.customTitle ?? "");
@@ -292,6 +322,9 @@ function readSession(path, refs, holds) {
         session.linkTickets.add(ticket);
       } else {
         session.linkedOther = true;
+      }
+      for (const planned of refs.planned(record.prRepository, record.prNumber)) {
+        session.planned.add(planned);
       }
     }
     addUsage(session.messages, record);
@@ -322,6 +355,9 @@ function readSession(path, refs, holds) {
     for (const record of sub.records) {
       addUsage(session.messages, record);
       addCalls(session, record, failed);
+      if (record.type === "assistant") {
+        addAsks(session, record, refs);
+      }
     }
   }
 
@@ -467,6 +503,7 @@ function assignChildren(group, refs) {
     }
     free.delete(child);
     task.hasLog = true;
+    task.ended = child.last;
     // Nothing on the asking side names a ticket: the session it started may.
     if (task.tickets.length === 0 && task.maybe.length === 0) {
       const named = ticketOfSession(child, refs);
@@ -515,8 +552,8 @@ function matchDelegations(sessions, refs) {
   }
   for (const session of sessions) {
     session.delegations = session.delegations.map(({ useId }) => {
-      const { role, unclear, tickets, maybe, at, hasLog } = byCall.get(useId);
-      return { key: useId, role, unclear, tickets, maybe, at, hasLog };
+      const { role, unclear, tickets, maybe, at, ended, hasLog } = byCall.get(useId);
+      return { key: useId, role, unclear, tickets, maybe, at, ended, hasLog };
     });
     delete session.opening;
     delete session.title;
@@ -525,10 +562,10 @@ function matchDelegations(sessions, refs) {
 
 /**
  * @param {string[]} folders log folders: each holds `<session>.jsonl` and `<session>/subagents/`
- * @param {{ text: (s: string) => string[], branch: (b: string) => string[],
- *   pullRequest: (repo: string, number: number) => string | undefined }} refs
+ * @param {ReturnType<typeof import("./flow-baseline.mjs").ticketReferences>} refs
  * @param {{ holds?: (directory: string) => boolean }} [options] given, only sessions that ran there
- * @returns {{ sessions: any[], leftOut: { elsewhere: number, unconfirmed: number } }}
+ * @returns {{ sessions: any[], leftOut: { elsewhere: number, unconfirmed: number },
+ *   unconfirmed: { span: number[] | null, unreadable: number }[] }}
  */
 export function readSessions(folders, refs, { holds } = {}) {
   const read = folders.flatMap((folder) =>
@@ -536,12 +573,13 @@ export function readSessions(folders, refs, { holds } = {}) {
       .filter((entry) => entry.isFile() && entry.name.endsWith(".jsonl"))
       .map((entry) => readSession(join(folder, entry.name), refs, holds)),
   );
-  const leftOut = {
+  const unconfirmed = read.filter((r) => r.leftOut === "unconfirmed");
+  const counts = {
     elsewhere: read.filter((r) => r.leftOut === "elsewhere").length,
-    unconfirmed: read.filter((r) => r.leftOut === "unconfirmed").length,
+    unconfirmed: unconfirmed.length,
   };
   const sessions = read.filter((r) => !("leftOut" in r));
   sessions.sort((a, b) => String(a.first).localeCompare(String(b.first)));
   matchDelegations(sessions, refs);
-  return { sessions, leftOut };
+  return { sessions, leftOut: counts, unconfirmed };
 }

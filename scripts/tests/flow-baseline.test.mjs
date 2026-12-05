@@ -994,3 +994,216 @@ test("a session tied to a ticket only by a link, that also linked other work, is
   assert.deepEqual([two.tokens.value, two.tokens.atLeast], [1, false]);
   assert.equal(rep.apart.shared.tokens, 900);
 });
+
+// Review round 2 of the pull request: one test per finding.
+
+const editOf = (path) => toolUse("Edit", { file_path: path });
+const linked = (prNumber) => ({ type: "pr-link", prNumber, prRepository: REPO });
+
+test("a pull request that only writes tickets builds nothing", () => {
+  const box = sandbox();
+  const branch = "claude/gears-09-ticket";
+  const ticketFile = ".scratch/gears/issues/09-x.md";
+  const planning = pr(91, "gears/09: write the ticket", {
+    headRefName: branch,
+    files: [{ path: ticketFile }],
+    comments: [{ createdAt: clock(9), body: "Review: green" }],
+  });
+  session(logsOf(box), [
+    titled("gears/09: write the ticket"),
+    prompt("CANARY", { gitBranch: branch }),
+    linked(91),
+    says({ branch, tokens: [9000, 0, 0, 0], content: [editOf(ticketFile)] }),
+  ]);
+  const gh = fakeGh([
+    planning,
+    pr(92, "gears/08: the guide", { files: [{ path: "docs/guide.md" }] }),
+  ]);
+  const named = only(report(box, withLogs(box, "gears/09"), { gh }));
+  assert.deepEqual(
+    [named.pullRequests, named.rounds.value, named.tokens.value, named.stops.value],
+    [[], null, null, null],
+  );
+  assert.deepEqual(
+    report(box, withLogs(box), { gh }).tickets.map((t) => t.ticket),
+    ["gears/08"],
+  );
+
+  session(logsOf(box), [titled("gears/09: build"), says({ content: [edit()] })]);
+  const built = only(
+    report(box, withLogs(box, "gears/09"), { gh: fakeGh([planning, pr(93, "gears/09: build")]) }),
+  );
+  assert.deepEqual(built.pullRequests, [`${REPO}#93`]);
+  assert.deepEqual([built.tokens.value, built.tokens.atLeast, built.stops.value], [1, false, 0]);
+  assert.equal(built.rounds.value, null);
+});
+
+test("a session that only wrote ticket files is not a building session", () => {
+  const box = sandbox();
+  session(logsOf(box), [
+    titled("gears/09: write the ticket"),
+    says({ content: [editOf("/work/widgets/.scratch/gears/issues/09-x.md")] }),
+    says({ content: [editOf("/work/widgets-private/tracker/gears/issues/09-x.md")] }),
+  ]);
+  const ticket = only(report(box, withLogs(box, "gears/09")));
+  assert.deepEqual([ticket.tokens.atLeast, ticket.stops.value], [true, null]);
+  assert.match(ticket.tokens.source, /no building session/);
+});
+
+test("a run log with an unanswered spawn, an empty result or no result gives minimums", () => {
+  const box = sandbox();
+  const start = (issue) => ({ event: "start", issue });
+  const audit = (issue) => ({ event: "audit", issue, verdict: "green", round: 1, sha: "abcdef1" });
+  const spawn = (issue, step) => ({ event: "spawn", issue, step });
+  const result = (issue, tokensIn, tokensOut) => ({
+    event: "result",
+    issue,
+    step: "engineer",
+    outcome: "ready",
+    tokensIn,
+    tokensOut,
+  });
+  const end = (issue) => ({
+    event: "end",
+    issue,
+    status: "Done",
+    stoppedAt: "done",
+    reason: "stopped",
+  });
+  const log = join(box.root, "run-log.jsonl");
+  jsonl(log, [
+    start("ABC-4"),
+    spawn("ABC-4", "engineer"),
+    spawn("ABC-4", "reviewer"),
+    result("ABC-4", 900, 100),
+    audit("ABC-4"),
+    end("ABC-4"),
+    start("ABC-5"),
+    result("ABC-5", 900, 100),
+    result("ABC-5", null, null),
+    audit("ABC-5"),
+    end("ABC-5"),
+    start("ABC-6"),
+    audit("ABC-6"),
+    end("ABC-6"),
+  ]);
+  const argv = ["ABC-4", "ABC-5", "ABC-6", "--run-log", log, "--no-logs"];
+  const [four, five, six] = report(box, argv).tickets;
+  for (const t of [four, five, six]) {
+    assert.deepEqual([t.rounds.value, t.rounds.atLeast, t.stops.value], [1, true, null], t.ticket);
+  }
+  assert.deepEqual(
+    [four.tokens.atLeast, five.tokens.atLeast, six.tokens.value],
+    [true, true, null],
+  );
+});
+
+test("a question or secret card raised in a subagent is a stop", () => {
+  const box = sandbox();
+  const base = session(logsOf(box), [titled("gears/01: build"), says({ content: [edit()] })]);
+  jsonl(join(base, "subagents", "agent-a.jsonl"), [
+    says({ content: [toolUse("AskUserQuestion", { questions: [] })] }),
+    says({ content: [toolUse("mcp__t3-code__request_secret", { label: "CANARY" })] }),
+  ]);
+  const { stops } = only(report(box, withLogs(box, "gears/01")));
+  assert.deepEqual([stops.value, stops.parts.questions, stops.parts.secrets], [2, 1, 1]);
+});
+
+/** The records moved to another day. */
+const on = (day, records) =>
+  records.map((r) =>
+    r.timestamp ? { ...r, timestamp: r.timestamp.replace("2030-01-01", day) } : r,
+  );
+
+test("a left-out session only touches the tickets whose time it overlaps", () => {
+  for (const [stray, atLeast] of [
+    [(records) => on("2029-06-01", records), false],
+    [(records) => on("2030-03-01", records), false],
+    [(records) => on("2030-01-05", records), true],
+    [(records) => records.map(({ timestamp, ...rest }) => rest), true],
+  ]) {
+    const { box, main, projects } = machine();
+    const folder = join(projects, folderOf(main));
+    session(folder, ranIn(main, [titled("gears/01: build"), says({ content: [edit()] })]));
+    // No working directory: whose it was cannot be confirmed.
+    session(folder, stray([prompt("CANARY"), says()]));
+    const gh = fakeGh([pr(11, "gears/01: teeth")]);
+    const rep = report(box, ["gears/01"], { gh });
+    assert.equal(only(rep).tokens.atLeast, atLeast, String(stray));
+    assert.equal(rep.logs.leftOut.unconfirmed, 1);
+    assert.match(rep.problems.join("\n"), /1 session file left out/);
+  }
+});
+
+test("without a merge a ticket's span is unknown, so every left-out session overlaps it", () => {
+  const { box, main, projects } = machine();
+  const folder = join(projects, folderOf(main));
+  session(folder, ranIn(main, [titled("gears/01: build"), says({ content: [edit()] })]));
+  session(folder, on("2029-06-01", [prompt("CANARY"), says()]));
+  const gh = fakeGh([pr(11, "gears/01: teeth", { state: "OPEN", mergedAt: null })]);
+  assert.equal(only(report(box, ["gears/01"], { gh })).tokens.atLeast, true);
+});
+
+test("a session file whose conversation lines are all torn is counted, said and downgrades", () => {
+  const { box, main, projects } = machine();
+  const folder = join(projects, folderOf(main));
+  session(folder, ranIn(main, [titled("gears/01: build"), says({ content: [edit()] })]));
+  const torn = session(folder, [titled("gears/01: build")]);
+  appendFileSync(`${torn}.jsonl`, '{"type":"user\n{"type":"assist\n');
+  const byHand = logsOf(box);
+  session(byHand, [titled("gears/01: build"), says({ content: [edit()] })]);
+  appendFileSync(`${session(byHand, [titled("x")])}.jsonl`, '{"type":"assist\n');
+  for (const [argv, lines] of [
+    [["gears/01"], 2],
+    [["gears/01", "--logs", byHand], 1],
+  ]) {
+    const rep = report(box, argv);
+    assert.deepEqual([only(rep).tokens.atLeast, only(rep).stops.value], [true, null]);
+    assert.equal(rep.logs.unreadableLines, lines);
+    assert.match(rep.problems.join("\n"), /1 session file left out/);
+  }
+});
+
+test("the default limit covers a repository with many pull requests", () => {
+  const box = sandbox();
+  session(logsOf(box), [titled("gears/01: build"), says({ content: [edit()] })]);
+  const many = Array.from({ length: 900 }, (_, i) => pr(100 + i, `Chore ${i}`));
+  const gh = fakeGh([pr(11, "gears/01: teeth"), ...many]);
+  const rep = report(box, withLogs(box, "gears/01"), { gh });
+  assert.deepEqual(rep.problems, []);
+  assert.equal(only(rep).stops.value, 0);
+  const list = gh.calls.find((args) => args[1] === "list");
+  assert.ok(Number(list[list.indexOf("--limit") + 1]) >= 2000);
+});
+
+test("a verdict is a review task's posted result only when it follows closely", () => {
+  for (const [createdAt, rounds, atLeast] of [
+    [clock(30), 1, false],
+    ["2030-01-01T13:00:00Z", 1, true],
+    ["2030-03-01T10:00:00Z", 2, false],
+  ]) {
+    const box = sandbox();
+    reviewed(box, "gears/01", {});
+    const gh = fakeGh([
+      pr(11, "gears/01: teeth", { comments: [{ createdAt, body: "Review: red" }] }),
+    ]);
+    const ticket = only(report(box, withLogs(box, "gears/01"), { gh }));
+    assert.deepEqual([ticket.rounds.value, ticket.rounds.atLeast], [rounds, atLeast], createdAt);
+  }
+});
+
+test("the method promises no more than the code does", () => {
+  const box = sandbox();
+  const text = report(box, ["gears/01", "--no-logs"]).method.join("\n");
+  for (const claim of [
+    /only write under \.scratch\/ or tracker\//,
+    /default 2000/,
+    /subagent/,
+    /overlap/,
+    /an hour/,
+    /not proof/,
+  ]) {
+    assert.match(text, claim);
+  }
+  assert.doesNotMatch(text, /whole as far as/);
+});

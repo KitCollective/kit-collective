@@ -15,26 +15,47 @@ export const laneBranches = (config) =>
 const TITLE_TICKET = /^([a-z][a-z0-9-]*\/\d{2}|[A-Z][A-Z0-9]*-\d+)\s*:/;
 const TICKET_FILE = /^(?:\.scratch|tracker)\/([^/]+)\/issues\/(\d{2})-[^/]*\.md$/;
 const NOT_CODE = /^(?:\.scratch|tracker|docs)\/|\.md$/;
+const PLANNING_FILE = /^(?:\.scratch|tracker)\//;
 
-/**
- * The ticket a pull request built: named by its title, or the one ticket file it changes next to
- * code. A pull request that only writes or edits tickets built none.
- */
+const pathsOf = (pr) => (pr.files ?? []).map((file) => file.path);
+
+/** A pull request whose files all lie under `.scratch/` or `tracker/` writes tickets, builds none. */
+function onlyPlans(pr) {
+  const paths = pathsOf(pr);
+  return paths.length > 0 && paths.every((path) => PLANNING_FILE.test(path));
+}
+
+const ticketFiles = (pr) => [
+  ...new Set(
+    pathsOf(pr).flatMap((path) => {
+      const m = TICKET_FILE.exec(path);
+      return m && m[1] !== "triage" ? [`${m[1]}/${m[2]}`] : [];
+    }),
+  ),
+];
+
+/** The ticket a pull request built: named by its title, or the one ticket file it changes next to code. */
 export function ticketOfPullRequest(pr) {
+  if (onlyPlans(pr)) {
+    return undefined;
+  }
   const titled = TITLE_TICKET.exec(pr.title ?? "");
   if (titled) {
     return titled[1];
   }
-  const paths = (pr.files ?? []).map((file) => file.path);
-  const tickets = new Set(
-    paths.flatMap((path) => {
-      const m = TICKET_FILE.exec(path);
-      return m && m[1] !== "triage" ? [`${m[1]}/${m[2]}`] : [];
-    }),
-  );
-  return tickets.size === 1 && paths.some((path) => !NOT_CODE.test(path))
-    ? [...tickets][0]
+  const tickets = ticketFiles(pr);
+  return tickets.length === 1 && pathsOf(pr).some((path) => !NOT_CODE.test(path))
+    ? tickets[0]
     : undefined;
+}
+
+/** The tickets a pull request that only plans writes about. */
+function ticketsPlanned(pr) {
+  if (!onlyPlans(pr)) {
+    return [];
+  }
+  const titled = TITLE_TICKET.exec(pr.title ?? "")?.[1];
+  return [...new Set([...(titled ? [titled] : []), ...ticketFiles(pr)])];
 }
 
 const literal = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -51,10 +72,18 @@ const alternation = (words) =>
 export function ticketReferences({ efforts, pullRequests, primaryRepo, named }) {
   const byNumber = new Map();
   const byBranch = new Map();
+  const plannedByNumber = new Map();
+  const plannedByBranch = new Map();
   const known = [...named];
   for (const pr of pullRequests) {
     const ticket = ticketOfPullRequest(pr);
     if (!ticket) {
+      const planned = ticketsPlanned(pr);
+      if (planned.length > 0) {
+        known.push(...planned);
+        plannedByNumber.set(`${pr.repo}#${pr.number}`, planned);
+        plannedByBranch.set(pr.headRefName, planned);
+      }
       continue;
     }
     known.push(ticket);
@@ -94,9 +123,15 @@ export function ticketReferences({ efforts, pullRequests, primaryRepo, named }) 
       }
       return [...new Set(found.filter(Boolean))];
     },
+    /** The tickets a planning pull request, or its branch, writes about. */
+    planned: (repo, number) => plannedByNumber.get(`${repo}#${number}`) ?? [],
+    plannedOn: (name) => (byBranch.has(name) ? [] : (plannedByBranch.get(name) ?? [])),
     branch(name) {
       if (byBranch.has(name)) {
         return [byBranch.get(name)];
+      }
+      if (plannedByBranch.has(name)) {
+        return [];
       }
       const found = inBranch ? [...name.matchAll(inBranch)].map((m) => `${m[1]}/${m[2]}`) : [];
       return [...new Set([...found, ...keyedIds(name)])];
@@ -143,12 +178,18 @@ export function assign(session) {
       tickets: new Set([...worked, ...session.titleTickets, ...session.branchTickets]),
     };
   }
+  // A session that wrote a ticket's planning pull request and built nothing is not that ticket's.
+  const planningOnly = (ticket) =>
+    session.planned.has(ticket) &&
+    !session.edited &&
+    !session.linkTickets.has(ticket) &&
+    !session.delegations.some((task) => task.tickets.includes(ticket));
   const strongestFirst = [
     session.parent?.tickets ?? [],
     session.titleTickets,
     [...session.branchTickets],
     session.openingTickets,
-  ];
+  ].map((candidates) => candidates.filter((ticket) => !planningOnly(ticket)));
   const named = strongestFirst.find((candidates) => candidates.length > 0);
   const tickets = new Set(named ?? worked);
   if (tickets.size === 0) {
@@ -165,7 +206,7 @@ export function ownTicket(session, delegated) {
   return kind === "ticket" ? [...tickets][0] : null;
 }
 
-/** A session that built: it changed files and was not started to review or design. */
+/** A session that built: it changed other files than tickets and was not started to review or design. */
 function built(session) {
   if (!session.edited) {
     return false;
@@ -182,6 +223,9 @@ const found = (value, source, atLeast = false, parts = undefined) => ({
 const unknown = (source) => ({ value: null, atLeast: false, source: `not found: ${source}` });
 
 const plural = (n, word, many = `${word}s`) => `${n} ${n === 1 ? word : many}`;
+
+/** How many of a result's two token counts are numbers. */
+const tokenSides = (e) => [e.tokensIn, e.tokensOut].filter(Number.isInteger).length;
 
 /** What the run log's lines for one ticket show to be missing from it. */
 function runLogGaps(own, torn) {
@@ -200,6 +244,22 @@ function runLogGaps(own, torn) {
     gaps.push("a start line without its end line");
   } else if (own.length > 0 && !own.some((e) => e.event === "end")) {
     gaps.push("no end line");
+  }
+  const results = own.filter((e) => e.event === "result");
+  if (own.length > 0 && results.length === 0) {
+    gaps.push("no result line");
+  }
+  const perStep = new Map();
+  for (const e of own.filter((e) => e.event === "spawn" || e.event === "result")) {
+    perStep.set(e.step, (perStep.get(e.step) ?? 0) + (e.event === "spawn" ? 1 : -1));
+  }
+  const unanswered = [...perStep.values()].reduce((sum, n) => sum + Math.max(0, n), 0);
+  if (unanswered > 0) {
+    gaps.push(`${plural(unanswered, "spawn")} without a result`);
+  }
+  const empty = results.filter((e) => tokenSides(e) === 0).length;
+  if (empty > 0) {
+    gaps.push(`${plural(empty, "result")} with no token count`);
   }
   if (torn > 0) {
     gaps.push(plural(torn, "unreadable line"));
@@ -224,18 +284,15 @@ function fromRunLog(ticket, events, torn) {
   }
 
   const results = own.filter((e) => e.event === "result");
-  const sides = (e) => [e.tokensIn, e.tokensOut].filter(Number.isInteger).length;
-  const counted = results.filter((e) => sides(e) > 0);
+  const counted = results.filter((e) => tokenSides(e) > 0);
   if (counted.length > 0) {
     const sum = (key) =>
       counted.reduce((total, e) => total + (Number.isInteger(e[key]) ? e[key] : 0), 0);
     const input = sum("tokensIn");
     const output = sum("tokensOut");
-    const partial = results.filter((e) => sides(e) < 2).length;
-    const unanswered = Math.max(0, own.filter((e) => e.event === "spawn").length - results.length);
+    const partial = results.filter((e) => tokenSides(e) === 1).length;
     const missing = [
       ...(partial > 0 ? [`${plural(partial, "result")} with a token count missing`] : []),
-      ...(unanswered > 0 ? [`${plural(unanswered, "spawn")} without a result`] : []),
       ...gaps,
     ];
     out.tokens = found(
@@ -278,21 +335,48 @@ export function verdictsOn({ comments = [], reviews = [] }) {
   ];
 }
 
+/** How long after a review task a verdict can be its posted result. */
+export const VERDICT_WINDOW = { minutes: 60, hours: 24 };
+
 /**
- * Review tasks, plus the verdicts on the pull requests that are not the posted result of one: each
- * verdict is paired with the latest review task started before it that has none yet.
+ * Whether a verdict is the posted result of a task: `is` within an hour of the task's session ending
+ * (of the call, without a log) and within a day of the call; `may` a little outside that; else `not`.
+ */
+function postedResult(task, verdict) {
+  const asked = Date.parse(task.at);
+  const at = Date.parse(verdict.at);
+  const soon = Date.parse(task.ended ?? task.at) + VERDICT_WINDOW.minutes * 60_000;
+  const day = asked + VERDICT_WINDOW.hours * 3_600_000;
+  if (!(at >= asked)) {
+    return "not";
+  }
+  if (at <= soon && at <= day) {
+    return "is";
+  }
+  return at <= soon || at <= day ? "may" : "not";
+}
+
+/**
+ * Review tasks, plus the verdicts on the pull requests that are not the posted result of one. Each
+ * task takes one verdict at most: the latest task that surely posted it, else one that may have.
  */
 function rounds(tasks, verdicts, unreadable, gaps) {
-  const open = tasks.map((task) => task.at).sort();
+  const open = [...tasks].sort((a, b) => String(a.at).localeCompare(String(b.at)));
   const apart = [];
+  let doubtful = 0;
   for (const verdict of [...verdicts].sort((a, b) => String(a.at).localeCompare(String(b.at)))) {
-    const index = open.findLastIndex((at) => String(at) <= String(verdict.at));
+    const sure = open.findLastIndex((task) => postedResult(task, verdict) === "is");
+    const index =
+      sure === -1 ? open.findLastIndex((task) => postedResult(task, verdict) === "may") : sure;
     if (index === -1) {
       apart.push(verdict);
     } else {
       open.splice(index, 1);
+      doubtful += sure === -1 ? 1 : 0;
     }
   }
+  const doubts =
+    doubtful > 0 ? [`${plural(doubtful, "verdict")} that may be a task's result, not counted`] : [];
   const total = tasks.length + apart.length;
   const sources = [];
   if (tasks.length > 0) {
@@ -303,11 +387,12 @@ function rounds(tasks, verdicts, unreadable, gaps) {
     sources.push(
       `pull request comments and reviews: ${plural(apart.length, "verdict")} not tied to a task (${on})`,
     );
-  } else if (verdicts.length > 0) {
+  } else if (verdicts.length > 0 && doubtful === 0) {
     sources.push(
       `pull request comments: ${plural(verdicts.length, "verdict")}, each tied to a task`,
     );
   }
+  sources.push(...doubts);
   if (unreadable.length > 0) {
     sources.push(`could not read ${unreadable.join(", ")}`);
   }
@@ -320,7 +405,7 @@ function rounds(tasks, verdicts, unreadable, gaps) {
       ].join("; "),
     );
   }
-  return found(total, sources.join("; "), unreadable.length > 0 || gaps.length > 0);
+  return found(total, sources.join("; "), unreadable.length + gaps.length + doubts.length > 0);
 }
 
 const sumTokens = (messages) => {
@@ -383,8 +468,24 @@ export function settleCopies(sessions) {
   return { sessions: settled, copied };
 }
 
+/**
+ * How many left-out session files may have run for a ticket: those whose span overlaps the ticket's,
+ * from the first record of the sessions tied to it to its merge or their last record. A span that
+ * cannot be known, on either side, overlaps.
+ */
+function overlapping(leftOut, related, mergedAt) {
+  const times = related
+    .flatMap((s) => [s.first, s.last])
+    .map(Date.parse)
+    .filter(Number.isFinite);
+  const known = times.length > 0 && Boolean(mergedAt);
+  const from = known ? Math.min(...times) : -Infinity;
+  const to = known ? Math.max(...times, Date.parse(mergedAt)) : Infinity;
+  return leftOut.filter(({ span }) => !span || (span[0] <= to && span[1] >= from)).length;
+}
+
 /** Everything that keeps the session logs from showing the whole run of one ticket. */
-function sessionGaps({ own, shared, related, tasks, unsure, missing }) {
+function sessionGaps({ own, shared, related, tasks, unsure, strays, missing }) {
   const gaps = [];
   if (own.length === 0) {
     gaps.push("no session of this ticket alone in the logs");
@@ -411,11 +512,14 @@ function sessionGaps({ own, shared, related, tasks, unsure, missing }) {
   if (copied > 0) {
     gaps.push(`${plural(copied, "copied record")} also held elsewhere, not added`);
   }
+  if (strays > 0) {
+    gaps.push(`${plural(strays, "session file")} left out that may have run for it`);
+  }
   return [...gaps, ...missing];
 }
 
 /** Review tasks, tokens and stops of one ticket as the session logs of this machine show them. */
-function fromSessions(ticket, assigned, missing) {
+function fromSessions(ticket, assigned, { missing, leftOut, mergedAt }) {
   const own = assigned.filter((s) => s.of.kind === "ticket" && s.of.tickets.has(ticket));
   const shared = assigned.filter((s) => s.of.kind === "shared" && s.of.tickets.has(ticket));
   const delegated = unique(
@@ -428,7 +532,8 @@ function fromSessions(ticket, assigned, missing) {
   const asking = assigned.filter((s) => s.delegations.some((task) => keys.has(task.key)));
   const related = [...new Set([...own, ...shared, ...asking])];
 
-  const gaps = sessionGaps({ own, shared, related, tasks, unsure, missing });
+  const strays = overlapping(leftOut, related, mergedAt);
+  const gaps = sessionGaps({ own, shared, related, tasks, unsure, strays, missing });
   const incomplete = gaps.length > 0;
   const trail = gaps.map((gap) => `; ${gap}`).join("");
 
@@ -499,8 +604,9 @@ function prefer(runLog, other, gaps) {
 /**
  * @param {{ ticket: string, events: any[], sessions: any[], pullRequests: any[],
  *   discussion: (pr: any) => { comments?: any[], reviews?: any[] } | null,
- *   missing?: string[], tornRunLog?: number }} input
- *   `sessions` carry `of`, the result of {@link assign}. `missing` names what was not read at all.
+ *   missing?: string[], leftOut?: { span: number[] | null }[], tornRunLog?: number }} input
+ *   `sessions` carry `of`, the result of {@link assign}. `missing` names what was not read at all,
+ *   `leftOut` the session files that could not be confirmed.
  */
 export function measureTicket({
   ticket,
@@ -509,11 +615,17 @@ export function measureTicket({
   pullRequests,
   discussion,
   missing = [],
+  leftOut = [],
   tornRunLog = 0,
 }) {
   const log = fromRunLog(ticket, events, tornRunLog);
   const own = pullRequests.filter((pr) => ticketOfPullRequest(pr) === ticket);
-  const seen = fromSessions(ticket, sessions, missing);
+  const mergedAt = own
+    .map((pr) => pr.mergedAt)
+    .filter(Boolean)
+    .sort()
+    .at(-1);
+  const seen = fromSessions(ticket, sessions, { missing, leftOut, mergedAt });
 
   let reviewed = log.rounds;
   if (!reviewed) {
@@ -531,11 +643,6 @@ export function measureTicket({
     reviewed = prefer(null, rounds(seen.reviews, verdicts, unreadable, seen.roundGaps), log.gaps);
   }
 
-  const mergedAt = own
-    .map((pr) => pr.mergedAt)
-    .filter(Boolean)
-    .sort()
-    .at(-1);
   return {
     ticket,
     mergedAt: mergedAt ?? null,
@@ -587,19 +694,19 @@ export function coverage(tickets) {
   };
 }
 
-export function method({ approver, limit, childMinutes }) {
+export function method({ approver, limit, defaultLimit, childMinutes }) {
   return [
-    "A merged ticket is one with a merged pull request (in this repository, one into the integration branch): its title starts with the ticket, or it changes exactly one ticket file next to code. Pull requests that only write tickets or documents under another title are not counted. A pull request whose head is a lane or default branch, such as a promotion, belongs to no ticket.",
-    `Each number comes from the run log when it has it, otherwise from session logs of this machine and from pull request comments and reviews. \`gh\` lists at most ${limit} pull requests per repository and search (--limit, default 150). When a list reaches the limit, or a repository cannot be listed, the choice of last merged tickets may be wrong and every number not from the run log is at least.`,
-    "A round is one review that was asked for or answered: a delegated task with the role review, or with no role and a title that starts with Review and speaks of no fix (a request id repeated within a session, a copied call and a refused call add nothing), plus each verdict comment or review on the ticket's pull requests that is not the posted result of such a task. A task without a role whose title mentions review in another way, other than as something to fix, is not counted and makes the rounds at least. A verdict is a GitHub approval or change request, a comment or review whose first line starts with Review or Verdict and names an outcome, or one with an AUDIT-RESULT line. A review run any other way counts only if its verdict is on the pull request. With a run log, a round is one audit line.",
+    "A merged ticket is one with a merged pull request (in this repository, one into the integration branch): its title starts with the ticket, or it changes exactly one ticket file next to code. A pull request whose listed files only write under .scratch/ or tracker/ plans and builds nothing: it makes no ticket merged and adds no verdict, neither its branch nor a link to it ties a session to a ticket, and a session that linked or worked on it, changed no file outside those folders and delegated nothing for the ticket is not tied to it by title, first message or task either. A pull request whose head is a lane or default branch, such as a promotion, belongs to no ticket.",
+    `Each number comes from the run log when it has it, otherwise from session logs of this machine and from pull request comments and reviews. \`gh\` lists at most ${limit} pull requests per repository and search (--limit, default ${defaultLimit}). When a list reaches the limit, or a repository cannot be listed, the choice of last merged tickets may be wrong and every number not from the run log is at least.`,
+    "A round is one review that was asked for or answered: a delegated task with the role review, or with no role and a title that starts with Review and speaks of no fix (a request id repeated within a session, a copied call and a refused call add nothing), plus each verdict comment or review on the ticket's pull requests that is not the posted result of such a task. A task takes at most one verdict as its result: one that follows the call, comes no later than an hour after the task's session ended (after the call, without a log) and within a day of the call. One that meets only the hour or only the day may be the result: it adds nothing and makes the rounds at least. Any other verdict is its own round. A task without a role whose title mentions review in another way, other than as something to fix, is not counted and makes the rounds at least. A verdict is a GitHub approval or change request, a comment or review whose first line starts with Review or Verdict and names an outcome, or one with an AUDIT-RESULT line. A review run any other way, such as by a subagent inside a session, counts only if its verdict is on the pull request. With a run log, a round is one audit line.",
     "A delegated task belongs to the ticket its title names; of several, to the one the title starts with. A title that names none leaves it to the brief and the delegating session: it is a ticket's when the two together name exactly one, and when neither names any, the session it started may name it. Otherwise it is counted for no ticket, and every ticket it could be is at least.",
     `A session is a delegated task's log when its first message holds the whole brief, its title, if it has one, is the task's, and it began within ${childMinutes} minutes after the call. Sessions that fit tasks of different tickets are added to none of them. A task with no such session is without a log.`,
     "Tokens are the input, cache write, cache read and output tokens of every model message in the sessions of the ticket and their subagents, each message once: one held by sessions of different tickets or groups is added to none and listed apart. Cache reads are most of the sum. Requests the application makes beside the conversation, such as titles and summaries, and sessions of other providers or machines are not in it. With a run log, tokens are the input and output of its results.",
-    `A stop is a point where a run waited for ${approver}: a question card, a secret card, or a message, slash command or shell command typed by a person after the run had ended its turn. The opening message, a message typed while the run was working or after it was interrupted, messages from other agents and notices the application writes are not stops. A typed message after the work was handed back is counted too. With a run log, a stop is an end line that is blocked or needs a person.`,
-    "Session logs are Claude Code logs on this machine, read only from folders named after this repository. A session is used only if every working directory it records is this checkout, its sibling `<repository>-private`, one of their worktrees, or lies inside one; one that started outside them is left out and counted; one that records none, or leaves them after starting in one, is left out and makes the numbers from session logs and comments at least. With --logs the folders given are read as they are, and working directories are not checked. A session started in a subfolder of a checkout, or in a removed worktree outside .claude/worktrees whose name is not a generated one, is not found by default.",
+    `A stop is a point where a run waited for ${approver}: a question card or secret card raised by a session or its subagents, or a message, slash command or shell command typed by a person after the run had ended its turn. The opening message, a message typed while the run was working or after it was interrupted, messages from other agents and notices the application writes are not stops. A typed message after the work was handed back is counted too. With a run log, a stop is an end line that is blocked or needs a person.`,
+    "Session logs are Claude Code logs on this machine, read only from folders named after this repository. A session is used only if every working directory it records is this checkout, its sibling `<repository>-private`, one of their worktrees, or lies inside one; one that started outside them is left out and counted. One that records none, leaves them after starting in one, or has unreadable lines and no readable conversation line, is left out; it makes the numbers from session logs and comments at least for every ticket whose time it may overlap. A ticket's time runs from the first record of the sessions tied to it to its merge or their last record, whichever is later; a ticket with no such session or no merge, and a left-out file with an unreadable line or no timestamp, count as overlapping. With --logs the folders given are read as they are, and working directories are not checked. A session started in a subfolder of a checkout, or in a removed worktree outside .claude/worktrees whose name is not a generated one, is not found by default.",
     "A session belongs to a ticket by the task that started it, its title, its branch, its first message, or the tasks it delegated and the pull requests it linked. A session that delegated or linked work on several tickets, or fits tasks of several, is shared, and so is one tied to a ticket only by what it delegated or linked when it also linked a pull request of no listed ticket. A shared session is not split, and only a question or secret card that names one ticket counts for that ticket.",
-    '"unknown" means the number was not found. "at least" means a part is missing or may be: no session of the ticket alone that changed its files, a shared session, a delegated task without a log or that could be another ticket\'s, an unreadable line in its sessions, a copied record, a session file left out, an incomplete pull request list, an unreadable pull request, or in the run log a run without its end line, a result or token count missing, or an unreadable line. Zero stops is written only when none of these applies to the source it comes from. Rounds are never written as zero.',
-    "An exact number is whole as far as this machine's sources show. Work on another machine or with another provider that left no task, verdict or run log line here cannot be seen.",
+    '"unknown" means the number was not found. "at least" means a part is missing or may be: no session of the ticket alone that changed files outside .scratch/ and tracker/, a shared session, a delegated task without a log or that could be another ticket\'s, an unreadable line in its sessions, a copied record, a left-out session file that may overlap the ticket, an incomplete pull request list, an unreadable pull request, a verdict that may be a task\'s result, or in the run log a run without its end line or without a result line, a spawn without a result, a result with a token count missing, or an unreadable line. Zero stops is written only when none of these applies to the source it comes from. Rounds are never written as zero.',
+    'A number without "at least" means that none of the gaps above was found. It is not proof that nothing else happened: only delegated tasks, cards, typed messages, the usage of the sessions tied to the ticket, verdicts on its pull requests and run log lines are counted. A review run by a subagent inside a session adds no round unless its verdict is on the pull request, and work in a session not tied to the ticket, on another machine or with another provider is not seen.',
   ];
 }
 

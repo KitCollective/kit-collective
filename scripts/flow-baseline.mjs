@@ -11,7 +11,7 @@
  *   Options:
  *     --last n           how many merged tickets (default 10)
  *     --repo owner/name  also read pull requests of this repository (repeatable)
- *     --limit n          pull requests listed per repository and search (default 150); a list that
+ *     --limit n          pull requests listed per repository and search (default 2000); a list that
  *                        reaches it makes the numbers minimums
  *     --logs dir         read session logs from this folder instead, as they are (repeatable)
  *     --no-logs          read no session logs
@@ -44,10 +44,13 @@ import {
 import { CHILD, ownCheckouts, readSessions } from "./lib/flow-sources.mjs";
 import { logPath, mainCheckout } from "./lib/run-log.mjs";
 
+/** Room above this repository's pull requests, so a default run lists them all. */
+const DEFAULT_LIMIT = "2000";
+
 const OPTIONS = {
   last: { type: "string", default: "10" },
   repo: { type: "string", multiple: true, default: [] },
-  limit: { type: "string", default: "150" },
+  limit: { type: "string", default: DEFAULT_LIMIT },
   logs: { type: "string", multiple: true },
   "no-logs": { type: "boolean" },
   "run-log": { type: "string" },
@@ -179,20 +182,20 @@ function readRunLog({ path, cwd, env, config }) {
   return { events, torn };
 }
 
-/** Says which session files were not used, and returns what that leaves missing. */
-function leftOutProblems({ elsewhere, unconfirmed }, problems) {
+/** Says which session files were not used. */
+function leftOutProblems({ elsewhere, unconfirmed }) {
+  const problems = [];
   if (elsewhere > 0) {
     problems.push(
       `${plural(elsewhere, "session file")} left out: started outside this repository's checkouts`,
     );
   }
-  if (unconfirmed === 0) {
-    return [];
+  if (unconfirmed > 0) {
+    problems.push(
+      `${plural(unconfirmed, "session file")} left out: no working directory recorded, it left the checkouts, or no conversation line could be read; the tickets whose time it may overlap get minimums`,
+    );
   }
-  problems.push(
-    `${plural(unconfirmed, "session file")} left out: no working directory recorded, or it left the checkouts; numbers from session logs and comments are minimums`,
-  );
-  return [`${plural(unconfirmed, "session file")} left out`];
+  return problems;
 }
 
 function effortsIn(cwd) {
@@ -239,10 +242,8 @@ function build({ argv, cwd, home, env, gh, now }) {
   const read = readSessions(folders, refs, { holds });
   const { sessions, copied } = settleCopies(read.sessions.map((s) => ({ ...s, of: assign(s) })));
   const { events, torn } = readRunLog({ path: values["run-log"], cwd, env, config });
-  const missing = [
-    ...leftOutProblems(read.leftOut, problems),
-    ...(listed.incomplete ? ["the pull request list is incomplete"] : []),
-  ];
+  problems.push(...leftOutProblems(read.leftOut));
+  const missing = listed.incomplete ? ["the pull request list is incomplete"] : [];
   if (torn > 0) {
     problems.push(`${plural(torn, "unreadable line")} in the run log; its numbers are minimums`);
   }
@@ -271,6 +272,7 @@ function build({ argv, cwd, home, env, gh, now }) {
       pullRequests,
       discussion,
       missing,
+      leftOut: read.unconfirmed,
       tornRunLog: torn,
     }),
   );
@@ -285,6 +287,7 @@ function build({ argv, cwd, home, env, gh, now }) {
       method: method({
         approver: config.approver || "the approver",
         limit,
+        defaultLimit: DEFAULT_LIMIT,
         childMinutes: CHILD.minutes,
       }),
       tickets,
@@ -298,7 +301,10 @@ function build({ argv, cwd, home, env, gh, now }) {
         sessions: sessions.length,
         from: times[0] ?? null,
         to: times.at(-1) ?? null,
-        unreadableLines: sessions.reduce((sum, s) => sum + s.unreadable, 0),
+        unreadableLines: [...sessions, ...read.unconfirmed].reduce(
+          (sum, s) => sum + s.unreadable,
+          0,
+        ),
         leftOut: read.leftOut,
         note,
       },
