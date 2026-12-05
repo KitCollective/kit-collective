@@ -1520,9 +1520,28 @@ img.monogram-slot {
   }
 }
 
+/* Now → after in a sheet: the data table's anatomy at sheet size, a hairline between rows. */
 .sheet-changes {
+  width: 100%;
   min-width: 0;
   margin-block: var(--space-gap-md);
+  border-collapse: collapse;
+}
+
+.sheet-changes th,
+.sheet-changes td {
+  padding: var(--space-gap-sm) var(--space-gap-md) var(--space-gap-sm) 0;
+  vertical-align: top;
+}
+
+.sheet-changes th:last-child,
+.sheet-changes td:last-child {
+  padding-right: 0;
+}
+
+.sheet-changes tbody th,
+.sheet-changes tbody td {
+  border-top: 1px solid var(--border-subtle);
 }
 
 .sheet-changes td {

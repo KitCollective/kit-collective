@@ -30,13 +30,14 @@ Deleted: `CollectorsPage` (the old User Data tabs) and `HeaderSearch` with the t
 
 Club page (asked for by Nicklas after the first review): Players, Jerseys and Honours are the Segmented control (`Club records`) instead of a chip group with tab roles and arrow keys; the chip group's CSS is gone, `chip-group`, `toolbar-chips` and `drill-tabs` are on the old-shell test's list, and the doc's club drill lines name the Segmented control (approved by Nicklas). The segments carry no count: the page reads one season's players and jerseys at a time and the honours apart, so no count for all three exists up front (flagged; the lock asks for a count in each segment).
 
+Sheet (asked for by Nicklas): the Now → After table had no cell spacing, so "Status Open Applied" read as one line (the same on `development`). It now has the data table's anatomy at sheet size: full width, `space.gap.sm` above and below each cell, `space.gap.md` between columns, a `border.subtle` hairline above each value row. Admin 2.0 says only "Now → after when a value changes" and sizes nothing, so these values are the data table's tokens, not new ones (flagged for the lock). `sheet.test.tsx` measures the cells with Admin's own rules and was red against the old CSS.
+
 Ratchets, tightened: `check-admin-stamdata-navigation.mjs` reads every Admin page and component instead of a hand-picked list (one of which is gone); `check-admin-design-tokens.mjs` refuses any `.top-tab` rule instead of checking its underline.
 
 `docs/design-system.md` (approved by Nicklas): the superseded `admin` lines are removed. The old admin taste, Regions and Usage (admin), the old Data table section and the Admin shell pattern become pointers to Admin 2.0; waffle, header cluster, Filters sheet, zebra, 48 px rows and native select go from Scope, Typography, Spacing, Tokens, Icon button, Search field, Chip, Sheet, Top tabs and Admin drill. The Rollout line says it is done.
 
 Gaps (flagged, not invented):
 - The Club drill paragraph under Patterns → Admin drill still describes the identity strip that ticket 47 replaced with the record layout.
-- The Sheet's Now → After table has no cell spacing ("Status Open Applied" reads as one line). It is the same on `development`; Admin 2.0 does not size it.
 - On Vision Proposals, after the last open proposal is applied, the Status token reads the raw value "proposed" instead of "Open", because the facet no longer has the value.
 
 Tests: API `admin-audit.test.ts` (6 new: values with counts and the total of all, OR within and AND across, counts without the own filter, one target and many actors, a gone actor listed last, the Staff filter without its own values); Admin `audit-table.test.tsx` (17, rewritten for the shared table), `old-shell.test.ts` (new, 5), and the tests that drove the old Jerseys chip or a native select now go through `/jerseys` and the shared Select.
