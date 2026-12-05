@@ -387,7 +387,7 @@ Tightened (KIT-373): the classifier pairs removed and added lines within one `gi
 
 ### English code identifiers (Pi implement / helper / checker)
 
-`.cursor/rules/code-english.mdc` is always-applied and listed in `harness/implement-context.mjs` `ALWAYS_RULES`, so Pi first-run / checker-fail injects it via `.pi/generated/implement-context.md`. Implement and factory-checker role files plus the first-run / checker-fail prompts repeat the one-liner. Generated Pi helpers get the same sentence. Checker `/review` Standards treats new Danish identifiers as a hard finding. `.cursor/hooks/block-danish-code-identifiers.sh` denies `git add`/`commit` whose diff vs `HEAD` adds a declaration whose name includes a Danish stem (`indstillinger`, `fødselsdag`, `adgangskode`, …). UI copy and shipped Expo route slugs stay Danish. Prevents repeating Pi writing Danish into symbols while Nicklas’s Cursor user rule was Desktop-only. Tighten only.
+`.cursor/rules/code-english.mdc` is always-applied. The archived Pi harness injected it into every first run and checker run, and its role files repeated the one-liner. `scripts/check-code-english.mjs`, run by `pnpm check:review-gate`, fails a change that adds a Danish identifier or file name. `.cursor/hooks/block-danish-code-identifiers.sh` denies `git add`/`commit` whose diff vs `HEAD` adds a declaration whose name includes a Danish stem (`indstillinger`, `fødselsdag`, `adgangskode`, …). UI copy and shipped Expo route slugs stay Danish. Prevents repeating Pi writing Danish into symbols while Nicklas’s Cursor user rule was Desktop-only. Tighten only.
 
 ### PR write-scope ratchet (KIT-39)
 
