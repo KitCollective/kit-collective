@@ -74,7 +74,7 @@ function hasR2Config(): boolean {
   );
 }
 
-function monogramFromLabel(label: string): string {
+export function monogramFromLabel(label: string): string {
   const words = label
     .trim()
     .split(/\s+/)

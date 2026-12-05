@@ -2759,3 +2759,187 @@ img.monogram-slot {
 .btn-danger-text:hover:not(:disabled) {
   background: var(--fill-secondary);
 }
+
+/* Ticket 51: Find (docs/design-system.md, Admin 2.0 · 4 and 5). The field in the top bar, and
+   the command palette: centred, 640 px, over a scrim, results grouped by kind. No animation. */
+.find-field {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: var(--space-gap-sm);
+  min-width: 240px;
+  min-height: 36px;
+  padding: 0 var(--space-inset-sm) 0 var(--space-inset-md);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-pill);
+  background: var(--fill-secondary);
+  color: var(--content-secondary);
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 20px;
+  cursor: pointer;
+  transition: background-color 200ms var(--ease-out);
+}
+
+.find-field:hover {
+  background: var(--border-subtle);
+}
+
+.find-field-label {
+  flex: 1;
+  text-align: left;
+}
+
+.find-field-key {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 18px;
+}
+
+.find-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  background: var(--scrim);
+}
+
+.find-palette {
+  position: fixed;
+  top: 12vh;
+  left: 50%;
+  z-index: 41;
+  display: flex;
+  flex-direction: column;
+  width: min(640px, calc(100vw - 2 * var(--space-inset-md)));
+  max-height: 70vh;
+  overflow: hidden;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  transform: translateX(-50%);
+}
+
+.find-input {
+  min-height: 56px;
+  padding: 0 var(--space-inset-lg);
+  border: none;
+  border-bottom: 1px solid var(--border-subtle);
+  background: transparent;
+  color: var(--content-primary);
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 20px;
+}
+
+.find-input:focus-visible {
+  outline: none;
+}
+
+.find-results {
+  overflow-y: auto;
+  padding: var(--space-inset-sm) 0;
+}
+
+.find-results:empty {
+  display: none;
+}
+
+.find-group + .find-group {
+  margin-top: var(--space-inset-sm);
+}
+
+.find-group-label {
+  padding: var(--space-inset-sm) var(--space-inset-lg) 4px;
+  color: var(--content-secondary);
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 18px;
+}
+
+.find-option {
+  display: flex;
+  align-items: center;
+  min-height: 56px;
+  padding: 4px var(--space-inset-lg);
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 20px;
+}
+
+.find-option[aria-selected="true"] {
+  background: var(--fill-secondary);
+}
+
+.find-option[aria-disabled="true"] {
+  cursor: default;
+  color: var(--content-secondary);
+}
+
+.find-identity {
+  width: 100%;
+  min-width: 0;
+}
+
+.find-identity-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.find-primary,
+.find-meta {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.find-primary {
+  color: var(--content-primary);
+}
+
+.find-meta,
+.find-hint {
+  color: var(--content-secondary);
+}
+
+.find-mono {
+  font-family: var(--font-mono);
+}
+
+/* The jersey identity cell's photo: 36 × 48 (3:4), radius.sm, an empty grey slot without one. */
+.find-photo {
+  display: inline-flex;
+  flex-shrink: 0;
+  width: 36px;
+  height: 48px;
+  overflow: hidden;
+  border-radius: var(--radius-sm);
+  background: var(--fill-secondary);
+}
+
+.find-photo img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.find-error,
+.find-empty {
+  margin: 0;
+  padding: var(--space-inset-md) var(--space-inset-lg);
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 20px;
+}
+
+.find-error {
+  color: var(--danger);
+}
+
+.find-empty {
+  color: var(--content-secondary);
+}
