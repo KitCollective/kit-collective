@@ -151,3 +151,10 @@ The second review was red. Fixed, each with a test: `protect-ratchet.sh` joins l
 Measured through the runner on a 20,000 character command: 6.4 s read once, 12.0 s read twice, the same as a short one.
 
 Not changed: a few harmless commands that name a guard path next to a removal of something else, such as a loop over files in a guard folder, are denied.
+
+### Fix round 3 (2026-12-05)
+The third review was red. Fixed, each with a test: every PowerShell common parameter and `Copy-Item`'s own, down to the shortest prefix, more redirects and long options no longer hide a target; after a `cd` or `pushd` into a guard folder the other ways of writing a file are read too.
+
+A 20,000 character command costs the same as a short one in Bash and in an ordinary PowerShell table (about 7 s and 13 s); the third review measured up to 19 s for some long PowerShell commands.
+
+Each review round has found further spellings. Matching command text has no end, so criterion 3 as written cannot be shown to be met; the bar for it is Nicklas's to set.

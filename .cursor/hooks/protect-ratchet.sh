@@ -62,17 +62,39 @@ SAME="([^;&|\"']|'[^']*'|\"[^\"]*\")*"
 # The start of a path: plain, or inside quotes where it may hold spaces.
 START="([\"'][^\"']*|[^[:space:];&|\"']*)"
 # A parameter after the last path whose value is not another path: PowerShell's common ones and
-# Copy-Item's filters.
-PARAMETER='(ea|wa|infa|proga|ev|wv|iv|ov|ob|pv|(error|warning|information|progress)[av][[:alpha:]]*|out[vb][[:alpha:]]*|pipe[[:alpha:]]*|fil[[:alpha:]]*|inc[[:alpha:]]*|exc[[:alpha:]]*|cr[[:alpha:]]*)'
-VALUE="(\"[^\"]*\"|'[^']*'|[^[:space:];&|<>\"'-][^[:space:];&|<>\"']*)"
+# Copy-Item's own, down to the shortest prefix PowerShell accepts.
+PARAMETER='(ea|wa|infa|proga|ev|wv|iv|ov|ob|pv|(error|warning|information)[av][[:alpha:]]*|pro[[:alpha:]]*|out[vb][[:alpha:]]*|pi[[:alpha:]]*|fi[[:alpha:]]*|fr[[:alpha:]]*|to[[:alpha:]]*|inc[[:alpha:]]*|ex[[:alpha:]]*|cr[[:alpha:]]*)'
+WORD="(\"[^\"]*\"|'[^']*'|[^[:space:];&|<>\"',-][^[:space:];&|<>\"',]*)"
+VALUE="${WORD}([[:space:]]*,[[:space:]]*${WORD})*"
 # What may follow a path that is the last argument: parameters, switches, redirects, a comment.
-TAIL="[[:space:]]+-${PARAMETER}([[:space:]]+|:)${VALUE}|[[:space:]]+--?[[:alnum:]:\$][[:alnum:]:\$-]*|[[:space:]]*[0-9]*>>?&?[[:space:]]*[^[:space:];&|<>]+"
+TAIL="[[:space:]]+-${PARAMETER}([[:space:]]+|:[[:space:]]*)${VALUE}"
+TAIL+="|[[:space:]]+--(preserve|no-preserve|backup|reflink|sparse|update|context|suffix)=[^[:space:];&|<>]*"
+TAIL+="|[[:space:]]+--|[[:space:]]+--?[[:alnum:]:\$][[:alnum:]:\$-]*"
+TAIL+="|[[:space:]]*(\\*|[0-9]*)>>?&?[[:space:]]*[^[:space:];&|<>]+|[[:space:]]*<[[:space:]]*[^[:space:];&|<>]+"
 LAST="[\"']?(${TAIL})*[[:space:]]*(\$|[;&|)}]|[[:space:]]#)"
 # A command that removes or empties, and a variable it is given: the body of a loop.
 EACH_REMOVES="[{;][[:space:]]*(do[[:space:]]+)?(rm|mv|truncate|tee)[[:space:]][^;&|}]*[\$]"
 REMOVERS="(rm|mv|truncate|shred|unlink)"
-INSIDE_CD="${VERB}cd[[:space:]]+[\"']?[^;&|\"' ]*"
+INSIDE_CD="${VERB}(cd|pushd)[[:space:]]+[\"']?[^;&|\"' ]*"
 AFTER_CD="[/\\\\]*[\"']?[[:space:]]*(;|&&).*"
+# The other ways to write a file, for use after such a `cd`.
+FETCH="(curl|wget|iwr|irm|invoke-webrequest|invoke-restmethod)(\\.exe)?[[:space:]](${SAME}[[:space:]])?(-[[:alpha:]]*o|--output(-document)?|-outf[[:alpha:]]*)[[:space:]:=]*"
+DEST="-dest[[:alpha:]]*[[:space:]:]+"
+INTO="(-[[:alpha:]]{0,3}t[[:space:]]+|--target-directory(=|[[:space:]]+))"
+# In a guard folder every relative name is a guard.
+RELATIVE="[\"']?[^-/~\$[:space:]\"']"
+IN_HOOKS="(sed[[:space:]]${SAME}-i|ln[[:space:]]|git[[:space:]]+(checkout|restore)[[:space:]]|dd[[:space:]]${SAME}of=${RELATIVE}|${FETCH}${RELATIVE}|cp[[:space:]][^;&|]*(${DEST}|${INTO})${RELATIVE})"
+# One level up, only the hooks folder and the settings files are.
+NAME="[\"']?(\\.[/\\\\]+)*(hooks|settings|\\*)"
+HERE="[\"']?\\.[/\\\\]*[\"']?"
+IN_FOLDER="(sed[[:space:]]${SAME}-i${SAME}[[:space:]]${NAME}"
+IN_FOLDER+="|dd[[:space:]]${SAME}of=${NAME}"
+IN_FOLDER+="|${FETCH}${NAME}"
+IN_FOLDER+="|git[[:space:]]+(checkout|restore)[[:space:]]([^;&|]*[[:space:]])?(${NAME}|\\.([[:space:];&|)]|\$))"
+IN_FOLDER+="|(cp|ln)[[:space:]][^;&|]*${DEST}${NAME}"
+IN_FOLDER+="|(cp|ln)[[:space:]]([^;&|]*[[:space:]])?${INTO}${HERE}[[:space:]][^;&|]*(hooks|settings)"
+IN_FOLDER+="|(cp|ln)[[:space:]][^;&|]*(hooks|settings)[^;&|]*[[:space:]]${HERE}${LAST}"
+IN_FOLDER+="|ln[[:space:]][^;&|]*[[:space:]]${NAME}[^[:space:];&|\"']*${LAST})"
 
 GUARD_PATTERNS=(
   # remove, move, empty
@@ -99,8 +121,8 @@ GUARD_PATTERNS=(
   "${VERB}dd[[:space:]]${SAME}of=${START}${FILES}"
   "git[[:space:]]+(checkout|restore)[[:space:]][^;&|]*${ANY}"
   # the same from inside a guard folder
-  "${INSIDE_CD}${HOOKS}${AFTER_CD}(${VERB}(rm|mv|truncate|tee)[[:space:]]|(^|[^0-9&=<-])>>?[[:space:]]*[\"']?[^/~&[:space:]\"'\$>]|${VERB}cp[[:space:]][^;&|]*[[:space:]][\"']?[^-/~\$[:space:]\"';&|:>][^[:space:];&|\"':>]*${LAST})"
-  "${INSIDE_CD}\\.(cursor|claude)${AFTER_CD}((${VERB}(rm|mv|truncate|tee)[[:space:]][^;&|]*|>[[:space:]]*[\"']?(\\.[/\\\\]+)*)(hooks|settings|\\*)|${VERB}cp[[:space:]][^;&|]*[[:space:]][\"']?(\\.[/\\\\]+)*(hooks|settings)[^[:space:];&|\"']*${LAST})"
+  "${INSIDE_CD}${HOOKS}${AFTER_CD}(${VERB}(rm|mv|truncate|tee)[[:space:]]|(^|[^0-9&=<-])>>?\\|?[[:space:]]*[\"']?[^/~&|[:space:]\"'\$>]|${VERB}cp[[:space:]][^;&|]*[[:space:]][\"']?[^-/~\$[:space:]\"';&|:>][^[:space:];&|\"':>]*${LAST}|${VERB}${IN_HOOKS})"
+  "${INSIDE_CD}\\.(cursor|claude)${AFTER_CD}((${VERB}(rm|mv|truncate|tee)[[:space:]][^;&|]*|>\\|?[[:space:]]*[\"']?(\\.[/\\\\]+)*)(hooks|settings|\\*)|${VERB}cp[[:space:]][^;&|]*[[:space:]][\"']?(\\.[/\\\\]+)*(hooks|settings)[^[:space:];&|\"']*${LAST}|${VERB}${IN_FOLDER})"
 )
 
 # The patterns read one line: continued lines are joined, any other line break separates two
@@ -114,7 +136,7 @@ process.stdin.on("end", () => {
   process.stdout.write(
     d.replace(/\r/g, "")
       .replace(/\\\n/g, " ")
-      .replace(/\|[ \t]*\n/g, "| ")
+      .replace(/\|(&?)[ \t]*\n/g, "|$1 ")
       .replace(/\n/g, " ; ")
       .replace(/\|\|/g, " ; "),
   );

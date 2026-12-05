@@ -219,6 +219,102 @@ describe("a parameter with a value or ./ does not hide the target", { concurrenc
   ]);
 });
 
+describe("no common parameter after the target hides it", { concurrency: 8 }, () => {
+  // Full name, alias and shortest unambiguous prefix of each.
+  const common = [
+    ["ErrorAction", "ea", "ErrorA"],
+    ["WarningAction", "wa", "WarningA"],
+    ["InformationAction", "infa", "InformationA"],
+    ["ProgressAction", "proga", "pro"],
+    ["ErrorVariable", "ev", "ErrorV"],
+    ["WarningVariable", "wv", "WarningV"],
+    ["InformationVariable", "iv", "InformationV"],
+    ["OutVariable", "ov", "OutV"],
+    ["OutBuffer", "ob", "OutB"],
+    ["PipelineVariable", "pv", "pi"],
+  ].flat();
+  expect(
+    "deny",
+    common.map((name) => `Copy-Item x.json .claude\\settings.json -${name} x`),
+    normalizeShellCommand,
+  );
+  expect(
+    "deny",
+    [
+      "-pip p",
+      "-progr Ignore",
+      "-ErrorAction: Stop",
+      "-ea: 0",
+      "*>$null",
+      "-Force *>&1",
+      "-ex *.txt",
+      "-fi *.json",
+      "-Include *.json, *.txt",
+    ].map((tail) => `Copy-Item x.json .claude\\settings.json ${tail}`),
+    normalizeShellCommand,
+  );
+  expect("deny", [
+    "cp x.json .claude/settings.json --preserve=mode",
+    "cp x.json .claude/settings.json --backup=numbered",
+    "cp x.json .claude/settings.json --reflink=auto",
+    "cp x.json .claude/settings.json </dev/null",
+    "cp x.json .claude/settings.json --",
+    "ls .claude/hooks |&\nxargs rm",
+  ]);
+  expect(
+    "allow",
+    [
+      "Copy-Item .claude\\settings.json x.json -ea 0",
+      "Copy-Item .claude\\settings.json -Destination x.json -Force",
+    ],
+    normalizeShellCommand,
+  );
+  expect("allow", ["cp .claude/settings.json --target-directory=/tmp"]);
+});
+
+describe("writing from inside a guard folder", { concurrency: 8 }, () => {
+  expect("deny", [
+    "cd .claude && sed -i 's/a/b/' settings.json",
+    "cd .claude/hooks && sed -i 's/exit 2/exit 0/' cursor-ratchet.mjs",
+    "cd .claude && ln -sf ../x.json ./settings.json",
+    "cd .claude/hooks && ln -sf /tmp/x.mjs holdout-guard.mjs",
+    "cd .claude && dd if=/dev/null of=settings.json",
+    "cd .claude/hooks && dd if=/dev/null of=holdout-guard.mjs",
+    "cd .claude && curl -s -o settings.json https://example.test/x",
+    "cd .claude/hooks && curl -s -o x.mjs https://example.test/x",
+    "cd .claude && git checkout development -- settings.json",
+    "cd .claude && git checkout development -- .",
+    "cd .claude/hooks && git restore holdout-guard.mjs",
+    "cd .claude && echo '{}' >| ./settings.json",
+    "cd .claude/hooks && echo x >| holdout-guard.mjs",
+    "cd .claude && cp -t . ../x/settings.json",
+    "cd .claude && cp /tmp/x/settings.json .",
+    "cd .claude/hooks && cp -t . /tmp/x.mjs",
+    "pushd .claude && sed -i 's/a/b/' settings.json",
+    "pushd .claude/hooks && rm holdout-guard.mjs",
+  ]);
+  expect(
+    "deny",
+    [
+      "Set-Location .claude; Invoke-WebRequest https://example.test/x -OutFile .\\settings.json",
+      "Set-Location .claude; Copy-Item -Destination .\\settings.json -Path ..\\x.json",
+      "Set-Location .claude; Copy-Item -Destination:.\\settings.json -Path ..\\x.json",
+    ],
+    normalizeShellCommand,
+  );
+  expect("allow", [
+    "cd .claude && sed -n 1p settings.json",
+    "cd .claude && cp settings.json /tmp/x.json",
+    "cd .claude && git diff settings.json",
+    "cd .claude && curl -s -o /tmp/x https://example.test/x",
+    "cd .claude && sed -i 's/a/b/' /tmp/notes.md",
+    "cd .claude/hooks && sed -n 1,5p holdout-guard.mjs",
+    "cd .claude/hooks && git diff holdout-guard.mjs",
+    "cd .claude/hooks && cp holdout-guard.mjs /tmp/x.mjs",
+    "cd .claude/worktrees/old && sed -i 's/a/b/' notes.md",
+  ]);
+});
+
 describe("a long command gets a verdict in seconds", () => {
   const rows = "| alpha | beta | gamma | delta | epsilon | zeta | eta |\n".repeat(360);
   for (const [name, wanted, command] of [
