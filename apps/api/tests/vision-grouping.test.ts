@@ -129,6 +129,97 @@ describe("vision grouping API", () => {
     expect(job.preselect).toBe(true);
   });
 
+  it("takes the photos in batches and is ready once the job is finished", async () => {
+    groups = [
+      { photoIds: [PHOTO_A, PHOTO_B], confidence: 85 },
+      { photoIds: [PHOTO_C], confidence: 80 },
+    ];
+    const auth = { authorization: `Bearer ${token}` };
+    const opened = await app.inject({
+      method: "POST",
+      url: "/v1/collection/vision/grouping/jobs",
+      headers: auth,
+      payload: {},
+    });
+    expect(opened.statusCode).toBe(202);
+    const { jobId } = visionSuggestResponseSchema.parse(opened.json());
+
+    const first = await app.inject({
+      method: "POST",
+      url: `/v1/collection/vision/grouping/jobs/${jobId}/photos`,
+      headers: auth,
+      payload: {
+        photos: [PHOTO_A, PHOTO_B].map((photoId) => ({ photoId, contentBase64: JPEG_BASE64 })),
+      },
+    });
+    expect(first.statusCode).toBe(202);
+    expect(first.json()).toEqual({ uploaded: 2 });
+    const second = await app.inject({
+      method: "POST",
+      url: `/v1/collection/vision/grouping/jobs/${jobId}/photos`,
+      headers: auth,
+      payload: { photos: [{ photoId: PHOTO_C, contentBase64: JPEG_BASE64 }] },
+    });
+    expect(second.json()).toEqual({ uploaded: 3 });
+
+    const finished = await app.inject({
+      method: "POST",
+      url: `/v1/collection/vision/grouping/jobs/${jobId}/finish`,
+      headers: auth,
+      payload: {},
+    });
+    expect(finished.statusCode).toBe(202);
+
+    const job = await waitForJob(app, token, jobId);
+    expect(job.status).toBe("ready");
+    expect(job.grouping?.groups.map((group) => group.photoIds)).toEqual([
+      [PHOTO_A, PHOTO_B],
+      [PHOTO_C],
+    ]);
+
+    const late = await app.inject({
+      method: "POST",
+      url: `/v1/collection/vision/grouping/jobs/${jobId}/photos`,
+      headers: auth,
+      payload: { photos: [{ photoId: PHOTO_D, contentBase64: JPEG_BASE64 }] },
+    });
+    expect(late.statusCode).toBe(409);
+  });
+
+  it("refuses a batch larger than five photos, and a job of another collector", async () => {
+    const auth = { authorization: `Bearer ${token}` };
+    const { jobId } = visionSuggestResponseSchema.parse(
+      (
+        await app.inject({
+          method: "POST",
+          url: "/v1/collection/vision/grouping/jobs",
+          headers: auth,
+          payload: {},
+        })
+      ).json(),
+    );
+    const six = Array.from({ length: 6 }, (_, index) => ({
+      photoId: `5555555${index}-5555-5555-5555-555555555555`,
+      contentBase64: JPEG_BASE64,
+    }));
+    const tooMany = await app.inject({
+      method: "POST",
+      url: `/v1/collection/vision/grouping/jobs/${jobId}/photos`,
+      headers: auth,
+      payload: { photos: six },
+    });
+    expect(tooMany.statusCode).toBe(400);
+
+    const other = await registerSession(app, "vision-grouping-other@test.kitcollective");
+    const foreign = await app.inject({
+      method: "POST",
+      url: `/v1/collection/vision/grouping/jobs/${jobId}/photos`,
+      headers: { authorization: `Bearer ${other.accessToken}` },
+      payload: { photos: six.slice(0, 1) },
+    });
+    expect(foreign.statusCode).toBe(404);
+  });
+
   it("keeps every group with its confidence when one group is weak", async () => {
     groups = [
       { photoIds: [PHOTO_A, PHOTO_B], confidence: 90 },

@@ -5,6 +5,7 @@ import {
   adminKitIdParamSchema,
   adminKitPhotoParamsSchema,
   adminLeagueIdParamSchema,
+  adminNationalTeamIdParamSchema,
   adminPlayerIdParamSchema,
   adminSeasonIdParamSchema,
   adminStamdataQuerySchema,
@@ -130,6 +131,21 @@ export class AdminCatalogController {
       throw new BadRequestException("Invalid club season");
     }
     return this.kitFetchRuns.latest(parsed.data.clubId, parsed.data.seasonId);
+  }
+
+  @Get("national-teams/:nationalTeamId/mark")
+  async getNationalTeamMark(@Param() params: Record<string, string>, @Res() reply: FastifyReply) {
+    const parsed = adminNationalTeamIdParamSchema.safeParse({
+      nationalTeamId: params.nationalTeamId,
+    });
+    if (!parsed.success) {
+      throw new BadRequestException("Invalid national team id");
+    }
+    const { bytes, contentType } = await this.adminCatalogService.getCatalogMarkBytes(
+      "national_team",
+      parsed.data.nationalTeamId,
+    );
+    return sendPrivateBytes(reply, bytes, contentType);
   }
 
   @Get("clubs/:clubId/mark")

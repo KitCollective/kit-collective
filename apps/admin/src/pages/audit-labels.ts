@@ -50,6 +50,10 @@ export function formatAuditAction(action: StaffAuditAction): string {
       return "Ingest issue resolved";
     case "ingest_mapping.saved":
       return "Ingest mapping saved";
+    case "catalog_alias.removed":
+      return "Alias removed";
+    case "auth_detection.reviewed":
+      return "Detection reviewed";
     default: {
       const exhaustive: never = action;
       return exhaustive;
@@ -79,6 +83,8 @@ export function formatAuditTargetType(type: StaffAuditTargetType): string {
       return "Ingest issue";
     case "ingest_mapping":
       return "Mapping";
+    case "auth_detection":
+      return "Detection";
     default: {
       const exhaustive: never = type;
       return exhaustive;
@@ -120,6 +126,8 @@ export function auditTargetPath(target: Target): string | null {
       return "/ingest?view=issues&open=false";
     case "ingest_mapping":
       return "/ingest?view=mappings&mapping=mapped";
+    case "auth_detection":
+      return "/security?view=detections";
     default: {
       const exhaustive: never = target.type;
       return exhaustive;

@@ -47,6 +47,7 @@ function collector(id: string): AdminCollectorUser {
     adminCount: 2,
     createdAt: "2026-01-01T00:00:00.000Z",
     monogram: "CO",
+    handle: "collector_kits",
     entitlement: { live: false, source: null, expires: null, trialUsed: false },
     suspended: suspendedReason
       ? {
@@ -74,6 +75,9 @@ async function answer(url: URL, init?: RequestInit): Promise<Response> {
     suspendedReason = changing[2] === "suspend" ? body.reason : null;
     return json(collector(changing[1] ?? ""));
   }
+  if (path === "/admin/collectors/jerseys") {
+    return json({ total: 0, totalAll: 0, facets: { visibility: [], state: [] }, rows: [] });
+  }
   const drill = path.match(/^\/admin\/collectors\/([^/]+)$/);
   if (drill && method === "GET") {
     return json(collector(drill[1] ?? ""));
@@ -82,11 +86,13 @@ async function answer(url: URL, init?: RequestInit): Promise<Response> {
     eventReads += 1;
     return json({ events: [] });
   }
-  if (path.endsWith("/jerseys")) {
-    return json({ total: 0, rows: [] });
-  }
   if (path === "/admin/audit") {
-    return json({ total: 0, rows: [] });
+    return json({
+      total: 0,
+      totalAll: 0,
+      facets: { action: [], targetType: [], actor: [] },
+      rows: [],
+    });
   }
   throw new Error(`Unexpected request ${method} ${path}`);
 }
@@ -185,7 +191,13 @@ describe("Suspending a Collector from the Collector drill", () => {
 
     expect(actions).toEqual([{ action: "suspend", body: { reason: "Threatened a buyer" } }]);
     expect(sheet()).toBeNull();
-    expect(host.textContent).toContain("Suspended by staff@example.com");
+    // Who suspended them, when and why, in the rail (ticket 46).
+    expect(host.querySelector(".record-rail")?.textContent).toContain(
+      "SuspendedBy staff@example.com",
+    );
+    expect(host.querySelector(".record-header .status-pill--danger")?.textContent).toBe(
+      "Suspended",
+    );
     expect(host.textContent).toContain("Threatened a buyer");
     expect(eventReads).toBeGreaterThan(readsBefore);
     expect(() => button("Suspend")).toThrow();

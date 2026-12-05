@@ -1,3 +1,4 @@
+import { VISION_GROUPING_UPLOAD_MAX_EDGE } from "@kit/api-contract";
 import type { PhotoRole } from "@kit/domain";
 import { centerCrop4x5Rect, isUniversalPhotoRole, STRIP_VARIANT_WIDTH } from "@kit/domain";
 import type { CaptureJerseyDraft } from "./captureSessionTypes";
@@ -10,12 +11,12 @@ export function captureQualityForRole(role: string): number {
 export const DISPLAY_MAX_EDGE_UNIVERSAL = 1600;
 export const DISPLAY_MAX_EDGE_OTHER = 2400;
 export const VISION_IDENTITY_MAX_EDGE = 1536;
-export const GROUPING_THUMB_MAX_EDGE = 384;
 
 export type PhotoPreparePurpose =
   | "display"
   | "visionIdentity"
-  | "groupingThumb"
+  /** Uploaded for grouping at the size reading needs; the server makes it small to group. */
+  | "groupingUpload"
   | "strip"
   | "lightbox";
 
@@ -90,8 +91,8 @@ export function maxEdgeForPrepare(purpose: PhotoPreparePurpose, role: PhotoRole)
   if (purpose === "visionIdentity") {
     return VISION_IDENTITY_MAX_EDGE;
   }
-  if (purpose === "groupingThumb") {
-    return GROUPING_THUMB_MAX_EDGE;
+  if (purpose === "groupingUpload") {
+    return VISION_GROUPING_UPLOAD_MAX_EDGE;
   }
   if (purpose === "strip") {
     return STRIP_VARIANT_WIDTH;
@@ -238,7 +239,8 @@ async function readPreparedDevicePhoto(
 ): Promise<PreparedPhoto> {
   // Identity must re-read disk. Expo ImagePicker can reuse a URI after a new pick;
   // a cached JPEG from the previous shirt would replay the wrong club.
-  if (purpose === "visionIdentity") {
+  // A grouping upload is sent once; caching a hundred of them would hold every photo's bytes.
+  if (purpose === "visionIdentity" || purpose === "groupingUpload") {
     return prepareDevicePhoto(uri, role, purpose, adapter);
   }
   const key = cacheKey(uri, role, purpose);

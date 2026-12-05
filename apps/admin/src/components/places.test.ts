@@ -60,14 +60,18 @@ describe("Admin places", () => {
     ["/stamdata", "?table=club&q=celtic", "/clubs?q=celtic"],
     ["/stamdata", "?table=league&page=2", "/competitions?page=2"],
     ["/stamdata", "?table=player", "/players"],
+    // The filters' old names become the shared table's (ticket 47).
+    ["/stamdata", "?table=player&countryIds=a,b&leagueIds=c", "/players?country=a%2Cb&league=c"],
     ["/collectors", "?table=reports&page=3", "/reports?page=3"],
     ["/collectors", "?table=conversations&q=anna", "/conversations?q=anna"],
     ["/collectors", "?table=jersey", "/jerseys"],
     ["/collectors", "?table=audit&audit_actor=someone", "/audit?audit_actor=someone"],
     ["/collectors", "?table=vision-labels&class=correct", "/vision?class=correct"],
-    ["/collectors", "?table=vision-improve", "/vision?table=vision-improve"],
+    // Proposals is the Vision Matcher's second view (ticket 48).
+    ["/collectors", "?table=vision-improve", "/vision?view=proposals"],
     ["/collectors", "?table=auth-events", "/security"],
-    ["/collectors", "?table=auth-security", "/security?table=auth-security"],
+    ["/collectors", "?table=auth-security", "/security?view=detections"],
+    ["/collectors", "?table=auth-security&page=2", "/security?page=2&view=detections"],
     ["/collectors/offers", "", "/offer"],
   ])("sends %s%s to %s", (pathname, search, address) => {
     expect(legacyAddress(pathname, search)).toBe(address);

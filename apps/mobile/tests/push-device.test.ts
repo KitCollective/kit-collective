@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createPushDevice, type PushPermission } from "../src/notify/push-device";
-import { tappedTarget } from "../src/notify/tapped-target";
+import { captureRoute, tappedTarget } from "../src/notify/tapped-target";
 
 type Phone = {
   permission?: PushPermission;
@@ -134,6 +134,20 @@ describe("a tapped notification", () => {
     });
     expect(tappedTarget({ type: "something-else", sessionId: id })).toBeNull();
     expect(tappedTarget(undefined)).toBeNull();
+  });
+
+  it("opens the stage at its rows for 'Dine trøjer er klar', and the overview for the sorting", () => {
+    const ready = tappedTarget({ type: "jerseys-ready", sessionId: id });
+
+    expect(ready).toEqual({ kind: "stage", sessionId: id });
+    expect(ready && ready.kind !== "screens" ? captureRoute(ready) : null).toEqual({
+      pathname: "/(capture)/stage",
+      params: { sessionId: id, opensAt: "rows" },
+    });
+    expect(captureRoute({ kind: "sorting", sessionId: id })).toEqual({
+      pathname: "/(capture)/overview",
+      params: { sessionId: id },
+    });
   });
 
   it.each([

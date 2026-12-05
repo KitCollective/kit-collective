@@ -1,3 +1,4 @@
+import { CONSENT_TEXT_VERSION_IDS } from "@kit/domain";
 import { z } from "zod";
 
 /** Where on the public site a signup came from, e.g. `hero` or `closing`. */
@@ -10,6 +11,8 @@ export const waitlistSignupRequestSchema = z
   .object({
     email: z.string().trim().toLowerCase().email().max(254),
     source: z.string().regex(WAITLIST_SOURCE_PATTERN),
+    /** The consent text the form showed. Absent: a launch-only signup. */
+    textVersion: z.enum(CONSENT_TEXT_VERSION_IDS).optional(),
   })
   .strict();
 

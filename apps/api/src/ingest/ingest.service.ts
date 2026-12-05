@@ -41,6 +41,9 @@ import {
   clubsOverview,
   clubsOverviewPage,
   controlIngestJob,
+  countCoverage,
+  countIssues,
+  countMappings,
   createIngestJob,
   createIngestJobIn,
   creditBudget,
@@ -63,7 +66,6 @@ import {
   listIssuesPage,
   listMappings,
   MAX_URLS_PER_REQUEST,
-  openIssueCounts,
   parseJobScope,
   resolveIssue,
   searchOrganizations,
@@ -321,7 +323,12 @@ export class IngestService {
       limit: query.limit,
       offset: query.offset,
     });
-    return adminIngestJobListSchema.parse({ total: page.total, rows: page.rows.map(adminJobRow) });
+    return adminIngestJobListSchema.parse({
+      total: page.total,
+      totalAll: page.totalAll,
+      facets: { status: page.statuses },
+      rows: page.rows.map(adminJobRow),
+    });
   }
 
   /** One job for Staff in Admin (ticket 35). */
@@ -350,20 +357,24 @@ export class IngestService {
 
   /** The ingest issues for Staff in Admin, with the open count per code (ticket 37). */
   async adminIssues(query: AdminIngestIssueQuery): Promise<AdminIngestIssueList> {
+    const filter = {
+      code: query.code,
+      severity: query.severity,
+      stage: query.stage,
+      open: query.open === "true",
+    };
     const [page, counts] = await Promise.all([
-      listIssuesPage(this.pool, {
-        code: query.code,
-        severity: query.severity,
-        stage: query.stage,
-        open: query.open === "true",
-        limit: query.limit,
-        offset: query.offset,
-      }),
-      openIssueCounts(this.pool),
+      listIssuesPage(this.pool, { ...filter, limit: query.limit, offset: query.offset }),
+      countIssues(this.pool, filter),
     ]);
     return adminIngestIssueListSchema.parse({
       total: page.total,
-      openByCode: counts.map((count) => ({ ...count, reason: issueReason(count.code) })),
+      totalAll: counts.totalAll,
+      views: counts.views,
+      facets: {
+        ...counts.facets,
+        code: counts.facets.code.map((facet) => ({ ...facet, label: issueReason(facet.value) })),
+      },
       rows: page.rows.map((row) => ({
         id: row.id,
         code: row.code,
@@ -452,16 +463,18 @@ export class IngestService {
         throw new BadRequestException(`Unknown season ${label}; write it as 2010/11.`);
       }
     }
-    const page = await clubsOverviewPage(this.pool, {
+    const filter = {
       status: query.status,
       kind: query.kind,
       countryIso: query.country,
       competitionId: query.competition,
       seasonFrom: query.seasonFrom,
       seasonTo: query.seasonTo,
-      limit: query.limit,
-      offset: query.offset,
-    });
+    };
+    const [page, counts] = await Promise.all([
+      clubsOverviewPage(this.pool, { ...filter, limit: query.limit, offset: query.offset }),
+      countCoverage(this.pool, filter),
+    ]);
     const images = await kitsWithImageByOrganization(
       this.pool,
       page.rows.map((row) => row.organizationId),
@@ -469,6 +482,8 @@ export class IngestService {
     );
     return adminIngestCoverageListSchema.parse({
       total: page.total,
+      totalAll: counts.totalAll,
+      facets: { status: counts.status, kind: counts.kind, country: counts.country },
       rows: page.rows.map((row) => ({
         organizationId: row.organizationId,
         kind: row.kind,
@@ -520,14 +535,16 @@ export class IngestService {
 
   /** Source values and what they mean, most-carried first (ticket 39). */
   async adminMappings(query: AdminIngestMappingQuery): Promise<AdminIngestMappingList> {
-    return adminIngestMappingListSchema.parse(
-      await listMappings(this.pool, {
-        kind: query.kind,
-        view: query.view,
-        limit: query.limit,
-        offset: query.offset,
-      }),
-    );
+    const filter = { kind: query.kind, view: query.view };
+    const [list, counts] = await Promise.all([
+      listMappings(this.pool, { ...filter, limit: query.limit, offset: query.offset }),
+      countMappings(this.pool, filter),
+    ]);
+    return adminIngestMappingListSchema.parse({
+      ...list,
+      views: counts.views,
+      facets: { kind: counts.kinds },
+    });
   }
 
   /** Competitions or manufacturers by name, to map a value to (ticket 40). */

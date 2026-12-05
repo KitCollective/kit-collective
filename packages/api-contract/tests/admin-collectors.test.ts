@@ -18,7 +18,7 @@ describe("adminCollectorListSchema", () => {
       views: { all: 1, plan: 0, suspended: 0 },
       facets: {
         plan: [{ value: "none" as const, count: 1 }],
-        country: [{ value: "none", label: null, count: 1 }],
+        country: [{ value: "none", label: null, code: null, count: 1 }],
         role: [{ value: "user" as const, count: 1 }],
       },
       rows: [
@@ -65,17 +65,27 @@ describe("adminCollectorListSchema", () => {
 });
 
 describe("adminCollectorJerseyIndexSchema", () => {
-  it("accepts jersey index rows with owner email", () => {
+  it("accepts the data table's rows with the owner, visibility and Hidden by Staff (ticket 46)", () => {
     const list = {
       total: 1,
+      totalAll: 3,
+      facets: {
+        visibility: [{ value: "visible" as const, count: 1 }],
+        state: [{ value: "hidden" as const, count: 1 }],
+      },
       rows: [
         {
           id: "550e8400-e29b-41d4-a716-446655440001",
           userId: "550e8400-e29b-41d4-a716-446655440000",
           userEmail: "collector@example.com",
+          userHandle: "collector",
+          userRole: "user" as const,
           clubLabel: "FC Copenhagen",
           seasonLabel: "2024/25",
           type: "home" as const,
+          visibility: "visible" as const,
+          hiddenByStaff: true,
+          createdAt: "2026-08-23T00:00:00.000Z",
         },
       ],
     };
@@ -132,6 +142,7 @@ describe("adminCollectorUserSchema", () => {
       adminCount: 1,
       createdAt: "2026-08-23T00:00:00.000Z",
       monogram: "CO",
+      handle: "collector",
       entitlement: {
         live: false,
         source: null,

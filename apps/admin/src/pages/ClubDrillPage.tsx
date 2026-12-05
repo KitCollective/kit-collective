@@ -11,10 +11,13 @@ import { apiFetch } from "../api/client.js";
 import { useAuth } from "../auth/AuthProvider.js";
 import { AuthenticatedImage } from "../components/AuthenticatedImage.js";
 import { prefetchAuthenticatedBlobs } from "../components/authenticated-image-cache.js";
-import { BackLink } from "../components/BackLink.js";
 import { CatalogMark } from "../components/CatalogMark.js";
 import { oneOf } from "../components/list-address.js";
+import { type RecordDetail, RecordPage } from "../components/RecordPage.js";
+import { Segmented } from "../components/Segmented.js";
+import { Select } from "../components/Select.js";
 import { formatAuthDateTime } from "./auth-event-labels.js";
+import { ClubAliases } from "./ClubAliases.js";
 import { groupSquadPlayers } from "./club-drill-squad.js";
 import { peekClubSeasonDrill, putClubSeasonDrill } from "./club-season-cache.js";
 import {
@@ -66,6 +69,58 @@ function fetchedSentence(run: Extract<AdminKitFetchRun, { state: "succeeded" }>)
 function lastFetchLine(run: Exclude<AdminKitFetchRun, { state: "running" }>): string {
   const outcome = run.state === "succeeded" ? fetchedSentence(run) : run.error;
   return `Last fetch ${formatAuthDateTime(run.finishedAt)}: ${outcome}`;
+}
+
+/** The club's facts for the record rail; the ones it does not have are left out. */
+function clubDetails(club: AdminClubDrill, website: string | undefined): RecordDetail[] {
+  const details: RecordDetail[] = [
+    { label: "Current league", value: club.currentLeagueLabel },
+    { label: "Country", value: club.countryLabel },
+    { label: "Kind", value: clubKindLabel(club.kind) },
+  ];
+  if (club.foundedOn) {
+    details.push({
+      label: "Founded",
+      value: <span className="type-mono">{formatDate(club.foundedOn)}</span>,
+    });
+  }
+  if (club.stadiumName) {
+    details.push({ label: "Stadium", value: club.stadiumName });
+  }
+  if (club.stadiumCapacity !== null) {
+    details.push({
+      label: "Capacity",
+      value: <span className="type-mono">{club.stadiumCapacity.toLocaleString("en-GB")}</span>,
+    });
+  }
+  if (club.websiteUrl) {
+    details.push({
+      label: "Website",
+      value: website ? (
+        <a href={website} rel="noreferrer" target="_blank">
+          {club.websiteUrl}
+        </a>
+      ) : (
+        club.websiteUrl
+      ),
+    });
+  }
+  if (club.validFrom) {
+    details.push({
+      label: "Valid from",
+      value: <span className="type-mono">{formatDate(club.validFrom)}</span>,
+    });
+  }
+  if (club.validTo) {
+    details.push({
+      label: "Valid to",
+      value: <span className="type-mono">{formatDate(club.validTo)}</span>,
+    });
+  }
+  if (club.successorLabel) {
+    details.push({ label: "Successor", value: club.successorLabel });
+  }
+  return details;
 }
 
 function ClubTableSkeleton({ tab }: { tab: ClubTab }) {
@@ -292,16 +347,6 @@ export function ClubDrillPage() {
     navigate(`/stamdata/kits/${kitId}`);
   }
 
-  function handleTabKeyDown(event: KeyboardEvent<HTMLDivElement>) {
-    if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") {
-      return;
-    }
-    event.preventDefault();
-    const delta = event.key === "ArrowRight" ? 1 : -1;
-    const next = (CLUB_TABS.indexOf(tab) + delta + CLUB_TABS.length) % CLUB_TABS.length;
-    showView("tab", CLUB_TABS[next] ?? tab);
-  }
-
   function handleJerseyKeyDown(
     event: KeyboardEvent<HTMLTableRowElement>,
     kitId: string,
@@ -341,191 +386,73 @@ export function ClubDrillPage() {
   }
 
   return (
-    <div className="drill-page">
-      <div className="drill-header">
-        <BackLink to="/clubs" />
-        <h2>{routedClub?.label ?? "Club"}</h2>
-      </div>
-
-      {bannerError ? (
-        <div className="banner-error">{bannerError}</div>
-      ) : watchedRun?.state === "succeeded" ? (
+    <RecordPage
+      back="/clubs"
+      noun="Club"
+      title={routedClub?.label ?? null}
+      mark={
+        routedClub ? (
+          <CatalogMark
+            markPath={routedClub.markPath}
+            monogram={routedClub.monogram}
+            token={token}
+            size="lg"
+          />
+        ) : null
+      }
+      details={routedClub ? clubDetails(routedClub, website) : []}
+      error={bannerError}
+    >
+      {!bannerError && watchedRun?.state === "succeeded" ? (
         <div className="banner-success">Fetched {fetchedSentence(watchedRun)}</div>
       ) : null}
 
-      {routedClub ? (
-        <section className="summary-panel identity-strip">
-          <span className="identity-mark" aria-hidden="true">
-            <CatalogMark
-              markPath={routedClub.markPath}
-              monogram={routedClub.monogram}
-              token={token}
-              size="lg"
-            />
-          </span>
-          <div className="identity-facts">
-            <dl className="stats-row">
-              <div>
-                <dt>Current league</dt>
-                <dd>{routedClub.currentLeagueLabel ?? "—"}</dd>
-              </div>
-              <div>
-                <dt>Country</dt>
-                <dd>{routedClub.countryLabel ?? "—"}</dd>
-              </div>
-              <div>
-                <dt>Kind</dt>
-                <dd>{clubKindLabel(routedClub.kind)}</dd>
-              </div>
-            </dl>
-            <dl className="stats-row">
-              {routedClub.foundedOn ? (
-                <div>
-                  <dt>Founded</dt>
-                  <dd className="type-mono">{formatDate(routedClub.foundedOn)}</dd>
-                </div>
-              ) : null}
-              {routedClub.stadiumName ? (
-                <div>
-                  <dt>Stadium</dt>
-                  <dd>{routedClub.stadiumName}</dd>
-                </div>
-              ) : null}
-              {routedClub.stadiumCapacity !== null ? (
-                <div>
-                  <dt>Capacity</dt>
-                  <dd className="type-mono">
-                    {routedClub.stadiumCapacity.toLocaleString("en-GB")}
-                  </dd>
-                </div>
-              ) : null}
-              {routedClub.websiteUrl ? (
-                <div className="stats-row-span">
-                  <dt>Website</dt>
-                  <dd>
-                    {website ? (
-                      <a href={website} rel="noreferrer" target="_blank">
-                        {routedClub.websiteUrl}
-                      </a>
-                    ) : (
-                      routedClub.websiteUrl
-                    )}
-                  </dd>
-                </div>
-              ) : null}
-              {routedClub.validFrom ? (
-                <div>
-                  <dt>Valid from</dt>
-                  <dd className="type-mono">{formatDate(routedClub.validFrom)}</dd>
-                </div>
-              ) : null}
-              {routedClub.validTo ? (
-                <div>
-                  <dt>Valid to</dt>
-                  <dd className="type-mono">{formatDate(routedClub.validTo)}</dd>
-                </div>
-              ) : null}
-              {routedClub.successorLabel ? (
-                <div>
-                  <dt>Successor</dt>
-                  <dd>{routedClub.successorLabel}</dd>
-                </div>
-              ) : null}
-            </dl>
-          </div>
-        </section>
-      ) : null}
+      {routedClub ? <ClubAliases clubId={routedClub.id} /> : null}
 
       <div className="drill-toolbar">
-        <div
-          className="chip-group toolbar-chips drill-tabs"
-          role="tablist"
-          aria-label="Club records"
-          onKeyDown={handleTabKeyDown}
-        >
-          <button
-            type="button"
-            className="chip"
-            role="tab"
-            id="club-tab-players"
-            aria-selected={tab === "players"}
-            aria-controls="club-tabpanel"
-            tabIndex={tab === "players" ? 0 : -1}
-            onClick={() => {
-              showView("tab", "players");
-              setFocusedRowIndex(0);
-            }}
-          >
-            Players
-          </button>
-          <button
-            type="button"
-            className="chip"
-            role="tab"
-            id="club-tab-jerseys"
-            aria-selected={tab === "jerseys"}
-            aria-controls="club-tabpanel"
-            tabIndex={tab === "jerseys" ? 0 : -1}
-            onClick={() => {
-              showView("tab", "jerseys");
-              setFocusedRowIndex(0);
-            }}
-          >
-            Jerseys
-          </button>
-          <button
-            type="button"
-            className="chip"
-            role="tab"
-            id="club-tab-honours"
-            aria-selected={tab === "honours"}
-            aria-controls="club-tabpanel"
-            tabIndex={tab === "honours" ? 0 : -1}
-            onClick={() => {
-              showView("tab", "honours");
-              setFocusedRowIndex(0);
-            }}
-          >
-            Honours
-          </button>
-        </div>
+        <Segmented
+          label="Club records"
+          value={tab}
+          options={[
+            { value: "players", label: "Players" },
+            { value: "jerseys", label: "Jerseys" },
+            { value: "honours", label: "Honours" },
+          ]}
+          onChange={(next) => {
+            showView("tab", next);
+            setFocusedRowIndex(0);
+          }}
+        />
         {tab === "honours" ? null : (
-          <div className="field season-field">
-            <label htmlFor="club-season">Season</label>
-            <div className="season-field-row">
-              <select
-                id="club-season"
-                value={routedClub ? seasonId : ""}
-                disabled={!routedClub || routedClub.seasons.length === 0}
-                onChange={(event) => showView("season", event.target.value)}
-              >
-                {routedClub && routedClub.seasons.length > 0 ? (
-                  routedClub.seasons.map((season) => (
-                    <option key={season.id} value={season.id}>
-                      {season.label}
-                    </option>
-                  ))
-                ) : (
-                  <option value="">No seasons</option>
-                )}
-              </select>
-              <button
-                type="button"
-                className={
-                  fetchingKits
-                    ? "icon-btn icon-btn--toolbar icon-btn--sync icon-btn--busy"
-                    : "icon-btn icon-btn--toolbar icon-btn--sync"
-                }
-                disabled={!canFetchKits}
-                aria-busy={fetchingKits}
-                aria-label={fetchingKits ? "Fetching kits" : "Fetch kits"}
-                onClick={() => {
-                  void kitFetch.start();
-                }}
-              >
-                <SyncIcon />
-              </button>
-            </div>
+          <div className="season-field-row">
+            <Select
+              id="club-season"
+              label="Season"
+              value={routedClub && routedClub.seasons.length > 0 ? seasonId : null}
+              placeholder="No seasons"
+              disabled={!routedClub || routedClub.seasons.length === 0}
+              options={(routedClub?.seasons ?? []).map((season) => ({
+                value: season.id,
+                label: season.label,
+              }))}
+              onChange={(next) => showView("season", next)}
+            />
+            <button
+              type="button"
+              className={
+                fetchingKits
+                  ? "icon-btn icon-btn--toolbar icon-btn--sync icon-btn--busy"
+                  : "icon-btn icon-btn--toolbar icon-btn--sync"
+              }
+              disabled={!canFetchKits}
+              aria-busy={fetchingKits}
+              aria-label={fetchingKits ? "Fetching kits" : "Fetch kits"}
+              onClick={() => {
+                void kitFetch.start();
+              }}
+            >
+              <SyncIcon />
+            </button>
           </div>
         )}
       </div>
@@ -534,7 +461,7 @@ export function ClubDrillPage() {
         <p className="type-caption kit-fetch-last">{lastFetch}</p>
       ) : null}
 
-      <div className="data-table-wrap" id="club-tabpanel" role="tabpanel" aria-busy={tableLoading}>
+      <div className="data-table-wrap" aria-busy={tableLoading}>
         <table className="data-table">
           <thead>
             {tab === "players" ? (
@@ -686,7 +613,7 @@ export function ClubDrillPage() {
           </tbody>
         </table>
       </div>
-    </div>
+    </RecordPage>
   );
 }
 

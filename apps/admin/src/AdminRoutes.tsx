@@ -4,13 +4,14 @@ import { RequireAdmin } from "./auth/RequireAdmin.js";
 import { AdminShell } from "./components/AdminShell.js";
 import { legacyAddress } from "./components/places.js";
 import { AccountPage } from "./pages/AccountPage.js";
+import { AuditTable } from "./pages/AuditTable.js";
 import { ClubDrillPage } from "./pages/ClubDrillPage.js";
 import { ClubSeasonDrillPage } from "./pages/ClubSeasonDrillPage.js";
 import { CollectorJerseyDrillPage } from "./pages/CollectorJerseyDrillPage.js";
-import { CollectorsPage } from "./pages/CollectorsPage.js";
 import { CollectorsTable } from "./pages/CollectorsTable.js";
 import { CollectorUserDrillPage } from "./pages/CollectorUserDrillPage.js";
 import { ConversationDrillPage } from "./pages/ConversationDrillPage.js";
+import { ConversationsTable } from "./pages/ConversationsTable.js";
 import { IngestCoveragePage } from "./pages/IngestCoveragePage.js";
 import { IngestJobPage } from "./pages/IngestJobPage.js";
 import { IngestPage } from "./pages/IngestPage.js";
@@ -21,10 +22,14 @@ import { MasterDataPage } from "./pages/MasterDataPage.js";
 import { OfferDrillPage } from "./pages/OfferDrillPage.js";
 import { PlayerDrillPage } from "./pages/PlayerDrillPage.js";
 import { ReportDrillPage } from "./pages/ReportDrillPage.js";
+import { ReportsTable } from "./pages/ReportsTable.js";
 import { ResetCompletePage } from "./pages/ResetCompletePage.js";
 import { ResetRequestPage } from "./pages/ResetRequestPage.js";
 import { SeasonDrillPage } from "./pages/SeasonDrillPage.js";
+import { SecurityPage } from "./pages/SecurityPage.js";
+import { UserJerseysTable } from "./pages/UserJerseysTable.js";
 import { VerifyPage } from "./pages/VerifyPage.js";
+import { VisionMatcherPage } from "./pages/VisionMatcherPage.js";
 
 /** An address of the old shell opens where its page now lives (ticket 41). */
 function Moved({ otherwise }: { otherwise: ReactElement }) {
@@ -43,27 +48,25 @@ export const adminRoutes = (
     <Route element={<RequireAdmin />}>
       <Route element={<AdminShell />}>
         <Route path="/" element={<Navigate to="/reports" replace />} />
-        <Route path="/reports" element={<CollectorsPage key="reports" tables={["reports"]} />} />
-        <Route
-          path="/conversations"
-          element={<CollectorsPage key="conversations" tables={["conversations"]} />}
-        />
+        <Route path="/reports" element={<ReportsTable />} />
+        <Route path="/conversations" element={<ConversationsTable />} />
         <Route path="/collectors" element={<Moved otherwise={<CollectorsTable />} />} />
-        <Route path="/jerseys" element={<CollectorsPage key="jerseys" tables={["jersey"]} />} />
+        <Route
+          path="/jerseys"
+          element={
+            <div className="list-page">
+              <UserJerseysTable />
+            </div>
+          }
+        />
         <Route path="/offer" element={<OfferDrillPage />} />
         <Route path="/clubs" element={<MasterDataPage key="club" table="club" />} />
         <Route path="/competitions" element={<MasterDataPage key="league" table="league" />} />
         <Route path="/players" element={<MasterDataPage key="player" table="player" />} />
-        <Route
-          path="/vision"
-          element={<CollectorsPage key="vision" tables={["vision-labels", "vision-improve"]} />}
-        />
+        <Route path="/vision" element={<VisionMatcherPage />} />
         <Route path="/ingest" element={<IngestPage />} />
-        <Route
-          path="/security"
-          element={<CollectorsPage key="security" tables={["auth-events", "auth-security"]} />}
-        />
-        <Route path="/audit" element={<CollectorsPage key="audit" tables={["audit"]} />} />
+        <Route path="/security" element={<SecurityPage />} />
+        <Route path="/audit" element={<AuditTable />} />
 
         <Route path="/stamdata" element={<Moved otherwise={<Navigate to="/clubs" replace />} />} />
         <Route path="/stamdata/clubs/:clubId" element={<ClubDrillPage />} />

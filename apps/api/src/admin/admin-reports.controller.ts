@@ -21,6 +21,10 @@ import { AdminAuthGuard } from "./admin-auth.guard.js";
 import { AdminCollectionService } from "./admin-collection.service.js";
 import { AdminReportDrillService } from "./admin-report-drill.service.js";
 
+function listOf(value: string | string[] | undefined): string[] {
+  return value === undefined ? [] : Array.isArray(value) ? value : [value];
+}
+
 /** The report queue. Moderation owns the rows; this only checks input and calls it. */
 @Controller("admin/reports")
 @UseGuards(AdminAuthGuard)
@@ -33,7 +37,12 @@ export class AdminReportsController {
 
   @Get()
   async list(@Query() query: Record<string, string | string[] | undefined>) {
-    const parsed = adminReportQuerySchema.safeParse(query);
+    // A filter may be repeated: `from=profile&from=jersey`.
+    const parsed = adminReportQuerySchema.safeParse({
+      ...query,
+      reason: listOf(query.reason),
+      from: listOf(query.from),
+    });
     if (!parsed.success) {
       throw new BadRequestException("Invalid reports query");
     }

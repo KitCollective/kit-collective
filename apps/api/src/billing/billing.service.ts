@@ -1,4 +1,8 @@
 import {
+  type AdminOffer,
+  type AdminOfferChangeRequest,
+  adminOfferChangeRequestSchema,
+  adminOfferSchema,
   type BillingStartTrialResponse,
   billingPaywallErrorSchema,
   billingStartTrialResponseSchema,
@@ -13,13 +17,11 @@ import {
   iapRestoreRequestSchema,
   iapVerifyRequestSchema,
   type Offer,
-  type OfferPatchRequest,
-  offerPatchRequestSchema,
   offerSchema,
   type VisionMatcherUsage,
   visionMatcherUsageSchema,
 } from "@kit/api-contract";
-import { entitlement, offer, user, visionLog } from "@kit/db";
+import { entitlement, offer, staffAudit, user, visionLog } from "@kit/db";
 import {
   entitlementSourceForIapPlatform,
   VISION_MATCHER_JERSEY_CAP,
@@ -36,7 +38,7 @@ import {
   ServiceUnavailableException,
   UnprocessableEntityException,
 } from "@nestjs/common";
-import { and, eq, gt, isNull, lte, notInArray, or } from "drizzle-orm";
+import { and, desc, eq, gt, inArray, isNull, lte, notInArray, or, sql } from "drizzle-orm";
 import { recordStaffAction } from "../audit/staff-audit.js";
 import { entitlementGateIsOff } from "../config/entitlement-gate.js";
 import { DB, type DbToken } from "../db/db.module.js";
@@ -118,6 +120,9 @@ function toOfferView(row: {
 /** The Offer's fields Staff can change, in the order an audit record lists them. */
 const OFFER_FIELDS = ["monthProductId", "yearProductId", "trialEnabled", "trialDays"] as const;
 
+/** The Entitlement sources the Offer sells or gives: the two store products and the Nest-trial. */
+const OFFER_ENTITLEMENT_SOURCES = ["iap_apple", "iap_google", "trial"] as const;
+
 @Injectable()
 export class BillingService {
   constructor(
@@ -133,36 +138,99 @@ export class BillingService {
     return toOfferView(activeOffer);
   }
 
-  async updateOffer(actorId: string, body: OfferPatchRequest): Promise<Offer> {
-    const parsed = offerPatchRequestSchema.parse(body);
-    const updated = await this.db.transaction(async (tx) => {
+  /** The Offer place in Admin (ticket 50): the Offer, who changed each field last, what it touches. */
+  async getAdminOffer(): Promise<AdminOffer> {
+    const [activeOffer] = await this.db.select().from(offer).limit(1);
+    if (!activeOffer) {
+      throw new ServiceUnavailableException("Offer is not configured");
+    }
+    const [lastChanges, collectorsOnOffer] = await Promise.all([
+      this.lastOfferChanges(activeOffer.id),
+      this.countCollectorsOnOffer(),
+    ]);
+    return adminOfferSchema.parse({
+      offer: toOfferView(activeOffer),
+      lastChanges,
+      collectorsOnOffer,
+      // Milestone 8 connects the store notifications; nothing reaches the API before that.
+      storeNotifications: "not_connected",
+    });
+  }
+
+  /** For each Offer field, the newest audit record that changed it. */
+  private async lastOfferChanges(offerId: string): Promise<AdminOffer["lastChanges"]> {
+    const found = await Promise.all(
+      OFFER_FIELDS.map(async (field) => {
+        const [row] = await this.db
+          .select({ at: staffAudit.at, actorId: staffAudit.actorId, email: user.email })
+          .from(staffAudit)
+          .leftJoin(user, eq(user.id, staffAudit.actorId))
+          .where(
+            and(
+              eq(staffAudit.action, "offer.changed"),
+              eq(staffAudit.targetId, offerId),
+              sql`jsonb_exists(${staffAudit.after}, ${field})`,
+            ),
+          )
+          .orderBy(desc(staffAudit.at), desc(staffAudit.id))
+          .limit(1);
+        const change = row
+          ? { at: row.at.toISOString(), by: { id: row.actorId, email: row.email } }
+          : null;
+        return [field, change] as const;
+      }),
+    );
+    return adminOfferSchema.shape.lastChanges.parse(Object.fromEntries(found));
+  }
+
+  /** Collectors with a live Entitlement from a store product or the Nest-trial; Comp is not the Offer. */
+  private async countCollectorsOnOffer(): Promise<number> {
+    const [row] = await this.db
+      .select({ total: sql<number>`count(*)::int` })
+      .from(entitlement)
+      .where(
+        and(
+          inArray(entitlement.source, [...OFFER_ENTITLEMENT_SOURCES]),
+          or(isNull(entitlement.expires), gt(entitlement.expires, new Date())),
+        ),
+      );
+    return row?.total ?? 0;
+  }
+
+  /**
+   * Staff changes the Offer (ticket 50): refused when nothing differs; the audit record holds both
+   * values of every changed field and the reason.
+   */
+  async updateOffer(actorId: string, body: AdminOfferChangeRequest): Promise<AdminOffer> {
+    const { reason, ...values } = adminOfferChangeRequestSchema.parse(body);
+    await this.db.transaction(async (tx) => {
       const [activeOffer] = await tx.select().from(offer).limit(1).for("update");
       if (!activeOffer) {
         throw new ServiceUnavailableException("Offer is not configured");
       }
+      const changed = OFFER_FIELDS.filter((field) => activeOffer[field] !== values[field]);
+      if (changed.length === 0) {
+        throw new BadRequestException("Nothing to change: the Offer already has these values");
+      }
       const [row] = await tx
         .update(offer)
-        .set(parsed)
+        .set(values)
         .where(eq(offer.id, activeOffer.id))
         .returning();
       if (!row) {
         throw new ServiceUnavailableException("Could not update offer");
       }
-
-      const changed = OFFER_FIELDS.filter((field) => activeOffer[field] !== row[field]);
-      if (changed.length > 0) {
-        await recordStaffAction(tx, {
-          actorId,
-          action: "offer.changed",
-          target: { type: "offer", id: row.id },
-          before: Object.fromEntries(changed.map((field) => [field, activeOffer[field]])),
-          after: Object.fromEntries(changed.map((field) => [field, row[field]])),
-        });
-      }
-      return row;
+      await recordStaffAction(tx, {
+        actorId,
+        action: "offer.changed",
+        target: { type: "offer", id: row.id },
+        before: Object.fromEntries(changed.map((field) => [field, activeOffer[field]])),
+        after: Object.fromEntries(changed.map((field) => [field, row[field]])),
+        reason,
+      });
     });
 
-    return toOfferView(updated);
+    return this.getAdminOffer();
   }
 
   async getEntitlementForUser(userId: string): Promise<Entitlement> {

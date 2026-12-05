@@ -1,11 +1,17 @@
 import {
   APPEARANCE_MODES,
+  AUTH_DETECTION_SEVERITIES,
   AUTH_EVENT_KINDS,
   AUTHENTICITY_VALUES,
   CALENDAR_KINDS,
   CATALOG_ENTITY_TYPES,
   CATALOG_MARK_ENTITY_TYPES,
   CLUB_KINDS,
+  CONSENT_CHANNELS,
+  CONSENT_EVENTS,
+  CONSENT_PURPOSES,
+  CONSENT_SURFACES,
+  CONSENT_TEXT_VERSION_IDS,
   ENTITLEMENT_SOURCES,
   EXTERNAL_ID_ENTITY_TYPES,
   HONOUR_SUBJECT_TYPES,
@@ -613,7 +619,37 @@ export const waitlistSignup = pgTable("waitlist_signup", {
   email: text("email").primaryKey(),
   source: text("source").notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  /** The consent text shown at the first signup. Null: made under the launch-only promise. */
+  consentTextVersion: text("consent_text_version", { enum: CONSENT_TEXT_VERSION_IDS }),
 });
+
+/**
+ * The Consent ledger (migration 0077). Insert only: a trigger refuses UPDATE, DELETE and TRUNCATE.
+ * The state of an address is its latest `confirmed`, `withdrawn` or `suppressed` event per
+ * purpose; `requested` and `confirmation_sent` change nothing.
+ */
+export const marketingConsentEvent = pgTable(
+  "marketing_consent_event",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    occurredAt: timestamp("occurred_at", { withTimezone: true })
+      .notNull()
+      .default(sql`clock_timestamp()`),
+    // The subject, lower case. No foreign key: deleting the waitlist row keeps the proof.
+    email: text("email").notNull(),
+    userId: uuid("user_id"),
+    purpose: text("purpose", { enum: CONSENT_PURPOSES }).notNull(),
+    channel: text("channel", { enum: CONSENT_CHANNELS }).notNull(),
+    event: text("event", { enum: CONSENT_EVENTS }).notNull(),
+    requestId: uuid("request_id").notNull(),
+    surface: text("surface", { enum: CONSENT_SURFACES }).notNull(),
+    textVersion: text("text_version", { enum: CONSENT_TEXT_VERSION_IDS }),
+  },
+  (table) => [
+    index("marketing_consent_event_subject_idx").on(table.email, table.purpose, table.occurredAt),
+    index("marketing_consent_event_request_idx").on(table.requestId),
+  ],
+);
 
 export const identityProvider = pgTable(
   "identity_provider",
@@ -711,7 +747,13 @@ export const authSecurityDetection = pgTable(
     kind: text("kind").notNull(),
     userId: uuid("user_id").references(() => user.id, { onDelete: "set null" }),
     summary: text("summary").notNull(),
+    /** Sentinel's rating when it gives one of `AUTH_DETECTION_SEVERITIES`, else null. */
+    severity: text("severity", { enum: AUTH_DETECTION_SEVERITIES }),
     detectedAt: timestamp("detected_at", { withTimezone: true }).notNull(),
+    /** Set when Staff marks the detection reviewed; the reason is in the Staff audit log. */
+    reviewedAt: timestamp("reviewed_at", { withTimezone: true }),
+    // No foreign key, as in the Staff audit log: deleting a Staff member keeps the trail.
+    reviewedBy: uuid("reviewed_by"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },

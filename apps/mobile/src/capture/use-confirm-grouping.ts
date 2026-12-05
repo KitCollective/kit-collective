@@ -1,8 +1,13 @@
-import type { VisionJobResponse } from "@kit/api-contract";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { VISION_GROUPING_UPLOAD_BATCH_SIZE, type VisionJobResponse } from "@kit/api-contract";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AppState } from "react-native";
-import { fetchVisionGroupingJob, startVisionGroupingSuggest } from "@/api/vision-grouping";
-import { pendingUploadFailures, retryUploadFailures } from "@/capture/captureOverview";
+import {
+  appendVisionGroupingPhotos,
+  fetchVisionGroupingJob,
+  finishVisionGroupingJob,
+  openVisionGroupingJob,
+} from "@/api/vision-grouping";
+import { pendingUploadFailures } from "@/capture/captureOverview";
 import {
   applyGroupingSuggestion,
   ensureSessionPhotoIds,
@@ -14,9 +19,14 @@ import {
   resumableGroupingJob,
 } from "@/capture/captureSession";
 import type { CaptureSessionMutator, CaptureSessionState } from "@/capture/captureSessionTypes";
-import { groupsStillToPlace, prepareGroupingPhotos } from "@/capture/groupingPrepare";
 import {
-  buildGroupingSuggestRequest,
+  type GroupingUploadOutcome,
+  groupingOpenRequest,
+  groupsStillToPlace,
+  type PreparedGroupingPhoto,
+  uploadGroupingInBatches,
+} from "@/capture/groupingPrepare";
+import {
   closeGroupingRun,
   groupingPollTick,
   groupingTimeoutMs,
@@ -25,6 +35,15 @@ import {
 import { parkSessionById, unparkSessionById } from "@/capture/parkedSession";
 import { readPreparedPhotoBase64 } from "@/capture/photoBytes";
 import { type PrepareProgress, photoReady, startPrepare } from "@/capture/preparePhotos";
+import {
+  draftStackReads,
+  type PolledStack,
+  type ReadsWait,
+  readsQuietMs,
+  type StackRead,
+  serverReadsStacks,
+  stackReadsSettled,
+} from "@/capture/use-confirm-grouping-reads";
 import { useKitTheme } from "@/kit-theme";
 import { stickySize } from "@/prefs/stickySizeStore";
 
@@ -51,8 +70,50 @@ function wait(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-/** A photo made small enough for the grouping call. */
-const readGroupingThumb = (uri: string) => readPreparedPhotoBase64(uri, "other", "groupingThumb");
+/** A photo made small enough to upload, large enough for the server to read it later. */
+const readGroupingUpload = (uri: string) => readPreparedPhotoBase64(uri, "other", "groupingUpload");
+
+/**
+ * Opens a grouping job, uploads the photos to it in small batches as they are made small, and
+ * finishes it. The server sorts each chunk as it fills, so `onOpened` hands the job over for
+ * polling before the last photo is sent. Null when there is nothing to sort.
+ */
+async function sendForGrouping(input: {
+  accessToken: string;
+  sessionId: string;
+  state: CaptureSessionState;
+  uris: string[];
+  onOpened?: (jobId: string) => void;
+  onUploaded?: (uri: string) => void;
+}): Promise<(GroupingUploadOutcome & { jobId: string }) | null> {
+  const { accessToken } = input;
+  const open = groupingOpenRequest({
+    sessionId: input.sessionId,
+    photoCount: input.uris.length,
+    priorGroups: groupingPriorGroups(input.state),
+  });
+  if (!open) {
+    return null;
+  }
+  const jobId = await withinTimeout(
+    openVisionGroupingJob(accessToken, open),
+    GROUPING_START_TIMEOUT_MS,
+  );
+  input.onOpened?.(jobId);
+  const outcome = await uploadGroupingInBatches(input.state, input.uris, {
+    batchSize: VISION_GROUPING_UPLOAD_BATCH_SIZE,
+    read: readGroupingUpload,
+    send: async (photos: PreparedGroupingPhoto[]) => {
+      await withinTimeout(
+        appendVisionGroupingPhotos(accessToken, jobId, { photos }),
+        GROUPING_START_TIMEOUT_MS,
+      );
+    },
+    onUploaded: input.onUploaded,
+  });
+  await withinTimeout(finishVisionGroupingJob(accessToken, jobId), GROUPING_START_TIMEOUT_MS);
+  return { ...outcome, jobId };
+}
 
 type UseConfirmGroupingOptions = {
   accessToken: string | null;
@@ -83,6 +144,10 @@ export function useConfirmGrouping({
   const [analyzing, setAnalyzing] = useState(false);
   /** "Gør fotos klar": from the first photo made smaller until Vision has them all. */
   const [prepare, setPrepare] = useState<PrepareProgress | null>(null);
+  /** Photos are still going up; the server sorts what has arrived, so piles may land already. */
+  const [uploading, setUploading] = useState(false);
+  const uploadingRef = useRef(false);
+  uploadingRef.current = uploading;
   const preparedFromRef = useRef(preparedFrom);
   preparedFromRef.current = preparedFrom;
   /** A look at the piles so far is being laid out; the next poll does not start another. */
@@ -108,6 +173,14 @@ export function useConfirmGrouping({
   const appliedJobId = useRef<string | null>(null);
   const snapshotRef = useRef<CaptureSessionState | null>(state);
   snapshotRef.current = state;
+  /** The stacks of the latest poll, with the server's read of each (slice 3). */
+  const [polledGroups, setPolledGroups] = useState<readonly PolledStack[]>([]);
+  /**
+   * A grouping job that is done while the server still reads its stacks: polled on until every
+   * read has an answer. Kept in the session (`groupingJob`), so a Collector who left comes back
+   * to it.
+   */
+  const [readsJobId, setReadsJobId] = useState<string | null>(null);
 
   // No token (Vision off, or signed out) means no grouping job, so nothing waits on one.
   const jobKey = accessToken && state ? groupingJobFingerprint(state) : null;
@@ -123,6 +196,9 @@ export function useConfirmGrouping({
     setUploadFailed([]);
     setFollowUpJobId(null);
     setPrepare(null);
+    setUploading(false);
+    setPolledGroups([]);
+    setReadsJobId(null);
     retryingUploadRef.current = false;
   }, [sessionId]);
 
@@ -181,8 +257,20 @@ export function useConfirmGrouping({
         return false;
       }
 
-      await placeGroups(job.grouping?.groups ?? []);
-      mutate((current) => markGroupingSettled(current));
+      const groups = job.grouping?.groups ?? [];
+      setPolledGroups(groups);
+      await placeGroups(groups);
+      // Grouped, but the server may still read stacks: keep the job until every read answered.
+      const readsLeft = serverReadsStacks(groups) && !stackReadsSettled(groups);
+      mutate((current) => {
+        const settled = markGroupingSettled(current);
+        return readsLeft
+          ? rememberGroupingJob(settled, { id: job.jobId, key: current.groupingJob?.key ?? "" })
+          : settled;
+      });
+      if (readsLeft) {
+        setReadsJobId(job.jobId);
+      }
       return true;
     },
     [mutate, placeGroups],
@@ -247,46 +335,47 @@ export function useConfirmGrouping({
         setPrepare(progress);
       }
       try {
-        const { photos, failedUris } = await prepareGroupingPhotos(ensured, ensured.unboundUris, {
-          read: readGroupingThumb,
-          onPrepared: (uri) => {
+        const sent = await sendForGrouping({
+          accessToken,
+          sessionId,
+          state: ensured,
+          uris: ensured.unboundUris,
+          onOpened: (openedJobId) => {
+            // Polled from now on: the first piles land while the rest is still uploading.
+            if (mountedRef.current) {
+              appliedJobId.current = null;
+              setUploading(true);
+              setJobId(openedJobId);
+            }
+          },
+          onUploaded: (uri) => {
             progress = photoReady(progress, "prepared", uri);
             if (mountedRef.current) {
               setPrepare(progress);
             }
           },
         });
-        if (mountedRef.current) {
-          setUploadFailed(failedUris);
-        }
-        const request = buildGroupingSuggestRequest({
-          sessionId,
-          photos,
-          priorGroups: groupingPriorGroups(ensured),
-        });
-        if (!request) {
+        if (!sent) {
           if (mountedRef.current) {
             setPrepare(null);
             applyGroupingClose("skip", jobKey);
           }
           return;
         }
-
-        const nextJobId = await withinTimeout(
-          startVisionGroupingSuggest(accessToken, request),
-          GROUPING_START_TIMEOUT_MS,
-        );
         // Kept even when this screen has gone: the next visit fetches this run.
-        mutate((current) => rememberGroupingJob(current, { id: nextJobId, key: jobKey }));
+        mutate((current) => rememberGroupingJob(current, { id: sent.jobId, key: jobKey }));
         if (mountedRef.current) {
-          // The Collector may close the app now: Samling must show the way back if they do.
+          setUploadFailed(sent.failedUris);
+          // Every photo is up: the Collector may close the app, Samling shows the way back.
           parkSessionById(sessionId);
           setPrepare(null);
-          setJobId(nextJobId);
+          setUploading(false);
         }
       } catch {
         if (mountedRef.current) {
           setPrepare(null);
+          setUploading(false);
+          setJobId(null);
           applyGroupingClose("error", jobKey);
         }
       }
@@ -310,7 +399,10 @@ export function useConfirmGrouping({
       if (tick === "wait") {
         return;
       }
-      onScreenMs += GROUPING_POLL_INTERVAL_MS;
+      // The wait for Vision starts once every photo is up; a slow upload is not Vision's delay.
+      if (!uploadingRef.current) {
+        onScreenMs += GROUPING_POLL_INTERVAL_MS;
+      }
       if (tick === "timeout") {
         // The job id stays: a slow run is still fetched on the next visit.
         if (!cancelled) {
@@ -326,6 +418,7 @@ export function useConfirmGrouping({
           return;
         }
         if (job.status === "pending") {
+          setPolledGroups(job.grouping?.groups ?? []);
           await placeSoFar(job);
           return;
         }
@@ -361,6 +454,78 @@ export function useConfirmGrouping({
     };
   }, [accessToken, applyGroupingClose, applyJob, analyzing, jobId, mutate, placeSoFar, sessionId]);
 
+  // A job grouped earlier whose reads were still running when the Collector left: poll on.
+  const leftReadsJobId = !jobKey && !analyzing && state?.groupingJob ? state.groupingJob.id : null;
+  useEffect(() => {
+    if (leftReadsJobId) {
+      setReadsJobId((current) => current ?? leftReadsJobId);
+    }
+  }, [leftReadsJobId]);
+
+  useEffect(() => {
+    if (!accessToken || !readsJobId || analyzing) {
+      return;
+    }
+
+    let cancelled = false;
+    // The timeout counts only time in which no read got an answer: a moving server is waited for.
+    let wait: ReadsWait = { answered: 0, quietMs: 0 };
+    const timeoutMs = groupingTimeoutMs(snapshotRef.current?.orderedUris.length ?? 0);
+    const close = () => {
+      mutate(forgetGroupingJob);
+      setReadsJobId(null);
+    };
+
+    const poll = async () => {
+      // Hidden, the app reads nothing: that is what lets the server send "Dine trøjer er klar".
+      const tick = groupingPollTick({
+        appState: AppState.currentState ?? null,
+        onScreenMs: wait.quietMs,
+        timeoutMs,
+      });
+      if (tick === "wait") {
+        return;
+      }
+      if (tick === "timeout") {
+        // Reads that stood still for a whole timeout are left to the app, which reads the rest.
+        if (!cancelled) {
+          close();
+        }
+        return;
+      }
+      try {
+        const job = await fetchVisionGroupingJob(accessToken, readsJobId);
+        if (cancelled) {
+          return;
+        }
+        const groups = job.grouping?.groups ?? [];
+        wait = readsQuietMs(wait, groups, GROUPING_POLL_INTERVAL_MS);
+        setPolledGroups(groups);
+        if (job.status !== "ready" || stackReadsSettled(groups)) {
+          close();
+        }
+      } catch {
+        // A poll that fails is tried again; the timeout ends a server that never answers.
+        wait = { ...wait, quietMs: wait.quietMs + GROUPING_POLL_INTERVAL_MS };
+      }
+    };
+
+    const interval = setInterval(() => void poll(), GROUPING_POLL_INTERVAL_MS);
+    void poll();
+
+    return () => {
+      cancelled = true;
+      clearInterval(interval);
+    };
+  }, [accessToken, analyzing, mutate, readsJobId]);
+
+  const stackReads = useMemo<ReadonlyMap<string, StackRead>>(
+    () => (state ? draftStackReads(state, polledGroups) : new Map()),
+    [polledGroups, state],
+  );
+  /** The server still groups or reads: a jersey it reads waits for its answer. */
+  const readsOpen = analyzing || readsJobId !== null;
+
   /** Sortér selv i stedet: stop waiting for Vision. The photos stay without a jersey. */
   const stop = useCallback(() => {
     appliedJobId.current = null;
@@ -392,30 +557,18 @@ export function useConfirmGrouping({
     retryingUploadRef.current = true;
     followUpPhotoCount.current = uris.length;
     try {
-      const outcome = await retryUploadFailures({
-        uris,
-        prepare: (retried) => prepareGroupingPhotos(snapshot, retried, { read: readGroupingThumb }),
-        send: async (photos) => {
-          const request = buildGroupingSuggestRequest({
-            sessionId,
-            photos,
-            priorGroups: groupingPriorGroups(snapshotRef.current ?? snapshot),
-          });
-          // Nothing to send (a lone photo with no jersey to join) still counts as prepared.
-          return request
-            ? withinTimeout(
-                startVisionGroupingSuggest(accessToken, request),
-                GROUPING_START_TIMEOUT_MS,
-              )
-            : null;
-        },
-      });
+      const sent = await sendForGrouping({ accessToken, sessionId, state: snapshot, uris });
       if (!mountedRef.current) {
         return;
       }
-      setUploadFailed(outcome.stillFailed);
-      if (outcome.jobId) {
-        setFollowUpJobId(outcome.jobId);
+      // Nothing to send (a lone photo with no jersey to join) still counts as uploaded.
+      setUploadFailed(sent?.failedUris ?? []);
+      if (sent && sent.uploadedUris.length > 0) {
+        setFollowUpJobId(sent.jobId);
+      }
+    } catch {
+      if (mountedRef.current) {
+        setUploadFailed(uris);
       }
     } finally {
       retryingUploadRef.current = false;
@@ -466,8 +619,19 @@ export function useConfirmGrouping({
     };
   }, [accessToken, applyJob, followUpJobId]);
 
-  // Vision has the photos, so closing the app no longer stops the sorting.
-  const accepted = analyzing && jobId !== null;
+  // Vision has every photo, so closing the app no longer stops the sorting.
+  const accepted = analyzing && jobId !== null && !uploading;
 
-  return { analyzing, accepted, failed, stop, retry, uploadFailed, retryUpload, prepare };
+  return {
+    analyzing,
+    accepted,
+    failed,
+    stop,
+    retry,
+    uploadFailed,
+    retryUpload,
+    prepare,
+    stackReads,
+    readsOpen,
+  };
 }

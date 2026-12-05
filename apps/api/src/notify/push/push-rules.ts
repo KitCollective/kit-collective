@@ -1,4 +1,5 @@
 import type { NotificationPrefs } from "@kit/api-contract";
+import { composeJerseysReadyPush } from "../kinds/push-jerseys-ready.js";
 import { composeSortingDonePush } from "../kinds/push-sorting-done.js";
 import type { PushContent } from "./push.service.js";
 import type { PushEvent, PushKind } from "./push-event.js";
@@ -30,6 +31,14 @@ export const PUSH_RULES: Rules = {
     copyApproved: true,
     dedupeKey: ({ sessionId }) => `sorting:${sessionId}`,
     compose: ({ sessionId }) => composeSortingDonePush(sessionId),
+  },
+  "jerseys-ready": {
+    topic: null,
+    // Locked in docs/design-system.md, "Ét flow · upload først, løbende trøjer".
+    copyApproved: true,
+    // One per capture session, however often its stacks are read again.
+    dedupeKey: ({ sessionId }) => `jerseys-ready:${sessionId}`,
+    compose: ({ sessionId }) => composeJerseysReadyPush(sessionId),
   },
   "bid-new": {
     topic: "bids",

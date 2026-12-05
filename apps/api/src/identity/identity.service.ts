@@ -1,12 +1,11 @@
 import { createHash, createHmac, randomBytes, randomInt, timingSafeEqual } from "node:crypto";
 import {
   type AdminAuthEvents,
-  type AdminPageQuery,
+  type AdminDetectionQuery,
+  type AdminSignInQuery,
   type AuthEvents,
   type AuthSecurityDetections,
-  adminAuthEventsSchema,
   authEventsSchema,
-  authSecurityDetectionsSchema,
   type CookieConsent,
   type CookieConsentUpdate,
   cookieConsentSchema,
@@ -118,6 +117,7 @@ import { loadNotificationPrefs, saveNotificationPrefs } from "../notify/notifica
 import { NotifyService } from "../notify/notify.service.js";
 import { throwAccountSuspended } from "./account-suspended.js";
 import { AUTH, type AuthInstance } from "./auth.js";
+import { listDetections, listSignIns, reviewDetection } from "./auth-ops-lists.js";
 import { AuthThrottleService, tooManyLoginAttempts } from "./auth-throttle.service.js";
 import type { IdTokenVerifierAdapter, VerifiedIdToken } from "./id-token.adapter.js";
 import { ID_TOKEN_VERIFIER } from "./id-token.token.js";
@@ -850,24 +850,9 @@ export class IdentityService {
     return this.listAuthEventsForUser(userId);
   }
 
-  async listAllAuthEvents({ limit, offset }: AdminPageQuery): Promise<AdminAuthEvents> {
-    const rows = await this.db
-      .select({
-        id: authEvent.id,
-        kind: authEvent.kind,
-        userId: authEvent.userId,
-        provider: authEvent.provider,
-        createdAt: authEvent.createdAt,
-      })
-      .from(authEvent)
-      .orderBy(desc(authEvent.createdAt), desc(authEvent.id))
-      .limit(limit)
-      .offset(offset);
-
-    return adminAuthEventsSchema.parse({
-      total: await this.db.$count(authEvent),
-      rows: this.parseAuthEvents(rows).events,
-    });
+  /** Sign-ins on the Security place (ticket 49). */
+  async listAllAuthEvents(query: AdminSignInQuery): Promise<AdminAuthEvents> {
+    return listSignIns(this.db, query);
   }
 
   async listCollectorAuthEvents(userId: string): Promise<AuthEvents> {
@@ -928,34 +913,24 @@ export class IdentityService {
   }
 
   /** The stored detections. Reading them neither writes nor calls Sentinel. */
-  async listAuthSecurityDetections({
-    limit,
-    offset,
-  }: AdminPageQuery): Promise<AuthSecurityDetections> {
-    const rows = await this.db
-      .select({
-        id: authSecurityDetection.id,
-        kind: authSecurityDetection.kind,
-        userId: authSecurityDetection.userId,
-        summary: authSecurityDetection.summary,
-        detectedAt: authSecurityDetection.detectedAt,
-      })
-      .from(authSecurityDetection)
-      .orderBy(desc(authSecurityDetection.detectedAt), desc(authSecurityDetection.id))
-      .limit(limit)
-      .offset(offset);
+  async listAuthSecurityDetections(query: AdminDetectionQuery): Promise<AuthSecurityDetections> {
+    return listDetections(this.db, query);
+  }
 
-    return authSecurityDetectionsSchema.parse({
-      total: await this.db.$count(authSecurityDetection),
-      rows: rows.map((row) => ({ ...row, detectedAt: row.detectedAt.toISOString() })),
-    });
+  /** Staff marks an open detection reviewed, with its audit record (ticket 49). */
+  async reviewAuthSecurityDetection(
+    actorId: string,
+    detectionId: string,
+    reason: string,
+  ): Promise<void> {
+    await reviewDetection(this.db, actorId, detectionId, reason);
   }
 
   /** Pulls Sentinel and stores what it detected: all of it or none. */
   async refreshAuthSecurityDetections(): Promise<void> {
     const pulled = await this.pullSentinelDetections();
     await this.db.transaction(async (tx) => {
-      for (const { sentinelId, kind, userId, summary, detectedAt } of pulled) {
+      for (const { sentinelId, kind, userId, summary, severity, detectedAt } of pulled) {
         await tx
           .insert(authSecurityDetection)
           .values({
@@ -964,14 +939,17 @@ export class IdentityService {
             // Sentinel can name a user who has deleted the account since.
             userId: userId && sql`(select ${user.id} from ${user} where ${user.id} = ${userId})`,
             summary,
+            severity,
             detectedAt,
           })
           .onConflictDoUpdate({
             target: authSecurityDetection.sentinelId,
+            // A review stays: Sentinel naming the detection again does not reopen it.
             set: {
               kind,
               userId: sql`excluded.user_id`,
               summary,
+              severity,
               detectedAt,
               updatedAt: new Date(),
             },

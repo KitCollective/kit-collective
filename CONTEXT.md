@@ -449,8 +449,16 @@ A User in Expo. The same row can later hold Staff access. Not a separate account
 _Avoid_: a dedicated admin user table; a Better Auth user beside `User`; locking `role=admin` out of Expo
 
 **Waitlist signup**:
-An e-mail left on the public landing page (Astro) before the app is out, with where on the page it came from. Stored lower case in **`waitlist_signup`**, one row per e-mail. Not a Collector, not linked to a User, and not consent to news mail: it is used only to tell the person the app is out. `POST /v1/waitlist` is public and capped per IP; a known e-mail gets the same answer as a new one.
-_Avoid_: creating a User or Identity from a signup; reusing the list for marketing mail; telling the caller whether an e-mail was already on the list
+An e-mail left on the public landing page (Astro) before the app is out, with where on the page it came from. Stored lower case in **`waitlist_signup`**, one row per e-mail. Not a Collector and not linked to a User. A signup also asks for the newsletter, launch notice included; it is **Newsletter consent** only once confirmed from the mail. A row without a consent text version was made under the old promise and may get the launch mail only. `POST /v1/waitlist` is public and capped per IP; a known e-mail gets the same answer as a new one.
+_Avoid_: creating a User or Identity from a signup; sending anything but the launch mail to a row without confirmed consent; telling the caller whether an e-mail was already on the list
+
+**Newsletter consent**:
+Confirmed permission for marketing e-mail from KitCollective to one address, withdrawable at any time. The launch notice is part of it. Given under one **consent text version**: an immutable record of the Danish text the person was shown (`newsletter-da-1` is the first).
+_Avoid_: counting a signup as consent before it is confirmed; editing a published consent text instead of adding a version
+
+**Consent ledger**:
+The insert-only history that proves **Newsletter consent**, in **`marketing_consent_event`**. The e-mail is the subject. The state of an address is its latest `confirmed`, `withdrawn` or `suppressed` event per purpose; with none there is no consent, and `requested` and `confirmation_sent` change nothing. There is no status column. No IP address and no user agent.
+_Avoid_: updating or deleting an event (only the retention job may delete); deleting the proof together with the **Waitlist signup**
 
 **Profile** (UI: **Profil**):
 Own collector place in Expo tab slot 5 — identity card, favorites drill, and settings under one person tab. Own Auth events and “log out everywhere” live under settings. Since 2026-12-01 the identity card leads with the collection: the Collector's newest UserJerseys, how many there are, and the **Sides collected** (the distinct Clubs and NationalTeams among the Collector's own UserJerseys, private ones included, counted from the own jersey list; nothing new is stored). Not Peer profile.

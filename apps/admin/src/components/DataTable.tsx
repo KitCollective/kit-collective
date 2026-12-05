@@ -1,4 +1,5 @@
 import {
+  Fragment,
   type KeyboardEvent,
   type MouseEvent,
   type ReactNode,
@@ -6,6 +7,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { CountryName } from "./Flag.js";
 import { Menu, type MenuItem } from "./Menu.js";
 
 export type SortState = { key: string; direction: "asc" | "desc" } | null;
@@ -14,10 +16,29 @@ export type SortState = { key: string; direction: "asc" | "desc" } | null;
 export type DataTableFilter = {
   key: string;
   label: string;
-  values: readonly { value: string; label: string; count: number }[];
+  /** `flag`: a country's ISO 3166 code, shown as its flag before the name (Admin 2.0 · 5). */
+  values: readonly { value: string; label: string; count: number; flag?: string | null }[];
   selected: readonly string[];
   onChange: (selected: string[]) => void;
 };
+
+/**
+ * A filter's values from its facet, with every chosen value kept: the API leaves a value with
+ * no rows out of its facet, and a chosen one must still show by its name, with 0 rows.
+ */
+export function facetValues<T extends string>(
+  facets: readonly { value: T; count: number }[] | undefined,
+  selected: readonly T[],
+  label: (value: T) => string,
+): DataTableFilter["values"] {
+  const counted = facets ?? [];
+  return [
+    ...counted,
+    ...selected
+      .filter((value) => !counted.some((facet) => facet.value === value))
+      .map((value) => ({ value, count: 0 })),
+  ].map((facet) => ({ value: facet.value, label: label(facet.value), count: facet.count }));
+}
 
 export type DataTableColumn<Row> = {
   key: string;
@@ -32,6 +53,11 @@ export type DataTableColumn<Row> = {
 };
 
 const SEARCH_PAUSE_MS = 300;
+
+/** A row's menu; a row with no actions has none (ticket 48: a closed proposal). */
+function RowMenu({ label, items }: { label: string; items: readonly MenuItem[] }) {
+  return items.length > 0 ? <Menu label={label} items={items} /> : null;
+}
 
 /** Highlights each case-insensitive occurrence of `term` in `text`. */
 export function markMatches(text: string, term: string): ReactNode {
@@ -93,6 +119,9 @@ function isTyping(target: EventTarget | null): boolean {
   );
 }
 
+/** A list with no search: the empty term, sent nowhere. */
+const NO_SEARCH = { value: "", placeholder: "", onChange: () => {} };
+
 /**
  * The Admin 2.0 data table (docs/design-system.md, Revision 2026-12-04; ticket 43): search with the
  * match highlighted, a sortable header, hidden columns, density, a footer of matched and total
@@ -110,7 +139,7 @@ export function DataTable<Row>({
   loading,
   error,
   onRetry,
-  search,
+  search: searchProp,
   sort,
   onSort,
   page,
@@ -129,12 +158,14 @@ export function DataTable<Row>({
   rows: readonly Row[] | null;
   rowKey: (row: Row) => string;
   rowLabel: (row: Row) => string;
-  onOpen: (row: Row) => void;
+  /** Opens a row's record page; without it the rows do not open (a list with no record page). */
+  onOpen?: (row: Row) => void;
   menu?: (row: Row) => readonly MenuItem[];
   loading: boolean;
   error: string | null;
   onRetry: () => void;
-  search: { value: string; placeholder: string; onChange: (value: string) => void };
+  /** Left out for a list the API cannot search: no field, and `/` does nothing. */
+  search?: { value: string; placeholder: string; onChange: (value: string) => void };
   sort: SortState;
   onSort: (next: SortState) => void;
   page: number;
@@ -147,6 +178,7 @@ export function DataTable<Row>({
   filters?: readonly DataTableFilter[];
   onClearFilters?: () => void;
 }) {
+  const search = searchProp ?? NO_SEARCH;
   const [typed, setTyped] = useState(search.value);
   const sent = useRef(search.value);
   const sendSearch = useRef(search.onChange);
@@ -247,7 +279,7 @@ export function DataTable<Row>({
     }
     if (event.key === "Enter" || event.key === " ") {
       event.preventDefault();
-      onOpen(row);
+      onOpen?.(row);
     } else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
       event.preventDefault();
       const next = index + (event.key === "ArrowDown" ? 1 : -1);
@@ -263,7 +295,7 @@ export function DataTable<Row>({
     if (event.target instanceof Element && event.target.closest(".menu")) {
       return;
     }
-    onOpen(row);
+    onOpen?.(row);
   }
 
   let body: ReactNode;
@@ -305,6 +337,7 @@ export function DataTable<Row>({
       <tr
         key={rowKey(row)}
         data-row
+        className={onOpen ? undefined : "data-table-row--static"}
         tabIndex={index === focused ? 0 : -1}
         aria-label={rowLabel(row)}
         onFocus={() => setFocused(index)}
@@ -321,7 +354,7 @@ export function DataTable<Row>({
         ))}
         {menu ? (
           <td className="data-table-row-actions">
-            <Menu label={`Actions for ${rowLabel(row)}`} items={menu(row)} />
+            <RowMenu label={`Actions for ${rowLabel(row)}`} items={menu(row)} />
           </td>
         ) : null}
       </tr>
@@ -332,24 +365,26 @@ export function DataTable<Row>({
     <div className="data-table-block">
       {above}
       <div className="toolbar data-table-toolbar">
-        <label className="data-table-search">
-          <span className="sr-only">{search.placeholder}</span>
-          <input
-            ref={searchRef}
-            className="search-field"
-            type="search"
-            placeholder={search.placeholder}
-            value={typed}
-            onChange={(event) => setTyped(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === "Escape") {
-                event.preventDefault();
-                clearSearch();
-              }
-            }}
-          />
-          {typed ? null : <kbd className="data-table-search-hint">/</kbd>}
-        </label>
+        {searchProp ? (
+          <label className="data-table-search">
+            <span className="sr-only">{search.placeholder}</span>
+            <input
+              ref={searchRef}
+              className="search-field"
+              type="search"
+              placeholder={search.placeholder}
+              value={typed}
+              onChange={(event) => setTyped(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === "Escape") {
+                  event.preventDefault();
+                  clearSearch();
+                }
+              }}
+            />
+            {typed ? null : <kbd className="data-table-search-hint">/</kbd>}
+          </label>
+        ) : null}
         {filters.length > 0 ? (
           <div className="data-table-filters" ref={filtersRef}>
             <div className="menu">
@@ -400,7 +435,11 @@ export function DataTable<Row>({
                           )
                         }
                       >
-                        <span>{option.label}</span>
+                        {option.flag === undefined ? (
+                          <span>{option.label}</span>
+                        ) : (
+                          <CountryName code={option.flag} name={option.label} />
+                        )}
                         <span className="menu-item-count">{option.count}</span>
                       </button>
                     );
@@ -425,12 +464,20 @@ export function DataTable<Row>({
                   onClick={() => setFilterOpen(filter.key)}
                 >
                   <span className="filter-token-field">{filter.label}</span>
-                  {filter.selected
-                    .map(
-                      (value) =>
-                        filter.values.find((option) => option.value === value)?.label ?? value,
-                    )
-                    .join(", ")}
+                  {filter.selected.map((value, index) => {
+                    const option = filter.values.find((entry) => entry.value === value);
+                    const name = option?.label ?? value;
+                    return (
+                      <Fragment key={value}>
+                        {index > 0 ? ", " : null}
+                        {option?.flag === undefined ? (
+                          name
+                        ) : (
+                          <CountryName code={option.flag} name={name} />
+                        )}
+                      </Fragment>
+                    );
+                  })}
                 </button>
                 <button
                   type="button"
@@ -497,7 +544,7 @@ export function DataTable<Row>({
 
       <div className="data-table-wrap">
         <table
-          className={`data-table data-table--v2${loading ? " data-table--loading" : ""}`}
+          className={`data-table${loading ? " data-table--loading" : ""}`}
           data-density={compact ? "compact" : "regular"}
           aria-label={label}
           aria-busy={loading}

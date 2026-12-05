@@ -215,7 +215,8 @@ describe("Admin auth ops page, and reading Auth security does not write", () => 
     });
 
     it("keeps the total on a page past the end", async () => {
-      expect(await read(`${url}?offset=5000`, schema)).toEqual({ total: await total(), rows: [] });
+      const past = await read(`${url}?offset=5000`, schema);
+      expect({ total: past.total, rows: past.rows }).toEqual({ total: await total(), rows: [] });
     });
 
     it.each([
@@ -289,6 +290,18 @@ describe("Admin auth ops page, and reading Auth security does not write", () => 
 
     expect(await storedOne("gone")).toMatchObject({ userId: null, summary: "Summary gone" });
     expect(await storedOne("after")).toBeDefined();
+  });
+
+  it("keeps Sentinel's severity when it is one Admin knows, and none otherwise", async () => {
+    sentinelAnswer = answerWith([
+      detected("rated", { severity: "HIGH" }),
+      detected("odd", { severity: "critical" }),
+      detected("unrated"),
+    ]);
+    expect((await refresh()).statusCode).toBe(204);
+    expect((await storedOne("rated"))?.severity).toBe("high");
+    expect((await storedOne("odd"))?.severity).toBeNull();
+    expect((await storedOne("unrated"))?.severity).toBeNull();
   });
 
   it("takes a bare list from Sentinel too", async () => {

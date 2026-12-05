@@ -27,6 +27,10 @@ export default function CaptureFlowLayout() {
           options={{ headerShown: false, animation: reduceMotion ? "none" : "fade" }}
         />
         <Stack.Screen
+          name="stage"
+          options={{ headerShown: false, animation: reduceMotion ? "none" : "fade" }}
+        />
+        <Stack.Screen
           name="overview"
           options={{ headerShown: false, animation: stackScreenMotion(reduceMotion) }}
         />

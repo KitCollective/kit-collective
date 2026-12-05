@@ -18,6 +18,8 @@ const migrationsFolder = path.join(
 const DATABASE_URL =
   process.env.API_TEST_DATABASE_URL ?? "postgresql://kit:kit@localhost:5432/kit_api_test";
 
+const OFFER_REASON = "Price test for the spring";
+
 const inDays = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString();
 
 type Account = { id: string; email: string; token: string };
@@ -63,7 +65,8 @@ describe("Comp and Offer changes are audited", () => {
       method: "PATCH",
       url: "/v1/admin/billing/offer",
       headers: { authorization: `Bearer ${as.token}` },
-      payload: body,
+      // Ticket 50: every Offer change carries a reason.
+      payload: { ...body, reason: OFFER_REASON },
     });
   }
 
@@ -247,7 +250,7 @@ describe("Comp and Offer changes are audited", () => {
           target: { type: "offer", id: offerId, label: null },
           before: { trialEnabled: liveOffer.trialEnabled, trialDays: liveOffer.trialDays },
           after: { trialEnabled: !liveOffer.trialEnabled, trialDays: 14 },
-          reason: null,
+          reason: OFFER_REASON,
         },
       ]);
     });
@@ -260,7 +263,8 @@ describe("Comp and Offer changes are audited", () => {
     });
 
     it.each([
-      ["nothing changes", () => patchOffer(liveOffer), 200],
+      // Ticket 50: an unchanged Offer cannot be saved.
+      ["nothing changes", () => patchOffer(liveOffer), 400],
       ["a bad body", () => patchOffer({ ...liveOffer, trialDays: -1 }), 400],
       ["a Collector caller", () => patchOffer(liveOffer, collector), 403],
     ])("writes nothing when %s", async (_case, change, status) => {

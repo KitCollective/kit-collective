@@ -350,7 +350,8 @@ describe("Fetch kits on the club page", () => {
   it("keeps the club's season free to choose, and shows another season's own run", async () => {
     await open();
     await fetchKits();
-    const select = host.querySelector("select");
+    // The season is the shared Select's trigger (ticket 53).
+    const select = host.querySelector<HTMLButtonElement>("#club-season");
     expect(select?.disabled).toBe(false);
 
     await go(`/stamdata/clubs/${A}?tab=jerseys&season=${S2}`);

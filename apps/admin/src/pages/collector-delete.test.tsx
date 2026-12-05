@@ -59,6 +59,7 @@ async function answer(url: URL, init?: RequestInit): Promise<Response> {
       adminCount: 2,
       createdAt: "2026-01-01T00:00:00.000Z",
       monogram: "CO",
+      handle: "collector_kits",
       entitlement,
       suspended: null,
     });
@@ -66,11 +67,16 @@ async function answer(url: URL, init?: RequestInit): Promise<Response> {
   if (path === `/admin/collectors/${COLLECTOR}/auth-events`) {
     return json({ events: [] });
   }
-  if (path === `/admin/collectors/${COLLECTOR}/jerseys`) {
-    return json({ total: 0, rows: [] });
+  if (path === "/admin/collectors/jerseys") {
+    return json({ total: 0, totalAll: 0, facets: { visibility: [], state: [] }, rows: [] });
   }
   if (path === "/admin/audit") {
-    return json({ total: 0, rows: [] });
+    return json({
+      total: 0,
+      totalAll: 0,
+      facets: { action: [], targetType: [], actor: [] },
+      rows: [],
+    });
   }
   throw new Error(`Unexpected request ${method} ${path}`);
 }

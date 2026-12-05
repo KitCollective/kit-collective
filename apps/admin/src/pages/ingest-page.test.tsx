@@ -77,7 +77,16 @@ async function answer(url: URL): Promise<Response> {
     }
     const status = url.searchParams.get("status");
     const shown = status ? rows.filter((row) => row.status === status) : rows;
-    return json({ total: shown.length, rows: shown });
+    const statuses = new Map<string, number>();
+    for (const row of rows) {
+      statuses.set(row.status, (statuses.get(row.status) ?? 0) + 1);
+    }
+    return json({
+      total: shown.length,
+      totalAll: rows.length,
+      facets: { status: [...statuses].map(([value, count]) => ({ value, count })) },
+      rows: shown,
+    });
   }
   if (path === "/admin/ingest/budget") {
     return json(budget);
@@ -99,6 +108,7 @@ async function open(entry = "/ingest") {
       <Route element={<AdminShell />}>
         <Route path="/ingest" element={<IngestPage />} />
         <Route path="/stamdata" element={<p>Master data</p>} />
+        <Route path="/ingest/jobs/:id" element={<p>A job</p>} />
       </Route>,
     ),
     { initialEntries: [entry] },
@@ -119,18 +129,24 @@ const lastRead = () => reads[reads.length - 1];
 const bodyRows = () => [...host.querySelectorAll<HTMLTableRowElement>("tbody > tr")];
 const text = () => host.textContent ?? "";
 
-async function choose(label: string, value: string) {
-  const select = [...host.querySelectorAll<HTMLSelectElement>("select")].find(
-    (element) => host.querySelector(`label[for="${element.id}"]`)?.textContent === label,
-  );
-  if (!select) {
-    throw new Error(`No select ${label}`);
+/** Opens a filter from the Filter button and toggles one of its values. */
+async function pick(filter: string, value: string) {
+  const byText = (selector: string, name: string) =>
+    [...document.querySelectorAll<HTMLButtonElement>(selector)].find(
+      (element) => element.textContent?.trim() === name,
+    );
+  for (const [selector, name] of [
+    ["button", "Filter"],
+    ['[role="menuitem"]', filter],
+    ['[role="menuitemcheckbox"]', value],
+  ] as const) {
+    const element = byText(selector, name);
+    if (!element) {
+      throw new Error(`Nothing to click: ${name}`);
+    }
+    await act(async () => element.click());
+    await settle();
   }
-  await act(async () => {
-    Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")?.set?.call(select, value);
-    select.dispatchEvent(new Event("change", { bubbles: true }));
-  });
-  await settle();
 }
 
 beforeEach(() => {
@@ -212,15 +228,24 @@ describe("The Ingest place (ticket 34)", () => {
     expect(second).toContain("1 quarantined");
   });
 
-  it("filters by status in the address", async () => {
+  it("filters by status with counts, in the address (ticket 47)", async () => {
     await open();
-    await choose("Status", "paused_blocked");
+    await pick("Status", "Paused (blocked)1");
     expect(lastRead()?.get("status")).toBe("paused_blocked");
     expect(router.state.location.search).toContain("status=paused_blocked");
     expect(bodyRows()).toHaveLength(1);
+    expect(host.querySelector(".record-count")?.textContent).toBe("1–1 of 1 · filtered from 2");
+    expect(host.querySelector("#ingest-status")).toBeNull();
 
-    await choose("Status", "");
+    await pick("Status", "Paused (blocked)1");
     expect(lastRead()?.has("status")).toBe(false);
+  });
+
+  it("opens a job from its row", async () => {
+    await open();
+    await act(async () => bodyRows()[0]?.click());
+    await settle();
+    expect(router.state.location.pathname).toMatch(/^\/ingest\/jobs\//);
   });
 
   it("says when there are no jobs", async () => {
@@ -230,10 +255,50 @@ describe("The Ingest place (ticket 34)", () => {
     expect(text()).not.toContain("Could not be loaded.");
   });
 
+  it("switches Jobs, Issues, Coverage and Mappings with a Segmented control (ticket 47)", async () => {
+    await open("/ingest?status=paused_blocked");
+    const options = () =>
+      [...host.querySelectorAll<HTMLButtonElement>(".segmented-option")].map((option) => [
+        option.textContent,
+        option.getAttribute("aria-pressed"),
+      ]);
+    expect(options()).toEqual([
+      ["Jobs", "true"],
+      ["Issues", "false"],
+      ["Coverage", "false"],
+      ["Mappings", "false"],
+    ]);
+    expect(host.querySelector(".chip-group")).toBeNull();
+    const issues = [...host.querySelectorAll<HTMLButtonElement>(".segmented-option")].find(
+      (option) => option.textContent === "Issues",
+    );
+    await act(async () => issues?.click());
+    await settle();
+    // A view keeps none of the other view's filters.
+    expect(router.state.location.search).toBe("?view=issues");
+  });
+
+  it("shows the budget as label over value, not tiles (ticket 47)", async () => {
+    await open();
+    const panel = host.querySelector('section[aria-label="Credit budget"]');
+    expect(panel?.classList.contains("summary-panel")).toBe(false);
+    expect(panel?.querySelector(".stats-row")).toBeNull();
+    const details = [...(panel?.querySelectorAll("dl.ingest-budget > div") ?? [])].map((pair) => [
+      pair.querySelector("dt")?.textContent,
+      pair.querySelector("dd")?.textContent,
+    ]);
+    expect(details).toEqual([
+      ["Remaining this month", "2960 credits"],
+      ["Used this month", "40 credits"],
+      ["Monthly budget", "3000 credits"],
+      ["Active jobs", String(budget.activeJobs)],
+    ]);
+  });
+
   it("does not look empty when the jobs could not be read", async () => {
     failing = true;
     await open();
-    expect(text()).toContain("Could not be loaded.");
+    expect(host.querySelector(".data-table-message")?.textContent).toContain("It is down.");
     expect(text()).not.toContain("No ingest jobs");
   });
 });

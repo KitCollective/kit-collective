@@ -100,7 +100,7 @@ describe("Admin addresses (ticket 41)", () => {
     ["/stamdata?table=league&page=2", "/competitions?page=2"],
     ["/collectors?table=reports", "/reports"],
     ["/collectors?table=conversations&q=anna", "/conversations?q=anna"],
-    ["/collectors?table=auth-security", "/security?table=auth-security"],
+    ["/collectors?table=auth-security", "/security?view=detections"],
     ["/collectors/offers", "/offer"],
   ])("opens %s at %s", async (entry, expected) => {
     await open(entry);
@@ -115,16 +115,25 @@ describe("Admin addresses (ticket 41)", () => {
     ).toContain("Reports");
     await act(async () => router.navigate("/security"));
     await settle();
-    expect(userDataChips()).toEqual(["Auth events", "Auth security"]);
+    // Security switches its two views with the Segmented control, not table chips (ticket 49).
+    expect(userDataChips()).toEqual([]);
+    expect(
+      [...host.querySelectorAll(".segmented-option span:first-child")].map((s) => s.textContent),
+    ).toEqual(["Sign-ins", "Detections"]);
     await act(async () => router.navigate("/vision"));
     await settle();
-    expect(userDataChips()).toEqual(["Vision labels", "Vision improve"]);
+    // Saves and Proposals are the Vision Matcher's two views (ticket 48).
+    expect(userDataChips()).toEqual([]);
+    expect(
+      [...host.querySelectorAll(".segmented-option span:first-child")].map((s) => s.textContent),
+    ).toEqual(["Saves", "Proposals"]);
   });
 
   it("shows one Master Data table per place, without the old table tabs", async () => {
     await open("/competitions");
     expect(host.querySelector('[role="tablist"][aria-label="Master Data tables"]')).toBeNull();
-    expect(host.textContent).toContain("leagues");
+    // The place is Competitions since the shared table (ticket 47).
+    expect(host.textContent).toContain("competitions");
   });
 
   it("keeps a drill page at its address", async () => {

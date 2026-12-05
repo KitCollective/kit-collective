@@ -101,15 +101,12 @@ for (const rule of rules) {
   }
 }
 
-const activeTopTabRule = rules.find((rule) =>
-  rule.selector.includes('.top-tab[aria-current="page"]'),
-);
-if (activeTopTabRule) {
-  if (!activeTopTabRule.body.includes("border-bottom-color: var(--fill-primary)")) {
-    violations.push(
-      `${cssPath}: .top-tab[aria-current="page"] must use border-bottom-color: var(--fill-primary) for the active underline`,
-    );
-  }
+// The old shell's top tabs are gone (ticket 53): views are a Segmented control and places are in
+// the rail (docs/design-system.md, Revision 2026-12-04). No `.top-tab` rule may come back.
+for (const rule of rules.filter((candidate) => /\.top-tabs?(?![\w-])/.test(candidate.selector))) {
+  violations.push(
+    `${cssPath}: ${rule.selector} is the old shell's top tab — use the rail or a Segmented control`,
+  );
 }
 
 const loginCardRule = rules.find((rule) => rule.selector === ".login-card");

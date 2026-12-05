@@ -206,17 +206,17 @@ describe("A suspended Collector is gone for everyone else", () => {
     await app.getHttpAdapter().getInstance().ready();
 
     staff = await register("others-staff@example.com");
-    suspended = await register("others-suspended@example.com");
+    // The suspended Collector is the middle of three ids, so a peer sorts on each side of them.
+    const trio: [Account, Account, Account] = [
+      await register("others-one@example.com"),
+      await register("others-two@example.com"),
+      await register("others-three@example.com"),
+    ];
+    [lowerPeer, suspended, upperPeer] = trio.sort((a, b) => (a.id < b.id ? -1 : 1));
     viewer = await register("others-viewer@example.com");
     third = await register("others-third@example.com");
     await db.update(user).set({ role: "admin" }).where(eq(user.id, staff.id));
-    const peers: Account[] = [];
-    while (!peers.some((p) => p.id < suspended.id) || !peers.some((p) => p.id > suspended.id)) {
-      peers.push(await register(`others-peer-${peers.length}@example.com`));
-      await db.delete(authThrottleHit);
-    }
-    lowerPeer = peers.find((p) => p.id < suspended.id) ?? viewer;
-    upperPeer = peers.find((p) => p.id > suspended.id) ?? viewer;
+    await db.delete(authThrottleHit);
 
     const [dk] = await db.insert(country).values({ iso3166: "DK" }).returning({ id: country.id });
     const [lg] = await db

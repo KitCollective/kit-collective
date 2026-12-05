@@ -1,4 +1,3 @@
-import { Image } from "expo-image";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 import Animated, {
@@ -24,6 +23,7 @@ import {
   finaleCard,
   landingHaptic,
 } from "@/capture/stage-finale-model";
+import { StagePhoto } from "@/capture/stage-photo";
 import { performHaptic, useKitTheme } from "@/kit-theme";
 import type { Theme } from "@/kit-theme/theme";
 import { Button, Inline, Inset, Stack, Text } from "@/ui";
@@ -258,12 +258,7 @@ export function StageFinale({
                 accessibilityLabel={`${view.best.heading}, ${view.best.label}`}
                 testID="stage-finale-best"
               >
-                <Image
-                  source={{ uri: view.best.uri }}
-                  contentFit="cover"
-                  transition={0}
-                  style={style.bestPhoto}
-                />
+                <StagePhoto uri={view.best.uri} style={style.bestPhoto} />
                 <View style={{ flex: 1 }}>
                   <Stack gap="xxs">
                     <Text variant="caption" color="contentSecondary">
@@ -446,7 +441,7 @@ function FinaleCard({
       style={[style.card, moved, { zIndex: index === 0 ? count : index }]}
       testID={`stage-finale-card-${index}`}
     >
-      <Image source={{ uri }} contentFit="cover" transition={0} style={style.image} />
+      <StagePhoto uri={uri} style={style.image} />
     </Animated.View>
   );
 }

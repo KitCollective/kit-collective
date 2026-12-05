@@ -10,6 +10,7 @@ type Bid = FromCollector &
 
 export type PushEvent =
   | { kind: "sorting-done"; recipientId: string; sessionId: string }
+  | { kind: "jerseys-ready"; recipientId: string; sessionId: string; count: number }
   | (Bid & { kind: "bid-new" })
   | (Bid & { kind: "bid-accepted" })
   | (Bid & {

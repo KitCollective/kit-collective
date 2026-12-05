@@ -165,9 +165,29 @@ export type Authenticity = (typeof AUTHENTICITY_VALUES)[number];
 export const VISION_EVAL_CLASSES = ["accepted", "alias", "coverage", "model", "transport"] as const;
 export type VisionEvalClass = (typeof VISION_EVAL_CLASSES)[number];
 
+/** The outcome of a Save in the words Staff reads, one per eval class (ticket 48). Display only. */
+export const VISION_OUTCOME_WORDS: Record<VisionEvalClass, string> = {
+  accepted: "Accepted",
+  alias: "Unknown name",
+  coverage: "Not in catalog",
+  model: "Wrong guess",
+  transport: "No suggestion",
+};
+
+/** The outcomes that are a miss: every eval class but `accepted`. */
+export const VISION_MISS_CLASSES = ["alias", "coverage", "model", "transport"] as const;
+export type VisionMissClass = (typeof VISION_MISS_CLASSES)[number];
+
 /** Staff-gated Vision improve proposal kind — CatalogLabel alias, seed backlog, or prompt ticket. */
 export const VISION_IMPROVE_KINDS = ["alias", "seed", "prompt"] as const;
 export type VisionImproveKind = (typeof VISION_IMPROVE_KINDS)[number];
+
+/** The miss each proposal kind would fix: the eval class that proposes it. */
+export const VISION_IMPROVE_KIND_OUTCOME: Record<VisionImproveKind, VisionMissClass> = {
+  alias: "alias",
+  seed: "coverage",
+  prompt: "model",
+};
 
 /** Vision improve lifecycle. New upserts are proposed; seed/prompt Apply is noted only. */
 export const VISION_IMPROVE_STATUSES = ["proposed", "applied", "dismissed", "noted"] as const;
@@ -237,13 +257,31 @@ export {
   VISION_MATCHER_WINDOW_DAYS,
 } from "./billing.js";
 export {
+  CONSENT_CHANNELS,
+  CONSENT_EVENTS,
+  CONSENT_PURPOSES,
+  CONSENT_SURFACES,
+  CONSENT_TEXT_VERSION_IDS,
+  CONSENT_TEXT_VERSIONS,
+  type ConsentChannel,
+  type ConsentEvent,
+  type ConsentPurpose,
+  type ConsentSurface,
+  type ConsentTextVersion,
+  type ConsentTextVersionId,
+} from "./consent.js";
+export {
   countryCodesForIso3166,
   EUROPEAN_COUNTRIES,
   type EuropeanCountry,
   europeanCountryByIso3166,
 } from "./countries.js";
 export {
+  AUTH_DETECTION_SEVERITIES,
+  AUTH_DETECTION_STATES,
   AUTH_EVENT_KINDS,
+  type AuthDetectionSeverity,
+  type AuthDetectionState,
   type AuthEventKind,
   HANDLE_MAX_LENGTH,
   HANDLE_MIN_LENGTH,

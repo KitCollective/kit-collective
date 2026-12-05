@@ -60,6 +60,7 @@ const collector = (which: string) => ({
   adminCount: 2,
   createdAt: "2026-01-01T00:00:00.000Z",
   monogram: "CO",
+  handle: "collector_kits",
   entitlement,
   suspended: null,
 });
@@ -136,8 +137,14 @@ function body(path: string): unknown {
       hiddenByStaff: null,
     };
   }
-  if (path.endsWith("/jerseys") || path === "/admin/audit") {
+  if (path === "/admin/collectors/jerseys") {
+    return { total: 0, totalAll: 0, facets: { visibility: [], state: [] }, rows: [] };
+  }
+  if (path.endsWith("/jerseys")) {
     return noRows;
+  }
+  if (path === "/admin/audit") {
+    return { ...noRows, totalAll: 0, facets: { action: [], targetType: [], actor: [] } };
   }
   const clubSeason = path.match(/^\/admin\/catalog\/club-seasons\/([^/]+)\/([^/]+)$/);
   if (clubSeason) {
@@ -253,7 +260,6 @@ afterEach(async () => {
 describe("Loading", () => {
   it.each([
     ["/account", "/identity/auth-events", "No Auth events"],
-    [`/collectors/${A}`, "/jerseys", "No jerseys"],
     [`/collectors/${A}`, `${A}/auth-events`, "No Auth events"],
     [`/stamdata/leagues/${A}`, A, "No seasons"],
     [`/stamdata/players/${A}`, A, "No club seasons"],
@@ -265,6 +271,17 @@ describe("Loading", () => {
     await release(part);
     expect(text()).toContain(empty);
     expect(text()).not.toContain("Loading");
+  });
+
+  // A Collector's jerseys are the shared data table: busy rows while loading, no text (ticket 46).
+  it("keeps a Collector's jerseys busy, not empty, while they load", async () => {
+    hold("/jerseys");
+    await open(`/collectors/${A}`);
+    expect(text()).not.toContain("No jerseys");
+    expect(host.querySelector('table[aria-busy="true"]')).not.toBeNull();
+    await release("/jerseys");
+    expect(text()).toContain("No jerseys yet");
+    expect(host.querySelector('table[aria-busy="true"]')).toBeNull();
   });
 
   it("is a skeleton on the club page, not an empty squad", async () => {
@@ -293,7 +310,6 @@ describe("Loading", () => {
 describe("A part that could not be read", () => {
   it.each([
     ["/account", "/auth-events", "No Auth events"],
-    [`/collectors/${A}`, "/jerseys", "No jerseys"],
     [`/collectors/${A}`, "/auth-events", "No Auth events"],
   ])("on %s is not empty (%s)", async (entry, part, empty) => {
     failing = part;
@@ -302,10 +318,19 @@ describe("A part that could not be read", () => {
     expect(text()).not.toContain(empty);
   });
 
+  // The jerseys' table says so in its own body, with Retry (Admin 2.0 · 5, Data table).
+  it("says a Collector's jerseys could not be read, in their table, and keeps the rest", async () => {
+    failing = "/jerseys";
+    await open(`/collectors/${A}`);
+    expect(host.querySelector(".data-table-message")?.textContent).toContain("It is down.");
+    expect(text()).not.toContain("No jerseys");
+    expect(text()).toContain("Grant comp");
+  });
+
   it("does not hide the collector when only the Auth events are down", async () => {
     failing = "/auth-events";
     await open(`/collectors/${A}`);
-    expect(text()).toContain("Revoke sessions");
+    expect(text()).toContain("Grant comp");
   });
 });
 
@@ -350,6 +375,9 @@ describe("Moving from one record to the next", () => {
 
 describe("A change on the page", () => {
   async function grant() {
+    // Staff access sits in the record page's More actions menu (ticket 46).
+    const more = host.querySelector<HTMLButtonElement>('button[aria-label="More actions"]');
+    await act(async () => more?.click());
     for (const label of ["Grant Staff access", "Grant access"]) {
       const target = [...host.querySelectorAll("button")].find(
         (element) => element.textContent === label,
@@ -365,7 +393,7 @@ describe("A change on the page", () => {
     await grant();
     // The Staff actions section reads the audit log again; the collector is not read again.
     expect(reads).toEqual([`/admin/collectors/${A}/role`, "/admin/audit"]);
-    expect(text()).toContain("Remove Staff access");
+    expect(host.querySelector(".record-rail")?.textContent).toContain("RoleStaff");
   });
 
   it("does not replace the collector that was opened meanwhile", async () => {
@@ -382,23 +410,32 @@ describe("A change on the page", () => {
 describe("The club page's address", () => {
   it("holds the tab and the season", async () => {
     await open(`/stamdata/clubs/${A}`);
-    const tab = [...host.querySelectorAll<HTMLElement>('[role="tab"]')].find(
-      (element) => element.textContent === "Jerseys",
-    );
+    const views = () => [
+      ...host.querySelectorAll<HTMLElement>("fieldset.segmented button[aria-pressed]"),
+    ];
+    expect(host.querySelector("fieldset.segmented legend")?.textContent).toBe("Club records");
+    expect(views().map((view) => view.textContent)).toEqual(["Players", "Jerseys", "Honours"]);
+    const tab = views().find((element) => element.textContent === "Jerseys");
     await act(async () => tab?.click());
-    const select = host.querySelector("select");
-    await act(async () => {
-      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")?.set?.call(select, S2);
-      select?.dispatchEvent(new Event("change", { bubbles: true }));
-    });
+    // The season is the shared Select (ticket 53): open it and pick 2023/24 (S2).
+    const season = () => host.querySelector<HTMLButtonElement>("#club-season");
+    await act(async () => season()?.click());
+    const option = [...document.querySelectorAll<HTMLElement>('[role="option"]')].find(
+      (element) => element.textContent === "2023/24",
+    );
+    await act(async () => option?.click());
     await settle();
     const { pathname, search } = router.state.location;
     await act(async () => root.unmount());
     root = createRoot(host);
     reads = [];
     await open(`${pathname}${search}`);
-    expect(host.querySelector('[role="tab"][aria-selected="true"]')?.textContent).toBe("Jerseys");
-    expect(host.querySelector("select")?.value).toBe(S2);
+    expect(
+      views()
+        .filter((view) => view.getAttribute("aria-pressed") === "true")
+        .map((view) => view.textContent),
+    ).toEqual(["Jerseys"]);
+    expect(season()?.textContent).toBe("2023/24");
     expect(reads.filter((read) => read.includes("club-seasons"))).not.toContain(
       `/admin/catalog/club-seasons/${A}/${S1}`,
     );
