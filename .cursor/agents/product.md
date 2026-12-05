@@ -40,7 +40,7 @@ Preloaded: `grilling`, `domain-modeling`. On demand: `prototype`, `research`, `t
 | `product/research/` | Research notes with sources |
 | `product/decisions/` | Product, money, data, privacy, business and legal decisions |
 | `product/business/` | Plans, pricing, economics |
-| `product/README.md` | The index. Update it in the same commit as the files. |
+| `README.md` in `product/` | The index. Update it in the same commit as the files. |
 
 Tickets are GitHub Issues and the Project in `kit-collective-private`. Read them with `gh`. Code, the glossary, technical ADRs and design rules stay in the public repo.
 
