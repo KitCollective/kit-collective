@@ -20,4 +20,4 @@ At most three. Round two and three read what changed since the last verdict's co
 
 ## UI
 
-When `apps/mobile/**` or a web screen changed, the evidence includes what the screen shows: the ticket's Device flow run with its screenshots, read against the ticket and `docs/design-system.md`. A screen change without that evidence is an unmet criterion. A design rule broken on screen is a broken trust rule when the design system states it; a taste call is a remark.
+When `apps/mobile/**`, Admin or a web screen changed, the evidence includes what the screen shows: screenshots, and a recording where interaction changed, viewable on the pull request or the ticket's private issue at the head under review, read against the ticket and `docs/design-system.md`. Evidence you would have to download from a run is missing evidence. A screen change without that evidence is an unmet criterion. A design rule broken on screen is a broken trust rule when the design system states it; a taste call is a remark.

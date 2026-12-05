@@ -57,7 +57,7 @@ Ask in one AskUserQuestion round with your recommendation first, or set the tick
 To the Reviewer and Nicklas: one pull request into `development`, its body holding:
 1. `Refs` the ticket.
 2. Per criterion: the test as `file :: name`, red before and green now.
-3. The proof lines from `verify` with their results, and for a screen change the Device flow evidence.
+3. The proof lines from `verify` with their results, and for a screen change the evidence, viewable on the pull request or the ticket's private issue (`verify` PROOF.md).
 4. Choices made, with reason.
 5. What could not be proven, and why.
 6. Your model, so the Reviewer can run on another.
