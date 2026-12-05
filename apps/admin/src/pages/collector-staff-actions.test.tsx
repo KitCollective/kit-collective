@@ -70,6 +70,7 @@ async function answer(url: URL, init?: RequestInit): Promise<Response> {
       adminCount: 2,
       createdAt: "2026-01-01T00:00:00.000Z",
       monogram: "CO",
+      handle: "collector_kits",
       entitlement,
       suspended: null,
     });
@@ -78,8 +79,8 @@ async function answer(url: URL, init?: RequestInit): Promise<Response> {
     eventReads += 1;
     return json({ events: [] });
   }
-  if (path === `/admin/collectors/${COLLECTOR}/jerseys`) {
-    return json({ total: 0, rows: [] });
+  if (path === "/admin/collectors/jerseys") {
+    return json({ total: 0, totalAll: 0, facets: { visibility: [], state: [] }, rows: [] });
   }
   if (path === "/admin/audit") {
     auditReads.push(url.searchParams);
@@ -109,6 +110,7 @@ async function answer(url: URL, init?: RequestInit): Promise<Response> {
       adminCount: 3,
       createdAt: "2026-01-01T00:00:00.000Z",
       monogram: "CO",
+      handle: "collector_kits",
       entitlement,
       suspended: null,
     });
@@ -176,6 +178,15 @@ function button(name: string, within: ParentNode = host): HTMLButtonElement {
   );
   if (!found) {
     throw new Error(`No button ${name}`);
+  }
+  return found;
+}
+
+/** The record page's menu of actions that are not its first (ticket 46). */
+function moreActions(): HTMLButtonElement {
+  const found = host.querySelector<HTMLButtonElement>('button[aria-label="More actions"]');
+  if (!found) {
+    throw new Error("No More actions menu");
   }
   return found;
 }
@@ -254,6 +265,7 @@ describe("Staff actions on the Collector page", () => {
 
   it("shows a role change without a reload", async () => {
     await open();
+    await press(moreActions());
     await press(button("Grant Staff access"));
     await press(button("Grant access", sheet()));
 
@@ -267,6 +279,7 @@ describe("Staff actions on the Collector page", () => {
   it("shows a revoke, and reads the Auth events again", async () => {
     await open();
     const before = eventReads;
+    await press(moreActions());
     await press(button("Revoke sessions"));
     await press(button("Revoke sessions", sheet()));
 
@@ -321,7 +334,7 @@ describe("Staff actions on the Collector page", () => {
     await open();
 
     expect(section().textContent).toContain("Could not be loaded.");
-    expect(host.querySelector("h2")?.textContent).toBe("collector@example.com");
+    expect(host.querySelector(".record-header h2")?.textContent).toBe("@collector_kits");
     expect(host.querySelector(".banner-error")).toBeNull();
     expect(button("Grant comp")).toBeDefined();
   });

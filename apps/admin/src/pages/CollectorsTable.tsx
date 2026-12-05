@@ -13,6 +13,7 @@ import { apiFetch } from "../api/client.js";
 import { useApiResource } from "../api/use-api-resource.js";
 import { useAuth } from "../auth/AuthProvider.js";
 import { DataTable, type DataTableColumn, type SortState } from "../components/DataTable.js";
+import { PersonCell } from "../components/IdentityCells.js";
 import { oneOf, useListAddress } from "../components/list-address.js";
 import { Segmented } from "../components/Segmented.js";
 import { Sheet } from "../components/Sheet.js";
@@ -27,7 +28,7 @@ const VIEW_LABELS: Record<(typeof ADMIN_COLLECTOR_VIEWS)[number], string> = {
   suspended: "Suspended",
 };
 
-const PLAN_LABELS: Record<(typeof ADMIN_COLLECTOR_PLAN_VALUES)[number], string> = {
+export const PLAN_LABELS: Record<(typeof ADMIN_COLLECTOR_PLAN_VALUES)[number], string> = {
   comp: "Comp",
   trial: "Trial",
   iap_apple: "Apple",
@@ -47,10 +48,6 @@ function chosen(raw: string | null, allowed: (value: string) => boolean): string
   return (raw ?? "").split(",").filter((value) => value && allowed(value));
 }
 
-function initials(row: AdminCollectorRow): string {
-  return row.handle.slice(0, 2).toUpperCase() || row.monogram;
-}
-
 function columns(): DataTableColumn<AdminCollectorRow>[] {
   return [
     {
@@ -59,20 +56,13 @@ function columns(): DataTableColumn<AdminCollectorRow>[] {
       sortKey: "email",
       identity: true,
       cell: (row, mark) => (
-        <div className="identity-cell">
-          <span
-            className={
-              row.role === "admin" ? "avatar-initials avatar-initials--staff" : "avatar-initials"
-            }
-            aria-hidden="true"
-          >
-            {initials(row)}
-          </span>
-          <div>
-            <div className="data-table-primary">{mark(row.handle)}</div>
-            <div className="data-table-meta">{mark(row.email)}</div>
-          </div>
-        </div>
+        <PersonCell
+          handle={row.handle}
+          email={row.email}
+          staff={row.role === "admin"}
+          monogram={row.monogram}
+          mark={mark}
+        />
       ),
     },
     {

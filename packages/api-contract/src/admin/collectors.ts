@@ -2,6 +2,7 @@ import { ENTITLEMENT_SOURCES, JERSEY_SIZES, KIT_TYPES, USER_JERSEY_PHOTO_ROLES }
 import { z } from "zod";
 import { entitlementSchema } from "../billing/entitlement.js";
 import { jerseyConditionSchema } from "../collection/condition.js";
+import { jerseyVisibilitySchema } from "../collection/visibility.js";
 import { identityRoleSchema } from "../identity/session.js";
 
 /** `safe()`: an offset beyond a safe integer does not fit Postgres and would answer 500. */
@@ -120,6 +121,8 @@ export const adminCollectorUserSchema = z
     adminCount: z.number().int().nonnegative(),
     createdAt: z.string().datetime(),
     monogram: z.string().min(1).max(3),
+    /** The record page names a Collector by handle over e-mail (ticket 46). */
+    handle: z.string(),
     entitlement: entitlementSchema,
     suspended: adminSuspensionSchema.nullable(),
   })
@@ -151,15 +154,38 @@ export const adminCollectorJerseyListSchema = z
 
 export type AdminCollectorJerseyList = z.infer<typeof adminCollectorJerseyListSchema>;
 
+/** The Jerseys list's sorts, and its state filter: Hidden by Staff or not (ticket 46). */
+export const ADMIN_USER_JERSEY_SORTS = ["added", "club", "owner"] as const;
+export const ADMIN_USER_JERSEY_STATES = ["shown", "hidden"] as const;
+
+export const adminUserJerseyQuerySchema = adminPageQuerySchema.extend({
+  q: z.string().trim().optional(),
+  /** One Collector's UserJerseys only; their count is then the list's whole. */
+  owner: z.string().uuid().optional(),
+  sort: z.enum(ADMIN_USER_JERSEY_SORTS).default("added"),
+  direction: z.enum(SORT_DIRECTIONS).default("desc"),
+  /** Filters: values within one are OR, filters are AND. */
+  visibility: z.array(jerseyVisibilitySchema).default([]),
+  state: z.array(z.enum(ADMIN_USER_JERSEY_STATES)).default([]),
+});
+
+export type AdminUserJerseyQuery = z.infer<typeof adminUserJerseyQuerySchema>;
+
 export const adminCollectorJerseyIndexRowSchema = z
   .object({
     id: z.string().uuid(),
     userId: z.string().uuid(),
     userEmail: z.string().email(),
+    userHandle: z.string(),
+    /** Staff owners get the ink avatar (Admin 2.0 · 5, Identity, person). */
+    userRole: identityRoleSchema,
     clubLabel: adminSideLabelSchema,
     seasonLabel: z.string().min(1),
     type: z.enum(KIT_TYPES),
     photoPath: z.string().optional(),
+    visibility: jerseyVisibilitySchema,
+    hiddenByStaff: z.boolean(),
+    createdAt: z.string().datetime(),
   })
   .strict();
 
@@ -167,7 +193,17 @@ export type AdminCollectorJerseyIndexRow = z.infer<typeof adminCollectorJerseyIn
 
 export const adminCollectorJerseyIndexSchema = z
   .object({
-    total: z.number().int().nonnegative(),
+    /** Rows matching the search and the filters. */
+    total: count,
+    /** Every UserJersey (of the owner, when one is given), whatever the search and filters. */
+    totalAll: count,
+    /** Each filter's values with their count under the search and the other filter. */
+    facets: z
+      .object({
+        visibility: z.array(z.object({ value: jerseyVisibilitySchema, count }).strict()),
+        state: z.array(z.object({ value: z.enum(ADMIN_USER_JERSEY_STATES), count }).strict()),
+      })
+      .strict(),
     rows: z.array(adminCollectorJerseyIndexRowSchema),
   })
   .strict();
