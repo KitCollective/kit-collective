@@ -51,7 +51,13 @@ async function answer(url: URL): Promise<Response> {
   }
   if (path === "/admin/reports") {
     countReads += 1;
-    return json({ total: openCount, rows: [] satisfies AdminReportRow[] });
+    return json({
+      total: openCount,
+      totalAll: openCount,
+      views: { open: openCount, actioned: 0, dismissed: 0 },
+      facets: { reason: [], from: [] },
+      rows: [] satisfies AdminReportRow[],
+    });
   }
   throw new Error(`Unexpected request ${path}`);
 }
