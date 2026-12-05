@@ -129,7 +129,7 @@ Settled from the code and this machine (2026-12-05, Git Bash, Claude Code 0.3.32
 
 ### Built (2026-12-05)
 Where the code differs from the plan:
-- The second, rewritten reading runs only for PowerShell and Monitor, so a Bash command is judged exactly as before.
+- The second, rewritten reading by the runners is for PowerShell and Monitor only. Bash is still judged on the text as written, by more patterns in `protect-ratchet.sh`, and the push-behind guard reads backslashes twice for every shell.
 - Command words are lowercased and stripped of path and suffix only when a ratchet or an alias names them. Rewriting every command made nearly every command read twice (13 s).
 - The runner has no main guard: it fails closed on any error, including a broken import. Tests spawn it.
 - The push-behind guard reads a command with backslashes a second time itself.
@@ -137,3 +137,10 @@ Where the code differs from the plan:
 Measured through the runner on Windows, three runs each: 6.9–7.0 s for a command read once, 13.3–13.5 s for a PowerShell command read twice (a backslash path, `Set-Location`).
 
 Follow-ups filed: `.scratch/triage/issues/2026-12-05-ratchet-hooks-run-in-parallel.md` (proposal), `.scratch/triage/issues/2026-12-05-script-tests-fail-on-windows.md` (signal-up).
+
+### Fix round 1 (2026-12-05)
+The first review was red. Fixed, each with a test: the push-behind guard keeps its check of the session directory; the rewrite reads commands behind an assignment or another shell, named `Set-Location`, more switches and `%`; `protect-ratchet.sh` joins line breaks, reads lists, wildcards, braces, pipelines, loops and more ways to overwrite, and no longer reads `||` as a pipe; the holdout guard allows the Scenario CLI written with backslashes. The `protect-ratchet.sh` patterns now run in one `grep`, and anything but "no match" denies.
+
+Measured the same way after the fixes: about 6.2–6.4 s for a command read once, 12.0–12.3 s read twice.
+
+Still open, for Nicklas to accept, since criterion 3 allows no exception: the guards read command text, so the forms listed under `protect-ratchet.sh` in `docs/agents/error-ratcheting.md` pass. A commit message that itself spells a removal of a guard path is denied.

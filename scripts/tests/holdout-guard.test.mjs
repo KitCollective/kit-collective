@@ -181,6 +181,19 @@ test("PowerShell: commands that reach the Holdout are denied", () => {
   denied(powershell("1 | % { gc kit-scenarios }", { cwd }), "script block");
 });
 
+test("PowerShell: a named Set-Location into the Holdout is denied", () => {
+  denied(powershell("Set-Location ..; Set-Location -Path kit-scenarios; Get-Content a.md"), "-Path");
+  denied(powershell("Push-Location -LiteralPath kit-scenarios; Get-Content a.md"), "-LiteralPath");
+  denied(powershell("Set-Location ..; sl -Path:kit-scenarios"), "-Path:");
+  denied(powershell("Get-Content ..\\kit-scenarios.\\a.md"), "a trailing dot Windows drops");
+});
+
+test("PowerShell: the Scenario CLI may be written with backslashes", () => {
+  const cli = "node scripts\\scenarios.mjs read --project a --milestone b";
+  allowed(powershell(`${cli} --dir C:\\temp\\kit-scenarios`), "backslashes");
+  denied(powershell(`${cli}; gc C:\\temp\\kit-scenarios\\a.md`), "chained");
+});
+
 test("PowerShell: the Scenario CLI exception does not carry an expression", () => {
   const cli = "node scripts/scenarios.mjs titles --project a --milestone";
   const file = "C:\\x\\kit-scenarios\\a.md";

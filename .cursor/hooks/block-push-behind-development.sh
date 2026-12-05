@@ -141,11 +141,14 @@ process.stdin.on("end", () => {
   }
   };
   // A Windows directory is written with backslashes, which the tokenizer cannot be sure of. Such a
-  // command is read once more with forward slashes, and both readings are checked: targets are only added.
+  // command is read once more with forward slashes, and the targets of both readings are checked.
+  // Whether the base directory is checked is settled by the command as written, before the second
+  // reading, so that reading can add a target but never take that check away.
   scan(command);
+  const unparsedAsWritten = textual && !parsedAny;
   if (command.includes("\\")) scan(command.replace(/\\/g, "/"));
   if (!parsedAny && !textual) return;
-  if (!parsedAny || targets.length === 0) targets.push([base, ""]);
+  if (unparsedAsWritten || !parsedAny) targets.push([base, ""]);
   const out = ["PUSH", ...targets.map(([a, b]) => `${a}\t${b}`)];
   process.stdout.write(out.join("\n") + "\n");
 });

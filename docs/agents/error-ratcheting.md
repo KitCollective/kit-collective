@@ -32,7 +32,7 @@ Command hooks on `beforeShellExecution` (fail closed). Scripts must print `{"per
 
 1. `block-dangerous-git.sh` — no force-push, hard reset, `clean -f`, branch `-D`
 2. `block-reward-hacks.sh` — no shell deletion of tests or `.github/workflows`
-3. `protect-ratchet.sh` — no shell removal, move, emptying or overwrite of `.cursor/hooks*`, `.claude/hooks/`, `.claude/settings*.json`, or of `.cursor` and `.claude` themselves, with either path separator. It reads command text, so it does not see a program that does the file work itself (`node -e`, a script, a `.NET` call), a delete aimed at a parent folder or a wildcard above these, or a path built from variables
+3. `protect-ratchet.sh` — denies the usual shell spellings that remove, move, empty or overwrite `.cursor/hooks*`, `.claude/hooks/`, `.claude/settings*.json`, or `.cursor` and `.claude` themselves, with either path separator. It reads command text and is not a sandbox: it does not see a program that does the file work itself (`node -e`, a script, a `.NET` call, `patch`, `git apply`, `rsync`, an archive being unpacked), a delete aimed at a parent folder or a wildcard above these, a git command that restores a wider path, or a path built at run time (variables, `Join-Path`, command output)
 4. `block-pi-ci-sleep.sh` — no `sleep` ≥ 10s, no `gh pr checks --watch`, no for/while poll of `gh pr checks`; the one allowed wait is `node scripts/wait-for-checks.mjs <pr>` (ADR-0050)
 5. `block-migration-prefix-collision.sh` — no `git add`/`commit` of `packages/db/migrations/NNNN_*.sql` when `origin/development` already has that prefix under another name
 

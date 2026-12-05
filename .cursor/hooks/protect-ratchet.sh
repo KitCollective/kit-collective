@@ -47,38 +47,75 @@ done
 HOOKS='\.(cursor|claude)[/\\]+hooks'
 SETTINGS='\.claude[/\\]+settings(\.[[:alnum:]_-]+)*\.json'
 # One of the two folders itself (or everything in it), not another folder inside it.
-FOLDER="\\.(cursor|claude)([/\\\\]+\\*?)?([\"'[:space:];&|)}]|\$)"
+FOLDER="\\.(cursor|claude)([/\\\\]+\\*?)?([\"'[:space:];&|),}]|\$)"
+# A wildcard or a brace list among the things directly inside one of the folders.
+GLOB="\\.(cursor|claude)[/\\\\]+[^][:space:]/\\\\;&|\"'{}()]*[*?]"
+BRACE="\\.(cursor|claude)[/\\\\]+\\{[^}]*(hooks|settings)"
 FILES="(${HOOKS}|${SETTINGS})"
-ANY="(${HOOKS}|${SETTINGS}|${FOLDER})"
+ANY="(${HOOKS}|${SETTINGS}|${FOLDER}|${GLOB}|${BRACE})"
 
 VERB='(^|[^[:alnum:]_.-])'
 # Whatever may stand between a verb and a path: other arguments, quotes, a parent folder.
-BEFORE="([^;&|]*[][:space:]\"'/\\\\=:,(])?"
-# A path as the last word of a command, with at most switches after it.
-LAST="[\"']?([[:space:]]+-[[:alnum:]:\$]+)*[[:space:]]*(\$|[;&|)}])"
+BEFORE="([^;&|]*[][:space:]\"'/\\\\=:,({])?"
+# The rest of one command: a separator inside quotes does not end it.
+SAME="([^;&|\"']|'[^']*'|\"[^\"]*\")*"
+# The start of a path: plain, or inside quotes where it may hold spaces.
+START="([\"'][^\"']*|[^[:space:];&|\"']*)"
+# What may follow a path that is the last argument: switches, an error action, redirects, a comment.
+TAIL="[[:space:]]+-(erroraction|ea|warningaction|wa)[[:space:]]+[[:alpha:]]+|[[:space:]]+-[[:alnum:]:\$]+|[[:space:]]*[0-9]*>>?&?[[:space:]]*[^[:space:];&|<>]+"
+LAST="[\"']?(${TAIL})*[[:space:]]*(\$|[;&|)}]|[[:space:]]#)"
+# A command that removes or empties, and a variable it is given: the body of a loop.
+EACH_REMOVES="[{;][[:space:]]*(do[[:space:]]+)?(rm|mv|truncate|tee)[[:space:]][^;&|}]*[\$]"
+REMOVERS="(rm|mv|truncate|shred|unlink)"
+INSIDE_CD="${VERB}cd[[:space:]]+[\"']?[^;&|\"' ]*"
+AFTER_CD="[/\\\\]*[\"']?[[:space:]]*(;|&&).*"
 
 GUARD_PATTERNS=(
   # remove, move, empty
   "${VERB}(rm|rmdir|unlink|shred|mv|truncate)[[:space:]]${BEFORE}${ANY}"
   "${ANY}[^;&]*\\|[[:space:]]*(rm|mv|truncate)([[:space:]]|\$)"
   "${VERB}find[[:space:]][^;&|]*\\.(cursor|claude)[^;&|]*-delete"
+  "${VERB}find[[:space:]][^;&|]*${ANY}[^;&|]*-(exec|execdir|ok)[[:space:]]+${REMOVERS}([[:space:]]|\$)"
+  "${ANY}[^;&]*\\|[[:space:]]*xargs[[:space:]]([^;&|]*[[:space:]])?${REMOVERS}([[:space:]]|\$)"
+  "${ANY}[^;&]*\\|[[:space:]]*(%|foreach-object|foreach)[^|;{]*\\{([^}]*[;[:space:]])?[[:space:]]*(rm|mv|truncate|tee)[[:space:]]"
+  "${ANY}[^;&]*\\|[[:space:]]*while[[:space:]][^&]*${EACH_REMOVES}"
+  "${VERB}(for|foreach)[[:space:](][^{;]*${ANY}[^&]*${EACH_REMOVES}"
   # overwrite
   ">>?\\|?[[:space:]]*[\"']?[^[:space:];&|<>\"']*${FILES}"
+  "(^|[^-=<])>>?\\|?[[:space:]]*(\"[^\"]*${FILES}[^\"]*\"|'[^']*${FILES}[^']*')"
   "${VERB}tee[[:space:]]${BEFORE}${FILES}"
-  "${VERB}cp[[:space:]][^;&|]*[[:space:]][\"']?[^[:space:];&|\"']*(${HOOKS}[^[:space:];&|\"']*|${SETTINGS}|\\.(cursor|claude)[/\\\\]*)${LAST}"
+  "${VERB}(cp|ln)[[:space:]][^;&|]*[[:space:]][\"']?[^[:space:];&|\"']*(${HOOKS}[^[:space:];&|\"']*|${SETTINGS}|\\.(cursor|claude)[/\\\\]*)${LAST}"
+  "${VERB}(cp|ln)[[:space:]][^;&|]*[[:space:]](\"[^\"]*${FILES}[^\"]*|'[^']*${FILES}[^']*)${LAST}"
   "${VERB}cp[[:space:]][^;&|]*-dest[[:alpha:]]*[[:space:]:]+[\"']?[^[:space:];&|\"']*${ANY}"
-  "${VERB}sed[[:space:]][^;&|]*-i.*${FILES}"
-  "${VERB}dd[[:space:]].*of=[\"']?[^[:space:]]*${FILES}"
-  "git[[:space:]]+(checkout|restore)[[:space:]][^;&|]*${FILES}"
+  "${VERB}(cp|ln)[[:space:]]([^;&|]*[[:space:]])?(-[[:alpha:]]{0,3}t[[:space:]]+|--target-directory(=|[[:space:]]+))[\"']?[^[:space:];&|\"']*${ANY}"
+  "${VERB}(tee|new-item|ni)[[:space:]][^;&|]*\\.(cursor|claude)[/\\\\]*[\"']?[[:space:]]([^;&|]*[[:space:]])?-name[[:space:]:]+[\"']?(settings|hooks)"
+  "${VERB}(tee|new-item|ni)[[:space:]][^;&|]*-name[[:space:]:]+[\"']?(settings|hooks)[^;&|]*\\.(cursor|claude)[/\\\\]*[\"']?([[:space:]]|\$)"
+  "${VERB}(curl|wget|iwr|irm|invoke-webrequest|invoke-restmethod)(\\.exe)?([[:space:]]${SAME})?[[:space:]](-[[:alpha:]]*o|--output(-document)?|-outf[[:alpha:]]*)[[:space:]:=]*${START}${FILES}"
+  "${VERB}sed[[:space:]]${SAME}-i${SAME}${START}${FILES}"
+  "${VERB}dd[[:space:]]${SAME}of=${START}${FILES}"
+  "git[[:space:]]+(checkout|restore)[[:space:]][^;&|]*${ANY}"
   # the same from inside a guard folder
-  "${VERB}cd[[:space:]]+[\"']?[^;&|\"' ]*${HOOKS}[/\\\\]*[\"']?[[:space:]]*(;|&&).*${VERB}(rm|mv|truncate|tee)[[:space:]]"
-  "${VERB}cd[[:space:]]+[\"']?[^;&|\"' ]*\\.(cursor|claude)[/\\\\]*[\"']?[[:space:]]*(;|&&).*(${VERB}(rm|mv|truncate|tee)[[:space:]][^;&|]*|>[[:space:]]*[\"']?)(hooks|settings|\\*)"
+  "${INSIDE_CD}${HOOKS}${AFTER_CD}(${VERB}(rm|mv|truncate|tee)[[:space:]]|(^|[^0-9&=<-])>>?[[:space:]]*[\"']?[^/~&[:space:]\"'\$>]|${VERB}cp[[:space:]][^;&|]*[[:space:]][\"']?[^-/~\$[:space:]\"';&|:>][^[:space:];&|\"':>]*${LAST})"
+  "${INSIDE_CD}\\.(cursor|claude)${AFTER_CD}((${VERB}(rm|mv|truncate|tee)[[:space:]][^;&|]*|>[[:space:]]*[\"']?)(hooks|settings|\\*)|${VERB}cp[[:space:]][^;&|]*[[:space:]][\"']?(hooks|settings)[^[:space:];&|\"']*${LAST})"
 )
 
-for pattern in "${GUARD_PATTERNS[@]}"; do
-  if printf '%s' "$COMMAND" | grep -qiE -- "$pattern"; then
-    deny "$BLOCKED"
-  fi
-done
+# The patterns read one line: continued lines are joined, any other line break separates two
+# commands, and `||` is a separator rather than a pipe.
+shopt -s extglob
+LINE=${COMMAND//$'\r'/}
+LINE=${LINE//\\$'\n'/ }
+LINE=${LINE//\|*([[:blank:]])$'\n'/| }
+LINE=${LINE//$'\n'/ ; }
+LINE=${LINE//\|\|/ ; }
 
-allow
+# All of them in one grep: a process is slow to start on Windows. Anything but "no match" denies,
+# so a pattern grep cannot read does not switch the rest off.
+MATCH=()
+for pattern in "${GUARD_PATTERNS[@]}"; do
+  MATCH+=(-e "$pattern")
+done
+printf '%s' "$LINE" | grep -qiE "${MATCH[@]}"
+case $? in
+  1) allow ;;
+  *) deny "$BLOCKED" ;;
+esac

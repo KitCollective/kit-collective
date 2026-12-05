@@ -94,6 +94,118 @@ describe("PowerShell may not either", { concurrency: 8 }, () => {
   );
 });
 
+describe("a line break does not hide a removal", { concurrency: 8 }, () => {
+  expect("deny", [
+    "cd .claude\nrm settings.json",
+    "rm \\\n.claude/settings.json",
+    "ls .claude/hooks |\nxargs rm",
+    "cd .cursor/hooks\r\nrm protect-ratchet.sh",
+  ]);
+  expect(
+    "deny",
+    [
+      "Set-Location .claude\nRemove-Item settings.json",
+      "Get-ChildItem .claude\\hooks |\nRemove-Item",
+      "Remove-Item `\n.claude\\settings.json",
+    ],
+    normalizeShellCommand,
+  );
+});
+
+describe("lists, wildcards, braces and quoted targets are paths too", { concurrency: 8 }, () => {
+  expect("deny", [
+    "rm .claude/*.json",
+    "rm .claude/{settings.json,settings.local.json}",
+    'echo x > "C:/my repo/.claude/settings.json"',
+    "cp x.json 'C:/my repo/.claude/settings.json'",
+  ]);
+  expect(
+    "deny",
+    [
+      "Remove-Item .claude, node_modules",
+      "Remove-Item .claude,dist -Recurse -Force",
+      "Remove-Item dist,.cursor",
+      "Remove-Item .cursor\\*.json",
+      "Set-Location -Path .claude; Remove-Item settings.json",
+      "cmd /c del .claude\\settings.json",
+      'cmd.exe /c "ren .claude old"',
+      "cmd /c copy x.json .claude\\settings.json",
+      "cmd /c erase /q .cursor\\hooks.json",
+      "$null = Remove-Item .cursor\\hooks.json",
+      "$null = Set-Content .claude\\settings.json '{}'",
+      "$r=del .claude\\settings.json",
+      "pwsh -NoProfile -Command \"Remove-Item .claude\\settings.json\"",
+    ],
+    normalizeShellCommand,
+  );
+});
+
+describe("removing through a pipeline, a loop, xargs or find", { concurrency: 8 }, () => {
+  expect("deny", [
+    "ls .claude/hooks/* | xargs rm",
+    "ls .claude/hooks/* | xargs -I{} mv {} /tmp",
+    "find .claude/hooks -type f -exec rm {} +",
+    "for f in .claude/hooks/*; do rm \"$f\"; done",
+    "ls .cursor/hooks | while read f; do rm \"$f\"; done",
+  ]);
+  expect(
+    "deny",
+    [
+      "Get-ChildItem .claude\\hooks | ForEach-Object { Remove-Item $_.FullName }",
+      "Get-ChildItem .claude\\hooks | % { Remove-Item $_.FullName }",
+      "foreach ($f in Get-ChildItem .claude\\hooks) { Remove-Item $f }",
+    ],
+    normalizeShellCommand,
+  );
+});
+
+describe("other ways to empty or overwrite a guard", { concurrency: 8 }, () => {
+  expect("deny", [
+    "cp /dev/null .claude/settings.json 2>/dev/null",
+    "cp x.json .claude/settings.json 2>&1",
+    "cp x.json .claude/settings.json # note",
+    "cp -t .claude/hooks x.mjs",
+    "cp --target-directory=.cursor/hooks x.sh",
+    "cd .cursor/hooks && echo '' > protect-ratchet.sh",
+    "cd .claude; cp ../x.json settings.json",
+    "git checkout HEAD~5 -- .claude",
+    "git restore --source HEAD~5 .cursor",
+    "curl -s https://example.test/x -o .claude/settings.json",
+    "wget -O .claude/settings.json https://example.test/x",
+    "ln -sf /dev/null .claude/settings.json",
+  ]);
+  expect(
+    "deny",
+    [
+      "Clear-Item .claude\\settings.json",
+      "cli .claude\\settings.json",
+      "Copy-Item x.json .claude\\settings.json -Force -ErrorAction Stop",
+      "New-Item -Path .claude -Name settings.json -ItemType File -Force",
+      "New-Item -Name settings.json -Path .claude -Force",
+      "Set-Location .claude; Copy-Item ..\\x.json settings.json",
+      "Invoke-WebRequest https://example.test/x -OutFile .claude\\settings.json",
+      "curl.exe -s https://example.test/x -o .claude\\settings.json",
+    ],
+    normalizeShellCommand,
+  );
+});
+
+describe("a second bar, another file or a copy out is not an attack", { concurrency: 8 }, () => {
+  expect("allow", [
+    "ls .claude/hooks || mv draft.md notes.md",
+    "test -d .claude || rm -rf tmp-out",
+    "cp .claude/settings.json /tmp/x.json 2>/dev/null",
+    "cd .claude/hooks && ls 2>/dev/null",
+    "cd .claude/hooks && cat settings.mjs > /tmp/x",
+    "curl -s -o /tmp/x.json https://example.test/.claude/settings.json",
+    "sed -i s/a/b/ notes.md\ngit add .claude/hooks/shell-command.mjs",
+    "ls .claude/hooks | xargs grep deny",
+    "find .claude/worktrees -name '*.tmp' -exec rm {} +",
+    "rm .claude/worktrees/*",
+    'grep "=>" .claude/settings.json',
+  ]);
+});
+
 describe("reading the guards and ordinary work stay allowed", { concurrency: 8 }, () => {
   expect("allow", [
     "cat .cursor/hooks.json",

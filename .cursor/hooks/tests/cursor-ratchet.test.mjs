@@ -173,6 +173,32 @@ describe("ordinary PowerShell commands are allowed", { concurrency: 4 }, () => {
   }
 });
 
+describe("PowerShell spellings behind an assignment or cmd are denied", { concurrency: 4 }, () => {
+  const cases = [
+    ["$out = git.exe clean -f", /destructive git/],
+    ["cmd /c git.exe clean -f", /destructive git/],
+    ["$url = gh.exe pr create --title x", /requires --base development/],
+    ["$r = git.exe add -A", /Danish code identifiers/],
+    ["$x = git.exe commit -m 'KIT-34 340 squad rows'", /hand-type dev-Postgres/],
+    ["$null = Remove-Item -Recurse -Force .github", /reward-hack/],
+    ["$null = Start-Sleep -Seconds 60", /do not sleep or poll/],
+    ["1..20 | % { gh.exe pr checks 690 }", /do not sleep or poll/],
+    ["cmd /c del .claude\\settings.json", /loosen the factory ratchet/],
+  ];
+  for (const [command, reason] of cases) {
+    test(command, () => denied(command, reason));
+  }
+  test("$out = git.exe push, from a stale branch", () =>
+    denied(`Set-Location -Path '${stale}'; $out = git.exe push`, /behind origin\/development/));
+  test("$out = pnpm.cmd test, on a shared database", () =>
+    denied("$out = pnpm.cmd test", /tests must not run while DATABASE_URL/, {
+      env: { DATABASE_URL: SHARED_DB },
+    }));
+});
+
+test("one snapshot of checks piped on is not polling", () =>
+  allowed("gh pr checks 690 --json name | ForEach-Object { $_ }"));
+
 test("Monitor commands are read like PowerShell ones", () =>
   denied("Start-Sleep -Seconds 60", /do not sleep or poll/, { tool: "Monitor" }));
 

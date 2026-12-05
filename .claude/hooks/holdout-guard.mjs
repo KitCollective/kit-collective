@@ -33,7 +33,8 @@ function holdoutName() {
 
 /** True when a path has a segment that is the Holdout, or its `.git` form. */
 const isName = (segment, name) => {
-  const lower = segment.toLowerCase();
+  // Windows drops dots and spaces at the end of a name.
+  const lower = segment.toLowerCase().replace(/[. ]+$/, "");
   return lower === name || lower === `${name}.git`;
 };
 const inHoldout = (path, name) => path.split(/[\\/]/).some((segment) => isName(segment, name));
@@ -94,7 +95,8 @@ function decideShell(tool, command, cwd, name, normalize) {
   if (tool === "Bash") {
     return isScenarioCli(command, name, CHAINING) ? null : scan(command, cwd, name, BASH_WORDS);
   }
-  if (isScenarioCli(command, name, STRICT_CHAINING)) {
+  // The script path may be written with backslashes there.
+  if (isScenarioCli(command.replace(/\\/g, "/"), name, STRICT_CHAINING)) {
     return null;
   }
   // As written, and rewritten to Bash spellings: either reading can deny.

@@ -92,6 +92,55 @@ test("loops and line continuations read as their Bash forms", () => {
   ]);
 });
 
+test("the right-hand side of an assignment is read as a command", () => {
+  cases([
+    ["$out = git.exe push", "git push"],
+    ["$null = Remove-Item -Recurse -Force .github", "rm -rf .github"],
+    ["$r=git.exe add -A", "git add -A"],
+    ["[string]$x = & GH.exe pr view", "& gh pr view"],
+    ["a; $script:out += pnpm.cmd test", "a; pnpm test"],
+  ]);
+});
+
+test("the command given to another shell is read as a command", () => {
+  cases([
+    ["cmd /c git.exe clean -f", "cmd /c; git clean -f"],
+    ["cmd.exe /d /c del x", "cmd /c; rm x"],
+    ['cmd /c "rd /s /q .github"', "cmd /c; rm -rf .github"],
+    ['pwsh -NoProfile -Command "git.exe push"', "pwsh -c; git push"],
+  ]);
+});
+
+test("a named Set-Location reads as cd and the directory", () => {
+  cases([
+    ["Set-Location -Path x", "cd x"],
+    ["Set-Location -LiteralPath 'C:\\my repo'", "cd 'C:/my repo'"],
+    ["sl -Path:x", "cd x"],
+    ["Push-Location -LiteralPath x -PassThru", "cd x"],
+    ["Set-Location -Path x -ErrorAction Stop; ls", "cd x; ls"],
+  ]);
+});
+
+test("common switches and colon values do not hide a recursive removal", () => {
+  cases([
+    ["Remove-Item -Recurse -Force -Verbose .github", "rm -rf .github"],
+    ["Remove-Item -Recurse:$true -Force .github", "rm -rf .github"],
+    ["Remove-Item .claude,dist -Recurse", "rm -rf .claude dist"],
+    ["Remove-Item -Recurse -Exclude keep.txt .github", "rm -rf .github"],
+    ["Start-Sleep -Seconds:60", "sleep 60"],
+    ["& 'C:\\x\\pnpm.ps1' test", "& pnpm test"],
+  ]);
+});
+
+test("ForEach-Object is a loop only when its block calls gh", () => {
+  cases([
+    ["1..20 | % { gh.exe pr checks 690 }", "1..20 | for { gh pr checks 690 }"],
+    ["1..3 | ForEach-Object -Process { gh pr view }", "1..3 | for -Process { gh pr view }"],
+    ["gh pr checks 1 | ForEach-Object { $_ }", "gh pr checks 1 | ForEach-Object { $_ }"],
+    ["gh pr checks 1 | % { $_.name }", "gh pr checks 1 | % { $_.name }"],
+  ]);
+});
+
 test("a plain command is unchanged", () => {
   cases([
     ["git status", "git status"],

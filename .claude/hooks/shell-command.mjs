@@ -41,10 +41,9 @@ const ALIASES = new Map(
     rm: ["remove-item", "ri", "del", "erase", "rd", "rmdir"],
     mv: ["move-item", "mi", "move", "rename-item", "ren", "rni"],
     cp: ["copy-item", "cpi", "copy"],
-    truncate: ["clear-content", "clc"],
+    truncate: ["clear-content", "clc", "clear-item", "cli"],
     tee: ["set-content", "sc", "add-content", "ac", "out-file", "tee-object"],
     sleep: ["start-sleep"],
-    for: ["foreach", "foreach-object"],
   }).flatMap(([verb, names]) => names.map((name) => [name, verb])),
 );
 
@@ -58,7 +57,52 @@ const GUARDED = new Set(
 
 // A command starts the text or follows a separator; `${` opens a variable, not a block.
 const COMMAND_WORD = /(?<=^|[;|&(\n]|(?<!\$)\{)([ \t\r]*)("[^"\n]*"|'[^'\n]*'|[^\s;|&(){}'"<>]+)/g;
-const SUFFIX = /\.(exe|cmd|bat|com)$/i;
+const SUFFIX = /\.(exe|cmd|bat|com|ps1)$/i;
+
+// `cmd /c <command>` and `pwsh -Command <command>`: what follows is a command of its own.
+const OTHER_SHELL =
+  /(?<![\w.-])(?:["']?(?:[^\s"';|&]*\/)?)(cmd(?:\.exe)?["']?(?:[ \t]+\/[a-z](?::\w+)?)*?[ \t]+\/[ck]|(?:pwsh|powershell)(?:\.exe)?["']?(?:[ \t]+-[a-z]+(?:[ \t]+(?![-"'])\w+)?)*?[ \t]+-c(?:ommand)?)[ \t]+(?:(["'])([^\n]*?)\2|(?=\S))/gi;
+
+function otherShell(_match, invocation, _quote, command) {
+  const shell = /^cmd/i.test(invocation) ? "cmd /c" : "pwsh -c";
+  return `${shell}; ${command ?? ""}`;
+}
+
+// `$out = <command>`: the right-hand side is a command. `$env:X =` is handled on its own.
+const ASSIGNMENT =
+  /(?<=^|[;|&({\n])([ \t\r]*)(?:\[[\w.[\]]+\][ \t]*)?\$(?!\{?env:)(?:\{[^}\n]*\}|[\w:]+)(?:\.\w+|\[[^\]\n]*\])*[ \t]*[-+*/]?=(?!=)[ \t]*/gi;
+
+const EACH = /(?<=^|[;|&(\n]|(?<!\$)\{)([ \t\r]*)(foreach-object|foreach|%)(?![\w-])/gi;
+const CALLS_GH = /(^|[^\w-])gh(\.exe|\.cmd)?["']?[ \t]/i;
+
+/** The text of the `{ ... }` blocks that follow position `from`, past any switches between them. */
+function blocksAfter(text, from) {
+  let found = "";
+  let at = from;
+  for (;;) {
+    const open = /^(?:\s|-\w+)*\{/.exec(text.slice(at));
+    if (!open) {
+      return found;
+    }
+    let depth = 1;
+    let end = at + open[0].length;
+    for (; end < text.length && depth > 0; end += 1) {
+      depth += text[end] === "{" ? 1 : text[end] === "}" ? -1 : 0;
+    }
+    found += text.slice(at + open[0].length, end);
+    at = end;
+  }
+}
+
+/**
+ * The `foreach (...)` statement is a loop. `ForEach-Object` and `%` pass on what is piped to them,
+ * so they are read as a loop only when their block calls gh.
+ */
+function loop(match, space, word, offset, text) {
+  const after = offset + match.length;
+  const statement = /^foreach$/i.test(word) && /^\s*\(/.test(text.slice(after));
+  return statement || CALLS_GH.test(blocksAfter(text, after)) ? `${space}for` : match;
+}
 
 function commandWord(match, space, word) {
   if (word.includes("$") || word.includes("=")) {
@@ -70,15 +114,27 @@ function commandWord(match, space, word) {
   return verb ? `${space}${verb}` : match;
 }
 
-const RECURSE = /^-r(e(c(u(r(se?)?)?)?)?)?$|^-rf$/i;
-const DROPPED = /^-(f(o(r(ce?)?)?)?|confirm(:.*)?|path|literalpath)$/i;
-const WITH_VALUE = /^-(erroraction|ea)$/i;
+/** `cd -Path x` and `cd -LiteralPath:x` become `cd x`: the guards read the directory after `cd`. */
+function plainCd(segment) {
+  return segment
+    .replace(/[ \t]\/d(?=[ \t])/i, "")
+    .replace(/-(?:literalpath|path|lp)(?::|[ \t]+)/gi, "")
+    .replace(/[ \t]+-passthru\b/gi, "")
+    .replace(/[ \t]+-(?:erroraction|ea)(?::|[ \t]+)\w+/gi, "");
+}
 
-/** `rm <args>` with a PowerShell recurse switch becomes `rm -rf <paths>`. */
+// `-r`, `-Recurse`, `-Recurse:$true`, and `/s` under cmd.
+const RECURSE = /^-r(e(c(u(r(se?)?)?)?)?)?(:\$true)?$|^-rf$|^\/s$/i;
+// Parameters whose value is the next word; every other switch stands alone.
+const WITH_VALUE =
+  /^-(erroraction|ea|warningaction|wa|informationaction|infa|errorvariable|ev|warningvariable|wv|informationvariable|iv|outvariable|ov|outbuffer|ob|include|exclude|filter|stream|credential)$/i;
+const SWITCH = /^-|^\/[qfa]$/i;
+
+/** `rm <args>` with a recurse switch becomes `rm -rf <paths>`; a comma separates two paths. */
 function recursiveRemove(match, args) {
   const words = args
     .replace(/-(path|literalpath):/gi, "")
-    .split(/[ \t]+/)
+    .split(/[ \t]*,[ \t]*|[ \t]+/)
     .filter(Boolean);
   if (!words.some((word) => RECURSE.test(word))) {
     return match;
@@ -87,7 +143,7 @@ function recursiveRemove(match, args) {
   for (let i = 0; i < words.length; i += 1) {
     if (WITH_VALUE.test(words[i])) {
       i += 1;
-    } else if (!RECURSE.test(words[i]) && !DROPPED.test(words[i])) {
+    } else if (!RECURSE.test(words[i]) && !SWITCH.test(words[i])) {
       paths.push(words[i]);
     }
   }
@@ -107,6 +163,9 @@ export function normalizeShellCommand(text) {
       .replace(/`\r?\n/g, " ")
       .replace(/(?<=[\w-])`(?=[\w-])/g, "")
       .replace(/\\/g, "/")
+      .replace(OTHER_SHELL, otherShell)
+      .replace(ASSIGNMENT, "$1")
+      .replace(EACH, loop)
       .replace(COMMAND_WORD, commandWord)
       // New-Item only overwrites when forced.
       .replace(/(?<=^|[;|&({\n][ \t]*)(new-item|ni)(?=[ \t][^;|&\n]*-fo)/gi, "tee")
@@ -118,7 +177,11 @@ export function normalizeShellCommand(text) {
       .replace(/\$\{env:([A-Za-z_]\w*)\}|\$env:([A-Za-z_]\w*)/gi, (_, a, b) => `$${a ?? b}`)
       .replace(/(["'])([^"'\s]*)\1/g, "$2")
       .replace(/(?<=[\s=(,:])\.\/(?=\S)/g, "")
+      .replace(/(?<=^|[;|&({\n][ \t]*)cd[ \t][^;|&\n)}]*/g, plainCd)
       .replace(/(?<=^|[;|&({\n][ \t]*)rm[ \t]+([^;|&\n)}]*)/g, recursiveRemove)
-      .replace(/(?<=^|[;|&({\n][ \t]*)sleep[ \t]+(-[a-z]+[ \t]+)?(\d+)/gi, seconds)
+      .replace(
+        /(?<=^|[;|&({\n][ \t]*)sleep[ \t]+(-[a-z]+(?:[ \t]*:[ \t]*|[ \t]+))?(\d+)/gi,
+        seconds,
+      )
   );
 }
