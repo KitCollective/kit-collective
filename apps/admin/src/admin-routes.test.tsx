@@ -122,7 +122,11 @@ describe("Admin addresses (ticket 41)", () => {
     ).toEqual(["Sign-ins", "Detections"]);
     await act(async () => router.navigate("/vision"));
     await settle();
-    expect(userDataChips()).toEqual(["Vision labels", "Vision improve"]);
+    // Saves and Proposals are the Vision Matcher's two views (ticket 48).
+    expect(userDataChips()).toEqual([]);
+    expect(
+      [...host.querySelectorAll(".segmented-option span:first-child")].map((s) => s.textContent),
+    ).toEqual(["Saves", "Proposals"]);
   });
 
   it("shows one Master Data table per place, without the old table tabs", async () => {

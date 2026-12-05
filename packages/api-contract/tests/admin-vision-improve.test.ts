@@ -15,18 +15,26 @@ const proposedRow = {
   lastSeenAt: "2026-09-15T00:00:00.000Z",
 };
 
+/** The list around the rows: counts for the two views and each state (ticket 48). */
+const listOf = (rows: unknown[]) => ({
+  total: 1,
+  totalAll: 1,
+  views: { saves: 0, proposals: 1 },
+  facets: { status: [{ value: "proposed" as const, count: 1 }] },
+  rows,
+});
+
 describe("adminVisionImproveListSchema", () => {
   it("accepts proposed rows without visionRaw", () => {
-    const list = { total: 1, rows: [proposedRow] };
+    const list = listOf([proposedRow]);
     expect(adminVisionImproveListSchema.parse(list)).toEqual(list);
   });
 
   it("rejects visionRaw on an improve row", () => {
     expect(() =>
-      adminVisionImproveListSchema.parse({
-        total: 1,
-        rows: [{ ...proposedRow, visionRaw: '{"photo":"base64"}' }],
-      }),
+      adminVisionImproveListSchema.parse(
+        listOf([{ ...proposedRow, visionRaw: '{"photo":"base64"}' }]),
+      ),
     ).toThrow();
   });
 });

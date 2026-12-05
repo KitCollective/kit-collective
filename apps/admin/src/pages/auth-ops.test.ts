@@ -42,39 +42,17 @@ describe("Admin Auth ops chrome", () => {
     expect(drill).not.toContain("/admin/auth/security");
   });
 
-  it("keeps Vision labels in the Vision Matcher place with class and user_action filters", () => {
+  it("keeps Saves and proposals as the two views of the Vision Matcher place (ticket 48)", () => {
     const collectors = readFileSync(join(here, "CollectorsPage.tsx"), "utf8");
-    const shell = readFileSync(join(here, "../components/AdminShell.tsx"), "utf8");
+    const vision = readFileSync(join(here, "VisionMatcherPage.tsx"), "utf8");
     const places = readFileSync(join(here, "../components/places.ts"), "utf8");
     const routes = readFileSync(join(here, "../AdminRoutes.tsx"), "utf8");
 
-    expect(collectors).toContain("Vision labels");
-    expect(collectors).toContain('"vision-labels"');
-    expect(collectors).toContain("/admin/vision/labels");
-    expect(collectors).toContain('params.set("class"');
-    expect(collectors).toContain('params.set("user_action"');
-    expect(collectors).toContain("No Vision labels yet");
-    expect(collectors).not.toContain("<iframe");
+    expect(vision).toContain("/admin/vision/labels");
+    expect(vision).toContain("/admin/vision/improve");
+    expect(collectors).not.toContain("/admin/vision/");
 
     expect(places).toContain('label: "Vision Matcher", path: "/vision"');
-    expect(routes).toContain('tables={["vision-labels", "vision-improve"]}');
-    expect(shell).not.toContain("Vision labels");
-  });
-
-  it("keeps Vision improve beside Vision labels in the Vision Matcher place", () => {
-    const collectors = readFileSync(join(here, "CollectorsPage.tsx"), "utf8");
-    const shell = readFileSync(join(here, "../components/AdminShell.tsx"), "utf8");
-    const routes = readFileSync(join(here, "../AdminRoutes.tsx"), "utf8");
-
-    expect(collectors).toContain("Vision improve");
-    expect(collectors).toContain('"vision-improve"');
-    expect(collectors).toContain("/admin/vision/improve");
-    expect(collectors).toContain("Apply");
-    expect(collectors).toContain("Dismiss");
-    expect(collectors).toContain("No Vision improve yet");
-    expect(collectors).not.toContain("<iframe");
-
-    expect(routes).toContain('tables={["vision-labels", "vision-improve"]}');
-    expect(shell).not.toContain("Vision improve");
+    expect(routes).toContain('<Route path="/vision" element={<VisionMatcherPage />} />');
   });
 });
