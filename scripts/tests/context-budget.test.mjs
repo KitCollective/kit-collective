@@ -106,6 +106,13 @@ function logs() {
     toolUse("p1", cwd, "t9", "Read", { file_path: `${cwd}\\AGENTS.md` }) +
       toolResult("p1", "t9", "z".repeat(4000)),
   );
+  const nested = join(projects, "C--work-kit-collective--claude-worktrees-w");
+  mkdirSync(nested, { recursive: true });
+  writeFileSync(
+    join(nested, "s3.jsonl"),
+    toolUse("s3", cwd, "t6", "Write", { file_path: `${cwd}\\apps\\mobile\\b.tsx` }) +
+      toolResult("s3", "t6", "ok"),
+  );
   return projects;
 }
 
@@ -145,6 +152,7 @@ test("findSessionLogs takes this project's logs and subagent logs, never another
     relative(projects, file).replaceAll("\\", "/"),
   );
   assert.deepEqual(files.sort(), [
+    "C--work-kit-collective--claude-worktrees-w/s3.jsonl",
     "C--work-kit-collective/s1.jsonl",
     "C--work-kit-collective/s1/subagents/agent-1.jsonl",
     "C--work-kit-collective/s2.jsonl",
@@ -157,7 +165,7 @@ test("readSessions counts what each session read of the documents and what it ed
     ["AGENTS.md", "docs/design-system.md", ".agents/skills/build/SKILL.md"],
     () => 100,
   );
-  assert.equal(sessions.length, 2);
+  assert.equal(sessions.length, 3);
   const s1 = sessions.find((s) => s.id === "s1");
   assert.deepEqual(s1.chars, {
     "AGENTS.md": 40,
@@ -183,7 +191,7 @@ test("the command prints both cases, the method, the counted set and the session
   assert.match(out, /four characters per token/);
   assert.match(out, /Counted set/);
   assert.match(out, /docs\/design-system\.md/);
-  assert.match(out, /Sessions counted: 2/);
+  assert.match(out, /Sessions counted: 3/);
   assert.doesNotMatch(out, /x{40}|y{80}|z{40}/);
 });
 
@@ -206,4 +214,29 @@ test("a missing root still exits 0", () => {
     { encoding: "utf8" },
   );
   assert.equal(result.status, 0, result.stderr);
+});
+
+test("--json prints one machine's sessions as numbers only, and --add merges another machine", () => {
+  const json = spawnSync(
+    process.execPath,
+    [SCRIPT, "--root", tree(), "--logs", logs(), "--project", "kit-collective", "--json"],
+    { encoding: "utf8" },
+  );
+  assert.equal(json.status, 0, json.stderr);
+  const machine = JSON.parse(json.stdout);
+  assert.equal(machine.logFiles, 4);
+  assert.equal(machine.sessions.length, 3);
+  assert.doesNotMatch(json.stdout, /"s1"|work|x{40}|y{80}/);
+  const file = join(mkdtempSync(join(tmpdir(), "budget-add-")), "other.json");
+  writeFileSync(file, json.stdout);
+  const merged = spawnSync(
+    process.execPath,
+    [SCRIPT, "--root", tree(), "--logs", logs(), "--project", "kit-collective", "--add", file],
+    { encoding: "utf8" },
+  );
+  assert.equal(merged.status, 0, merged.stderr);
+  assert.match(merged.stdout, /2 machines/);
+  assert.match(merged.stdout, /8 files/);
+  assert.match(merged.stdout, /Sessions counted: 6/);
+  assert.match(merged.stdout, /### UI sessions\n\nSessions counted: 4/);
 });

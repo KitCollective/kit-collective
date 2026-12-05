@@ -123,12 +123,17 @@ export function measureCases(root, cases = CASES) {
 
 /**
  * Claude Code keeps one folder per working directory, named by the path with separators as `-`.
- * This project's folders are its checkout (`…-<project>`) and its worktrees (`…-worktrees-<project>-…`).
+ * This project's folders are its checkout (`…-<project>`), folders inside it (`…-<project>--…`) and
+ * its worktrees (`…-worktrees-<project>-…`).
  * @param {string} folder
  * @param {string} project
  */
 function isProjectFolder(folder, project) {
-  return folder.endsWith(`-${project}`) || folder.includes(`-worktrees-${project}-`);
+  return (
+    folder.endsWith(`-${project}`) ||
+    folder.includes(`-${project}--`) ||
+    folder.includes(`-worktrees-${project}-`)
+  );
 }
 
 /**
@@ -281,9 +286,9 @@ function readStats(sessions, doc) {
 const n = (value) => value.toLocaleString("en-US");
 
 /**
- * @param {{ cases: ReturnType<typeof measureCases>, sessions: ReturnType<typeof readSessions>, logFiles: number, logsDir: string }} report
+ * @param {{ cases: ReturnType<typeof measureCases>, sessions: ReturnType<typeof readSessions>, logFiles: number, logsDir: string, machines?: number }} report
  */
-export function formatReport({ cases, sessions, logFiles, logsDir }) {
+export function formatReport({ cases, sessions, logFiles, logsDir, machines = 1 }) {
   const out = [];
   out.push("# Context budget", "");
   out.push(`Estimating method: ${METHOD}.`, "");
@@ -318,7 +323,7 @@ export function formatReport({ cases, sessions, logFiles, logsDir }) {
     return out.join("\n");
   }
   out.push(
-    `Source: Claude Code session logs on this machine (${n(logFiles)} files, subagents included in their session).`,
+    `Source: Claude Code session logs on ${machines === 1 ? "this machine" : `${machines} machines`} (${n(logFiles)} files, subagents included in their session).`,
     "Read = tool output from calls that named the document (Read, Grep, shell); a Skill call counts the file.",
     "A session is a UI session when it edited apps/mobile, an API session when it edited apps/api.",
     "",

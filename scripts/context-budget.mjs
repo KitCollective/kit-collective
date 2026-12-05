@@ -5,8 +5,10 @@
  * always exits 0.
  *
  * Usage: node scripts/context-budget.mjs [--root <repo>] [--logs <claude projects dir>] [--project <name>]
+ *   --json        print this machine's sessions as numbers only, to merge on another machine
+ *   --add <file>  merge a --json file from another machine (repeatable)
  */
-import { statSync } from "node:fs";
+import { readFileSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -39,12 +41,24 @@ try {
       return 0;
     }
   };
-  const sessions = readSessions(logFiles, docs, skillSize);
+  const sessions = readSessions(logFiles, docs, skillSize).map(({ chars, areas }) => ({
+    chars,
+    areas: [...areas],
+  }));
+  if (process.argv.includes("--json")) {
+    console.log(JSON.stringify({ logFiles: logFiles.length, sessions }));
+    process.exit(0);
+  }
+  const added = process.argv
+    .flatMap((arg, i) => (arg === "--add" ? [process.argv[i + 1]] : []))
+    .map((file) => JSON.parse(readFileSync(file, "utf8")));
+  for (const machine of added) sessions.push(...machine.sessions);
   console.log(
     formatReport({
       cases,
-      sessions,
-      logFiles: logFiles.length,
+      sessions: sessions.map((s) => ({ ...s, areas: new Set(s.areas) })),
+      machines: 1 + added.length,
+      logFiles: added.reduce((sum, machine) => sum + machine.logFiles, logFiles.length),
       logsDir: logsDir.replace(homedir(), "~").replaceAll("\\", "/"),
     }),
   );
