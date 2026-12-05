@@ -51,6 +51,7 @@ idea → grill → brief → to-spec → to-tickets → Ready (Nicklas)
 - Agents are defined as specialists with skills. The first is the Fullstack Developer.
 - The objection round in `grill` is required, also for small features. It may end with no objections (2026-12-05).
 - Cursor is retired. `.claude/` becomes the one source for skills, specialists, hooks and rules (2026-12-05).
+- Superseding the line above for skills and specialists: `.agents/` is their one source, and `.claude/` and `.grok/` reach it through committed symbolic links. Hooks and rules stay in `.claude/` (2026-12-05, later the same day).
 - `CONTEXT.md` is renamed to `GLOSSARY.md` while it is slimmed (2026-12-05).
 - The skills and agents listed under "Removed after approval" are removed, each in the milestone that replaces it. Nothing is deleted before Nicklas has seen the ticket that deletes it (2026-12-05).
 - Target: at most 30,000 tokens of governing documents for a UI ticket, confirmed after the baseline (2026-12-05).
