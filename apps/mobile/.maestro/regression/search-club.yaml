@@ -42,9 +42,28 @@ name: search-club
 - waitForAnimationToEnd:
     timeout: 5000
 # Step 1: the count line, Alle chosen, the jerseys open for bids first with their mark.
-- assertVisible:
-    id: side-page-wish
 - takeScreenshot: kc__search-club__01-club-page
+# Under Alle the twelve jerseys fill more than a screen: the wish tile is last, below the fold.
+- scrollUntilVisible:
+    element:
+      id: side-page-wish
+    direction: DOWN
+# Back to the top of the page. Scrolling up only until the season row exists stops while the row
+# is still under the header (run 47528993491: the tap on 21/22 hit the header), so swipe the page
+# to its top and wait for the row there.
+- repeat:
+    times: 4
+    commands:
+      - swipe:
+          start: 50%, 35%
+          end: 50%, 85%
+          duration: 300
+- waitForAnimationToEnd:
+    timeout: 5000
+- extendedWaitUntil:
+    visible:
+      id: season-tab-2021/22
+    timeout: 5000
 # Step 2: a season filters the grid in place; the wish tile stays last.
 - tapOn:
     id: season-tab-2021/22
