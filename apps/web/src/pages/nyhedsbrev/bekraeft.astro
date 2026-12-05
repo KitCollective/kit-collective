@@ -1,0 +1,143 @@
+---
+/**
+ * `/nyhedsbrev/bekraeft#<token>`, the link in the confirmation mail. The endpoint sits beside the
+ * waitlist one, so it is derived from PUBLIC_WAITLIST_ENDPOINT. Any other shape of that value gives
+ * no endpoint, and a press then shows the failure line instead of posting a token somewhere else.
+ */
+import Shield from "../../components/Shield.astro";
+import Base from "../../layouts/Base.astro";
+
+const waitlist = import.meta.env.PUBLIC_WAITLIST_ENDPOINT ?? "";
+const path = /\/v1\/waitlist\/?$/;
+const endpoint = path.test(waitlist) ? waitlist.replace(path, "/v1/newsletter/confirm") : "";
+
+const copy = {
+  confirm:
+    "Bekræft, at du vil have besked om appen og nyhedsbrevet fra KitCollective pr. e-mail. For at give dig en bedre oplevelse registrerer vi, om du åbner vores mails og klikker på links, og kan se det for din e-mailadresse.",
+  confirmed: "Du er på listen. Du kan altid melde fra via linket i hver mail.",
+  expired: "Linket virker ikke længere. Skriv dig op igen på forsiden.",
+};
+---
+
+<Base title="KitCollective: Bekræft tilmelding" description={copy.confirm} unlisted>
+  <header class="top">
+    <a class="brand" href="/" aria-label="KitCollective, forside">
+      <span class="brand__mark" aria-hidden="true"><Shield /></span>
+      <span>KitCollective</span>
+    </a>
+  </header>
+
+  <main
+    class="confirm page"
+    data-confirm
+    data-endpoint={endpoint}
+    data-confirmed={copy.confirmed}
+    data-expired={copy.expired}
+  >
+    <h1 class="visually-hidden">KitCollective</h1>
+    <p class="body confirm__text" role="status" tabindex="-1" data-confirm-text>{copy.confirm}</p>
+    {/* Disabled until the script has found a token. */}
+    <button class="button button--straw confirm__button" type="button" disabled data-confirm-button>
+      Bekræft tilmelding
+    </button>
+    <a class="button button--straw" href="/" hidden data-confirm-home>Til forsiden</a>
+    <p class="small confirm__error" role="status" data-confirm-error></p>
+  </main>
+</Base>
+
+<script>
+  import "../../scripts/newsletter-confirm";
+</script>
+
+<style>
+  .top {
+    height: 96px;
+    display: flex;
+    align-items: center;
+    padding-inline: var(--page-inset);
+  }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-family: var(--font-name);
+    font-weight: 700;
+    font-size: 19px;
+    letter-spacing: -0.02em;
+  }
+
+  .brand__mark {
+    width: 36px;
+    height: 36px;
+    border-radius: 9px;
+    background: var(--color-chalk);
+    color: var(--color-night);
+    display: grid;
+    place-items: center;
+  }
+
+  .confirm {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 24px;
+    padding-block: clamp(48px, 14vh, 160px) 64px;
+    text-align: center;
+  }
+
+  .confirm__text {
+    max-width: 520px;
+  }
+
+  /* Takes focus from the script only, so it needs no ring: it is not a control. */
+  .confirm__text:focus {
+    outline: none;
+  }
+
+  .confirm__button {
+    border: 0;
+    cursor: pointer;
+  }
+
+  .confirm__button:disabled,
+  .confirm__button[aria-disabled="true"] {
+    opacity: 0.6;
+    cursor: default;
+  }
+
+  /* `.button` sets `display`, which would otherwise win over the `hidden` attribute. */
+  .button[hidden] {
+    display: none;
+  }
+
+  .confirm__error {
+    color: #f0a39b;
+  }
+
+  .confirm__error:empty {
+    /* Stays in the accessibility tree so the next message is announced. */
+    margin-top: -24px;
+  }
+
+  @media (max-width: 900px) {
+    .top {
+      height: 72px;
+    }
+
+    .brand {
+      font-size: 17px;
+    }
+
+    .brand__mark {
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+    }
+
+    .confirm {
+      align-items: flex-start;
+      text-align: left;
+    }
+  }
+</style>

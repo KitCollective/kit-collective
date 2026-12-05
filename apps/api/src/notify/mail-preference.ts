@@ -24,6 +24,8 @@ export const MAIL_PREFERENCE = {
   "message-new": "messages",
   // 09
   "wish-match": "wishMatches",
+  // To an address on the waitlist that asked to sign up: no Collector switch applies.
+  "newsletter-confirm": "always",
   // To Staff, not to a Collector: no Collector switch applies.
   "report-filed": "always",
   // Password-era mail, kept only while the admin app signs in through the API.

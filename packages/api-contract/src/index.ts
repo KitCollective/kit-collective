@@ -742,6 +742,13 @@ export {
   pushTokenSchema,
 } from "./notify/push.js";
 export {
+  NEWSLETTER_CONFIRM_CAP,
+  type NewsletterConfirmRequest,
+  type NewsletterConfirmResponse,
+  newsletterConfirmRequestSchema,
+  newsletterConfirmResponseSchema,
+} from "./waitlist/newsletter-confirm.js";
+export {
   WAITLIST_SIGNUP_CAP,
   WAITLIST_SOURCE_PATTERN,
   type WaitlistSignupRequest,
