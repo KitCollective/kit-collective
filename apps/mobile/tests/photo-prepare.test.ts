@@ -1,3 +1,4 @@
+import { VISION_GROUPING_UPLOAD_MAX_EDGE } from "@kit/api-contract";
 import { centerCrop4x5Rect, STRIP_VARIANT_WIDTH, UNIVERSAL_PHOTO_ROLES } from "@kit/domain";
 import { beforeEach, describe, expect, it } from "vitest";
 import type { CaptureJerseyDraft } from "../src/capture/captureSessionTypes";
@@ -5,7 +6,6 @@ import {
   clearDevicePhotoPrepareCacheForTests,
   DISPLAY_MAX_EDGE_OTHER,
   DISPLAY_MAX_EDGE_UNIVERSAL,
-  GROUPING_THUMB_MAX_EDGE,
   maxEdgeForPrepare,
   type PhotoManipulatorAction,
   type PhotoManipulatorAdapter,
@@ -86,8 +86,9 @@ describe("maxEdgeForPrepare", () => {
     expect(maxEdgeForPrepare("visionIdentity", "other")).toBe(VISION_IDENTITY_MAX_EDGE);
   });
 
-  it("targets grouping thumbs at ≤384 px", () => {
-    expect(maxEdgeForPrepare("groupingThumb", "front")).toBe(GROUPING_THUMB_MAX_EDGE);
+  it("uploads photos for grouping at the size reading needs, ≤1536 px", () => {
+    expect(maxEdgeForPrepare("groupingUpload", "other")).toBe(VISION_GROUPING_UPLOAD_MAX_EDGE);
+    expect(VISION_GROUPING_UPLOAD_MAX_EDGE).toBe(VISION_IDENTITY_MAX_EDGE);
   });
 
   it("targets strip width for Confirm hub tiles", () => {
@@ -275,6 +276,15 @@ describe("scheduleDevicePhotoPrepare", () => {
     );
 
     expect(adapter.calls.length).toBeGreaterThanOrEqual(2);
+  });
+
+  it("keeps no copy of a photo uploaded for grouping, so a hundred are never held at once", async () => {
+    const adapter = createFakeAdapter({ width: 4032, height: 3024 });
+    const uri = "file:///photos/bulk.jpg";
+    await readPreparedDevicePhotoBase64(uri, "other", "groupingUpload", adapter);
+    await readPreparedDevicePhotoBase64(uri, "other", "groupingUpload", adapter);
+
+    expect(adapter.calls).toHaveLength(2);
   });
 });
 

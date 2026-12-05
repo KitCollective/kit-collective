@@ -1,8 +1,13 @@
-import type { VisionJobResponse } from "@kit/api-contract";
+import { VISION_GROUPING_UPLOAD_BATCH_SIZE, type VisionJobResponse } from "@kit/api-contract";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AppState } from "react-native";
-import { fetchVisionGroupingJob, startVisionGroupingSuggest } from "@/api/vision-grouping";
-import { pendingUploadFailures, retryUploadFailures } from "@/capture/captureOverview";
+import {
+  appendVisionGroupingPhotos,
+  fetchVisionGroupingJob,
+  finishVisionGroupingJob,
+  openVisionGroupingJob,
+} from "@/api/vision-grouping";
+import { pendingUploadFailures } from "@/capture/captureOverview";
 import {
   applyGroupingSuggestion,
   ensureSessionPhotoIds,
@@ -14,9 +19,14 @@ import {
   resumableGroupingJob,
 } from "@/capture/captureSession";
 import type { CaptureSessionMutator, CaptureSessionState } from "@/capture/captureSessionTypes";
-import { groupsStillToPlace, prepareGroupingPhotos } from "@/capture/groupingPrepare";
 import {
-  buildGroupingSuggestRequest,
+  type GroupingUploadOutcome,
+  groupingOpenRequest,
+  groupsStillToPlace,
+  type PreparedGroupingPhoto,
+  uploadGroupingInBatches,
+} from "@/capture/groupingPrepare";
+import {
   closeGroupingRun,
   groupingPollTick,
   groupingTimeoutMs,
@@ -51,8 +61,50 @@ function wait(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-/** A photo made small enough for the grouping call. */
-const readGroupingThumb = (uri: string) => readPreparedPhotoBase64(uri, "other", "groupingThumb");
+/** A photo made small enough to upload, large enough for the server to read it later. */
+const readGroupingUpload = (uri: string) => readPreparedPhotoBase64(uri, "other", "groupingUpload");
+
+/**
+ * Opens a grouping job, uploads the photos to it in small batches as they are made small, and
+ * finishes it. The server sorts each chunk as it fills, so `onOpened` hands the job over for
+ * polling before the last photo is sent. Null when there is nothing to sort.
+ */
+async function sendForGrouping(input: {
+  accessToken: string;
+  sessionId: string;
+  state: CaptureSessionState;
+  uris: string[];
+  onOpened?: (jobId: string) => void;
+  onUploaded?: (uri: string) => void;
+}): Promise<(GroupingUploadOutcome & { jobId: string }) | null> {
+  const { accessToken } = input;
+  const open = groupingOpenRequest({
+    sessionId: input.sessionId,
+    photoCount: input.uris.length,
+    priorGroups: groupingPriorGroups(input.state),
+  });
+  if (!open) {
+    return null;
+  }
+  const jobId = await withinTimeout(
+    openVisionGroupingJob(accessToken, open),
+    GROUPING_START_TIMEOUT_MS,
+  );
+  input.onOpened?.(jobId);
+  const outcome = await uploadGroupingInBatches(input.state, input.uris, {
+    batchSize: VISION_GROUPING_UPLOAD_BATCH_SIZE,
+    read: readGroupingUpload,
+    send: async (photos: PreparedGroupingPhoto[]) => {
+      await withinTimeout(
+        appendVisionGroupingPhotos(accessToken, jobId, { photos }),
+        GROUPING_START_TIMEOUT_MS,
+      );
+    },
+    onUploaded: input.onUploaded,
+  });
+  await withinTimeout(finishVisionGroupingJob(accessToken, jobId), GROUPING_START_TIMEOUT_MS);
+  return { ...outcome, jobId };
+}
 
 type UseConfirmGroupingOptions = {
   accessToken: string | null;
@@ -83,6 +135,10 @@ export function useConfirmGrouping({
   const [analyzing, setAnalyzing] = useState(false);
   /** "Gør fotos klar": from the first photo made smaller until Vision has them all. */
   const [prepare, setPrepare] = useState<PrepareProgress | null>(null);
+  /** Photos are still going up; the server sorts what has arrived, so piles may land already. */
+  const [uploading, setUploading] = useState(false);
+  const uploadingRef = useRef(false);
+  uploadingRef.current = uploading;
   const preparedFromRef = useRef(preparedFrom);
   preparedFromRef.current = preparedFrom;
   /** A look at the piles so far is being laid out; the next poll does not start another. */
@@ -123,6 +179,7 @@ export function useConfirmGrouping({
     setUploadFailed([]);
     setFollowUpJobId(null);
     setPrepare(null);
+    setUploading(false);
     retryingUploadRef.current = false;
   }, [sessionId]);
 
@@ -247,46 +304,47 @@ export function useConfirmGrouping({
         setPrepare(progress);
       }
       try {
-        const { photos, failedUris } = await prepareGroupingPhotos(ensured, ensured.unboundUris, {
-          read: readGroupingThumb,
-          onPrepared: (uri) => {
+        const sent = await sendForGrouping({
+          accessToken,
+          sessionId,
+          state: ensured,
+          uris: ensured.unboundUris,
+          onOpened: (openedJobId) => {
+            // Polled from now on: the first piles land while the rest is still uploading.
+            if (mountedRef.current) {
+              appliedJobId.current = null;
+              setUploading(true);
+              setJobId(openedJobId);
+            }
+          },
+          onUploaded: (uri) => {
             progress = photoReady(progress, "prepared", uri);
             if (mountedRef.current) {
               setPrepare(progress);
             }
           },
         });
-        if (mountedRef.current) {
-          setUploadFailed(failedUris);
-        }
-        const request = buildGroupingSuggestRequest({
-          sessionId,
-          photos,
-          priorGroups: groupingPriorGroups(ensured),
-        });
-        if (!request) {
+        if (!sent) {
           if (mountedRef.current) {
             setPrepare(null);
             applyGroupingClose("skip", jobKey);
           }
           return;
         }
-
-        const nextJobId = await withinTimeout(
-          startVisionGroupingSuggest(accessToken, request),
-          GROUPING_START_TIMEOUT_MS,
-        );
         // Kept even when this screen has gone: the next visit fetches this run.
-        mutate((current) => rememberGroupingJob(current, { id: nextJobId, key: jobKey }));
+        mutate((current) => rememberGroupingJob(current, { id: sent.jobId, key: jobKey }));
         if (mountedRef.current) {
-          // The Collector may close the app now: Samling must show the way back if they do.
+          setUploadFailed(sent.failedUris);
+          // Every photo is up: the Collector may close the app, Samling shows the way back.
           parkSessionById(sessionId);
           setPrepare(null);
-          setJobId(nextJobId);
+          setUploading(false);
         }
       } catch {
         if (mountedRef.current) {
           setPrepare(null);
+          setUploading(false);
+          setJobId(null);
           applyGroupingClose("error", jobKey);
         }
       }
@@ -310,7 +368,10 @@ export function useConfirmGrouping({
       if (tick === "wait") {
         return;
       }
-      onScreenMs += GROUPING_POLL_INTERVAL_MS;
+      // The wait for Vision starts once every photo is up; a slow upload is not Vision's delay.
+      if (!uploadingRef.current) {
+        onScreenMs += GROUPING_POLL_INTERVAL_MS;
+      }
       if (tick === "timeout") {
         // The job id stays: a slow run is still fetched on the next visit.
         if (!cancelled) {
@@ -392,30 +453,18 @@ export function useConfirmGrouping({
     retryingUploadRef.current = true;
     followUpPhotoCount.current = uris.length;
     try {
-      const outcome = await retryUploadFailures({
-        uris,
-        prepare: (retried) => prepareGroupingPhotos(snapshot, retried, { read: readGroupingThumb }),
-        send: async (photos) => {
-          const request = buildGroupingSuggestRequest({
-            sessionId,
-            photos,
-            priorGroups: groupingPriorGroups(snapshotRef.current ?? snapshot),
-          });
-          // Nothing to send (a lone photo with no jersey to join) still counts as prepared.
-          return request
-            ? withinTimeout(
-                startVisionGroupingSuggest(accessToken, request),
-                GROUPING_START_TIMEOUT_MS,
-              )
-            : null;
-        },
-      });
+      const sent = await sendForGrouping({ accessToken, sessionId, state: snapshot, uris });
       if (!mountedRef.current) {
         return;
       }
-      setUploadFailed(outcome.stillFailed);
-      if (outcome.jobId) {
-        setFollowUpJobId(outcome.jobId);
+      // Nothing to send (a lone photo with no jersey to join) still counts as uploaded.
+      setUploadFailed(sent?.failedUris ?? []);
+      if (sent && sent.uploadedUris.length > 0) {
+        setFollowUpJobId(sent.jobId);
+      }
+    } catch {
+      if (mountedRef.current) {
+        setUploadFailed(uris);
       }
     } finally {
       retryingUploadRef.current = false;
@@ -466,8 +515,8 @@ export function useConfirmGrouping({
     };
   }, [accessToken, applyJob, followUpJobId]);
 
-  // Vision has the photos, so closing the app no longer stops the sorting.
-  const accepted = analyzing && jobId !== null;
+  // Vision has every photo, so closing the app no longer stops the sorting.
+  const accepted = analyzing && jobId !== null && !uploading;
 
   return { analyzing, accepted, failed, stop, retry, uploadFailed, retryUpload, prepare };
 }
