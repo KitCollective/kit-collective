@@ -1,3 +1,5 @@
+import { defaultFetch, type FetchLike } from "@kit/ingest-core";
+
 /**
  * Minimal Firecrawl v1 client for batch scrape. Plain mode only (proxy "basic"):
  * stealth, enhanced and auto are deliberately impossible, and no cookies or custom headers are ever
@@ -7,11 +9,6 @@
 export const FIRECRAWL_DEFAULT_BASE_URL = "https://api.firecrawl.dev";
 /** The only allowed proxy mode. */
 export const FIRECRAWL_PROXY_MODE = "basic" as const;
-
-export type FetchLike = (
-  input: string,
-  init?: { method?: string; headers?: Record<string, string>; body?: string; signal?: AbortSignal },
-) => Promise<{ status: number; ok: boolean; json(): Promise<unknown>; text(): Promise<string> }>;
 
 export type FirecrawlDocument = {
   /** The URL we asked for (metadata.sourceURL), normalized with a trailing slash. */
@@ -79,9 +76,6 @@ function asRecord(value: unknown): Record<string, unknown> {
   // SAFETY: typeof "object" and non-null are checked; the fields are then read one by one with type checks.
   return value && typeof value === "object" ? (value as Record<string, unknown>) : {};
 }
-
-/** Global fetch adapted to FetchLike without a type cast. */
-export const defaultFetch: FetchLike = (input, init) => fetch(input, init);
 
 function asString(value: unknown): string | null {
   return typeof value === "string" ? value : null;

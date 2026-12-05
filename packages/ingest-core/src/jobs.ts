@@ -5,10 +5,9 @@ import {
   requireRow,
   type TransactionClient,
 } from "./db.js";
-import { parseFkaUrl } from "./fka-url.js";
-import { retryFailedImages } from "./image-worker.js";
-import { canonicalSeasonLabel } from "./kit-identity.js";
-import { upsertSourceUrl } from "./registry.js";
+import { retryFailedImages } from "./image-retry.js";
+import { touchRegisteredUrl } from "./registered-url.js";
+import { canonicalSeasonLabel } from "./season-label.js";
 
 export type JobScope =
   | { kind: "url"; url: string }
@@ -136,7 +135,7 @@ export function parseJobScope(input: unknown): JobScope {
   }
 }
 
-/** Resolves a scope to source_url ids. Unknown single URLs are registered. */
+/** Resolves a scope to source_url ids. A given URL that is not registered is reported as unknown. */
 async function resolveScopeUrlIds(
   db: Queryable,
   scope: JobScope,
@@ -146,12 +145,12 @@ async function resolveScopeUrlIds(
     const ids: string[] = [];
     const unknownUrls: string[] = [];
     for (const url of urls) {
-      const facts = parseFkaUrl(url);
-      if (!facts) {
+      const id = await touchRegisteredUrl(db, url);
+      if (!id) {
         unknownUrls.push(url);
         continue;
       }
-      ids.push(await upsertSourceUrl(db, facts));
+      ids.push(id);
     }
     return { ids: [...new Set(ids)], unknownUrls };
   }
@@ -242,7 +241,7 @@ export async function createIngestJobIn(
     unknownUrls,
   };
   if (request.dryRun) {
-    // A dry run must leave no trace — not even registered single URLs.
+    // A dry run must leave no trace — not even the touch on its registered URLs.
     throw new DryRunRollback(summary);
   }
   if (eligible.length === 0) {

@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { after, before, test } from "node:test";
 import { fileURLToPath } from "node:url";
+import { normalizeShellCommand } from "../../../.claude/hooks/shell-command.mjs";
 
 const HOOK = join(dirname(fileURLToPath(import.meta.url)), "..", "block-push-behind-development.sh");
 
@@ -96,6 +97,15 @@ test("deny message names the directory and branch that were evaluated", () => {
   assert.ok(result.message.includes("branch stale"));
 });
 
+test("the deny reason stays readable when the directory holds a backslash", () => {
+  // On Linux `a\b` is one folder name; on Windows the backslash separates two folders.
+  const odd = join(root, "wt", "a\\b");
+  git(mainDir, "worktree", "add", "-q", "-b", "odd-name", odd, "stale");
+  const result = runHook(push("git push", { cwd: odd }), current);
+  assert.equal(result.permission, "deny");
+  assert.ok(result.message.includes(odd), result.message);
+});
+
 test("(c) push from the behind main checkout is denied", () => {
   const result = runHook(push("git push", { cwd: mainDir }), mainDir);
   assert.equal(result.permission, "deny");
@@ -129,6 +139,18 @@ test("(d5) an undeterminable directory falls back to the base directory", () => 
   assert.equal(behindBase.permission, "deny");
   const freshBase = runHook(push("git -C $TARGET push", { cwd: freshWt }), mainDir);
   assert.equal(freshBase.permission, "allow");
+});
+
+test("(d6) reading backslashes a second time never drops the base directory check", () => {
+  const windowsGit = `"C:\\Program Files\\Git\\cmd\\git" -C ${freshWt} push`;
+  const result = runHook(push(`bash -c 'git push' && ${windowsGit}`, { cwd: staleWt }), current);
+  assert.equal(result.permission, "deny");
+  assert.match(result.message, /1 commit\(s\) behind/);
+});
+
+test("(d7) Set-Location with a parameter name arrives as cd and is followed", () => {
+  const command = normalizeShellCommand(`Set-Location -Path '${staleWt}'; git.exe push`);
+  assert.equal(runHook(push(command, { cwd: current }), current).permission, "deny");
 });
 
 test("(e) a refspec naming a behind branch is denied from an up-to-date checkout", () => {

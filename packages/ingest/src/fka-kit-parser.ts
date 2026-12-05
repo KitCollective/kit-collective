@@ -1,11 +1,7 @@
 import type { KitType } from "@kit/domain";
+import { canonicalSeasonLabel } from "@kit/ingest-core";
 import { classifyKitRemainder, parseFkaUrl } from "./fka-url.js";
-import {
-  canonicalSeasonLabel,
-  type KitIdentity,
-  kitIdentityFrom,
-  slugify,
-} from "./kit-identity.js";
+import { type KitIdentity, kitIdentityFrom, slugify } from "./kit-identity.js";
 
 /**
  * FkaKitParser — reads a Football Kit Archive kit page (raw HTML and/or Firecrawl markdown) into a

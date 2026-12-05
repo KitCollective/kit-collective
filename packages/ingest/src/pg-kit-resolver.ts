@@ -1,4 +1,4 @@
-import type { Queryable } from "./db.js";
+import type { Queryable } from "@kit/ingest-core";
 import type { KitIdentity } from "./kit-identity.js";
 import { slugify } from "./kit-identity.js";
 import type { KitResolver } from "./kit-validator.js";

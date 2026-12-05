@@ -8,17 +8,13 @@ import {
   identitySessionSchema,
 } from "@kit/api-contract";
 import { createDb, resetDatabase, user } from "@kit/db";
-import {
-  canonicalRequestString,
-  parseFkaUrl,
-  signatureHeaderValue,
-  upsertSourceUrl,
-} from "@kit/ingest";
+import { canonicalRequestString, signatureHeaderValue } from "@kit/ingest-core";
 import { FastifyAdapter, type NestFastifyApplication } from "@nestjs/platform-fastify";
 import { Test } from "@nestjs/testing";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { AppModule } from "../dist/app.module.js";
+import { registerPage } from "./helpers/source-registry.js";
 
 const migrationsFolder = path.join(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -115,9 +111,7 @@ describe("Admin ingest job controls", () => {
     await resetDatabase(DATABASE_URL, migrationsFolder);
     ({ db, pool } = createDb(DATABASE_URL));
     for (const url of URLS) {
-      const facts = parseFkaUrl(url);
-      if (!facts) throw new Error("fixture url");
-      await upsertSourceUrl(pool, facts);
+      await registerPage(pool, url);
     }
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
     app = moduleRef.createNestApplication<NestFastifyApplication>(new FastifyAdapter(), {

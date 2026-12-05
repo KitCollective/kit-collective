@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { retryFailedImages } from "@kit/ingest-core";
 import type { Pool } from "pg";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { parseFkaKitPage } from "../src/fka-kit-parser.js";
@@ -10,7 +11,7 @@ import {
   isAllowedImageUrl,
 } from "../src/image-fetcher.js";
 import { kitImageObjectKey, MemoryImageStore } from "../src/image-store.js";
-import { processImageBatch, retryFailedImages } from "../src/image-worker.js";
+import { processImageBatch } from "../src/image-worker.js";
 import { freshDatabase } from "./test-database.js";
 
 const IMG = "https://www.footballkitarchive.com/cdn/2025/01/12/ICT1011AwayFull.jpg";

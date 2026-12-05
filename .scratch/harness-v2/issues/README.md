@@ -10,7 +10,7 @@ Only the next milestone has tickets. Later milestones are outlines in [../spec.m
 | [12](12-one-local-check.md) | One local command that matches CI | 00 |
 | [01](01-context-baseline.md) | A measured baseline of what a ticket loads | none |
 | [02](02-one-build-loop.md) | One build loop, `build`, and one review, `review` | none |
-| [03](03-skills-live-in-claude.md) | Skills and specialists live in `.claude/`, and Windows lists them | 02 |
+| [03](03-skills-live-in-agents.md) | Skills and specialists have one source in `.agents/`, linked into each harness | 02 |
 | [04](04-hooks-live-in-claude.md) | Hooks live in `.claude/`, at the same strength, green on Windows | 00, 03 |
 | [05](05-rules-reach-claude.md) | Rules reach Claude Code | 04 |
 | [06](06-rules-name-their-enforcer.md) | Each ratcheted rule names what enforces it | 05 |

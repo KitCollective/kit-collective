@@ -1,7 +1,6 @@
 import type { KitType } from "@kit/domain";
+import { recordIssue, requireRow } from "@kit/ingest-core";
 import type { PoolClient } from "pg";
-import { requireRow } from "../db.js";
-import { recordIssue } from "../issues.js";
 import { identityKey, kitIdentityFrom, slugify } from "../kit-identity.js";
 import { upsertSourceUrlMatch } from "../source-url-match.js";
 import { createScriptPool, hasFlag, printJson } from "./cli.js";

@@ -21,6 +21,9 @@ jobs:
       # installs. Read only here, so a PR does not fill the repo's cache quota.
       - name: Build API Docker image
         uses: docker/build-push-action@v6
+        env:
+          # A build record is an artifact of this public repository; none is needed.
+          DOCKER_BUILD_RECORD_UPLOAD: false
         with:
           context: .
           load: true

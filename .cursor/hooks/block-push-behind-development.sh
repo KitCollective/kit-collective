@@ -12,7 +12,10 @@ set -u
 
 allow() { printf '%s\n' '{"permission":"allow"}'; exit 0; }
 deny() {
-  printf '%s\n' "{\"permission\":\"deny\",\"user_message\":\"$1\",\"agent_message\":\"$1\"}"
+  # A Windows directory in the reason holds backslashes, which JSON needs escaped.
+  local msg=${1//\\/\\\\}
+  msg=${msg//\"/\\\"}
+  printf '%s\n' "{\"permission\":\"deny\",\"user_message\":\"$msg\",\"agent_message\":\"$msg\"}"
   exit 2
 }
 
@@ -40,6 +43,9 @@ process.stdin.on("end", () => {
 
   const base = typeof j.cwd === "string" && path.isAbsolute(j.cwd) ? j.cwd : process.env.HOOK_CWD;
 
+  const targets = [];
+  let parsedAny = false;
+  const scan = (command) => {
   // Conservative shell tokenizer: words and operators; unquoted expansions mark a word uncertain.
   const tokens = [];
   let cur = null;
@@ -73,8 +79,6 @@ process.stdin.on("end", () => {
   }
   push();
 
-  const targets = [];
-  let parsedAny = false;
   let dir = base; // null = unknown
   const segments = [[]];
   for (const t of tokens) {
@@ -135,8 +139,16 @@ process.stdin.on("end", () => {
       targets.push([useDir, src]);
     }
   }
+  };
+  // A Windows directory is written with backslashes, which the tokenizer cannot be sure of. Such a
+  // command is read once more with forward slashes, and the targets of both readings are checked.
+  // Whether the base directory is checked is settled by the command as written, before the second
+  // reading, so that reading can add a target but never take that check away.
+  scan(command);
+  const unparsedAsWritten = textual && !parsedAny;
+  if (command.includes("\\")) scan(command.replace(/\\/g, "/"));
   if (!parsedAny && !textual) return;
-  if (!parsedAny || targets.length === 0) targets.push([base, ""]);
+  if (unparsedAsWritten || !parsedAny) targets.push([base, ""]);
   const out = ["PUSH", ...targets.map(([a, b]) => `${a}\t${b}`)];
   process.stdout.write(out.join("\n") + "\n");
 });

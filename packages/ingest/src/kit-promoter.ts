@@ -1,4 +1,4 @@
-import type { Queryable } from "./db.js";
+import type { Queryable } from "@kit/ingest-core";
 import type { FkaKitCandidate } from "./fka-kit-parser.js";
 import { slugify } from "./kit-identity.js";
 import type { ResolvedKit, ValidationFinding } from "./kit-validator.js";
