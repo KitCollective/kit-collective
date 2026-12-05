@@ -182,7 +182,10 @@ test("PowerShell: commands that reach the Holdout are denied", () => {
 });
 
 test("PowerShell: a named Set-Location into the Holdout is denied", () => {
-  denied(powershell("Set-Location ..; Set-Location -Path kit-scenarios; Get-Content a.md"), "-Path");
+  denied(
+    powershell("Set-Location ..; Set-Location -Path kit-scenarios; Get-Content a.md"),
+    "-Path",
+  );
   denied(powershell("Push-Location -LiteralPath kit-scenarios; Get-Content a.md"), "-LiteralPath");
   denied(powershell("Set-Location ..; sl -Path:kit-scenarios"), "-Path:");
   denied(powershell("Get-Content ..\\kit-scenarios.\\a.md"), "a trailing dot Windows drops");
