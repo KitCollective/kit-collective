@@ -28,7 +28,8 @@ export function warning(broken) {
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const root = process.env.CLAUDE_PROJECT_DIR || join(dirname(fileURLToPath(import.meta.url)), "..", "..");
+  const root =
+    process.env.CLAUDE_PROJECT_DIR || join(dirname(fileURLToPath(import.meta.url)), "..", "..");
   const line = warning(brokenLinks(root));
   if (line) {
     process.stdout.write(

@@ -1,7 +1,15 @@
 import "./offline-github.mjs";
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -66,11 +74,13 @@ test("every skill, read through .agents/skills, has a name matching its folder a
     if (existsSync(join(dir, "SKILL.md"))) folders.push(dir);
     else
       for (const leaf of readdirSync(dir, { withFileTypes: true }))
-        if (leaf.isDirectory() && existsSync(join(dir, leaf.name, "SKILL.md"))) folders.push(join(dir, leaf.name));
+        if (leaf.isDirectory() && existsSync(join(dir, leaf.name, "SKILL.md")))
+          folders.push(join(dir, leaf.name));
   }
   assert.ok(folders.length > 20, `only ${folders.length} skills found`);
   const wrong = folders.filter((dir) => {
-    const front = readFileSync(join(dir, "SKILL.md"), "utf8").match(/^---\r?\n([\s\S]*?)\r?\n---/)?.[1] ?? "";
+    const front =
+      readFileSync(join(dir, "SKILL.md"), "utf8").match(/^---\r?\n([\s\S]*?)\r?\n---/)?.[1] ?? "";
     const name = front.match(/^name:\s*(.+)$/m)?.[1].trim();
     const description = front.match(/^description:\s*(.+)$/m)?.[1].trim();
     return name !== dir.split(/[/\\]/).pop() || !description;
@@ -92,7 +102,10 @@ test("the session-start hook names a link checked out as a plain file, and the f
     const lines = run.stdout.trim().split("\n");
     assert.equal(lines.length, 1);
     const message = JSON.parse(lines[0]).systemMessage;
-    assert.match(message, /\.claude\/skills, \.claude\/agents, \.grok\/skills are not a symbolic link/);
+    assert.match(
+      message,
+      /\.claude\/skills, \.claude\/agents, \.grok\/skills are not a symbolic link/,
+    );
     assert.match(message, /Developer Mode/);
     assert.match(message, /git config core\.symlinks true/);
     assert.match(message, /git checkout -- \.claude\/skills/);
