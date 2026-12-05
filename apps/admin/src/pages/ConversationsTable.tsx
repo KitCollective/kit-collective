@@ -8,8 +8,9 @@ import { Fragment, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useApiResource } from "../api/use-api-resource.js";
 import { DataTable, type DataTableColumn, type SortState } from "../components/DataTable.js";
-import { JerseyCell } from "../components/JerseyCell.js";
+import { JerseyCell } from "../components/IdentityCells.js";
 import { oneOf, useListAddress } from "../components/list-address.js";
+import { MissingJerseyCell } from "../components/MissingJerseyCell.js";
 import { Segmented } from "../components/Segmented.js";
 import {
   conversationCollectorName,
@@ -44,12 +45,13 @@ function columns(): DataTableColumn<AdminConversationRow>[] {
       cell: (row) =>
         row.userJersey ? (
           <JerseyCell
-            photoPath={row.userJersey.photoPath}
-            title={row.userJersey.clubLabel || "—"}
-            meta={`${row.userJersey.seasonLabel} · ${row.userJersey.type}`}
+            clubLabel={row.userJersey.clubLabel}
+            seasonLabel={row.userJersey.seasonLabel}
+            type={row.userJersey.type}
+            photoPath={row.userJersey.photoPath ?? undefined}
           />
         ) : (
-          <JerseyCell photoPath={null} title="No jersey" />
+          <MissingJerseyCell label="No jersey" />
         ),
     },
     {

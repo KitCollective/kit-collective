@@ -29,12 +29,7 @@ type ReportJerseyRow = NonNullable<NonNullable<AdminReportRow["userJersey"]>["ro
 
 /** A reported jersey in one line: club or national team, season and type. */
 export function reportJerseyLabel(row: ReportJerseyRow): string {
-  return `${row.clubLabel || "—"} · ${reportJerseyMeta(row)}`;
-}
-
-/** The second line of a jersey's identity cell: season and type. */
-export function reportJerseyMeta(row: ReportJerseyRow): string {
-  return `${row.seasonLabel} · ${row.type}`;
+  return `${row.clubLabel || "—"} · ${row.seasonLabel} · ${row.type}`;
 }
 
 /** Where a report came from, in words, when it names no jersey. */

@@ -2827,3 +2827,38 @@ img.monogram-slot {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* Ticket 45: Reports and Conversations on the data table, and their record pages.
+ * `.jersey-thumb` repeats ticket 46's rules for the jersey identity cell (IdentityCells.tsx); when
+ * both have landed, one copy goes. */
+.jersey-thumb {
+  display: inline-flex;
+  flex-shrink: 0;
+  width: 36px;
+  height: 48px;
+  overflow: hidden;
+  border-radius: var(--radius-sm);
+  background: var(--fill-secondary);
+}
+
+.jersey-thumb img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* What the reporter wrote, in one line; the whole text is on the report's page. */
+.report-reason-line {
+  display: block;
+  max-width: 360px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.conversation-bid {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-gap-sm);
+}

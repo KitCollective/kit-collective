@@ -13,15 +13,11 @@ import { useApiResource } from "../api/use-api-resource.js";
 import { useAdminChrome } from "../components/AdminShell.js";
 import { CloseReportSheet } from "../components/CloseReportSheet.js";
 import { DataTable, type DataTableColumn, type SortState } from "../components/DataTable.js";
-import { JerseyCell } from "../components/JerseyCell.js";
+import { JerseyCell, PersonCell } from "../components/IdentityCells.js";
 import { oneOf, useListAddress } from "../components/list-address.js";
+import { MissingJerseyCell } from "../components/MissingJerseyCell.js";
 import { Segmented } from "../components/Segmented.js";
-import {
-  formatReportStatus,
-  reportJerseyMeta,
-  reportName,
-  reportPartyName,
-} from "./report-labels.js";
+import { formatReportStatus, reportName, reportPartyName } from "./report-labels.js";
 
 /** Reports per page on the shared data table (docs/design-system.md, Revision 2026-12-04). */
 export const REPORTS_PAGE_SIZE = 25;
@@ -78,26 +74,25 @@ function reportedCell(row: AdminReportRow, mark: (text: string) => ReactNode) {
     const jersey = row.userJersey.row;
     return jersey ? (
       <JerseyCell
-        photoPath={jersey.photoPath ?? null}
-        title={mark(jersey.clubLabel || "—")}
-        meta={reportJerseyMeta(jersey)}
+        clubLabel={jersey.clubLabel}
+        seasonLabel={jersey.seasonLabel}
+        type={jersey.type}
+        photoPath={jersey.photoPath ?? undefined}
+        mark={mark}
       />
     ) : (
-      <JerseyCell photoPath={null} title="Jersey removed" />
+      <MissingJerseyCell label="Jersey removed" />
     );
   }
-  const handle = row.reported.handle;
-  return (
+  const { handle, email } = row.reported;
+  return handle ? (
+    <PersonCell handle={handle} email={email ?? ""} staff={false} mark={mark} />
+  ) : (
     <div className="identity-cell">
       <span className="avatar-initials" aria-hidden="true">
-        {handle ? handle.slice(0, 2).toUpperCase() : "—"}
+        —
       </span>
-      <div>
-        <div className="data-table-primary">
-          {handle ? <>@{mark(handle)}</> : "Deleted collector"}
-        </div>
-        {row.reported.email ? <div className="data-table-meta">{row.reported.email}</div> : null}
-      </div>
+      <div className="data-table-primary">Deleted collector</div>
     </div>
   );
 }

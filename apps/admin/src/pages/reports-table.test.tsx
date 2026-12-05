@@ -316,10 +316,11 @@ describe("Reports on the data table (ticket 45)", () => {
       "Jersey",
       "3 d",
     ]);
-    expect(jersey?.querySelector(".jersey-photo img")).not.toBeNull();
-    expect(person?.querySelector(".jersey-photo")).toBeNull();
+    expect(jersey?.querySelector(".jersey-thumb img")).not.toBeNull();
+    expect(person?.querySelector(".jersey-thumb")).toBeNull();
+    expect(person?.querySelector(".avatar-initials")?.textContent).toBe("BO");
     expect(cells(person).slice(0, 5)).toEqual([
-      "BO@bobo@example.com",
+      "BObobo@example.com",
       "No reason",
       "@anna",
       "Conversation",

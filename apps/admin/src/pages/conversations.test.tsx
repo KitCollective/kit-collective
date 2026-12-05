@@ -294,7 +294,7 @@ describe("Conversations on the data table (ticket 45)", () => {
       "Reported",
       "2026-12-02",
     ]);
-    expect(reported?.querySelector(".jersey-photo img")).not.toBeNull();
+    expect(reported?.querySelector(".jersey-thumb img")).not.toBeNull();
     expect(reported?.querySelector(".status-pill--warning")?.textContent).toBe("Reported");
     expect(cells(quiet).slice(0, 6)).toEqual([
       "No jersey",
@@ -304,7 +304,8 @@ describe("Conversations on the data table (ticket 45)", () => {
       "—",
       "2026-12-03",
     ]);
-    expect(quiet?.querySelector(".jersey-photo img")).toBeNull();
+    expect(quiet?.querySelector(".jersey-thumb")).not.toBeNull();
+    expect(quiet?.querySelector(".jersey-thumb img")).toBeNull();
   });
 
   it("never shows message text", async () => {
