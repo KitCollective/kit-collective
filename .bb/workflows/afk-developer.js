@@ -628,7 +628,7 @@ if (leadNeeded) {
   try {
     lead = await agent(
       [
-        `You are the Lead for ${issue}, mode start. Read .cursor/agents/lead.md and follow it exactly. You are read-only: write no code and no tests, change no file in the repository; the only thing you write is \`### Plan\` in the issue's single workpad comment.`,
+        `You are the Lead for ${issue}, mode start. Read .agents/specialists/lead.md and follow it exactly. You are read-only: write no code and no tests, change no file in the repository; the only thing you write is \`### Plan\` in the issue's single workpad comment.`,
         `Start decision: plan=${decision.plan} (${decision.planWhy}); suggested Roles: ${roles || "none"}; Engineer model: ${engineerAlias}.`,
         "Return outcome plan, plan-approval or stop, with one sentence. Put your own thread id ($BB_THREAD_ID) in threadId.",
       ].join("\n"),
@@ -708,7 +708,7 @@ async function engineerPass(round, feedback, engineerModelAlias, mergeRound = fa
         ? "This is a resume, but no open PR was found for this issue. Reuse the issue's existing branch if there is one, and open exactly one PR into development."
         : "Branch from origin/development, one PR into development.";
   const prompt = [
-    `You are the Engineer for ${issue}. Read .cursor/skills/build/SKILL.md and follow it, with /tdd and the Roles it names. ${resumeNote}`,
+    `You are the Engineer for ${issue}. Read .agents/skills/build/SKILL.md and follow it, with /tdd and the Roles it names. ${resumeNote}`,
     mergeRound && knownPr !== null ? mergeFirstNote(knownPr) : "",
     scenarioLine,
     "Read `### Plan` in the workpad when there is one. Copy the issue's write-scope: line into the PR body (plain globs, no backslashes).",
@@ -735,7 +735,7 @@ async function replan(why) {
   try {
     lead = await agent(
       [
-        `You are the Lead for ${issue}, mode replan. Read .cursor/agents/lead.md and follow it exactly. You are read-only: write no code and no tests; you write \`### Plan\` in the issue's single workpad comment.`,
+        `You are the Lead for ${issue}, mode replan. Read .agents/specialists/lead.md and follow it exactly. You are read-only: write no code and no tests; you write \`### Plan\` in the issue's single workpad comment.`,
         `Why the run asks you now: ${String(why).replace(/\s+/g, " ").slice(0, 1500)}`,
         "Settle it yourself whenever it is the work inside the ticket: the plan, splitting the work, an approach the acceptance criteria allow, a neighbouring module the code needs. A wider write-scope is yours when every path sits in an app, package or plugin the scope already names and none is schema, auth, billing, a workflow or a factory path: append the paths to the issue's `write-scope:` line (`node scripts/linear.mjs description <KIT-n> --body-file <file>`) and to the PR body's (`gh pr edit <pr> --body-file <file>`). Write the decision into `### Plan` and return outcome plan with it in one sentence.",
         "Return outcome stop only for a Human call (CONTEXT.md): changing an acceptance criterion or a product decision, a conflict with or a gap in the design lock, factory files or rules, schema, auth or billing, a merge auto-land may not do. Put the question for Nicklas in the sentence.",
@@ -842,8 +842,8 @@ async function reviewHead(rAlias, rLabel, since) {
       rAlias,
       [
         since
-          ? `You are the Reviewer for ${issue}, PR #${prNumber}. You did not write this code. Read .cursor/skills/review/SKILL.md and run its development-merge delta review (this checkout is the PR head; confirm with git rev-parse HEAD).`
-          : `You are the Reviewer for ${issue}, PR #${prNumber}. You did not write this code. Read .cursor/skills/review/SKILL.md and run it on the PR's merge-base diff (this checkout is the PR head; confirm with git rev-parse HEAD).`,
+          ? `You are the Reviewer for ${issue}, PR #${prNumber}. You did not write this code. Read .agents/skills/review/SKILL.md and run its development-merge delta review (this checkout is the PR head; confirm with git rev-parse HEAD).`
+          : `You are the Reviewer for ${issue}, PR #${prNumber}. You did not write this code. Read .agents/skills/review/SKILL.md and run it on the PR's merge-base diff (this checkout is the PR head; confirm with git rev-parse HEAD).`,
         ...(since ? deltaReviewLines(since) : []),
         ciEvidenceLine(prNumber),
         "An acceptance criterion covered by a check on the issue's `live-check:` line runs after the merge on the owner's machine: in the spec-ac row its evidence is `deferred to live check <name>`, which is not a finding, as long as the code it checks is in the diff.",

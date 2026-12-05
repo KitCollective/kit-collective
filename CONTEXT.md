@@ -59,7 +59,7 @@ Path globs on an implementation ticket that the implementer may change.
 _Avoid_: treating a surface name as write scope
 
 **Lead**:
-The read-only agent that plans one issue before the implementer builds (`.cursor/agents/lead.md`, ADR-0051). Writes `### Plan` in the workpad. Not the planner. Inside a run it also settles what the Engineer cannot: when the Engineer stops `blocked`, the run asks the Lead again (a **replan**), and only a **Human call** goes on to `Approval`.
+The read-only agent that plans one issue before the implementer builds (`.agents/specialists/lead.md`, ADR-0051). Writes `### Plan` in the workpad. Not the planner. Inside a run it also settles what the Engineer cannot: when the Engineer stops `blocked`, the run asks the Lead again (a **replan**), and only a **Human call** goes on to `Approval`.
 _Avoid_: calling the lead "planner" (the planner claims and dispatches), a lead that writes code, stopping a run for a question the Lead can settle
 
 **Human call**:
@@ -615,7 +615,7 @@ Implement-phase craft owner spawned by the implement lead when the slice needs t
 _Avoid_: Expo, Nest, or design-system as agent ids; spawning all three roles on every slice; a fourth Data role
 
 **Area skill**:
-Stack niche loaded on demand by a Role subagent. v1: Expo (`.cursor/skills/area-expo`), Nest (`.cursor/skills/area-nest`), design-system (`.cursor/skills/area-design-system`). Not Linear agents and not helper filenames.
+Stack niche loaded on demand by a Role subagent. v1: Expo (`.agents/skills/area-expo`), Nest (`.agents/skills/area-nest`), design-system (`.agents/skills/area-design-system`). Not Linear agents and not helper filenames.
 _Avoid_: treating Area skills as spawnable agents; loading every Area skill on every Role
 
 **Frontend**:

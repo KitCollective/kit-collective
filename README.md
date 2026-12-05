@@ -12,7 +12,7 @@ Specs and tickets are files under `.scratch/`; Linear is not used (ADR-0079, `do
 
 `/grill-with-docs` → `/to-spec` → `/to-tickets` → Nicklas approves tickets and starts a session → pull request → review → Nicklas merges. `/signal-up` files a leftover with `Status: triage` under `.scratch/triage/issues/`.
 
-Working skills: `.cursor/skills/` (Expo/EAS vendor pack: `.cursor/skills/expo/`). Domain helpers: `.cursor/agents/`.
+Working skills: `.agents/skills/` (Expo/EAS vendor pack: `.agents/skills/expo/`). Domain helpers: `.agents/specialists/`.
 
 ## Starting work
 

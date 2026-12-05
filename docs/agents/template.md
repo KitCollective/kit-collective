@@ -4,7 +4,7 @@ Copy these (generic):
 
 - `factory.config.example.json` → `factory.config.json` (fill in)
 - `WORKFLOW.md`
-- `.cursor/skills/` (entire tree, including `_shared/`)
+- `.agents/skills/` (entire tree, including `_shared/`)
 - `.cursor/rules/orchestration.mdc` and `scope-signal-up.mdc`
 - `docs/agents/`
 - `AGENTS.md` / `CONTEXT.md` — copy and edit by hand, then fill product **Language** in `CONTEXT.md`
@@ -13,7 +13,7 @@ Copy these (generic):
 
 Replace per product:
 
-- `.cursor/agents/` — domain helpers (this is the specialization)
+- `.agents/specialists/` — domain helpers (this is the specialization)
 - `.cursor/rules/` that encode stack/import laws
 - `CONTEXT.md` / PRD / architecture under `paths.specs`
 

@@ -61,7 +61,7 @@ export const LOCK_ROWS = [
   {
     id: "docs-sync",
     label: "Docs name what the code now is (scripts/check-doc-references.mjs)",
-    touches: [...CODE, "docs/**", "*.md", ".cursor/**"],
+    touches: [...CODE, "docs/**", "*.md", ".cursor/**", ".agents/**"],
   },
 ];
 

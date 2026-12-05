@@ -266,7 +266,7 @@ test("skills and ADRs call the gate CLIs in their current form", async () => {
   const { readdirSync, readFileSync: read } = await import("node:fs");
   const files = [
     ...["bb-orchestrate", "issue-session", "review", "build"].map(
-      (name) => `.cursor/skills/${name}/SKILL.md`,
+      (name) => `.agents/skills/${name}/SKILL.md`,
     ),
     ...readdirSync("docs/adr")
       .filter((f) => /^005[3-6]/.test(f))
@@ -400,8 +400,8 @@ test("gate.mjs: pre-review never reads the matrix, review does, and both use the
 test("skills order the gates: pre-review before the reviewer, the full review gate after it", async () => {
   const { readFileSync: read } = await import("node:fs");
   for (const file of [
-    ".cursor/skills/issue-session/SKILL.md",
-    ".cursor/skills/bb-orchestrate/SKILL.md",
+    ".agents/skills/issue-session/SKILL.md",
+    ".agents/skills/bb-orchestrate/SKILL.md",
   ]) {
     const text = read(file, "utf8");
     assert.match(text, /gate\.mjs pre-review <pr> --issue <KIT-n>/, file);
@@ -411,7 +411,7 @@ test("skills order the gates: pre-review before the reviewer, the full review ga
       `${file}: pre-review comes first`,
     );
   }
-  const build = read(".cursor/skills/build/SKILL.md", "utf8");
+  const build = read(".agents/skills/build/SKILL.md", "utf8");
   assert.match(build, /wait-for-checks\.mjs <pr> --timeout/);
   assert.match(build, /Wait in the foreground/);
   assert.match(build, /write-scope:` line verbatim into the PR body/);

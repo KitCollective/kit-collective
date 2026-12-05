@@ -29,10 +29,11 @@ If you find a genuine contradiction, surface it instead of picking a side quietl
 | Path | What it is | Edit? |
 | --- | --- | --- |
 | `factory.config.json` | This product’s names, lanes, tracker paths. Copy from `factory.config.example.json` on a new repo. | Yes — per project. |
-| `.cursor/skills/` | Working skills. Matt’s loop copied in, then this factory’s twist. YAML in `agents/`. | Yes — keep generic. |
-| `.cursor/agents/` | Domain helpers spawned from `/build` / `/tdd`. Product specialization. | Yes — per project. |
+| `.agents/skills/` | Working skills. Matt’s loop copied in, then this factory’s twist. YAML in `agents/`. | Yes — keep generic. |
+| `.agents/specialists/` | The specialists (Product, Engineer, Reviewer) and the domain helpers spawned from `/build` / `/tdd`. Claude Code frontmatter. | Yes — per project. |
+| `.claude/skills`, `.claude/agents`, `.grok/skills` | Committed symbolic links to `.agents/skills` and `.agents/specialists`. Codex and Cursor read `.agents/skills` directly. | No — edit under `.agents/`. |
 
-Factory slash commands are the **Cursor** skills. Claude Code reads the same files through `.claude/skills` and `.claude/agents`, which are symlinks to the two `.cursor` folders: edit under `.cursor`, never under `.claude`.
+`.agents/` is the one source for skills and specialists (ADR-0082). Edit there, never through a link. On Windows the links need Developer Mode and `git config core.symlinks true`; the session-start hook says so when a link was checked out as a plain file.
 
 ## Agent skills
 
@@ -66,39 +67,39 @@ Single-context layout: root `CONTEXT.md` + `docs/adr/`. See `docs/agents/domain.
 
 ### Design system
 
-Human `/to-design` writes `docs/design-system.md`. Implementing agents and the UI helper follow it and flag gaps instead of inventing taste. See `.cursor/skills/to-design/SKILL.md`.
+Human `/to-design` writes `docs/design-system.md`. Implementing agents and the UI helper follow it and flag gaps instead of inventing taste. See `.agents/skills/to-design/SKILL.md`.
 
 ### Codebase design
 
-Deep-module vocabulary (module, interface, seam, adapter). `/tdd` and `/to-spec` consult it. Survey deepenings with `/improve-codebase-architecture`. See `.cursor/skills/codebase-design/SKILL.md`.
+Deep-module vocabulary (module, interface, seam, adapter). `/tdd` and `/to-spec` consult it. Survey deepenings with `/improve-codebase-architecture`. See `.agents/skills/codebase-design/SKILL.md`.
 
 ### Diagnosing bugs
 
-Tight red-capable loop before a fix. Then `/tdd` at the seam, or `/signal-up` if out of scope. See `.cursor/skills/diagnosing-bugs/SKILL.md`.
+Tight red-capable loop before a fix. Then `/tdd` at the seam, or `/signal-up` if out of scope. See `.agents/skills/diagnosing-bugs/SKILL.md`.
 
 ### Wait what
 
-Last message did not land. Re-pitch in `CONTEXT.md` language. See `.cursor/skills/wait-what/SKILL.md`.
+Last message did not land. Re-pitch in `CONTEXT.md` language. See `.agents/skills/wait-what/SKILL.md`.
 
 ### Skill router
 
-Lost? `/ask-me` maps the situation to a factory skill. It hints; it does not fire another user-invoked skill. See `.cursor/skills/ask-me/SKILL.md`.
+Lost? `/ask-me` maps the situation to a factory skill. It hints; it does not fire another user-invoked skill. See `.agents/skills/ask-me/SKILL.md`.
 
 ### Create a skill
 
-New or edited factory skill under `.cursor/skills/`. Not a domain helper. See `.cursor/skills/create-new-skill/SKILL.md`.
+New or edited factory skill under `.agents/skills/`. Not a domain helper. See `.agents/skills/create-new-skill/SKILL.md`.
 
 ### Reap worktree
 
-After a merge into `development`: verify it on `origin/development`, remove the Desktop issue worktree, delete the merged remote branch. See `.cursor/skills/reap-worktree/SKILL.md`. Chained from `/land` and `/issue-session`.
+After a merge into `development`: verify it on `origin/development`, remove the Desktop issue worktree, delete the merged remote branch. See `.agents/skills/reap-worktree/SKILL.md`. Chained from `/land` and `/issue-session`.
 
 ### Sync development
 
-Safely fast-forward the main repo's `lanes.integration` branch with `origin` (stash WIP, `--ff-only`, stop on diverge). See `.cursor/skills/sync-development/SKILL.md`.
+Safely fast-forward the main repo's `lanes.integration` branch with `origin` (stash WIP, `--ff-only`, stop on diverge). See `.agents/skills/sync-development/SKILL.md`.
 
 ### Vendor Expo skills
 
-Official Expo/EAS skills live under `.cursor/skills/expo/` (not factory skills). `/build` and the `react-expo` helper load `expo-overview` first, then the matching leaf. Review's `/review` Standards includes them when the diff touches `apps/mobile` or EAS. Product docs win on conflict. Do not recreate `.agents/`.
+Official Expo/EAS skills live under `.agents/skills/expo/` (not factory skills). `/build` and the `react-expo` helper load `expo-overview` first, then the matching leaf. Review's `/review` Standards includes them when the diff touches `apps/mobile` or EAS. Product docs win on conflict.
 
 ### Prototype, research, handoff, wizard
 

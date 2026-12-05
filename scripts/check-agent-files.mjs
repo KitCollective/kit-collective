@@ -104,23 +104,23 @@ export function checkSpecialist(text) {
 /** @returns {{ file: string, problems: string[] }[]} */
 export function checkRepo(root) {
   const results = [];
-  const skillsDir = join(root, ".cursor/skills");
+  const skillsDir = join(root, ".agents/skills");
   for (const name of readdirSync(skillsDir).sort()) {
     const file = join(skillsDir, name, "SKILL.md");
     if (existsSync(file)) {
       const problems = checkSkill(readFileSync(file, "utf8"));
       if (problems) {
-        results.push({ file: `.cursor/skills/${name}/SKILL.md`, problems });
+        results.push({ file: `.agents/skills/${name}/SKILL.md`, problems });
       }
     }
   }
-  const agentsDir = join(root, ".cursor/agents");
+  const agentsDir = join(root, ".agents/specialists");
   for (const name of readdirSync(agentsDir)
     .filter((n) => n.endsWith(".md"))
     .sort()) {
     const problems = checkSpecialist(readFileSync(join(agentsDir, name), "utf8"));
     if (problems) {
-      results.push({ file: `.cursor/agents/${name}`, problems });
+      results.push({ file: `.agents/specialists/${name}`, problems });
     }
   }
   return results;

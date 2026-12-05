@@ -32,7 +32,7 @@ Keep `/to-tickets` (Matt's name). It slices vertical tickets into a **milestone*
 | `/to-design` | Visual lock in `docs/design-system.md`. HITL. Skip when the work is not visual |
 | `/to-spec` | `.scratch/<effort>/spec.md` and the milestones. Seams confirmed |
 | `/to-tickets` | Ticket files per milestone, with `Blocked by` and `write-scope` |
-| `/build` | One ticket: branch, pull request, evidence → `built`. Mobile/EAS slices load `.cursor/skills/expo/` |
+| `/build` | One ticket: branch, pull request, evidence → `built`. Mobile/EAS slices load `.agents/skills/expo/` |
 | Review | Judge-only `/review` and GitHub CI. Findings on the pull request |
 | Nicklas | Reads the pull request and merges |
 | Staging | When a milestone's tickets are all `merged` or `canceled`; a person merges the promotion pull request |
