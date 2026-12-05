@@ -1,10 +1,12 @@
 import {
+  adminVisionImproveDecisionSchema,
   adminVisionImproveIdParamSchema,
   adminVisionImproveQuerySchema,
   adminVisionLabelQuerySchema,
 } from "@kit/api-contract";
 import {
   BadRequestException,
+  Body,
   Controller,
   Get,
   HttpCode,
@@ -53,21 +55,45 @@ export class AdminVisionController {
 
   @Post("improve/:id/apply")
   @HttpCode(200)
-  applyImprove(@CurrentUser() actor: JwtPayload, @Param() params: Record<string, string>) {
+  applyImprove(
+    @CurrentUser() actor: JwtPayload,
+    @Param() params: Record<string, string>,
+    @Body() body: unknown,
+  ) {
     const parsed = adminVisionImproveIdParamSchema.safeParse({ id: params.id });
     if (!parsed.success) {
       throw new BadRequestException("Invalid vision improve id");
     }
-    return this.adminVisionService.applyImprove(actor.sub, parsed.data.id);
+    const decision = adminVisionImproveDecisionSchema.safeParse(body ?? {});
+    if (!decision.success) {
+      throw new BadRequestException("A reason needs words");
+    }
+    return this.adminVisionService.applyImprove(
+      actor.sub,
+      parsed.data.id,
+      decision.data.reason ?? null,
+    );
   }
 
   @Post("improve/:id/dismiss")
   @HttpCode(200)
-  dismissImprove(@CurrentUser() actor: JwtPayload, @Param() params: Record<string, string>) {
+  dismissImprove(
+    @CurrentUser() actor: JwtPayload,
+    @Param() params: Record<string, string>,
+    @Body() body: unknown,
+  ) {
     const parsed = adminVisionImproveIdParamSchema.safeParse({ id: params.id });
     if (!parsed.success) {
       throw new BadRequestException("Invalid vision improve id");
     }
-    return this.adminVisionService.dismissImprove(actor.sub, parsed.data.id);
+    const decision = adminVisionImproveDecisionSchema.safeParse(body ?? {});
+    if (!decision.success) {
+      throw new BadRequestException("A reason needs words");
+    }
+    return this.adminVisionService.dismissImprove(
+      actor.sub,
+      parsed.data.id,
+      decision.data.reason ?? null,
+    );
   }
 }

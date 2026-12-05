@@ -1,9 +1,18 @@
 import { describe, expect, it } from "vitest";
 import { adminVisionLabelListSchema } from "../src/index.js";
 
+/** The counts around the rows: both views, each outcome and the misses (ticket 48). */
+const COUNTS = {
+  totalAll: 1,
+  views: { saves: 1, proposals: 0 },
+  facets: { outcome: [{ value: "accepted" as const, count: 1 }] },
+  misses: [],
+};
+
 describe("adminVisionLabelListSchema", () => {
   it("accepts labelled rows without visionRaw photo payloads", () => {
     const list = {
+      ...COUNTS,
       total: 1,
       acceptedCount: 1,
       labelledCount: 1,
@@ -37,6 +46,8 @@ describe("adminVisionLabelListSchema", () => {
             patch: true,
           },
           photoKeys: ["user/collector/jersey/photo/grid.jpg"],
+          userJersey: null,
+          photoPath: null,
         },
       ],
     };
@@ -46,6 +57,7 @@ describe("adminVisionLabelListSchema", () => {
   it("rejects visionRaw on a label row", () => {
     expect(() =>
       adminVisionLabelListSchema.parse({
+        ...COUNTS,
         total: 1,
         acceptedCount: 0,
         labelledCount: 1,
@@ -67,6 +79,8 @@ describe("adminVisionLabelListSchema", () => {
               patch: true,
             },
             photoKeys: [],
+            userJersey: null,
+            photoPath: null,
             visionRaw: '{"photo":"base64"}',
           },
         ],
