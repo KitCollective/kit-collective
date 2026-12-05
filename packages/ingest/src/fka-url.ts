@@ -1,5 +1,5 @@
 import type { KitType } from "@kit/domain";
-import { canonicalSeasonLabel } from "./kit-identity.js";
+import { canonicalSeasonLabel } from "@kit/ingest-core";
 
 export const FKA_ORIGIN = "https://www.footballkitarchive.com";
 

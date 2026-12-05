@@ -1,4 +1,4 @@
-import type { JobControlAction } from "@kit/ingest";
+import type { JobControlAction } from "@kit/ingest-core";
 import {
   Body,
   Controller,

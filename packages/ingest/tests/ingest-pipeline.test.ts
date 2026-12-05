@@ -1,21 +1,22 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import {
+  controlIngestJob,
+  createIngestJob,
+  deliverPendingWebhooks,
+  type FetchLike,
+  getIngestJob,
+  verifySignature,
+} from "@kit/ingest-core";
 import type { Pool } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { processFetchBatch } from "../src/fetch-worker.js";
-import type {
-  FetchLike,
-  FirecrawlBatchResult,
-  FirecrawlDocument,
-} from "../src/firecrawl-client.js";
+import type { FirecrawlBatchResult, FirecrawlDocument } from "../src/firecrawl-client.js";
 import { parseFkaUrl } from "../src/fka-url.js";
-import { verifySignature } from "../src/hmac.js";
-import { controlIngestJob, createIngestJob, getIngestJob } from "../src/jobs.js";
 import { finalizeJobs, processParseBatch } from "../src/parse-worker.js";
 import { MemoryRawStore } from "../src/raw-store.js";
 import { upsertSourceUrl } from "../src/registry.js";
 import { upsertSourceUrlMatch } from "../src/source-url-match.js";
-import { deliverPendingWebhooks } from "../src/webhooks.js";
 import { freshDatabase } from "./test-database.js";
 
 const markdown = readFileSync(

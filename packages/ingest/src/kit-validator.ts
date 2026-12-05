@@ -1,6 +1,6 @@
 import type { KitType } from "@kit/domain";
+import type { IssueCode, IssueSeverity } from "@kit/ingest-core";
 import type { FkaKitCandidate } from "./fka-kit-parser.js";
-import type { IssueCode, IssueSeverity } from "./issues.js";
 import { identityKey, isKitType, type KitIdentity } from "./kit-identity.js";
 
 /** What the registry already knows about the URL (from source_url and source_url_match). */

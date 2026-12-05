@@ -3,7 +3,7 @@ import {
   SIGNATURE_HEADER,
   TIMESTAMP_HEADER,
   verifySignature,
-} from "@kit/ingest";
+} from "@kit/ingest-core";
 import {
   type CanActivate,
   type ExecutionContext,

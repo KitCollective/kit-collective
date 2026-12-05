@@ -70,7 +70,7 @@ import {
   resolveIssue,
   searchOrganizations,
   sha256Hex,
-} from "@kit/ingest";
+} from "@kit/ingest-core";
 import {
   BadRequestException,
   ConflictException,

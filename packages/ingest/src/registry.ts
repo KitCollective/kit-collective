@@ -1,4 +1,4 @@
-import type { Queryable } from "./db.js";
+import type { Queryable } from "@kit/ingest-core";
 import type { FkaUrlFacts } from "./fka-url.js";
 
 /** Registers one URL in source_url (idempotent). Returns the id. */
