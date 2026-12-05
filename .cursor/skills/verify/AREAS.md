@@ -24,8 +24,8 @@ On Windows some script tests fail on the base too; CI on Linux is the gate for t
 
 Each worktree has its own Postgres, never development, staging or production.
 
-- No `.factory/db.env`: run `bash scripts/factory-db.sh up`. Without a mirror connection it still makes `kit_api_test`.
-- Load it before API or database tests: `set -a; . .factory/db.env; set +a`. That points `API_TEST_DATABASE_URL` and `DATABASE_URL` at `kit_api_test`, which the API tests migrate and reset themselves.
+- No `db.env` in the worktree's `.factory` folder: run `bash scripts/factory-db.sh up`. Without a mirror connection it still makes `kit_api_test`.
+- Load it before API or database tests: source `db.env` from the `.factory` folder between `set -a` and `set +a`. That points `API_TEST_DATABASE_URL` and `DATABASE_URL` at `kit_api_test`, which the API tests migrate and reset themselves.
 - `MIRROR_DATABASE_URL` is `kit_mirror`, a copy of development's data, for proving a migration and reading realistic data. Never point tests at it: they reset their database.
 
 ## A migration
