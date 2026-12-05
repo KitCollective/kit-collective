@@ -34,12 +34,11 @@ Sheet (asked for by Nicklas): the Now → After table had no cell spacing, so "S
 
 Filter names (asked for by Nicklas): the API leaves a value with no rows out of its facet, so a chosen value with none lost its name, and the token read the raw value (Vision Proposals said "proposed" instead of "Open" once the last open proposal was applied). The Audit table's helper is now the shared `facetValues` in `DataTable.tsx`: every chosen value is kept, by its name, with 0 rows. Every filter whose names are the Admin's own uses it: Collectors (plan, role), Reports, Jerseys, Ingest (jobs, coverage, issues, mappings), Security, Vision and Audit. Filters named by the API (country, league, issue code) still show a chosen value with no rows by its code, as the name is not known without a row. Tests: Vision and Collectors, red first.
 
+Club drill doc (asked for and approved by Nicklas): the paragraph under Patterns → Admin drill describes the record page instead of the identity strip ticket 47 replaced: Mark `lg` in the header, the facts in the right rail, the aliases and the Segmented control in the main column; the loading rows are at the data table's row height. Mark `lg` is named for the club header and the kit drill, the two places that use it. Found on the way, not fixed: the placeholder pulse (`.kit-skel`) has no `prefers-reduced-motion` rule, though the doc asks for still placeholders.
+
 Ratchets, tightened: `check-admin-stamdata-navigation.mjs` reads every Admin page and component instead of a hand-picked list (one of which is gone); `check-admin-design-tokens.mjs` refuses any `.top-tab` rule instead of checking its underline.
 
 `docs/design-system.md` (approved by Nicklas): the superseded `admin` lines are removed. The old admin taste, Regions and Usage (admin), the old Data table section and the Admin shell pattern become pointers to Admin 2.0; waffle, header cluster, Filters sheet, zebra, 48 px rows and native select go from Scope, Typography, Spacing, Tokens, Icon button, Search field, Chip, Sheet, Top tabs and Admin drill. The Rollout line says it is done.
-
-Gaps (flagged, not invented):
-- The Club drill paragraph under Patterns → Admin drill still describes the identity strip that ticket 47 replaced with the record layout.
 
 Tests: API `admin-audit.test.ts` (6 new: values with counts and the total of all, OR within and AND across, counts without the own filter, one target and many actors, a gone actor listed last, the Staff filter without its own values); Admin `audit-table.test.tsx` (17, rewritten for the shared table), `old-shell.test.ts` (new, 5), and the tests that drove the old Jerseys chip or a native select now go through `/jerseys` and the shared Select.
 
