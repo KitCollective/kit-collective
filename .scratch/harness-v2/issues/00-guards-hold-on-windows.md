@@ -1,6 +1,6 @@
 # 00 · The guards hold on Windows
 
-Status: built
+Status: merged
 Milestone: 1. Foundation
 Blocked by: none
 write-scope: .claude/**, .cursor/hooks/**, .cursor/hooks.json, scripts/tests/**, docs/agents/**, .scratch/harness-v2/**, .scratch/triage/**
@@ -163,3 +163,6 @@ Each review round found further spellings, and matching command text has no end.
 The fifth review of `5fc0424c` was red on one text finding: the pull request did not name one kind of harmless denial. The description was corrected and a re-check of that finding was green.
 
 Last criterion, at Nicklas's request run by the session: a new headless Claude Code session (2.1.337, `claude -p`, PowerShell as its only built-in tool) in this worktree on Windows ran `Get-Item .claude\settings.json` and was denied `Remove-Item .claude\settings.json -WhatIf` with the reason `BLOCKED: cannot loosen the factory ratchet via shell.` The file was unchanged. No interactive session was tried.
+
+### Merged (2026-12-05)
+Pull request #693 is merged into `development` as `dc10ee69d47d7c9d1bdb0f2bb175c2cc56d0bb48`. Both CI runs on that commit, `merge_group` (47561890036) and `push` (47562271847), concluded success. Checked with `gh`.
