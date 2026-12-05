@@ -594,6 +594,7 @@ export {
   type VisionGroupingGroup,
   type VisionGroupingOpenRequest,
   type VisionGroupingPhoto,
+  type VisionGroupingStackRead,
   type VisionGroupingSuggestions,
   type VisionGroupingSuggestRequest,
   visionGroupingAppendRequestSchema,
@@ -603,6 +604,7 @@ export {
   visionGroupingOpenRequestSchema,
   visionGroupingPhotoSchema,
   visionGroupingPriorGroupSchema,
+  visionGroupingStackReadSchema,
   visionGroupingSuggestionsSchema,
   visionGroupingSuggestRequestSchema,
 } from "./collection/vision-grouping.js";

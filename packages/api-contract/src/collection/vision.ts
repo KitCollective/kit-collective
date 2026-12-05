@@ -2,13 +2,13 @@ import { KIT_TYPES, PHOTO_ROLES, VISION_MATCHER_JERSEY_CAP } from "@kit/domain";
 import { z } from "zod";
 import {
   VISION_JOB_KINDS,
+  VISION_JOB_STATUSES,
   type VisionJobKind,
+  type VisionJobStatus,
   visionGroupingSuggestionsSchema,
 } from "./vision-grouping.js";
 
-/** Vision job lifecycle on VisionLog.status. */
-export const VISION_JOB_STATUSES = ["pending", "ready", "failed", "noop"] as const;
-export type VisionJobStatus = (typeof VISION_JOB_STATUSES)[number];
+export { VISION_JOB_STATUSES, type VisionJobStatus };
 
 /** Collector action on a Vision suggestion (VisionLog.userAction). */
 export const VISION_USER_ACTIONS = ["accepted", "edited", "ignored"] as const;

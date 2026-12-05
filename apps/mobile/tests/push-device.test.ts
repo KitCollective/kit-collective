@@ -132,6 +132,10 @@ describe("a tapped notification", () => {
       kind: "sorting",
       sessionId: id,
     });
+    expect(tappedTarget({ type: "jerseys-ready", sessionId: id })).toEqual({
+      kind: "sorting",
+      sessionId: id,
+    });
     expect(tappedTarget({ type: "something-else", sessionId: id })).toBeNull();
     expect(tappedTarget(undefined)).toBeNull();
   });
