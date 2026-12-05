@@ -40,4 +40,6 @@ Gaps (flagged, not invented):
 - The lock does not say whether a shown UserJersey gets a State pill; only Hidden by Staff has one, and the column is empty otherwise.
 - The old shell's jersey table in `CollectorsPage` is no longer reachable from a route; it stays for ticket 53, which deletes the old shell.
 
-Tests: `apps/api/tests/admin-user-jerseys-table.test.ts` (new, 7); `apps/admin/src/pages/user-jerseys-table.test.tsx` (new, 16), `collector-record-page.test.tsx` (new, 10); `collector-suspend`, `collector-staff-actions`, `collector-delete`, `collector-export`, `drill-loading`, `collectors-paging`, `list-view` and `report-drill` follow the record page (More actions menu, the handle, the jerseys' table with its own field, busy state and error, 25 a page).
+Tests: `apps/api/tests/admin-user-jerseys-table.test.ts` (new, 8); `apps/admin/src/pages/user-jerseys-table.test.tsx` (new, 19), `collector-record-page.test.tsx` (new, 11), `components/identity-cells.test.tsx` (new, 1); `collector-suspend`, `collector-staff-actions`, `collector-delete`, `collector-export`, `drill-loading`, `collectors-paging`, `list-view` and `report-drill` follow the record page (More actions menu, the handle, the jerseys' table with its own field, busy state and error, 25 a page).
+
+Mutation test: 57 mutations over the Admin code (the Jerseys table, the identity cells, both record pages, `SuspendCollector`, `RecordPage`) and 26 over `listAllJerseys` and its controller; every one is caught by a test (one Admin mutation was a no-op and is not counted as a survivor).
