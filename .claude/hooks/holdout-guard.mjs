@@ -1,6 +1,7 @@
 #!/usr/bin/env node
-// PreToolUse guard for the Holdout (ADR-0060, KIT-348). Denies Read, Grep and Bash that reach the
-// Holdout repo directly: a path inside a local clone, or a gh/git command that names it. The way
+// PreToolUse guard for the Holdout (ADR-0060, KIT-348). Denies Read, Grep and shell calls (Bash,
+// PowerShell, Monitor) that reach the Holdout repo directly: a path inside a local clone, written
+// with either separator, or a gh/git command that names it. The way
 // in is `node scripts/scenarios.mjs titles|read`; `read` writes a run-log line. This is provenance,
 // not unforgeability: it stops the ordinary route, and the log shows the rest. A command that builds
 // the name at runtime (`node -e`, a script, a child process) gets past it. Docs: docs/agents/scenarios.md.
@@ -32,10 +33,11 @@ function holdoutName() {
 
 /** True when a path has a segment that is the Holdout, or its `.git` form. */
 const isName = (segment, name) => {
-  const lower = segment.toLowerCase();
+  // Windows drops dots and spaces at the end of a name.
+  const lower = segment.toLowerCase().replace(/[. ]+$/, "");
   return lower === name || lower === `${name}.git`;
 };
-const inHoldout = (path, name) => path.split("/").some((segment) => isName(segment, name));
+const inHoldout = (path, name) => path.split(/[\\/]/).some((segment) => isName(segment, name));
 
 /** True when the bare word names a directory under the hook's cwd (any letter case). */
 function directoryExists(cwd, word) {
@@ -53,27 +55,28 @@ const resolveFrom = (cwd, path) => resolve(cwd || root, path);
 // One `node scripts/scenarios.mjs ...` invocation and nothing chained to it.
 const CLI = /^\s*node\s+(\S*scripts\/scenarios\.mjs)(?:\s|$)/;
 const CHAINING = /[;&|`\n]|\$\(|[<>]\(/;
+// PowerShell evaluates more than that inside an argument, so there the CLI line must be plain.
+const STRICT_CHAINING = /[;&|`\n\r(){}$@,<>]/;
 
-function isScenarioCli(command, name) {
+// Every word, whatever shell syntax joins it: split on whitespace, quotes, redirections,
+// subshell and substitution brackets, `=` (flag=value) and the command separators.
+const BASH_WORDS = /[\s"'`;&|()<>=]+/;
+// PowerShell also joins words with braces, commas and `-Name:value`.
+const OTHER_WORDS = /[\s"'`;&|()<>={},:]+/;
+
+function isScenarioCli(command, name, chaining) {
   const match = CLI.exec(command);
-  return Boolean(match) && !CHAINING.test(command) && !inHoldout(match[1], name);
+  return Boolean(match) && !chaining.test(command) && !inHoldout(match[1], name);
 }
 
-function decideBash(command, cwd, name) {
-  if (cwd && inHoldout(resolve(cwd), name)) {
-    return `Bash from inside the Holdout (${name}) is denied.`;
-  }
-  if (isScenarioCli(command, name)) {
-    return null;
-  }
+/** One reading of a shell command: the reason to deny it, or null. */
+function scan(command, cwd, name, separators) {
   if (/(^|[\s;&|(`])(gh|git)\s/.test(command) && command.toLowerCase().includes(name)) {
     return `gh/git commands that target the Holdout (${name}) are denied.`;
   }
-  // Every word, whatever shell syntax joins it: split on whitespace, quotes, redirections,
-  // subshell and substitution brackets, `=` (flag=value) and the command separators.
-  const words = command.split(/[\s"'`;&|()<>=]+/).filter(Boolean);
+  const words = command.split(separators).filter(Boolean);
   for (const [index, word] of words.entries()) {
-    if (word.includes("/") && inHoldout(word, name)) {
+    if (/[\\/]/.test(word) && inHoldout(word, name)) {
       return `A path inside the Holdout (${name}) is denied: ${word}`;
     }
     if (isName(word, name)) {
@@ -85,7 +88,22 @@ function decideBash(command, cwd, name) {
   return null;
 }
 
-function decide(payload, name) {
+function decideShell(tool, command, cwd, name, normalize) {
+  if (cwd && inHoldout(resolve(cwd), name)) {
+    return `A shell command from inside the Holdout (${name}) is denied.`;
+  }
+  if (tool === "Bash") {
+    return isScenarioCli(command, name, CHAINING) ? null : scan(command, cwd, name, BASH_WORDS);
+  }
+  // The script path may be written with backslashes there.
+  if (isScenarioCli(command.replace(/\\/g, "/"), name, STRICT_CHAINING)) {
+    return null;
+  }
+  // As written, and rewritten to Bash spellings: either reading can deny.
+  return scan(command, cwd, name, OTHER_WORDS) ?? scan(normalize(command), cwd, name, OTHER_WORDS);
+}
+
+function decide(payload, name, { SHELL_TOOLS, normalizeShellCommand }) {
   const input = payload.tool_input ?? {};
   const cwd = typeof payload.cwd === "string" ? payload.cwd : "";
   switch (payload.tool_name) {
@@ -94,13 +112,20 @@ function decide(payload, name) {
         ? `Reading a file inside the Holdout (${name}) is denied.`
         : null;
     case "Grep":
-      return inHoldout(resolveFrom(cwd, String(input.path ?? ".")), name)
+      return inHoldout(resolveFrom(cwd, String(input.path ?? ".")), name) ||
+        inHoldout(String(input.glob ?? ""), name)
         ? `Searching inside the Holdout (${name}) is denied.`
         : null;
-    case "Bash":
-      return decideBash(String(input.command ?? ""), cwd, name);
     default:
-      return null;
+      return SHELL_TOOLS.includes(payload.tool_name)
+        ? decideShell(
+            payload.tool_name,
+            String(input.command ?? ""),
+            cwd,
+            name,
+            normalizeShellCommand,
+          )
+        : null;
   }
 }
 
@@ -109,7 +134,8 @@ try {
   if (typeof payload !== "object" || payload === null) {
     throw new Error("payload is not an object");
   }
-  const reason = decide(payload, holdoutName());
+  // Loaded here so that a broken module is a deny, not a crash the tool call survives.
+  const reason = decide(payload, holdoutName(), await import("./shell-command.mjs"));
   if (reason) {
     deny(reason);
   }
