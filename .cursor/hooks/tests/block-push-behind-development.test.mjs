@@ -96,6 +96,15 @@ test("deny message names the directory and branch that were evaluated", () => {
   assert.ok(result.message.includes("branch stale"));
 });
 
+test("the deny reason stays readable when the directory holds a backslash", () => {
+  // On Linux `a\b` is one folder name; on Windows the backslash separates two folders.
+  const odd = join(root, "wt", "a\\b");
+  git(mainDir, "worktree", "add", "-q", "-b", "odd-name", odd, "stale");
+  const result = runHook(push("git push", { cwd: odd }), current);
+  assert.equal(result.permission, "deny");
+  assert.ok(result.message.includes(odd), result.message);
+});
+
 test("(c) push from the behind main checkout is denied", () => {
   const result = runHook(push("git push", { cwd: mainDir }), mainDir);
   assert.equal(result.permission, "deny");

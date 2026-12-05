@@ -155,11 +155,12 @@ The run judges' sentences are told not to retell the Scenario, but they are mode
 
 ## The guard and the read log
 
-`.claude/hooks/holdout-guard.mjs` is a PreToolUse hook, registered for `Read|Grep|Bash` in `.claude/settings.json` next to the ratchet hook, so it applies to every Claude Code thread in this repo. The Holdout's name comes from `scenarios.holdoutRepo` in `factory.config.json`.
+`.claude/hooks/holdout-guard.mjs` is a PreToolUse hook, registered for `Read|Grep|Bash|PowerShell|Monitor` in `.claude/settings.json` next to the ratchet hook, so it applies to every Claude Code thread in this repo. Paths may use either separator. The Holdout's name comes from `scenarios.holdoutRepo` in `factory.config.json`.
 
 Denied (exit 2, with a message that points at the CLI):
 
-- Read or Grep on a path with a Holdout clone's directory name as a segment, or with the working directory inside a clone.
+- Read or Grep on a path with a Holdout clone's directory name as a segment (or a Grep `glob` with one), or with the working directory inside a clone.
+- PowerShell and Monitor commands: the same rules as Bash, read as written and rewritten to Bash spellings. There the CLI exemption also ends at a parenthesis, brace, `$`, `@`, comma, redirection or carriage return.
 - Bash from inside a clone, any command with such a path in it (`cat`, `rg`, `ls`, ...), a bare word that names an existing directory of that name in the working directory (`ls kit-scenarios`), `cd` into that name, and any `gh` or `git` command that names the Holdout. Every word is checked, also behind redirections (`<`, `>`, `<<<`), subshells and `<(`/`>(` substitutions. The CLI exemption does not hold when a command separator (`;`, `&`, `|`, a newline), `$(`, a backtick or a `<(`/`>(` substitution is added to it; a plain redirection on the CLI is allowed, since the CLI reads no stdin. The name is compared without regard to letter case.
 - Input the hook cannot parse, or a config it cannot read (it fails closed).
 

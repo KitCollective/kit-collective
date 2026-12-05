@@ -35,9 +35,49 @@ PATTERNS=(
   'mv[[:space:]]+.*\.cursor/hooks'
 )
 
+BLOCKED="BLOCKED: cannot loosen the factory ratchet via shell. File a signal-up triage file (docs/agents/signal-up.md)."
+
 for pattern in "${PATTERNS[@]}"; do
   if printf '%s' "$COMMAND" | grep -qE "$pattern"; then
-    deny "BLOCKED: cannot loosen the factory ratchet via shell. File a signal-up triage file (docs/agents/signal-up.md)."
+    deny "$BLOCKED"
+  fi
+done
+
+# Every place a guard lives, with either path separator and in any letter case (Windows ignores it).
+HOOKS='\.(cursor|claude)[/\\]+hooks'
+SETTINGS='\.claude[/\\]+settings(\.[[:alnum:]_-]+)*\.json'
+# One of the two folders itself (or everything in it), not another folder inside it.
+FOLDER="\\.(cursor|claude)([/\\\\]+\\*?)?([\"'[:space:];&|)}]|\$)"
+FILES="(${HOOKS}|${SETTINGS})"
+ANY="(${HOOKS}|${SETTINGS}|${FOLDER})"
+
+VERB='(^|[^[:alnum:]_.-])'
+# Whatever may stand between a verb and a path: other arguments, quotes, a parent folder.
+BEFORE="([^;&|]*[][:space:]\"'/\\\\=:,(])?"
+# A path as the last word of a command, with at most switches after it.
+LAST="[\"']?([[:space:]]+-[[:alnum:]:\$]+)*[[:space:]]*(\$|[;&|)}])"
+
+GUARD_PATTERNS=(
+  # remove, move, empty
+  "${VERB}(rm|rmdir|unlink|shred|mv|truncate)[[:space:]]${BEFORE}${ANY}"
+  "${ANY}[^;&]*\\|[[:space:]]*(rm|mv|truncate)([[:space:]]|\$)"
+  "${VERB}find[[:space:]][^;&|]*\\.(cursor|claude)[^;&|]*-delete"
+  # overwrite
+  ">>?\\|?[[:space:]]*[\"']?[^[:space:];&|<>\"']*${FILES}"
+  "${VERB}tee[[:space:]]${BEFORE}${FILES}"
+  "${VERB}cp[[:space:]][^;&|]*[[:space:]][\"']?[^[:space:];&|\"']*(${HOOKS}[^[:space:];&|\"']*|${SETTINGS}|\\.(cursor|claude)[/\\\\]*)${LAST}"
+  "${VERB}cp[[:space:]][^;&|]*-dest[[:alpha:]]*[[:space:]:]+[\"']?[^[:space:];&|\"']*${ANY}"
+  "${VERB}sed[[:space:]][^;&|]*-i.*${FILES}"
+  "${VERB}dd[[:space:]].*of=[\"']?[^[:space:]]*${FILES}"
+  "git[[:space:]]+(checkout|restore)[[:space:]][^;&|]*${FILES}"
+  # the same from inside a guard folder
+  "${VERB}cd[[:space:]]+[\"']?[^;&|\"' ]*${HOOKS}[/\\\\]*[\"']?[[:space:]]*(;|&&).*${VERB}(rm|mv|truncate|tee)[[:space:]]"
+  "${VERB}cd[[:space:]]+[\"']?[^;&|\"' ]*\\.(cursor|claude)[/\\\\]*[\"']?[[:space:]]*(;|&&).*(${VERB}(rm|mv|truncate|tee)[[:space:]][^;&|]*|>[[:space:]]*[\"']?)(hooks|settings|\\*)"
+)
+
+for pattern in "${GUARD_PATTERNS[@]}"; do
+  if printf '%s' "$COMMAND" | grep -qiE -- "$pattern"; then
+    deny "$BLOCKED"
   fi
 done
 
