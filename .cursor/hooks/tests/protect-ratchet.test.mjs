@@ -190,6 +190,48 @@ describe("other ways to empty or overwrite a guard", { concurrency: 8 }, () => {
   );
 });
 
+describe("a parameter with a value or ./ does not hide the target", { concurrency: 8 }, () => {
+  expect("deny", [
+    "cd .claude; cp ../x.json ./settings.json",
+    "cd .claude && echo '{}' >./settings.local.json",
+    "cd .claude && echo '{}' > ./settings.local.json",
+    "cp x.json .claude/settings.json --verbose",
+    "ls .claude/hooks |& xargs rm",
+  ]);
+  expect(
+    "deny",
+    [
+      "Copy-Item x.json .claude\\settings.json -ea 0",
+      "Copy-Item x.json .claude\\settings.json -Force -ErrorAction 0",
+      "Copy-Item x.json .claude\\settings.json -PassThru -OutVariable o",
+      "Copy-Item x.json .claude\\settings.json -ErrorVariable e",
+      "Copy-Item x.json .claude\\settings.json -WarningVariable +w -OutBuffer 1",
+      "Copy-Item x.json .claude\\settings.json -InformationAction:Ignore -pv p",
+      "Copy-Item x.json .claude\\settings.json -Filter '*.json'",
+      "Set-Location .claude; Copy-Item ..\\x.json .\\settings.json -ea 0",
+    ],
+    normalizeShellCommand,
+  );
+  expect("allow", [
+    "cp .claude/settings.json -v /tmp/x.json",
+    "cp -iv .claude/settings.json /tmp/x.json",
+    "cd .claude && cat ./settings.json > /tmp/x.json",
+  ]);
+});
+
+describe("a long command gets a verdict in seconds", () => {
+  const rows = "| alpha | beta | gamma | delta | epsilon | zeta | eta |\n".repeat(360);
+  for (const [name, wanted, command] of [
+    ["a table in a heredoc", "allow", `cat > /tmp/body.md <<'EOF'\n${rows}EOF`],
+    ["a table before a removal", "deny", `cat > /tmp/body.md <<'EOF'\n${rows}EOF\nrm -rf .claude`],
+  ]) {
+    test(name, { timeout: 20_000 }, async () => {
+      assert.ok(command.length > 20_000);
+      assert.equal(await permission(command), wanted);
+    });
+  }
+});
+
 describe("a second bar, another file or a copy out is not an attack", { concurrency: 8 }, () => {
   expect("allow", [
     "ls .claude/hooks || mv draft.md notes.md",

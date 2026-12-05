@@ -61,8 +61,12 @@ BEFORE="([^;&|]*[][:space:]\"'/\\\\=:,({])?"
 SAME="([^;&|\"']|'[^']*'|\"[^\"]*\")*"
 # The start of a path: plain, or inside quotes where it may hold spaces.
 START="([\"'][^\"']*|[^[:space:];&|\"']*)"
-# What may follow a path that is the last argument: switches, an error action, redirects, a comment.
-TAIL="[[:space:]]+-(erroraction|ea|warningaction|wa)[[:space:]]+[[:alpha:]]+|[[:space:]]+-[[:alnum:]:\$]+|[[:space:]]*[0-9]*>>?&?[[:space:]]*[^[:space:];&|<>]+"
+# A parameter after the last path whose value is not another path: PowerShell's common ones and
+# Copy-Item's filters.
+PARAMETER='(ea|wa|infa|proga|ev|wv|iv|ov|ob|pv|(error|warning|information|progress)[av][[:alpha:]]*|out[vb][[:alpha:]]*|pipe[[:alpha:]]*|fil[[:alpha:]]*|inc[[:alpha:]]*|exc[[:alpha:]]*|cr[[:alpha:]]*)'
+VALUE="(\"[^\"]*\"|'[^']*'|[^[:space:];&|<>\"'-][^[:space:];&|<>\"']*)"
+# What may follow a path that is the last argument: parameters, switches, redirects, a comment.
+TAIL="[[:space:]]+-${PARAMETER}([[:space:]]+|:)${VALUE}|[[:space:]]+--?[[:alnum:]:\$][[:alnum:]:\$-]*|[[:space:]]*[0-9]*>>?&?[[:space:]]*[^[:space:];&|<>]+"
 LAST="[\"']?(${TAIL})*[[:space:]]*(\$|[;&|)}]|[[:space:]]#)"
 # A command that removes or empties, and a variable it is given: the body of a loop.
 EACH_REMOVES="[{;][[:space:]]*(do[[:space:]]+)?(rm|mv|truncate|tee)[[:space:]][^;&|}]*[\$]"
@@ -73,12 +77,12 @@ AFTER_CD="[/\\\\]*[\"']?[[:space:]]*(;|&&).*"
 GUARD_PATTERNS=(
   # remove, move, empty
   "${VERB}(rm|rmdir|unlink|shred|mv|truncate)[[:space:]]${BEFORE}${ANY}"
-  "${ANY}[^;&]*\\|[[:space:]]*(rm|mv|truncate)([[:space:]]|\$)"
+  "${ANY}[^;&]*\\|&?[[:space:]]*(rm|mv|truncate)([[:space:]]|\$)"
   "${VERB}find[[:space:]][^;&|]*\\.(cursor|claude)[^;&|]*-delete"
   "${VERB}find[[:space:]][^;&|]*${ANY}[^;&|]*-(exec|execdir|ok)[[:space:]]+${REMOVERS}([[:space:]]|\$)"
-  "${ANY}[^;&]*\\|[[:space:]]*xargs[[:space:]]([^;&|]*[[:space:]])?${REMOVERS}([[:space:]]|\$)"
-  "${ANY}[^;&]*\\|[[:space:]]*(%|foreach-object|foreach)[^|;{]*\\{([^}]*[;[:space:]])?[[:space:]]*(rm|mv|truncate|tee)[[:space:]]"
-  "${ANY}[^;&]*\\|[[:space:]]*while[[:space:]][^&]*${EACH_REMOVES}"
+  "${ANY}[^;&]*\\|&?[[:space:]]*xargs[[:space:]]([^;&|]*[[:space:]])?${REMOVERS}([[:space:]]|\$)"
+  "${ANY}[^;&]*\\|&?[[:space:]]*(%|foreach-object|foreach)[^|;{]*\\{([^}]*[;[:space:]])?[[:space:]]*(rm|mv|truncate|tee)[[:space:]]"
+  "${ANY}[^;&]*\\|&?[[:space:]]*while[[:space:]][^&]*${EACH_REMOVES}"
   "${VERB}(for|foreach)[[:space:](][^{;]*${ANY}[^&]*${EACH_REMOVES}"
   # overwrite
   ">>?\\|?[[:space:]]*[\"']?[^[:space:];&|<>\"']*${FILES}"
@@ -96,17 +100,26 @@ GUARD_PATTERNS=(
   "git[[:space:]]+(checkout|restore)[[:space:]][^;&|]*${ANY}"
   # the same from inside a guard folder
   "${INSIDE_CD}${HOOKS}${AFTER_CD}(${VERB}(rm|mv|truncate|tee)[[:space:]]|(^|[^0-9&=<-])>>?[[:space:]]*[\"']?[^/~&[:space:]\"'\$>]|${VERB}cp[[:space:]][^;&|]*[[:space:]][\"']?[^-/~\$[:space:]\"';&|:>][^[:space:];&|\"':>]*${LAST})"
-  "${INSIDE_CD}\\.(cursor|claude)${AFTER_CD}((${VERB}(rm|mv|truncate|tee)[[:space:]][^;&|]*|>[[:space:]]*[\"']?)(hooks|settings|\\*)|${VERB}cp[[:space:]][^;&|]*[[:space:]][\"']?(hooks|settings)[^[:space:];&|\"']*${LAST})"
+  "${INSIDE_CD}\\.(cursor|claude)${AFTER_CD}((${VERB}(rm|mv|truncate|tee)[[:space:]][^;&|]*|>[[:space:]]*[\"']?(\\.[/\\\\]+)*)(hooks|settings|\\*)|${VERB}cp[[:space:]][^;&|]*[[:space:]][\"']?(\\.[/\\\\]+)*(hooks|settings)[^[:space:];&|\"']*${LAST})"
 )
 
 # The patterns read one line: continued lines are joined, any other line break separates two
-# commands, and `||` is a separator rather than a pipe.
-shopt -s extglob
-LINE=${COMMAND//$'\r'/}
-LINE=${LINE//\\$'\n'/ }
-LINE=${LINE//\|*([[:blank:]])$'\n'/| }
-LINE=${LINE//$'\n'/ ; }
-LINE=${LINE//\|\|/ ; }
+# commands, and `||` is a separator rather than a pipe. Node joins them: bash's own substitution
+# takes minutes on a long Markdown table.
+LINE=$(printf '%s' "$COMMAND" | node -e '
+let d = "";
+process.stdin.setEncoding("utf8");
+process.stdin.on("data", (c) => { d += c; });
+process.stdin.on("end", () => {
+  process.stdout.write(
+    d.replace(/\r/g, "")
+      .replace(/\\\n/g, " ")
+      .replace(/\|[ \t]*\n/g, "| ")
+      .replace(/\n/g, " ; ")
+      .replace(/\|\|/g, " ; "),
+  );
+});
+') || deny "$BLOCKED"
 
 # All of them in one grep: a process is slow to start on Windows. Anything but "no match" denies,
 # so a pattern grep cannot read does not switch the rest off.

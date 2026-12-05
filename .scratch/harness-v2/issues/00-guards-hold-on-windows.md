@@ -144,3 +144,10 @@ The first review was red. Fixed, each with a test: the push-behind guard keeps i
 Measured the same way after the fixes: about 6.2–6.4 s for a command read once, 12.0–12.3 s read twice.
 
 Still open, for Nicklas to accept, since criterion 3 allows no exception: the guards read command text, so the forms listed under `protect-ratchet.sh` in `docs/agents/error-ratcheting.md` pass. A commit message that itself spells a removal of a guard path is denied.
+
+### Fix round 2 (2026-12-05)
+The second review was red. Fixed, each with a test: `protect-ratchet.sh` joins lines in `node`, because the bash substitution took more than a minute on a long Markdown table; a parameter with a value after the last path, `./` before a name inside a guard folder, a long option after the target and the `|&` pipe no longer hide a target.
+
+Measured through the runner on a 20,000 character command: 6.4 s read once, 12.0 s read twice, the same as a short one.
+
+Not changed: a few harmless commands that name a guard path next to a removal of something else, such as a loop over files in a guard folder, are denied.
