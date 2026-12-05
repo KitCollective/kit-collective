@@ -42,9 +42,16 @@ name: search-club
 - waitForAnimationToEnd:
     timeout: 5000
 # Step 1: the count line, Alle chosen, the jerseys open for bids first with their mark.
-- assertVisible:
-    id: side-page-wish
 - takeScreenshot: kc__search-club__01-club-page
+# Under Alle the twelve jerseys fill more than a screen: the wish tile is last, below the fold.
+- scrollUntilVisible:
+    element:
+      id: side-page-wish
+    direction: DOWN
+- scrollUntilVisible:
+    element:
+      id: season-tab-2021/22
+    direction: UP
 # Step 2: a season filters the grid in place; the wish tile stays last.
 - tapOn:
     id: season-tab-2021/22
