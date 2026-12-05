@@ -44,7 +44,8 @@ test("no living document, script, setting or skill calls implement or code-revie
       continue;
     }
     text.split(/\r?\n/).forEach((line, index) => {
-      if (callsRetiredSkill(line)) offenders.push(`${file}:${index + 1}: ${line.trim().slice(0, 120)}`);
+      if (callsRetiredSkill(line))
+        offenders.push(`${file}:${index + 1}: ${line.trim().slice(0, 120)}`);
     });
   }
   assert.deepEqual(offenders, []);
