@@ -22,6 +22,10 @@ The ratchet hooks, their shared code, their list and their tests live under `.cl
 - [ ] In a new Claude Code session on Windows, a harmless command that a hook forbids is denied with its reason.
 - [ ] The old hook folder and list are removed from the branch by a command Nicklas runs; the session prints it and does not run or imitate it. The required check is green after that commit.
 
+## Proposed addition, not yet approved
+
+Each known false denial by a hook (a harmless redirect or command read as deleting a test) becomes a parity test case that must be allowed.
+
 ## Seams
 
 Hook tests; script tests under `scripts/tests/`.
