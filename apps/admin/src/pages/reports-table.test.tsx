@@ -250,6 +250,8 @@ beforeEach(() => {
     JSON.stringify({ token: "staff-token", user: STAFF }),
   );
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  // A jersey photo is shown from a blob; not every Node the tests run on has `createObjectURL`.
+  vi.stubGlobal("URL", Object.assign(URL, { createObjectURL: () => "blob:photo" }));
   vi.stubGlobal("fetch", (input: string, init?: RequestInit) =>
     answer(new URL(input, "http://localhost"), init),
   );
