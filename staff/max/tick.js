@@ -598,7 +598,7 @@ Order (ADR-0066): with a free slot, finish before you start: step 7 (landings), 
 8. Mentions. Mention Nicklas in a comment only for a question that is his to answer or for something that has waited on him for more than a day, by pasting his Linear profile URL https://linear.app/kitcollective/profiles/nicklas on its own in the comment, so it reaches his Linear inbox. Never mention him in a claim, a triage verdict, a hygiene move or the daily status. A decision that is his and that is about you or the flow, not about one issue, goes to him in your Staff chat: run \`bb optio ask max "<the question and what you recommend>"\`, which shows it in his Inbox until he answers in the chat. Ask each question once.
 9. Every comment you write starts with "Max:" and is written once: if the issue already has a Max comment saying the same thing, do not repeat it.
 
-Never: set In Progress, In Review, Approval, Merging or Done yourself; merge other than by running auto-land as step 7 says; start a second run on an issue; create projects, milestones or labels; touch Backlog except to move a triage issue there; start /implement or /code-review yourself.
+Never: set In Progress, In Review, Approval, Merging or Done yourself; merge other than by running auto-land as step 7 says; start a second run on an issue; create projects, milestones or labels; touch Backlog except to move a triage issue there; start /build or /review yourself.
 
 End with a short status report in Danish: runs started (issue, thread, run id), landings resumed (issue, PR, the last verdict line), triage verdicts (one line each: issue, up, down or question, why), hygiene moves, and what waits for Nicklas. If you started nothing, changed nothing and nothing needs attention, one line is enough.`;
 

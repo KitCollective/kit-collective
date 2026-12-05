@@ -4,7 +4,7 @@ When the user wants to explore alternative interfaces for a chosen deepening can
 
 Uses the vocabulary in [SKILL.md](SKILL.md) — **module**, **interface**, **seam**, **adapter**, **leverage**.
 
-**Do not run this during an unattended `/implement`.** It invents seams. Human `/codebase-design` or `/to-spec` sessions only.
+**Do not run this during an unattended `/build`.** It invents seams. Human `/codebase-design` or `/to-spec` sessions only.
 
 ## Process
 

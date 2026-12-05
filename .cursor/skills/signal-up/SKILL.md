@@ -1,6 +1,6 @@
 ---
 name: signal-up
-description: Files an out-of-scope finding as a new local triage file instead of expanding the current PR. Use during /implement when acceptance criteria do not cover the finding.
+description: Files an out-of-scope finding as a new local triage file instead of expanding the current PR. Use during /build when acceptance criteria do not cover the finding.
 ---
 
 # Signal-up

@@ -31,16 +31,16 @@ The route most work travels. You have an idea and want it built.
 3. **`/to-design`** — when implementing agents will build UI and taste is still implicit. HITL. Writes `docs/design-system.md`. A look you must see is still `/prototype`, then back. Skip this step when the work is not visual.
 4. **`/to-spec`** — kickoff = `{paths.specs}/<effort>/spec.md` plus the milestone README (no tickets). Feature = a spec for the effort; new milestone only if this feature is its own staging increment.
 5. **`/to-tickets`** — vertical slices as ticket files under **one milestone each**, with `Blocked by` and `write-scope`. `draft`, or `ready` for those Nicklas approves in the quiz.
-6. **Nicklas starts a session** for named tickets: **`/issue-session`** for the whole pipeline, or `/implement` for one ticket.
-7. **`/implement`** — one ticket, one branch from `lanes.integration`, one PR into that lane. Drives **`/tdd`** at spec seams (`/codebase-design` vocabulary). Hard repro with no loop yet → **`/diagnosing-bugs`** first. Out of scope → **`/signal-up`** (cap applies). Ends with evidence on the PR and the ticket `built`. UI slices follow `docs/design-system.md` when it exists.
-8. **Review** — **`/code-review`** in a fresh sub-agent (judge only) **and** GitHub CI/CD on the PR. Findings are PR comments; fail → fix on the same branch.
+6. **Nicklas starts a session** for named tickets: **`/issue-session`** for the whole pipeline, or `/build` for one ticket.
+7. **`/build`** — one ticket, one branch from `lanes.integration`, one PR into that lane. Drives **`/tdd`** at spec seams (`/codebase-design` vocabulary). Hard repro with no loop yet → **`/diagnosing-bugs`** first. Out of scope → **`/signal-up`** (cap applies). Ends with evidence on the PR and the ticket `built`. UI slices follow `docs/design-system.md` when it exists.
+8. **Review** — **`/review`** in a fresh sub-agent (judge only) **and** GitHub CI/CD on the PR. Findings are PR comments; fail → fix on the same branch.
 9. **Nicklas** reads the pull request and merges.
 10. **`/land`** — after his merge: verify merged and green with `gh`, ticket → `merged`. A complete **milestone** then staging / production (not this skill).
 11. **`/reap-worktree`** — verify integration, drop the ticket worktree, delete merged remote branch (Desktop).
 
 ### Context hygiene
 
-Keep grilling → spec → tickets in **one unbroken context window**. Each `/implement` starts fresh from the ticket file. `/to-design` may share that window or be its own sitting — `docs/design-system.md` is the handoff.
+Keep grilling → spec → tickets in **one unbroken context window**. Each `/build` starts fresh from the ticket file. `/to-design` may share that window or be its own sitting — `docs/design-system.md` is the handoff.
 
 The limit is the **[smart zone](https://www.aihero.dev/ai-coding-dictionary/smart-zone)** (~150k tokens). If a session approaches it before `/to-tickets`, compact at the nearest phase boundary — see [PHASE-BOUNDARIES.md](PHASE-BOUNDARIES.md).
 
@@ -55,7 +55,7 @@ The limit is the **[smart zone](https://www.aihero.dev/ai-coding-dictionary/smar
 
 Not feature work — upkeep.
 
-- **`/codebase-design`** — deep-module vocabulary when a seam’s *shape* is the problem. Human sessions may Design It Twice. Unattended `/implement` consults it; does not invent seams beyond the spec.
+- **`/codebase-design`** — deep-module vocabulary when a seam’s *shape* is the problem. Human sessions may Design It Twice. Unattended `/build` consults it; does not invent seams beyond the spec.
 - **`/improve-codebase-architecture`** — survey deepening opportunities as an HTML report, then grill the one you pick. Generates an idea for `/to-spec`, it does not implement.
 
 ## Vocabulary underneath
@@ -72,7 +72,7 @@ Not feature work — upkeep.
 - **`/reap-worktree`** — after land: verify branch on integration, remove ticket worktree, delete merged remote branch (Desktop hygiene).
 - **`/sync-development`** — safely fast-forward the main repo's `lanes.integration` with `origin` (stash WIP, `--ff-only`, stop on diverge).
 - **`/create-new-skill`** — author a factory skill under `.cursor/skills/`.
-- **Vendor Expo skills** — `.cursor/skills/expo/`. Not slash commands. `/implement`, `/tdd`, and checker load them on mobile and EAS work. Product docs win on conflict.
+- **Vendor Expo skills** — `.cursor/skills/expo/`. Not slash commands. `/build`, `/tdd`, and checker load them on mobile and EAS work. Product docs win on conflict.
 - **`/to-design`** — HITL visual lock into `docs/design-system.md`. Factory-original.
 - **`/ask-me`** — this router.
 
@@ -84,7 +84,7 @@ At the gap between two phases you have five options. Read [PHASE-BOUNDARIES.md](
 
 Off the main flow. Skills marked *not copied* are Matt’s — do not invent a local substitute.
 
-- **`/code-review`** — two-axis Standards + Spec of the diff since the integration-lane merge-base. Review uses it; `/implement` may too.
+- **`/review`** — one verdict per round on a pull request against its ticket, every finding proven by a run. Only four kinds of finding block (`review/BAR.md`).
 - **`/tdd`** — red-green-refactor at a seam, without a full spec.
 - **`/create-new-skill`** — new or edited factory skill.
 - **`/wait-what`** — the last message did not land. Re-pitch in `CONTEXT.md` language. Works mid-conversation, inside any skill.

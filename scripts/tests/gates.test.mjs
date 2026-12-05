@@ -265,7 +265,7 @@ test("review fold after an early stop names only the steps that ran", () => {
 test("skills and ADRs call the gate CLIs in their current form", async () => {
   const { readdirSync, readFileSync: read } = await import("node:fs");
   const files = [
-    ...["bb-orchestrate", "issue-session", "code-review", "implement"].map(
+    ...["bb-orchestrate", "issue-session", "review", "build"].map(
       (name) => `.cursor/skills/${name}/SKILL.md`,
     ),
     ...readdirSync("docs/adr")
@@ -411,10 +411,10 @@ test("skills order the gates: pre-review before the reviewer, the full review ga
       `${file}: pre-review comes first`,
     );
   }
-  const implement = read(".cursor/skills/implement/SKILL.md", "utf8");
-  assert.match(implement, /wait-for-checks\.mjs <pr> --timeout/);
-  assert.match(implement, /Wait in the foreground/);
-  assert.match(implement, /write-scope:` line verbatim into the PR body/);
+  const build = read(".cursor/skills/build/SKILL.md", "utf8");
+  assert.match(build, /wait-for-checks\.mjs <pr> --timeout/);
+  assert.match(build, /Wait in the foreground/);
+  assert.match(build, /write-scope:` line verbatim into the PR body/);
 });
 
 test("foldReview: gh unusable (exit 5 from checks) is UNKNOWN, not closed", () => {

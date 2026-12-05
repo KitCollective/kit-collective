@@ -8,8 +8,8 @@ Operator path from idea to landed work. Matt's engineering loop, with local file
 /grill-with-docs → /to-design (when UI needs shared rules) → /to-spec → /to-tickets
   → Nicklas approves tickets (draft → ready)
   → Nicklas starts a session for named tickets
-  → /implement (/tdd + domain helpers) → pull request with evidence (built)
-  → review (/code-review) with findings on the pull request
+  → /build (/tdd + domain helpers) → pull request with evidence (built)
+  → review (/review) with findings on the pull request
   → Nicklas merges into lanes.integration → merged
   → milestone complete → staging → production
 ```
@@ -32,8 +32,8 @@ Keep `/to-tickets` (Matt's name). It slices vertical tickets into a **milestone*
 | `/to-design` | Visual lock in `docs/design-system.md`. HITL. Skip when the work is not visual |
 | `/to-spec` | `.scratch/<effort>/spec.md` and the milestones. Seams confirmed |
 | `/to-tickets` | Ticket files per milestone, with `Blocked by` and `write-scope` |
-| `/implement` | One ticket: branch, pull request, evidence → `built`. Mobile/EAS slices load `.cursor/skills/expo/` |
-| Review | Judge-only `/code-review` and GitHub CI. Findings on the pull request |
+| `/build` | One ticket: branch, pull request, evidence → `built`. Mobile/EAS slices load `.cursor/skills/expo/` |
+| Review | Judge-only `/review` and GitHub CI. Findings on the pull request |
 | Nicklas | Reads the pull request and merges |
 | Staging | When a milestone's tickets are all `merged` or `canceled`; a person merges the promotion pull request |
 

@@ -1,6 +1,6 @@
 ---
 name: diagnosing-bugs
-description: Diagnosis loop for hard bugs and performance regressions. Use when something is broken, throwing, failing, or slow — before coding a fix. Use from a bug ticket or when /implement hits a blocker that needs a tight repro loop.
+description: Diagnosis loop for hard bugs and performance regressions. Use when something is broken, throwing, failing, or slow — before coding a fix. Use from a bug ticket or when /build hits a blocker that needs a tight repro loop.
 ---
 
 # Diagnosing Bugs
@@ -13,7 +13,7 @@ Load `factory.config.json` then `WORKFLOW.md` when this run is part of the facto
 
 - **Redact** secrets, full cookies, and raw `Authorization` headers. Write `[REDACTED]`. API keys never appear in logs, tickets, or PRs.
 - This skill **does not** change a ticket's status, open a PR, or merge. Diagnosis first.
-- If you are on a bug ticket: after Phase 5, `/tdd` at the correct **seam** (`/codebase-design` vocabulary), then `/implement` owns the PR.
+- If you are on a bug ticket: after Phase 5, `/tdd` at the correct **seam** (`/codebase-design` vocabulary), then `/build` owns the PR.
 - If you found this during another ticket: do not expand that PR. `/signal-up` (cap applies). Put the Phase 1 command and the winning hypothesis in the new triage file.
 - Unattended: Phase 3 “show the ranked list” — proceed with your ranking if no human is in the loop (Matt already allows this).
 

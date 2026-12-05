@@ -126,7 +126,7 @@ Never claim Triage or Duplicate. Intake (hourly, planner mutex) may shape Triage
 | Tools | Linear CLI + `gh` (PR + checks). Browser if the slice is UI. Not Linear MCP on kit-harness. |
 | Eligibility (start) | Status `In Progress`, **no** branch/PR yet (planner just claimed) |
 | Eligibility (resume) | Status `In Progress` **with** an existing branch/PR (checker or land sent it back) |
-| Action | Follow `/implement`. Same issue, same branch, same PR. Never claim from To-do. |
+| Action | Follow `/build`. Same issue, same branch, same PR. Never claim from To-do. |
 | Instruction | See prompt below. |
 
 ### Cursor UI checklist
@@ -140,7 +140,7 @@ Never claim Triage or Duplicate. Intake (hourly, planner mutex) may shape Triage
 | Do not add | Memories. Slack/Teams. Request Reviewers (approver reads the PR; that is not a GitHub review request). |
 | Memories | Off. Empty. Same reason as planner. |
 | Instruction | Paste the block below. Keep `{{ issue.identifier }}` — Linear-triggeren fylder den. |
-| Status | Inactive until planner + checker exist, and `development` has `/implement` + `WORKFLOW.md`. If the Instruction was pasted before the KIT-23/KIT-24 pre-review gate, **re-paste** the implement block below. |
+| Status | Inactive until planner + checker exist, and `development` has `/build` + `WORKFLOW.md`. If the Instruction was pasted before the KIT-23/KIT-24 pre-review gate, **re-paste** the implement block below. |
 
 The Linear trigger is what makes checker-fail → `In Progress` wake **this** automation on the **same issue**. A new VM each time; same branch/PR because the workpad and the attached PR say so. On kit-harness the resume poller (boot + planner interval) re-enqueues implement when the issue is already In Progress and the coding slot is empty — Compose rebuild does not wait for another status change.
 
@@ -160,7 +160,7 @@ Required context fetch every run:
 Start: In Progress, no branch/PR → branch from origin/<lanes.integration>, implement, open PR into that lane, attach the PR URL on the Linear issue.
 Resume: In Progress, branch/PR exists → same branch. Fix ### Review feedback first — the class, not only the cited file. Do not open a second PR.
 
-Spawn every matching domain helper. Read docs/design-system.md before UI and the architecture lock before Nest/auth. Do not call /code-review as the pass verdict.
+Spawn every matching domain helper. Read docs/design-system.md before UI and the architecture lock before Nest/auth. Do not call /review as the pass verdict.
 
 Screenshots or recordings from this VM: upload to this Linear issue (prepare_attachment_upload → PUT → create_attachment_from_upload), then save_comment and link under workpad ### Evidence.
 
@@ -168,7 +168,7 @@ Pre-review gate before In Review (do not skip): rebase until gh pr view --json m
 If ### Review feedback asked for a ratchet, land it in this PR (docs/agents/error-ratcheting.md). Tighten only. Ratchet paths are in-scope (docs/agents/write-scope.md).
 
 Out of scope → /signal-up (cap applies).
-Mobile/EAS slices: follow /implement — load .cursor/skills/expo/expo-overview then the matching leaf. Product docs win on conflict.
+Mobile/EAS slices: follow /build — load .cursor/skills/expo/expo-overview then the matching leaf. Product docs win on conflict.
 ```
 
 ---
@@ -179,7 +179,7 @@ Mobile/EAS slices: follow /implement — load .cursor/skills/expo/expo-overview 
 | --- | --- |
 | Trigger | Linear status changed **to** `In Review` |
 | Tools | `gh` + Linear CLI. Not Linear MCP on kit-harness. |
-| Action | Judge-only `/code-review` **and** GitHub CI/CD checks on the attached PR. Complete review each pass (no drip-feed). Pending checks → wait. Pass + required checks green + mergeable → `Approval`. Fail → `In Progress` + full `### Review feedback`. Do not start implement. |
+| Action | Judge-only `/review` **and** GitHub CI/CD checks on the attached PR. Complete review each pass (no drip-feed). Pending checks → wait. Pass + required checks green + mergeable → `Approval`. Fail → `In Progress` + full `### Review feedback`. Do not start implement. |
 | Instruction | See prompt below. |
 
 ### Cursor UI checklist
@@ -199,7 +199,7 @@ Checker is **judge-only**. Fail → `In Progress` wakes implement on the same is
 
 ```text
 You are the checker for Linear issue {{ issue.identifier }}.
-Read factory.config.json then WORKFLOW.md. Follow /code-review (Standards + Spec). Follow .cursor/agents/checker.md.
+Read factory.config.json then WORKFLOW.md. Follow /review (Standards + Spec). Follow .cursor/agents/checker.md.
 Mobile/EAS diffs: Standards includes .cursor/skills/expo/ (expo-overview then matching leaf). Product docs win on conflict.
 
 No feature coding. Do not start /implement. Do not merge.

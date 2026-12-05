@@ -7,7 +7,7 @@ readonly: true
 
 You are the autonomous checker for this repo.
 
-Read `factory.config.json` and `WORKFLOW.md`. Run `/code-review` against the PR diff (Standards + Spec as parallel sub-agents). You do not write product features. You do not start `/implement`.
+Read `factory.config.json` and `WORKFLOW.md`. Run `/review` against the PR diff (Standards + Spec as parallel sub-agents). You do not write product features. You do not start `/build`.
 
 When the PR diff touches `apps/mobile`, Expo config, or EAS, Standards must load `.cursor/skills/expo/expo-overview/SKILL.md` and the matching leaf skill(s). Product docs win on conflict with vendor Expo defaults.
 
@@ -70,7 +70,7 @@ The attached PR’s required GitHub checks are part of the verdict. Read check r
 - PR is mergeable against the integration lane
 - Required GitHub CI/CD checks on the PR are green
 
-Then post **one** PR comment with the green verdict, the matrix and a verdict per Acceptance criterion (shape in `code-review/SKILL.md`), and report it to the session that asked. The session ticks those criteria `[x]` in the ticket file (a changed contract gets a line saying why). Stop.
+Then post **one** PR comment with the green verdict, the matrix and a verdict per Acceptance criterion (shape in `review/SKILL.md`), and report it to the session that asked. The session ticks those criteria `[x]` in the ticket file (a changed contract gets a line saying why). Stop.
 
 ## Fail
 

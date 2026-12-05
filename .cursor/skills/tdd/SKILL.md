@@ -1,6 +1,6 @@
 ---
 name: tdd
-description: Test-driven development for this factory. Red-green at spec seams. Domain helpers write tests at their layer. Use from /implement, or when building test-first.
+description: Test-driven development for this factory. Red-green at spec seams. Domain helpers write tests at their layer. Use from /build, or when building test-first.
 ---
 
 # Test-Driven Development
@@ -9,7 +9,7 @@ TDD is the red → green loop. This skill is the reference that makes that loop 
 
 When exploring the codebase, read `CONTEXT.md` (if it exists) so test names and interface vocabulary match the project's domain language, and respect ADRs in the area you're touching.
 
-Load `factory.config.json` then `WORKFLOW.md` when this run is part of `/implement`.
+Load `factory.config.json` then `WORKFLOW.md` when this run is part of `/build`.
 
 ## What a good test is
 
@@ -28,13 +28,13 @@ Ask: "What's the public interface, and which seams should we test?"
 **Factory twist — who confirms the seams**
 
 - Human `/tdd` session: confirm seams with the user before any test. No test at an unconfirmed seam.
-- Unattended `/implement`: seams are already in the spec’s Testing Decisions (and the ticket's `## Seams`). Copy them into the PR description. Do not invent extra seams. Do not ping the human. If the spec listed none, use the highest public interface that covers the acceptance criteria and record it under the ticket's `## Notes`.
+- Unattended `/build`: seams are already in the spec’s Testing Decisions (and the ticket's `## Seams`). Copy them into the PR description. Do not invent extra seams. Do not ping the human. If the spec listed none, use the highest public interface that covers the acceptance criteria and record it under the ticket's `## Notes`.
 
 When the shape of that interface is itself in question — how deep the module is, where the seam belongs, what the interface should expose — consult `/codebase-design`. Prefer existing seams and the architecture lock under `{paths.specs}/Architecture/` over a new seam.
 
 ## Domain helpers in the loop
 
-This skill picks the helpers. `/implement` still owns the ticket status and the PR.
+This skill picks the helpers. `/build` still owns the ticket status and the PR.
 
 Before the first red test, list every agent file in `paths.helpers` (default `.cursor/agents/*.md`). Read each YAML `name` and `description`. Do not use a hardcoded roster.
 
@@ -68,4 +68,4 @@ If no helper matches the seam, run the cycle yourself.
 
 - **Red before green.** Write the failing test first, then only enough code to pass it. Don't anticipate future tests or add speculative features.
 - **One slice at a time.** One seam, one test, one minimal implementation per cycle.
-- **Refactoring is not part of the loop.** It belongs to `/code-review`, not the red → green implementation cycle.
+- **Refactoring is not part of the loop.** It belongs to `build`'s Subtract step, not the red → green implementation cycle.

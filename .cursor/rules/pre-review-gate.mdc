@@ -20,7 +20,7 @@ When you are the **implement** runtime about to set a ticket to `built`:
    Validation command or Evidence screenshot is not done.
 7. On resume, fix the **class**, not only the cited file.
 
-Do not call `/code-review` as the pass verdict — review owns that in a fresh context.
+Do not call `/review` as the pass verdict — review owns that in a fresh context.
 
 When you are the **checker**: every pass is a complete review of the current diff.
 Dump every hard finding in this fail. Do not drip-feed. A red CI job is not a

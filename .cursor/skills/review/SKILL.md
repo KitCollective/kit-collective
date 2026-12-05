@@ -4,12 +4,12 @@ description: Use when a pull request needs a verdict against its ticket. Not for
 ---
 Kind: Procedure
 Starts: model
-Reads: the ticket and its spec, the pull request with its comments and checks, `CONTEXT.md`, `docs/design-system.md` when UI changed
+Reads: the ticket and its spec, the pull request with its comments and checks, `CONTEXT.md`, `docs/design-system.md` when UI changed, `.cursor/skills/expo/expo-overview` and its matching leaf when `apps/mobile`, Expo config or EAS changed
 You own: one verdict per round on one pull request, every finding proven.
 
 ## Steps
 
-1. **Wait for checks.** Read the required checks at the head commit. Done when none is pending. A pending check means no verdict yet: reply `not verified` and stop.
+1. **Wait for checks.** Read the required checks and the merge state at the head commit. Done when none is pending. A pending check means no verdict yet: reply `not verified` and stop. A red check or a conflicting merge state is a blocking finding. A suite a required check ran green on this head is evidence; do not run it again.
 2. **Copy.** Check the head out in a fresh detached worktree, never the Engineer's checkout. Done when `git status` there is clean.
 3. **Frame.** Read the whole ticket body as the spec, then the diff against the base and the Engineer's hand-over. In a later round read only what changed since the commit your last verdict names, and the findings still open. Done when you can say in one line what the change claims.
 4. **Criteria.** For each acceptance criterion and each clause of What to build, find the evidence: a test, a command, a value read. A criterion without evidence is unmet. Done when every criterion has evidence or a finding.

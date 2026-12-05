@@ -1,6 +1,6 @@
 # 02 · One build loop and one review
 
-Status: ready
+Status: in-progress
 Milestone: 1. Foundation
 Blocked by: none
 write-scope: .cursor/skills/**, .cursor/agents/**, .cursor/rules/**, .bb/**, staff/**, scripts/**, docs/agents/**, AGENTS.md, WORKFLOW.md, skills-lock.json, .scratch/harness-v2/**, .scratch/triage/**

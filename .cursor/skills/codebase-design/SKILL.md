@@ -1,6 +1,6 @@
 ---
 name: codebase-design
-description: Shared vocabulary for designing deep modules. Use when designing or improving a module's interface, placing a seam, making code more testable, or when /tdd / /to-spec / /implement need the deep-module vocabulary.
+description: Shared vocabulary for designing deep modules. Use when designing or improving a module's interface, placing a seam, making code more testable, or when /tdd / /to-spec / /build need the deep-module vocabulary.
 ---
 
 # Codebase Design
@@ -13,7 +13,7 @@ Design **deep modules**: a lot of behaviour behind a small interface, placed at 
 
 - Use these terms in specs, Testing Decisions, and ticket notes — not “component,” “service,” or “API” for the seam.
 - Clients (`apps/mobile`, `apps/web`, `apps/admin`) must not import `apps/api` or `packages/db`. A seam that would require that is the wrong seam.
-- Unattended `/implement`: consult this skill when a seam’s *shape* is unclear. Do not run Design It Twice. Do not invent seams beyond the spec. Record the chosen seam under the ticket's `## Notes`.
+- Unattended `/build`: consult this skill when a seam’s *shape* is unclear. Do not run Design It Twice. Do not invent seams beyond the spec. Record the chosen seam under the ticket's `## Notes`.
 - Human session: Design It Twice is allowed ([DESIGN-IT-TWICE.md](DESIGN-IT-TWICE.md)). If the winner fights the architecture lock, change the lock first (ADR), then the spec.
 
 ## Glossary

@@ -1,6 +1,6 @@
 ---
 name: backend
-description: Use as a Role subagent from /tdd during /implement when the slice touches Nest modules, /v1 HTTP, IAP, Vision jobs, auth, Drizzle schema, migrations, or CatalogLabel/stamdata. Data/Drizzle is Backend in v1. Never owns a ticket.
+description: Use as a Role subagent from /tdd during /build when the slice touches Nest modules, /v1 HTTP, IAP, Vision jobs, auth, Drizzle schema, migrations, or CatalogLabel/stamdata. Data/Drizzle is Backend in v1. Never owns a ticket.
 model: inherit
 ---
 

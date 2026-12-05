@@ -12,7 +12,7 @@ A single line in the ticket's header, repeated in the pull request description:
 write-scope: apps/api/**, packages/db/**
 ```
 
-`/to-tickets` should set this when the slice is obviously bounded. `/implement` must not edit files outside the globs when they are present.
+`/to-tickets` should set this when the slice is obviously bounded. `/build` must not edit files outside the globs when they are present.
 
 ## Companion paths
 

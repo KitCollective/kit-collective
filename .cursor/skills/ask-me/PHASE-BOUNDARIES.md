@@ -24,7 +24,7 @@ Work top to bottom at the boundary. The first **yes** wins.
 
 **1. Can you continue in this session?** Two things make the answer yes: the next phase needs this phase as a **primary source**, or you have enough [smart zone](https://www.aihero.dev/ai-coding-dictionary/smart-zone) left (~150k tokens) for the next phase to fit. Grilling → spec is the standard yes: `/to-spec` wants the reasoning verbatim, not a summary of it. Continue costs nothing and loses nothing, so rule it out before anything else.
 
-**2. Is the context irrelevant to what comes next?** Is everything in this session — the exploration, the decisions, the dead ends — disposable? If so, **new chat**. It is the cheapest move on the board. Each `/implement` is the standard case: the ticket is self-contained, so the last session’s context is disposable.
+**2. Is the context irrelevant to what comes next?** Is everything in this session — the exploration, the decisions, the dead ends — disposable? If so, **new chat**. It is the cheapest move on the board. Each `/build` is the standard case: the ticket is self-contained, so the last session’s context is disposable.
 
 The cost of getting this wrong is one-way. Clear a *relevant* context and you lose the **why** behind what you built, and no amount of reading the diff back gets it returned.
 
@@ -37,7 +37,7 @@ The cost of getting this wrong is one-way. Clear a *relevant* context and you lo
 
 What `/handoff` buys is **portability** — a file that travels. If nothing is travelling, you don't need it.
 
-**4. Can the task be done AFK?** Is it scoped tightly enough to run with you away from the keyboard, no steering? Then send it to a **subagent** and leave this session untouched. Automated review (`/code-review`) is the standard case.
+**4. Can the task be done AFK?** Is it scoped tightly enough to run with you away from the keyboard, no steering? Then send it to a **subagent** and leave this session untouched. Automated review (`/review`) is the standard case.
 
 **5. Otherwise, compact.** Relevant context, same harness, same directory, and you need to stay in the loop — this is where the tree lands. Pass it an instruction so the summary keeps what the next phase needs.
 
