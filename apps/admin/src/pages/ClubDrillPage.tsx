@@ -14,6 +14,7 @@ import { prefetchAuthenticatedBlobs } from "../components/authenticated-image-ca
 import { CatalogMark } from "../components/CatalogMark.js";
 import { oneOf } from "../components/list-address.js";
 import { type RecordDetail, RecordPage } from "../components/RecordPage.js";
+import { Segmented } from "../components/Segmented.js";
 import { Select } from "../components/Select.js";
 import { formatAuthDateTime } from "./auth-event-labels.js";
 import { ClubAliases } from "./ClubAliases.js";
@@ -346,16 +347,6 @@ export function ClubDrillPage() {
     navigate(`/stamdata/kits/${kitId}`);
   }
 
-  function handleTabKeyDown(event: KeyboardEvent<HTMLDivElement>) {
-    if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") {
-      return;
-    }
-    event.preventDefault();
-    const delta = event.key === "ArrowRight" ? 1 : -1;
-    const next = (CLUB_TABS.indexOf(tab) + delta + CLUB_TABS.length) % CLUB_TABS.length;
-    showView("tab", CLUB_TABS[next] ?? tab);
-  }
-
   function handleJerseyKeyDown(
     event: KeyboardEvent<HTMLTableRowElement>,
     kitId: string,
@@ -419,58 +410,19 @@ export function ClubDrillPage() {
       {routedClub ? <ClubAliases clubId={routedClub.id} /> : null}
 
       <div className="drill-toolbar">
-        <div
-          className="chip-group toolbar-chips drill-tabs"
-          role="tablist"
-          aria-label="Club records"
-          onKeyDown={handleTabKeyDown}
-        >
-          <button
-            type="button"
-            className="chip"
-            role="tab"
-            id="club-tab-players"
-            aria-selected={tab === "players"}
-            aria-controls="club-tabpanel"
-            tabIndex={tab === "players" ? 0 : -1}
-            onClick={() => {
-              showView("tab", "players");
-              setFocusedRowIndex(0);
-            }}
-          >
-            Players
-          </button>
-          <button
-            type="button"
-            className="chip"
-            role="tab"
-            id="club-tab-jerseys"
-            aria-selected={tab === "jerseys"}
-            aria-controls="club-tabpanel"
-            tabIndex={tab === "jerseys" ? 0 : -1}
-            onClick={() => {
-              showView("tab", "jerseys");
-              setFocusedRowIndex(0);
-            }}
-          >
-            Jerseys
-          </button>
-          <button
-            type="button"
-            className="chip"
-            role="tab"
-            id="club-tab-honours"
-            aria-selected={tab === "honours"}
-            aria-controls="club-tabpanel"
-            tabIndex={tab === "honours" ? 0 : -1}
-            onClick={() => {
-              showView("tab", "honours");
-              setFocusedRowIndex(0);
-            }}
-          >
-            Honours
-          </button>
-        </div>
+        <Segmented
+          label="Club records"
+          value={tab}
+          options={[
+            { value: "players", label: "Players" },
+            { value: "jerseys", label: "Jerseys" },
+            { value: "honours", label: "Honours" },
+          ]}
+          onChange={(next) => {
+            showView("tab", next);
+            setFocusedRowIndex(0);
+          }}
+        />
         {tab === "honours" ? null : (
           <div className="season-field-row">
             <Select
@@ -509,7 +461,7 @@ export function ClubDrillPage() {
         <p className="type-caption kit-fetch-last">{lastFetch}</p>
       ) : null}
 
-      <div className="data-table-wrap" id="club-tabpanel" role="tabpanel" aria-busy={tableLoading}>
+      <div className="data-table-wrap" aria-busy={tableLoading}>
         <table className="data-table">
           <thead>
             {tab === "players" ? (

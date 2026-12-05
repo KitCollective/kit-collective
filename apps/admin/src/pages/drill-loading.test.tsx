@@ -410,9 +410,12 @@ describe("A change on the page", () => {
 describe("The club page's address", () => {
   it("holds the tab and the season", async () => {
     await open(`/stamdata/clubs/${A}`);
-    const tab = [...host.querySelectorAll<HTMLElement>('[role="tab"]')].find(
-      (element) => element.textContent === "Jerseys",
-    );
+    const views = () => [
+      ...host.querySelectorAll<HTMLElement>("fieldset.segmented button[aria-pressed]"),
+    ];
+    expect(host.querySelector("fieldset.segmented legend")?.textContent).toBe("Club records");
+    expect(views().map((view) => view.textContent)).toEqual(["Players", "Jerseys", "Honours"]);
+    const tab = views().find((element) => element.textContent === "Jerseys");
     await act(async () => tab?.click());
     // The season is the shared Select (ticket 53): open it and pick 2023/24 (S2).
     const season = () => host.querySelector<HTMLButtonElement>("#club-season");
@@ -427,7 +430,11 @@ describe("The club page's address", () => {
     root = createRoot(host);
     reads = [];
     await open(`${pathname}${search}`);
-    expect(host.querySelector('[role="tab"][aria-selected="true"]')?.textContent).toBe("Jerseys");
+    expect(
+      views()
+        .filter((view) => view.getAttribute("aria-pressed") === "true")
+        .map((view) => view.textContent),
+    ).toEqual(["Jerseys"]);
     expect(season()?.textContent).toBe("2023/24");
     expect(reads.filter((read) => read.includes("club-seasons"))).not.toContain(
       `/admin/catalog/club-seasons/${A}/${S1}`,

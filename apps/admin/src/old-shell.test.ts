@@ -69,6 +69,10 @@ const OLD_CLASSES = [
   "toolbar-tabs",
   "chip-group-legend",
   "count-badge--inline",
+  // Chip groups as a view switch: the club page's Players, Jerseys and Honours are Segmented.
+  "chip-group",
+  "toolbar-chips",
+  "drill-tabs",
   // The old data table: its second style beside the shared one, and the audit's own rows.
   "data-table--v2",
   "audit-filters",
