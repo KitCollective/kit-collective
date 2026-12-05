@@ -9,12 +9,7 @@ import { OpenMessages } from "../components/OpenMessages.js";
 import { RecordPage } from "../components/RecordPage.js";
 import { SuspendCollector } from "../components/SuspendCollector.js";
 import { formatOpenFor } from "./ReportsTable.js";
-import { formatReportStatus, reportName, reportPartyName } from "./report-labels.js";
-
-/** An ISO date and time to the minute, as Admin writes dates (Admin 2.0 · 5, Cell types). */
-function isoMinute(iso: string): string {
-  return iso.slice(0, 16).replace("T", " ");
-}
+import { formatReportStatus, isoMinute, reportName, reportPartyName } from "./report-labels.js";
 
 /** Where a report was filed from, in one word. */
 function filedFrom(report: AdminReportRow): string {

@@ -385,22 +385,66 @@ describe("Conversations on the data table (ticket 45)", () => {
   });
 });
 
-describe("Conversation drill (ticket 32)", () => {
-  it("shows the Collectors, the bids and the reports, with the messages closed", async () => {
+const rail = () =>
+  Object.fromEntries(
+    [...host.querySelectorAll(".record-rail dl > div")].map((entry) => [
+      entry.querySelector("dt")?.textContent,
+      entry.querySelector("dd")?.textContent,
+    ]),
+  );
+
+describe("The Conversation's record page (ticket 45)", () => {
+  it("names who talks in the header and whether it was reported", async () => {
     await open(`/collectors/conversations/${CONVERSATION}`);
 
-    expect(host.textContent).toContain("Conversation between @anna and @bo");
-    const messages = host.querySelector('section[aria-label="Messages"]');
+    const header = host.querySelector(".record-header");
+    expect(header?.querySelector("h2")?.textContent).toBe("Conversation between @anna and @bo");
+    expect(header?.querySelector(".record-header-state")?.innerHTML).toBe(
+      '<span class="status-pill status-pill--warning">Reported</span>',
+    );
+  });
+
+  it("keeps the messages closed in the main column and lists the bids", async () => {
+    await open(`/collectors/conversations/${CONVERSATION}`);
+
+    const messages = host.querySelector('.record-main section[aria-label="Messages"]');
     expect(messages?.textContent).toContain("4 messages, closed.");
-    // Closed until Staff asks with a reason (ticket 33): the way in is a button, not the text.
+    // Closed until Staff asks with a reason (ADR-0075): the way in is a button, not the text.
     expect(messages?.querySelector("button")?.textContent).toBe("Open messages");
     expect(messages?.querySelector('ol[aria-label="Messages"]')).toBeNull();
 
-    expect(host.textContent).toContain("400 kr");
-    expect(host.textContent).toContain("Declined");
-
+    const bids = host.querySelector('.record-main section[aria-label="Bids"]');
+    expect(bids?.querySelector("li")?.textContent).toBe(
+      "F.C. København2023/24 · home400 krDeclined@anna · 2026-12-02 10:00",
+    );
+    expect(bids?.querySelector(".jersey-thumb img")).not.toBeNull();
     await press("Open jersey F.C. København · 2023/24 · home");
     expect(router?.state.location.pathname).toBe(`/collectors/${BO.id}/jerseys/${JERSEY}`);
+  });
+
+  it("shows a removed jersey's bid without a way to open it, and says when there are none", async () => {
+    drill = { ...DRILL, bids: [{ ...bid, userJersey: { ...jersey, id: null, photoPath: null } }] };
+    await open(`/collectors/conversations/${CONVERSATION}`);
+    const bids = host.querySelector('.record-main section[aria-label="Bids"]');
+    expect(bids?.textContent).toContain("(removed)");
+    expect(() => control("Open jersey F.C. København · 2023/24 · home")).toThrow();
+
+    drill = { ...DRILL, bids: [] };
+    await open(`/collectors/conversations/${CONVERSATION}`);
+    expect(host.querySelector('.record-main section[aria-label="Bids"]')?.textContent).toBe(
+      "BidsNeither collector has sent a bid in this conversation.",
+    );
+  });
+
+  it("puts the Collectors, dates, count and reports in the rail", async () => {
+    await open(`/collectors/conversations/${CONVERSATION}`);
+    expect(rail()).toEqual({
+      Collectors: "@anna@bo",
+      Started: "2026-12-01 09:00",
+      "Last activity": "2026-12-02 10:15",
+      Messages: "4",
+      Reports: "2026-12-02 · Open · @anna",
+    });
   });
 
   it("links each report", async () => {
@@ -413,6 +457,17 @@ describe("Conversation drill (ticket 32)", () => {
     await open(`/collectors/conversations/${CONVERSATION}`);
     await press("Open collector @bo");
     expect(router?.state.location.pathname).toBe(`/collectors/${BO.id}`);
+  });
+
+  it("names a reporter who deleted their account", async () => {
+    drill = {
+      ...DRILL,
+      reports: [
+        { id: REPORT, createdAt: "2026-12-02T10:20:00.000Z", status: "open", reporterHandle: null },
+      ],
+    };
+    await open(`/collectors/conversations/${CONVERSATION}`);
+    expect(rail().Reports).toBe("2026-12-02 · Open · Deleted collector");
   });
 });
 
@@ -512,5 +567,9 @@ describe("Open messages on a reported Conversation (ticket 33)", () => {
     await open(`/collectors/conversations/${CONVERSATION}`);
     expect(() => control("Open messages")).toThrow();
     expect(host.textContent).toContain("cannot be opened");
+    expect(host.querySelector(".record-header-state")?.innerHTML).toBe(
+      '<span class="status-pill">Not reported</span>',
+    );
+    expect(rail().Reports).toBe("None");
   });
 });

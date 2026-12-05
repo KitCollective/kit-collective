@@ -2903,3 +2903,18 @@ img.monogram-slot {
   outline: 2px solid var(--content-primary);
   outline-offset: -2px;
 }
+
+/* The Conversation's page: one Bid a row, the jersey, then amount and state, then who and when. */
+.conversation-bid-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: var(--space-gap-md);
+}
+
+.conversation-bid-gone {
+  display: flex;
+  align-items: center;
+  gap: var(--space-gap-sm);
+  padding: var(--space-gap-sm);
+}

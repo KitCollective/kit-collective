@@ -39,3 +39,8 @@ export function reportOrigin(report: AdminReportRow): string {
   }
   return report.conversationId ? "Conversation" : "Profile";
 }
+
+/** An ISO date and time to the minute, as Admin writes dates (Admin 2.0 · 5, Cell types). */
+export function isoMinute(iso: string): string {
+  return iso.slice(0, 16).replace("T", " ");
+}
