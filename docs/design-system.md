@@ -658,7 +658,7 @@ It changes the order of work behind the stage, how beats hand over, and leaving.
 *Leaving while it works ("Gå ud – vi giver besked").*
 - Leaving is allowed **once every photo is uploaded**. Before that, back means "Luk", as today, and the stage says the upload must finish first.
 - After upload, the back button reads "Gå ud – vi giver besked". **If push is not allowed**, a tap opens a sheet that asks for it first ("Slå beskeder til, så siger vi til, når dine trøjer er klar") with primary "Slå beskeder til" and quiet "Bliv her". Without push the Collector stays on the stage; there is no way out that loses the notice. *(Decided by Nicklas 2026-12-04: push is required before leaving.)*
-- The server sends **one push when the jerseys are ready to approve** (all read, or all that will be read): "Dine trøjer er klar · Hæng N op". It opens the stage at beat 4. The existing "Bunkerne er klar" push for sorting is replaced by this one for this flow.
+- The server sends **one push when the jerseys are ready to approve** (all read, or all that will be read): "Dine trøjer er klar · Hæng dem op". It opens the stage at beat 4. No number (Nicklas, 2026-12-05): the server knows which stacks are read, not which jerseys can be saved, so only "Hæng N trøjer op" on the stage and Samling's "N klar til at hænge op" carry N. The existing "Bunkerne er klar" push for sorting is replaced by this one for this flow.
 - On Samling the parked session shows as today ("Fortsæt"), with "N klar til at hænge op" when there are ready jerseys.
 
 *Grouping quality.*

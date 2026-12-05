@@ -143,5 +143,11 @@ export const collection: Copy["collection"] = {
     unfinished: (count: number) => `${count} to go · finish them`,
     unfinishedLabel: (count: number) =>
       count === 1 ? "1 jersey to go. Finish it" : `${count} jerseys to go. Finish them`,
+    /** A parked add with jerseys ready: "4 ready to hang up · 3 to go". */
+    ready: (count: number) => `${count} ready to hang up`,
+    readyLabel: (count: number) =>
+      count === 1 ? "1 jersey is ready to hang up" : `${count} jerseys are ready to hang up`,
+    missing: (count: number) => `${count} to go`,
+    missingLabel: (count: number) => (count === 1 ? "1 jersey to go" : `${count} jerseys to go`),
   },
 };

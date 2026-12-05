@@ -147,5 +147,11 @@ export const collection = {
     unfinished: (count: number) => `${count} mangler · gør dem færdige`,
     unfinishedLabel: (count: number) =>
       count === 1 ? "1 trøje mangler. Gør den færdig" : `${count} trøjer mangler. Gør dem færdige`,
+    /** A parked add with jerseys ready: "4 klar til at hænge op · 3 mangler". */
+    ready: (count: number) => `${count} klar til at hænge op`,
+    readyLabel: (count: number) =>
+      count === 1 ? "1 trøje er klar til at hænge op" : `${count} trøjer er klar til at hænge op`,
+    missing: (count: number) => `${count} mangler`,
+    missingLabel: (count: number) => (count === 1 ? "1 trøje mangler" : `${count} trøjer mangler`),
   },
 };

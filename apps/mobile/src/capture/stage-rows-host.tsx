@@ -16,7 +16,6 @@ import type { StageTiming } from "@/capture/stageBeats";
 import type { CatalogPickerRow } from "@/catalog/catalogPickerRow";
 import { ClubPickerOverlay } from "@/components/club-picker-overlay";
 import { useKitTheme } from "@/kit-theme";
-import { copy } from "@/locales";
 import { Button, Inset, Stack } from "@/ui";
 
 /**
@@ -108,9 +107,12 @@ export function StageRowsDock({
   appearAt,
   timing,
   onHang,
+  backgroundLabel,
   onBackground,
 }: {
   label: string;
+  /** "Gå ud – vi giver besked" while a push is still to come, else "Fortsæt i baggrunden". */
+  backgroundLabel: string;
   enabled: boolean;
   hanging: boolean;
   /** Ms from the rows' start. */
@@ -144,7 +146,7 @@ export function StageRowsDock({
           />
           <Button
             variant="text"
-            label={copy.capture.stage.continueInBackground}
+            label={backgroundLabel}
             testID="stage-background"
             onPress={onBackground}
           />

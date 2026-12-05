@@ -25,6 +25,14 @@ export function jerseyQuestion(draft: CaptureJerseyDraft): JerseyQuestion | null
   return draft.kitTypeSelected ? null : "type";
 }
 
+/**
+ * A jersey "Hæng N trøjer op" would hang now: named, nothing left to ask, and savable. Samling's
+ * "N klar til at hænge op" counts the same.
+ */
+export function readyToHang(draft: CaptureJerseyDraft): boolean {
+  return hasCatalogSide(draft) && jerseyQuestion(draft) === null && canSave(draft);
+}
+
 export type BulkTile = {
   draftId: string;
   photoUri: string;

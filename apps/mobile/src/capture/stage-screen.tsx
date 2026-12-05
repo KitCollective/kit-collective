@@ -50,6 +50,8 @@ import {
   unfinishedJerseys,
 } from "@/capture/stage-finale-model";
 import { StageHeader } from "@/capture/stage-header";
+import { leaveTap, stageBack } from "@/capture/stage-leave";
+import { StageLeaveSheet } from "@/capture/stage-leave-sheet";
 import { StageRows } from "@/capture/stage-rows";
 import { StageRowsDock, StageSidePicker, useStageRowActions } from "@/capture/stage-rows-host";
 import { rowEvents, rowFlights, stageRowsView } from "@/capture/stage-rows-model";
@@ -83,11 +85,17 @@ import {
   tick,
 } from "@/capture/stageChoreographer";
 import { useConfirmGrouping } from "@/capture/use-confirm-grouping";
+import {
+  serverReadJob,
+  serverReadsKey,
+  serverReadWaits,
+} from "@/capture/use-confirm-grouping-reads";
 import { useConfirmVision } from "@/capture/use-confirm-vision";
 import { useHangUp } from "@/capture/use-hang-up";
 import { usePersistedCaptureSession } from "@/capture/usePersistedCaptureSession";
 import { performHaptic, useKitTheme } from "@/kit-theme";
 import { copy } from "@/locales";
+import { usePushState } from "@/notify/use-push-state";
 import { stickySize } from "@/prefs/stickySizeStore";
 import { useVisionSwitch } from "@/prefs/vision-switch-device";
 import { useReduceMotion } from "@/theme/use-reduce-motion";
@@ -107,6 +115,11 @@ type StageScreenProps = {
   exported: PrepareProgress | null;
   /** The capture session, once the picked photos have become one. */
   sessionId: string | null;
+  /**
+   * `rows`: a session the Collector left and comes back to from the push "Dine trøjer er klar".
+   * Its photos are up and grouped: the stage opens at beat 4.
+   */
+  opensAt?: "rows";
 };
 
 /** One choreographer beat in React state: `send` feeds backend news, timers meter the rest. */
@@ -159,7 +172,12 @@ function sideOf(draft: CaptureSessionState["drafts"][number]): string | null {
  * "Hæng N trøjer op" starts beat 5 on the same stage: the rows let go, the ready jerseys gather while they are saved, and the stack fans out
  * to the number really saved (`stage-finale.tsx`).
  */
-export function StageScreen({ thumbs: pickedThumbs, exported, sessionId }: StageScreenProps) {
+export function StageScreen({
+  thumbs: pickedThumbs,
+  exported,
+  sessionId,
+  opensAt,
+}: StageScreenProps) {
   const router = useRouter();
   const theme = useKitTheme();
   const reduceMotion = useReduceMotion();
@@ -198,6 +216,9 @@ export function StageScreen({ thumbs: pickedThumbs, exported, sessionId }: Stage
     preparedFrom: exported ?? preparedFrom,
   });
   const growing = state ? growingPileId(state, { analyzing: grouping.analyzing }) : null;
+  // The server reads each stack as it is grouped (slice 3): the stage starts no read of its own
+  // for those, and lands each from the server's job once it has an answer.
+  const { stackReads, readsOpen } = grouping;
   const vision = useConfirmVision({
     accessToken: visionOn ? accessToken : null,
     sessionId: sessionId ?? undefined,
@@ -208,8 +229,11 @@ export function StageScreen({ thumbs: pickedThumbs, exported, sessionId }: Stage
     setJobId: noop,
     setSelectedSeasonLabel: noop,
     onPremiumRequired: requestPremiumAccess,
-    skipDraft: (draft) => identityReadWaits(draft, growing),
-    queueKey: growing ?? "",
+    skipDraft: (draft) =>
+      identityReadWaits(draft, growing) ||
+      serverReadWaits(draft.id, { reads: stackReads, readsOpen }),
+    queueKey: `${growing ?? ""}|${readsOpen}|${serverReadsKey(stackReads)}`,
+    serverJob: (draft) => serverReadJob(draft.id, stackReads),
     onReadSaved: refresh,
   });
 
@@ -242,8 +266,13 @@ export function StageScreen({ thumbs: pickedThumbs, exported, sessionId }: Stage
   // Until grouping is over, photos without a stack are only photos not grouped yet.
   const looseUris = grouping.analyzing ? [] : (state?.unboundUris ?? []);
 
+  // Back from the push: the photos are up and grouped, so the stage opens at its rows.
+  const [resumed] = useState(() => opensAt === "rows" && state !== null);
+  const [resumedStacks] = useState(() =>
+    resumed && state ? state.drafts.filter((draft) => draft.photos.length > 0) : [],
+  );
   const [stage, setStage] = useState<{ beat: StageBeat; at: number }>(() => ({
-    beat: "picked",
+    beat: resumed ? "stacks" : "picked",
     at: Date.now(),
   }));
   const goTo = useCallback((beat: StageBeat) => setStage({ beat, at: Date.now() }), []);
@@ -340,7 +369,9 @@ export function StageScreen({ thumbs: pickedThumbs, exported, sessionId }: Stage
   }, [router, sessionId]);
 
   // Every stack in the order it first showed; later ones only join below.
-  const [order, setOrder] = useState<readonly string[] | null>(null);
+  const [order, setOrder] = useState<readonly string[] | null>(() =>
+    resumed ? resumedStacks.map((draft) => draft.id) : null,
+  );
   // biome-ignore lint/correctness/useExhaustiveDependencies: only a new stack is news.
   useEffect(() => {
     setOrder((current) => (current ? growOrder(current, formedKeys) : current));
@@ -353,7 +384,15 @@ export function StageScreen({ thumbs: pickedThumbs, exported, sessionId }: Stage
     keys: string[];
     counts: number[];
     loose: string[];
-  } | null>(null);
+  } | null>(() =>
+    resumed
+      ? {
+          keys: resumedStacks.map((draft) => draft.id),
+          counts: resumedStacks.map((draft) => draft.photos.length),
+          loose: [],
+        }
+      : null,
+  );
   useAt(findingEnds, () => {
     if (grouping.failed || !state) {
       handOff();
@@ -411,7 +450,7 @@ export function StageScreen({ thumbs: pickedThumbs, exported, sessionId }: Stage
   const namesEnd = stage.beat === "stacks" && names.beat ? beatEndsAt(names.beat) : null;
 
   // Beat 4: the stacks become rows in place, and each row resolves as its read lands.
-  const [rowsAt, setRowsAt] = useState<number | null>(null);
+  const [rowsAt, setRowsAt] = useState<number | null>(() => (resumed ? Date.now() : null));
   useAt(rowsAt === null ? namesEnd : null, () => setRowsAt(Date.now()));
   const rowPlan = useMemo(
     () => rowFlights(stackCount + (stacked && stacked.loose.length > 0 ? 1 : 0), timing),
@@ -524,13 +563,26 @@ export function StageScreen({ thumbs: pickedThumbs, exported, sessionId }: Stage
     router.dismissTo(COLLECTION_ROUTE);
   }, [router, sessionId]);
 
+  // Back is "Luk" until every photo is up; then "Gå ud – vi giver besked", once push is on.
+  const { push, turnOn } = usePushState();
+  const uploaded = resumed || (prepared && !grouping.failed);
+  const back = stageBack({ uploaded, working: readsOpen, push });
+  const [asking, setAsking] = useState(false);
+  const tapBack = useCallback(() => {
+    if (leaveTap({ back, push }) === "ask") {
+      setAsking(true);
+      return;
+    }
+    leave();
+  }, [back, leave, push]);
+
   useEffect(() => {
     const subscription = BackHandler.addEventListener("hardwareBackPress", () => {
-      leave();
+      tapBack();
       return true;
     });
     return () => subscription.remove();
-  }, [leave]);
+  }, [tapBack]);
 
   const sortByHand = () => {
     if (!sessionId || handedOffRef.current) {
@@ -569,7 +621,7 @@ export function StageScreen({ thumbs: pickedThumbs, exported, sessionId }: Stage
   });
   const line =
     stage.beat === "prepare"
-      ? copy.capture.prepare.caption
+      ? copy.capture.stage.uploadFirst
       : waitLineShown({ findingSince, now }) && stage.beat === "finding"
         ? copy.capture.stage.waitLine
         : undefined;
@@ -598,8 +650,11 @@ export function StageScreen({ thumbs: pickedThumbs, exported, sessionId }: Stage
         ])
       : [],
   );
+  // Back from the push no stack was on screen: the rows fade in where they stand.
   const origins = rowsView
-    ? [...rowsView.rows.map((row) => row.key), "loose"].map((key) => originByKey.get(key) ?? null)
+    ? [...rowsView.rows.map((row) => row.key), "loose"].map((key) =>
+        resumed ? null : (originByKey.get(key) ?? null),
+      )
     : [];
   const rowsCounterText = rowsView
     ? rowsCounter({
@@ -651,7 +706,8 @@ export function StageScreen({ thumbs: pickedThumbs, exported, sessionId }: Stage
         step={
           fView?.step ?? rowsView?.step ?? stageFlowStep({ beat: stage.beat, total, count, placed })
         }
-        working={grouping.accepted}
+        working={back === "leave"}
+        leaveLabel={copy.capture.stage.leaveWithNotice}
         title={fView?.title ?? rowsView?.title ?? text.title}
         line={rowsView ? undefined : line}
         counter={fView?.counter ?? rowsCounterText ?? text.counter}
@@ -662,7 +718,7 @@ export function StageScreen({ thumbs: pickedThumbs, exported, sessionId }: Stage
               ? copy.capture.prepare.progressLabel
               : copy.capture.sorting.progressLabel
         }
-        onBack={sessionId ? leave : undefined}
+        onBack={sessionId ? tapBack : undefined}
         backTestID="stage-back"
         testID="stage-header"
         lineTestID="stage-line"
@@ -743,7 +799,12 @@ export function StageScreen({ thumbs: pickedThumbs, exported, sessionId }: Stage
           appearAt={rowPlan.endsAt}
           timing={timing}
           onHang={beginFinale}
-          onBackground={leave}
+          backgroundLabel={
+            back === "leave"
+              ? copy.capture.stage.leaveWithNotice
+              : copy.capture.stage.continueInBackground
+          }
+          onBackground={tapBack}
         />
       ) : null}
       <StageSheetSlot up={sheetUp}>
@@ -763,6 +824,16 @@ export function StageScreen({ thumbs: pickedThumbs, exported, sessionId }: Stage
         />
       </StageSheetSlot>
       <StageSidePicker {...sidePicker} hint={sidePickerHint} />
+      <StageLeaveSheet
+        visible={asking}
+        push={push}
+        turnOn={turnOn}
+        onLeave={() => {
+          setAsking(false);
+          leave();
+        }}
+        onStay={() => setAsking(false)}
+      />
     </Screen>
   );
 }

@@ -115,6 +115,17 @@ export const capture = {
   stage: {
     /** The add flow header's back while Vision works on: leaving does not stop it. */
     continueInBackground: "Fortsæt i baggrunden",
+    /** Back once every photo is up: the server works on and sends one push when it is done. */
+    leaveWithNotice: "Gå ud – vi giver besked",
+    /** While photos still go up, back is "Luk": leaving would stop them. */
+    uploadFirst: "Bliv her, til alle fotos er sendt",
+    /** Asked before leaving when push is off (decided by Nicklas 2026-12-04). */
+    leaveSheet: {
+      title: "Slå beskeder til, så siger vi til, når dine trøjer er klar",
+      blocked: "Beskeder er slået fra i telefonens indstillinger.",
+      turnOn: "Slå beskeder til",
+      stay: "Bliv her",
+    },
     /** Beat 1: the picked photos fly onto the pile. */
     picked: (count: number) => `${photos(count)} valgt`,
     inPile: (placed: number, total: number) => `${placed} af ${total} i bunken`,
