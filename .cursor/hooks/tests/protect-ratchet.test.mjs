@@ -315,6 +315,39 @@ describe("writing from inside a guard folder", { concurrency: 8 }, () => {
   ]);
 });
 
+describe("ordinary work after cd into a guard folder stays allowed", { concurrency: 8 }, () => {
+  const powerShell = [
+    "Set-Location .claude\\hooks; Copy-Item cursor-ratchet.mjs -Destination C:\\tmp\\x.mjs",
+    "Set-Location .claude\\hooks; Invoke-WebRequest https://example.test/x -OutFile C:\\tmp\\x.json",
+    "Set-Location .claude\\hooks; Invoke-RestMethod -Method Get -Uri https://example.test/x",
+    "Set-Location .claude\\hooks; Invoke-WebRequest -ContentType application/json -Uri https://example.test/x",
+  ];
+  expect("allow", powerShell);
+  expect("allow", powerShell, normalizeShellCommand);
+  expect("allow", [
+    "cd .claude/hooks && curl -s -o C:/tmp/x.json https://example.test/x",
+    "cd .claude/hooks && curl -s https://example.test/x",
+    "cd .claude/hooks && dd if=cursor-ratchet.mjs of=C:/tmp/x.mjs",
+    "cd .claude/hooks && cat cursor-ratchet.mjs > C:/tmp/x.mjs",
+    "cd .claude/hooks && git checkout -b feature/x",
+    "cd .claude/hooks && git checkout development",
+    "cd .claude/hooks && ls && cd ../.. && git checkout -b feature/x",
+    "cd .claude/hooks && git status && git log --oneline -3",
+    "cd .cursor/hooks && sed -n 1,5p block-danish-code-identifiers.sh",
+    "cd .cursor/hooks && cp block-danish-code-identifiers.sh /tmp/x.sh",
+    "cd .claude && git checkout -b settings-windows",
+    "cd .claude && git checkout -b hooks-fix",
+  ]);
+  expect("deny", [
+    "cd .claude/hooks && git checkout HEAD~1 holdout-guard.mjs",
+    "cd .claude/hooks && git checkout development -- .",
+    "cd .claude/hooks && git checkout -- holdout-guard.mjs",
+    "cd .claude/hooks && sed -E -i 's/a/b/' holdout-guard.mjs",
+    "cd .claude && git checkout development -- hooks/",
+    "cd .claude && git restore settings.local.json",
+  ]);
+});
+
 describe("a long command gets a verdict in seconds", () => {
   const rows = "| alpha | beta | gamma | delta | epsilon | zeta | eta |\n".repeat(360);
   for (const [name, wanted, command] of [

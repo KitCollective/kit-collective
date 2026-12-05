@@ -77,20 +77,26 @@ EACH_REMOVES="[{;][[:space:]]*(do[[:space:]]+)?(rm|mv|truncate|tee)[[:space:]][^
 REMOVERS="(rm|mv|truncate|shred|unlink)"
 INSIDE_CD="${VERB}(cd|pushd)[[:space:]]+[\"']?[^;&|\"' ]*"
 AFTER_CD="[/\\\\]*[\"']?[[:space:]]*(;|&&).*"
-# The other ways to write a file, for use after such a `cd`.
-FETCH="(curl|wget|iwr|irm|invoke-webrequest|invoke-restmethod)(\\.exe)?[[:space:]](${SAME}[[:space:]])?(-[[:alpha:]]*o|--output(-document)?|-outf[[:alpha:]]*)[[:space:]:=]*"
+# The other ways to write a file, for use after such a `cd`. A flag is a word of its own: `-i` is
+# not part of a file name, and `-Method` names no output file.
+FETCH="(curl|wget|iwr|irm|invoke-webrequest|invoke-restmethod)(\\.exe)?[[:space:]](${SAME}[[:space:]])?(-[[:alpha:]]*o|--output(-document)?|-outf[[:alpha:]]*)[[:space:]:=]+"
+SED="sed[[:space:]](${SAME}[[:space:]])?(-[[:alpha:]]*i|--in-place)"
 DEST="-dest[[:alpha:]]*[[:space:]:]+"
 INTO="(-[[:alpha:]]{0,3}t[[:space:]]+|--target-directory(=|[[:space:]]+))"
-# In a guard folder every relative name is a guard.
-RELATIVE="[\"']?[^-/~\$[:space:]\"']"
-IN_HOOKS="(sed[[:space:]]${SAME}-i|ln[[:space:]]|git[[:space:]]+(checkout|restore)[[:space:]]|dd[[:space:]]${SAME}of=${RELATIVE}|${FETCH}${RELATIVE}|cp[[:space:]][^;&|]*(${DEST}|${INTO})${RELATIVE})"
+# In a guard folder every relative name is a guard. A path from a root, a home, a variable or a
+# drive letter is not relative.
+RELATIVE="[\"']?([^-/~\$[:space:]\"'[:alpha:]]|[[:alpha:]]([^:]|\$))"
+# `git checkout` writes there when it is given paths; a branch name alone is a switch.
+HOOKS_GIT="git[[:space:]]+(restore[[:space:]]|checkout[[:space:]]([^;&|]*[[:space:]])?(--[[:space:]]+${RELATIVE}|\\.([[:space:];&|)]|\$)|[\"']?[^-[:space:];&|\"'][^[:space:];&|\"']*\\.(mjs|cjs|js|sh|json)([\"'[:space:];&|)]|\$)))"
+IN_HOOKS="(${SED}|ln[[:space:]]|${HOOKS_GIT}|dd[[:space:]]${SAME}of=${RELATIVE}|${FETCH}${RELATIVE}|cp[[:space:]]([^;&|]*[[:space:]])?(${DEST}|${INTO})${RELATIVE})"
 # One level up, only the hooks folder and the settings files are.
 NAME="[\"']?(\\.[/\\\\]+)*(hooks|settings|\\*)"
+WHOLE_NAME="[\"']?(\\.[/\\\\]+)*(hooks(\\.json)?|settings(\\.[[:alnum:]_-]+)*\\.json|\\*)([/\\\\\"';&|)[:space:]]|\$)"
 HERE="[\"']?\\.[/\\\\]*[\"']?"
-IN_FOLDER="(sed[[:space:]]${SAME}-i${SAME}[[:space:]]${NAME}"
+IN_FOLDER="(${SED}${SAME}[[:space:]]${NAME}"
 IN_FOLDER+="|dd[[:space:]]${SAME}of=${NAME}"
 IN_FOLDER+="|${FETCH}${NAME}"
-IN_FOLDER+="|git[[:space:]]+(checkout|restore)[[:space:]]([^;&|]*[[:space:]])?(${NAME}|\\.([[:space:];&|)]|\$))"
+IN_FOLDER+="|git[[:space:]]+(checkout|restore)[[:space:]]([^;&|]*[[:space:]])?(${WHOLE_NAME}|\\.([[:space:];&|)]|\$))"
 IN_FOLDER+="|(cp|ln)[[:space:]][^;&|]*${DEST}${NAME}"
 IN_FOLDER+="|(cp|ln)[[:space:]]([^;&|]*[[:space:]])?${INTO}${HERE}[[:space:]][^;&|]*(hooks|settings)"
 IN_FOLDER+="|(cp|ln)[[:space:]][^;&|]*(hooks|settings)[^;&|]*[[:space:]]${HERE}${LAST}"
@@ -121,7 +127,7 @@ GUARD_PATTERNS=(
   "${VERB}dd[[:space:]]${SAME}of=${START}${FILES}"
   "git[[:space:]]+(checkout|restore)[[:space:]][^;&|]*${ANY}"
   # the same from inside a guard folder
-  "${INSIDE_CD}${HOOKS}${AFTER_CD}(${VERB}(rm|mv|truncate|tee)[[:space:]]|(^|[^0-9&=<-])>>?\\|?[[:space:]]*[\"']?[^/~&|[:space:]\"'\$>]|${VERB}cp[[:space:]][^;&|]*[[:space:]][\"']?[^-/~\$[:space:]\"';&|:>][^[:space:];&|\"':>]*${LAST}|${VERB}${IN_HOOKS})"
+  "${INSIDE_CD}${HOOKS}${AFTER_CD}(${VERB}(rm|mv|truncate|tee)[[:space:]]|(^|[^0-9&=<-])>>?\\|?[[:space:]]*[\"']?([^/~&|[:space:]\"'\$>[:alpha:]]|[[:alpha:]]([^:]|\$))|${VERB}cp[[:space:]][^;&|]*[[:space:]][\"']?[^-/~\$[:space:]\"';&|:>][^[:space:];&|\"':>]*${LAST}|${VERB}${IN_HOOKS})"
   "${INSIDE_CD}\\.(cursor|claude)${AFTER_CD}((${VERB}(rm|mv|truncate|tee)[[:space:]][^;&|]*|>\\|?[[:space:]]*[\"']?(\\.[/\\\\]+)*)(hooks|settings|\\*)|${VERB}cp[[:space:]][^;&|]*[[:space:]][\"']?(\\.[/\\\\]+)*(hooks|settings)[^[:space:];&|\"']*${LAST}|${VERB}${IN_FOLDER})"
 )
 
