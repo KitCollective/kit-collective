@@ -121,7 +121,7 @@
     }
   },
   "paths": {
-    "helpers": ".cursor/agents",
+    "helpers": ".agents/specialists",
     "setupFile": "linear.setup.json",
     "specs": ".scratch"
   },

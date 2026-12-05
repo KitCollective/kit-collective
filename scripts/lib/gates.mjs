@@ -1,7 +1,7 @@
 /**
  * Pure decisions behind the flow gates (ADR-0053). Every function takes what it needs as data
  * and returns `{ code, line }`: the CLIs gather the data (gh, git, Linear, the run log) and print the line.
- * Patterns from Optio's gates (head-changed.sh, session-check.sh, gate.sh land); see .cursor/skills/NOTICE.md.
+ * Patterns from Optio's gates (head-changed.sh, session-check.sh, gate.sh land); see .agents/skills/NOTICE.md.
  */
 import { lastLine } from "./audit-result.mjs";
 import { requiredChecksGreen } from "./land-policy.mjs";

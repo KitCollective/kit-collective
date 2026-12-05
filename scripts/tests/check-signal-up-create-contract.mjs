@@ -10,15 +10,15 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 export const CREATE_CONTRACT_PATHS = {
-  signalUpSkill: ".cursor/skills/signal-up/SKILL.md",
-  signalUpRules: ".cursor/skills/signal-up/references/rules.md",
-  signalUpYaml: ".cursor/skills/signal-up/agents/openai.yaml",
+  signalUpSkill: ".agents/skills/signal-up/SKILL.md",
+  signalUpRules: ".agents/skills/signal-up/references/rules.md",
+  signalUpYaml: ".agents/skills/signal-up/agents/openai.yaml",
   scopeRule: ".cursor/rules/scope-signal-up.mdc",
-  askMe: ".cursor/skills/ask-me/SKILL.md",
+  askMe: ".agents/skills/ask-me/SKILL.md",
   signalUpDocs: "docs/agents/signal-up.md",
   proposalDocs: "docs/agents/qualified-proposals.md",
   issueTracker: "docs/agents/issue-tracker.md",
-  harnessDocs: ".cursor/skills/bootstrap-linear/scripts/generate-harness-docs.mjs",
+  harnessDocs: ".agents/skills/bootstrap-linear/scripts/generate-harness-docs.mjs",
   agentsMd: "AGENTS.md",
   contextMd: "CONTEXT.md",
   readme: "README.md",

@@ -27,7 +27,7 @@ const livingFiles = () =>
 
 test("a call to a retired skill is recognised, ordinary words are not", () => {
   assert.equal(callsRetiredSkill("Follow `/implement` for one ticket."), true);
-  assert.equal(callsRetiredSkill("Read .cursor/skills/implement/SKILL.md"), true);
+  assert.equal(callsRetiredSkill("Read .agents/skills/implement/SKILL.md"), true);
   assert.equal(callsRetiredSkill("run /code-review on the diff"), true);
   assert.equal(callsRetiredSkill("Follow /implement."), true);
   assert.equal(callsRetiredSkill('    "implement": {'), true);

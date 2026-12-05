@@ -51,11 +51,11 @@ fi
 
 echo "== 4. Commit reap-worktree skill (if changed) =="
 REAP_FILES=(
-  .cursor/skills/reap-worktree
-  .cursor/skills/ask-me/SKILL.md
-  .cursor/skills/land/SKILL.md
-  .cursor/skills/issue-session/SKILL.md
-  .cursor/skills/bootstrap-linear/scripts/generate-harness-docs.mjs
+  .agents/skills/reap-worktree
+  .agents/skills/ask-me/SKILL.md
+  .agents/skills/land/SKILL.md
+  .agents/skills/issue-session/SKILL.md
+  .agents/skills/bootstrap-linear/scripts/generate-harness-docs.mjs
   skills-lock.json
   scripts/reap-desktop-hygiene.sh
 )

@@ -1,6 +1,6 @@
 # 03 · Skills and specialists have one source in `.agents/`, linked into each harness
 
-Status: ready
+Status: in-progress
 Milestone: 1. Foundation
 Blocked by: 02
 write-scope: .agents/**, .claude/**, .grok/**, .cursor/skills/**, .cursor/agents/**, .cursor/rules/**, .bb/**, .gitattributes, scripts/**, tools/oxlint/**, docs/agents/**, docs/adr/**, AGENTS.md, WORKFLOW.md, README.md, CONTEXT.md, factory.config.json, factory.config.example.json, skills-lock.json, oxlint.config.ts, .dockerignore, .gitignore, seed/mcp/tests/**, biome.json, DESIGN.md, staff/**, .scratch/harness-v2/**, .scratch/triage/**

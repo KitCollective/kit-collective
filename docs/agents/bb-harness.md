@@ -4,7 +4,7 @@
 
 **Retired.** The harness containers are stopped and Optio is removed (ADR-0073). What this page says about Optio no longer runs.
 
-How the isolated machine that runs the AFK developer (`afk-developer`) is set up, and how a run is started. This page is a summary of facts that live elsewhere (`.cursor/skills/bb-orchestrate/SKILL.md`, `docs/adr/0058-kit-issue-workflow-and-the-first-run-fixes.md`); when they disagree with this page, they win and this page is stale. Values below were read from inside the container on 2026-10-12 and, for the image and the limits, on 2026-10-17; re-read them with the command beside each before relying on them.
+How the isolated machine that runs the AFK developer (`afk-developer`) is set up, and how a run is started. This page is a summary of facts that live elsewhere (`.agents/skills/bb-orchestrate/SKILL.md`, `docs/adr/0058-kit-issue-workflow-and-the-first-run-fixes.md`); when they disagree with this page, they win and this page is stale. Values below were read from inside the container on 2026-10-12 and, for the image and the limits, on 2026-10-17; re-read them with the command beside each before relying on them.
 
 ## What the machine is
 
@@ -65,7 +65,7 @@ What the missing pieces mean in practice:
 
 ## Updating the clone
 
-The main clone is updated with the existing safe sync, not with a second procedure: `.cursor/skills/sync-development/SKILL.md`, or `bash scripts/sync-development.sh` from the main checkout's root. It fetches, fast-forwards the integration lane with `--ff-only` and stops when the branches diverge. Run it in the main checkout (`/home/node/work/kit-collective`), not in a run worktree, before starting a run, so the workflow file and the gate scripts are current.
+The main clone is updated with the existing safe sync, not with a second procedure: `.agents/skills/sync-development/SKILL.md`, or `bash scripts/sync-development.sh` from the main checkout's root. It fetches, fast-forwards the integration lane with `--ff-only` and stops when the branches diverge. Run it in the main checkout (`/home/node/work/kit-collective`), not in a run worktree, before starting a run, so the workflow file and the gate scripts are current.
 
 ## Validate and start a run
 
@@ -146,7 +146,7 @@ A milestone with no Holdout file gets no `Scenarios` (the run refuses). Neither 
 
 ## What the workflow cannot do
 
-- **No per-agent machine.** bb gives a workflow worker no machine, worktree or visibility option; every worker (Lead, Engineer, Reviewer, runners) runs in the environment of the thread that started the run. A run started on the container runs entirely there, so a slice that needs the Mac or Postgres cannot be split. The routing table in `.cursor/skills/bb-orchestrate/SKILL.md` applies to hand-driven runs only.
+- **No per-agent machine.** bb gives a workflow worker no machine, worktree or visibility option; every worker (Lead, Engineer, Reviewer, runners) runs in the environment of the thread that started the run. A run started on the container runs entirely there, so a slice that needs the Mac or Postgres cannot be split. The routing table in `.agents/skills/bb-orchestrate/SKILL.md` applies to hand-driven runs only.
 - **Gate results are not merge-grade.** The exit codes and verdict lines of `scripts/gate.mjs` reach the workflow through a runner model that relays them. A relayed result is as reliable as that model. That is why nothing is merged on a relayed result: either a person re-runs `node scripts/gate.mjs review <pr> --issue KIT-n` and the audit receipt themselves, or `scripts/auto-land.mjs` re-reads everything itself right before it enqueues (ADR-0061). The Optio plugin's `optio_gate` tool (KIT-363) runs `scripts/gate.mjs` on the calling thread's machine and records its own exit code, verdict line and commit SHA (`bb optio gates`), so a result from it is not a relay; AFK developer starts using it in KIT-364, and until then this bullet holds.
 - **It never merges.** It writes only `In Progress`, `In Review`, `Approval` and `Blocked`, runs no merge lock and no land step, and runs the receipt only as a dry run. With `autoLand` on, `scripts/auto-land.mjs` does the merge steps; the workflow still names no merge command and no merge state.
 

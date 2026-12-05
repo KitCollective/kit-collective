@@ -2,7 +2,7 @@
 # Safe fast-forward sync of lanes.integration with origin.
 # Usage (from repo root): bash scripts/sync-development.sh
 #
-# Mirrors .cursor/skills/sync-development/SKILL.md — prefer the skill for diverged branches.
+# Mirrors .agents/skills/sync-development/SKILL.md — prefer the skill for diverged branches.
 
 set -euo pipefail
 

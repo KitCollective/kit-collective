@@ -392,8 +392,8 @@ describe("reading the guards and ordinary work stay allowed", { concurrency: 8 }
     "rm -rf node_modules",
     "rm -rf .cursor-cache",
     "rm -rf .claude/worktrees/old",
-    "mv .cursor/skills/tdd .claude/skills/tdd",
-    "git mv .cursor/skills .claude/skills",
+    "mv .agents/skills/tdd .claude/skills/tdd",
+    "git mv .agents/skills .claude/skills",
     "rm /tmp/x && cat .claude/settings.json",
     "cd .claude && ls",
   ]);
