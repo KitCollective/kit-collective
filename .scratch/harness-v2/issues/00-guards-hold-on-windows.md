@@ -126,3 +126,14 @@ Settled from the code and this machine (2026-12-05, Git Bash, Claude Code 0.3.32
 - `.gitattributes` (`*.sh text eol=lf`) would make the scripts safe under any bash, but the root is outside `write-scope`. The plan does not need it because the runner forces Git Bash. `/signal-up` if wanted.
 - `.claude/skills` and `.claude/agents` are 17-byte text files on this Windows checkout (`core.symlinks=false`). That is spec context for ticket 03, not this ticket.
 - `package.json`/CI: no change needed, since `run-ratchets.mjs` discovers `.cursor/hooks/tests/*.test.mjs`. ADR-0060 names no matcher, so no ADR edit is needed.
+
+### Built (2026-12-05)
+Where the code differs from the plan:
+- The second, rewritten reading runs only for PowerShell and Monitor, so a Bash command is judged exactly as before.
+- Command words are lowercased and stripped of path and suffix only when a ratchet or an alias names them. Rewriting every command made nearly every command read twice (13 s).
+- The runner has no main guard: it fails closed on any error, including a broken import. Tests spawn it.
+- The push-behind guard reads a command with backslashes a second time itself.
+
+Measured through the runner on Windows, three runs each: 6.9–7.0 s for a command read once, 13.3–13.5 s for a PowerShell command read twice (a backslash path, `Set-Location`).
+
+Follow-ups filed: `.scratch/triage/issues/2026-12-05-ratchet-hooks-run-in-parallel.md` (proposal), `.scratch/triage/issues/2026-12-05-script-tests-fail-on-windows.md` (signal-up).
