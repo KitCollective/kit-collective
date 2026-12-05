@@ -1,6 +1,6 @@
 # 00 · The guards hold on Windows
 
-Status: draft
+Status: ready
 Milestone: 1. Foundation
 Blocked by: none
 write-scope: .claude/**, .cursor/hooks/**, .cursor/hooks.json, scripts/tests/**, docs/agents/**, .scratch/harness-v2/**, .scratch/triage/**
