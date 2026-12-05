@@ -25,6 +25,7 @@ import { ResetCompletePage } from "./pages/ResetCompletePage.js";
 import { ResetRequestPage } from "./pages/ResetRequestPage.js";
 import { SeasonDrillPage } from "./pages/SeasonDrillPage.js";
 import { SecurityPage } from "./pages/SecurityPage.js";
+import { UserJerseysTable } from "./pages/UserJerseysTable.js";
 import { VerifyPage } from "./pages/VerifyPage.js";
 
 /** An address of the old shell opens where its page now lives (ticket 41). */
@@ -50,7 +51,14 @@ export const adminRoutes = (
           element={<CollectorsPage key="conversations" tables={["conversations"]} />}
         />
         <Route path="/collectors" element={<Moved otherwise={<CollectorsTable />} />} />
-        <Route path="/jerseys" element={<CollectorsPage key="jerseys" tables={["jersey"]} />} />
+        <Route
+          path="/jerseys"
+          element={
+            <div className="list-page">
+              <UserJerseysTable />
+            </div>
+          }
+        />
         <Route path="/offer" element={<OfferDrillPage />} />
         <Route path="/clubs" element={<MasterDataPage key="club" table="club" />} />
         <Route path="/competitions" element={<MasterDataPage key="league" table="league" />} />

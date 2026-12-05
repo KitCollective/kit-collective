@@ -2759,3 +2759,21 @@ img.monogram-slot {
 .btn-danger-text:hover:not(:disabled) {
   background: var(--fill-secondary);
 }
+
+/* Ticket 46: Identity, jersey. The Collector's photo at 36 × 48 (3:4), an empty slot without one. */
+.jersey-thumb {
+  display: inline-flex;
+  flex-shrink: 0;
+  width: 36px;
+  height: 48px;
+  overflow: hidden;
+  border-radius: var(--radius-sm);
+  background: var(--fill-secondary);
+}
+
+.jersey-thumb img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
