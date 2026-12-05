@@ -11,6 +11,8 @@ export DATABASE_URL="$E2E_LOCAL_DATABASE_URL"
 export BETTER_AUTH_SECRET="local-device-flow-secret-not-for-any-lane"
 export BETTER_AUTH_URL="http://localhost:3000"
 export E2E_TEST_DATA_TARGET="local"
+# A loaded CI runner can take over 2 s to open a Postgres connection; production keeps 2 s.
+export DATABASE_CONNECTION_TIMEOUT_MILLIS="15000"
 export VISION_FIXED_FOR_TEST_COLLECTOR="on"
 unset R2_ENDPOINT REDIS_URL OPENROUTER_VISION_API_KEY GEMINI_API_KEY PRODUCTION_DATABASE_URL NODE_ENV
 
