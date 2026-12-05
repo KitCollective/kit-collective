@@ -55,6 +55,8 @@ export function draftResumeLabel(row: ParkedRowModel): string {
 }
 
 /**
+ * Jerseys ready to hang up lead the line, "N klar til at hænge op · M mangler" (Revision
+ * 2026-12-04 · upload først, løbende trøjer), so a Collector told by push sees the same N here.
  * After a hang-up, unfinished jerseys read as one line (Samling 2.1, A "After a hang-up") in
  * place of the parked card. A session with only loose photos keeps the card.
  */
@@ -63,5 +65,16 @@ export function unfinishedLine(row: ParkedRowModel): { text: string; label: stri
     return null;
   }
   const text = copy.collection.afterHangUp;
+  if (row.readyCount > 0) {
+    const rest = row.missingCount - row.readyCount;
+    return {
+      text: [text.ready(row.readyCount), rest > 0 ? text.missing(rest) : null]
+        .filter(Boolean)
+        .join(" · "),
+      label: [text.readyLabel(row.readyCount), rest > 0 ? text.missingLabel(rest) : null]
+        .filter(Boolean)
+        .join(". "),
+    };
+  }
   return { text: text.unfinished(row.missingCount), label: text.unfinishedLabel(row.missingCount) };
 }

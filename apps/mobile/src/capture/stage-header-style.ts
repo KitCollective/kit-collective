@@ -7,6 +7,8 @@ export function stageHeaderStyle(theme: Theme) {
     backSlot: {
       minWidth: theme.size.hitTarget,
       minHeight: theme.size.hitTarget,
+      // "Gå ud – vi giver besked" wraps at large text rather than push the bar off the row.
+      flexShrink: 1,
     },
     track: {
       ...bar.track,

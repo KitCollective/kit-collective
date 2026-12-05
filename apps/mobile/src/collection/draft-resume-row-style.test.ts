@@ -17,6 +17,7 @@ const row = {
   pill: "Fortsæt" as const,
   thumbUris: [],
   missingCount: 3,
+  readyCount: 0,
 };
 
 describe("resuming a parked capture", () => {
@@ -41,6 +42,17 @@ describe("the line after a hang-up", () => {
     expect(unfinishedLine({ ...row, missingCount: 1 })?.label).toBe(
       "1 trøje mangler. Gør den færdig",
     );
+  });
+
+  it("says how many are ready to hang up, and how many still need an answer", () => {
+    expect(unfinishedLine({ ...row, readyCount: 2 })).toEqual({
+      text: "2 klar til at hænge op · 1 mangler",
+      label: "2 trøjer er klar til at hænge op. 1 trøje mangler",
+    });
+    expect(unfinishedLine({ ...row, readyCount: 3 })).toEqual({
+      text: "3 klar til at hænge op",
+      label: "3 trøjer er klar til at hænge op",
+    });
   });
 
   it("leaves loose photos alone to the parked row", () => {

@@ -116,6 +116,17 @@ export const capture: Copy["capture"] = {
   stage: {
     /** The add flow header's back while Vision works on: leaving does not stop it. */
     continueInBackground: "Continue in background",
+    /** Back once every photo is up: the server works on and sends one push when it is done. */
+    leaveWithNotice: "Leave – we'll let you know",
+    /** While photos still go up, back is "Close": leaving would stop them. */
+    uploadFirst: "Stay until every photo is sent",
+    /** Asked before leaving when push is off. */
+    leaveSheet: {
+      title: "Turn on notifications, and we'll tell you when your jerseys are ready",
+      blocked: "Notifications are turned off in the phone's settings.",
+      turnOn: "Turn on notifications",
+      stay: "Stay here",
+    },
     /** Beat 1: the picked photos fly onto the pile. */
     picked: (count: number) => `${photos(count)} picked`,
     inPile: (placed: number, total: number) => `${placed} of ${total} in the pile`,

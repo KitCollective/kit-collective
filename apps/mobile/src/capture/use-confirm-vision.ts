@@ -93,6 +93,11 @@ const defaultIdentityRunLog: IdentityRunLog = {
 
 export type IdentityReadDeps = {
   draftId: string;
+  /**
+   * The read the server already started for this stack (a grouping job fed in batches): nothing
+   * is built or started, its job is fetched as the app's own would be.
+   */
+  serverJobId?: string | null;
   buildRequest: () => Promise<VisionSuggestRequest>;
   /** Null when the collector declined Premium. */
   startJob: (payload: VisionSuggestRequest) => Promise<string | null>;
@@ -122,6 +127,7 @@ function identityErrorCode(error: unknown): string {
  */
 export async function runIdentityRead({
   draftId,
+  serverJobId = null,
   buildRequest,
   startJob,
   fetchJob,
@@ -139,21 +145,28 @@ export async function runIdentityRead({
   let stageStartedAt = Date.now();
   let jobId: string | null = null;
   try {
-    const payload = await raceWithTimeout(buildRequest(), buildBudgetMs);
-    log.info(
-      `${prefix} request built, ${payload.photos.length} photo(s) in ${Date.now() - stageStartedAt} ms`,
-    );
-    stage = "start";
-    const jobStartedAt = Date.now();
-    stageStartedAt = jobStartedAt;
+    let jobStartedAt = Date.now();
     const remaining = () => remainingIdentityBudget(jobStartedAt, jobBudgetMs);
-    jobId = await raceWithTimeout(startJob(payload), remaining());
-    if (!jobId) {
-      log.info(`${prefix} Premium declined, no job`);
-      settleIdle();
-      return;
+    if (serverJobId) {
+      stage = "start";
+      jobId = serverJobId;
+      log.info(`${prefix} job ${jobId} read by the server`);
+    } else {
+      const payload = await raceWithTimeout(buildRequest(), buildBudgetMs);
+      log.info(
+        `${prefix} request built, ${payload.photos.length} photo(s) in ${Date.now() - stageStartedAt} ms`,
+      );
+      stage = "start";
+      jobStartedAt = Date.now();
+      stageStartedAt = jobStartedAt;
+      jobId = await raceWithTimeout(startJob(payload), remaining());
+      if (!jobId) {
+        log.info(`${prefix} Premium declined, no job`);
+        settleIdle();
+        return;
+      }
+      log.info(`${prefix} job ${jobId} started`);
     }
-    log.info(`${prefix} job ${jobId} started`);
     onJobStarted(jobId);
     stage = "poll";
     for (;;) {
@@ -216,6 +229,8 @@ type UseConfirmVisionOptions = {
   onReadSaved?: () => void;
   /** Changes when `skipDraft` would answer differently, so the queue looks again. */
   queueKey?: string;
+  /** The identity job the server already read for this jersey, if any: fetched, not started. */
+  serverJob?: (draft: CaptureJerseyDraft) => string | null;
 };
 
 /** Saves on the jersey what its read left to settle, so the next screen does not read again. */
@@ -251,6 +266,7 @@ export function useConfirmVision({
   skipDraft,
   onReadSaved,
   queueKey = "",
+  serverJob,
 }: UseConfirmVisionOptions) {
   const [polling, setPolling] = useState(false);
   const draftRef = useRef(draft);
@@ -294,6 +310,8 @@ export function useConfirmVision({
   const [settledKeys, setSettledKeys] = useState<ReadonlySet<string>>(() => new Set());
   const skipDraftRef = useRef(skipDraft);
   skipDraftRef.current = skipDraft;
+  const serverJobRef = useRef(serverJob);
+  serverJobRef.current = serverJob;
   const onReadSavedRef = useRef(onReadSaved);
   onReadSavedRef.current = onReadSaved;
   /** No token means paused: nothing new is read, also not by a loop already running. */
@@ -457,6 +475,7 @@ export function useConfirmVision({
       };
       return runIdentityRead({
         draftId: next.id,
+        serverJobId: serverJobRef.current?.(next) ?? null,
         buildRequest: () =>
           buildIdentitySuggestRequest(
             sessionDraftsRef.current.find((entry) => entry.id === next.id) ?? next,
