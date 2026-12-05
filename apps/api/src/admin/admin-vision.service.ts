@@ -11,8 +11,22 @@ import {
   visionEvalFieldHitsSchema,
 } from "@kit/api-contract";
 import type { Db } from "@kit/db";
-import { catalogLabel, season, visionImprove, visionLog } from "@kit/db";
-import type { CatalogEntityType, VisionImproveEntityType, VisionImproveStatus } from "@kit/domain";
+import {
+  catalogLabel,
+  season,
+  userJersey,
+  userJerseyPhoto,
+  visionImprove,
+  visionLog,
+} from "@kit/db";
+import {
+  type CatalogEntityType,
+  VISION_EVAL_CLASSES,
+  VISION_IMPROVE_STATUSES,
+  VISION_MISS_CLASSES,
+  type VisionImproveEntityType,
+  type VisionImproveStatus,
+} from "@kit/domain";
 import {
   BadRequestException,
   ConflictException,
@@ -20,7 +34,7 @@ import {
   Injectable,
   NotFoundException,
 } from "@nestjs/common";
-import { and, asc, count, desc, eq, inArray, isNotNull, type SQL, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, inArray, isNotNull, type SQL, sql } from "drizzle-orm";
 import { recordStaffAction } from "../audit/staff-audit.js";
 import { DB } from "../db/db.module.js";
 
@@ -89,6 +103,20 @@ type ApplyAliasCatalogLabelInput = {
 
 type Executor = Pick<Db, "select" | "insert" | "update">;
 
+/** How far back the miss ranking counts (ticket 48). */
+const MISS_WINDOW_DAYS = 30;
+
+/** Counts per value in the order of `order`; a value with no row is left out. */
+function inOrder<T extends string>(
+  order: readonly T[],
+  rows: Array<{ value: T | null; count: number }>,
+): Array<{ value: T; count: number }> {
+  return order.flatMap((value) => {
+    const found = rows.find((row) => row.value === value);
+    return found ? [{ value, count: Number(found.count) }] : [];
+  });
+}
+
 type VisionImproveTableRow = {
   id: string;
   kind: AdminVisionImproveRow["kind"];
@@ -127,18 +155,32 @@ export class AdminVisionService {
     const where = and(...filters);
 
     const [filtered] = await this.db.select({ total: count() }).from(visionLog).where(where);
-    const [labelled] = await this.db
-      .select({ labelledCount: count() })
-      .from(visionLog)
-      .where(and(eq(visionLog.kind, "identity"), isNotNull(visionLog.evalClass)));
     const [accepted] = await this.db
       .select({ acceptedCount: count() })
       .from(visionLog)
       .where(and(eq(visionLog.kind, "identity"), eq(visionLog.evalClass, "accepted")));
 
     const total = Number(filtered?.total ?? 0);
-    const labelledCount = Number(labelled?.labelledCount ?? 0);
+    const labelledCount = await this.labelledSaves();
     const acceptedCount = Number(accepted?.acceptedCount ?? 0);
+    const outcomes = await this.db
+      .select({ value: visionLog.evalClass, count: count() })
+      .from(visionLog)
+      .where(and(eq(visionLog.kind, "identity"), isNotNull(visionLog.evalClass)))
+      .groupBy(visionLog.evalClass);
+    const recentMisses = await this.db
+      .select({ value: visionLog.evalClass, count: count() })
+      .from(visionLog)
+      .where(
+        and(
+          eq(visionLog.kind, "identity"),
+          gte(visionLog.createdAt, sql`now() - make_interval(days => ${MISS_WINDOW_DAYS})`),
+        ),
+      )
+      .groupBy(visionLog.evalClass);
+    const misses = inOrder(VISION_MISS_CLASSES, recentMisses)
+      .sort((left, right) => right.count - left.count)
+      .map(({ value, count: misses }) => ({ class: value, count: misses }));
 
     const rows = await this.db
       .select({
@@ -164,8 +206,11 @@ export class AdminVisionService {
         latencyMs: visionLog.latencyMs,
         model: visionLog.model,
         photoKeys: visionLog.photoKeys,
+        userJerseyId: userJersey.id,
+        userJerseyUserId: userJersey.userId,
       })
       .from(visionLog)
+      .leftJoin(userJersey, eq(userJersey.id, visionLog.userJerseyId))
       .where(where)
       .orderBy(desc(visionLog.createdAt), asc(visionLog.id))
       .limit(limit)
@@ -190,8 +235,20 @@ export class AdminVisionService {
       ]),
     );
 
+    const photoPaths = await this.firstPhotoPaths(
+      rows.flatMap((row) =>
+        row.userJerseyId && row.userJerseyUserId
+          ? [{ id: row.userJerseyId, userId: row.userJerseyUserId }]
+          : [],
+      ),
+    );
+
     return adminVisionLabelListSchema.parse({
       total,
+      totalAll: labelledCount,
+      views: { saves: labelledCount, proposals: await this.openProposals() },
+      facets: { outcome: inOrder(VISION_EVAL_CLASSES, outcomes) },
+      misses,
       acceptedCount,
       labelledCount,
       hitRateCaption: `${acceptedCount} / ${labelledCount}`,
@@ -210,6 +267,11 @@ export class AdminVisionService {
           latencyMs: row.latencyMs,
           model: row.model,
           photoKeys: parsePhotoKeys(row.photoKeys),
+          userJersey:
+            row.userJerseyId && row.userJerseyUserId
+              ? { id: row.userJerseyId, userId: row.userJerseyUserId }
+              : null,
+          photoPath: (row.userJerseyId && photoPaths.get(row.userJerseyId)) ?? null,
         };
       }),
     });
@@ -227,17 +289,32 @@ export class AdminVisionService {
       .select()
       .from(visionImprove)
       .where(eq(visionImprove.status, status))
-      .orderBy(desc(visionImprove.updatedAt), asc(visionImprove.id))
+      .orderBy(desc(visionImprove.count), desc(visionImprove.updatedAt), asc(visionImprove.id))
       .limit(limit)
       .offset(offset);
+    const states = await this.db
+      .select({ value: visionImprove.status, count: count() })
+      .from(visionImprove)
+      .groupBy(visionImprove.status);
+    const statusFacet = inOrder(VISION_IMPROVE_STATUSES, states);
     const labels = await this.loadImproveSelectedLabels(rows);
     return adminVisionImproveListSchema.parse({
       total: Number(filtered?.total ?? 0),
+      totalAll: statusFacet.reduce((sum, facet) => sum + facet.count, 0),
+      views: {
+        saves: await this.labelledSaves(),
+        proposals: statusFacet.find((facet) => facet.value === "proposed")?.count ?? 0,
+      },
+      facets: { status: statusFacet },
       rows: rows.map((row) => this.toImproveRow(row, labels)),
     });
   }
 
-  async applyImprove(actorId: string, id: string): Promise<AdminVisionImproveRow> {
+  async applyImprove(
+    actorId: string,
+    id: string,
+    reason: string | null = null,
+  ): Promise<AdminVisionImproveRow> {
     const decided = await this.db.transaction(async (tx) => {
       const row = await this.decideImprove(
         tx,
@@ -258,13 +335,18 @@ export class AdminVisionService {
               aliasText: alias.text,
             }
           : { status: row.status },
+        reason,
       });
       return row;
     });
     return this.improveRow(decided);
   }
 
-  async dismissImprove(actorId: string, id: string): Promise<AdminVisionImproveRow> {
+  async dismissImprove(
+    actorId: string,
+    id: string,
+    reason: string | null = null,
+  ): Promise<AdminVisionImproveRow> {
     const decided = await this.db.transaction(async (tx) => {
       const row = await this.decideImprove(tx, id, "dismissed");
       await recordStaffAction(tx, {
@@ -273,10 +355,53 @@ export class AdminVisionService {
         target: { type: "vision_improve", id: row.id },
         before: { status: "proposed" },
         after: { status: row.status },
+        reason,
       });
       return row;
     });
     return this.improveRow(decided);
+  }
+
+  private async openProposals(): Promise<number> {
+    const [open] = await this.db
+      .select({ count: count() })
+      .from(visionImprove)
+      .where(eq(visionImprove.status, "proposed"));
+    return Number(open?.count ?? 0);
+  }
+
+  private async labelledSaves(): Promise<number> {
+    const [labelled] = await this.db
+      .select({ count: count() })
+      .from(visionLog)
+      .where(and(eq(visionLog.kind, "identity"), isNotNull(visionLog.evalClass)));
+    return Number(labelled?.count ?? 0);
+  }
+
+  /** Each UserJersey's first photo, as the Admin path that serves it. */
+  private async firstPhotoPaths(
+    jerseys: Array<{ id: string; userId: string }>,
+  ): Promise<Map<string, string>> {
+    const paths = new Map<string, string>();
+    if (jerseys.length === 0) {
+      return paths;
+    }
+    const owners = new Map(jerseys.map((jersey) => [jersey.id, jersey.userId]));
+    const photos = await this.db
+      .select({ id: userJerseyPhoto.id, userJerseyId: userJerseyPhoto.userJerseyId })
+      .from(userJerseyPhoto)
+      .where(inArray(userJerseyPhoto.userJerseyId, [...owners.keys()]))
+      .orderBy(asc(userJerseyPhoto.createdAt), asc(userJerseyPhoto.id));
+    for (const photo of photos) {
+      const userId = owners.get(photo.userJerseyId);
+      if (userId && !paths.has(photo.userJerseyId)) {
+        paths.set(
+          photo.userJerseyId,
+          `/admin/collectors/${userId}/jerseys/${photo.userJerseyId}/photos/${photo.id}?variant=grid`,
+        );
+      }
+    }
+    return paths;
   }
 
   /** Moves a proposed row to `status`. The update takes the row lock, so one decision wins. */

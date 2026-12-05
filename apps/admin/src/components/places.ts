@@ -79,7 +79,7 @@ const COLLECTOR_TABLES: Record<string, { path: string; first: boolean; view?: st
   conversations: { path: "/conversations", first: true },
   audit: { path: "/audit", first: true },
   "vision-labels": { path: "/vision", first: true },
-  "vision-improve": { path: "/vision", first: false },
+  "vision-improve": { path: "/vision", first: true, view: "proposals" },
   "auth-events": { path: "/security", first: true },
   "auth-security": { path: "/security", first: true, view: "detections" },
 };

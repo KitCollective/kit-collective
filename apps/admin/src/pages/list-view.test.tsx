@@ -51,7 +51,6 @@ function page<T>(url: URL, total: number, row: (index: number) => T) {
 let total: number;
 let reads: string[];
 /** The reads that opening the page made. */
-let openingReads: string[];
 let holds: Map<string, Promise<void>>;
 let failLists: boolean;
 let host: HTMLElement;
@@ -129,14 +128,7 @@ async function answer(url: URL): Promise<Response> {
         })),
       );
     case "/admin/auth/events":
-    case "/admin/vision/improve":
       return json({ total: 0, rows: [] });
-    case "/admin/vision/labels":
-      return json({
-        total: 0,
-        rows: [],
-        hitRateCaption: "0 / 0",
-      });
     case "/admin/auth/security":
       return json({ total: 0, rows: [] });
     case "/admin/auth/security/refresh":
@@ -202,7 +194,6 @@ async function open(entry: string) {
     );
   });
   await settle();
-  openingReads = reads;
   reads = [];
 }
 
@@ -353,21 +344,8 @@ describe("Search belongs to one table", () => {
     expect(reads.at(-1)).toBe("/admin/collectors/jerseys?limit=50&offset=0");
   });
 
-  // Auth events and Auth security moved to the Security place with its own search (ticket 49).
-  it.each(["Vision labels", "Vision improve"])("has no field on %s", async (table) => {
-    await open("/collectors?q=row");
-    expect(field()).not.toBeNull();
-    await press(table);
-    expect(field()).toBeNull();
-    expect(reads.join()).not.toContain("q=");
-  });
-
-  it("sends no search to a table without one, whatever the address says", async () => {
-    await open("/collectors?table=vision-labels&q=row");
-    expect(openingReads).toContain("/admin/vision/labels?limit=50&offset=0");
-    expect(openingReads.join()).not.toContain("q=");
-    expect(field()).toBeNull();
-  });
+  // Auth events and Auth security moved to the Security place with its own search (ticket 49), and
+  // Vision labels and improve to the Vision Matcher's two views (ticket 48).
 
   // The catalog's Club and National team are views of one list and keep the search, as the
   // Collectors views do (ticket 47); the old Master Data tables were separate lists.
@@ -422,18 +400,6 @@ describe("The address holds the view", () => {
     expect(field()?.value).toBe("row");
   });
 
-  it("keeps the Vision filters over a refresh", async () => {
-    await open("/collectors");
-    await press("Vision labels");
-    await press("Alias");
-    await press("Edited");
-    await refresh();
-    const pressed = [...host.querySelectorAll('[aria-pressed="true"]')].map(
-      (element) => element.textContent,
-    );
-    expect(pressed).toEqual(["Vision labels", "Alias", "Edited"]);
-  });
-
   it("keeps the Master Data view, page and filters over a refresh", async () => {
     await open("/clubs");
     await press("National team120");
@@ -482,7 +448,7 @@ describe("The address holds the view", () => {
 
     await type("row");
     await pause();
-    await press("Vision labels");
+    await press("Jerseys");
     await back();
     expect(field()?.value).toBe("row");
   });

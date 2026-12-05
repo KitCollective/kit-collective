@@ -11,6 +11,8 @@ import { AdminAuthGuard } from "./admin-auth.guard.js";
 import { AdminBillingController } from "./admin-billing.controller.js";
 import { AdminCatalogController } from "./admin-catalog.controller.js";
 import { ADMIN_OBJECT_STORE, AdminCatalogService } from "./admin-catalog.service.js";
+import { AdminCatalogAliasesController } from "./admin-catalog-aliases.controller.js";
+import { AdminCatalogAliasesService } from "./admin-catalog-aliases.service.js";
 import { AdminCollectionController } from "./admin-collection.controller.js";
 import { AdminCollectionService } from "./admin-collection.service.js";
 import { AdminConversationsController } from "./admin-conversations.controller.js";
@@ -41,6 +43,7 @@ import {
     AdminCatalogController,
     AdminCollectionController,
     AdminVisionController,
+    AdminCatalogAliasesController,
     AdminBillingController,
     AdminAuthController,
     AdminAuditController,
@@ -55,6 +58,7 @@ import {
     AdminFindService,
     AdminReportDrillService,
     AdminVisionService,
+    AdminCatalogAliasesService,
     AdminAuthGuard,
     KitFetchRunService,
     { provide: KIT_FETCH_HEARTBEAT_MS, useValue: DEFAULT_KIT_FETCH_HEARTBEAT_MS },

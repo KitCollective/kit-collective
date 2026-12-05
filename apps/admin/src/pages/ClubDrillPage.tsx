@@ -15,6 +15,7 @@ import { CatalogMark } from "../components/CatalogMark.js";
 import { oneOf } from "../components/list-address.js";
 import { type RecordDetail, RecordPage } from "../components/RecordPage.js";
 import { formatAuthDateTime } from "./auth-event-labels.js";
+import { ClubAliases } from "./ClubAliases.js";
 import { groupSquadPlayers } from "./club-drill-squad.js";
 import { peekClubSeasonDrill, putClubSeasonDrill } from "./club-season-cache.js";
 import {
@@ -413,6 +414,8 @@ export function ClubDrillPage() {
       {!bannerError && watchedRun?.state === "succeeded" ? (
         <div className="banner-success">Fetched {fetchedSentence(watchedRun)}</div>
       ) : null}
+
+      {routedClub ? <ClubAliases clubId={routedClub.id} /> : null}
 
       <div className="drill-toolbar">
         <div

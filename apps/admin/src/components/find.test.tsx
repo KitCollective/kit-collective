@@ -316,7 +316,8 @@ describe("Find (ticket 51)", () => {
     expect(staff?.classList.contains("avatar-initials--staff")).toBe(true);
     expect(option("cora@")?.querySelector(".avatar-initials--staff")).toBeNull();
     const jersey = options().find((element) => element.textContent?.includes("· home"));
-    expect(jersey?.querySelector(".find-photo img")).not.toBeNull();
+    // The photo is fetched with the session token, so it arrives a moment after the row.
+    await vi.waitFor(() => expect(jersey?.querySelector(".find-photo img")).not.toBeNull());
     const kitSlot = options().find((element) => element.textContent?.includes("Cup"));
     expect(kitSlot?.querySelector(".find-photo")).not.toBeNull();
     expect(kitSlot?.querySelector(".find-photo img")).toBeNull();
@@ -559,6 +560,10 @@ describe("Find (ticket 51)", () => {
     await open();
     await openFind();
     await type("edge");
+    // The stored mark is fetched with the session token; until it arrives the slot shows the monogram.
+    await vi.waitFor(() =>
+      expect(option("Scotland")?.querySelector(".monogram-slot img")).not.toBeNull(),
+    );
     expect(groups()).toEqual([
       { label: "Reports", options: ["?Deleted collectorNo reason givenDismissed"] },
       {
