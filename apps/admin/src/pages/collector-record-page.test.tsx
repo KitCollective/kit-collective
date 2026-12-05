@@ -74,7 +74,10 @@ async function answer(url: URL): Promise<Response> {
     return json(jersey);
   }
   if (path.includes("/photos/")) {
-    return new Response(new Blob(["jpeg"], { type: "image/jpeg" }));
+    // Bytes, not a jsdom Blob: Node 22's Response does not read a jsdom Blob as a body.
+    return new Response(new Uint8Array([0xff, 0xd8]), {
+      headers: { "content-type": "image/jpeg" },
+    });
   }
   if (path.endsWith("/auth-events")) {
     return json({ events: [] });
