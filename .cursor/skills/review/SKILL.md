@@ -13,7 +13,7 @@ You own: one verdict per round on one pull request, every finding proven.
 2. **Copy.** Check the head out in a fresh detached worktree, never the Engineer's checkout. Done when `git status` there is clean.
 3. **Frame.** Read the whole ticket body as the spec, then the diff against the base and the Engineer's hand-over. In a later round read only what changed since the commit your last verdict names, and the findings still open. Done when you can say in one line what the change claims.
 4. **Criteria.** For each acceptance criterion and each clause of What to build, find the evidence: a test, a command, a value read. A criterion without evidence is unmet. Done when every criterion has evidence or a finding.
-5. **Test the tests.** For each test the diff adds or changes, break the behaviour it guards and run it. Restore with `git checkout -- <file>`. Done when each went red, or is a finding.
+5. **Test the tests.** For each test the diff adds or changes, break the behaviour it guards and run it. Restore with `git checkout -- <file>`. An existing assertion the diff deletes or loosens, when the ticket does not change that behaviour, is a finding. Done when each went red, or is a finding.
 6. **Safe because.** Name the one fact the change is safe because of, and run the code that shows it. Done when it is shown, or written as `not verified` with the reason.
 7. **Bar.** Sort every finding with [BAR.md](BAR.md). Done when each is blocking, base or remark.
 8. **Post.** One comment on the pull request in the shape under Reply. Remove the worktree. Done when the comment is posted and the worktree is gone.
