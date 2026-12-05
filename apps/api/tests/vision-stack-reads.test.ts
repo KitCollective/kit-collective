@@ -263,7 +263,7 @@ describe("reading a batch-fed grouping job stack by stack", () => {
 });
 
 describe("the jerseys-ready push", () => {
-  it("says how many jerseys are ready and opens the capture session", () => {
+  it("says the jerseys are ready without a number and opens the capture session", () => {
     const sessionId = randomUUID();
     const content = PUSH_RULES["jerseys-ready"].compose({
       kind: "jerseys-ready",
@@ -274,7 +274,8 @@ describe("the jerseys-ready push", () => {
 
     expect(content).toEqual({
       title: "Dine trøjer er klar",
-      body: "Hæng 7 op",
+      // The server cannot know which read jerseys are savable, so it names no number (Nicklas 2026-12-05).
+      body: "Hæng dem op",
       data: { type: "jerseys-ready", sessionId },
     });
     expect(pushDataSchema.parse(content.data)).toEqual(content.data);

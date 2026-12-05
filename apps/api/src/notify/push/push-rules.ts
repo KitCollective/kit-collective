@@ -38,7 +38,7 @@ export const PUSH_RULES: Rules = {
     copyApproved: true,
     // One per capture session, however often its stacks are read again.
     dedupeKey: ({ sessionId }) => `jerseys-ready:${sessionId}`,
-    compose: ({ sessionId, count }) => composeJerseysReadyPush(sessionId, count),
+    compose: ({ sessionId }) => composeJerseysReadyPush(sessionId),
   },
   "bid-new": {
     topic: "bids",
