@@ -40,6 +40,43 @@ export const visionGroupingSuggestRequestSchema = z
     }
   });
 
+/**
+ * Photos per upload batch of a grouping job fed in batches (open, append, finish). A photo is
+ * sent at `VISION_GROUPING_UPLOAD_MAX_EDGE`, about 0.3 MB, so a batch stays near 2 MB of base64.
+ */
+export const VISION_GROUPING_UPLOAD_BATCH_SIZE = 5;
+
+/**
+ * Long edge of a photo uploaded for grouping. The size identity reading uses, so the server can
+ * read a stack without the phone; the server makes it small again for the grouping call.
+ */
+export const VISION_GROUPING_UPLOAD_MAX_EDGE = 1536;
+
+/** `POST /v1/collection/vision/grouping/jobs`: an empty grouping job that photos are added to. */
+export const visionGroupingOpenRequestSchema = z
+  .object({
+    sessionId: z.string().uuid().optional(),
+    priorGroups: z.array(visionGroupingPriorGroupSchema).optional(),
+  })
+  .strict();
+
+/** `POST /v1/collection/vision/grouping/jobs/:jobId/photos`: one batch of photos. */
+export const visionGroupingAppendRequestSchema = z
+  .object({
+    photos: z.array(visionGroupingPhotoSchema).min(1).max(VISION_GROUPING_UPLOAD_BATCH_SIZE),
+  })
+  .strict();
+
+export const visionGroupingAppendResponseSchema = z
+  .object({
+    /** Photos the job has so far; a photo sent again counts once. */
+    uploaded: z.number().int().min(0),
+  })
+  .strict();
+
+/** `POST /v1/collection/vision/grouping/jobs/:jobId/finish`: no more photos come. */
+export const visionGroupingFinishRequestSchema = z.object({}).strict();
+
 export const visionGroupingGroupSchema = z
   .object({
     photoIds: z.array(z.string().uuid()).min(1),
@@ -57,3 +94,6 @@ export type VisionGroupingPhoto = z.infer<typeof visionGroupingPhotoSchema>;
 export type VisionGroupingSuggestRequest = z.infer<typeof visionGroupingSuggestRequestSchema>;
 export type VisionGroupingGroup = z.infer<typeof visionGroupingGroupSchema>;
 export type VisionGroupingSuggestions = z.infer<typeof visionGroupingSuggestionsSchema>;
+export type VisionGroupingOpenRequest = z.infer<typeof visionGroupingOpenRequestSchema>;
+export type VisionGroupingAppendRequest = z.infer<typeof visionGroupingAppendRequestSchema>;
+export type VisionGroupingAppendResponse = z.infer<typeof visionGroupingAppendResponseSchema>;

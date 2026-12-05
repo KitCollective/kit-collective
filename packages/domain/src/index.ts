@@ -257,6 +257,20 @@ export {
   VISION_MATCHER_WINDOW_DAYS,
 } from "./billing.js";
 export {
+  CONSENT_CHANNELS,
+  CONSENT_EVENTS,
+  CONSENT_PURPOSES,
+  CONSENT_SURFACES,
+  CONSENT_TEXT_VERSION_IDS,
+  CONSENT_TEXT_VERSIONS,
+  type ConsentChannel,
+  type ConsentEvent,
+  type ConsentPurpose,
+  type ConsentSurface,
+  type ConsentTextVersion,
+  type ConsentTextVersionId,
+} from "./consent.js";
+export {
   countryCodesForIso3166,
   EUROPEAN_COUNTRIES,
   type EuropeanCountry,
