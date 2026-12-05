@@ -353,12 +353,12 @@ An extra Transfermarkt hop for one player. Used only when the squad list row is 
 _Avoid_: a profile call for every player when the squad list already has id, name, and number
 
 **Proof run**:
-The first live accept of a Transfermarkt path: one Superliga season, every club that season, squad and jersey numbers, into the development lane. Same loop as a full Season range — smaller scope so MCP and Postgres are proven before a multi-hour job. Kader fetch’s first live accept is the same grain, through the Seed proxy on Coolify — not Opt-in Apify.
-_Avoid_: treating the proof as the product ceiling; requiring the full 1995/96–2025/26 range before any row is accepted; treating an Apify proof as proof that CX33 can GET Transfermarkt without a proxy
+The first live accept of a Transfermarkt path: one Superliga season, every club that season, squad and jersey numbers, into the development lane. Same loop as a full Season range — smaller scope so MCP and Postgres are proven before a multi-hour job. Kader fetch’s first live accept is the same grain, through the Seed proxy on Coolify.
+_Avoid_: treating the proof as the product ceiling; requiring the full 1995/96–2025/26 range before any row is accepted
 
 **Already seeded**:
 A club + season is already seeded when that pair has a squad with jersey numbers in our Postgres. The next Seed run skips fetching that pair from Transfermarkt.
-_Avoid_: skipping every later season because the club exists; still paying Apify and only skipping the database insert
+_Avoid_: skipping every later season because the club exists; still fetching the pair and only skipping the database insert
 
 **Competition season page**:
 The Transfermarkt page for that league season. The club list for a Seed run comes from there, so promotion and relegation are included.
@@ -373,16 +373,12 @@ Inclusive seasons of the named competition from a start label to an end label (e
 _Avoid_: treating a range as a single season; treating `0001` as calendar year 1991 without saying so; assuming every range is Superliga
 
 **Kader fetch**:
-The live Transfermarkt path: HTTP GET of the Competition season page and each club’s kader HTML (`plus/1`), then Cheerio parse of squad and jersey numbers into the existing mapper. Same Seed run / Seed scope as before. Not an Apify Actor run. Not felipeall as a hosted API.
+The live Transfermarkt path: HTTP GET of the Competition season page and each club’s kader HTML (`plus/1`), then Cheerio parse of squad and jersey numbers into the existing mapper. Same Seed run / Seed scope as before. It is the only live Transfermarkt fetch (ADR-0083). Not felipeall as a hosted API.
 _Avoid_: calling this a Nest scraper; treating Cheerio as anti-bot; fetching a player profile page when the kader row already has id and number
 
 **Seed proxy**:
 Outbound HTTP(S) proxy used **only for Transfermarkt**. Policy module: `resolveTransfermarktTransport` (ADR-0042, ADR-0043). Setting `SEED_PROXY_URL` makes Decodo Site Unblocker (`unblock.decodo.com`) the transport everywhere, **Desktop included** — the machine IP could not hold a bulk run and the AWS WAF only yields to the Unblocker's rendered pass. `SEED_TM_TRANSPORT=direct` is the opt-out; Coolify / server (`SEED_REQUIRE_PROXY`) still fail-closes without a URL. Portrait bytes stay on the direct connection to the image CDN. Football Kit Archive / listing HTTP must **not** use Decodo (ADR-0041).
 _Avoid_: pointing Decodo at Football Kit Archive; treating a Desktop `.env` `SEED_PROXY_URL` as mandatory for local TM; Coolify Traefik as the TM unblock; Decodo Web Scraping API (`POST /v2/scrape`); datacenter proxies; public free-proxy lists; a naked GET from CX33 “just to try”
-
-**Opt-in Apify**:
-The existing Store-actor FetchAdapter. The operator must explicitly choose it. It is not an automatic fallback when Kader fetch fails or is slow. Quota is spent only when Nicklas opts in.
-_Avoid_: retrying HTML 202s on Apify by default; treating Apify as the primary Coolify path
 
 **FK after facts**:
 Kit ingest for the same Seed scope, only after that scope already has Club or NationalTeam plus Season rows from Transfermarkt. Writes Kit identity (including Kit colours, Kit sponsor when the source has it, normalized Kit type, design, competition, release date, and the FKA description) and admin_only KitPhoto bytes onto those seasons (ExternalId join). Listing ingest takes the primary flat image plus extra-images from the kit page — not only `og:image`. Club kits join via TM club id → `kit.club_id`. NationalTeam kits join via FKA team id → `kit.national_team_id` — never a Club row. Missing side or season → refuse (no kit rows, no R2 writes). Join workflow composes the two vendors; Cross MCP wraps that later. Does not use Seed proxy / Decodo. `FKAPI_BASE_URL` is the Coolify **FK listing HTTP** origin (`seed-fk-listing`, `GET /kits` — ADR-0041). That is not sunr4y/fkapi (`/api/kits`). Staff **Fetch kits** is Nest `POST /v1/admin/catalog/clubs/:clubId/seasons/:seasonId/kits/fetch` → listing `POST /ingest` (Bearer `FK_LISTING_INGEST_TOKEN`). Nest does not import `@kit/seed-*`. Listing HTTP reads Wayback (prefix CDX ∪ archived season index) and fails closed (ADR-0041). Join without `FKAPI_BASE_URL` sets `SEED_FK_FETCH=fixture` (not a silent default).
