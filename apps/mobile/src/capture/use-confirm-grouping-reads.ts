@@ -57,6 +57,27 @@ export function stackReadsSettled(groups: readonly PolledStack[]): boolean {
   return groups.every((group) => group.read?.status !== "pending");
 }
 
+/** How long the server's reads have stood still: each newly answered read starts the count again. */
+export type ReadsWait = { answered: number; quietMs: number };
+
+/**
+ * One on-screen poll step of the wait for the server's reads. The app gives up and reads what is
+ * left itself only once no read has got an answer for a whole timeout: a server that is slow but
+ * moving is waited for, so no stack is read twice.
+ */
+export function readsQuietMs(
+  wait: ReadsWait,
+  groups: readonly PolledStack[],
+  stepMs: number,
+): ReadsWait {
+  const answered = groups.filter(
+    (group) => group.read !== undefined && group.read.status !== "pending",
+  ).length;
+  return answered > wait.answered
+    ? { answered, quietMs: 0 }
+    : { answered: wait.answered, quietMs: wait.quietMs + stepMs };
+}
+
 /** Whether any stack carries a server read: the job is one the server reads itself. */
 export function serverReadsStacks(groups: readonly PolledStack[]): boolean {
   return groups.some((group) => group.read !== undefined);

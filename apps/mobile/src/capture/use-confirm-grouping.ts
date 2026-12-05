@@ -38,6 +38,8 @@ import { type PrepareProgress, photoReady, startPrepare } from "@/capture/prepar
 import {
   draftStackReads,
   type PolledStack,
+  type ReadsWait,
+  readsQuietMs,
   type StackRead,
   serverReadsStacks,
   stackReadsSettled,
@@ -466,7 +468,8 @@ export function useConfirmGrouping({
     }
 
     let cancelled = false;
-    let onScreenMs = 0;
+    // The timeout counts only time in which no read got an answer: a moving server is waited for.
+    let wait: ReadsWait = { answered: 0, quietMs: 0 };
     const timeoutMs = groupingTimeoutMs(snapshotRef.current?.orderedUris.length ?? 0);
     const close = () => {
       mutate(forgetGroupingJob);
@@ -477,15 +480,14 @@ export function useConfirmGrouping({
       // Hidden, the app reads nothing: that is what lets the server send "Dine trøjer er klar".
       const tick = groupingPollTick({
         appState: AppState.currentState ?? null,
-        onScreenMs,
+        onScreenMs: wait.quietMs,
         timeoutMs,
       });
       if (tick === "wait") {
         return;
       }
-      onScreenMs += GROUPING_POLL_INTERVAL_MS;
       if (tick === "timeout") {
-        // Reads that never answer are left to the app, which reads what is left itself.
+        // Reads that stood still for a whole timeout are left to the app, which reads the rest.
         if (!cancelled) {
           close();
         }
@@ -497,12 +499,14 @@ export function useConfirmGrouping({
           return;
         }
         const groups = job.grouping?.groups ?? [];
+        wait = readsQuietMs(wait, groups, GROUPING_POLL_INTERVAL_MS);
         setPolledGroups(groups);
         if (job.status !== "ready" || stackReadsSettled(groups)) {
           close();
         }
       } catch {
         // A poll that fails is tried again; the timeout ends a server that never answers.
+        wait = { ...wait, quietMs: wait.quietMs + GROUPING_POLL_INTERVAL_MS };
       }
     };
 

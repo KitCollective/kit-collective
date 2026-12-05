@@ -2,6 +2,7 @@ import type { VisionJobResponse } from "@kit/api-contract";
 import { describe, expect, it, vi } from "vitest";
 import {
   draftStackReads,
+  readsQuietMs,
   serverReadJob,
   serverReadWaits,
   stackReadsSettled,
@@ -127,5 +128,26 @@ describe("runIdentityRead with the server's job", () => {
     expect(startJob).not.toHaveBeenCalled();
     expect(fetchJob).toHaveBeenCalledWith(job(1));
     expect(applyReady).toHaveBeenCalledWith(ready);
+  });
+});
+
+describe("readsQuietMs: the app waits for the server's reads as long as they move", () => {
+  const stack = (n: number, status: "pending" | "ready" | "failed") => ({
+    photoIds: [id(n)],
+    read: { jobId: job(n), status },
+  });
+
+  it("counts on-screen time while no new read gets an answer", () => {
+    const wait = { answered: 1, quietMs: 4_000 };
+    expect(readsQuietMs(wait, [stack(1, "ready"), stack(2, "pending")], 2_000)).toEqual({
+      answered: 1,
+      quietMs: 6_000,
+    });
+  });
+
+  it("starts the count again each time the server answers one more read", () => {
+    const wait = { answered: 1, quietMs: 28_000 };
+    const groups = [stack(1, "ready"), stack(2, "failed"), stack(3, "pending")];
+    expect(readsQuietMs(wait, groups, 2_000)).toEqual({ answered: 2, quietMs: 0 });
   });
 });
