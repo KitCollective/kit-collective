@@ -31,14 +31,14 @@ and pattern sections a ticket names (they vary by ticket), and documents only po
 | `.agents/skills/tdd/SKILL.md` | engineer Build phase: tdd | 1,391 |
 | `.agents/skills/tdd/tests.md` | tdd: see tests.md | 573 |
 | `.agents/skills/tdd/mocking.md` | tdd: see mocking.md | 415 |
-| `CONTEXT.md` | tdd: read CONTEXT.md for domain language | 22,129 |
+| `CONTEXT.md` | tdd: read CONTEXT.md for domain language | 22,036 |
 | `.agents/specialists/frontend.md` | tdd spawns the Frontend Role for UI | 626 |
 | `.agents/skills/area-design-system/SKILL.md` | Frontend loads design-system first | 163 |
 | `.agents/skills/area-expo/SKILL.md` | Frontend loads Expo for apps/mobile | 168 |
 | `.agents/skills/expo/expo-overview/SKILL.md` | area-expo: overview first | 2,155 |
 | `docs/design-system.md` | build Reads it when UI changes; Frontend loads it | 79,149 whole / 33,618 sections |
-| **Total** | whole files | **117,830** |
-| **Total** | design lock by section | **72,299** |
+| **Total** | whole files | **117,737** |
+| **Total** | design lock by section | **72,206** |
 
 ## API ticket
 
@@ -56,12 +56,12 @@ and pattern sections a ticket names (they vary by ticket), and documents only po
 | `.agents/skills/tdd/SKILL.md` | engineer Build phase: tdd | 1,391 |
 | `.agents/skills/tdd/tests.md` | tdd: see tests.md | 573 |
 | `.agents/skills/tdd/mocking.md` | tdd: see mocking.md | 415 |
-| `CONTEXT.md` | tdd: read CONTEXT.md for domain language | 22,129 |
+| `CONTEXT.md` | tdd: read CONTEXT.md for domain language | 22,036 |
 | `.agents/specialists/backend.md` | tdd spawns the Backend Role for /v1 | 628 |
 | `.agents/skills/area-nest/SKILL.md` | Backend loads Nest for HTTP/auth | 178 |
 | `.scratch/Architecture/tech-stack.md` | build Reads it when Nest /v1 or auth changes | 4,729 |
 | `.scratch/Architecture/data-model.md` | Backend reads it for schema work | 2,651 |
-| **Total** | whole files | **43,755** |
+| **Total** | whole files | **43,662** |
 
 ## What sessions actually read
 
@@ -132,8 +132,8 @@ Sessions counted: 33
 
 ## Reading the numbers
 
-- A UI ticket's instructions point at 117,830 tokens with the whole design lock, and 72,299 when only the needed sections of the lock are read.
-- An API ticket's instructions point at 43,755 tokens. `CONTEXT.md` is half of it (22,129).
+- A UI ticket's instructions point at 117,737 tokens with the whole design lock, and 72,206 when only the needed sections of the lock are read.
+- An API ticket's instructions point at 43,662 tokens. `CONTEXT.md` is half of it (22,036).
 - Without `docs/design-system.md` and `CONTEXT.md`, a UI ticket carries 16,552 tokens: session start (6,162), the engineer, build, verify and tdd skills (7,278) and the Frontend Role with its area skills (3,112).
 - Sessions read far less than the instructions point at. In UI sessions (44), the median session read 10,627 tokens of all counted documents together, including 7,581 of `docs/design-system.md` (42 of 44 sessions read it) and 3,271 of `CONTEXT.md`. They read in slices, with Grep and line ranges.
 - The tail is long. The heaviest session read 196,864 tokens of these documents, and one read 143,757 of the design lock, more than the whole file, by reading it again and again.
@@ -143,14 +143,14 @@ Sessions counted: 33
 
 UI ticket: **30,000 tokens** of governing documents, unchanged. The numbers do not argue for another target: the median UI session already reads 10,627 tokens of these documents, so 30,000 leaves room for the ticket's own component and pattern sections. What it removes is the tail, where the instructions point at more than 70,000 tokens and some sessions read all of it.
 
-What has to leave to reach it, from 72,299 (design lock by section):
+What has to leave to reach it, from 72,206 (design lock by section):
 
 | Document | Now | Budget | Leaves | Ticket |
 | --- | ---: | ---: | ---: | --- |
 | `docs/design-system.md`, sections a UI ticket needs | 33,618 | 9,000 | 24,618 | harness-v2/07, 08, 09 |
-| `CONTEXT.md` (becomes `GLOSSARY.md`) | 22,129 | 4,500 | 17,629 | harness-v2/10 |
+| `CONTEXT.md` (becomes `GLOSSARY.md`) | 22,036 | 4,500 | 17,536 | harness-v2/10 |
 | Fixed instructions (session start, skills, Role) | 16,552 | 16,500 | 52 | harness-v2/02 |
-| **Total** | **72,299** | **30,000** | **42,299** | |
+| **Total** | **72,206** | **30,000** | **42,206** | |
 
 - The design lock: the history in the 2026-11-28 Trøjerummet revision (15,591 tokens) and the "Modes" line before the first section (most of its 4,013 tokens) move to git and records. Foundations (9,476) is split so a ticket reads only its own surface. The 9,000 budget is close to the median 7,581 that UI sessions read today.
 - `CONTEXT.md` keeps definitions only. The 4,500 budget is close to the median 3,271 that UI sessions read today.
