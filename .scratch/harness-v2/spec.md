@@ -2,7 +2,7 @@
 
 Status: draft. Written 2026-12-05 against `origin/development` at `f43960d3`. Approved so far: what stands under "Chosen by Nicklas", and milestone 1 tickets 00–06. The other tickets in [issues/](issues/README.md) are drafts.
 
-Planning skills (grill, spec, tickets) have their own design: [planning-chain.md](planning-chain.md).
+Planning skills (grill, spec, tickets) have their own design: [planning-chain.md](planning-chain.md). Findings from a week of sessions and the proposed hooks: [session-review.md](session-review.md).
 
 ## Problem Statement
 
