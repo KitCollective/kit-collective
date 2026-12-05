@@ -57,8 +57,7 @@ const GUARDED = new Set(
 );
 
 // A command starts the text or follows a separator; `${` opens a variable, not a block.
-const COMMAND_WORD =
-  /(?<=^|[;|&(\n]|(?<!\$)\{)([ \t\r]*)("[^"\n]*"|'[^'\n]*'|[^\s;|&(){}'"<>]+)/g;
+const COMMAND_WORD = /(?<=^|[;|&(\n]|(?<!\$)\{)([ \t\r]*)("[^"\n]*"|'[^'\n]*'|[^\s;|&(){}'"<>]+)/g;
 const SUFFIX = /\.(exe|cmd|bat|com)$/i;
 
 function commandWord(match, space, word) {
@@ -77,7 +76,10 @@ const WITH_VALUE = /^-(erroraction|ea)$/i;
 
 /** `rm <args>` with a PowerShell recurse switch becomes `rm -rf <paths>`. */
 function recursiveRemove(match, args) {
-  const words = args.replace(/-(path|literalpath):/gi, "").split(/[ \t]+/).filter(Boolean);
+  const words = args
+    .replace(/-(path|literalpath):/gi, "")
+    .split(/[ \t]+/)
+    .filter(Boolean);
   if (!words.some((word) => RECURSE.test(word))) {
     return match;
   }
@@ -93,7 +95,7 @@ function recursiveRemove(match, args) {
   return `rm -rf ${paths.join(" ")}${tail}`;
 }
 
-function seconds(match, unit, count) {
+function seconds(_match, unit, count) {
   const value = unit && /^-m/i.test(unit) ? Math.ceil(Number(count) / 1000) : count;
   return `sleep ${value}`;
 }

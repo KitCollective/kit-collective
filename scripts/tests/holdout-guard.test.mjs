@@ -160,7 +160,10 @@ test("Windows paths: Read, Grep and Bash into a Holdout clone are denied", () =>
   denied(read("..\\kit-scenarios\\a.md", { cwd: "C:\\x\\work" }), "relative read");
   denied(read("a.md", { cwd: "C:\\x\\kit-scenarios" }), "read from inside a clone");
   denied(grep("C:\\x\\kit-scenarios"), "grep path");
-  denied(guard({ tool_name: "Grep", tool_input: { pattern: "x", glob: "**/kit-scenarios/**" } }), "grep glob");
+  denied(
+    guard({ tool_name: "Grep", tool_input: { pattern: "x", glob: "**/kit-scenarios/**" } }),
+    "grep glob",
+  );
   denied(bash("cat 'C:\\x\\kit-scenarios\\a.md'"), "bash, quoted Windows path");
   allowed(read("C:\\x\\kit-scenarios-notes.md"), "a file that only shares a prefix");
 });
@@ -193,6 +196,12 @@ test("PowerShell: the Scenario CLI exception does not carry an expression", () =
 test("PowerShell and Monitor: ordinary calls are allowed", () => {
   allowed(powershell("Get-ChildItem -Force"), "listing");
   allowed(powershell("rg kit-scenarios docs/"), "the bare word");
-  allowed(guard({ tool_name: "Monitor", tool_input: { ws: { url: "wss://example.test" } } }), "no command");
-  denied(guard({ tool_name: "Monitor", tool_input: { command: "tail -f ../kit-scenarios/a.md" } }), "Monitor");
+  allowed(
+    guard({ tool_name: "Monitor", tool_input: { ws: { url: "wss://example.test" } } }),
+    "no command",
+  );
+  denied(
+    guard({ tool_name: "Monitor", tool_input: { command: "tail -f ../kit-scenarios/a.md" } }),
+    "Monitor",
+  );
 });
