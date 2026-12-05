@@ -29,4 +29,4 @@ Smallest safe fix: the local API of the Device flows sets `DATABASE_CONNECTION_T
 
 ## Notes
 
-Not chosen: keeping warm connections (idle clients still expire, and it changes production), and capping the fan-out in `listJerseys` (fixes one call site; Better Auth failed on its own). Whether production should also get a longer connect timeout is Nicklas's call; this ticket leaves it at 2 s.
+Not chosen: keeping warm connections (idle clients still expire, and it changes production), and capping the fan-out in `listJerseys` (fixes one call site; Better Auth failed on its own). Decided by Nicklas on 2026-12-05: production keeps the 2 s connect timeout.
