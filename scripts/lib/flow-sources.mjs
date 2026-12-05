@@ -1,46 +1,83 @@
 /**
- * Session logs for the flow baseline (harness-v2/24). Reads only the log folders of this repository
- * and reduces each session to numbers, ticket ids and flags. Log text is used inside this module to
- * classify a record and is never returned.
+ * Session logs for the flow baseline (harness-v2/24). Reads only the log folders of this repository,
+ * uses only sessions that ran in its checkouts, and reduces each session to numbers, ticket ids and
+ * flags. Log text is used inside this module to classify a record and is never returned.
  */
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { basename, join } from "node:path";
+import { ownTicket } from "./flow-baseline.mjs";
 
 /** The folder name Claude Code gives the logs of sessions started in `path`. */
 export const folderName = (path) => path.replace(/[^A-Za-z0-9]/g, "-");
 
-/** Names T3 Code and Claude Code generate for a worktree: they end in a long hex id. */
+/**
+ * Names T3 Code and Claude Code generate for a worktree: they end in a long hex id. The part between
+ * may not hold a second generated opening: that is how the folder of another project, say
+ * `<repository>-claude`, reads once the separators are gone.
+ */
 const GENERATED_WORKTREE =
-  /^(?:t3-[0-9a-f]{8}-[0-9a-f]{16}|(?:claude|codex)-[A-Za-z0-9-]*-[0-9a-f]{16})$/;
+  /^(?:t3-[0-9a-f]{8}-[0-9a-f]{16}|(?:claude|codex)-(?!(?:[a-z0-9-]*-)?(?:claude|codex)-)(?!(?:[a-z0-9-]*-)?t3-[0-9a-f]{8}-)[a-z0-9-]*-[0-9a-f]{16})$/i;
+
+/** One spelling per directory: forward slashes, and one case for a Windows drive path. */
+function samePath(path) {
+  const slashed = String(path).replaceAll("\\", "/").replace(/\/+$/, "");
+  return /^[A-Za-z]:/.test(slashed) ? slashed.toLowerCase() : slashed;
+}
 
 /**
- * The log folders of this repository, chosen by name. A folder that is not one of these is never
- * opened: the main checkout, its worktrees, and a sibling clone named `<repository>-private`.
- * The encoded names lose the path separators, so a prefix alone would also match another project
- * whose name starts with this one; a T3 worktree folder must therefore carry a generated name.
- * @param {{ projectsRoot: string, mainCheckout: string, worktrees: string[], home: string }} where
+ * The checkouts of this repository: the main checkout, a sibling clone named `<repository>-private`,
+ * the worktrees git lists, and generated worktrees under T3 Code's folder for either clone.
+ * @param {{ mainCheckout: string, worktrees: string[], home: string }} where
  */
-export function ownLogFolders({ projectsRoot, mainCheckout, worktrees, home }) {
-  if (!existsSync(projectsRoot)) {
-    return [];
-  }
+export function ownCheckouts({ mainCheckout, worktrees, home }) {
   const repository = basename(mainCheckout);
   const clones = [mainCheckout, `${mainCheckout}-private`];
-  const exact = new Set([...clones, ...worktrees].map(folderName));
-  const claudeRoots = clones.map((path) => `${folderName(join(path, ".claude", "worktrees"))}-`);
-  const t3Roots = [repository, `${repository}-private`].map(
-    (name) => `${folderName(join(home, ".t3", "worktrees", name))}-`,
+  const checkouts = [...clones, ...worktrees];
+  const t3Roots = [repository, `${repository}-private`].map((name) =>
+    join(home, ".t3", "worktrees", name),
   );
-  const own = (name) =>
-    exact.has(name) ||
-    claudeRoots.some((root) => name.startsWith(root)) ||
-    t3Roots.some(
+  const roots = checkouts.map(samePath);
+  const generated = t3Roots.map((path) => `${samePath(path)}/`);
+
+  const exactFolders = new Set(checkouts.map(folderName));
+  const claudeFolders = clones.map((path) => `${folderName(join(path, ".claude", "worktrees"))}-`);
+  const t3Folders = t3Roots.map((path) => `${folderName(path)}-`);
+  const ownFolder = (name) =>
+    exactFolders.has(name) ||
+    claudeFolders.some((root) => name.startsWith(root)) ||
+    t3Folders.some(
       (root) => name.startsWith(root) && GENERATED_WORKTREE.test(name.slice(root.length)),
     );
-  return readdirSync(projectsRoot, { withFileTypes: true })
-    .filter((entry) => entry.isDirectory() && own(entry.name))
-    .map((entry) => join(projectsRoot, entry.name))
-    .sort();
+
+  return {
+    /** Whether a working directory is one of these checkouts or lies inside one. */
+    holds(directory) {
+      const path = samePath(directory);
+      if (path.split("/").includes("..")) {
+        return false;
+      }
+      return (
+        roots.some((root) => path === root || path.startsWith(`${root}/`)) ||
+        generated.some(
+          (root) =>
+            path.startsWith(root) && GENERATED_WORKTREE.test(path.slice(root.length).split("/")[0]),
+        )
+      );
+    },
+    /**
+     * The log folders chosen by name. A folder that is not one of these is never opened. Encoded
+     * names lose the path separators, so each session's working directory is checked as well.
+     */
+    logFolders(projectsRoot) {
+      if (!existsSync(projectsRoot)) {
+        return [];
+      }
+      return readdirSync(projectsRoot, { withFileTypes: true })
+        .filter((entry) => entry.isDirectory() && ownFolder(entry.name))
+        .map((entry) => join(projectsRoot, entry.name))
+        .sort();
+    },
+  };
 }
 
 /** Openings of prompts that an application writes into a session, not a person. */
@@ -49,10 +86,10 @@ export const MACHINE_OPENINGS = [
   "Update on pull request",
   "Delegated task ",
   "<task-notification",
-  "<command-",
   "<local-command",
   "<system-reminder",
-  "<bash-",
+  "<bash-stdout",
+  "<bash-stderr",
   "This session is being continued",
   "[Request interrupted",
   "[Image:",
@@ -65,6 +102,12 @@ const EDIT_TOOLS = new Set(["Edit", "Write", "NotebookEdit"]);
 
 /** A title that starts a review, possibly after a `reference:`. A title about review does not. */
 const REVIEW_TITLE = /^\s*(?:[\w./-]+:\s*)?(?:re-?)?review\b/i;
+const FIX_TITLE = /\b(?:fix\w*|address\w*|apply\w*|resolv\w*)\b/i;
+/** `<ticket>:` at the start of a title: the ticket the title is about, whatever else it names. */
+const LEADING_TICKET = /^\s*([a-z][a-z0-9-]*\/\d{2}|[A-Z][A-Z0-9]*-\d+)\s*:/;
+
+/** How a delegated task is tied to the session it started. */
+export const CHILD = { shortestBrief: 20, minutes: 10 };
 
 const collapse = (text) =>
   String(text ?? "")
@@ -127,6 +170,34 @@ function filesUnder(directory) {
   });
 }
 
+const directoriesIn = (records) =>
+  records.map((record) => record.cwd).filter((cwd) => typeof cwd === "string");
+
+/**
+ * A session file and its subagents, if every working directory they record is one of this
+ * repository's checkouts. Without `holds` (folders given by hand) they are read as they are.
+ * @returns {{ main: any, subagents: any[] } | { leftOut: "elsewhere" | "unconfirmed" | null }}
+ */
+function readFiles(path, holds) {
+  const main = readRecords(path);
+  const directories = directoriesIn(main.records);
+  if (holds) {
+    if (directories.length === 0) {
+      const spoke = main.records.some((r) => r.type === "user" || r.type === "assistant");
+      return { leftOut: spoke ? "unconfirmed" : null };
+    }
+    if (!holds(directories[0])) {
+      return { leftOut: "elsewhere" };
+    }
+  }
+  const subagents = filesUnder(join(path.slice(0, -".jsonl".length), "subagents")).map(readRecords);
+  const all = [...directories, ...subagents.flatMap((sub) => directoriesIn(sub.records))];
+  if (holds && !all.every(holds)) {
+    return { leftOut: "unconfirmed" };
+  }
+  return { main, subagents };
+}
+
 function addUsage(messages, record) {
   const usage = record.message?.usage;
   if (record.type !== "assistant" || !record.message?.id || !usage) {
@@ -140,13 +211,52 @@ function addUsage(messages, record) {
   });
 }
 
-function readSession(path, refs) {
+/** What the tool calls of one record say: changed files, delegated tasks and refused calls. */
+function addCalls(session, record, failed) {
+  for (const block of blocks(record)) {
+    if (record.type === "user" && block.type === "tool_result" && block.is_error) {
+      failed.add(block.tool_use_id);
+    }
+    if (record.type !== "assistant" || block.type !== "tool_use") {
+      continue;
+    }
+    session.edited ||= EDIT_TOOLS.has(block.name);
+    if (block.name.endsWith("__delegate_task")) {
+      session.delegations.push({
+        useId: block.id,
+        requestId: block.input?.clientRequestId ?? block.id,
+        input: block.input ?? {},
+        at: record.timestamp,
+      });
+    }
+  }
+}
+
+function addAsks(session, record, refs) {
+  for (const block of blocks(record)) {
+    const question = block.name === "AskUserQuestion";
+    if (block.type === "tool_use" && (question || block.name.endsWith("__request_secret"))) {
+      session.asks.push({
+        id: block.id,
+        kind: question ? "question" : "secret",
+        tickets: refs.text(JSON.stringify(block.input ?? {})),
+      });
+    }
+  }
+}
+
+function readSession(path, refs, holds) {
+  const files = readFiles(path, holds);
+  if (!files.main) {
+    return files;
+  }
   const session = {
     messages: new Map(),
     titleTickets: [],
     openingTickets: [],
     branchTickets: new Set(),
     linkTickets: new Set(),
+    linkedOther: false,
     reviewLike: false,
     edited: false,
     parent: null,
@@ -155,17 +265,15 @@ function readSession(path, refs) {
     replies: [],
     first: null,
     last: null,
-    unreadable: 0,
+    unreadable: files.main.unreadable,
     // Text, kept only until delegated sessions are matched.
     opening: null,
     title: "",
   };
   const failed = new Set();
   let lastStop = null;
-  const main = readRecords(path);
-  session.unreadable += main.unreadable;
 
-  for (const record of main.records) {
+  for (const record of files.main.records) {
     if (record.timestamp) {
       session.first ??= record.timestamp;
       session.last = record.timestamp;
@@ -182,108 +290,234 @@ function readSession(path, refs) {
       const ticket = refs.pullRequest(record.prRepository, record.prNumber);
       if (ticket) {
         session.linkTickets.add(ticket);
+      } else {
+        session.linkedOther = true;
       }
     }
     addUsage(session.messages, record);
+    addCalls(session, record, failed);
     if (record.type === "assistant") {
-      for (const block of blocks(record)) {
-        if (block.type !== "tool_use") {
-          continue;
-        }
-        session.edited ||= EDIT_TOOLS.has(block.name);
-        if (block.name.endsWith("__delegate_task")) {
-          session.delegations.push({
-            useId: block.id,
-            key: block.input?.clientRequestId ?? block.id,
-            input: block.input ?? {},
-            at: record.timestamp,
-          });
-        }
-        const question = block.name === "AskUserQuestion";
-        if (question || block.name.endsWith("__request_secret")) {
-          session.asks.push({
-            id: block.id,
-            kind: question ? "question" : "secret",
-            tickets: refs.text(JSON.stringify(block.input ?? {})),
-          });
-        }
-      }
+      addAsks(session, record, refs);
       if (!record.isSidechain) {
         lastStop = record.message?.stop_reason ?? lastStop;
       }
     }
-    if (record.type === "user" && !record.isSidechain) {
-      if (isToolResult(record)) {
-        for (const block of blocks(record)) {
-          if (block.type === "tool_result" && block.is_error) {
-            failed.add(block.tool_use_id);
-          }
-        }
-        continue;
-      }
-      if (session.opening === null && !record.isMeta && !record.isCompactSummary) {
-        session.opening = collapse(textOf(record));
-        session.openingTickets = refs.text(textOf(record));
-      } else if (lastStop === "end_turn" && typedByPerson(record)) {
-        session.replies.push(record.uuid);
-      }
+    if (record.type !== "user" || record.isSidechain || isToolResult(record)) {
+      continue;
+    }
+    if (session.opening === null && !record.isMeta && !record.isCompactSummary) {
+      session.opening = collapse(textOf(record));
+      session.openingTickets = refs.text(textOf(record));
+    } else if (lastStop === "end_turn" && typedByPerson(record)) {
+      session.replies.push(record.uuid);
+    }
+    // A harness note is not a prompt: the run is still waiting after one.
+    if (!record.isMeta) {
       lastStop = null;
     }
   }
 
-  for (const file of filesUnder(join(path.slice(0, -".jsonl".length), "subagents"))) {
-    const sub = readRecords(file);
+  for (const sub of files.subagents) {
     session.unreadable += sub.unreadable;
     for (const record of sub.records) {
       addUsage(session.messages, record);
-      session.edited ||=
-        record.type === "assistant" &&
-        blocks(record).some((block) => block.type === "tool_use" && EDIT_TOOLS.has(block.name));
+      addCalls(session, record, failed);
     }
   }
 
-  session.delegations = session.delegations.filter((d) => !failed.has(d.useId));
+  // A refused call asked for nothing; a request id used twice in one session is one task.
+  const requested = new Set();
+  session.delegations = session.delegations.filter((task) => {
+    if (failed.has(task.useId) || requested.has(task.requestId)) {
+      return false;
+    }
+    requested.add(task.requestId);
+    return true;
+  });
   session.titleTickets = refs.text(session.title);
   session.reviewLike = REVIEW_TITLE.test(session.title);
   return session;
 }
 
-/** How much of a delegated brief must appear in a session's first prompt to call it that task. */
-const BRIEF = { compared: 200, shortest: 20 };
+/** The role of a task: as given, else read from its title; `unclear` when the title only hints. */
+function roleOf(input) {
+  const given = String(input.role ?? "")
+    .trim()
+    .toLowerCase();
+  if (given) {
+    return { role: given, unclear: false };
+  }
+  const title = String(input.title ?? "");
+  const starts = REVIEW_TITLE.test(title);
+  const fixes = FIX_TITLE.test(title);
+  if (starts && !fixes) {
+    return { role: "review", unclear: false };
+  }
+  return { role: "", unclear: /review/i.test(title) && (starts || !fixes) };
+}
 
-/** Links each delegated task to the session it started, then drops all text. */
-function matchDelegations(sessions, refs) {
-  const tasks = sessions
-    .flatMap((owner) => owner.delegations.map((task) => ({ owner, task })))
-    .sort((a, b) => String(a.task.at).localeCompare(String(b.task.at)));
-  const seen = new Map();
-  for (const { owner, task } of tasks) {
-    const { input } = task;
-    const title = String(input.title ?? "");
-    const titled = refs.text(title);
-    task.tickets = titled.length > 0 ? titled : refs.text(String(input.task ?? "").slice(0, 600));
-    task.role = String(input.role ?? (/\breview\b/i.test(title) ? "review" : "")).toLowerCase();
-    // A repeated call with the same request id is the same task.
-    if (seen.has(task.key)) {
-      task.repeat = true;
+/** What a task's title settles by itself; `null` when it names no ticket. */
+function ticketsOfTitle(input, refs) {
+  const title = String(input.title ?? "");
+  const titled = refs.text(title);
+  if (titled.length < 2) {
+    return titled.length === 1 ? { tickets: titled, maybe: [] } : null;
+  }
+  const leading = LEADING_TICKET.exec(title)?.[1];
+  return titled.includes(leading)
+    ? { tickets: [leading], maybe: [] }
+    : { tickets: [], maybe: titled };
+}
+
+/** The one ticket of a session, counting the tasks it delegated whose titles name theirs. */
+function ticketOfSession(session, refs) {
+  const delegated = session.delegations.map((task) => ({
+    tickets: ticketsOfTitle(task.input, refs)?.tickets ?? [],
+  }));
+  return ownTicket(session, delegated);
+}
+
+/**
+ * The ticket a task is for: the one its title names; else the only one that its brief and the
+ * delegating session name between them. Otherwise nobody's, and `maybe` lists what it could be.
+ */
+function ticketsOfTask(task, refs) {
+  const titled = ticketsOfTitle(task.input, refs);
+  if (titled) {
+    return titled;
+  }
+  const owners = [
+    ...new Set(task.holders.map((holder) => ticketOfSession(holder, refs)).filter(Boolean)),
+  ];
+  const named = refs.text(String(task.input.task ?? ""));
+  const candidates = [...new Set([...named, ...owners])];
+  return candidates.length === 1
+    ? { tickets: candidates, maybe: [] }
+    : { tickets: [], maybe: candidates };
+}
+
+/** The sessions that could be the log of a task: the whole brief, the same title, soon after. */
+function childrenOf(task, sessions) {
+  const brief = collapse(task.input.task);
+  if (brief.length < CHILD.shortestBrief) {
+    return [];
+  }
+  const title = String(task.input.title ?? "");
+  const asked = Date.parse(task.at);
+  return sessions.filter((session) => {
+    const after = Date.parse(session.first) - asked;
+    return (
+      !task.holders.includes(session) &&
+      session.opening?.includes(brief) &&
+      (!session.title || !title || session.title === title) &&
+      after >= 0 &&
+      after <= CHILD.minutes * 60_000
+    );
+  });
+}
+
+/** Tasks that share a possible child session, grouped; `tasks` stay in the order they were asked. */
+function contested(tasks) {
+  const groups = [];
+  for (const task of tasks) {
+    const touching = groups.filter((group) => task.children.some((c) => group.children.has(c)));
+    const group = {
+      tasks: [...touching.flatMap((g) => g.tasks), task],
+      children: new Set([...touching.flatMap((g) => [...g.children]), ...task.children]),
+    };
+    for (const old of touching) {
+      groups.splice(groups.indexOf(old), 1);
+    }
+    groups.push(group);
+  }
+  return groups;
+}
+
+/**
+ * Gives the sessions of one group to its tasks. Tasks for the same ticket can share them in the
+ * order asked. Tasks for different tickets cannot be told apart: the sessions go to none of them.
+ */
+function assignChildren(group, refs) {
+  group.tasks.sort((a, b) => String(a.at).localeCompare(String(b.at)));
+  for (const task of group.tasks) {
+    Object.assign(task, ticketsOfTask(task, refs));
+  }
+  const children = [...group.children].sort((a, b) =>
+    String(a.first).localeCompare(String(b.first)),
+  );
+  const alike =
+    new Set(group.tasks.map((t) => JSON.stringify([t.tickets, [...t.maybe].sort()]))).size === 1;
+  const roles = new Set(group.tasks.map((t) => t.role));
+  const parent = {
+    role: roles.size === 1 ? group.tasks[0].role : "",
+    tickets: [...new Set(group.tasks.flatMap((t) => [...t.tickets, ...t.maybe]))],
+    ambiguous: !alike,
+  };
+  for (const child of children) {
+    child.parent = parent;
+  }
+  if (!alike) {
+    return;
+  }
+  const free = new Set(children);
+  for (const task of group.tasks) {
+    const child = children.find((c) => free.has(c) && task.children.includes(c));
+    if (!child) {
       continue;
     }
-    seen.set(task.key, task);
-    const brief = collapse(input.task).slice(0, BRIEF.compared);
-    if (brief.length < BRIEF.shortest) {
-      continue;
-    }
-    const fits = sessions.filter((s) => s !== owner && !s.parent && s.opening?.includes(brief));
-    const child = fits.find((s) => s.title === title) ?? fits[0];
-    if (child) {
-      child.parent = { role: task.role, tickets: task.tickets };
-      task.hasLog = true;
+    free.delete(child);
+    task.hasLog = true;
+    // Nothing on the asking side names a ticket: the session it started may.
+    if (task.tickets.length === 0 && task.maybe.length === 0) {
+      const named = ticketOfSession(child, refs);
+      task.tickets = named ? [named] : [];
     }
   }
+}
+
+/** Gives every delegated task its ticket and the session it started, then drops all text. */
+function matchDelegations(sessions, refs) {
+  const byCall = new Map();
+  for (const owner of sessions) {
+    for (const task of owner.delegations) {
+      // The same call in a resumed or forked session is the same task.
+      const known = byCall.get(task.useId);
+      if (known) {
+        known.holders.push(owner);
+      } else {
+        byCall.set(task.useId, { ...task, ...roleOf(task.input), holders: [owner], hasLog: false });
+      }
+    }
+  }
+  const tasks = [...byCall.values()].sort((a, b) => String(a.at).localeCompare(String(b.at)));
+  for (const task of tasks) {
+    task.children = childrenOf(task, sessions);
+  }
+  const groups = contested(tasks.filter((task) => task.children.length > 0));
+  // A delegating session may itself have been delegated: settle the group that started it first.
+  const startedBy = new Map(groups.flatMap((g) => [...g.children].map((child) => [child, g])));
+  const settled = new Set();
+  const settle = (group) => {
+    if (settled.has(group)) {
+      return;
+    }
+    settled.add(group);
+    for (const holder of group.tasks.flatMap((task) => task.holders)) {
+      if (startedBy.has(holder)) {
+        settle(startedBy.get(holder));
+      }
+    }
+    assignChildren(group, refs);
+  };
+  groups.forEach(settle);
+  for (const task of tasks.filter((t) => t.children.length === 0)) {
+    Object.assign(task, ticketsOfTask(task, refs));
+  }
   for (const session of sessions) {
-    session.delegations = session.delegations
-      .filter((task) => !task.repeat)
-      .map(({ key, role, tickets, at, hasLog }) => ({ key, role, tickets, at, hasLog: !!hasLog }));
+    session.delegations = session.delegations.map(({ useId }) => {
+      const { role, unclear, tickets, maybe, at, hasLog } = byCall.get(useId);
+      return { key: useId, role, unclear, tickets, maybe, at, hasLog };
+    });
     delete session.opening;
     delete session.title;
   }
@@ -293,14 +527,21 @@ function matchDelegations(sessions, refs) {
  * @param {string[]} folders log folders: each holds `<session>.jsonl` and `<session>/subagents/`
  * @param {{ text: (s: string) => string[], branch: (b: string) => string[],
  *   pullRequest: (repo: string, number: number) => string | undefined }} refs
+ * @param {{ holds?: (directory: string) => boolean }} [options] given, only sessions that ran there
+ * @returns {{ sessions: any[], leftOut: { elsewhere: number, unconfirmed: number } }}
  */
-export function readSessions(folders, refs) {
-  const sessions = folders.flatMap((folder) =>
+export function readSessions(folders, refs, { holds } = {}) {
+  const read = folders.flatMap((folder) =>
     readdirSync(folder, { withFileTypes: true })
       .filter((entry) => entry.isFile() && entry.name.endsWith(".jsonl"))
-      .map((entry) => readSession(join(folder, entry.name), refs)),
+      .map((entry) => readSession(join(folder, entry.name), refs, holds)),
   );
+  const leftOut = {
+    elsewhere: read.filter((r) => r.leftOut === "elsewhere").length,
+    unconfirmed: read.filter((r) => r.leftOut === "unconfirmed").length,
+  };
+  const sessions = read.filter((r) => !("leftOut" in r));
   sessions.sort((a, b) => String(a.first).localeCompare(String(b.first)));
   matchDelegations(sessions, refs);
-  return sessions;
+  return { sessions, leftOut };
 }

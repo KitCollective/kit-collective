@@ -11,14 +11,16 @@
  *   Options:
  *     --last n           how many merged tickets (default 10)
  *     --repo owner/name  also read pull requests of this repository (repeatable)
- *     --limit n          pull requests listed per repository (default 150)
- *     --logs dir         read session logs from this folder instead (repeatable)
+ *     --limit n          pull requests listed per repository and search (default 150); a list that
+ *                        reaches it makes the numbers minimums
+ *     --logs dir         read session logs from this folder instead, as they are (repeatable)
  *     --no-logs          read no session logs
  *     --run-log path     the run log (default: the one scripts/run-log.mjs writes)
  *     --json             machine-readable output
  *
  * Without --logs, only log folders named after this repository are opened (its checkout, its
- * worktrees and a sibling `<repository>-private`). Exit: 0 printed, 2 usage error or `gh` unusable.
+ * worktrees and a sibling `<repository>-private`), and only sessions whose recorded working
+ * directories lie there are used. Exit: 0 printed, 2 usage error or `gh` unusable.
  */
 import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
@@ -29,16 +31,18 @@ import { parseArgs } from "node:util";
 import {
   assign,
   coverage,
+  laneBranches,
   lastMergedTickets,
   measureTicket,
   method,
   notAttributed,
   renderText,
+  settleCopies,
   TICKET_ID,
   ticketReferences,
 } from "./lib/flow-baseline.mjs";
-import { ownLogFolders, readSessions } from "./lib/flow-sources.mjs";
-import { logPath, mainCheckout, readEvents } from "./lib/run-log.mjs";
+import { CHILD, ownCheckouts, readSessions } from "./lib/flow-sources.mjs";
+import { logPath, mainCheckout } from "./lib/run-log.mjs";
 
 const OPTIONS = {
   last: { type: "string", default: "10" },
@@ -61,6 +65,8 @@ const defaultGh = (args) =>
 
 class UsageError extends Error {}
 
+const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+
 function positiveInteger(name, text) {
   const n = Number(text);
   if (!Number.isInteger(n) || n < 1) {
@@ -69,12 +75,17 @@ function positiveInteger(name, text) {
   return n;
 }
 
-/** Pull requests of every repository; a failing extra repository is a problem, not the end. */
+/**
+ * Pull requests of every repository. A failing extra repository is a problem, not the end; it and a
+ * list that reached the limit leave the pull requests incomplete.
+ */
 function listPullRequests({ gh, repos, limit, named }) {
   const all = new Map();
   const problems = [];
+  let incomplete = false;
   for (const repo of repos) {
     const queries = [[], ...named.map((ticket) => ["--search", `${ticket} in:title`])];
+    let full = false;
     try {
       for (const query of queries) {
         const out = gh([
@@ -82,7 +93,9 @@ function listPullRequests({ gh, repos, limit, named }) {
           ...["--json", PR_FIELDS],
           ...query,
         ]);
-        for (const pr of JSON.parse(out)) {
+        const listed = JSON.parse(out);
+        full ||= listed.length >= limit;
+        for (const pr of listed) {
           all.set(`${repo}#${pr.number}`, { ...pr, repo });
         }
       }
@@ -90,10 +103,17 @@ function listPullRequests({ gh, repos, limit, named }) {
       if (repo === repos[0]) {
         throw new UsageError(`gh could not list the pull requests of ${repo}`);
       }
+      incomplete = true;
       problems.push(`pull requests of ${repo}: could not be listed`);
     }
+    if (full) {
+      incomplete = true;
+      problems.push(
+        `pull requests of ${repo}: a list reached the limit of ${limit}, so older ones may not have been read (raise --limit); the numbers not from the run log are minimums and the last merged tickets may be others`,
+      );
+    }
   }
-  return { pullRequests: [...all.values()], problems };
+  return { pullRequests: [...all.values()], problems, incomplete };
 }
 
 function git(cwd, args) {
@@ -128,17 +148,51 @@ function logFolders({ values, cwd, home, env }) {
     return { folders: [], note: "not a git checkout, so this repository's folders are unknown" };
   }
   const projectsRoot = join(env.CLAUDE_CONFIG_DIR || join(home, ".claude"), "projects");
-  const folders = ownLogFolders({ projectsRoot, mainCheckout: checkout, worktrees, home });
-  return { folders, note: "no log folder of this repository on this machine" };
+  const checkouts = ownCheckouts({ mainCheckout: checkout, worktrees, home });
+  return {
+    folders: checkouts.logFolders(projectsRoot),
+    holds: checkouts.holds,
+    note: "no session of this repository on this machine",
+  };
 }
 
-/** The run log's events; none where there is no log, or no git checkout to find it from. */
-function runLogEvents({ path, cwd, env, config }) {
+/**
+ * The run log's events and the number of lines that do not parse; nothing where there is no log, or
+ * no git checkout to find it from.
+ */
+function readRunLog({ path, cwd, env, config }) {
+  let text = "";
   try {
-    return readEvents(path ?? logPath({ cwd, env, config }));
+    text = readFileSync(path ?? logPath({ cwd, env, config }), "utf8");
   } catch {
+    return { events: [], torn: 0 };
+  }
+  const events = [];
+  let torn = 0;
+  for (const line of text.split("\n").filter((l) => l.trim())) {
+    try {
+      events.push(JSON.parse(line));
+    } catch {
+      torn += 1;
+    }
+  }
+  return { events, torn };
+}
+
+/** Says which session files were not used, and returns what that leaves missing. */
+function leftOutProblems({ elsewhere, unconfirmed }, problems) {
+  if (elsewhere > 0) {
+    problems.push(
+      `${plural(elsewhere, "session file")} left out: started outside this repository's checkouts`,
+    );
+  }
+  if (unconfirmed === 0) {
     return [];
   }
+  problems.push(
+    `${plural(unconfirmed, "session file")} left out: no working directory recorded, or it left the checkouts; numbers from session logs and comments are minimums`,
+  );
+  return [`${plural(unconfirmed, "session file")} left out`];
 }
 
 function effortsIn(cwd) {
@@ -170,7 +224,10 @@ function build({ argv, cwd, home, env, gh, now }) {
   const primaryRepo = config.github.ownerRepo;
   const lane = config.lanes?.integration;
   const repos = [...new Set([primaryRepo, ...values.repo])];
-  const { pullRequests, problems } = listPullRequests({ gh, repos, limit, named });
+  const listed = listPullRequests({ gh, repos, limit, named });
+  const { problems } = listed;
+  const lanes = laneBranches(config);
+  const pullRequests = listed.pullRequests.filter((pr) => !lanes.has(pr.headRefName));
 
   const refs = ticketReferences({
     efforts: effortsIn(cwd),
@@ -178,9 +235,17 @@ function build({ argv, cwd, home, env, gh, now }) {
     primaryRepo,
     named,
   });
-  const { folders, note } = logFolders({ values, cwd, home, env });
-  const sessions = readSessions(folders, refs).map((s) => ({ ...s, of: assign(s) }));
-  const events = runLogEvents({ path: values["run-log"], cwd, env, config });
+  const { folders, holds, note } = logFolders({ values, cwd, home, env });
+  const read = readSessions(folders, refs, { holds });
+  const { sessions, copied } = settleCopies(read.sessions.map((s) => ({ ...s, of: assign(s) })));
+  const { events, torn } = readRunLog({ path: values["run-log"], cwd, env, config });
+  const missing = [
+    ...leftOutProblems(read.leftOut, problems),
+    ...(listed.incomplete ? ["the pull request list is incomplete"] : []),
+  ];
+  if (torn > 0) {
+    problems.push(`${plural(torn, "unreadable line")} in the run log; its numbers are minimums`);
+  }
 
   const discussion = (pr) => {
     try {
@@ -199,7 +264,15 @@ function build({ argv, cwd, home, env, gh, now }) {
     );
   }
   const tickets = chosen.map((ticket) =>
-    measureTicket({ ticket, events, sessions, pullRequests, discussion }),
+    measureTicket({
+      ticket,
+      events,
+      sessions,
+      pullRequests,
+      discussion,
+      missing,
+      tornRunLog: torn,
+    }),
   );
 
   const times = sessions.flatMap((s) => [s.first, s.last]).filter(Boolean);
@@ -209,7 +282,11 @@ function build({ argv, cwd, home, env, gh, now }) {
     report: {
       generatedAt: now.toISOString(),
       approver: config.approver || "the approver",
-      method: method(config.approver || "the approver"),
+      method: method({
+        approver: config.approver || "the approver",
+        limit,
+        childMinutes: CHILD.minutes,
+      }),
       tickets,
       coverage: coverage(tickets),
       runLog: {
@@ -222,10 +299,11 @@ function build({ argv, cwd, home, env, gh, now }) {
         from: times[0] ?? null,
         to: times.at(-1) ?? null,
         unreadableLines: sessions.reduce((sum, s) => sum + s.unreadable, 0),
+        leftOut: read.leftOut,
         note,
       },
       problems,
-      apart: notAttributed(sessions),
+      apart: { ...notAttributed(sessions), copied },
     },
   };
 }
