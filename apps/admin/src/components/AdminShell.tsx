@@ -4,6 +4,7 @@ import { Link, Outlet, useLocation, useNavigate, useOutletContext } from "react-
 import { useApiResource } from "../api/use-api-resource.js";
 import { useAuth } from "../auth/AuthProvider.js";
 import { BrandLogo } from "../brand/BrandLogo.js";
+import { Find } from "./Find.js";
 import { PLACE_GROUPS, PLACES, placeFor } from "./places.js";
 import { ToastProvider } from "./Toast.js";
 
@@ -241,6 +242,7 @@ export function AdminShell() {
             >
               <MenuIcon />
             </button>
+            <Find lastView={lastView} />
             {/* A page's own search sits here until the data table carries it (ticket 43). */}
             <div className="topbar-search" ref={setSearchSlot} />
           </header>

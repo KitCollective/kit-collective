@@ -16,6 +16,8 @@ import { AdminCatalogAliasesService } from "./admin-catalog-aliases.service.js";
 import { AdminCollectionController } from "./admin-collection.controller.js";
 import { AdminCollectionService } from "./admin-collection.service.js";
 import { AdminConversationsController } from "./admin-conversations.controller.js";
+import { AdminFindController } from "./admin-find.controller.js";
+import { AdminFindService } from "./admin-find.service.js";
 import { AdminIngestController } from "./admin-ingest.controller.js";
 import { AdminReportDrillService } from "./admin-report-drill.service.js";
 import { AdminReportsController } from "./admin-reports.controller.js";
@@ -48,10 +50,12 @@ import {
     AdminReportsController,
     AdminIngestController,
     AdminConversationsController,
+    AdminFindController,
   ],
   providers: [
     AdminCatalogService,
     AdminCollectionService,
+    AdminFindService,
     AdminReportDrillService,
     AdminVisionService,
     AdminCatalogAliasesService,
