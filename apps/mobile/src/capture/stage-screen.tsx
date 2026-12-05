@@ -155,8 +155,8 @@ function sideOf(draft: CaptureSessionState["drafts"][number]): string | null {
  * meters what reaches the screen, and each beat ends once its moves have played, its loop is at a
  * cycle boundary, and either its backend step is done or the next beat has enough to show
  * (rule 4, "Revision 2026-12-04 · upload først, løbende trøjer"): the stacks come with the first
- * stacks grouped, the rows at 3 read jerseys, and the rest land through the queue below. "Hæng N trøjer op" starts beat 5 on the same
- * stage: the rows let go, the ready jerseys gather while they are saved, and the stack fans out
+ * stacks grouped, the rows at 3 read jerseys, and the rest land through the queue below.
+ * "Hæng N trøjer op" starts beat 5 on the same stage: the rows let go, the ready jerseys gather while they are saved, and the stack fans out
  * to the number really saved (`stage-finale.tsx`).
  */
 export function StageScreen({ thumbs: pickedThumbs, exported, sessionId }: StageScreenProps) {
