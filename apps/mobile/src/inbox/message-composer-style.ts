@@ -1,7 +1,7 @@
 import type { Theme } from "@/kit-theme/theme";
 import type { TextColor } from "@/ui/text-style";
 
-/** The field grows with the text up to here, then scrolls. */
+/** The field grows with the text up to here, then scrolls; at the usual text size. */
 const FIELD_MAX_HEIGHT = 120;
 
 export function composerFieldBorder(theme: Theme, focused: boolean) {
@@ -12,7 +12,7 @@ export function composerFieldBorder(theme: Theme, focused: boolean) {
 
 export function messageComposerStyle(
   theme: Theme,
-  { focused, canSend }: { focused: boolean; canSend: boolean },
+  { focused, canSend, fontScale = 1 }: { focused: boolean; canSend: boolean; fontScale?: number },
 ) {
   const sendIconColor: TextColor = canSend ? "contentInverse" : "contentDisabled";
 
@@ -31,7 +31,9 @@ export function messageComposerStyle(
     input: {
       flex: 1,
       minHeight: theme.size.hitTarget,
-      maxHeight: FIELD_MAX_HEIGHT,
+      // The ceiling holds as many lines at AX3 as at the usual size, so the placeholder
+      // wraps whole instead of ending in "…" (Large text, rule 2).
+      maxHeight: FIELD_MAX_HEIGHT * Math.max(1, fontScale),
       paddingHorizontal: theme.space.lg,
       paddingVertical: theme.space.md,
       borderRadius: theme.radius.xl,
