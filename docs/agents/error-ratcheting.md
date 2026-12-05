@@ -1,5 +1,7 @@
 # Error ratcheting
 
+> **Linear is not used (ADR-0079).** Entries below that mention Linear, the workpad, the planner or the PI worker record why a check exists. The checks stay as they are; read "issue" as "ticket" and do not act on Linear steps.
+
 When the same class of mistake recurs, land the fix as a **committed, reviewable constraint** in the repo — a Cursor hook or an always-applied rule — in the **same PR** as the code fix. The approver approves the constraint together with the code.
 
 This is not a memory store. Wrong lessons are reverted with git.
@@ -8,7 +10,7 @@ This is not a memory store. Wrong lessons are reverted with git.
 
 - Agents may **add** or **strengthen** hooks and rules.
 - Agents must **never** loosen, delete, empty, or bypass an existing ratchet.
-- If a ratchet blocks legitimate work, open a `signal-up` Linear issue (`docs/agents/signal-up.md`) instead of editing the hook to get past it.
+- If a ratchet blocks legitimate work, file a `signal-up` triage file (`docs/agents/signal-up.md`) instead of editing the hook to get past it.
 
 ## Where constraints live
 
@@ -34,7 +36,7 @@ Command hooks on `beforeShellExecution` (fail closed). Scripts must print `{"per
 4. `block-pi-ci-sleep.sh` — no `sleep` ≥ 10s, no `gh pr checks --watch`, no for/while poll of `gh pr checks`; the one allowed wait is `node scripts/wait-for-checks.mjs <pr>` (ADR-0050)
 5. `block-migration-prefix-collision.sh` — no `git add`/`commit` of `packages/db/migrations/NNNN_*.sql` when `origin/development` already has that prefix under another name
 
-Do **not** put factory learning in `sessionStart` context injection or in Cursor Automations **Memories** (`MEMORIES.md`). Cloud Agents may never see sessionStart; Memories is an unreviewed second source of truth. Prefer `beforeShellExecution` denials and always-applied rules / `AGENTS.md`. The planner comments on Linear; it does not keep a memory file of ratchets.
+Do **not** put factory learning in `sessionStart` context injection or in Cursor Automations **Memories** (`MEMORIES.md`). Cloud Agents may never see sessionStart; Memories is an unreviewed second source of truth. Prefer `beforeShellExecution` denials and always-applied rules / `AGENTS.md`. It does not keep a memory file of ratchets.
 
 ## When to propose a new ratchet
 

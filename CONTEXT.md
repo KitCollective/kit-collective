@@ -1,128 +1,62 @@
 # KitCollective
 
-Nordic football-shirt collector product. Use these terms in specs, tickets, commits, and Linear titles.
+Nordic football-shirt collector product. Use these terms in specs, tickets, commits, and pull request titles.
 
-<!-- factory:generated-start -->
 ## Orchestration
 
-Generated from `factory.config.json`. Do not put product nouns here.
+Maintained by hand (ADR-0079). Do not put product nouns here.
 
 **Control plane**:
-Linear. Status + `ready-for-agent` + blockers decide what runs. Implement and factory-checker enqueue only with `ready-for-agent`.
-_Avoid_: GitHub Issues as source of truth, Linear Assignee → Agents → Cursor as dispatch
+Files in this repository: specs and tickets under `.scratch/` (`docs/agents/issue-tracker.md`).
+_Avoid_: Linear or GitHub Issues as source of truth
 
 **Runtime**:
-Desktop `/issue-session`, started by the approver for named issues. No dispatch worker runs; the PI worker was archived on 2026-09-01 (`docs/agents/pi-harness-archived.md`).
-_Avoid_: assuming a planner claims `ready-for-agent` issues by itself, Cursor Cloud Agents as dispatch
+A session Nicklas starts for named tickets (`/issue-session`). Nothing dispatches by itself.
+_Avoid_: assuming a planner or worker picks up `ready` tickets, Cursor Cloud Agents as dispatch
 
 **Product MCP**:
 Coolify MCP and `kc_seed_mcp` are Desktop or Cloud Agent wiring.
 _Avoid_: treating Coolify or Seed MCP as factory dispatch
 
+**Ticket**:
+One file, `.scratch/<effort>/issues/NN-slug.md`, referred to as `<effort>/NN`.
+_Avoid_: issue key, `KIT-n` for new work
+
+**Ticket status**:
+The ticket's `Status:` line: `triage` → `draft` → `ready` → `in-progress` → `built` (pull request open) → `merged`; also `needs-decision` and `canceled`. Only Nicklas makes a ticket `ready`.
+_Avoid_: Linear state names, inventing extra statuses
+
 **Kickoff**:
-`/to-spec` for a new Linear project + milestones. No issues yet.
+`/to-spec` for a new effort: the spec and its milestones. No tickets yet.
 _Avoid_: creating tickets during spec
 
 **Feature spec**:
-`/to-spec` against an existing project.
-_Avoid_: a second Linear project for the same effort
+`/to-spec` for a feature of a specified product.
+_Avoid_: a second effort folder for the same work
 
 **Vertical slice**:
-One issue that cuts schema → API → UI → tests and is demoable alone.
+One ticket that cuts schema → API → UI → tests and is demoable alone.
 _Avoid_: horizontal tickets (schema-only, API-only)
 
-**Dispatch**:
-`To-do` + label `ready-for-agent` + unblocked (+ Agent field empty). `Backlog` is not dispatchable. Human remains assignee. Linear Agent stays empty (Cursor in that menu starts a Cloud Agent). Planner claim order = Linear priority (`dispatch.priorityOrder`).
-_Avoid_: assigning Cursor as Agent or Assignee, treating priority as eligibility, dispatching from `Backlog`
-
-**Status chain**:
-The Linear statuses an issue moves through, named in `factory.config.json` `states` and resolved by name. `Triage` (inbox, Linear built-in) → `Backlog` (unshaped or deferred by the owner, not ready) → `To-do` (dispatch status) → `In Progress` (claimed, coding) → `In Review` (pre-review gate passed) → `Approval` (waiting for a human) → `Merging` (merge approved; PR enqueued) → `Post-Merge` (PR merged, integration lane being verified) → `Done`. `Blocked` (started work waiting for another issue) and `Approval` can be entered from any working stage. `Canceled` and `Duplicate` sit outside the chain. There is no `Parked`: a deferred issue is `Backlog`. A merge fail returns the issue to `In Progress`. Board order left to right: Triage, Backlog, To-do, Blocked, In Progress, In Review, Approval, Merging, Post-Merge, Done, Canceled, Duplicate. ADR-0057.
-_Avoid_: the old names `Implementing`, `Ready for merge` and `Parked`; inventing extra statuses
-
-**To-do**:
-The dispatch status (`dispatch.state`): shaped, approved and ready to be picked up. `/to-tickets` publishes here because its quiz step is the human's approval. A To-do issue with an unresolved `blockedBy` is simply not dispatchable. The only unstarted status. Only for issues that have never started: a started issue never returns here.
-_Avoid_: using it for unshaped or deferred work (that is `Backlog`)
-
-**In Progress**:
-The issue is claimed and being coded, including after a review or merge failure. Renamed from Implementing.
-_Avoid_: Implementing
-
-**Approval**:
-Waiting for a human, at any stage (renamed from Ready for merge, and now cross-stage). Three shapes: `needs-info` (the agent asks a question), `ready-for-human` (the agent needs a yes/no decision or permission, including a lead `plan-approval`), or neither (review is green and the approver may merge). What is asked and the stage it came from go under workpad `### Waiting`. The human answers in a Linear comment, or moves the issue to `Merging` to approve the merge. An answer **resumes the issue in its Issue thread** ahead of any new start; it never sends a started issue back to `To-do` (2026-10-18: answers through `To-do` made 17 started issues wait behind new work and start over in new threads). While it waits, the issue keeps its **Reserved write-scope**. `Approval` is never merge permission by itself; only the move to `Merging` is. With auto-land enabled the normal path does not stop here: `Approval` is the exception exit, used when a rule was exceeded or a person is genuinely needed (ADR-0061).
-_Avoid_: Ready for merge; reading an issue in `Approval` as merge permission; answering by moving the card to `To-do` or to a specific stage; `Approval` for what Max or the Lead can settle (a wider write-scope in the same area, a missing result line, a receipt, another review round)
-
-**Blocked**:
-Work that has started needs another issue done first. Requires at least one unresolved `blockedBy`; if a person is needed it is `Approval`, not `Blocked`. An agent that finds the dependency files it with `signal-up` (it lands in Triage, the owner accepts it) and then `node scripts/linear.mjs block <KIT-n> --by <KIT-m>`. At queue-build time the orchestrator moves a Blocked issue whose blockers are all Done or Canceled to `To-do`. Resumes only when its blockers are Done.
-_Avoid_: Blocked for a question or a decision (that is `Approval`); Blocked without a `blockedBy`
-
-**Waiting** *(workpad section `### Waiting`)*:
-What an `Approval` issue is waiting for: what is asked, the stage it came from, `Asked: <date>`. When the orchestrator claims the issue again it swaps `needs-info` / `ready-for-human` back to `ready-for-agent` (one atomic `label swap`, the Triage group is single-select), writes `Resumed: <date>` under it, and resumes from the workpad with `--resume`.
-_Avoid_: asking the question only in a comment; leaving the label on after the answer
-
-**Reserved write-scope**:
-The `write-scope:` of a started issue that is not running (waiting in `Approval` or `Blocked`, or between runs) still counts against every new start: nothing overlapping starts until it is done. The issue gives up its live-run slot, never its paths.
-_Avoid_: freeing an issue's paths while it waits for an answer
-
-**Resume order**:
-When a slot is free, the dispatcher takes work in this order: a landing that stopped, then an issue whose `Approval` was answered, then a stalled run, and only then a new start from `To-do`.
-_Avoid_: starting new work while an answered or nearly done issue waits
-
-**Merging**:
-The approver moved the issue here from `Approval`, or `scripts/auto-land.mjs` set it after re-checking every condition itself (ADR-0061): this is merge permission (the PRs are opened with the approver's own GitHub account, so GitHub's approving review cannot be used). The PR is enqueued and stays `Merging` until GitHub says `MERGED`.
-_Avoid_: using a GitHub review approval as merge permission; setting `Merging` from the workflow, a thread or an automation instead of a person or auto-land
-
-**Auto-land**:
-`scripts/auto-land.mjs` (ADR-0061): the only thing besides a person that sets `Merging`. `start` re-reads the PR, the issue, the risk class, the independent reviewer, the audit receipt, the review gate, the runaway ceiling and the circuit breaker itself and refuses with one verdict line if any fails; `finish` waits for the merge, sets `Post-Merge` once the PR is `MERGED`, then sets `Done` only after the land gate (`node scripts/gate.mjs land`) is open, or raises the alarm (`Approval` + `ready-for-human`). Off by default (`flow.autoLand.enabled`, the `autoLand` workflow input, the `hold` label, the file `auto-land.off` in the gitignored `.factory` folder of the main checkout). `Approval` stays the exception exit.
-_Avoid_: reading a green relayed gate result as enough; auto-land for a high-risk or oversize change, or a `surface:mobile` change with no slice flow (ADR-0064); calling it Auto-merge (the archived worker rule below)
-
-**Post-Merge**:
-The PR is merged. Set by the factory once the PR is `MERGED` (`scripts/auto-land.mjs finish` or `/land`); Linear's GitHub integration moves no issue on a merge. The integration lane is verified green here, then the worktree is reaped. `Done` is set only after `node scripts/gate.mjs land <pr> --issue KIT-n` exits 0; a gate that is not open leaves the issue in `Post-Merge`. `blockedBy` does not resolve here.
-_Avoid_: pointing Linear's GitHub automation at `Done`; calling a merged but unverified issue Done
-
-**Workpad**:
-The single workpad comment on an issue. `### Review feedback` is why a pass was sent back. Edited in place — never a second `## Agent Workpad`.
-_Avoid_: a new comment thread per agent turn
-
-**Role comment**:
-One new top-level Linear issue comment per factory role transition (planner claim, implement → In Review, checker pass/fail, Auto-merge flip/refuse, land success/fail). Separate from the workpad.
-_Avoid_: a new comment per tool call; duplicating findings that belong in `### Review feedback`
-
-**Description AC**:
-Checker pass ticks `[x]` on Acceptance criteria in the issue **description** and writes one verdict comment per criterion. Rewrites a stale line and comments why — never silently ticks unmet text.
-_Avoid_: implement ticking description AC before checker pass; checker pass without updating description when criteria are met
-
 **Signal-up**:
-Out-of-scope bug or debt, filed as a new Linear **Triage** issue. Never coded in the current PR.
-_Avoid_: expanding the PR, applying `ready-for-agent` to the finding, filing into `Backlog`
+Out-of-scope bug or debt, filed as a file with `Status: triage`. Never coded in the current pull request.
+_Avoid_: expanding the pull request, filing a finding as `ready` or `draft`
 
 **Proposal**:
-Out-of-scope feature or optimisation. Same ingress as signal-up (Triage), different label.
-_Avoid_: mixing with `signal-up` on the same issue, filing into `Backlog`
+Out-of-scope feature or optimisation. Same folder and status as signal-up, `Kind: proposal`.
+_Avoid_: more than one per run
 
 **Land**:
-Merge to `development` after Auto-merge or Nicklas moves the issue to Merging. The merged PR is Post-Merge; Done only after `gate.mjs land` is open. Land writes one role comment with the merge SHA (or merge error on return to In Progress).
-_Avoid_: landing to staging or production from an issue run
-
-**Auto-merge**:
-Worker moving Approval → Merging when the PR is MERGEABLE, required checks are green, and loop counters under workpad `### Loop counters` are under the cap. Pi delegate is not a gate. On refuse, writes one workpad note and one role comment; Nicklas can still move Merging.
-_Avoid_: force-push; treating Auto-merge as land; requiring Pi delegate for flip
+Nicklas merges the pull request into the integration lane. The ticket is `merged` once the merge commit's checks are green.
+_Avoid_: an agent merging on its own, landing to staging or production from a ticket
 
 **Promotion**:
-A Linear **milestone** complete → `staging`; release helper → `production`. Separate from land. Not the whole project at once. The `development → staging` PR merges only with a green `test`, and only by a person.
-_Avoid_: deploy, release PR as a synonym for land, treating the Linear project as one staging dump
-
-**Triage** *(Linear state)*:
-Inbox for Sentry, signal-up, and proposal. Planner never claims.
-_Avoid_: the Triage *label group*, `needs-triage`, filing leftovers into `Backlog`
-
-**Duplicate** *(Linear state)*:
-This work already exists on another issue. No agent action.
-_Avoid_: deleting the issue instead of marking duplicate
+A complete **milestone** → `staging`; release helper → `production`. Separate from land. Only a person merges it.
+_Avoid_: deploy, release PR as a synonym for land
 
 **Write scope**:
-Path globs on an implementation issue the implementer may change.
-_Avoid_: treating surface labels as write scope
-<!-- factory:generated-end -->
+Path globs on an implementation ticket that the implementer may change.
+_Avoid_: treating a surface name as write scope
 
 **Lead**:
 The read-only agent that plans one issue before the implementer builds (`.cursor/agents/lead.md`, ADR-0051). Writes `### Plan` in the workpad. Not the planner. Inside a run it also settles what the Engineer cannot: when the Engineer stops `blocked`, the run asks the Lead again (a **replan**), and only a **Human call** goes on to `Approval`.
@@ -141,6 +75,8 @@ The central JSON-lines record of the issue flow, written only by the orchestrati
 _Avoid_: a log per worktree or machine, free-text reasons
 
 ## Language
+
+Factory terms below that mention Linear, the bb factory or the PI worker describe retired tooling (ADR-0079); where they conflict with **Orchestration** above, Orchestration applies.
 
 **Kit**:
 Catalog truth for a shirt design (club / season / type). Not a user’s copy.
@@ -216,7 +152,7 @@ What the review reports for a step whose screenshot differs from "before": the c
 _Avoid_: failing a PR on a model's opinion; a suggestion without the "opinion" label; a design-lock break with no rule cited
 
 **Scenario**:
-One end-to-end story of what a Collector does and gets, in plain language, belonging to one milestone. Drafted by `/to-spec`, approved by a human, and run by the Scenario judge against `development` before that milestone promotes to staging.
+One end-to-end story of what a Collector does and gets, in plain language, belonging to one milestone. Retired with the bb factory (ADR-0079): `/to-spec` no longer drafts them, and each milestone has a demo line instead.
 _Avoid_: test, user story, e2e; calling a slice's Device flow a Scenario (a Device flow is one issue's evidence, written by its implementer)
 
 **Holdout**:

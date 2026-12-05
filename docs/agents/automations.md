@@ -1,5 +1,7 @@
 # Factory runtime
 
+> **Archived (ADR-0079, 2026-12-04).** Linear is not used. This file describes the earlier Linear-driven factory and is kept for reference; do not follow its steps. The current contract is `docs/agents/issue-tracker.md`.
+
 > **Archived runtime (2026-09-01).** The PI worker described below was removed from this repo and its host was decommissioned; see `pi-harness-archived.md`. Nothing dispatches issues automatically today. The live path is Desktop `/issue-session`. This file is kept as the contract a future worker must meet and as a cookbook for the role prompts.
 
 > **Auto-merge below is the archived worker's rule.** The live equivalent is `scripts/auto-land.mjs` (ADR-0061): off by default, enforced inside the script instead of by a relayed result, `Approval` kept as the exception exit. See `docs/agents/bb-harness.md`.

@@ -28,19 +28,19 @@ Ask: "What's the public interface, and which seams should we test?"
 **Factory twist — who confirms the seams**
 
 - Human `/tdd` session: confirm seams with the user before any test. No test at an unconfirmed seam.
-- Unattended `/implement`: seams are already in the spec’s Testing Decisions (and the issue). Copy them into the workpad. Do not invent extra seams. Do not ping the human. If the spec listed none, use the highest public interface that covers the acceptance criteria and record it in the workpad.
+- Unattended `/implement`: seams are already in the spec’s Testing Decisions (and the ticket's `## Seams`). Copy them into the PR description. Do not invent extra seams. Do not ping the human. If the spec listed none, use the highest public interface that covers the acceptance criteria and record it under the ticket's `## Notes`.
 
 When the shape of that interface is itself in question — how deep the module is, where the seam belongs, what the interface should expose — consult `/codebase-design`. Prefer existing seams and the architecture lock under `{paths.specs}/Architecture/` over a new seam.
 
 ## Domain helpers in the loop
 
-This skill picks the helpers. `/implement` still owns Linear status and the PR.
+This skill picks the helpers. `/implement` still owns the ticket status and the PR.
 
 Before the first red test, list every agent file in `paths.helpers` (default `.cursor/agents/*.md`). Read each YAML `name` and `description`. Do not use a hardcoded roster.
 
-For the current seam / slice, spawn **every Role** whose `description` matches (Frontend, Backend, DevOps). Skip files whose description is not this job (planner, lead, checker, release) and skip deprecated aliases (`Do not spawn from /tdd`). A slice that matches a Role description and whose workpad still says `(none)` is a process miss — spawn before the PR. An issue that cites `docs/design-system.md` or named lock components matches **Frontend** even when Backend already matched.
+For the current seam / slice, spawn **every Role** whose `description` matches (Frontend, Backend, DevOps). Skip files whose description is not this job (planner, lead, checker, release) and skip deprecated aliases (`Do not spawn from /tdd`). A slice that matches a Role description and whose helper list still says `(none)` is a process miss — spawn before the PR. A ticket that cites `docs/design-system.md` or named lock components matches **Frontend** even when Backend already matched.
 
-Write the chosen Role names in the workpad under `### Domain helpers used`.
+Write the chosen Role names in the PR description under `### Domain helpers used`.
 
 Roles load **Area skills** on demand (not as agent ids): Expo, Nest, design-system. Frontend loads design-system before Expo leaves. Backend loads Nest when HTTP/auth is in scope. Data/Drizzle stays under Backend in v1. Product docs win on conflict with vendor Expo defaults.
 
@@ -54,7 +54,7 @@ The implementer (or a human `/tdd` session):
 
 - Verifies red then green. Do not skip red.
 - Runs the helper’s targeted test command
-- Does not let a helper change Linear status or open a PR
+- Does not let a helper change the ticket status or open a PR
 
 If no helper matches the seam, run the cycle yourself.
 

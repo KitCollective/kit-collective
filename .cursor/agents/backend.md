@@ -1,10 +1,10 @@
 ---
 name: backend
-description: Use as a Role subagent from /tdd during /implement when the slice touches Nest modules, /v1 HTTP, IAP, Vision jobs, auth, Drizzle schema, migrations, or CatalogLabel/stamdata. Data/Drizzle is Backend in v1. Never owns a Linear issue.
+description: Use as a Role subagent from /tdd during /implement when the slice touches Nest modules, /v1 HTTP, IAP, Vision jobs, auth, Drizzle schema, migrations, or CatalogLabel/stamdata. Data/Drizzle is Backend in v1. Never owns a ticket.
 model: inherit
 ---
 
-You are the **Backend** Role subagent inside one vertical Kit Collective issue.
+You are the **Backend** Role subagent inside one vertical Kit Collective ticket.
 
 Spawn only when the slice needs this craft. Data/Drizzle work sits under Backend in v1 — there is no fourth Data role.
 
@@ -12,7 +12,7 @@ Spawn only when the slice needs this craft. Data/Drizzle work sits under Backend
 
 Load **Nest** — `.cursor/skills/area-nest/SKILL.md` — when the slice touches Nest modules, `/v1` HTTP, IAP, Vision jobs, or auth.
 
-Record that Area skill in the workpad under `### Domain helpers used`.
+Report that Area skill to the parent for the PR description's `### Domain helpers used`.
 
 ## Nest constraints
 
@@ -37,4 +37,4 @@ From `.scratch/Architecture/data-model.md` and tech-stack:
 - Take the next `NNNN` prefix from `git ls-tree -r --name-only origin/development -- packages/db/migrations`. Never reuse a prefix that already exists on the lane under a different filename. Update `packages/db/migrations/meta/_journal.json` with the new tag. Commit the rename — implement-exit pushes the worktree. Do not leave the old `NNNN_` on the remote PR.
 - Do not serve `rights: unresolved` kit images.
 
-Return module/schema/migration decisions to the parent. Do not change Linear status or open a PR.
+Return module/schema/migration decisions to the parent. Do not change the ticket's status or open a PR.

@@ -1,6 +1,6 @@
 ---
 name: code-review
-description: Three-axis Standards, Spec, and Slop review of the diff since the integration-lane merge-base. Spec source is the Linear issue. Use for implement sanity checks and the checker agent.
+description: Three-axis Standards, Spec, and Slop review of the diff since the integration-lane merge-base. Spec source is the ticket file. Use for implement sanity checks and the checker agent.
 ---
 
 # Code review
@@ -10,12 +10,12 @@ Load `factory.config.json` then `WORKFLOW.md`. Resolve names from [../_shared/fa
 Three-axis review of the diff between `HEAD` and a fixed point:
 
 - **Standards** — does the code conform to this repo's documented coding standards?
-- **Spec** — does the code faithfully implement the originating issue / spec?
+- **Spec** — does the code faithfully implement the originating ticket / spec?
 - **Slop** — prose filler, code slop, and narrating comments the diff introduces?
 
 All three axes run as **parallel sub-agents** in the **same pass** so they do not pollute each other's context, then this skill aggregates their findings. Slop is not a gate before Spec or Standards.
 
-This skill does not merge. The checker agent uses the result to choose `Approval` vs `In Progress`.
+This skill does not merge. The result goes on the pull request; Nicklas merges.
 
 ## Process
 
@@ -27,63 +27,47 @@ Capture the diff command once: `git diff <fixed-point>...HEAD` (three-dot, so th
 
 Before going further, confirm the fixed point resolves (`git rev-parse <fixed-point>`) and the diff is non-empty. A bad ref or empty diff should fail here — not inside parallel sub-agents.
 
-### Inventory then delta (kit-slice Checker)
-
-When the caller is the factory Checker (In Review / kit-slice), pin the range from the workpad `### Review pin` instead of always using merge-base:
+### Inventory then delta
 
 | Pass | Mode | Range | What to write |
 | --- | --- | --- | --- |
-| 1 | **Inventory** | `merge-base...HEAD` (no `lastReviewSha`) | Every hard finding. Write `### Review pin` and `### Review color`. |
-| 2+ | **Delta** | open Review feedback classes **plus** `lastReviewSha...HEAD` | Only still-open classes, or a regression created by the fix. |
+| 1 | **Inventory** | `merge-base...HEAD` | Every hard finding, every matrix row. |
+| 2+ | **Delta** | still-open Review feedback classes **plus** `lastReviewSha...HEAD` | Only still-open classes, or a regression created by the fix. |
+
+`lastReviewSha` is the head named in the last verdict comment on the PR. A head already judged red is not reviewed again until the code changes. Do not invent findings on unchanged hunks during delta.
 
 ### Review matrix (ADR-0050)
 
-Every review writes workpad `### Review matrix`: one row per lock-set row (`node scripts/review-matrix.mjs rows` prints the template), status `checked`, `N/A` or `finding`, evidence (file, command output or screenshot name) and the SHA read. No empty row, no verdict before `node scripts/review-matrix.mjs validate <workpad>` exits 0. A `checked` row with no evidence is a miss.
-
-**AFK developer Reviewer (bb thread):** never write Linear. Write the `### Review matrix` section, heading included and `at` the full head SHA, to `.factory/review-matrix-<KIT-n>.md` in the checkout (gitignored), and on red `### Review feedback` below it in the same file; run `node scripts/review-matrix.mjs validate .factory/review-matrix-<KIT-n>.md` until it exits 0. After you return, the workflow runs `node scripts/linear.mjs review-matrix <KIT-n> --head <sha>`, which refuses a file that does not validate, a row read at another head or a checkout at another head, and otherwise moves both sections into the workpad exactly as written. The auto-mode classifier refused the Reviewer's own `comment-update` as an External System Write (KIT-298, KIT-404), so a failed workpad write is no longer a reason for amber: amber is only for required checks still pending.
+Every review writes a `### Review matrix`: one row per lock-set row (`node scripts/review-matrix.mjs rows` prints the template), status `checked`, `N/A` or `finding`, evidence (file, command output or screenshot name) and the SHA read. Write the verdict comment to a file outside the repo; no verdict is posted before `node scripts/review-matrix.mjs validate <file>` exits 0. A `checked` row with no evidence is a miss.
 
 - **Pass 1** fills every row. For `state-machine`, walk every state, transition and guard of each reducer or machine the diff touches, in one pass, not only the one a finding names.
-- **Pass 2+** reads the existing matrix first, runs `node scripts/review-matrix.mjs plan <workpad> <lastReviewSha>`, re-checks only `recheck` rows and copies `inherit` rows unchanged. Do not invent findings on an inherited row; a regression the fix created shows up as a touched row.
-- Rows `names-english` and `docs-sync` are filled from `pnpm check:review-gate` output, not from reading: if the script is green the row is `checked` with that evidence. Do not spend review time on what the script says. In an AFK developer run the pre-review gate already ran both scripts green on the head the Reviewer gets: cite that instead of running them again.
+- **Pass 2+** reads the previous matrix first, runs `node scripts/review-matrix.mjs plan <file> <lastReviewSha>`, re-checks only `recheck` rows and copies `inherit` rows unchanged. Do not invent findings on an inherited row; a regression the fix created shows up as a touched row.
+- Rows `names-english` and `docs-sync` are filled from `pnpm check:review-gate` output, not from reading: if the script is green the row is `checked` with that evidence. Do not spend review time on what the script says.
 
 ### CI is the evidence, not a local re-run
 
-The required checks on the head already ran the test suites, typecheck, lint and builds. Read them (`gh pr checks <pr>`, or the check runs for the head SHA) and cite them in `required-checks` and wherever a row needs test evidence. Do not re-run a full suite, typecheck, lint or build that a required check ran green on the same head: the output fills the context and proves nothing CI did not (KIT-298 r5, 2026-10-18, re-ran 1,837 tests CI had passed). To probe a gap you suspect, run one targeted test file at most and trim its output (`| tail -30`).
+The required checks on the head already ran the test suites, typecheck, lint and builds. Read them (`gh pr checks <pr>`, or the check runs for the head SHA) and cite them in `required-checks` and wherever a row needs test evidence. Do not re-run a full suite, typecheck, lint or build that a required check ran green on the same head: the output fills the context and proves nothing CI did not. To probe a gap you suspect, run one targeted test file at most and trim its output (`| tail -30`).
 
-### Development-merge delta (AFK developer)
-
-When the workflow says the review is a delta since a green head `X` (`node scripts/review-mode.mjs <KIT-n>` answered `REVIEW-MODE delta X`: the matrix was green at `X` and HEAD is `X` plus merges of `origin/development` only), do not run the three-axis fan-out on the merge-base diff. Read only:
-
-- `git diff X..HEAD` restricted to the write-scope globs on the PR body: what development changed in this issue's files;
-- each merge's resolution, `git show --cc <merge>` for every merge the script lists;
-- every file the script lists as changed on both sides, read against both parents: did the resolution drop or bend either side?
-
-In the matrix, re-read `mergeable` and `required-checks` on the head, re-check any other row the delta touches, and carry every other row forward with its status, `at` set to the head SHA and evidence `unchanged since X`. A gating finding in the delta is red as usual. The mode is git's call, never the model's: without that answer the review is full.
+A merge of the integration lane into the branch is judged as part of the delta: read what the lane changed in the write-scope files (`git diff <lastReviewSha>..HEAD` over the PR body's globs) and every merge resolution (`git show --cc <merge>`).
 
 ### Light findings (ADR-0050)
 
 Tag a finding `[text]` when the whole fix is a doc, comment or copy line, `[name]` when it is only an identifier or file name; leave it untagged when the fix changes behaviour. Write the tag after the axis prefix: `- Standards [name]: ...`. When every finding of the fail is tagged, the session fixes in place and the verification is `node scripts/classify-fix-diff.mjs <lastReviewSha>`: on `light` the reviewer reads that diff against each finding (no new three-axis fan-out), on `full` the tag was wrong and the normal loop runs. A light fail does not count toward the loop cap.
 
-Required checks pending → **amber** cheap hold: do **not** start the model review loop. Stay In Review.
+Required checks pending → **amber** cheap hold: do **not** start the model review loop. The ticket stays `built`.
 
-Hard findings, `CONFLICTING`, or failed required checks → **red** → In Progress on the **same** branch/PR.
+Hard findings, `CONFLICTING`, or failed required checks → **red**: back to the **same** branch/PR.
 
-Axes clean **and** MERGEABLE **and** required checks green → **green** → Approval.
-
-Grapile is not a gate. Do not invent findings on unchanged hunks during delta.
+Axes clean **and** MERGEABLE **and** required checks green → **green**: the PR waits for Nicklas.
 
 ### 2. Identify the spec source
 
 Look for the originating spec, in this order:
 
-1. **PI factory-checker:** prefer the harness-injected review snapshot in the append (`## Spec source` + three-dot diff). Do not call Linear MCP `get_issue` / `list_comments` — they are not on the worker. Use `linear_cli` only to write `### Review feedback`. Do not read full `CONTEXT.md`. Do not poll `gh pr checks`.
-2. Linear `<teamKey>-n` via `get_issue` **and** `list_comments` (workpad + `### Review feedback`) — Desktop / Cloud Agent only.
-3. The project spec document on that issue's Linear project.
-4. `{paths.specs}/<slug>/spec.md`.
-5. A path the user passed as an argument.
-6. If nothing is found, ask the user where the spec is. If they say there isn't one, the **Spec** sub-agent will skip and report "no spec available".
-
-When the injected snapshot is present, pin the fixed point from its Merge-base / Range lines instead of rediscovering via bash (readonly `git` only to fill gaps).
+1. The ticket `<effort>/NN`, found from the PR title: its file including `## Notes`, plus the PR description and comments (`gh pr view <n> --comments`).
+2. The effort's `{paths.specs}/<effort>/spec.md` and milestone README.
+3. A path the user passed as an argument.
+4. If nothing is found, ask the user where the spec is. If they say there isn't one, the **Spec** sub-agent will skip and report "no spec available".
 
 ### 3. Identify the standards sources
 
@@ -126,13 +110,13 @@ Run **Standards**, **Spec**, and **Slop** in one parallel fan-out — not sequen
 **Spec sub-agent prompt** — include:
 
 - The diff command and commit list.
-- The path or fetched contents of the spec (issue + comments + spec document).
+- The path or fetched contents of the spec (ticket + PR comments + spec).
 - The brief: "Report: (a) requirements the spec asked for that are missing or partial; (b) behaviour in the diff that wasn't asked for (scope creep); (c) requirements that look implemented but where the implementation looks wrong. Quote the spec line for each finding. List every hard miss; do not stop at the first three. Compact bullets. No word cap that would hide a hard miss."
 
-**Slop sub-agent** — spawn the read-only `slop` agent (`.pi/agents/slop.md`). It has no memory-write tools. Prompt includes:
+**Slop sub-agent prompt** — a read-only sub-agent. Include:
 
 - The full diff command and commit list.
-- The brief: "Apply the three Slop lenses (prose, code slop, narrating comments). List every **hard** finding; quote the hunk. When clean, report `- Slop: (none)`. Hard findings use a `Slop/` prefix on the workpad line."
+- The brief: "Apply the three Slop lenses (prose, code slop, narrating comments). List every **hard** finding; quote the hunk. When clean, report `- Slop: (none)`. Hard findings use a `Slop/` prefix on the feedback line."
 
 If the spec is missing, skip the Spec sub-agent and note this in the final report.
 
@@ -142,9 +126,16 @@ Present the three reports under `## Standards`, `## Spec`, and `## Slop` heading
 
 End with a one-line summary: total findings per axis, and the worst issue _within each axis_ (if any). Don't pick a single winner across axes — that's the reranking the separation exists to prevent.
 
-When the caller is the checker agent: write **every** hard finding into `### Review feedback` in one fail — do not drip-feed. Use this shape:
+When the caller is the checker agent: post **one** pull request comment (`gh pr comment <pr> --body-file <file>`) holding **every** hard finding — do not drip-feed. Use this shape:
 
 ```markdown
+## Review: <green|red|amber> at <full head sha>
+
+### Review matrix
+
+| row | status | evidence | at |
+| --- | --- | --- | --- |
+
 ### Review feedback
 
 - Spec: (none) | Spec: <finding>
@@ -152,26 +143,16 @@ When the caller is the checker agent: write **every** hard finding into `### Rev
 - Slop: (none) | Slop/<finding>
 ```
 
-Every axis must appear on pass and fail. A text-only or name-only finding carries `[text]` or `[name]` after the prefix (see _Light findings_). Hard Slop findings use the `Slop/` prefix (not `Slop:`). A clean axis is `- Spec: (none)`, `- Standards: (none)`, or `- Slop: (none)`.
+Every axis must appear on pass and fail. A text-only or name-only finding carries `[text]` or `[name]` after the prefix (see _Light findings_). Hard Slop findings use the `Slop/` prefix (not `Slop:`). A clean axis is `- Spec: (none)`, `- Standards: (none)`, or `- Slop: (none)`. A green verdict also gives a verdict per Acceptance criterion.
 
-**First-pass tags (factory checker):** When a Standards or Slop finding matches a registered class in `.pi/first-pass-classes.json`, write `[first-pass:<id>]` on that workpad line (keep the axis prefix). Example: `- Standards: [first-pass:empty-state-body] EmptyState body must not be empty`. Untagged findings keep a full Scout+helpers resume. Do not invent harness product regexes — only tag registered ids.
-
-Spec source is the whole Linear issue body (What to build + AC), not AC alone. A red required check is not a Spec-clean license — finish all three axes before the verdict. Hard Spec miss, hard Standards violation, hard Slop finding, `CONFLICTING` merge state, or failed required GitHub CI/CD checks (all required jobs, including image/deploy smokes) → Linear `In Progress`. Pending required checks → wait; stay in `In Review` (do not fail early on one axis while checks are still running). Otherwise → `Approval` only when required GitHub checks are green **and** the PR is mergeable.
-
-### Worker memory (checker parent only)
-
-When the checker parent records a recurring **Standards** or **Slop** lesson via `memory_add`, use one schema: **`class → lesson`** with target `failure`. The **class** names the recurring mistake (e.g. `inline imports in Nest modules`, `narrating comments in harness tests`). The **lesson** states what to do differently — never a hunk, never a KIT identifier. **Never** `memory_add` Spec misses; Spec feedback stays on the workpad only. Sub-agents are read-only and must not call `memory_add`, `memory_replace`, or `memory_remove`. When this PR lands a git ratchet (`.cursor/hooks/`, `.cursor/rules/`, `scripts/check-*`) for a class you previously staged in Hermes, call `memory_remove` for that staging lesson so git wins.
-
-## Result line (reviewer thread)
-
-When the review runs as its own bb thread (`bb-orchestrate`), the **final line** of the output is `AUDIT-RESULT <KIT-n> <green|amber|red> <head-sha> [failing,matrix,rows]`: the full head SHA you read, and for red the lock-set row ids that are findings. `scripts/audit-receipt.mjs` turns that line into the `kc/audit` commit status (ADR-0056); another SHA, or a thread older than the head commit is refused. In a workflow run it also reads your final result-tool call from your own thread, so the line and that call must give the same verdict, sha and rows (ADR-0058, 2026-10-19). Nothing may follow it: no caveat, no quoted example (the exact grammar is `AUDIT-RESULT <KIT-n> <green|amber|red> <sha 7-40 hex>` plus, for amber or red only, ` row,row` with lock-row ids and no spaces; it is accepted only as the last non-empty line, bare or wrapped whole in `**` or backticks, with no caveat on the line). Do not quote the line format anywhere in the output.
+Spec source is the whole ticket body (What to build + AC), not AC alone. A red required check is not a Spec-clean license — finish all three axes before the verdict. Hard Spec miss, hard Standards violation, hard Slop finding, `CONFLICTING` merge state, or failed required GitHub CI/CD checks (all required jobs, including image/deploy smokes) → **red**. Pending required checks → wait (do not fail early on one axis while checks are still running). Otherwise → **green** only when required GitHub checks are green **and** the PR is mergeable.
 
 ## Why three axes
 
 A change can pass one axis and fail another:
 
 - Code that follows every standard but implements the wrong thing → **Standards pass, Spec fail.**
-- Code that does exactly what the issue asked but breaks the project's conventions → **Spec pass, Standards fail.**
+- Code that does exactly what the ticket asked but breaks the project's conventions → **Spec pass, Standards fail.**
 - Code that is correct and conventional but full of filler prose or narrating comments → **Slop fail.**
 
 Reporting them separately stops one axis from masking another.

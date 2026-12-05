@@ -9,14 +9,14 @@ Load `factory.config.json` then `WORKFLOW.md`. Read [../_shared/factory.md](../_
 
 Spin up a **background agent** to do the research, so you keep working while it reads.
 
-Research **feeds** `/grill-with-docs`. It does not replace grilling, publish tickets, or move Linear.
+Research **feeds** `/grill-with-docs`. It does not replace grilling, write tickets, or change a ticket's status.
 
 ## Factory twist
 
 - Primary sources only: official docs, this repo’s source, specs, first-party APIs. MCP/docs tools are fine when they fetch those sources. Not a blog recap of them.
 - Save under `{paths.specs}/<effort>/research.md` when an effort exists; otherwise `{paths.specs}/research/<slug>.md`. Say the path.
-- **Redact** secrets, cookies, `Authorization` headers, `LINEAR_API_KEY`. Cite names of env vars, never values.
-- Do not open a PR, `/land`, or file Linear issues from this skill.
+- **Redact** secrets, cookies, `Authorization` headers, API keys. Cite names of env vars, never values.
+- Do not open a PR, `/land`, or file tickets from this skill.
 
 ## Job
 

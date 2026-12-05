@@ -11,10 +11,10 @@ A prototype is **throwaway code that answers a question**. The question decides 
 
 ## Factory twist
 
-- This skill **answers one design question**. It does not implement the Linear issue, open a product PR, or `/land`. Fold the verdict back into `/grill-with-docs`, `/to-design`, or `/to-spec`.
+- This skill **answers one design question**. It does not implement the ticket, open a product PR, or `/land`. Fold the verdict back into `/grill-with-docs`, `/to-design`, or `/to-spec`.
 - Capture the prototype on a throwaway branch **out of** `lanes.integration`. Never merge it via `/land`. The integration lane keeps only the validated decision.
 - Clients (`apps/mobile`, `apps/web`, `apps/admin`) must not import `apps/api` or `packages/db`. A UI prototype that would require that is the wrong seam — use a fixture or the public contract.
-- Redact secrets. `LINEAR_API_KEY` never appears in a prototype, log, or HTML file.
+- Redact secrets. API keys never appear in a prototype, log, or HTML file.
 - UI branch: follow the host app’s router (Expo Router, Astro). Do not invent a new top-level app.
 
 ## Pick a branch
@@ -33,4 +33,4 @@ The two branches produce very different artifacts — getting this wrong wastes 
 3. **No persistence by default.** State lives in memory. Persistence is the thing the prototype is _checking_, not something it should depend on. If the question explicitly involves a database, hit a scratch DB or a local file with a clear "PROTOTYPE — wipe me" name.
 4. **Skip the polish.** No tests, no error handling beyond what makes the prototype _runnable_, no abstractions. The point is to learn something fast.
 5. **Surface the state.** After every action (logic) or on every variant switch (UI), print or render the full relevant state so the user can see what changed.
-6. **Capture it when done.** Fold any validated decision into the real code (or into the spec), then capture the prototype itself as a **primary source**: commit it to a throwaway branch, out of `lanes.integration`, and leave a context pointer to that branch on the implementation issue (if one exists). Capture the answer too — the verdict and the question it settled — in the issue or a commit. The integration lane keeps only the validated decision.
+6. **Capture it when done.** Fold any validated decision into the real code (or into the spec), then capture the prototype itself as a **primary source**: commit it to a throwaway branch, out of `lanes.integration`, and leave a context pointer to that branch under `## Notes` on the implementation ticket (if one exists). Capture the answer too — the verdict and the question it settled — in the ticket or a commit. The integration lane keeps only the validated decision.

@@ -1,6 +1,6 @@
 ---
 name: diagnosing-bugs
-description: Diagnosis loop for hard bugs and performance regressions. Use when something is broken, throwing, failing, or slow — before coding a fix. Use from a bug issue or when /implement hits a blocker that needs a tight repro loop.
+description: Diagnosis loop for hard bugs and performance regressions. Use when something is broken, throwing, failing, or slow — before coding a fix. Use from a bug ticket or when /implement hits a blocker that needs a tight repro loop.
 ---
 
 # Diagnosing Bugs
@@ -11,10 +11,10 @@ Load `factory.config.json` then `WORKFLOW.md` when this run is part of the facto
 
 ## Factory twist
 
-- **Redact** secrets, full cookies, and raw `Authorization` headers. Write `[REDACTED]`. `LINEAR_API_KEY` never appears in logs, workpads, or PRs.
-- This skill **does not** move Linear status, open a PR, or merge. Diagnosis first.
-- If you are on a delegated bug issue: after Phase 5, `/tdd` at the correct **seam** (`/codebase-design` vocabulary), then `/implement` owns the PR.
-- If you found this during another issue: do not expand that PR. `/signal-up` (cap applies). Put the Phase 1 command and the winning hypothesis in the new issue body.
+- **Redact** secrets, full cookies, and raw `Authorization` headers. Write `[REDACTED]`. API keys never appear in logs, tickets, or PRs.
+- This skill **does not** change a ticket's status, open a PR, or merge. Diagnosis first.
+- If you are on a bug ticket: after Phase 5, `/tdd` at the correct **seam** (`/codebase-design` vocabulary), then `/implement` owns the PR.
+- If you found this during another ticket: do not expand that PR. `/signal-up` (cap applies). Put the Phase 1 command and the winning hypothesis in the new triage file.
 - Unattended: Phase 3 “show the ranked list” — proceed with your ranking if no human is in the loop (Matt already allows this).
 
 ## Redact
@@ -62,7 +62,7 @@ The goal is not a clean repro but a **higher reproduction rate**. Loop the trigg
 
 Stop and say so explicitly. List what you tried. Ask the user for: (a) access to whatever environment reproduces it, (b) a redacted captured artifact (HAR file, log dump, core dump, screen recording with timestamps), or (c) permission to add temporary production instrumentation. Do **not** proceed to hypothesise without a loop.
 
-On a factory issue: write that list in the workpad. Label `needs-info` if a human must supply the artifact. Do not guess a fix.
+On a factory ticket: write that list under its `## Notes`. Set `Status: needs-decision` if a human must supply the artifact. Do not guess a fix.
 
 ### Completion criterion — a tight loop that goes red
 
@@ -127,7 +127,7 @@ Write the regression test **before the fix** — but only if there is a **correc
 
 A correct seam is one where the test exercises the **real bug pattern** as it occurs at the call site. If the only available seam is too shallow, a regression test there gives false confidence.
 
-**If no correct seam exists, that itself is the finding.** Note it. On a bug issue, say so and stop inventing a shallow test. Mid-implement → `/signal-up`. Human upkeep later → `/improve-codebase-architecture`.
+**If no correct seam exists, that itself is the finding.** Note it. On a bug ticket, say so and stop inventing a shallow test. Mid-implement → `/signal-up`. Human upkeep later → `/improve-codebase-architecture`.
 
 If a correct seam exists:
 

@@ -1,8 +1,10 @@
 ---
 name: bootstrap-linear
-description: Privileged Linear setup. Walks the human through connecting the workspace named in factory.config.json, then runs the GraphQL bootstrap for team, workflow states, and labels. Use when linear.setup.json is missing or the board is unshaped.
+description: Archived, do not use. Privileged Linear setup. Walks the human through connecting the workspace named in factory.config.json, then runs the GraphQL bootstrap for team, workflow states, and labels. Use when linear.setup.json is missing or the board is unshaped.
 disable-model-invocation: true
 ---
+
+> **Archived (ADR-0079, 2026-12-04).** Linear is not used. Do not follow these steps; see `docs/agents/issue-tracker.md`.
 
 # Bootstrap Linear
 

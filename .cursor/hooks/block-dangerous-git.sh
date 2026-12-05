@@ -41,7 +41,7 @@ PATTERNS=(
 
 for pattern in "${PATTERNS[@]}"; do
   if printf '%s' "$COMMAND" | grep -qE "$pattern"; then
-    deny "BLOCKED: destructive git. Do not force-push, hard-reset, clean -f, or delete branches. File a signal-up Linear issue if this block is wrong."
+    deny "BLOCKED: destructive git. Do not force-push, hard-reset, clean -f, or delete branches. File a signal-up triage file (docs/agents/signal-up.md) if this block is wrong."
   fi
 done
 

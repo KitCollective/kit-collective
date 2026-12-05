@@ -1,13 +1,13 @@
 # Merge
 
-The `approver` moving the issue to `Merging` is merge approval.
+Nicklas's merge on GitHub is the only merge approval. No agent merges.
 
-1. Status must be `Merging`. Otherwise stop.
-2. Linked PR must target `lanes.integration`, checker passed, CI green.
-3. `gh pr merge <n> --merge --auto` (no `--force`). `lanes.integration` has a **merge queue**: `--auto` enqueues the PR and GitHub merges it once the queue's own `test` run on the combined state is green. The queue merges with a merge commit, so `--merge` stays. Never `lanes.staging` or `lanes.production`. Follow `scripts/lib/land-policy.mjs`; the archived Pi harness called it at the seam (see `docs/agents/pi-harness-archived.md`).
+1. **Ready for Nicklas** — the PR targets `lanes.integration`, the review verdict on the current head is green, required checks are green and it is `MERGEABLE`. Give him the PR link and stop. The ticket stays `built`.
    `gh pr create` must pass `--base development` (repo default is `development`). Promotion creates are `--base staging --head development` or `--base production --head staging` only. The Cursor hook `.cursor/hooks/block-pr-lane.sh` denies the rest.
-   Enqueueing is not merging: the issue stays `Merging` until `gh pr view <n> --json state,mergeCommit` says `MERGED`. Check once per turn; do not poll or `sleep` (the PI CI-sleep hook denies it).
-4. Merge fail → `In Progress` and write the merge error under workpad `### Review feedback`. Merged (`state` = `MERGED`) → `Post-Merge` (set it yourself as soon as you see `MERGED`; Linear's GitHub integration moves no issue on merge, see `docs/agents/issue-tracker.md`), record `mergeCommit` in the workpad. `Post-Merge` → `Done` only after `node scripts/gate.mjs land <pr> --issue KIT-n` exits 0; a gate that is not open leaves the issue in `Post-Merge`. A PR the queue ejects (red `test` on the combined state, or a conflict) is a merge fail. Never `Post-Merge` or `Done` on a failed merge.
-5. Dependents stay blocked until the blocker is `Done` or `Canceled`. `Approval` → `Merging` → `Post-Merge` does not resolve `blockedBy`.
+2. **Merged?** — `gh pr view <n> --json state,mergeCommit`. `lanes.integration` has a **merge queue**: a PR in the queue is not merged until `state` is `MERGED`. Check once per turn; do not poll or `sleep` (the CI-sleep hook denies it).
+3. **Verify** — `git fetch origin <lanes.integration>`, `git merge-base --is-ancestor <mergeCommit> origin/<lanes.integration>`, and the checks on the merge commit are green (`gh run list --commit <mergeCommit>`). Pending → the ticket stays `built`. Red → report it; do not set `merged`.
+4. **Mark** — set `Status: merged` and record the merge SHA under the ticket's `## Notes`, in the next commit that touches the ticket if the lane is protected. Never push to the lane directly for it.
+5. Tickets blocked by this one may start only once it is `merged`.
+6. A PR the queue ejects (red `test` on the combined state, or a conflict) is not merged: fix on the same branch, write the error under `### Review feedback` in a PR comment, review again.
 
-Never force-push the integration lane.
+Never force-push the integration lane. Never push to `lanes.staging` or `lanes.production`.

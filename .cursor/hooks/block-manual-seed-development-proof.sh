@@ -32,7 +32,7 @@ if printf '%s' "$COMMAND" | grep -qE 'scripts/record-seed-development-proof\.sh'
 fi
 
 if printf '%s' "$COMMAND" | grep -qE 'seed/mcp/proof-output/'; then
-  deny "BLOCKED: do not write seed/mcp/proof-output/ manually. Run scripts/record-seed-development-proof.sh and attach its output to Linear Evidence."
+  deny "BLOCKED: do not write seed/mcp/proof-output/ manually. Run scripts/record-seed-development-proof.sh and attach its output to the pull request as evidence."
 fi
 
 allow

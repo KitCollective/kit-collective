@@ -1,20 +1,20 @@
 ---
 name: reap-worktree
-description: After land or issue Done, verify the issue worktree branch is on origin/integration, then remove the worktree and delete the merged remote branch. Use when /land succeeds, /issue-session completes, or cwd is an issue worktree for a Done issue.
+description: After Nicklas has merged a ticket's PR, verify the ticket worktree branch is on origin/integration, then remove the worktree and delete the merged remote branch. Use when /land succeeds or cwd is a worktree for a merged ticket.
 ---
 
 # Reap worktree
 
 Load `factory.config.json` then `WORKFLOW.md`. Resolve names from [../_shared/factory.md](../_shared/factory.md).
 
-**Worktree reap** is the post-land hygiene pass: confirm the issue branch is on `origin/<lanes.integration>`, then drop the local issue worktree and the merged remote branch so Desktop checkouts do not pile up.
+**Worktree reap** is the post-land hygiene pass: confirm the ticket branch is on `origin/<lanes.integration>`, then drop the local ticket worktree and the merged remote branch so Desktop checkouts do not pile up.
 
-This skill is Desktop / Cloud Agent hygiene. The PI worker reaps `/var/lib/kit-pi/worktrees/KIT-n` on its own schedule — same intent, different paths. Details: [references/paths.md](references/paths.md).
+This skill is Desktop / Cloud Agent hygiene. Details: [references/paths.md](references/paths.md).
 
 ## Factory twist
 
-- Run only after land success (`Done` + merge SHA on `origin/<lanes.integration>`) or when the human explicitly names a merged issue.
-- Never reap while the issue is still `In Progress`, `In Review`, `Approval`, `Merging`, or `Post-Merge`.
+- Run only after the ticket is `merged` (merge SHA on `origin/<lanes.integration>`) or when the human explicitly names a merged ticket.
+- Never reap while the ticket is `in-progress`, `built` with an open PR, or `needs-decision`.
 - Never push to `lanes.staging` or `lanes.production` from this skill.
 - `/issue-session` and `/land` follow this skill by reading it — they do not slash-invoke it.
 
@@ -22,18 +22,18 @@ This skill is Desktop / Cloud Agent hygiene. The PI worker reaps `/var/lib/kit-p
 
 Collect from the message or cwd:
 
-1. **Identifier** — `<teamKey>-n` (optional if cwd path or branch name implies it).
-2. **Merge SHA** — from the land role comment, workpad, or `gh pr view --json mergeCommit` (optional; inferred when missing).
-3. **Worktree path** — default: current workspace root if it is an issue worktree; else discover via `git worktree list`.
+1. **Ticket** — `<effort>/NN` (optional if cwd path or branch name implies it).
+2. **Merge SHA** — from the ticket's `## Notes` or `gh pr view --json mergeCommit` (optional; inferred when missing).
+3. **Worktree path** — default: current workspace root if it is a ticket worktree; else discover via `git worktree list`.
 
-If identifier, worktree, and branch cannot be resolved, ask once.
+If ticket, worktree, and branch cannot be resolved, ask once.
 
 ## Process
 
 ### 1. Load context
 
-- Linear `get_issue` when MCP is available — status must be **Done** (or human explicitly overrides after verifying merge).
-- Read workpad / last **Land → Done** role comment for merge SHA and branch name.
+- Read the ticket: `Status: merged` (or the human explicitly overrides after verifying merge).
+- Take merge SHA and branch name from its `## Notes` or `gh pr view`.
 - `git worktree list` from the **main** repo (see [references/paths.md](references/paths.md)).
 
 ### 2. Verify landed
@@ -44,7 +44,7 @@ Fetch once: `git fetch origin <lanes.integration>`.
 
 1. Merge SHA (or PR merge commit) is contained in `origin/<lanes.integration>`:  
    `git merge-base --is-ancestor <sha> origin/<lanes.integration>`
-2. Issue branch tip is an ancestor of `origin/<lanes.integration>` (merge commit or fast-forward path):  
+2. Ticket branch tip is an ancestor of `origin/<lanes.integration>` (merge commit or fast-forward path):  
    `git merge-base --is-ancestor <branch-tip> origin/<lanes.integration>`
 3. Worktree working tree is clean: `git status --porcelain` empty.
 
@@ -57,21 +57,21 @@ Fix only what the evidence supports — never widen scope.
 | Situation | Action |
 | --- | --- |
 | PR merged but local `origin/<integration>` stale | `git fetch origin <lanes.integration>` and re-check step 2 |
-| PR not merged; issue still open | Stop — resume `/land` or `/issue-session`; do not reap |
-| Unpushed commits on issue branch; PR open | Push branch, finish review/land; do not reap |
-| Land claimed Done but SHA not on integration | Stop — comment on issue; move back to `In Progress` if you own the pipeline |
-| Dirty worktree with wanted edits | Stash or commit on the issue branch, push if needed, then re-verify |
+| PR not merged | Stop — it waits for Nicklas (or resume `/issue-session`); do not reap |
+| Unpushed commits on the ticket branch; PR open | Push branch, finish review/land; do not reap |
+| Ticket says `merged` but SHA not on integration | Stop — comment on the PR and record it under `## Notes`; set `built` or `in-progress` if you own the pipeline |
+| Dirty worktree with wanted edits | Stash or commit on the ticket branch, push if needed, then re-verify |
 
-Re-run step 2 after a fix. Stop after two failed verify cycles and role-comment the blocker.
+Re-run step 2 after a fix. Stop after two failed verify cycles and record the blocker under `## Notes`.
 
 ### 4. Reap (landed + clean)
 
-From the **main** repo (not from inside the issue worktree if hooks block push/remove there):
+From the **main** repo (not from inside the ticket worktree if hooks block push/remove there):
 
 1. Note branch name bound to the worktree (`git worktree list`).
 2. `git worktree remove <worktree-path>` — add `--force` only when status is clean and remove refuses a locked path after closing editors.
 3. If the directory remains, delete it only when `git worktree list` no longer registers it.
-4. Delete remote issue branch when fully merged:  
+4. Delete the remote ticket branch when fully merged:  
    `git push origin --delete <branch>`  
    Skip when the branch is `lanes.integration`, default branch, or still referenced by an open PR.
 5. In the main repo: `git checkout <lanes.integration>` && `git pull --ff-only origin <lanes.integration>`.
@@ -80,6 +80,6 @@ Report: worktree path removed, remote branch deleted or skipped (with reason), m
 
 ## Completion
 
-Done when verify is green, the issue worktree is gone from `git worktree list`, and the human has a one-line summary (integration SHA, deleted branch or skip reason).
+Done when verify is green, the ticket worktree is gone from `git worktree list`, and the human has a one-line summary (integration SHA, deleted branch or skip reason).
 
 If Cursor workspace root was the reaped worktree, tell the human to open the main repo path — do not leave them in a deleted directory.

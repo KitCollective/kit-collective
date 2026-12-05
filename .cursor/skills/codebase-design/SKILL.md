@@ -11,9 +11,9 @@ Design **deep modules**: a lot of behaviour behind a small interface, placed at 
 
 ## Factory twist
 
-- Use these terms in specs, Testing Decisions, and workpads — not “component,” “service,” or “API” for the seam.
+- Use these terms in specs, Testing Decisions, and ticket notes — not “component,” “service,” or “API” for the seam.
 - Clients (`apps/mobile`, `apps/web`, `apps/admin`) must not import `apps/api` or `packages/db`. A seam that would require that is the wrong seam.
-- Unattended `/implement`: consult this skill when a seam’s *shape* is unclear. Do not run Design It Twice. Do not invent seams beyond the spec. Record the chosen seam in the workpad.
+- Unattended `/implement`: consult this skill when a seam’s *shape* is unclear. Do not run Design It Twice. Do not invent seams beyond the spec. Record the chosen seam under the ticket's `## Notes`.
 - Human session: Design It Twice is allowed ([DESIGN-IT-TWICE.md](DESIGN-IT-TWICE.md)). If the winner fights the architecture lock, change the lock first (ADR), then the spec.
 
 ## Glossary
