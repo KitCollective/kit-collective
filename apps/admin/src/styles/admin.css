@@ -2760,6 +2760,74 @@ img.monogram-slot {
   background: var(--fill-secondary);
 }
 
+/* Ticket 47: the shared record page (docs/design-system.md, Revision 2026-12-04): header with the
+ * identity, a main column of hairline sections and a right rail of label-over-value details. */
+.record-header-title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-gap-md);
+}
+
+.record-header-state {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-gap-sm);
+}
+
+.record-body {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: var(--space-inset-lg);
+  align-items: start;
+  margin-top: var(--space-inset-lg);
+}
+
+.record-section + .record-section {
+  margin-top: var(--space-inset-lg);
+  padding-top: var(--space-inset-lg);
+  border-top: 1px solid var(--border-subtle);
+}
+
+.record-section-title {
+  margin: 0 0 var(--space-gap-md);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 18px;
+}
+
+.record-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-gap-sm);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.record-rail dl {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-gap-md);
+  margin: 0;
+}
+
+.record-rail dt {
+  color: var(--content-secondary);
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 18px;
+}
+
+.record-rail dd {
+  margin: 0;
+}
+
+@media (width <= 900px) {
+  .record-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 /* Ticket 51: Find (docs/design-system.md, Admin 2.0 · 4 and 5). The field in the top bar, and
    the command palette: centred, 640 px, over a scrim, results grouped by kind. No animation. */
 .find-field {
