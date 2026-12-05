@@ -34,6 +34,6 @@ If the same workpad `### Review feedback` class has failed **twice** on one issu
 
 ## Do not
 
-- Start `/implement` or `/code-review`
+- Start `/build` or `/review`
 - Delegate issues or set Linear Agent to Cursor
 - Create teams or workflow states

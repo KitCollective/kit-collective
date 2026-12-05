@@ -3,7 +3,7 @@
 ## Main repo vs issue worktree
 
 - **Main repo** — the primary checkout where `lanes.integration` is checked out for day-to-day sync. Often the path without `KIT-<n>` in the directory name.
-- **Issue worktree** — a linked checkout on branch `<teamKey>-<n>` (e.g. `KIT-42`). `/implement` works here; `/sync-development` targets the main repo unless the human names the worktree.
+- **Issue worktree** — a linked checkout on branch `<teamKey>-<n>` (e.g. `KIT-42`). `/build` works here; `/sync-development` targets the main repo unless the human names the worktree.
 
 Discover:
 

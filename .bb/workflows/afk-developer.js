@@ -695,7 +695,7 @@ function mergeFirstNote(pr) {
   return [
     `First job of this round, before anything else: PR #${pr} conflicts with development. This worktree may be detached at origin/development (the dispatcher's merge stopped on the conflict). \`git fetch -q origin\`, check out the PR's branch (\`gh pr view ${pr} --json headRefName --jq .headRefName\`; \`git checkout -q -b <branch> origin/<branch>\` when it does not exist here, else \`git checkout -q <branch>\` and \`git merge -q --ff-only origin/<branch>\`), then \`git merge --no-edit origin/development\`.`,
     "Resolve every conflict so both sides' features survive: read what each side meant (this issue and its PR, and the commits on development that touched the file: `git log origin/development -- <file>`) and combine them. Never take one side whole (no `-X ours`, `-X theirs`, `checkout --ours` or `--theirs` on a file both sides changed), and never drop the other side's lines, tests or registrations.",
-    "Then run the tests of every area the conflicts touched and the PR's own, fix what the merge broke, commit the merge and push it. Never rebase, force-push or rewrite pushed history. Note the merge and how each conflict was resolved under `### Notes` in the workpad. After that the round goes on as usual: the pre-review gate in implement/SKILL.md, then return ready.",
+    "Then run the tests of every area the conflicts touched and the PR's own, fix what the merge broke, commit the merge and push it. Never rebase, force-push or rewrite pushed history. Note the merge and how each conflict was resolved under `### Notes` in the workpad. After that the round goes on as usual: the pre-review gate in build/SKILL.md, then return ready.",
   ].join("\n");
 }
 
@@ -708,16 +708,16 @@ async function engineerPass(round, feedback, engineerModelAlias, mergeRound = fa
         ? "This is a resume, but no open PR was found for this issue. Reuse the issue's existing branch if there is one, and open exactly one PR into development."
         : "Branch from origin/development, one PR into development.";
   const prompt = [
-    `You are the Engineer for ${issue}. Read .cursor/skills/implement/SKILL.md and follow it, with /tdd and the Roles it names. ${resumeNote}`,
+    `You are the Engineer for ${issue}. Read .cursor/skills/build/SKILL.md and follow it, with /tdd and the Roles it names. ${resumeNote}`,
     mergeRound && knownPr !== null ? mergeFirstNote(knownPr) : "",
     scenarioLine,
     "Read `### Plan` in the workpad when there is one. Copy the issue's write-scope: line into the PR body (plain globs, no backslashes).",
     `Wait for CI only in the foreground, in slices (a foreground command is capped at 10 minutes, and your shell tool backgrounds it after 2 unless you set the tool's timeout to 600000 ms, so set it): \`node scripts/wait-for-checks.mjs <pr> --timeout ${GATE_SLICE_SECONDS}\`. On exit 2 (still pending) run the same command again in the same turn, up to ${GATE_SLICES} times in all; only after that end with \`blocked ci-pending\`. Exit 5 means gh is unusable: report \`blocked\` with the verdict line and do not retry. Never start it in the background and end your turn.`,
     "An acceptance criterion that needs the owner's machine (reload Optio, probe a thread, the Board) is proven after the merge by the checks the issue names on its `live-check:` line (scripts/lib/live-checks.mjs). Build what they check, but never stop or return blocked to ask a person for that evidence; say in the workpad which criterion the live check covers. If no listed check fits, say so under `### Waiting` instead of inventing one.",
-    `A slice with a slice flow (apps/mobile/.maestro/slices/${issue}.yaml) gets its \`Device flows\` status from a hosted run (the pre-review gate row in implement/SKILL.md). This machine has no simulator: after every push, ask for the hosted run with \`node scripts/request-device-flows.mjs <pr> --issue ${issue}\`, then return ready once the pre-review gate is true. Do not wait for the \`Device flows\` status: it runs while the Reviewer reviews, and the review gate of this run waits for it. A red flow comes back to you as a fix round; fix it, push, and ask for the run again.`,
+    `A slice with a slice flow (apps/mobile/.maestro/slices/${issue}.yaml) gets its \`Device flows\` status from a hosted run (the pre-review gate row in build/SKILL.md). This machine has no simulator: after every push, ask for the hosted run with \`node scripts/request-device-flows.mjs <pr> --issue ${issue}\`, then return ready once the pre-review gate is true. Do not wait for the \`Device flows\` status: it runs while the Reviewer reviews, and the review gate of this run waits for it. A red flow comes back to you as a fix round; fix it, push, and ask for the run again.`,
     "Never move the issue to Merging, Post-Merge or Done, never merge, never enable auto-merge, never post a kc/audit status. Move nothing in Linear except the workpad and your evidence comments.",
     feedback ? `Change request from the last round (fix the class, not the instance). Answer every gating finding in the workpad under ### Notes, one line each: fixed in <commit>, or disagreed with the reason:\n${feedback}` : "",
-    "Return outcome ready (only when the pre-review gate in implement/SKILL.md is true), blocked (sentence starts `needs-human:` or `blocked-by KIT-m:`) or failed, one sentence, the PR number, and your own thread id ($BB_THREAD_ID) in threadId.",
+    "Return outcome ready (only when the pre-review gate in build/SKILL.md is true), blocked (sentence starts `needs-human:` or `blocked-by KIT-m:`) or failed, one sentence, the PR number, and your own thread id ($BB_THREAD_ID) in threadId.",
   ]
     .filter(Boolean)
     .join("\n");
@@ -842,8 +842,8 @@ async function reviewHead(rAlias, rLabel, since) {
       rAlias,
       [
         since
-          ? `You are the Reviewer for ${issue}, PR #${prNumber}. You did not write this code. Read .cursor/skills/code-review/SKILL.md and run its development-merge delta review (this checkout is the PR head; confirm with git rev-parse HEAD).`
-          : `You are the Reviewer for ${issue}, PR #${prNumber}. You did not write this code. Read .cursor/skills/code-review/SKILL.md and run it on the PR's merge-base diff (this checkout is the PR head; confirm with git rev-parse HEAD).`,
+          ? `You are the Reviewer for ${issue}, PR #${prNumber}. You did not write this code. Read .cursor/skills/review/SKILL.md and run its development-merge delta review (this checkout is the PR head; confirm with git rev-parse HEAD).`
+          : `You are the Reviewer for ${issue}, PR #${prNumber}. You did not write this code. Read .cursor/skills/review/SKILL.md and run it on the PR's merge-base diff (this checkout is the PR head; confirm with git rev-parse HEAD).`,
         ...(since ? deltaReviewLines(since) : []),
         ciEvidenceLine(prNumber),
         "An acceptance criterion covered by a check on the issue's `live-check:` line runs after the merge on the owner's machine: in the spec-ac row its evidence is `deferred to live check <name>`, which is not a finding, as long as the code it checks is in the diff.",

@@ -21,7 +21,7 @@ Ask which primitives the in-scope surfaces need **now**. Typical first set for a
 
 Defer composites (checkout flow, settings page) until the primitives they are made of exist. Patterns belong in the MD only when composition rules are stable.
 
-A request for a new primitive is **include / defer / exclude** against Scope. Do not invent a component during `/implement`.
+A request for a new primitive is **include / defer / exclude** against Scope. Do not invent a component during `/build`.
 
 ## Contract
 

@@ -1,6 +1,6 @@
 ---
 name: devops
-description: Use as a Role subagent from /tdd during /implement when the slice touches GitHub Actions, Environments, Coolify, EAS channels, or lane secrets. Never owns a ticket.
+description: Use as a Role subagent from /tdd during /build when the slice touches GitHub Actions, Environments, Coolify, EAS channels, or lane secrets. Never owns a ticket.
 model: inherit
 ---
 

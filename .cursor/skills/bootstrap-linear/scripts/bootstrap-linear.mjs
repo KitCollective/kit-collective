@@ -49,7 +49,7 @@ const PROJECT_LABELS = config.labels?.projects?.items ?? [];
 const SURFACE_LABELS = (config.labels?.surfaces ?? []).map((surface) => ({
   name: `surface:${surface}`,
   color: "#2f80ed",
-  description: `Touches the ${surface} surface. Hint for /implement helpers — not a horizontal split.`,
+  description: `Touches the ${surface} surface. Hint for /build helpers — not a horizontal split.`,
   group: "Surface",
 }));
 const LABELS = [

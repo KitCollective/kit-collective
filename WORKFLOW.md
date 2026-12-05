@@ -25,7 +25,7 @@ If a check fails, change nothing and say which one. Never start a ticket with `S
 1. Read the ticket file, the effort's `spec.md` and milestone README. If a pull request exists, read its description, comments and review threads: they are the change request.
 2. One ticket, one branch from the latest `origin/<lanes.integration>`, one pull request into it. Resume on the same branch.
 3. Set `Status: in-progress` on the branch. Plans and notes go under the ticket's `## Notes`.
-4. Follow `/implement`: `/tdd` at the spec's seams; spawn every matching helper in `paths.helpers`. Mobile/EAS slices also load `.cursor/skills/expo/` (`expo-overview` first, then the matching leaf). Stay inside `write-scope`.
+4. Follow `/build`: `/tdd` at the spec's seams; spawn every matching helper in `paths.helpers`. Mobile/EAS slices also load `.cursor/skills/expo/` (`expo-overview` first, then the matching leaf). Stay inside `write-scope`.
 5. Out of scope → `/signal-up` (`docs/agents/signal-up.md`), a file with `Status: triage`. Never widen the pull request, except for ratchet paths review required (`docs/agents/write-scope.md`).
 6. Open the pull request. Title `<effort>/NN: …`; the description holds the `write-scope:` line, each Acceptance criterion with its proof, the helpers used and the evidence. A mobile slice follows `docs/agents/device-flows.md`.
 7. **Before `built`:** rebase onto the integration lane until mergeable; run the full test graph and the typecheck of packages you edited; `pnpm check:review-gate` clean; all required GitHub checks green (`node scripts/wait-for-checks.mjs <pr>`; never ask the human whether CI is green); a new required env wired into every workflow that boots that process; the diff re-read against the design lock and architecture lock. Then set `Status: built`. Do not merge.
@@ -34,10 +34,10 @@ If a check fails, change nothing and say which one. Never start a ticket with `S
 
 Judge only, in a context that did not write the code. The first pass is complete: every hard finding, not the first three.
 
-1. `/code-review` (Standards + Spec). The spec source is the whole ticket (What to build and Acceptance criteria) plus the effort's spec.
+1. `/review`: every acceptance criterion and What to build clause against its evidence, each new test broken to see it go red, findings sorted by `.cursor/skills/review/BAR.md`. The spec source is the whole ticket (What to build and Acceptance criteria) plus the effort's spec.
 2. All required checks on the pull request are green and it is mergeable. Pending checks → wait.
 3. Write one pull request comment: pass with a verdict per Acceptance criterion, or fail with every finding (file, what is wrong, what done looks like). A pass ticks the criteria `[x]` in the ticket file. A fail goes back to the same branch and pull request.
-4. Max five review rounds; then set `needs-decision` and say why under Notes.
+4. Max three review rounds; then set `needs-decision` and say why under Notes.
 
 ## Landing
 

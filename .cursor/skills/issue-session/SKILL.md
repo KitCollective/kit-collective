@@ -1,6 +1,6 @@
 ---
 name: issue-session
-description: Desktop pipeline for one named ticket or a batch — implement, isolated code-review with a fix loop, then hand the pull request to Nicklas. Sequential or parallel.
+description: Desktop pipeline for one named ticket or a batch — build, isolated review with a fix loop, then hand the pull request to Nicklas. Sequential or parallel.
 disable-model-invocation: true
 ---
 
@@ -8,17 +8,17 @@ disable-model-invocation: true
 
 Load `factory.config.json` then `WORKFLOW.md`. Resolve names from [../_shared/factory.md](../_shared/factory.md). The tracker contract is `docs/agents/issue-tracker.md`.
 
-Run the **pipeline** on the tickets the human named: implement until the pre-review gate is clean, **fresh review** in an isolated sub-agent, **fix the class** when review returns work, then hand the pull request to Nicklas, who merges into `lanes.integration`. A **batch** is several tickets in one invocation — sequential or parallel.
+Run the **pipeline** on the tickets the human named: build until `build` ends in pass, **fresh review** in an isolated sub-agent, **fix the class** when review returns work, then hand the pull request to Nicklas, who merges into `lanes.integration`. A **batch** is several tickets in one invocation — sequential or parallel.
 
 This skill is Desktop / Cloud Agent. Nothing dispatches by itself: this session is the runtime, and only for the tickets named.
 
 ## Factory twist
 
-- Follow [implement/SKILL.md](../implement/SKILL.md) by reading it. Do not slash-invoke `/implement` (user-invoked skills cannot fire each other).
-- Invoke `/code-review` only inside a **fresh** Task sub-agent (empty conversation, judge only). The parent never treats its own reading of the diff as the pass verdict.
+- Follow [build/SKILL.md](../build/SKILL.md) by reading it. Do not slash-invoke `/build` (user-invoked skills cannot fire each other).
+- Invoke `/review` only inside a **fresh** Task sub-agent (empty conversation, judge only). The parent never treats its own reading of the diff as the pass verdict.
 - Invoking this skill is **not** merge permission. Nicklas merges; the session never merges and never enables auto-merge. Follow [land/SKILL.md](../land/SKILL.md) only to verify a merge he made.
 - Statuses are the ones in `docs/agents/issue-tracker.md`. Do not invent others. Only Nicklas moves `draft` to `ready`.
-- `/tdd`, `/signal-up`, `/diagnosing-bugs`, `/codebase-design` may run from inside the implement follow-through (model-invoked).
+- `/tdd`, `/signal-up`, `/diagnosing-bugs`, `/codebase-design` may run from inside the build follow-through (model-invoked).
 
 ## Inputs
 
@@ -64,9 +64,9 @@ node -e 'process.stdout.write(JSON.stringify({body:require("fs").readFileSync(0,
 
 It prints one JSON line with `plan`, `roles`, `engineerModel` (add `--red-audits <n>` and `--replan` when they apply). Spawn the **lead** (`.cursor/agents/lead.md`, strong model) in a fresh Task sub-agent with the ticket reference, mode `start` and that line. It writes `### Plan` under `## Notes` and returns `LEAD-RESULT <effort>/NN plan|plan-approval|stop <sentence>`. `plan-approval` and `stop` end this ticket's run until a person answers; `plan` goes on. A resumed ticket that already has `### Plan` skips the lead. The lead is spawned at start and at replan, never by the implementer.
 
-### 4. Implement
+### 4. Build
 
-Follow [implement/SKILL.md](../implement/SKILL.md), which **reads** `### Plan` instead of planning, through its pre-review gate. Set `built` only when that gate is true. Do not merge.
+Follow [build/SKILL.md](../build/SKILL.md), which **reads** `### Plan` instead of planning, through its last step. Set `built` only when its Done when is pass. Do not merge.
 
 ### 5. Fresh review
 
@@ -74,7 +74,7 @@ Follow [implement/SKILL.md](../implement/SKILL.md), which **reads** `### Plan` i
 
 The combined gates (`node scripts/gate.mjs pre-review <pr> --issue <KIT-n>` and, after the reviewer, `node scripts/gate.mjs review <pr> --issue <KIT-n>`) read Linear and are **not run** for a local ticket (ADR-0079). The commands above and the matrix validation below stand in for them.
 
-Spawn one Task (`subagent_type` `generalPurpose`, or `bugbot` only if the human asked for Bugbot). Prompt: read `.cursor/skills/code-review/SKILL.md` and run it on this ticket's PR / merge-base diff, with the previous verdict comment and `lastReviewSha` when there is one. Return every hard finding; do not stop at three. Write the verdict comment body to a file outside the repo. The parent runs `node scripts/review-matrix.mjs validate <file>`, posts the file unchanged as a PR comment, and takes no verdict from an incomplete matrix or from a sub-agent that returned none.
+Spawn one Task (`subagent_type` `generalPurpose`, or `bugbot` only if the human asked for Bugbot). Prompt: read `.cursor/skills/review/SKILL.md` and run it on this ticket's PR / merge-base diff, with the previous verdict comment and `lastReviewSha` when there is one. Return every hard finding; do not stop at three. Write the verdict comment body to a file outside the repo. The parent runs `node scripts/review-matrix.mjs validate <file>`, posts the file unchanged as a PR comment, and takes no verdict from an incomplete matrix or from a sub-agent that returned none.
 
 Parent aggregates:
 
@@ -89,7 +89,7 @@ Otherwise the ticket goes back to `in-progress`. The full finding set is in the 
 
 **Replan.** When the feedback shows the plan itself was wrong (wrong file split, a missing Role, a path outside the write-scope) or the implementer recorded a plan conflict under `## Notes`, spawn the lead again with mode `replan` and the `### Review feedback`, and run the implementer on the strong model. Otherwise the lead is not spawned again.
 
-Then resume implement: **fix the class**, not the cited file. Re-run the pre-review gate. Return to step 5.
+Then resume `build`: **fix the class**, not the cited file. Run its steps again from Fix round. Return to step 5.
 
 Max five review rounds, and max five CI-fail cycles: then `needs-decision` with the reason under `## Notes`.
 

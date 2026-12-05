@@ -13,7 +13,7 @@ Write a handoff document summarising the current conversation so a fresh agent c
 ## Factory twist
 
 - **Where it goes.** Default: OS temp (`$TMPDIR/handoff-<timestamp>.md`) — nothing lands in the repo. If the next session is another agent **on this repo** (Cloud Agent, colleague, new directory), write `{paths.specs}/<effort>/handoff.md` so the file travels.
-- **Suggested skills** use this factory’s names: `/grill-with-docs` not `/grill-me`, `/ask-me` not `/ask-matt`, `/to-spec` / `/implement` / `/tdd` / `/land`.
+- **Suggested skills** use this factory’s names: `/grill-with-docs` not `/grill-me`, `/ask-me` not `/ask-matt`, `/to-spec` / `/build` / `/tdd` / `/land`.
 - **Redact** secrets, cookies, `Authorization` headers, API keys, connection strings. Write `[REDACTED]`.
 - A handoff does not change a ticket's status, open a PR, or `/land`.
 

@@ -10,7 +10,7 @@ Load `factory.config.json` then `WORKFLOW.md`. Specs and tickets are local files
 - Nothing dispatches by itself. A ticket starts only when Nicklas names it, its `Status` is `ready` and every ticket blocking it is `merged`.
 - A session never claims Triage work: a `triage` file, `signal-up` or proposal, is never started and never set to `ready` by an agent.
 - One ticket → one branch from `lanes.integration` → one pull request into that lane.
-- Review is judge-only: `/code-review` clean **and** required GitHub CI/CD checks green, in a context that did not write the code.
+- Review is judge-only: `/review` clean **and** required GitHub CI/CD checks green, in a context that did not write the code.
 - Nicklas merges. Never push to `lanes.staging` or `lanes.production`.
 - Product Coolify MCP and `kc_seed_mcp` stay Desktop or Cloud Agent wiring.
 - Domain helpers live in `paths.helpers`. They do not get their own tickets.

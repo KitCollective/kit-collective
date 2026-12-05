@@ -1,21 +1,25 @@
 ---
 name: build
-description: Use when a ready ticket or a review finding needs code. Frame, red test, smallest green, prove, subtract. Not for judging finished work; use review.
+description: Use when a ready ticket or a review finding needs code. Frame, red test, smallest green, prove, subtract, open the pull request. Not for judging finished work; use review.
 ---
 Kind: Procedure
 Starts: model
-Reads: the ticket including Notes, its spec, the code and tests at the ticket's seams
+Reads: the ticket including Notes and its `### Plan`, its spec, the code and tests at the ticket's seams, `docs/design-system.md` when UI changes, `.scratch/Architecture/tech-stack.md` when Nest `/v1` or auth changes
 You own: a change that is correct, small, inside its write-scope and proven.
+
+This run may, without asking again: commit, push, and open or update one pull request into the integration lane. That yes holds for this run only and is never passed to another session. Merging stays with Nicklas.
 
 ## Steps
 
-1. **Frame.** Write two lines in your notes: the goal the ticket's user sees, and the smallest change that meets it. Copy the `write-scope:` globs. Map each acceptance criterion and each What to build clause to one observable behaviour and the seam where a test sees it. Done when every criterion has a seam, or is noted as having none.
+1. **Frame.** Write two lines in your notes: the goal the ticket's user sees, and the smallest change that meets it. Copy the `write-scope:` globs. Map each acceptance criterion and each What to build clause to one observable behaviour and the seam where a test sees it. Follow `### Plan` when the Notes hold one. Done when every criterion has a seam, or is noted as having none.
 2. **Fix round only.** Read the finding's proof first. Name the class of the mistake and grep for every other place it can live. Done when each instance is listed.
 3. **Red.** For each behaviour, write the test through the seam's public interface. Cover every field the criterion names and its reverse case. Run that one file. Done when it fails on the assertion, for the reason the ticket describes, and the failing line is in your notes. No production code before this.
 4. **Green.** Write the smallest code that turns the tests green. Done when they pass and you added no abstraction, option or layer the ticket does not need.
-5. **Prove.** Call the Skill tool with "verify". Done when every line it lists for the touched areas passes, or a red line is shown red on the base too.
-6. **Subtract.** Read the whole diff against the base. Delete dead branches, unused exports, narrating comments, guards for impossible states and debug logging. Run step 5 again. Done when green after the cut.
-7. **Commit.** One commit per coherent step, saying what changed and why. Push. Done when the branch is on `origin`.
+5. **Break it.** For each new test, break the behaviour it guards in the production code, run the test, and restore. Done when each went red on the break; a test that stayed green is rewritten until it does.
+6. **Prove.** Call the Skill tool with "verify". Done when every line it lists for the touched areas passes, or a red line is shown red on the base too.
+7. **Subtract.** Read the whole diff against the base. Delete dead branches, unused exports, narrating comments, guards for impossible states and debug logging. Run step 6 again. Done when green after the cut.
+8. **Commit.** One commit per coherent step, saying what changed and why. Merge the integration lane in when behind; never rewrite a pushed branch. Push. Done when the branch is on `origin`.
+9. **Pull request.** Open or update one pull request into the integration lane, titled `<effort>/NN: ...`. Copy the ticket's `write-scope:` line verbatim into the PR body, on its own line; CI's scope check reads it. Then wait for every required check with `node scripts/wait-for-checks.mjs <pr> --timeout 480`. Wait in the foreground, in this turn: on exit 2 run it again, at most 5 times in all; exit 5 names its cause, report it and do not retry. Never a watch flag, a sleep or a loop. Done when exit 0, or the red or pending check is named.
 
 No fast test can see the behaviour (pure styling, copy, a native-only effect): say why in one line and take the closest proof from `verify`. Never assert on source text when a seam exists.
 
@@ -31,7 +35,7 @@ No fast test can see the behaviour (pure styling, copy, a native-only effect): s
 
 ## Done when
 
-- pass: every criterion has a test that went red first and is green now, and `verify` passed.
+- pass: every criterion has a test that went red first and red again when broken, it is green now, `verify` passed and the required checks are green.
 - fail: a check you caused is still red; name it.
 - not verified: a criterion has no seam a test can see; name it and the closest proof.
 - blocked: the work needs a file outside `write-scope:` that is not a test or fixture in a package the scope already touches, or any trust-root path. Name the file and why.
@@ -42,15 +46,17 @@ Nothing beyond the Engineer's stops. A file outside `write-scope:` is checked by
 
 ## Reply
 
-To the Engineer: per criterion the test as `file :: name` with its red line, the `verify` results, each file outside `write-scope:` with why, the principles that changed a decision, and what could not be proven.
+To the Engineer: per criterion the test as `file :: name` with its red line and its break, the `verify` results, the required checks, each file outside `write-scope:` with why, the principles that changed a decision, and what could not be proven.
 
 ## Hard rules
 
 - Edit an existing test to pass only when the ticket changes that behaviour; say so in the pull request.
+- Out-of-scope findings go through `signal-up`, never into this diff.
+- A new required env that a process checks at boot is set in every `.github/workflows/**` job that boots that process.
 - Leave ticket status to the Engineer.
 
 ## Tests
 
 Should start: "byg opgave 01", "fix the review findings on PR 712". Should not start: "review PR 712", "skriv opgaverne".
-Good run: the red line is in the notes before the first line of production code.
-Bad run: a test written after the code, or one that never failed.
+Good run: the red line is in the notes before the first line of production code, and each test went red when its behaviour was broken.
+Bad run: a test written after the code, one that never failed, or a pull request opened without its `write-scope:` line.

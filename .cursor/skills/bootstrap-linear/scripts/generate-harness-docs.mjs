@@ -74,7 +74,7 @@ If you find a genuine contradiction, surface it instead of picking a side quietl
 | --- | --- | --- |
 | \`factory.config.json\` | This product’s names, team key, lanes, labels. Copy from \`factory.config.example.json\` on a new repo. | Yes — per project. |
 | \`.cursor/skills/\` | Working skills. Matt’s loop copied in, then this factory’s twist. YAML in \`agents/\`. | Yes — keep generic. |
-| \`${helpers}/\` | Domain helpers spawned from \`/implement\` / \`/tdd\`. Product specialization. | Yes — per project. |
+| \`${helpers}/\` | Domain helpers spawned from \`/build\` / \`/tdd\`. Product specialization. | Yes — per project. |
 
 Factory slash commands are the **Cursor** skills. Claude Code reads the same files through \`.claude/skills\` and \`.claude/agents\`, which are symlinks to the two \`.cursor\` folders: edit under \`.cursor\`, never under \`.claude\`.
 
@@ -142,7 +142,7 @@ Safely fast-forward the main repo's \`lanes.integration\` branch with \`origin\`
 
 ### Vendor Expo skills
 
-Official Expo/EAS skills live under \`.cursor/skills/expo/\` (not factory skills). \`/implement\` and the \`react-expo\` helper load \`expo-overview\` first, then the matching leaf. Checker \`/code-review\` Standards includes them when the diff touches \`apps/mobile\` or EAS. Product docs win on conflict. Do not recreate \`.agents/\`.
+Official Expo/EAS skills live under \`.cursor/skills/expo/\` (not factory skills). \`/build\` and the \`react-expo\` helper load \`expo-overview\` first, then the matching leaf. Checker \`/review\` Standards includes them when the diff touches \`apps/mobile\` or EAS. Product docs win on conflict. Do not recreate \`.agents/\`.
 
 ### Prototype, research, handoff, wizard
 
@@ -150,7 +150,7 @@ Throwaway design question: \`/prototype\`. Visual lock: \`/to-design\`. Cited pr
 
 ### Planning stack
 
-\`/grill-with-docs\` → \`/to-design\` (when UI needs shared rules) → \`/to-spec\` → \`/to-tickets\` → planner claims (\`${dispatch}\` + \`ready-for-agent\` + unblocked) → \`/implement\` (\`/tdd\`) → checker → Auto-merge or ${approver} to Merging → \`/land\` into \`${integration}\`. Milestone complete → staging. See \`docs/agents/planning-stack.md\`.
+\`/grill-with-docs\` → \`/to-design\` (when UI needs shared rules) → \`/to-spec\` → \`/to-tickets\` → planner claims (\`${dispatch}\` + \`ready-for-agent\` + unblocked) → \`/build\` (\`/tdd\`) → checker → Auto-merge or ${approver} to Merging → \`/land\` into \`${integration}\`. Milestone complete → staging. See \`docs/agents/planning-stack.md\`.
 
 **Runtime**: Desktop \`/issue-session\`, started by ${approver} for named issues. No dispatch worker runs: the PI worker was archived on 2026-09-01 (\`docs/agents/pi-harness-archived.md\`), so nothing claims \`${dispatch}\` + \`ready-for-agent\` by itself. Worker-only steps in \`WORKFLOW.md\` and \`docs/agents/automations.md\` describe the archived worker. Coolify MCP and \`kc_seed_mcp\` are Desktop / Cloud Agent wiring. The isolated bb-harness machine and how an AFK developer (\`afk-developer\`) run is started: \`docs/agents/bb-harness.md\`.
 

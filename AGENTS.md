@@ -30,7 +30,7 @@ If you find a genuine contradiction, surface it instead of picking a side quietl
 | --- | --- | --- |
 | `factory.config.json` | This product’s names, lanes, tracker paths. Copy from `factory.config.example.json` on a new repo. | Yes — per project. |
 | `.cursor/skills/` | Working skills. Matt’s loop copied in, then this factory’s twist. YAML in `agents/`. | Yes — keep generic. |
-| `.cursor/agents/` | Domain helpers spawned from `/implement` / `/tdd`. Product specialization. | Yes — per project. |
+| `.cursor/agents/` | Domain helpers spawned from `/build` / `/tdd`. Product specialization. | Yes — per project. |
 
 Factory slash commands are the **Cursor** skills. Claude Code reads the same files through `.claude/skills` and `.claude/agents`, which are symlinks to the two `.cursor` folders: edit under `.cursor`, never under `.claude`.
 
@@ -98,7 +98,7 @@ Safely fast-forward the main repo's `lanes.integration` branch with `origin` (st
 
 ### Vendor Expo skills
 
-Official Expo/EAS skills live under `.cursor/skills/expo/` (not factory skills). `/implement` and the `react-expo` helper load `expo-overview` first, then the matching leaf. Review's `/code-review` Standards includes them when the diff touches `apps/mobile` or EAS. Product docs win on conflict. Do not recreate `.agents/`.
+Official Expo/EAS skills live under `.cursor/skills/expo/` (not factory skills). `/build` and the `react-expo` helper load `expo-overview` first, then the matching leaf. Review's `/review` Standards includes them when the diff touches `apps/mobile` or EAS. Product docs win on conflict. Do not recreate `.agents/`.
 
 ### Prototype, research, handoff, wizard
 
@@ -106,7 +106,7 @@ Throwaway design question: `/prototype`. Visual lock: `/to-design`. Cited primar
 
 ### Planning stack
 
-`/grill-with-docs` → `/to-design` (when UI needs shared rules) → `/to-spec` → `/to-tickets` → Nicklas approves and starts a session → `/implement` (`/tdd`) → pull request → review → Nicklas merges into `development`. Milestone complete → staging. See `docs/agents/planning-stack.md`.
+`/grill-with-docs` → `/to-design` (when UI needs shared rules) → `/to-spec` → `/to-tickets` → Nicklas approves and starts a session → `/build` (`/tdd`) → pull request → review → Nicklas merges into `development`. Milestone complete → staging. See `docs/agents/planning-stack.md`.
 
 **Runtime**: a Desktop or Claude Code session Nicklas starts for named tickets (`/issue-session`). Nothing dispatches by itself. Coolify MCP and `kc_seed_mcp` are Desktop / Cloud Agent wiring.
 
@@ -116,7 +116,7 @@ Throwaway design question: `/prototype`. Visual lock: `/to-design`. Cited primar
 2. `/to-design` — HITL visual lock into `docs/design-system.md` when agents will implement UI
 3. `/to-spec` — `.scratch/<effort>/spec.md` and its milestones
 4. `/to-tickets` — vertical slices as ticket files; the quiz step is the approval to `ready`
-5. Nicklas starts a session → implement → pull request with evidence → review
+5. Nicklas starts a session → build → pull request with evidence → review
 6. Nicklas merges into `development`; the session marks the ticket `merged`. A complete **milestone** then `staging` / `production` promotions
 
 Product truth lives under `.scratch`. If a spec fights a stack lock, change the lock first.
