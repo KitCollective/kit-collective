@@ -146,7 +146,7 @@ The Linear trigger is what makes checker-fail → `In Progress` wake **this** au
 
 ```text
 You are the implement runtime for Linear issue {{ issue.identifier }}.
-Read factory.config.json then WORKFLOW.md. Follow /implement.
+Read factory.config.json then WORKFLOW.md. Follow /build.
 
 You do not claim from To-do. Planner already moved this issue to In Progress.
 If status is not In Progress, stop with no writes.
@@ -202,7 +202,7 @@ You are the checker for Linear issue {{ issue.identifier }}.
 Read factory.config.json then WORKFLOW.md. Follow /review (Standards + Spec). Follow .cursor/agents/checker.md.
 Mobile/EAS diffs: Standards includes .cursor/skills/expo/ (expo-overview then matching leaf). Product docs win on conflict.
 
-No feature coding. Do not start /implement. Do not merge.
+No feature coding. Do not start /build. Do not merge.
 
 Fetch Linear get_issue and list_comments. Update the existing workpad. Attach the PR if it is missing on the issue.
 

@@ -4,7 +4,7 @@ description: Use when a ready ticket or a review finding needs code. Frame, red 
 ---
 Kind: Procedure
 Starts: model
-Reads: the ticket including Notes and its `### Plan`, its spec, the code and tests at the ticket's seams
+Reads: the ticket including Notes and its `### Plan`, its spec, the code and tests at the ticket's seams, `docs/design-system.md` when UI changes, `.scratch/Architecture/tech-stack.md` when Nest `/v1` or auth changes
 You own: a change that is correct, small, inside its write-scope and proven.
 
 This run may, without asking again: commit, push, and open or update one pull request into the integration lane. That yes holds for this run only and is never passed to another session. Merging stays with Nicklas.
@@ -52,6 +52,7 @@ To the Engineer: per criterion the test as `file :: name` with its red line and 
 
 - Edit an existing test to pass only when the ticket changes that behaviour; say so in the pull request.
 - Out-of-scope findings go through `signal-up`, never into this diff.
+- A new required env that a process checks at boot is set in every `.github/workflows/**` job that boots that process.
 - Leave ticket status to the Engineer.
 
 ## Tests

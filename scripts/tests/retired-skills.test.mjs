@@ -9,7 +9,7 @@ import { test } from "node:test";
 const HISTORY = [/^docs\/adr\//, /^\.scratch\//, /^\.cursor\/skills\/NOTICE\.md$/];
 
 const CALLS = [
-  /(^|[^\w.-])\/implement(?![\w.-])/,
+  /(^|[^\w.-])\/implement(?![\w-]|\.\w)/,
   /skills\/implement\//,
   /`implement`/,
   /"implement"\s*:/,
@@ -29,6 +29,7 @@ test("a call to a retired skill is recognised, ordinary words are not", () => {
   assert.equal(callsRetiredSkill("Follow `/implement` for one ticket."), true);
   assert.equal(callsRetiredSkill("Read .cursor/skills/implement/SKILL.md"), true);
   assert.equal(callsRetiredSkill("run /code-review on the diff"), true);
+  assert.equal(callsRetiredSkill("Follow /implement."), true);
   assert.equal(callsRetiredSkill('    "implement": {'), true);
   assert.equal(callsRetiredSkill("This skill does not implement screens."), false);
   assert.equal(callsRetiredSkill("node scripts/generate-pi-implement-context.mjs"), false);
