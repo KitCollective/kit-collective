@@ -40,12 +40,6 @@ export type {
   JerseyNumbersFetcher,
   ListClubSeasonPairsParams,
 } from "./fetch/adapter.js";
-export {
-  createApifyFetchAdapter,
-  createLiveApifyFetchAdapter,
-  PINNED_ACTOR_ID,
-  SQUADS_DATASET,
-} from "./fetch/apify-adapter.js";
 export { createFixtureFetchAdapter } from "./fetch/fixture-adapter.js";
 export {
   type JerseyNumberParse,
