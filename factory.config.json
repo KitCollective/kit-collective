@@ -188,6 +188,7 @@
           ".cursor/**",
           ".agents/**",
           ".claude/**",
+          ".grok/**",
           ".bb/**",
           ".github/**",
           "apps/mobile/.maestro/**",
