@@ -41,8 +41,11 @@ export type StackOrigin = { slot: Point; width: number };
 
 type StageRowsProps = {
   view: StageRowsView;
-  /** The stacks the rows grow from, in the rows' order; the loose photos' stack last. */
-  origins: readonly StackOrigin[];
+  /**
+   * The stacks the rows grow from, in the rows' order; the loose photos' stack last. A row grouped
+   * after beat 3 has no stack (null) and fades in below the rows already shown.
+   */
+  origins: readonly (StackOrigin | null)[];
   /** When each row starts its move, from `rowFlights`. */
   startAt: readonly number[];
   timing: StageTiming;
