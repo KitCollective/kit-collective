@@ -2828,6 +2828,90 @@ img.monogram-slot {
   }
 }
 
+/* Ticket 48: the Vision Matcher. The miss ranking is a ranked list with a bar per reason (no chart),
+ * the Ratio cell is a 6 px bar and the figure in mono, a Save leads with its jersey's 3:4 photo, and
+ * a team's aliases sit above its records, divided by a hairline (docs/design-system.md, Revision
+ * 2026-12-04: cell types, lines not boxes). */
+.miss-ranking {
+  margin: var(--space-inset-md) 0;
+  padding-bottom: var(--space-inset-md);
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.miss-ranking h3 {
+  margin: 0 0 var(--space-gap-md);
+}
+
+.miss-ranking-list {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 320px) max-content;
+  gap: var(--space-gap-sm) var(--space-gap-md);
+  align-items: center;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.miss-ranking-list li {
+  display: contents;
+}
+
+.ratio-cell {
+  display: inline-flex;
+  gap: var(--space-gap-sm);
+  align-items: center;
+}
+
+.ratio-bar {
+  display: inline-block;
+  width: 100%;
+  min-width: 48px;
+  height: 6px;
+  overflow: hidden;
+  border-radius: var(--radius-pill);
+  background: var(--fill-secondary);
+}
+
+.ratio-bar-fill {
+  display: block;
+  height: 100%;
+  border-radius: var(--radius-pill);
+  background: var(--fill-primary);
+}
+
+.jersey-slot {
+  display: inline-flex;
+  flex-shrink: 0;
+  width: 36px;
+  height: 48px;
+  overflow: hidden;
+  border-radius: var(--radius-sm);
+  background: var(--fill-secondary);
+}
+
+.jersey-slot img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.club-aliases {
+  margin-bottom: var(--space-inset-lg);
+  padding-bottom: var(--space-inset-lg);
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.club-alias {
+  display: flex;
+  gap: var(--space-gap-md);
+  align-items: center;
+}
+
+.club-alias .btn {
+  margin-left: auto;
+}
+
 /* Ticket 46: Identity, jersey. The Collector's photo at 36 × 48 (3:4), an empty slot without one. */
 .jersey-thumb {
   display: inline-flex;

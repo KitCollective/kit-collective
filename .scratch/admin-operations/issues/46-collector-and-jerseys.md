@@ -2,7 +2,7 @@
 
 Status: built
 Blocked by: 42, 43
-write-scope: apps/admin/src/**, .scratch/admin-operations/**, packages/api-contract/src/admin/**, packages/api-contract/src/index.ts, apps/api/src/admin/**, apps/api/tests/**
+write-scope: apps/admin/src/**, .scratch/admin-operations/**, packages/api-contract/src/admin/**, packages/api-contract/src/index.ts, packages/api-contract/tests/**, apps/api/src/admin/**, apps/api/tests/**
 Stories: 89 to 93 for Collectors' pages and UserJerseys
 
 ## What to build

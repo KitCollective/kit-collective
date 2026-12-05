@@ -1,49 +1,23 @@
 import {
   type AdminCollectorJerseyIndexRow,
-  type AdminVisionImproveRow,
-  type AdminVisionLabelFieldHits,
-  type AdminVisionLabelIdentity,
-  type AdminVisionLabelRow,
   adminCollectorJerseyIndexSchema,
   adminCollectorListSchema,
-  adminVisionImproveRowSchema,
-  adminVisionImprovesSchema,
-  adminVisionLabelsSchema,
-  VISION_EVAL_CLASSES,
-  VISION_EVAL_FIELD_HIT_KEYS,
-  VISION_USER_ACTIONS,
-  type VisionEvalClass,
-  type VisionUserAction,
 } from "@kit/api-contract";
 import { type KeyboardEvent, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { apiFetch } from "../api/client.js";
 import { useApiResource } from "../api/use-api-resource.js";
 import { useAuth } from "../auth/AuthProvider.js";
 import { useAdminChrome } from "../components/AdminShell.js";
 import { AuthenticatedImage } from "../components/AuthenticatedImage.js";
 import { HeaderSearch } from "../components/HeaderSearch.js";
 import { oneOf, useListAddress } from "../components/list-address.js";
-import { Sheet } from "../components/Sheet.js";
-import { lastPage, pageParams, TablePagination } from "../components/TablePagination.js";
-import { useToast } from "../components/Toast.js";
+import { pageParams, TablePagination } from "../components/TablePagination.js";
 import { AuditTable } from "./AuditTable.js";
-import { formatAuthDateTime } from "./auth-event-labels.js";
 import { CollectorsTable } from "./CollectorsTable.js";
 import { ConversationsTable } from "./ConversationsTable.js";
 import { ReportsTable } from "./ReportsTable.js";
 
-const USER_DATA_TABLES = [
-  "user",
-  "jersey",
-  "vision-labels",
-  "vision-improve",
-  "audit",
-  "reports",
-  "conversations",
-] as const;
-
-const FIELD_HIT_ORDER = VISION_EVAL_FIELD_HIT_KEYS;
+const USER_DATA_TABLES = ["user", "jersey", "audit", "reports", "conversations"] as const;
 
 export type UserDataTable = (typeof USER_DATA_TABLES)[number];
 
@@ -53,10 +27,6 @@ function tableLabel(table: UserDataTable): string {
       return "Users";
     case "jersey":
       return "Jerseys";
-    case "vision-labels":
-      return "Vision labels";
-    case "vision-improve":
-      return "Vision improve";
     case "audit":
       return "Audit";
     case "reports":
@@ -78,8 +48,6 @@ function tableSearchPlaceholder(table: UserDataTable): string | null {
       return null;
     case "jersey":
       return "Search jerseys";
-    case "vision-labels":
-    case "vision-improve":
     case "audit":
     case "reports":
       return null;
@@ -98,10 +66,6 @@ function columnCount(table: UserDataTable): number {
       return 5;
     case "jersey":
       return 5;
-    case "vision-labels":
-      return 7;
-    case "vision-improve":
-      return 6;
     case "audit":
     case "reports":
     case "conversations":
@@ -113,48 +77,8 @@ function columnCount(table: UserDataTable): number {
   }
 }
 
-function titleCaseToken(value: string): string {
-  return value.slice(0, 1).toUpperCase() + value.slice(1);
-}
-
-function formatEvalClass(value: VisionEvalClass): string {
-  return titleCaseToken(value);
-}
-
-function formatUserAction(value: VisionUserAction | null): string {
-  return value == null ? "—" : titleCaseToken(value);
-}
-
-function formatIdentityLabels(identity: AdminVisionLabelIdentity): string {
-  const parts = [
-    identity.clubLabel,
-    identity.nationalTeamLabel,
-    identity.seasonLabel,
-    identity.type,
-    identity.catalogKitLabel,
-    identity.playerLabel,
-    identity.patchLabel,
-  ].filter((part): part is string => Boolean(part));
-  return parts.length > 0 ? parts.join(" · ") : "—";
-}
-
-function formatFieldHits(hits: AdminVisionLabelFieldHits): string {
-  const labels = FIELD_HIT_ORDER.filter((key) => hits[key]).map((key) =>
-    key === "catalogKitId" ? "kit" : key,
-  );
-  return labels.length > 0 ? labels.join(" · ") : "—";
-}
-
-function formatHitRateCaption(caption: string): string {
-  return caption.startsWith("Hit rate") ? caption : `Hit rate ${caption}`;
-}
-
-function formatLatency(latencyMs: number | null | undefined): string {
-  return latencyMs == null ? "—" : `${latencyMs} ms`;
-}
-
 /**
- * A place's User Data tables (ticket 41: Reports, Security, Vision Matcher …). Without `tables` the
+ * A place's User Data tables (ticket 41: Reports, Conversations, Jerseys, Audit). Without `tables` the
  * page shows every table behind chips, as the old User Data place did.
  */
 export function CollectorsPage({ tables }: { tables?: readonly UserDataTable[] } = {}) {
@@ -164,20 +88,9 @@ export function CollectorsPage({ tables }: { tables?: readonly UserDataTable[] }
   const { params: address, page, q: addressSearch, change } = useListAddress();
   const shownTables = tables ?? USER_DATA_TABLES;
   const table = oneOf(shownTables, address.get("table")) ?? shownTables[0] ?? "user";
-  const classFilter = oneOf(VISION_EVAL_CLASSES, address.get("class")) ?? "";
-  const userActionFilter = oneOf(VISION_USER_ACTIONS, address.get("action")) ?? "";
   const searchLabel = tableSearchPlaceholder(table);
   const q = searchLabel ? addressSearch : "";
   const [focusedRowIndex, setFocusedRowIndex] = useState(0);
-  const [pendingImproveId, setPendingImproveId] = useState<string | null>(null);
-  // The proposal and decision the Sheet asks about (ticket 42).
-  const [deciding, setDeciding] = useState<{
-    row: AdminVisionImproveRow;
-    action: "apply" | "dismiss";
-  } | null>(null);
-  const toast = useToast();
-  const [improveFailure, setImproveFailure] = useState<string | null>(null);
-  const [improveDecisions, setImproveDecisions] = useState(0);
   function pathOf(shown: UserDataTable, path: string): string | null {
     if (table !== shown) {
       return null;
@@ -185,12 +98,6 @@ export function CollectorsPage({ tables }: { tables?: readonly UserDataTable[] }
     const params = pageParams(page);
     if (q) {
       params.set("q", q);
-    }
-    if (table === "vision-labels" && classFilter) {
-      params.set("class", classFilter);
-    }
-    if (table === "vision-labels" && userActionFilter) {
-      params.set("user_action", userActionFilter);
     }
     return `${path}?${params}`;
   }
@@ -203,16 +110,6 @@ export function CollectorsPage({ tables }: { tables?: readonly UserDataTable[] }
       adminCollectorJerseyIndexSchema,
       { failure: "Failed to load jerseys" },
     ),
-    "vision-labels": useApiResource(
-      pathOf("vision-labels", "/admin/vision/labels"),
-      adminVisionLabelsSchema,
-      { failure: "Failed to load Vision labels" },
-    ),
-    "vision-improve": useApiResource(
-      pathOf("vision-improve", "/admin/vision/improve"),
-      adminVisionImprovesSchema,
-      { failure: "Failed to load Vision improve", revision: improveDecisions },
-    ),
   };
   // The Audit, Reports and Conversations tables read their own lists.
   const {
@@ -223,23 +120,12 @@ export function CollectorsPage({ tables }: { tables?: readonly UserDataTable[] }
     ? { data: null, error: null, loading: false }
     : lists[table];
   const jerseys = lists.jersey.data;
-  const visionLabels = lists["vision-labels"].data;
-  const visionImprove = lists["vision-improve"].data;
 
   useEffect(() => {
     if (list) {
       setFocusedRowIndex(0);
     }
   }, [list]);
-
-  // The last row of the last page was decided.
-  const pastImproves = visionImprove !== null && page > lastPage(visionImprove.total);
-  const lastImprovePage = visionImprove ? lastPage(visionImprove.total) : 0;
-  useEffect(() => {
-    if (pastImproves) {
-      change({ page: lastImprovePage, replace: true });
-    }
-  }, [pastImproves, lastImprovePage, change]);
 
   function openJersey(row: AdminCollectorJerseyIndexRow) {
     navigate(`/collectors/${row.userId}/jerseys/${row.id}`);
@@ -292,59 +178,6 @@ export function CollectorsPage({ tables }: { tables?: readonly UserDataTable[] }
   }
 
   const columns = columnCount(table);
-  const visionFiltersActive = classFilter !== "" || userActionFilter !== "";
-
-  function filterVisionLabels(filters: {
-    evalClass?: VisionEvalClass | "";
-    userAction?: VisionUserAction | "";
-  }) {
-    change({
-      set: {
-        class: filters.evalClass ?? classFilter,
-        action: filters.userAction ?? userActionFilter,
-      },
-    });
-    setFocusedRowIndex(0);
-  }
-
-  async function mutateVisionImprove(id: string, action: "apply" | "dismiss") {
-    if (!token) {
-      return;
-    }
-    setPendingImproveId(id);
-    setImproveFailure(null);
-    try {
-      const body = await apiFetch(`/admin/vision/improve/${id}/${action}`, {
-        token,
-        method: "POST",
-      });
-      if (body !== undefined) {
-        adminVisionImproveRowSchema.parse(body);
-      }
-      setDeciding(null);
-      toast.show({
-        message: action === "apply" ? "Proposal applied." : "Proposal dismissed.",
-        audit: {
-          action: action === "apply" ? "vision_improve.applied" : "vision_improve.dismissed",
-          targetType: "vision_improve",
-          targetId: id,
-        },
-      });
-    } catch (mutateError) {
-      setImproveFailure(
-        mutateError instanceof Error
-          ? mutateError.message
-          : action === "apply"
-            ? "Failed to apply Vision improve"
-            : "Failed to dismiss Vision improve",
-      );
-    } finally {
-      // Also after a refusal: someone else may have decided the row.
-      setImproveDecisions((decisions) => decisions + 1);
-      setPendingImproveId(null);
-    }
-  }
-
   return (
     <div className="list-page">
       {searchLabel ? (
@@ -373,7 +206,6 @@ export function CollectorsPage({ tables }: { tables?: readonly UserDataTable[] }
                 onClick={() => {
                   // A search belongs to the table it was typed for.
                   change({ set: { table: entityType, q: null } });
-                  setImproveFailure(null);
                   setFocusedRowIndex(0);
                 }}
               >
@@ -396,57 +228,6 @@ export function CollectorsPage({ tables }: { tables?: readonly UserDataTable[] }
               </button>
             )}
           </fieldset>
-        ) : null}
-        {table === "vision-labels" ? (
-          <>
-            <fieldset className="chip-group toolbar-chips">
-              <legend className="chip-group-legend">Class</legend>
-              <button
-                type="button"
-                className="chip"
-                aria-pressed={classFilter === ""}
-                onClick={() => filterVisionLabels({ evalClass: "" })}
-              >
-                All classes
-              </button>
-              {VISION_EVAL_CLASSES.map((value) => (
-                <button
-                  key={value}
-                  type="button"
-                  className="chip"
-                  aria-pressed={classFilter === value}
-                  onClick={() => filterVisionLabels({ evalClass: value })}
-                >
-                  {formatEvalClass(value)}
-                </button>
-              ))}
-            </fieldset>
-            <fieldset className="chip-group toolbar-chips">
-              <legend className="chip-group-legend">User action</legend>
-              <button
-                type="button"
-                className="chip"
-                aria-pressed={userActionFilter === ""}
-                onClick={() => filterVisionLabels({ userAction: "" })}
-              >
-                All actions
-              </button>
-              {VISION_USER_ACTIONS.map((value) => (
-                <button
-                  key={value}
-                  type="button"
-                  className="chip"
-                  aria-pressed={userActionFilter === value}
-                  onClick={() => filterVisionLabels({ userAction: value })}
-                >
-                  {formatUserAction(value)}
-                </button>
-              ))}
-            </fieldset>
-          </>
-        ) : null}
-        {table === "vision-labels" && visionLabels ? (
-          <span className="record-count">{formatHitRateCaption(visionLabels.hitRateCaption)}</span>
         ) : null}
       </div>
 
@@ -475,30 +256,7 @@ export function CollectorsPage({ tables }: { tables?: readonly UserDataTable[] }
                     <th scope="col">Type</th>
                     <th scope="col">User</th>
                   </tr>
-                ) : table === "vision-improve" ? (
-                  <tr>
-                    <th scope="col">Fingerprint</th>
-                    <th className="data-table-numeric" scope="col">
-                      Count
-                    </th>
-                    <th scope="col">Suggested</th>
-                    <th scope="col">Selected</th>
-                    <th scope="col">Last seen</th>
-                    <th scope="col">Actions</th>
-                  </tr>
-                ) : (
-                  <tr>
-                    <th scope="col">Class</th>
-                    <th scope="col">User action</th>
-                    <th scope="col">Suggested</th>
-                    <th scope="col">Selected</th>
-                    <th className="data-table-numeric" scope="col">
-                      Latency
-                    </th>
-                    <th scope="col">Model</th>
-                    <th scope="col">Field hits</th>
-                  </tr>
-                )}
+                ) : null}
               </thead>
               <tbody>
                 {loading ? (
@@ -528,110 +286,6 @@ export function CollectorsPage({ tables }: { tables?: readonly UserDataTable[] }
                       </div>
                     </td>
                   </tr>
-                ) : table === "vision-labels" &&
-                  (!visionLabels || visionLabels.rows.length === 0) ? (
-                  <tr>
-                    <td colSpan={columns}>
-                      <div className="empty-state data-table-empty">
-                        <h2>
-                          {visionFiltersActive ? "No Vision labels match" : "No Vision labels yet"}
-                        </h2>
-                        <p>
-                          {visionFiltersActive
-                            ? "Try a different class or user action, or clear your filters."
-                            : "Identity Vision labels from collector Save will appear here."}
-                        </p>
-                        {visionFiltersActive ? (
-                          <button
-                            type="button"
-                            className="btn btn-tertiary"
-                            onClick={() => filterVisionLabels({ evalClass: "", userAction: "" })}
-                          >
-                            Clear filters
-                          </button>
-                        ) : null}
-                      </div>
-                    </td>
-                  </tr>
-                ) : table === "vision-improve" &&
-                  (!visionImprove || visionImprove.rows.length === 0) ? (
-                  <tr>
-                    <td colSpan={columns}>
-                      <div className="empty-state data-table-empty">
-                        <h2>No Vision improve yet</h2>
-                        <p>
-                          Alias, coverage, and model proposals from collector Save will appear here.
-                        </p>
-                      </div>
-                    </td>
-                  </tr>
-                ) : table === "vision-labels" && visionLabels ? (
-                  visionLabels.rows.map((row: AdminVisionLabelRow, rowIndex) => (
-                    <tr
-                      key={row.jobId}
-                      tabIndex={rowIndex === focusedRowIndex ? 0 : -1}
-                      onFocus={() => setFocusedRowIndex(rowIndex)}
-                    >
-                      <td className="data-table-primary">{formatEvalClass(row.class)}</td>
-                      <td className="data-table-mono">{formatUserAction(row.userAction)}</td>
-                      <td>{formatIdentityLabels(row.suggested)}</td>
-                      <td>{formatIdentityLabels(row.selected)}</td>
-                      <td className="data-table-mono data-table-numeric">
-                        {formatLatency(row.latencyMs)}
-                      </td>
-                      <td className="data-table-mono">{row.model ?? "—"}</td>
-                      <td className="data-table-meta">{formatFieldHits(row.fieldHits)}</td>
-                    </tr>
-                  ))
-                ) : table === "vision-improve" && visionImprove ? (
-                  visionImprove.rows.map((row: AdminVisionImproveRow, rowIndex) => {
-                    const pending = pendingImproveId === row.id;
-                    return (
-                      <tr
-                        key={row.id}
-                        tabIndex={rowIndex === focusedRowIndex ? 0 : -1}
-                        onFocus={() => setFocusedRowIndex(rowIndex)}
-                      >
-                        <td className="data-table-mono">{row.fingerprint}</td>
-                        <td className="data-table-mono data-table-numeric">{row.count}</td>
-                        <td>{formatIdentityLabels(row.suggested)}</td>
-                        <td>{formatIdentityLabels(row.selected)}</td>
-                        <td className="data-table-meta">{formatAuthDateTime(row.lastSeenAt)}</td>
-                        <td className="data-table-row-actions">
-                          {row.status === "proposed" ? (
-                            <div className="data-table-row-actions-cluster">
-                              <button
-                                type="button"
-                                className="btn btn-secondary"
-                                disabled={pendingImproveId !== null}
-                                aria-busy={pending}
-                                aria-label={`Apply ${row.fingerprint}`}
-                                onClick={() => {
-                                  setImproveFailure(null);
-                                  setDeciding({ row, action: "apply" });
-                                }}
-                              >
-                                Apply
-                              </button>
-                              <button
-                                type="button"
-                                className="btn btn-tertiary"
-                                disabled={pendingImproveId !== null}
-                                aria-busy={pending}
-                                aria-label={`Dismiss ${row.fingerprint}`}
-                                onClick={() => {
-                                  setImproveFailure(null);
-                                  setDeciding({ row, action: "dismiss" });
-                                }}
-                              >
-                                Dismiss
-                              </button>
-                            </div>
-                          ) : null}
-                        </td>
-                      </tr>
-                    );
-                  })
                 ) : jerseys ? (
                   jerseys.rows.map((row, rowIndex) => (
                     <tr
@@ -670,32 +324,6 @@ export function CollectorsPage({ tables }: { tables?: readonly UserDataTable[] }
           />
         </>
       )}
-
-      <Sheet
-        open={deciding !== null}
-        title={deciding?.action === "dismiss" ? "Dismiss this proposal?" : "Apply this proposal?"}
-        description={
-          deciding?.action === "dismiss"
-            ? "It leaves the open proposals and Vision keeps matching as it does. It is kept in the audit log."
-            : "Vision maps what was suggested to what Collectors chose from now on. It is kept in the audit log."
-        }
-        confirmLabel={deciding?.action === "dismiss" ? "Dismiss" : "Apply"}
-        confirmTone="primary"
-        confirming={pendingImproveId !== null}
-        onClose={() => {
-          if (pendingImproveId === null) {
-            setDeciding(null);
-          }
-        }}
-        onConfirm={() => {
-          if (deciding) {
-            void mutateVisionImprove(deciding.row.id, deciding.action);
-          }
-        }}
-      >
-        {improveFailure ? <div className="banner-error">{improveFailure}</div> : null}
-        {deciding ? <p className="type-mono">{deciding.row.fingerprint}</p> : null}
-      </Sheet>
     </div>
   );
 }

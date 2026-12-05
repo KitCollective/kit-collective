@@ -103,6 +103,14 @@ export {
   adminStamdataRowSchema,
 } from "./admin/catalog.js";
 export {
+  type AdminCatalogAlias,
+  type AdminCatalogAliasList,
+  type AdminCatalogAliasRemove,
+  adminCatalogAliasListSchema,
+  adminCatalogAliasRemoveSchema,
+  adminCatalogAliasSchema,
+} from "./admin/catalog-aliases.js";
+export {
   ADMIN_COLLECTOR_PLAN_VALUES,
   ADMIN_COLLECTOR_ROLE_VALUES,
   ADMIN_COLLECTOR_SORTS,
@@ -265,6 +273,7 @@ export {
 } from "./admin/reports.js";
 export {
   type AdminVisionImproveApplyResponse,
+  type AdminVisionImproveDecision,
   type AdminVisionImproveDismissResponse,
   type AdminVisionImproveIdParam,
   type AdminVisionImproveList,
@@ -272,6 +281,7 @@ export {
   type AdminVisionImproveRow,
   type AdminVisionImproves,
   adminVisionImproveApplyResponseSchema,
+  adminVisionImproveDecisionSchema,
   adminVisionImproveDismissResponseSchema,
   adminVisionImproveIdParamSchema,
   adminVisionImproveListSchema,
@@ -303,6 +313,7 @@ export {
   adminVisionLabelQuerySchema,
   adminVisionLabelRowSchema,
   adminVisionLabelsSchema,
+  adminVisionViewsSchema,
   visionEvalClassSchema,
   visionEvalFieldHitsSchema,
 } from "./admin/vision-labels.js";

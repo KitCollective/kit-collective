@@ -50,6 +50,8 @@ export function formatAuditAction(action: StaffAuditAction): string {
       return "Ingest issue resolved";
     case "ingest_mapping.saved":
       return "Ingest mapping saved";
+    case "catalog_alias.removed":
+      return "Alias removed";
     case "auth_detection.reviewed":
       return "Detection reviewed";
     default: {

@@ -36,6 +36,11 @@ export type DataTableColumn<Row> = {
 
 const SEARCH_PAUSE_MS = 300;
 
+/** A row's menu; a row with no actions has none (ticket 48: a closed proposal). */
+function RowMenu({ label, items }: { label: string; items: readonly MenuItem[] }) {
+  return items.length > 0 ? <Menu label={label} items={items} /> : null;
+}
+
 /** Highlights each case-insensitive occurrence of `term` in `text`. */
 export function markMatches(text: string, term: string): ReactNode {
   const needle = term.trim().toLowerCase();
@@ -331,7 +336,7 @@ export function DataTable<Row>({
         ))}
         {menu ? (
           <td className="data-table-row-actions">
-            <Menu label={`Actions for ${rowLabel(row)}`} items={menu(row)} />
+            <RowMenu label={`Actions for ${rowLabel(row)}`} items={menu(row)} />
           </td>
         ) : null}
       </tr>
