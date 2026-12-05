@@ -123,8 +123,27 @@ async function answer(url: URL, init?: RequestInit): Promise<Response> {
     reads.push(url.searchParams);
     const view = url.searchParams.get("view") ?? "unmapped";
     const kind = url.searchParams.get("kind");
-    const rows = (ROWS[view] ?? []).filter((row) => !kind || row.kind === kind);
-    return json({ total: rows.length, rows });
+    const ofKind = (list: AdminIngestMappingRow[]) =>
+      list.filter((row) => !kind || row.kind === kind);
+    const rows = ofKind(ROWS[view] ?? []);
+    const inView = ROWS[view] ?? [];
+    return json({
+      total: rows.length,
+      rows,
+      views: {
+        unmapped: ofKind(ROWS.unmapped ?? []).length,
+        mapped: ofKind(ROWS.mapped ?? []).length,
+        dropped: ofKind(ROWS.dropped ?? []).length,
+      },
+      facets: {
+        kind: (["competition", "manufacturer"] as const)
+          .map((value) => ({
+            value,
+            count: inView.filter((row) => row.kind === value).length,
+          }))
+          .filter((facet) => facet.count > 0),
+      },
+    });
   }
   throw new Error(`Unexpected request ${path}`);
 }
@@ -192,6 +211,10 @@ const labelled = (label: string) =>
 /** What the toast says, since ticket 42 (a save ends in a toast, not a banner). */
 const notice = () => host.querySelector(".toast > span")?.textContent ?? null;
 const lastRead = () => reads[reads.length - 1];
+const menuItems = () =>
+  [...document.querySelectorAll('[role="menuitemcheckbox"], [role="menuitem"]')].map(
+    (item) => item.textContent ?? "",
+  );
 const rowsText = () => [...host.querySelectorAll("tbody tr")].map((row) => row.textContent ?? "");
 
 beforeEach(() => {
@@ -239,13 +262,34 @@ describe("Ingest mappings (ticket 39)", () => {
     expect(second).not.toContain("FKA");
   });
 
+  it("switches Unmapped, Mapped and Dropped as a Segmented view with counts (ticket 47)", async () => {
+    await open();
+    const views = [...host.querySelectorAll("fieldset")].find(
+      (fieldset) => fieldset.querySelector("legend")?.textContent === "Mapping views",
+    );
+    const options = [...(views?.querySelectorAll(".segmented-option") ?? [])];
+    expect(
+      options.map((option) => [option.textContent, option.getAttribute("aria-pressed")]),
+    ).toEqual([
+      ["Unmapped2", "true"],
+      ["Mapped1", "false"],
+      ["Dropped1", "false"],
+    ]);
+    // Values have no search in the API, so the table offers none.
+    expect(host.querySelector(".data-table-search")).toBeNull();
+    expect(host.querySelector(".record-count")?.textContent).toBe("1–2 of 2");
+  });
+
   it("shows what a mapped value means, and a stored one no issue has named by its key", async () => {
     await open();
-    await click(button("Mapped"));
+    await click(button("Mapped1"));
     expect(lastRead()?.get("view")).toBe("mapped");
     expect(router.state.location.search).toContain("mapping=mapped");
     expect(rowsText()[0]).toContain("Macron");
     expect(rowsText()[0]).toContain("m2");
+    // Unmapped is the default, so going back leaves it out of the address.
+    await click(button("Unmapped2"));
+    expect(router.state.location.search).not.toContain("mapping=");
   });
 
   it("marks dropped values", async () => {
@@ -255,19 +299,26 @@ describe("Ingest mappings (ticket 39)", () => {
     expect(rowsText()[0]).toContain("Dropped");
   });
 
-  it("filters by kind in the address", async () => {
+  it("filters by kind with counts, in the address (ticket 47)", async () => {
     await open();
-    const select = host.querySelector<HTMLSelectElement>("#mapping-kind");
-    await act(async () => {
-      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")?.set?.call(
-        select,
-        "manufacturer",
-      );
-      select?.dispatchEvent(new Event("change", { bubbles: true }));
-    });
-    await settle();
+    await click(button("Filter"));
+    await click(button("Kind"));
+    expect(menuItems()).toEqual(["Competition1", "Manufacturer1"]);
+    await click(button("Manufacturer1"));
     expect(lastRead()?.get("kind")).toBe("manufacturer");
+    expect(router.state.location.search).toContain("kind=manufacturer");
     expect(rowsText()).toHaveLength(1);
+    // The views count under the kind; the total is out of the view's values.
+    expect(button("Unmapped1")).toBeDefined();
+    expect(host.querySelector(".record-count")?.textContent).toBe("1–1 of 1 · filtered from 2");
+    expect(host.querySelector("#mapping-kind")).toBeNull();
+    // One kind at a time: another replaces it, and the chosen one again takes it off.
+    await click(button("Filter"));
+    await click(button("Kind"));
+    await click(button("Competition1"));
+    expect(lastRead()?.get("kind")).toBe("competition");
+    await click(button("Competition1"));
+    expect(lastRead()?.get("kind")).toBeNull();
   });
 
   it("names a stored value no issue has named by its key", async () => {

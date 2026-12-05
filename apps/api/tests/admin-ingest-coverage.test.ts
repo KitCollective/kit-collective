@@ -225,7 +225,44 @@ describe("Admin ingest coverage", () => {
     expect(page.total).toBe(2);
     expect(page.rows.map((row) => row.organizationId)).toEqual([ross]);
     const past = await list("?limit=1&offset=5");
-    expect(past).toEqual({ rows: [], total: 2 });
+    expect(past.rows).toEqual([]);
+    expect(past.total).toBe(2);
+  });
+
+  it("counts every club and each filter's values without itself (ticket 47)", async () => {
+    const all = await list();
+    expect(all.totalAll).toBe(2);
+    // A club can both miss kits and have failed pages; each value counts the clubs it holds.
+    expect(all.facets.status).toEqual([
+      { value: "failed", count: 1 },
+      { value: "missing", count: 1 },
+    ]);
+    expect(all.facets.kind).toEqual([{ value: "club", count: 2 }]);
+    // The country has no name in the catalog: the code stands for it.
+    expect(all.facets.country).toEqual([{ value: "GB-SCT", label: null, count: 2 }]);
+
+    const failed = await list("?status=failed");
+    expect(failed.total).toBe(1);
+    expect(failed.totalAll).toBe(2);
+    expect(failed.facets.status).toEqual(all.facets.status);
+    expect(failed.facets.kind).toEqual([{ value: "club", count: 1 }]);
+    expect(failed.facets.country).toEqual([{ value: "GB-SCT", label: null, count: 1 }]);
+    // Kind and country count their values without themselves too, and the total of all ignores
+    // every filter.
+    const national = await list("?kind=national_team");
+    expect(national.total).toBe(0);
+    expect(national.totalAll).toBe(2);
+    expect(national.facets.kind).toEqual([{ value: "club", count: 2 }]);
+    expect(national.facets.status).toEqual([]);
+    const norway = await list("?country=NO");
+    expect(norway.total).toBe(0);
+    expect(norway.totalAll).toBe(2);
+    expect(norway.facets.country).toEqual([{ value: "GB-SCT", label: null, count: 2 }]);
+    expect(norway.facets.kind).toEqual([]);
+    // The season range narrows everything, the totals too.
+    expect((await list("?seasonFrom=2011/12&status=complete")).facets.status).toEqual([
+      { value: "missing", count: 1 },
+    ]);
   });
 
   it("reads one club's seasons with the same counts", async () => {
