@@ -1,7 +1,11 @@
 import { Stack } from "expo-router";
 import { useKitTheme } from "@/kit-theme";
 import { stackRouteMotion } from "@/navigation/stack-motion";
-import { FOREIGN_JERSEY_ROUTE, sitsAboveForeignJersey } from "@/search/foreign-jersey-route";
+import {
+  FOREIGN_JERSEY_ROUTE,
+  routeIndexIn,
+  sitsAboveForeignJersey,
+} from "@/search/foreign-jersey-route";
 
 export default function SearchLayout() {
   const theme = useKitTheme();
@@ -10,7 +14,7 @@ export default function SearchLayout() {
     <Stack
       screenOptions={({ route, navigation }) => {
         const routes: { key: string; name: string }[] = navigation.getState().routes;
-        const index = routes.findIndex((candidate) => candidate.key === route.key);
+        const index = routeIndexIn(routes, route.key);
         return {
           headerShown: false,
           animation: stackRouteMotion(route.name, reduceMotion),
