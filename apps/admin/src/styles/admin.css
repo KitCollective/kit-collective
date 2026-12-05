@@ -1540,9 +1540,6 @@ img.monogram-slot {
   overflow-wrap: anywhere;
 }
 
-@media (prefers-reduced-motion: reduce) {
-}
-
 .sheet-panel h2 {
   margin: 0 0 var(--space-gap-md);
   font-family: var(--font-heading);

@@ -362,6 +362,10 @@ describe("The Audit log on the data table (ticket 53)", () => {
       await click(filterButton());
       await click(menuItem("Target"));
       expect(menuItems()).toEqual(["Offer1", "Collector3"]);
+      await click(menuItem("Collector3"));
+      expect(lastAudit()?.getAll("targetType")).toEqual(["offer", "user"]);
+      await click(menuItem("Collector3"));
+      expect(lastAudit()?.getAll("targetType")).toEqual(["offer"]);
 
       await click(filterButton());
       await click(menuItem("Staff"));
@@ -411,10 +415,24 @@ describe("The Audit log on the data table (ticket 53)", () => {
   });
 
   it("opens the Staff actions on one Collector from the Collectors row menu address", async () => {
+    total = 3;
     await open(`/audit?audit_target=user&audit_target_id=${COLLECTOR}`);
     expect(lastAudit()?.getAll("targetType")).toEqual(["user"]);
     expect(lastAudit()?.get("targetId")).toBe(COLLECTOR);
     expect(tokens()).toEqual(["TargetCollector", "One targetcollector@example.com"]);
+
+    // The one target's count is the records under the other filters.
+    await click(
+      [...host.querySelectorAll<HTMLButtonElement>(".data-table-filters button")].find(
+        (b) => b.textContent === "Filter",
+      ),
+    );
+    await click(menuItem("One target"));
+    expect(menuItems()).toEqual(["collector@example.com3"]);
+
+    await click(button("Clear all"));
+    expect(lastAudit()?.toString()).toBe("limit=25&offset=0");
+    expect(tokens()).toEqual([]);
   });
 
   it("moves an old User Data address to the Audit log with its filters", async () => {

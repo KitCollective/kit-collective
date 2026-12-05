@@ -279,7 +279,25 @@ describe("The Staff audit log", () => {
       await db.delete(user).where(eq(user.id, gone.id));
 
       const { facets } = await audit("action=offer.changed");
-      expect(facets.actor).toContainEqual({ value: gone.id, email: null, count: 1 });
+      // Named Staff first by e-mail, then the ones whose account is gone.
+      expect(facets.actor).toEqual([
+        { value: owner.id, email: owner.email, count: 1 },
+        { value: gone.id, email: null, count: 1 },
+      ]);
+    });
+
+    it("counts the Staff filter without its own values, and ORs many Staff", async () => {
+      const one = await audit(`actorId=${owner.id}`);
+      expect(one.total).toBe(3);
+      expect(one.facets.actor).toEqual(
+        [
+          { value: owner.id, email: owner.email, count: 3 },
+          { value: second.id, email: second.email, count: 2 },
+        ].sort((a, b) => a.email.localeCompare(b.email)),
+      );
+
+      const both = await audit(`actorId=${owner.id}&actorId=${second.id}&action=user.suspended`);
+      expect(both.total).toBe(2);
     });
   });
 
