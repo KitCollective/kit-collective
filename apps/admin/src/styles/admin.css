@@ -2912,6 +2912,122 @@ img.monogram-slot {
   margin-left: auto;
 }
 
+/* Ticket 45: Reports and Conversations on the data table, and their record pages.
+ * `.jersey-thumb` repeats ticket 46's rules for the jersey identity cell (IdentityCells.tsx); when
+ * both have landed, one copy goes. */
+.jersey-thumb {
+  display: inline-flex;
+  flex-shrink: 0;
+  width: 36px;
+  height: 48px;
+  overflow: hidden;
+  border-radius: var(--radius-sm);
+  background: var(--fill-secondary);
+}
+
+.jersey-thumb img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* What the reporter wrote, in one line; the whole text is on the report's page. */
+.report-reason-line {
+  display: block;
+  max-width: 360px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.conversation-bid {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-gap-sm);
+}
+
+/* The report's page: what the reporter wrote, kept as written; the reported Collector in the rail. */
+.report-words {
+  margin: 0;
+  white-space: pre-wrap;
+}
+
+.report-reported {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-gap-sm);
+}
+
+.report-reported p {
+  margin: 0;
+}
+
+/* A jersey in a record page's list opens its page; the whole row is the button. */
+.record-row-button {
+  display: block;
+  width: 100%;
+  padding: var(--space-gap-sm);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  .record-row-button:hover {
+    background: var(--fill-secondary);
+  }
+}
+
+.record-row-button:focus-visible {
+  outline: 2px solid var(--content-primary);
+  outline-offset: -2px;
+}
+
+/* The Conversation's page: one Bid a row, the jersey, then amount and state, then who and when. */
+.conversation-bid-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: var(--space-gap-md);
+}
+
+.conversation-bid-gone {
+  display: flex;
+  align-items: center;
+  gap: var(--space-gap-sm);
+  padding: var(--space-gap-sm);
+}
+
+/* A record header's buttons are as wide as their words (`.btn-primary` fills a form's width
+ * elsewhere) and keep them on one line; the header wraps them below the name instead. */
+.record-header-actions {
+  flex-shrink: 0;
+}
+
+.record-header-actions .btn {
+  flex-shrink: 0;
+  width: auto;
+  white-space: nowrap;
+}
+
+/* A rail value is `type.body-dense` like every other admin item (Admin 2.0, Type); a link in the
+ * rail lines up under its label, its own text being the value. */
+.record-rail dd,
+.record-rail .btn-tertiary {
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.record-rail .btn-tertiary {
+  padding-inline: 0;
+  text-align: left;
+}
+
 /* Ticket 51: Find (docs/design-system.md, Admin 2.0 · 4 and 5). The field in the top bar, and
    the command palette: centred, 640 px, over a scrim, results grouped by kind. No animation. */
 .find-field {

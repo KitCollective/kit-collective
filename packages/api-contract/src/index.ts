@@ -152,6 +152,7 @@ export {
   SORT_DIRECTIONS,
 } from "./admin/collectors.js";
 export {
+  ADMIN_CONVERSATION_SORTS,
   type AdminConversationBid,
   type AdminConversationDrill,
   type AdminConversationJersey,
@@ -263,17 +264,22 @@ export {
   adminOfferSchema,
 } from "./admin/offer.js";
 export {
+  ADMIN_REPORT_ORIGINS,
+  ADMIN_REPORT_REASON_VALUES,
+  ADMIN_REPORT_SORTS,
   type AdminReportCloseRequest,
   type AdminReportDrill,
   type AdminReportList,
   type AdminReportQuery,
   type AdminReportRow,
+  type AdminReportTable,
   adminReportCloseRequestSchema,
   adminReportDrillSchema,
   adminReportIdParamSchema,
   adminReportListSchema,
   adminReportQuerySchema,
   adminReportRowSchema,
+  adminReportTableSchema,
   REPORT_OUTCOMES,
   REPORT_STATUSES,
   type ReportOutcome,
@@ -608,6 +614,7 @@ export {
   type VisionGroupingGroup,
   type VisionGroupingOpenRequest,
   type VisionGroupingPhoto,
+  type VisionGroupingStackRead,
   type VisionGroupingSuggestions,
   type VisionGroupingSuggestRequest,
   visionGroupingAppendRequestSchema,
@@ -617,6 +624,7 @@ export {
   visionGroupingOpenRequestSchema,
   visionGroupingPhotoSchema,
   visionGroupingPriorGroupSchema,
+  visionGroupingStackReadSchema,
   visionGroupingSuggestionsSchema,
   visionGroupingSuggestRequestSchema,
 } from "./collection/vision-grouping.js";

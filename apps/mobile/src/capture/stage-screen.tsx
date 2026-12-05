@@ -56,8 +56,10 @@ import { rowEvents, rowFlights, stageRowsView } from "@/capture/stage-rows-model
 import { layoutFor, StageScene, type StageStack } from "@/capture/stage-scene";
 import {
   cycleBoundaryAfter,
+  growOrder,
   nextSheet,
   pickedFlights,
+  rowsCounter,
   STAGE_HAPTICS,
   type StageBeat,
   type StageSheet,
@@ -75,6 +77,7 @@ import {
   beginBeat,
   nextChangeAt,
   receive,
+  rowsHaveEnough,
   STAGE_PACE,
   type StageEvent,
   tick,
@@ -149,9 +152,11 @@ function sideOf(draft: CaptureSessionState["drafts"][number]): string | null {
  * photos fly onto one pile, the pile breathes while they are made ready, a sheet asks condition
  * and size while Vision groups them, they fly into one stack per jersey, and the stacks become
  * rows that resolve as Vision reads them. The backend runs at its own pace; the choreographer
- * meters what reaches the screen, and each beat ends only when its backend step is done, its moves
- * have played and its loop is at a cycle boundary. "Hæng N trøjer op" starts beat 5 on the same
- * stage: the rows let go, the ready jerseys gather while they are saved, and the stack fans out
+ * meters what reaches the screen, and each beat ends once its moves have played, its loop is at a
+ * cycle boundary, and either its backend step is done or the next beat has enough to show
+ * (rule 4, "Revision 2026-12-04 · upload først, løbende trøjer"): the stacks come with the first
+ * stacks grouped, the rows at 3 read jerseys, and the rest land through the queue below.
+ * "Hæng N trøjer op" starts beat 5 on the same stage: the rows let go, the ready jerseys gather while they are saved, and the stack fans out
  * to the number really saved (`stage-finale.tsx`).
  */
 export function StageScreen({ thumbs: pickedThumbs, exported, sessionId }: StageScreenProps) {
@@ -228,6 +233,14 @@ export function StageScreen({ thumbs: pickedThumbs, exported, sessionId }: Stage
   const readyCount = preparing ? prepareView(preparing).done : 0;
   const prepared = sawPrepareRef.current && grouping.prepare === null;
   const grouped = prepared && !grouping.analyzing;
+  // The stacks grouped so far: the server groups while photos still go up (slice 2).
+  const formedKeys = (state?.drafts ?? [])
+    .filter((draft) => draft.photos.length > 0)
+    .map((draft) => draft.id);
+  const formedKey = formedKeys.join(",");
+  const firstStacks = formedKeys.length > 0;
+  // Until grouping is over, photos without a stack are only photos not grouped yet.
+  const looseUris = grouping.analyzing ? [] : (state?.unboundUris ?? []);
 
   const [stage, setStage] = useState<{ beat: StageBeat; at: number }>(() => ({
     beat: "picked",
@@ -282,8 +295,11 @@ export function StageScreen({ thumbs: pickedThumbs, exported, sessionId }: Stage
     if (prepared || grouping.failed) {
       events.push({ type: "done" });
     }
+    if (firstStacks) {
+      events.push({ type: "enough" });
+    }
     sendPrepare(events);
-  }, [grouping.failed, prepareStarted, prepared, readyCount, sendPrepare]);
+  }, [firstStacks, grouping.failed, prepareStarted, prepared, readyCount, sendPrepare]);
   const prepareEnds =
     stage.beat === "prepare" && prepareBeat.beat ? beatEndsAt(prepareBeat.beat) : null;
   useAt(prepareEnds, () => goTo("finding"));
@@ -295,10 +311,14 @@ export function StageScreen({ thumbs: pickedThumbs, exported, sessionId }: Stage
   useAt(findingSince === null ? null : findingSince + 5000, () => setNow(Date.now()));
   const [groupedAt, setGroupedAt] = useState<number | null>(null);
   useEffect(() => {
-    if (stage.beat === "finding" && (grouped || grouping.failed) && groupedAt === null) {
+    if (
+      stage.beat === "finding" &&
+      (grouped || grouping.failed || firstStacks) &&
+      groupedAt === null
+    ) {
       setGroupedAt(Date.now());
     }
-  }, [groupedAt, grouped, grouping.failed, stage.beat]);
+  }, [firstStacks, groupedAt, grouped, grouping.failed, stage.beat]);
   const findingEnds =
     groupedAt === null
       ? null
@@ -319,7 +339,16 @@ export function StageScreen({ thumbs: pickedThumbs, exported, sessionId }: Stage
     router.replace({ pathname: "/(capture)/overview", params: { sessionId } });
   }, [router, sessionId]);
 
-  // Beat 3 once grouped: the stacks as they were when Vision answered; their names land later.
+  // Every stack in the order it first showed; later ones only join below.
+  const [order, setOrder] = useState<readonly string[] | null>(null);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only a new stack is news.
+  useEffect(() => {
+    setOrder((current) => (current ? growOrder(current, formedKeys) : current));
+  }, [formedKey]);
+  const rowKeys = order ?? [];
+
+  // Beat 3 once the first stacks are grouped: the stacks as they were then; their names land
+  // later, and stacks grouped later join beat 4 as rows below.
   const [stacked, setStacked] = useState<{
     keys: string[];
     counts: number[];
@@ -331,11 +360,13 @@ export function StageScreen({ thumbs: pickedThumbs, exported, sessionId }: Stage
       return;
     }
     const formed = state.drafts.filter((draft) => draft.photos.length > 0);
+    const keys = formed.map((draft) => draft.id);
     setStacked({
-      keys: formed.map((draft) => draft.id),
+      keys,
       counts: formed.map((draft) => draft.photos.length),
-      loose: [...state.unboundUris],
+      loose: grouping.analyzing ? [] : [...state.unboundUris],
     });
+    setOrder(keys);
     goTo("stacks");
   });
 
@@ -377,15 +408,11 @@ export function StageScreen({ thumbs: pickedThumbs, exported, sessionId }: Stage
       sendNames(nameEvents);
     }
   }, [nameKey, namesStarted, sendNames]);
-  useAt(stage.beat === "stacks" ? stage.at + plan.endsAt : null, () => {
-    sendNames({ type: "done" });
-  });
   const namesEnd = stage.beat === "stacks" && names.beat ? beatEndsAt(names.beat) : null;
 
   // Beat 4: the stacks become rows in place, and each row resolves as its read lands.
   const [rowsAt, setRowsAt] = useState<number | null>(null);
   useAt(rowsAt === null ? namesEnd : null, () => setRowsAt(Date.now()));
-  const rowKeys = stacked?.keys ?? [];
   const rowPlan = useMemo(
     () => rowFlights(stackCount + (stacked && stacked.loose.length > 0 ? 1 : 0), timing),
     [stackCount, stacked, timing],
@@ -394,7 +421,7 @@ export function StageScreen({ thumbs: pickedThumbs, exported, sessionId }: Stage
   const startRows = rowsBeat.start;
   const sendRows = rowsBeat.send;
   useAt(rowsAt === null ? null : rowsAt + rowPlan.endsAt, () =>
-    startRows(STAGE_PACE.rows, { total: stackCount, reduced: timing.reduced }),
+    startRows(STAGE_PACE.rows, { total: rowKeys.length, reduced: timing.reduced }),
   );
   const rowsStarted = rowsBeat.beat !== null;
   const reading = sortingReadIds(drafts, {
@@ -408,6 +435,17 @@ export function StageScreen({ thumbs: pickedThumbs, exported, sessionId }: Stage
     done: !grouping.analyzing && rowKeys.every((key) => !reading.has(key)),
   });
   const rowNewsKey = rowNews.map((event) => ("key" in event ? event.key : event.type)).join(",");
+  // Beat 4 comes once the stacks have flown and 3 jerseys are read (or all, if fewer).
+  const readCount = rowNews.filter((event) => event.type !== "done").length;
+  const planPlayed = stage.beat === "stacks" && now >= stage.at + plan.endsAt;
+  const rowsReady =
+    planPlayed &&
+    rowsHaveEnough({ read: readCount, total: rowKeys.length, final: !grouping.analyzing });
+  useEffect(() => {
+    if (namesStarted && rowsReady) {
+      sendNames({ type: "enough" });
+    }
+  }, [namesStarted, rowsReady, sendNames]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: only new answers are news.
   useEffect(() => {
     if (rowsStarted && rowNews.length > 0) {
@@ -510,7 +548,11 @@ export function StageScreen({ thumbs: pickedThumbs, exported, sessionId }: Stage
     router.push({ pathname: "/(capture)/confirm", params: { sessionId } });
   };
 
-  const placed = stage.beat === "stacks" && now >= stage.at + plan.endsAt ? total : 0;
+  // Photos that have reached a stack: the progress bar fills with the work done.
+  const placed =
+    stage.beat === "stacks" && now >= stage.at + plan.endsAt && stacked
+      ? stacked.counts.reduce((sum, photos) => sum + photos, 0) + stacked.loose.length
+      : 0;
   useAt(stage.beat === "stacks" ? stage.at + plan.endsAt : null, () => setNow(Date.now()));
   const count =
     stage.beat === "picked"
@@ -522,7 +564,7 @@ export function StageScreen({ thumbs: pickedThumbs, exported, sessionId }: Stage
     beat: stage.beat,
     total,
     count,
-    stacks: stackCount,
+    stacks: Math.max(stackCount, rowKeys.length),
     loose: stacked?.loose.length ?? 0,
   });
   const line =
@@ -536,20 +578,37 @@ export function StageScreen({ thumbs: pickedThumbs, exported, sessionId }: Stage
   const rowsView =
     rowsAt !== null && state && stacked
       ? stageRowsView(state, {
-          keys: stacked.keys,
+          keys: rowKeys,
           landed: rowsBeat.beat?.landed ?? [],
-          loose: state.unboundUris,
+          loose: looseUris,
           failedUris: pendingUploadFailures(grouping.uploadFailed, state),
         })
       : null;
   const stackLayout =
     area && stacks ? layoutFor(theme, area.width, area.height, stacks.length) : null;
-  const origins = stackLayout
-    ? (stacks ?? []).map((_, index) => ({
-        slot: stackLayout.stackSlot(index),
-        width: stackLayout.style.cardWidth * stackLayout.stackScale,
-      }))
+  // Where each stack stood, by key: rows grouped after beat 3 have none and fade in below.
+  const originByKey = new Map(
+    stackLayout
+      ? (stacks ?? []).map((stack, index) => [
+          stack.key,
+          {
+            slot: stackLayout.stackSlot(index),
+            width: stackLayout.style.cardWidth * stackLayout.stackScale,
+          },
+        ])
+      : [],
+  );
+  const origins = rowsView
+    ? [...rowsView.rows.map((row) => row.key), "loose"].map((key) => originByKey.get(key) ?? null)
     : [];
+  const rowsCounterText = rowsView
+    ? rowsCounter({
+        read: rowsView.step.done,
+        total: rowsView.step.total,
+        sides: new Set(rowsView.rows.flatMap((row) => (row.crest ? [row.crest.name] : []))).size,
+        arriving: grouping.analyzing || rowsView.step.done < rowsView.step.total,
+      })
+    : null;
 
   const finalePlanned = finale
     ? finalePlan(finale.rows, Math.min(finale.jerseys.length, FINALE_CARDS), fTiming)
@@ -562,7 +621,7 @@ export function StageScreen({ thumbs: pickedThumbs, exported, sessionId }: Stage
         jerseys: finale.jerseys,
         outcome,
         unfinished: unfinishedJerseys(state, finale.sent),
-        loose: state?.unboundUris.length ?? 0,
+        loose: looseUris.length,
       })
     : null;
 
@@ -595,7 +654,7 @@ export function StageScreen({ thumbs: pickedThumbs, exported, sessionId }: Stage
         working={grouping.accepted}
         title={fView?.title ?? rowsView?.title ?? text.title}
         line={rowsView ? undefined : line}
-        counter={fView?.counter ?? rowsView?.counter ?? text.counter}
+        counter={fView?.counter ?? rowsCounterText ?? text.counter}
         progressLabel={
           fView
             ? copy.capture.finale.progressLabel

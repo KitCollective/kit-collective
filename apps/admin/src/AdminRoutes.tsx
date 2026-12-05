@@ -11,6 +11,7 @@ import { CollectorsPage } from "./pages/CollectorsPage.js";
 import { CollectorsTable } from "./pages/CollectorsTable.js";
 import { CollectorUserDrillPage } from "./pages/CollectorUserDrillPage.js";
 import { ConversationDrillPage } from "./pages/ConversationDrillPage.js";
+import { ConversationsTable } from "./pages/ConversationsTable.js";
 import { IngestCoveragePage } from "./pages/IngestCoveragePage.js";
 import { IngestJobPage } from "./pages/IngestJobPage.js";
 import { IngestPage } from "./pages/IngestPage.js";
@@ -21,6 +22,7 @@ import { MasterDataPage } from "./pages/MasterDataPage.js";
 import { OfferDrillPage } from "./pages/OfferDrillPage.js";
 import { PlayerDrillPage } from "./pages/PlayerDrillPage.js";
 import { ReportDrillPage } from "./pages/ReportDrillPage.js";
+import { ReportsTable } from "./pages/ReportsTable.js";
 import { ResetCompletePage } from "./pages/ResetCompletePage.js";
 import { ResetRequestPage } from "./pages/ResetRequestPage.js";
 import { SeasonDrillPage } from "./pages/SeasonDrillPage.js";
@@ -45,11 +47,8 @@ export const adminRoutes = (
     <Route element={<RequireAdmin />}>
       <Route element={<AdminShell />}>
         <Route path="/" element={<Navigate to="/reports" replace />} />
-        <Route path="/reports" element={<CollectorsPage key="reports" tables={["reports"]} />} />
-        <Route
-          path="/conversations"
-          element={<CollectorsPage key="conversations" tables={["conversations"]} />}
-        />
+        <Route path="/reports" element={<ReportsTable />} />
+        <Route path="/conversations" element={<ConversationsTable />} />
         <Route path="/collectors" element={<Moved otherwise={<CollectorsTable />} />} />
         <Route path="/jerseys" element={<CollectorsPage key="jerseys" tables={["jersey"]} />} />
         <Route path="/offer" element={<OfferDrillPage />} />

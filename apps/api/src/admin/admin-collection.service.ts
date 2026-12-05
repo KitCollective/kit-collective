@@ -833,7 +833,7 @@ export class AdminCollectionService {
       list.rows.flatMap((row) => [row.userJersey, row.latestBid?.userJersey ?? null]),
     );
     return adminConversationListSchema.parse({
-      total: list.total,
+      ...list,
       rows: list.rows.map((row) => ({
         ...row,
         userJersey: row.userJersey ? name(row.userJersey) : null,
@@ -902,12 +902,22 @@ export class AdminCollectionService {
         nationalTeamId: jersey.nationalTeamId,
       }));
     const labels = await this.resolveJerseySideLabels(sides);
+    const owned = new Map<string, string>();
+    for (const jersey of jerseys) {
+      if (jersey?.id && jersey.ownerId) {
+        owned.set(jersey.id, jersey.ownerId);
+      }
+    }
+    const photos = await this.firstPhotoPathByJersey(
+      [...owned].map(([jerseyId, userId]) => ({ jerseyId, userId })),
+    );
     return (jersey) => ({
       id: jersey.id,
       ownerId: jersey.ownerId,
       clubLabel: labels.get(sideKey(jersey)) ?? "",
       seasonLabel: jersey.seasonLabel,
       type: jersey.type,
+      photoPath: jersey.id ? (photos.get(jersey.id) ?? null) : null,
     });
   }
 

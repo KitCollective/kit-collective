@@ -21,6 +21,8 @@ const id = z.string().uuid();
 /** What a tapped notification carries: the place it opens (docs/push-notifications.md). */
 export const pushDataSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("sorting-done"), sessionId: id }).strict(),
+  /** Every stack of an upload-first add is read: opens the capture session at its rows. */
+  z.object({ type: z.literal("jerseys-ready"), sessionId: id }).strict(),
   z
     .object({ type: z.literal("conversation"), conversationId: id, messageId: id.optional() })
     .strict(),

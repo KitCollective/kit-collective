@@ -8,7 +8,10 @@ export class VisionQueueService {
   constructor(
     private readonly visionService: VisionService,
     @Optional() @InjectQueue(VISION_QUEUE_NAME) private readonly queue?: Queue<VisionJobPayload>,
-  ) {}
+  ) {
+    // A batch-fed grouping job starts its stack reads from inside the service.
+    visionService.useQueue((payload) => this.enqueue(payload));
+  }
 
   enqueue(payload: VisionJobPayload): void {
     if (this.queue) {

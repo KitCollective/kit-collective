@@ -22,7 +22,7 @@ export function reportPartyName(party: AdminReportRow["reporter"]): string {
 
 /** The name a report's row or link has for a screen reader: who filed it and why. */
 export function reportName(report: AdminReportRow): string {
-  return `Open report from ${reportPartyName(report.reporter)}: ${report.reason ?? "no reason"}`;
+  return `Report from ${reportPartyName(report.reporter)}: ${report.reason ?? "no reason"}`;
 }
 
 type ReportJerseyRow = NonNullable<NonNullable<AdminReportRow["userJersey"]>["row"]>;
@@ -38,4 +38,9 @@ export function reportOrigin(report: AdminReportRow): string {
     return report.userJersey.row ? reportJerseyLabel(report.userJersey.row) : "Jersey removed";
   }
   return report.conversationId ? "Conversation" : "Profile";
+}
+
+/** An ISO date and time to the minute, as Admin writes dates (Admin 2.0 · 5, Cell types). */
+export function isoMinute(iso: string): string {
+  return iso.slice(0, 16).replace("T", " ");
 }
