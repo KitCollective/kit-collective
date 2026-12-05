@@ -6,7 +6,7 @@ import {
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useApiResource } from "../api/use-api-resource.js";
-import { DataTable, type DataTableColumn } from "../components/DataTable.js";
+import { DataTable, type DataTableColumn, facetValues } from "../components/DataTable.js";
 import { CountryName } from "../components/Flag.js";
 import { oneOf, onlyPicked, useListAddress } from "../components/list-address.js";
 import { type Picked, StartIngestJobSheet } from "../components/StartIngestJob.js";
@@ -163,22 +163,20 @@ export function IngestCoverageTable({ onStarted }: { onStarted: () => void }) {
           {
             key: "coverage",
             label: "Coverage",
-            values: (data?.facets.status ?? []).map((facet) => ({
-              value: facet.value,
-              label: formatCoverageStatus(facet.value),
-              count: facet.count,
-            })),
+            values: facetValues(data?.facets.status, status ? [status] : [], (value) =>
+              formatCoverageStatus(value),
+            ),
             selected: status ? [status] : [],
             onChange: (next) => change({ set: { coverage: onlyPicked(status ?? null, next) } }),
           },
           {
             key: "kind",
             label: "Kind",
-            values: (data?.facets.kind ?? []).map((facet) => ({
-              value: facet.value,
-              label: KIND_LABELS[facet.value],
-              count: facet.count,
-            })),
+            values: facetValues(
+              data?.facets.kind,
+              kind ? [kind] : [],
+              (value) => KIND_LABELS[value],
+            ),
             selected: kind ? [kind] : [],
             onChange: (next) => change({ set: { kind: onlyPicked(kind ?? null, next) } }),
           },

@@ -20,7 +20,7 @@ import { apiFetch } from "../api/client.js";
 import { useApiResource } from "../api/use-api-resource.js";
 import { useAuth } from "../auth/AuthProvider.js";
 import { AuthenticatedImage } from "../components/AuthenticatedImage.js";
-import { DataTable, type DataTableColumn } from "../components/DataTable.js";
+import { DataTable, type DataTableColumn, facetValues } from "../components/DataTable.js";
 import { oneOf, onlyPicked, useListAddress } from "../components/list-address.js";
 import { ReasonField } from "../components/ReasonField.js";
 import { Segmented } from "../components/Segmented.js";
@@ -295,11 +295,11 @@ function SavesView({
         {
           key: "outcome",
           label: "Outcome",
-          values: (data?.facets.outcome ?? []).map((facet) => ({
-            value: facet.value,
-            label: VISION_OUTCOME_WORDS[facet.value],
-            count: facet.count,
-          })),
+          values: facetValues(
+            data?.facets.outcome,
+            outcome ? [outcome] : [],
+            (value) => VISION_OUTCOME_WORDS[value],
+          ),
           selected: outcome ? [outcome] : [],
           onChange: (next) => change({ set: { class: onlyPicked(outcome, next) } }),
         },
@@ -440,11 +440,7 @@ function ProposalsView({
           {
             key: "status",
             label: "Status",
-            values: (data?.facets.status ?? []).map((facet) => ({
-              value: facet.value,
-              label: STATUS_WORDS[facet.value],
-              count: facet.count,
-            })),
+            values: facetValues(data?.facets.status, [status], (value) => STATUS_WORDS[value]),
             selected: [status],
             onChange: (next) => {
               const picked = onlyPicked(status, next);

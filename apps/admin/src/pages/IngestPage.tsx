@@ -7,7 +7,7 @@ import { INGEST_JOB_STATUSES } from "@kit/domain";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useApiResource } from "../api/use-api-resource.js";
-import { DataTable, type DataTableColumn } from "../components/DataTable.js";
+import { DataTable, type DataTableColumn, facetValues } from "../components/DataTable.js";
 import { oneOf, onlyPicked, useListAddress } from "../components/list-address.js";
 import { Segmented } from "../components/Segmented.js";
 import { StartIngestJob } from "../components/StartIngestJob.js";
@@ -200,11 +200,9 @@ export function IngestPage() {
               {
                 key: "status",
                 label: "Status",
-                values: (jobs.data?.facets.status ?? []).map((facet) => ({
-                  value: facet.value,
-                  label: formatIngestJobStatus(facet.value),
-                  count: facet.count,
-                })),
+                values: facetValues(jobs.data?.facets.status, status ? [status] : [], (value) =>
+                  formatIngestJobStatus(value),
+                ),
                 selected: status ? [status] : [],
                 onChange: (next) => change({ set: { status: onlyPicked(status ?? null, next) } }),
               },

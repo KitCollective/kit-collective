@@ -134,11 +134,12 @@ function answer(url: URL, init?: RequestInit): Response {
       total: rows.length,
       totalAll: improves.length,
       views: views(),
+      // As the API: a state with no proposals is left out of the facet.
       facets: {
         status: [
           { value: "proposed", count: views().proposals },
           { value: "dismissed", count: improves.length - views().proposals },
-        ],
+        ].filter((facet) => facet.count > 0),
       },
       rows,
     });
@@ -475,5 +476,13 @@ describe("Proposals (ticket 48)", () => {
     await click(menuItem("Status"));
     await click(menuItem("Dismissed"));
     expect(router.state.location.search).toBe("?view=proposals&status=dismissed");
+  });
+
+  it("names the Open state in its filter when no proposal is open", async () => {
+    improves = improves.map((row) => ({ ...row, status: "dismissed" }));
+    await open("/vision?view=proposals");
+    const token = document.querySelector(".filter-token-values");
+    expect(token?.getAttribute("aria-label")).toBe("Status: Open");
+    expect(token?.textContent).toBe("StatusOpen");
   });
 });

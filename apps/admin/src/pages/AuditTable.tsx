@@ -3,7 +3,7 @@ import { STAFF_AUDIT_ACTIONS, STAFF_AUDIT_TARGET_TYPES } from "@kit/domain";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useApiResource } from "../api/use-api-resource.js";
-import { DataTable, type DataTableColumn } from "../components/DataTable.js";
+import { DataTable, type DataTableColumn, facetValues } from "../components/DataTable.js";
 import { oneOf, useListAddress } from "../components/list-address.js";
 import {
   auditChanges,
@@ -34,20 +34,6 @@ function chosen<T extends string>(
  * A filter's values with their counts, and every chosen value even when no record has it now, so
  * its token is named in words and it can be chosen off again.
  */
-function valuesOf<T extends string>(
-  facets: readonly { value: T; count: number }[] | undefined,
-  selected: readonly T[],
-  label: (value: T) => string,
-) {
-  const counted = facets ?? [];
-  return [
-    ...counted,
-    ...selected
-      .filter((value) => !counted.some((facet) => facet.value === value))
-      .map((value) => ({ value, count: 0 })),
-  ].map((facet) => ({ value: facet.value, label: label(facet.value), count: facet.count }));
-}
-
 /** The time as written, to the minute: "2026-12-02 10:15". */
 function when(iso: string): string {
   return iso.slice(0, 16).replace("T", " ");
@@ -181,21 +167,21 @@ export function AuditTable() {
           {
             key: "action",
             label: "Action",
-            values: valuesOf(data?.facets.action, actions, formatAuditAction),
+            values: facetValues(data?.facets.action, actions, formatAuditAction),
             selected: actions,
             onChange: (next) => change({ set: { audit_action: next.join(",") || null } }),
           },
           {
             key: "target",
             label: "Target",
-            values: valuesOf(data?.facets.targetType, targetTypes, formatAuditTargetType),
+            values: facetValues(data?.facets.targetType, targetTypes, formatAuditTargetType),
             selected: targetTypes,
             onChange: (next) => change({ set: { audit_target: next.join(",") || null } }),
           },
           {
             key: "staff",
             label: "Staff",
-            values: valuesOf(data?.facets.actor, actors, (value) => {
+            values: facetValues(data?.facets.actor, actors, (value) => {
               const facet = data?.facets.actor.find((entry) => entry.value === value);
               // Chosen, with no record under the other filters: the API names no e-mail for it.
               return facet ? (facet.email ?? DELETED_STAFF) : "This Staff member";
