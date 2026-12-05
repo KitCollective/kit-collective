@@ -90,7 +90,11 @@ export function SuspendCollector({
   return (
     <>
       {inHeader ? (
-        button
+        <>
+          {button}
+          {/* A disabled action says why (ticket 46). */}
+          {!lifting && isSelf ? <p className="type-caption toolbar-hint">{SELF_HINT}</p> : null}
+        </>
       ) : (
         <>
           {suspended ? (

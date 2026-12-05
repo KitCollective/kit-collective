@@ -57,6 +57,18 @@ const jerseyRow = (index: number) => ({
   type: "home",
 });
 
+/** A row of the Jerseys list since ticket 46: the owner, visibility and Hidden by Staff. */
+const jerseyIndexRow = (index: number) => ({
+  ...jerseyRow(index),
+  userId: OWNER,
+  userEmail: "owner@example.com",
+  userHandle: "owner_kits",
+  userRole: "user",
+  visibility: "visible",
+  hiddenByStaff: false,
+  createdAt: "2026-01-01T00:00:00.000Z",
+});
+
 let totals: { users: number; jerseys: number };
 let listRequests: string[];
 let host: HTMLElement;
@@ -75,11 +87,11 @@ function answer(url: URL): unknown {
         facets: { plan: [], country: [], role: [] },
       };
     case "/admin/collectors/jerseys":
-      return page(url, totals.jerseys, (index) => ({
-        ...jerseyRow(index),
-        userId: OWNER,
-        userEmail: "owner@example.com",
-      }));
+      return {
+        ...page(url, totals.jerseys, jerseyIndexRow),
+        totalAll: totals.jerseys,
+        facets: { visibility: [], state: [] },
+      };
     case `/admin/collectors/${OWNER}`:
       return {
         id: OWNER,
@@ -89,6 +101,7 @@ function answer(url: URL): unknown {
         adminCount: 2,
         createdAt: "2026-01-01T00:00:00.000Z",
         monogram: "OW",
+        handle: "owner_kits",
         entitlement: { live: false, source: null, expires: null, trialUsed: false },
         suspended: null,
       };
@@ -234,21 +247,22 @@ describe("User Data paging", () => {
   });
 });
 
+// A Collector's jerseys are the shared data table since ticket 46: 25 a page, the footer always.
 describe("One collector's jerseys", () => {
-  it("pages past the first 50", async () => {
+  it("pages past the first 25", async () => {
     await open(`/collectors/${OWNER}`);
-    expect(range()).toBe("1–50 of 60 jerseys");
+    expect(range()).toBe("1–25 of 60");
     expect(firstRow()).toContain("—");
 
     await press("Next");
-    expect(range()).toBe("51–60 of 60 jerseys");
-    expect(firstRow()).toContain("Club 50");
+    expect(range()).toBe("26–50 of 60");
+    expect(firstRow()).toContain("Club 25");
   });
 
-  it("has no pager when one page holds them all", async () => {
+  it("cannot page on when one page holds them all", async () => {
     totals.jerseys = 3;
     await open(`/collectors/${OWNER}`);
     expect(host.querySelectorAll("tbody")[0]?.children).toHaveLength(3);
-    expect(button("Next")).toBeUndefined();
+    expect(button("Next")?.disabled).toBe(true);
   });
 });

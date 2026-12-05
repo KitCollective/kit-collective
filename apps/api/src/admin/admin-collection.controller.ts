@@ -10,6 +10,7 @@ import {
   adminRoleUpdateRequestSchema,
   adminSuspendRequestSchema,
   adminTakeDownRequestSchema,
+  adminUserJerseyQuerySchema,
   grantCompRequestSchema,
 } from "@kit/api-contract";
 import {
@@ -68,20 +69,19 @@ export class AdminCollectionController {
 
   @Get("jerseys")
   listAllJerseys(@Query() query: Record<string, string | string[] | undefined>) {
-    const parsed = adminCollectorQuerySchema.safeParse({
+    const parsed = adminUserJerseyQuerySchema.safeParse({
       q: typeof query.q === "string" ? query.q : undefined,
-      view: query.view,
+      owner: query.owner,
       sort: query.sort,
       direction: query.direction,
-      // A filter may be repeated: `plan=comp&plan=trial`.
-      plan: listOf(query.plan),
-      country: listOf(query.country),
-      role: listOf(query.role),
+      // A filter may be repeated: `visibility=private&visibility=visible`.
+      visibility: listOf(query.visibility),
+      state: listOf(query.state),
       limit: query.limit,
       offset: query.offset,
     });
     if (!parsed.success) {
-      throw new BadRequestException("Invalid collectors query");
+      throw new BadRequestException("Invalid jerseys query");
     }
     return this.adminCollectionService.listAllJerseys(parsed.data);
   }

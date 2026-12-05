@@ -115,6 +115,8 @@ export {
   ADMIN_COLLECTOR_ROLE_VALUES,
   ADMIN_COLLECTOR_SORTS,
   ADMIN_COLLECTOR_VIEWS,
+  ADMIN_USER_JERSEY_SORTS,
+  ADMIN_USER_JERSEY_STATES,
   type AdminCollectorJerseyDrill,
   type AdminCollectorJerseyIndex,
   type AdminCollectorJerseyIndexRow,
@@ -130,6 +132,7 @@ export {
   type AdminCollectorUserIdParam,
   type AdminPageQuery,
   type AdminSuspension,
+  type AdminUserJerseyQuery,
   adminCollectorDeleteRequestSchema,
   adminCollectorJerseyDrillSchema,
   adminCollectorJerseyIndexRowSchema,
@@ -149,6 +152,7 @@ export {
   adminSuspendRequestSchema,
   adminSuspensionSchema,
   adminTakeDownRequestSchema,
+  adminUserJerseyQuerySchema,
   SORT_DIRECTIONS,
 } from "./admin/collectors.js";
 export {

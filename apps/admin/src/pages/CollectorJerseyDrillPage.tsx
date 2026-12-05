@@ -5,9 +5,9 @@ import { apiFetch } from "../api/client.js";
 import { useApiResource } from "../api/use-api-resource.js";
 import { useAuth } from "../auth/AuthProvider.js";
 import { AuthenticatedImage } from "../components/AuthenticatedImage.js";
-import { BackLink } from "../components/BackLink.js";
 import { QUICK_REASONS } from "../components/quick-reasons.js";
 import { ReasonField } from "../components/ReasonField.js";
+import { RecordPage } from "../components/RecordPage.js";
 import { Sheet } from "../components/Sheet.js";
 import { useToast } from "../components/Toast.js";
 import { formatAuthDateTime } from "./auth-event-labels.js";
@@ -102,17 +102,67 @@ export function CollectorJerseyDrillPage() {
   }
 
   return (
-    <div className="drill-page">
-      <div className="drill-header">
-        <BackLink to={`/collectors/${userId}`} />
-        <h2>{jersey ? `${jersey.clubLabel || "—"} · ${jersey.seasonLabel}` : "Jersey"}</h2>
-      </div>
-
-      {error ? <div className="banner-error">{error}</div> : null}
-      {loading ? <p className="type-body">Loading jersey…</p> : null}
-
+    <RecordPage
+      back={`/collectors/${userId}`}
+      noun="Jersey"
+      title={jersey ? `${jersey.clubLabel || "—"} · ${jersey.seasonLabel}` : null}
+      state={jersey?.hiddenByStaff ? <span className="status-pill">Hidden by Staff</span> : null}
+      actions={
+        jersey ? (
+          <>
+            {jersey.hiddenByStaff ? (
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={() => startHide("restore")}
+              >
+                Restore
+              </button>
+            ) : (
+              <button type="button" className="btn btn-secondary" onClick={() => startHide("hide")}>
+                Hide
+              </button>
+            )}
+            <button
+              type="button"
+              className="btn btn-danger-text"
+              onClick={() => {
+                setReason("");
+                setTakeDownError(null);
+                setConfirmOpen(true);
+              }}
+            >
+              Take down
+            </button>
+          </>
+        ) : null
+      }
+      details={
+        jersey
+          ? [
+              { label: "Type", value: <span className="type-mono">{jersey.type}</span> },
+              { label: "Size", value: <span className="type-mono">{jersey.size}</span> },
+              {
+                label: "Condition",
+                value: <span className="type-mono">{jersey.condition} / 10</span>,
+              },
+              ...(jersey.hiddenByStaff
+                ? [
+                    {
+                      label: "Hidden by Staff",
+                      value: `${jersey.hiddenByStaff.by.email ?? "Deleted Staff"}, ${formatAuthDateTime(jersey.hiddenByStaff.at)}. Other collectors do not see it.`,
+                    },
+                  ]
+                : []),
+            ]
+          : undefined
+      }
+      error={error}
+      loading={loading}
+    >
       {jersey ? (
-        <>
+        <section className="record-section">
+          <h3 className="record-section-title">Photos</h3>
           <div className="jersey-photo-grid">
             {jersey.photos.map((photo) =>
               token ? (
@@ -126,61 +176,7 @@ export function CollectorJerseyDrillPage() {
               ) : null,
             )}
           </div>
-
-          <section className="summary-panel">
-            <dl className="stats-row">
-              <div>
-                <dt>Type</dt>
-                <dd className="type-mono">{jersey.type}</dd>
-              </div>
-              <div>
-                <dt>Size</dt>
-                <dd className="type-mono">{jersey.size}</dd>
-              </div>
-              <div>
-                <dt>Condition</dt>
-                <dd className="type-mono">{jersey.condition} / 10</dd>
-              </div>
-            </dl>
-
-            {jersey.hiddenByStaff ? (
-              <p className="type-body">
-                {`Hidden by Staff: ${jersey.hiddenByStaff.by.email ?? "Deleted Staff"}, ${formatAuthDateTime(jersey.hiddenByStaff.at)}. Other collectors do not see it.`}
-              </p>
-            ) : null}
-
-            <div className="toolbar toolbar--actions">
-              {jersey.hiddenByStaff ? (
-                <button
-                  type="button"
-                  className="btn btn-secondary"
-                  onClick={() => startHide("restore")}
-                >
-                  Restore
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  className="btn btn-secondary"
-                  onClick={() => startHide("hide")}
-                >
-                  Hide
-                </button>
-              )}
-              <button
-                type="button"
-                className="btn btn-destructive"
-                onClick={() => {
-                  setReason("");
-                  setTakeDownError(null);
-                  setConfirmOpen(true);
-                }}
-              >
-                Take down
-              </button>
-            </div>
-          </section>
-        </>
+        </section>
       ) : null}
 
       <Sheet
@@ -236,6 +232,6 @@ export function CollectorJerseyDrillPage() {
           onChange={setReason}
         />
       </Sheet>
-    </div>
+    </RecordPage>
   );
 }

@@ -16,11 +16,15 @@ type RecordPageProps = {
   title: string | null;
   /** The record's mark or avatar, beside the name. */
   mark?: ReactNode;
+  /** A line under the name, such as a Collector's e-mail. */
+  subtitle?: ReactNode;
   /** Its state, as pills under the name. */
   state?: ReactNode;
   actions?: ReactNode;
   /** Label-over-value details in the right rail. */
   details?: readonly RecordDetail[];
+  /** More of the rail under the details, such as a Collector's data requests. */
+  rail?: ReactNode;
   error?: string | null;
   loading?: boolean;
   children?: ReactNode;
@@ -36,9 +40,11 @@ export function RecordPage({
   noun,
   title,
   mark,
+  subtitle,
   state,
   actions,
   details,
+  rail,
   error,
   loading,
   children,
@@ -50,7 +56,10 @@ export function RecordPage({
           <div className="record-header-title">
             <BackLink to={back} />
             {mark}
-            <h2>{title ?? noun}</h2>
+            <div>
+              <h2>{title ?? noun}</h2>
+              {subtitle ? <p className="record-header-subtitle">{subtitle}</p> : null}
+            </div>
           </div>
           {state ? <div className="record-header-state">{state}</div> : null}
         </div>
@@ -72,6 +81,7 @@ export function RecordPage({
                 </div>
               ))}
             </dl>
+            {rail}
           </aside>
         ) : null}
       </div>

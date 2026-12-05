@@ -2912,9 +2912,7 @@ img.monogram-slot {
   margin-left: auto;
 }
 
-/* Ticket 45: Reports and Conversations on the data table, and their record pages.
- * `.jersey-thumb` repeats ticket 46's rules for the jersey identity cell (IdentityCells.tsx); when
- * both have landed, one copy goes. */
+/* Ticket 46: Identity, jersey. The Collector's photo at 36 × 48 (3:4), an empty slot without one. */
 .jersey-thumb {
   display: inline-flex;
   flex-shrink: 0;
@@ -2932,6 +2930,31 @@ img.monogram-slot {
   object-fit: cover;
 }
 
+/* Ticket 46: a Collector's record page. The 56 px avatar in the header, the e-mail under the
+ * handle, and the data requests in the rail under the details. */
+.avatar-initials--record {
+  width: 56px;
+  height: 56px;
+}
+
+.record-header-subtitle {
+  margin: 0;
+  color: var(--content-secondary);
+}
+
+.record-rail-section {
+  margin-top: var(--space-inset-lg);
+  padding-top: var(--space-inset-lg);
+  border-top: 1px solid var(--border-subtle);
+}
+
+.record-rail-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-gap-sm);
+}
+
+/* Ticket 45: Reports and Conversations on the data table, and their record pages. */
 /* What the reporter wrote, in one line; the whole text is on the report's page. */
 .report-reason-line {
   display: block;
