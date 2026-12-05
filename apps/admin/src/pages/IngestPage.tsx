@@ -1,12 +1,17 @@
-import { adminIngestBudgetSchema, adminIngestJobListSchema } from "@kit/api-contract";
+import {
+  type AdminIngestJobRow,
+  adminIngestBudgetSchema,
+  adminIngestJobListSchema,
+} from "@kit/api-contract";
 import { INGEST_JOB_STATUSES } from "@kit/domain";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useApiResource } from "../api/use-api-resource.js";
-import { oneOf, useListAddress } from "../components/list-address.js";
+import { DataTable, type DataTableColumn } from "../components/DataTable.js";
+import { oneOf, onlyPicked, useListAddress } from "../components/list-address.js";
 import { Segmented } from "../components/Segmented.js";
 import { StartIngestJob } from "../components/StartIngestJob.js";
-import { pageParams, TablePagination } from "../components/TablePagination.js";
+import { PAGE_SIZE, pageParams } from "../components/TablePagination.js";
 import { formatAuthDateTime } from "./auth-event-labels.js";
 import { IngestCoverageTable } from "./IngestCoverageTable.js";
 import { IngestIssuesTable } from "./IngestIssuesTable.js";
@@ -19,7 +24,41 @@ import {
   formatIngestScope,
 } from "./ingest-labels.js";
 
-const COLUMNS = 6;
+const JOB_COLUMNS: DataTableColumn<AdminIngestJobRow>[] = [
+  {
+    key: "created",
+    header: "Created",
+    cell: (row) => <span className="data-table-meta">{formatAuthDateTime(row.createdAt)}</span>,
+  },
+  {
+    key: "scope",
+    header: "Scope",
+    identity: true,
+    cell: (row) => (
+      <div className="data-table-primary">
+        <div>{formatIngestScope(row.scope)}</div>
+        <div className="data-table-meta">{row.mode}</div>
+      </div>
+    ),
+  },
+  {
+    key: "status",
+    header: "Status",
+    cell: (row) => (
+      <div>
+        <div>{formatIngestJobStatus(row.status)}</div>
+        {row.statusReason ? <div className="data-table-meta">{row.statusReason}</div> : null}
+      </div>
+    ),
+  },
+  { key: "pages", header: "Pages", cell: (row) => formatIngestItems(row) },
+  {
+    key: "credits",
+    header: "Credits",
+    cell: (row) => <span className="data-table-mono">{formatIngestCredits(row)}</span>,
+  },
+  { key: "requester", header: "Requested by", cell: (row) => formatIngestRequester(row) },
+];
 
 const INGEST_VIEWS = ["jobs", "issues", "coverage", "mappings"] as const;
 
@@ -137,104 +176,44 @@ export function IngestPage() {
             />
           </div>
 
-          <div className="toolbar audit-filters">
-            <div className="field season-field">
-              <label htmlFor="ingest-status">Status</label>
-              <select
-                id="ingest-status"
-                value={status ?? ""}
-                onChange={(event) => change({ set: { status: event.target.value || null } })}
-              >
-                <option value="">All jobs</option>
-                {INGEST_JOB_STATUSES.map((value) => (
-                  <option key={value} value={value}>
-                    {formatIngestJobStatus(value)}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
-
-          {jobs.error ? <div className="banner-error">{jobs.error}</div> : null}
-
-          <div className="data-table-wrap">
-            <table className="data-table">
-              <thead>
-                <tr>
-                  <th scope="col">Created</th>
-                  <th scope="col">Scope</th>
-                  <th scope="col">Status</th>
-                  <th scope="col">Pages</th>
-                  <th scope="col">Credits</th>
-                  <th scope="col">Requested by</th>
-                </tr>
-              </thead>
-              <tbody>
-                {jobs.loading ? (
-                  <tr>
-                    <td colSpan={COLUMNS}>
-                      <div className="empty-state data-table-empty">Loading ingest jobs…</div>
-                    </td>
-                  </tr>
-                ) : jobs.error ? (
-                  <tr>
-                    <td colSpan={COLUMNS}>
-                      <div className="empty-state data-table-empty">Could not be loaded.</div>
-                    </td>
-                  </tr>
-                ) : !jobs.data || jobs.data.rows.length === 0 ? (
-                  <tr>
-                    <td colSpan={COLUMNS}>
-                      <div className="empty-state data-table-empty">
-                        <h2>No ingest jobs</h2>
-                        <p>
-                          {status
-                            ? "No job has this status."
-                            : "Jobs started here or through the signed ingest API appear here, newest first."}
-                        </p>
-                      </div>
-                    </td>
-                  </tr>
-                ) : (
-                  jobs.data.rows.map((row) => (
-                    <tr
-                      key={row.id}
-                      tabIndex={0}
-                      aria-label={`Open job ${formatIngestScope(row.scope)}, ${formatIngestJobStatus(row.status)}`}
-                      onClick={() => navigate(`/ingest/jobs/${row.id}`)}
-                      onKeyDown={(event) => {
-                        if (event.target === event.currentTarget && event.key === "Enter") {
-                          navigate(`/ingest/jobs/${row.id}`);
-                        }
-                      }}
-                    >
-                      <td className="data-table-meta">{formatAuthDateTime(row.createdAt)}</td>
-                      <td className="data-table-primary">
-                        <div>{formatIngestScope(row.scope)}</div>
-                        <div className="data-table-meta">{row.mode}</div>
-                      </td>
-                      <td>
-                        <div>{formatIngestJobStatus(row.status)}</div>
-                        {row.statusReason ? (
-                          <div className="data-table-meta">{row.statusReason}</div>
-                        ) : null}
-                      </td>
-                      <td>{formatIngestItems(row)}</td>
-                      <td className="data-table-mono">{formatIngestCredits(row)}</td>
-                      <td>{formatIngestRequester(row)}</td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
-
-          <TablePagination
-            label="jobs"
-            page={page}
-            list={jobs.data}
+          <DataTable
+            label="Ingest jobs"
+            noun="jobs"
+            columns={JOB_COLUMNS}
+            rows={jobs.data?.rows ?? null}
+            rowKey={(row) => row.id}
+            rowLabel={(row) =>
+              `${formatIngestScope(row.scope)}, ${formatIngestJobStatus(row.status)}`
+            }
+            onOpen={(row) => navigate(`/ingest/jobs/${row.id}`)}
             loading={jobs.loading}
+            error={jobs.error}
+            onRetry={() => setRevision((value) => value + 1)}
+            sort={null}
+            onSort={() => {}}
+            page={page}
+            pageSize={PAGE_SIZE}
+            total={jobs.data?.total ?? 0}
+            totalAll={jobs.data?.totalAll ?? 0}
             onPage={(next) => change({ page: next })}
+            filters={[
+              {
+                key: "status",
+                label: "Status",
+                values: (jobs.data?.facets.status ?? []).map((facet) => ({
+                  value: facet.value,
+                  label: formatIngestJobStatus(facet.value),
+                  count: facet.count,
+                })),
+                selected: status ? [status] : [],
+                onChange: (next) => change({ set: { status: onlyPicked(status ?? null, next) } }),
+              },
+            ]}
+            onClearFilters={() => change({ set: { status: null } })}
+            empty={{
+              title: "No ingest jobs",
+              body: "Jobs started here or through the signed ingest API appear here, newest first.",
+            }}
           />
         </>
       )}

@@ -54,3 +54,11 @@ export function oneOf<T extends string>(
 ): T | undefined {
   return allowed.find((option) => option === value);
 }
+
+/**
+ * A filter the API takes one value of, on the data table's many-value filter: the value just
+ * picked replaces the chosen one, and picking the chosen one again takes it off (ticket 47).
+ */
+export function onlyPicked(current: string | null, next: readonly string[]): string | null {
+  return next.find((value) => value !== current) ?? null;
+}

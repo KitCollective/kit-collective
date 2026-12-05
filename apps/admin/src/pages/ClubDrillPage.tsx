@@ -11,9 +11,9 @@ import { apiFetch } from "../api/client.js";
 import { useAuth } from "../auth/AuthProvider.js";
 import { AuthenticatedImage } from "../components/AuthenticatedImage.js";
 import { prefetchAuthenticatedBlobs } from "../components/authenticated-image-cache.js";
-import { BackLink } from "../components/BackLink.js";
 import { CatalogMark } from "../components/CatalogMark.js";
 import { oneOf } from "../components/list-address.js";
+import { type RecordDetail, RecordPage } from "../components/RecordPage.js";
 import { formatAuthDateTime } from "./auth-event-labels.js";
 import { groupSquadPlayers } from "./club-drill-squad.js";
 import { peekClubSeasonDrill, putClubSeasonDrill } from "./club-season-cache.js";
@@ -66,6 +66,58 @@ function fetchedSentence(run: Extract<AdminKitFetchRun, { state: "succeeded" }>)
 function lastFetchLine(run: Exclude<AdminKitFetchRun, { state: "running" }>): string {
   const outcome = run.state === "succeeded" ? fetchedSentence(run) : run.error;
   return `Last fetch ${formatAuthDateTime(run.finishedAt)}: ${outcome}`;
+}
+
+/** The club's facts for the record rail; the ones it does not have are left out. */
+function clubDetails(club: AdminClubDrill, website: string | undefined): RecordDetail[] {
+  const details: RecordDetail[] = [
+    { label: "Current league", value: club.currentLeagueLabel },
+    { label: "Country", value: club.countryLabel },
+    { label: "Kind", value: clubKindLabel(club.kind) },
+  ];
+  if (club.foundedOn) {
+    details.push({
+      label: "Founded",
+      value: <span className="type-mono">{formatDate(club.foundedOn)}</span>,
+    });
+  }
+  if (club.stadiumName) {
+    details.push({ label: "Stadium", value: club.stadiumName });
+  }
+  if (club.stadiumCapacity !== null) {
+    details.push({
+      label: "Capacity",
+      value: <span className="type-mono">{club.stadiumCapacity.toLocaleString("en-GB")}</span>,
+    });
+  }
+  if (club.websiteUrl) {
+    details.push({
+      label: "Website",
+      value: website ? (
+        <a href={website} rel="noreferrer" target="_blank">
+          {club.websiteUrl}
+        </a>
+      ) : (
+        club.websiteUrl
+      ),
+    });
+  }
+  if (club.validFrom) {
+    details.push({
+      label: "Valid from",
+      value: <span className="type-mono">{formatDate(club.validFrom)}</span>,
+    });
+  }
+  if (club.validTo) {
+    details.push({
+      label: "Valid to",
+      value: <span className="type-mono">{formatDate(club.validTo)}</span>,
+    });
+  }
+  if (club.successorLabel) {
+    details.push({ label: "Successor", value: club.successorLabel });
+  }
+  return details;
 }
 
 function ClubTableSkeleton({ tab }: { tab: ClubTab }) {
@@ -341,99 +393,25 @@ export function ClubDrillPage() {
   }
 
   return (
-    <div className="drill-page">
-      <div className="drill-header">
-        <BackLink to="/clubs" />
-        <h2>{routedClub?.label ?? "Club"}</h2>
-      </div>
-
-      {bannerError ? (
-        <div className="banner-error">{bannerError}</div>
-      ) : watchedRun?.state === "succeeded" ? (
+    <RecordPage
+      back="/clubs"
+      noun="Club"
+      title={routedClub?.label ?? null}
+      mark={
+        routedClub ? (
+          <CatalogMark
+            markPath={routedClub.markPath}
+            monogram={routedClub.monogram}
+            token={token}
+            size="lg"
+          />
+        ) : null
+      }
+      details={routedClub ? clubDetails(routedClub, website) : []}
+      error={bannerError}
+    >
+      {!bannerError && watchedRun?.state === "succeeded" ? (
         <div className="banner-success">Fetched {fetchedSentence(watchedRun)}</div>
-      ) : null}
-
-      {routedClub ? (
-        <section className="summary-panel identity-strip">
-          <span className="identity-mark" aria-hidden="true">
-            <CatalogMark
-              markPath={routedClub.markPath}
-              monogram={routedClub.monogram}
-              token={token}
-              size="lg"
-            />
-          </span>
-          <div className="identity-facts">
-            <dl className="stats-row">
-              <div>
-                <dt>Current league</dt>
-                <dd>{routedClub.currentLeagueLabel ?? "—"}</dd>
-              </div>
-              <div>
-                <dt>Country</dt>
-                <dd>{routedClub.countryLabel ?? "—"}</dd>
-              </div>
-              <div>
-                <dt>Kind</dt>
-                <dd>{clubKindLabel(routedClub.kind)}</dd>
-              </div>
-            </dl>
-            <dl className="stats-row">
-              {routedClub.foundedOn ? (
-                <div>
-                  <dt>Founded</dt>
-                  <dd className="type-mono">{formatDate(routedClub.foundedOn)}</dd>
-                </div>
-              ) : null}
-              {routedClub.stadiumName ? (
-                <div>
-                  <dt>Stadium</dt>
-                  <dd>{routedClub.stadiumName}</dd>
-                </div>
-              ) : null}
-              {routedClub.stadiumCapacity !== null ? (
-                <div>
-                  <dt>Capacity</dt>
-                  <dd className="type-mono">
-                    {routedClub.stadiumCapacity.toLocaleString("en-GB")}
-                  </dd>
-                </div>
-              ) : null}
-              {routedClub.websiteUrl ? (
-                <div className="stats-row-span">
-                  <dt>Website</dt>
-                  <dd>
-                    {website ? (
-                      <a href={website} rel="noreferrer" target="_blank">
-                        {routedClub.websiteUrl}
-                      </a>
-                    ) : (
-                      routedClub.websiteUrl
-                    )}
-                  </dd>
-                </div>
-              ) : null}
-              {routedClub.validFrom ? (
-                <div>
-                  <dt>Valid from</dt>
-                  <dd className="type-mono">{formatDate(routedClub.validFrom)}</dd>
-                </div>
-              ) : null}
-              {routedClub.validTo ? (
-                <div>
-                  <dt>Valid to</dt>
-                  <dd className="type-mono">{formatDate(routedClub.validTo)}</dd>
-                </div>
-              ) : null}
-              {routedClub.successorLabel ? (
-                <div>
-                  <dt>Successor</dt>
-                  <dd>{routedClub.successorLabel}</dd>
-                </div>
-              ) : null}
-            </dl>
-          </div>
-        </section>
       ) : null}
 
       <div className="drill-toolbar">
@@ -686,7 +664,7 @@ export function ClubDrillPage() {
           </tbody>
         </table>
       </div>
-    </div>
+    </RecordPage>
   );
 }
 

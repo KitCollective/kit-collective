@@ -551,23 +551,32 @@ export async function listIngestJobsPage(
 ): Promise<{
   rows: Array<JobView & { requestedBy: string | null; requestedByEmail: string | null }>;
   total: number;
+  /** Every job, whatever the status filter. */
+  totalAll: number;
+  /** Jobs per status, most first (ticket 47). */
+  statuses: { value: string; count: number }[];
 }> {
   const status = filter.status ?? null;
-  const [page, counted] = await Promise.all([
+  const [page, grouped] = await Promise.all([
     db.query<AdminJobRow>(
       `${ADMIN_JOB_SELECT}
        WHERE ($1::text IS NULL OR j.status::text = $1)
        ORDER BY j.created_at DESC, j.id DESC LIMIT $2 OFFSET $3`,
       [status, filter.limit, filter.offset],
     ),
-    db.query<{ total: number }>(
-      "SELECT count(*)::int AS total FROM ingest_job j WHERE ($1::text IS NULL OR j.status::text = $1)",
-      [status],
+    db.query<{ value: string; count: number }>(
+      "SELECT status::text AS value, count(*)::int AS count FROM ingest_job GROUP BY 1",
     ),
   ]);
+  const statuses = grouped.rows.sort(
+    (left, right) => right.count - left.count || left.value.localeCompare(right.value),
+  );
+  const totalAll = statuses.reduce((sum, row) => sum + row.count, 0);
   return {
     rows: page.rows.map(toAdminJobView),
-    total: counted.rows[0]?.total ?? 0,
+    total: status ? (statuses.find((row) => row.value === status)?.count ?? 0) : totalAll,
+    totalAll,
+    statuses,
   };
 }
 

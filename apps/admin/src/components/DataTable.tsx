@@ -96,6 +96,9 @@ function isTyping(target: EventTarget | null): boolean {
   );
 }
 
+/** A list with no search: the empty term, sent nowhere. */
+const NO_SEARCH = { value: "", placeholder: "", onChange: () => {} };
+
 /**
  * The Admin 2.0 data table (docs/design-system.md, Revision 2026-12-04; ticket 43): search with the
  * match highlighted, a sortable header, hidden columns, density, a footer of matched and total
@@ -113,7 +116,7 @@ export function DataTable<Row>({
   loading,
   error,
   onRetry,
-  search,
+  search: searchProp,
   sort,
   onSort,
   page,
@@ -138,7 +141,8 @@ export function DataTable<Row>({
   loading: boolean;
   error: string | null;
   onRetry: () => void;
-  search: { value: string; placeholder: string; onChange: (value: string) => void };
+  /** Left out for a list the API cannot search: no field, and `/` does nothing. */
+  search?: { value: string; placeholder: string; onChange: (value: string) => void };
   sort: SortState;
   onSort: (next: SortState) => void;
   page: number;
@@ -151,6 +155,7 @@ export function DataTable<Row>({
   filters?: readonly DataTableFilter[];
   onClearFilters?: () => void;
 }) {
+  const search = searchProp ?? NO_SEARCH;
   const [typed, setTyped] = useState(search.value);
   const sent = useRef(search.value);
   const sendSearch = useRef(search.onChange);
@@ -337,24 +342,26 @@ export function DataTable<Row>({
     <div className="data-table-block">
       {above}
       <div className="toolbar data-table-toolbar">
-        <label className="data-table-search">
-          <span className="sr-only">{search.placeholder}</span>
-          <input
-            ref={searchRef}
-            className="search-field"
-            type="search"
-            placeholder={search.placeholder}
-            value={typed}
-            onChange={(event) => setTyped(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === "Escape") {
-                event.preventDefault();
-                clearSearch();
-              }
-            }}
-          />
-          {typed ? null : <kbd className="data-table-search-hint">/</kbd>}
-        </label>
+        {searchProp ? (
+          <label className="data-table-search">
+            <span className="sr-only">{search.placeholder}</span>
+            <input
+              ref={searchRef}
+              className="search-field"
+              type="search"
+              placeholder={search.placeholder}
+              value={typed}
+              onChange={(event) => setTyped(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === "Escape") {
+                  event.preventDefault();
+                  clearSearch();
+                }
+              }}
+            />
+            {typed ? null : <kbd className="data-table-search-hint">/</kbd>}
+          </label>
+        ) : null}
         {filters.length > 0 ? (
           <div className="data-table-filters" ref={filtersRef}>
             <div className="menu">

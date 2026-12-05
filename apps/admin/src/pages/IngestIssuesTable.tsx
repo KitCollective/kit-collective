@@ -1,18 +1,86 @@
-import {
-  type AdminIngestIssueRow,
-  adminIngestIssueListSchema,
-  ingestIssueSeveritySchema,
-  ingestIssueStageSchema,
-} from "@kit/api-contract";
+import { type AdminIngestIssueRow, adminIngestIssueListSchema } from "@kit/api-contract";
 import { INGEST_ISSUE_SEVERITIES, INGEST_ISSUE_STAGES } from "@kit/domain";
 import { useState } from "react";
 import { useApiResource } from "../api/use-api-resource.js";
-import { oneOf, useListAddress } from "../components/list-address.js";
+import { DataTable, type DataTableColumn } from "../components/DataTable.js";
+import { oneOf, onlyPicked, useListAddress } from "../components/list-address.js";
 import { ResolveIssueSheet } from "../components/ResolveIssueSheet.js";
-import { lastPage, pageParams, TablePagination } from "../components/TablePagination.js";
+import { Segmented } from "../components/Segmented.js";
+import { lastPage, PAGE_SIZE, pageParams } from "../components/TablePagination.js";
 import { formatAuthDateTime } from "./auth-event-labels.js";
 
-const COLUMNS = 5;
+const SEVERITY_LABELS: Record<(typeof INGEST_ISSUE_SEVERITIES)[number], string> = {
+  error: "Error",
+  warning: "Warning",
+};
+
+/** A stage in words: `fetch` is Fetch, `match_kit` is Match kit. */
+function stageLabel(stage: string): string {
+  const words = stage.replace("_", " ");
+  return `${words.charAt(0).toUpperCase()}${words.slice(1)}`;
+}
+
+function columns(
+  open: boolean,
+  onResolve: (row: AdminIngestIssueRow) => void,
+): DataTableColumn<AdminIngestIssueRow>[] {
+  return [
+    {
+      key: "when",
+      header: open ? "Last seen" : "Resolved",
+      cell: (row) => (
+        <span className="data-table-meta">
+          {formatAuthDateTime(open ? row.lastSeenAt : (row.resolvedAt ?? row.lastSeenAt))}
+        </span>
+      ),
+    },
+    {
+      key: "reason",
+      header: "Reason",
+      identity: true,
+      cell: (row) => (
+        <div className="data-table-primary">
+          <div>{row.reason}</div>
+          <div className="data-table-meta">
+            {`${SEVERITY_LABELS[row.severity]}: ${row.message}${
+              row.occurrences > 1 ? `, seen ${row.occurrences} times` : ""
+            }`}
+          </div>
+        </div>
+      ),
+    },
+    { key: "page", header: "Page", cell: (row) => row.url ?? "—" },
+    { key: "stage", header: "Stage", cell: (row) => row.stage.replace("_", " ") },
+    open
+      ? {
+          key: "action",
+          header: "",
+          cell: (row) => (
+            <button
+              type="button"
+              className="btn btn-secondary"
+              aria-label={`Resolve ${row.reason}`}
+              onClick={(event) => {
+                event.stopPropagation();
+                onResolve(row);
+              }}
+            >
+              Resolve
+            </button>
+          ),
+        }
+      : {
+          key: "resolution",
+          header: "Resolution",
+          cell: (row) => (
+            <div>
+              <div>{row.resolvedBy ?? "—"}</div>
+              <div className="data-table-meta">{row.resolution}</div>
+            </div>
+          ),
+        },
+  ];
+}
 
 /** The ingest issues: open ones to work through, or the resolved ones (ticket 37). */
 export function IngestIssuesTable() {
@@ -46,164 +114,74 @@ export function IngestIssuesTable() {
 
   return (
     <>
-      <div className="toolbar audit-filters">
-        <div className="field season-field">
-          <label htmlFor="issue-open">Show</label>
-          <select
-            id="issue-open"
-            value={open ? "true" : "false"}
-            onChange={(event) =>
-              change({ set: { open: event.target.value === "true" ? null : "false" } })
-            }
-          >
-            <option value="true">Open</option>
-            <option value="false">Resolved</option>
-          </select>
-        </div>
-        <div className="field season-field">
-          <label htmlFor="issue-code">Reason</label>
-          <select
-            id="issue-code"
-            value={code ?? ""}
-            onChange={(event) => change({ set: { code: event.target.value || null } })}
-          >
-            <option value="">All reasons</option>
-            {(data?.openByCode ?? []).map((row) => (
-              <option key={row.code} value={row.code}>
-                {`${row.reason} (${row.open})`}
-              </option>
-            ))}
-            {code && !data?.openByCode.some((row) => row.code === code) ? (
-              <option value={code}>{code}</option>
-            ) : null}
-          </select>
-        </div>
-        <div className="field season-field">
-          <label htmlFor="issue-severity">Severity</label>
-          <select
-            id="issue-severity"
-            value={severity ?? ""}
-            onChange={(event) =>
-              change({
-                set: {
-                  severity: ingestIssueSeveritySchema.safeParse(event.target.value).success
-                    ? event.target.value
-                    : null,
-                },
-              })
-            }
-          >
-            <option value="">All</option>
-            <option value="error">Errors</option>
-            <option value="warning">Warnings</option>
-          </select>
-        </div>
-        <div className="field season-field">
-          <label htmlFor="issue-stage">Stage</label>
-          <select
-            id="issue-stage"
-            value={stage ?? ""}
-            onChange={(event) =>
-              change({
-                set: {
-                  stage: ingestIssueStageSchema.safeParse(event.target.value).success
-                    ? event.target.value
-                    : null,
-                },
-              })
-            }
-          >
-            <option value="">All stages</option>
-            {INGEST_ISSUE_STAGES.map((value) => (
-              <option key={value} value={value}>
-                {value.replace("_", " ")}
-              </option>
-            ))}
-          </select>
-        </div>
-      </div>
-
-      {error ? <div className="banner-error">{error}</div> : null}
-
-      <div className="data-table-wrap">
-        <table className="data-table">
-          <thead>
-            <tr>
-              <th scope="col">{open ? "Last seen" : "Resolved"}</th>
-              <th scope="col">Reason</th>
-              <th scope="col">Page</th>
-              <th scope="col">Stage</th>
-              {open ? <th scope="col" aria-label="Actions" /> : <th scope="col">Resolution</th>}
-            </tr>
-          </thead>
-          <tbody>
-            {loading ? (
-              <tr>
-                <td colSpan={COLUMNS}>
-                  <div className="empty-state data-table-empty">Loading ingest issues…</div>
-                </td>
-              </tr>
-            ) : error ? (
-              <tr>
-                <td colSpan={COLUMNS}>
-                  <div className="empty-state data-table-empty">Could not be loaded.</div>
-                </td>
-              </tr>
-            ) : !data || data.rows.length === 0 ? (
-              <tr>
-                <td colSpan={COLUMNS}>
-                  <div className="empty-state data-table-empty">
-                    <h2>{open ? "No open issues" : "No resolved issues"}</h2>
-                    <p>Pages the ingest could not fetch, parse or map appear here.</p>
-                  </div>
-                </td>
-              </tr>
-            ) : (
-              data.rows.map((row) => (
-                <tr key={row.id}>
-                  <td className="data-table-meta">
-                    {formatAuthDateTime(open ? row.lastSeenAt : (row.resolvedAt ?? row.lastSeenAt))}
-                  </td>
-                  <td className="data-table-primary">
-                    <div>{row.reason}</div>
-                    <div className="data-table-meta">
-                      {`${row.severity === "error" ? "Error" : "Warning"} · ${row.message}${
-                        row.occurrences > 1 ? ` · seen ${row.occurrences} times` : ""
-                      }`}
-                    </div>
-                  </td>
-                  <td>{row.url ?? "—"}</td>
-                  <td>{row.stage.replace("_", " ")}</td>
-                  {open ? (
-                    <td className="data-table-row-actions">
-                      <button
-                        type="button"
-                        className="btn btn-secondary"
-                        aria-label={`Resolve ${row.reason}`}
-                        onClick={() => setResolving(row)}
-                      >
-                        Resolve
-                      </button>
-                    </td>
-                  ) : (
-                    <td>
-                      <div>{row.resolvedBy ?? "—"}</div>
-                      <div className="data-table-meta">{row.resolution}</div>
-                    </td>
-                  )}
-                </tr>
-              ))
-            )}
-          </tbody>
-        </table>
-      </div>
-
-      <TablePagination
-        label="issues"
-        page={page}
-        list={data}
+      <DataTable
+        label="Ingest issues"
+        noun="issues"
+        columns={columns(open, setResolving)}
+        rows={data?.rows ?? null}
+        rowKey={(row) => row.id}
+        rowLabel={(row) => row.reason}
         loading={loading}
+        error={error}
+        onRetry={() => setRevision((value) => value + 1)}
+        sort={null}
+        onSort={() => {}}
+        page={page}
+        pageSize={PAGE_SIZE}
+        total={data?.total ?? 0}
+        totalAll={data?.totalAll ?? 0}
         onPage={(next) => change({ page: next })}
+        above={
+          <Segmented
+            label="Issue views"
+            value={open ? "open" : "resolved"}
+            options={[
+              { value: "open", label: "Open", count: data?.views.open },
+              { value: "resolved", label: "Resolved", count: data?.views.resolved },
+            ]}
+            onChange={(next) => change({ set: { open: next === "open" ? null : "false" } })}
+          />
+        }
+        filters={[
+          {
+            key: "code",
+            label: "Reason",
+            values: (data?.facets.code ?? []).map((facet) => ({
+              value: facet.value,
+              label: facet.label,
+              count: facet.count,
+            })),
+            selected: code ? [code] : [],
+            onChange: (next) => change({ set: { code: onlyPicked(code, next) } }),
+          },
+          {
+            key: "severity",
+            label: "Severity",
+            values: (data?.facets.severity ?? []).map((facet) => ({
+              value: facet.value,
+              label: SEVERITY_LABELS[facet.value],
+              count: facet.count,
+            })),
+            selected: severity ? [severity] : [],
+            onChange: (next) => change({ set: { severity: onlyPicked(severity ?? null, next) } }),
+          },
+          {
+            key: "stage",
+            label: "Stage",
+            values: (data?.facets.stage ?? []).map((facet) => ({
+              value: facet.value,
+              label: stageLabel(facet.value),
+              count: facet.count,
+            })),
+            selected: stage ? [stage] : [],
+            onChange: (next) => change({ set: { stage: onlyPicked(stage ?? null, next) } }),
+          },
+        ]}
+        onClearFilters={() => change({ set: { code: null, severity: null, stage: null } })}
+        empty={{
+          title: open ? "No open issues" : "No resolved issues",
+          body: "Pages the ingest could not fetch, parse or map appear here.",
+        }}
       />
 
       <ResolveIssueSheet
