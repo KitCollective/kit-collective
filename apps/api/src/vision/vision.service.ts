@@ -62,10 +62,21 @@ import {
   serializeFeedState,
 } from "./vision-grouping-feed.js";
 import { groupingThumbFromUpload } from "./vision-grouping-thumb.js";
+import {
+  ONLY_ATTEMPT,
+  VISION_READ_BACKOFF_MS,
+  type VisionJobAttempt,
+  VisionTransientError,
+  visionJobAttempts,
+  visionReadBackoffMs,
+} from "./vision-read-retry.js";
 import { stackIdOf, stacksToRead } from "./vision-stack-reads.js";
 
 /** Where the photos of a batch-fed grouping job are kept between upload and grouping (R2). */
 export const VISION_PHOTO_STORE = Symbol("VISION_PHOTO_STORE");
+
+/** The first wait between tries of a read run in this process; tests make it short. */
+export const VISION_READ_BACKOFF = Symbol("VISION_READ_BACKOFF");
 
 /** Why an append or finish was refused; the controller turns it into an HTTP answer. */
 export class GroupingFeedRefusal extends Error {
@@ -110,20 +121,40 @@ export class VisionService {
   /** One feed step per job at a time in this process; the row lock guards across processes. */
   private readonly feedSteps = new Map<string, Promise<void>>();
   private readonly photoStore: ObjectStoreAdapter;
+  private readonly readBackoffMs: number;
   /** How a stack read is started; the queue sets it, alone it runs in this process. */
-  private enqueue: VisionEnqueue = (payload) => {
-    setImmediate(() => {
-      void this.processJob(payload).catch(() => undefined);
-    });
-  };
+  private enqueue: VisionEnqueue = (payload) => this.runInProcess(payload);
 
   constructor(
     @Inject(DB) private readonly db: Db,
     @Inject(VISION_ADAPTER) private readonly adapter: VisionAdapter,
     private readonly sortingNotice: SortingNoticeService,
     @Optional() @Inject(VISION_PHOTO_STORE) photoStore?: ObjectStoreAdapter,
+    @Optional() @Inject(VISION_READ_BACKOFF) readBackoffMs?: number,
   ) {
     this.photoStore = photoStore ?? createMemoryObjectStore();
+    this.readBackoffMs = readBackoffMs ?? VISION_READ_BACKOFF_MS;
+  }
+
+  /**
+   * Runs a job in this process, without a queue, with the tries the queue would give it. A job
+   * waiting here is lost if the process stops: its read stays `pending`.
+   */
+  runInProcess(payload: VisionJobPayload, failedTries = 0): void {
+    const final = failedTries + 1 >= visionJobAttempts(payload);
+    const start = () => {
+      void this.processJob(payload, { final }).catch((error: unknown) => {
+        // Vision is fail-open: background inference must not crash the process.
+        if (error instanceof VisionTransientError && !final) {
+          this.runInProcess(payload, failedTries + 1);
+        }
+      });
+    };
+    if (failedTries === 0) {
+      setImmediate(start);
+    } else {
+      setTimeout(start, visionReadBackoffMs(failedTries, this.readBackoffMs));
+    }
   }
 
   async createJob(
@@ -160,7 +191,14 @@ export class VisionService {
     this.enqueue = enqueue;
   }
 
-  async processJob(payload: VisionJobPayload): Promise<void> {
+  /**
+   * Runs one try of a job. A read that failed for a reason that may pass throws
+   * `VisionTransientError` unless this is its last try, and leaves its row `pending`.
+   */
+  async processJob(
+    payload: VisionJobPayload,
+    attempt: VisionJobAttempt = ONLY_ATTEMPT,
+  ): Promise<void> {
     if (payload.kind === "grouping" && payload.groupingFeed) {
       await this.stepGroupingFeed(payload.jobId, payload.userId);
       return;
@@ -189,7 +227,11 @@ export class VisionService {
       const resolved = resolveIdentityJob(result);
       status = resolved.status;
       result = resolved.storedResult;
-    } catch {
+    } catch (error) {
+      if (error instanceof VisionTransientError && !attempt.final) {
+        this.logger.warn(`Vision read ${payload.jobId} is tried again: ${error.message}`);
+        throw error;
+      }
       status = "failed";
     }
 
