@@ -2,7 +2,7 @@
 
 Status: draft. Written 2026-12-05 against `origin/development` at `f43960d3`. Approved so far: what stands under "Chosen by Nicklas", and milestone 1 tickets 00–06. The other tickets in [issues/](issues/README.md) are drafts.
 
-Planning skills (grill, spec, tickets) have their own design: [planning-chain.md](planning-chain.md).
+Planning skills (grill, spec, tickets) have their own design: [planning-chain.md](planning-chain.md). Findings from a week of sessions and the proposed hooks: [session-review.md](session-review.md).
 
 ## Problem Statement
 
@@ -23,7 +23,7 @@ One tracker (GitHub), two specialists (Fullstack Developer, Reviewer), short ski
 
 ```text
 idea → grill → brief → to-spec → to-tickets → Ready (Nicklas)
-     → run-ticket: plan → build → verify → gate → audit → risk gate → merge → close-out
+     → run-ticket: plan → build → verify → gate → review → risk gate → merge → close-out
      → promote (development → staging → production)
 ```
 
@@ -38,6 +38,10 @@ idea → grill → brief → to-spec → to-tickets → Ready (Nicklas)
 7. As the Reviewer, I want one bar for blocking, so that review ends.
 8. As Nicklas, I want a repeated mistake to become a check, so that I do not correct it twice.
 9. As Nicklas, I want no agent to publish a change to its own skills, rules or hooks.
+10. As Nicklas, I want to give a session its permission once, so that I am not asked to say push again.
+11. As the Fullstack Developer, I want to overturn a choice whose premise no longer holds, so that old records do not steer new work.
+12. As the Fullstack Developer, I want to see before a push what CI will say, so that red does not appear first in CI.
+13. As Nicklas, I want sessions that run at the same time not to damage each other, so that I can run several.
 
 ## Implementation Decisions
 
@@ -51,6 +55,8 @@ idea → grill → brief → to-spec → to-tickets → Ready (Nicklas)
 - The skills and agents listed under "Removed after approval" are removed, each in the milestone that replaces it. Nothing is deleted before Nicklas has seen the ticket that deletes it (2026-12-05).
 - Target: at most 30,000 tokens of governing documents for a UI ticket, confirmed after the baseline (2026-12-05).
 - The PowerShell gap in the guards is closed first, in its own ticket (2026-12-05).
+- The one build loop is named `build` and the one review `review`, since it covers more than code (2026-12-05).
+- Records are split into rules, choices and decisions, so an agent can overturn an outdated choice itself (2026-12-05).
 
 ### Tracker
 
@@ -86,6 +92,18 @@ The specialist decides what can be undone and says afterwards what it chose and 
 
 Trust root: `.claude/**`, `.github/**`, hooks and gate scripts, `factory.config.json`, secrets, migrations, production promotion.
 
+### Rules, choices and decisions
+
+| Kind | What it is | Lives in | Who may change it |
+| --- | --- | --- | --- |
+| Rule | What holds now, in the present tense | Glossary, design lock, area rules or a check | Follows what it states: a rule from a decision needs a new decision; any other, the agent in a pull request |
+| Choice | Can be undone | The pull request: choice, reason, evidence | The agent, also to overturn it |
+| Decision | Hard to undo, or Nicklas's: product behaviour, copy, design, money, data, privacy, security | A dated record | Nicklas. A new record supersedes the old one |
+
+An agent may overturn a choice when it names the old choice and the premise it rested on, shows that the premise no longer holds, and changes the rule in the same pull request. A change to the trust root waits for Nicklas whatever its kind.
+
+ADRs are history: read to answer "why", not as the current rule. New records are named by date and slug, not by number. The existing ADRs are not rewritten; each is sorted once, its rule moved to where it lives and the rest left as history. This changes the authority order in `AGENTS.md` and needs its own record.
+
 ### Skill format
 
 ```markdown
@@ -116,10 +134,10 @@ Writing rules: keep only text that changes a decision. No incident history. A ru
 | `to-spec`, `to-tickets` | same | Rewritten, see planning chain |
 | `to-design`, `prototype`, `research`, `codebase-design` | same | `to-design` reuses `grilling` |
 | `plan` | `lead` agent | Two shapes before code that crosses a module boundary |
-| `implement` | `implement`, `build` | Keeps "break the behaviour, see the test go red" |
+| `build` | `implement`, `build` | Keeps "break the behaviour, see the test go red" |
 | `diagnosing-bugs` | same | Reproduce first; the failing test is committed before the fix |
 | `verify`, `verify-mobile`, `verify-admin` | `verify` | Launch, check, drive as a user, keep evidence, clean up |
-| `audit` | `code-review`, `review`, `checker` agent | Includes blast radius: the one fact the change is safe because of, proven by running code |
+| `review` | `code-review`, `review`, `checker` agent | Includes blast radius: the one fact the change is safe because of, proven by running code |
 | `pr` | new | Smallest useful picture, before and after proof, one-way or two-way door, blast radius |
 | `close-out` | `land`, `reap-worktree` | Script first. Proof on `development`, close the issue, clean up |
 | `promote` | `release` agent | |
@@ -130,7 +148,7 @@ Writing rules: keep only text that changes a decision. No incident history. A ru
 
 Merging is a workflow step, not a skill.
 
-Removed after approval: `build`, `review`, `code-review`, `issue-session`, `land`, `reap-worktree`, `bootstrap-linear`, `bb-orchestrate`, and the agents `lead`, `checker`, `release`, `backend`, `frontend`, `devops`, `backend-nest`, `db-drizzle`, `react-expo`, `ui-ux`, `planner`.
+Removed after approval: `implement`, `code-review`, `issue-session`, `land`, `reap-worktree`, `bootstrap-linear`, `bb-orchestrate`, and the agents `lead`, `checker`, `release`, `backend`, `frontend`, `devops`, `backend-nest`, `db-drizzle`, `react-expo`, `ui-ux`, `planner`.
 
 Borrowed text from pstack (Lauren Tan) and Matt Pocock's skills is copied in, never installed as an auto-updating plugin. Sources and licence notes stay in `.cursor/skills/NOTICE.md` and `skills-lock.json`, or their new location.
 
@@ -149,14 +167,14 @@ Borrowed text from pstack (Lauren Tan) and Matt Pocock's skills is copied in, ne
 
 ### Workflow `run-ticket`
 
-One T3 thread and worktree per ticket. Every script step reads the actual state and can run twice. Steps: claim, plan, build, verify, gate (CI, write-scope, evidence), audit, risk gate, merge, close-out. Mobile tickets run on the Mac. `close-out` may list simulators and build caches to delete; deletion needs a yes.
+One T3 thread and worktree per ticket. Every script step reads the actual state and can run twice. Steps: claim, plan, build, verify, gate (CI, write-scope, evidence), review, risk gate, merge, close-out. Mobile tickets run on the Mac. `close-out` may list simulators and build caches to delete; deletion needs a yes.
 
 ## Testing Decisions
 
 - Test through the existing script seam: `node --test` under `scripts/tests/`.
 - Hooks: a parity test lists every hook before and after the move. None may disappear or weaken.
 - Context: a CI check fails when a governing file passes its size budget.
-- Skills: the "should start / should not start" cases, plus a blinded comparison for `grilling` and `audit`.
+- Skills: the "should start / should not start" cases, plus a blinded comparison for `grilling` and `review`.
 - `run-ticket` is proven on one real low-risk ticket before a second starts.
 - Baseline before change: review rounds per ticket, tokens per ticket and mid-run stops for Nicklas, from the run log where it exists.
 
@@ -164,7 +182,7 @@ One T3 thread and worktree per ticket. Every script step reads the actual state 
 
 | # | Milestone | Complete when |
 | --- | --- | --- |
-| 1 | Foundation | #668 is merged (done 2026-12-05); Claude Code on Windows lists the skills; the context budget holds; one build loop |
+| 1 | Foundation | #668 is merged (done 2026-12-05); Claude Code on Windows lists the skills; the context budget holds; one build loop; one local command matches CI; sessions do not damage each other; rules, choices and decisions are told apart |
 | 2 | Planning chain | One real idea goes from loose text to approved tickets through the new skills |
 | 3 | Tracker | New ADR; issue form and Project exist; open tickets are issues |
 | 4 | Specialists and verification | Fullstack Developer and Reviewer deliver one ticket by hand-started steps, with app-level evidence |
@@ -190,4 +208,4 @@ Open. Each is worded so that yes accepts the recommendation.
 
 ## Further Notes
 
-- ADR numbers are taken when written; 0079 and 0080 are used.
+- ADR numbers 0079 and 0080 are used. Records written after the split under "Rules, choices and decisions" lands carry a date and a slug.
