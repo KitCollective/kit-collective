@@ -20,8 +20,14 @@ export type GroupingFeedState = {
     finished: boolean;
     calls: number;
     answered: number;
+    /** The identity read started for each stack, by the stack's first photo. */
+    reads: StackRead[];
+    /** Every stack is read and the Collector was told: nothing more happens on this job. */
+    readsSettled: boolean;
   };
 };
+
+export type StackRead = { stackId: string; jobId: string };
 
 /** Where one uploaded photo of a job lives in R2. */
 export function groupingPhotoKey(jobId: string, photoId: string): string {
@@ -47,6 +53,8 @@ export function openFeedState(input: {
       finished: false,
       calls: 0,
       answered: 0,
+      reads: [],
+      readsSettled: false,
     },
   };
 }
@@ -90,6 +98,14 @@ export function parseFeedState(raw: string | null | undefined): GroupingFeedStat
         finished: feed.finished === true,
         calls: numberOr(feed.calls, 0),
         answered: numberOr(feed.answered, 0),
+        reads: Array.isArray(feed.reads)
+          ? feed.reads.flatMap((read) =>
+              isRecord(read) && typeof read.stackId === "string" && typeof read.jobId === "string"
+                ? [{ stackId: read.stackId, jobId: read.jobId }]
+                : [],
+            )
+          : [],
+        readsSettled: feed.readsSettled === true,
       },
     };
   } catch {

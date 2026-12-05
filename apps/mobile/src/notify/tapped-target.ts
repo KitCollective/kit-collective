@@ -17,6 +17,8 @@ export function tappedTarget(data: unknown): TappedTarget | null {
   const push = parsed.data;
   switch (push.type) {
     case "sorting-done":
+    // Opens the capture session as sorting-done does; leaving with push makes it the rows beat.
+    case "jerseys-ready":
       return { kind: "sorting", sessionId: push.sessionId };
     case "conversation":
       return {
