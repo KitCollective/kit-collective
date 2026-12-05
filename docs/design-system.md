@@ -10,17 +10,15 @@ Agents apply this file. Flag missing context; do not invent values, tokens, vari
 
 **Taste (locked)**: Vinted for layout and scanability (grid, short captions, search, chips, tab bar) — not for marketplace mechanics. Uber Base for grayscale structure, components, and quiet motion — not for copying UberMove or importing Base Web. One cyan→violet identity wash as garnish, Premier League Fantasy–adjacent, never as chrome that competes with a jersey photo.
 
-**Taste (`admin`, locked this gap; superseded page by page by Revision 2026-12-04, Admin 2.0)**: Same Base grayscale family, operator density. Uber Base dashboard (top search, Filters, hairline table) is the north star — not Vinted’s collection grid, not Catalog peek, not Base Web as a dependency, not a “+ New” create affordance in this increment. Place switching is the waffle: two tiles, icon above title (**Master Data** | **User Data**), not underline tabs. Photos are evidence (32px square thumb in Kit and UserJersey rows, full image on drill), not the layout. Chrome in English (ADR-0019).
-
 **Anti-references**: Shirt Squad field wizards; Vinted buy/sell/price/boost/teal CTA; newbie primary/secondary palettes; emoji as icons; archive `KitPhoto` JPEGs as club marks; Fantasy-style gradient fills behind product photos; 4:5 tile grid as the admin home.
 
 ## Revision 2026-12-04: Admin 2.0 (admin)
 
 Status: `locked` (decided by Nicklas, 2026-12-04, from the proposal in `.scratch/admin-operations/design-direction.md`). Scope: `admin` only. `mobile`, `web` and `email` are unchanged.
 
-**Rollout**: a page follows this revision from the moment Milestone 9 of `.scratch/admin-operations/spec.md` moves it into the new shell. A page still in the old shell keeps the older `admin` rules below (Gap 2026-08-23) until it moves; do not mix the two on one page. When Milestone 9 is done the old shell is deleted, and the superseded rules listed here no longer apply anywhere.
+**Rollout**: done 2026-12-05. Milestone 9 of `.scratch/admin-operations/spec.md` moved every page into the new shell and deleted the old one (ticket 53); this revision is the only `admin` shell.
 
-**Supersedes for `admin`** (each older line stays in the file, marked): the waffle place switcher with two tiles; "left sidebar" as unsupported; the wordmark in the `admin` header; zebra rows; 48 px rows with a 32 px square thumb; "no extra 14px admin-only family"; pure black as `admin` ink; native `<select>`; chip groups as a view switch; the `admin` Sheet variants (confirm dialog and Filters) and the Data table section (Components → Data table) as written for Gap 2026-08-23.
+**Supersedes for `admin`** (removed from this file on 2026-12-05, ticket 53): the waffle place switcher with two tiles; "left sidebar" as unsupported; the wordmark in the `admin` header; zebra rows; 48 px rows with a 32 px square thumb; "no extra 14px admin-only family"; pure black as `admin` ink; native `<select>`; chip groups as a view switch; the `admin` Sheet variants (confirm dialog and Filters) and the Data table section (Components → Data table) as written for Gap 2026-08-23.
 
 **Visual source**: the Admin 2.0 prototype described in `.scratch/admin-operations/design-direction.md` (example data; kept private and not committed, because the origin of its photos is not recorded). Where the prototype and this text disagree, this text wins.
 
@@ -744,8 +742,8 @@ Status: `locked`
 - **Goal it serves**: Catalog truth in the UI; no decoration pretending to be stamdata.
 
 **Rows first** (`admin` only): The table is the interface; photos are evidence.
-- **When it collides**: Jersey first yields on `admin`. 4:5 collection layout does not come across. A missing thumb is an empty 32px slot, not an invented crest and not a stretched archive JPEG as a club mark.
-- **Follow**: A Kit or UserJersey row with primary label, meta columns, and a 32px square thumb; full photo on drill.
+- **When it collides**: Jersey first yields on `admin`. 4:5 collection layout does not come across. A missing photo is an empty slot, not an invented crest and not a stretched archive JPEG as a club mark.
+- **Follow**: A row with the identity cell of its kind (Admin 2.0 · 5, Cell types); full photo on its record page.
 - **Violate**: Admin home as a two-column 4:5 grid of archive `KitPhoto` tiles.
 - **Goal it serves**: Operator can scan stamdata and collectors without invented dashboard chrome.
 
@@ -758,7 +756,7 @@ Status: `locked`
 **Included** (surface → depth):
 - `mobile` (Expo, iOS/Android): collection grid, empty state, add / confirm / Save, gallery-first onboarding and camera-on-repeat, search as its own place (Søg tab, not in the collection header), genveje chips + Tilpas (Sheet manager, not a tab), Indbakke (Beskeder | Aktivitet, conversation, Detaljer, empty), Send bud from another collector’s UserJersey (under Søg), own Profil (identity card, unique username, About me, location country → city search / popular / free tag, favorites as other collectors’ UserJerseys, settings hub, cookies, log out), native tab bar (Samling · Indbakke · Søg · Ønsker · Profil) with capture as the Samling header action, not a tab. Capture Photo slots on Confirm: four universal roles (Forside / Bagside / Venstre / Højre) plus many optional Andet photos (free Beskrivelse), max 10 photos per UserJersey.
 - `web` (Astro): public collection page, single UserJersey page, Open Graph image and title — same tokens so a shared link is recognisably KitCollective. Thin: no login mutations, no capture UI.
-- `admin` (Vite + React SPA): email/password login (same Identity); waffle places **Master Data** | **User Data** (routes `/stamdata`, `/collectors`); search + Filters control; hairline data table with pagination; 32px square thumb on Kit and UserJersey rows; Mark/monogram on club, league, player, season, and user identity rows; row drill; Take-down confirm; promote/demote with last-admin and self-demote guards. English chrome. Light only. KitPhoto may render here.
+- `admin` (Vite + React SPA): the Admin 2.0 shell, places and components (Revision 2026-12-04): login, left rail, Find, the data table, record pages, sheets that confirm an action, toasts; promote/demote with last-admin and self-demote guards. English chrome. Light only. KitPhoto may render here.
 
 **Excluded** (with reason):
 - `api` and catalog peek (`GET /v1/catalog/peek`): unstyled Nest HTML, not product UI (ADR-0016). Peek is not retired by this gap.
@@ -766,7 +764,7 @@ Status: `locked`
 - Collector **gender** as a profile field: nothing in the product uses it this gap. Birthday stays.
 - Archive `KitPhoto` bytes on Expo, Astro, or OG: `admin_only` until rights are resolved.
 - Emoji as icons or category marks.
-- Importing Base Web. Cloning Michelangelo Studio as a full product (sidebar, “+ New”, metric table pills). Admin header cluster (search + pin + notifications + help + waffle + profile) is owner-directed from Michelangelo Studio this gap.
+- Importing Base Web. Cloning Michelangelo Studio as a full product (“+ New”, metric table pills).
 - Bulk row actions and a “+ New” catalog-create control.
 - Zebra-striped tables. 4:5 collection grid as the admin home.
 
@@ -851,7 +849,7 @@ Status: `locked`
 
 **Constraints**: Text and essential controls meet WCAG AA against their surface. Color is never the only error or selected signal. `identity.wash` is forbidden: behind a jersey photo, on body text, on a primary CTA, as success/warning/danger/info. Revision 2026-12-01: the identity colours are not used on `email` at all; the 2026-10-10 exception for the magnets of the tactical board is withdrawn with the board (Patterns → Transactional e-mail). Wash variants 2 and 3 are deferred. `admin` uses the **light** aliases only — do not apply dark semantic aliases on that surface. Own Profil dark (hi-fi 5o) uses **these** dark aliases — do not copy the artifact hex `#0B0B0B` / `#1C1C1C` / `#2E2E2E` as new tokens.
 
-**Example** *(not a rule)*: Collection screen `canvas`; jersey tile `surface` with photo full-bleed inside the radius; caption `content.secondary`; **Save** `fill.primary`. Admin table: Base Data Table zebra (`fill.secondary` / `surface`); hover is one shade darker (`border.subtle` on a gray row, `fill.secondary` on a white row). Not `identity.wash`.
+**Example** *(not a rule)*: Collection screen `canvas`; jersey tile `surface` with photo full-bleed inside the radius; caption `content.secondary`; **Save** `fill.primary`. Admin table: hairline rows on `surface`, hover `fill.secondary` (Admin 2.0 · 5). Not `identity.wash`.
 
 **Exceptions**: Photo pixels are not tokens. A user JPEG may be any color; chrome around it stays grayscale.
 
@@ -989,20 +987,9 @@ Status: `locked` (Gap 2026-08-23: collection home regions = 3a. Gap 2026-08-28: 
 | Collection columns | 2 below 768px; 3 from 768px; 4 from 1024px; never more than 4 |
 | Open Graph | Canvas **1200×630**. User photo dominates. Club + season as text. Compact wordmark or KC mark allowed with the wash strip (Logo). `identity.wash` only as a thin top strip, never behind the jersey |
 
-**Regions (admin)**:
-| Region | Meaning |
-| --- | --- |
-| App header | Wordmark left (`kitcollective-wordmark-black.svg`, min 96px wide). Search field fills the remaining width between the wordmark and trailing actions (leading search icon, 48px tall pill — not a 28rem cap). Trailing Icon buttons 44×44: pin, notifications, help, waffle (places). Profile action: 32px circular monogram from the operator email + chevron; menu is email + Sign out — not the product shield. Pin / notifications / help are chrome-only this gap (empty menus; no pin API, no inbox, no help center). Header row 64px. No “+ New”. No Sign out as a text Button in the header. No lockup in the header (lockup is login). |
-| Waffle places | Two tiles, icon above title: Master Data \| User Data. Routes stay `/stamdata` and `/collectors`. |
-| Toolbar | Entity switcher in one underline tablist (Top tabs). Master Data: **Clubs** \| **Leagues** \| **Players**. The tab hairline spans the tab group only — not the full toolbar width. Filters is a rounded **Icon button** beside the tablist (opens a right **Sheet**; pressed when catalog filters are on). Search lives in the app header, not here. Pagination footer under the table: `caption` record count (page range) on the left, Previous / Next on the right. Club drill records use Chip pills, not this underline. |
-| Body | Data table, full remaining width |
-| Drill | Full page replacing the table, with back |
-| Confirm | Sheet/dialog over the drill (Take-down, demote) |
-| Login | Centered `surface` card, max-width **400px**. Lockup (`kitcollective-lockup-black.svg`, min 132px wide) above the Sign in heading. Not the wordmark (wordmark is app header). Not white variants (`admin` is light only). |
+**Regions and usage (admin)**: Admin 2.0 · 4, the shell.
 
-**Usage (admin)**: Desktop-first. Page inset `space.inset.lg` (24px). Content is **full width** of the viewport minus inset — not the Astro 960px column. Table row height **48px**. Hairline row dividers (`border.subtle`). Rows use Base Data Table zebra: odd rows `fill.secondary`, even rows `surface`. Hover is one shade darker (`border.subtle` on a gray row, `fill.secondary` on a white row). Selected/focus also use that darker fill plus `border.focus`. Kit and UserJersey rows include a **32×32** square thumb (`radius.sm`); missing photo = empty 32px slot, not a crest invented from `KitPhoto`. Club, season, and user identity rows use Mark/monogram, not a KitPhoto thumb. Click row → full-page drill with back. Take-down and demote confirm in a Sheet (`confirm`) over that page. Below **1024px**: table scrolls horizontally; do not invent a phone admin layout. No split-view detail pane. No bulk checkboxes.
-
-**Relationships**: Grid gap is `space.gap.md`. Page inset is `space.inset.md` on `mobile` / `web` and `space.inset.lg` on `admin`. Cards use `radius.md` and `surface`. Type roles from Typography. Logo placement from Logo. Admin table cells use `type.body` for header and cells (header is the same size, bolder). Meta and season/ID cells stay `body` size in `mono` or `content.secondary`. The native tab bar is the OS system bar (the platform owns its material and elevation), not a layer on our Elevation scale.
+**Relationships**: Grid gap is `space.gap.md`. Page inset is `space.inset.md` on `mobile` / `web` and `space.inset.lg` on `admin`. Cards use `radius.md` and `surface`. Type roles from Typography. Logo placement from Logo. The native tab bar is the OS system bar (the platform owns its material and elevation), not a layer on our Elevation scale.
 
 **Constraints**: No price, buy, boost, or ratings on a collection card. Bid amounts belong on Activity card, Bid card, and Send bud only. The Samling capture button is capture, never “new shortcut”. Safe-area insets are required on `mobile`. Body must reserve space for the native tab bar + inset so tiles are not hidden (via `tabBarContentInset`) — do not invent a named pixel token for that reserve; flag if a host needs a named constant. Content must reflow; do not hard-code a pixel width for the **mobile** grid (columns are 2, tiles flex). Do not invent a fifth desktop column. Do not invent an admin split-view, “+ New”, or a 4:5 admin home. Brand-book mocks with a wordmark **collection** header or labeled flush tabs are **not** Samling layout. `admin` header uses wordmark-black (Logo).
 
@@ -1055,9 +1042,9 @@ Everywhere else numbers keep their existing role: `mono` for season · type on t
 
 **One bold thing per block** (same revision). A data block has one emphasised line — the title, or the hero numeral. Facts under it are label-left / value-right List rows: label `body` in `content.secondary`, value `label` 16 (500) in `content.primary`, hairline between rows. Do not set several values in Archivo side by side; that is what made dense screens read as clumsy.
 
-There is no extra 14px admin-only family. *(Superseded for `admin` by Revision 2026-12-04: `type.body-dense`.)* Admin uses the same roles; chrome in English.
+`admin` adds `type.body-dense` (Admin 2.0 · 3); chrome in English.
 
-**Usage**: One role per line of UI text. Collection tile is **two lines**: `heading-sm` club, then `mono` season · type. Do not join club and season into one `caption` string. Do not use `caption` as a button label. Do not use `display`/`title` inside a tile. On `admin`, table headers and cells share `body` size; headers use `label` weight (500). Season/ID/count cells use `mono` at that size. Bid **amount** on Activity card, Bid card, and Send bud field uses `mono` at **20px** / 24 line-height — not a new family, not Archivo, not a marketplace overlay on a tile.
+**Usage**: One role per line of UI text. Collection tile is **two lines**: `heading-sm` club, then `mono` season · type. Do not join club and season into one `caption` string. Do not use `caption` as a button label. Do not use `display`/`title` inside a tile. Bid **amount** on Activity card, Bid card, and Send bud field uses `mono` at **20px** / 24 line-height — not a new family, not Archivo, not a marketplace overlay on a tile.
 
 **Relationships**: Title + supporting line stacks use `space.gap.sm`. Count beside “Samling” is `mono` 13px, muted. Label sits in buttons/chips with `space.inset` from Spacing. Wordmark and KC mark construction lives in the brand book; **where they appear** is Foundations → Logo.
 
@@ -1153,7 +1140,7 @@ Status: `locked`
 
 **Relationships**: Layout gutters use `space.inset.md` and `space.gap.md` on `mobile` / `web`, and `space.inset.lg` on `admin` pages. Typography line-boxes sit inside spacing, not the other way around.
 
-**Constraints**: Primary hit targets ≥ 44×44 on `mobile`. On `admin`: table row **48px**; toolbar primary/destructive **44×44**; icon actions **32×32** with an accessible name. Compact density is usage of this scale, not one-off tighter padding and not a second token set.
+**Constraints**: Primary hit targets ≥ 44×44 on `mobile`. On `admin`: Admin 2.0 · 5 (rows 56 px, icon buttons 32 × 32 with an accessible name). Compact density is usage of this scale, not one-off tighter padding and not a second token set.
 
 **Example** *(not a rule)*: Collection grid uses `space.inset.md` page padding and `space.gap.md` between tiles. Admin Stamdata uses `space.inset.lg` page padding and `space.inset.sm` inside table cells.
 
@@ -1245,7 +1232,7 @@ Status: `locked` for foundations in this file. Component tokens are not used.
 | `radius.sm` | Buttons, nested, admin thumbs | 8px | mobile, web, admin |
 | `radius.pill` | Chips / search field | 999px | mobile, web, admin |
 | `elevation.card` | Flat tile | border only | mobile, web |
-| `elevation.overlay` | Sheet | scrim + raised surface | mobile, admin (confirm dialog) |
+| `elevation.overlay` | Sheet | scrim + raised surface | mobile, admin (Sheet) |
 | `border.focus` | Focus ring | 2px fill.primary, 2px offset | mobile, web, admin |
 | `motion.fast` / `motion.base` | Quiet UI | 200ms / 300ms | mobile, web, admin |
 
@@ -1257,7 +1244,7 @@ Status: `locked` for the inventory below (v1 + admin gap + inbox gap + Profil ga
 
 **Inventory (v1)**: Button, Button dock, Icon button, Search field, Text field, Select field, Chip, Jersey tile, Mark, List row, Photo slot, Empty state, Sheet, Tab bar, Banner.
 
-**Inventory (admin gap)**: Data table. Place switching is the waffle (two tiles), not Top tabs. Plus existing Button, Icon button, Search field, Text field, Chip, Mark, Empty state (`table`), Sheet, Banner.
+**Inventory (admin)**: Admin 2.0 · 5.
 
 **Inventory (inbox gap)**: Thread row, Activity card, Chat bubble, Bid card, Message composer. Empty state `inbox`. Top tabs underline reused for Beskeder | Aktivitet (Danish). Tab bar: envelope (Indbakke) tab + unread count badge.
 
@@ -1331,9 +1318,9 @@ Flag missing context; do not invent values, tokens, variants, or rules.
 
 **States**: Rest, pressed, focus, disabled, busy. Busy (admin Fetch kits): the sync icon spins; reduced-motion = no spin, dim only.
 
-**Accessibility**: Accessible name required (e.g. “Luk”, “Kamera”, admin “Back”, admin “Fetch kits”). Hit target ≥ 44×44 on `mobile`. On `admin`, icon actions may be **32×32** if the accessible name is present (visible tooltip or `aria-label`). Toolbar Filters and club drill Fetch kits are **44×44** pills. Icon is not the only meaning — name is.
+**Accessibility**: Accessible name required (e.g. “Luk”, “Kamera”, admin “Back”, admin “Fetch kits”). Hit target ≥ 44×44 on `mobile`. On `admin`, icon actions may be **32×32** if the accessible name is present (visible tooltip or `aria-label`). Club drill Fetch kits is a **44×44** pill. Icon is not the only meaning — name is.
 
-**Composition**: Header trailing actions (collection home: capture “Tilføj trøje”; conversation: overflow “Detaljer”). Conversation back. Camera shutter chrome, admin header back, admin header cluster (pin, notifications, help, waffle). Message composer: attach image; send may sit on `fill.primary` with name “Send” — that is composer-only, not a general `primary` Icon button variant. Waffle is the admin place switcher this gap (two tiles: Master Data, User Data). Admin Master Data Filters and club drill **Fetch kits** sit as 44×44 `radius.pill` Icon buttons beside a labelled control. Fetch kits uses `fill.secondary` (same as Chip rest), not `surface` on `canvas`. Not a substitute for Tab bar Add. Not a substitute for the Profile action.
+**Composition**: Header trailing actions (collection home: capture “Tilføj trøje”; conversation: overflow “Detaljer”). Conversation back. Camera shutter chrome, admin back. Message composer: attach image; send may sit on `fill.primary` with name “Send” — that is composer-only, not a general `primary` Icon button variant. Club drill **Fetch kits** sits as a 44×44 `radius.pill` Icon button beside a labelled control. Fetch kits uses `fill.secondary` (same as Chip rest), not `surface` on `canvas`. Not a substitute for Tab bar Add. Not a substitute for the Profile action.
 
 **Unsupported**: Icon-only control without a name. Emoji as the icon. 32×32 icon actions on `mobile`.
 
@@ -1357,7 +1344,7 @@ Flag missing context; do not invent values, tokens, variants, or rules.
 
 **Accessibility**: Label associated. Hit target ≥ 44 tall. Keyboard: search / default.
 
-**Composition**: Søg place, Confirm/Data full-screen catalog picker (club / season / player), Min lokation city screen, or admin app header (leading icon, pill that fills the header center column). **Not** the collection home header. Uses `radius.pill`, `border.subtle`, `type.body`. Admin header search is not capped at the 28rem toolbar max. City focus uses `border.strong` (same as Send bud amount) — not wash.
+**Composition**: Søg place, Confirm/Data full-screen catalog picker (club / season / player), or Min lokation city screen. **Not** the collection home header. Uses `radius.pill`, `border.subtle`, `type.body`. City focus uses `border.strong` (same as Send bud amount) — not wash.
 
 **Unsupported**: Land → league → club hierarchy instead of search. Free-text club saved as catalog truth. Wash fill inside the field. Google Places / “use my location” chrome on Min lokation.
 
@@ -1437,18 +1424,17 @@ Flag missing context; do not invent values, tokens, variants, or rules.
 | Variant | Need |
 | --- | --- |
 | `single-select` | Confirm: type / size / condition. One per group |
-| `filter` | Admin Filters Sheet. More than one may be on |
 | `shortcut` | Collection home genveje. **Exactly one** selected. First chip is **Alle** (locked, not deletable) |
 
 **States**: Rest, pressed, selected, disabled, focus. Selected = `fill.primary` + `content.inverse`. Not the wash.
 
-**Accessibility**: Role radio for `single-select` and `shortcut`; checkbox for `filter`. Name = label. Hit target ≥ 44 tall. Admin chip labels in English. **Tilpas** is not a Chip — it is `tertiary` text (“Tilpas”), named “Tilpas genveje”. Club drill Players | Jerseys | Honours is Chip **visual** with tab/tablist (panels switch), not radio.
+**Accessibility**: Role radio for `single-select` and `shortcut`. Name = label. Hit target ≥ 44 tall. Admin chip labels in English. **Tilpas** is not a Chip — it is `tertiary` text (“Tilpas”), named “Tilpas genveje”.
 
-**Composition**: Horizontal row with `space.gap.sm` (collection: scroll horizontally if needed). Confirm Chip groups. User Data toolbar still uses entity Chips (Users, Jerseys). Club drill records switcher uses Chip `single-select` pills (Players | Jerseys | Honours). Master Data uses Top tabs, not Chips; Filters is an Icon button that opens the right Filters Sheet (pressed when catalog filters are on, not for header search alone). Collection home: `shortcut` chips **under** the header, then Tilpas. Hide the **entire** chip row (Alle, genveje, Tilpas) when the collection is empty. Owner `mobile` collection only — not public Astro.
+**Composition**: Horizontal row with `space.gap.sm` (collection: scroll horizontally if needed). Confirm Chip groups. Collection home: `shortcut` chips **under** the header, then Tilpas. Hide the **entire** chip row (Alle, genveje, Tilpas) when the collection is empty. Owner `mobile` collection only — not public Astro.
 
 **Unsupported**: Chip as a primary CTA. Kit-type chips (Hjemme/Ude/Tredje) on Samling. Encoding type with wash variant 2/3. Emoji. Plus control to add a genvej (plus is capture). Auto-selecting a chip after Gem (Alle stays selected). Star ratings or a fifth “God” scale for condition — Confirm uses Ny / Brugt / Slidt. A “Mere” chip that dumps leftover kit types onto another tab — Keeper and Special stay in the type group.
 
-**Example** *(not a rule)*: Confirm: “Ny” / “Brugt” / “Slidt”. Samling: “Alle” selected, then “Superliga”, “FCK”; trailing “Tilpas”. Admin Filters: “Has photo” as `filter`.
+**Example** *(not a rule)*: Confirm: “Ny” / “Brugt” / “Slidt”. Samling: “Alle” selected, then “Superliga”, “FCK”; trailing “Tilpas”.
 
 **Code**: Unmapped. Flag.
 
@@ -1512,7 +1498,7 @@ Flag missing context; do not invent patterns.
 
 **Properties**: `kind`: `country` | `league` | `club` | `player` | `honour`. `asset` optional. `label` required for fallback letters and accessible name.
 
-**Variants**: None beyond `kind` (slot meaning). Sizes: `sm` 24px (chip), `md` 32px (list row), `lg` 72px (admin club/league identity strip only). Do not invent more sizes.
+**Variants**: None beyond `kind` (slot meaning). Sizes: `sm` 24px (chip), `md` 32px (list row), `lg` 72px (admin only: the club record page header and the kit drill identity). Do not invent more sizes.
 
 **States**: Rest only. Missing asset is fallback, not an error state.
 
@@ -1705,25 +1691,25 @@ Flag missing context; do not invent values, tokens, variants, or rules.
 
 ### Sheet
 
-> **Revision 2026-12-04 (Admin 2.0)** replaces the `admin` variants (confirm dialog and Filters) for pages in the new shell. See the revision near the top of this file.
+`admin` sheets: Admin 2.0 · 5, Sheet (admin). The variants below are `mobile`.
 
-**Purpose**: Focused overlay task over the current screen (club search, more details, Genveje, admin Filters, destructive confirm including collector log out and delete account).
+**Purpose**: Focused overlay task over the current screen (club search, more details, Genveje, destructive confirm including collector log out and delete account).
 
 **Anatomy**: Scrim. Raised surface (`radius.lg` on the sheet). Grab/handle (mobile) — wide, low-opacity bar. **Header row** at the very top: a light, circular, obviously-tappable chrome button pinned to the sheet’s **top-left** — 44×44, `radius.pill`, a soft translucent neutral surface (`withAlpha(content.primary, ~0.06)`) with the glyph in `content.primary`. That button is the **close X** (“Luk”) on a root sheet, or a **back chevron** (“Tilbage”) on a sub-page. Optional trailing **header action** on the top-right of the same row (e.g. an “Opgrader” pill); when unused the row is just the circular button. All sheet content starts **below** the header row: Title (or the title-slot node) first, then Body, then optional footer Buttons. No control is pinned to the top-right by default.
 
 **Properties**: `title`, `children`, `onDismiss`, optional `sentence`, `headerAction` (trailing header-row node), `onBack` (sub-page back handler — turns the top-left button into the “Tilbage” chevron), `hideChrome` (omit the top-left circular button — only the capture Chooser, which carries a footer **Annuller**), `onModalHide` (fires after the Modal has fully left the screen; used to present a system picker).
 
-**Variants**: `form` (club search / more details / admin Filters / **Genveje** / capture **Chooser**). `confirm` (destructive Take-down or demote; collector **Log ud** and **Slet min konto** — not a full-screen place). `door` (collector **Kom i gang** identity — near-full height). Admin Filters on `admin` use a **right sheet** (full viewport height, slides from the trailing edge). **Login** is the general term (Danish-natural), not “Log ind”; the door sheet itself is titled **Kom i gang**.
+**Variants**: `form` (club search / more details / **Genveje** / capture **Chooser**). `confirm` (collector **Log ud** and **Slet min konto** — not a full-screen place). `door` (collector **Kom i gang** identity — near-full height). **Login** is the general term (Danish-natural), not “Log ind”; the door sheet itself is titled **Kom i gang**.
 
 **States**: Presenting, rest, dismissed. Focus trapped while open.
 
-**Accessibility**: Title is the accessible name. Scrim dim + focus trap. Escape/back dismisses when the task is cancellable. The circular chrome button is present by default, pinned to the **top-left**: **Luk** (X) on a root sheet, **Tilbage** (chevron) on a sub-page (`onBack`). It may be **omitted only** on a Sheet that carries its own footer cancel (the capture Chooser: rows are the commit, footer `tertiary` **Annuller** cancels); swipe-down and scrim still dismiss. **Drag-down anywhere on the sheet dismisses** on `mobile` (velocity or distance, with rubberband + settle spring) — this is the default gesture, not just the handle. When the body scrolls (keyboard open / small screens), the drag engages only once the inner ScrollView is **at the top** and the finger keeps going down; otherwise the ScrollView scrolls normally (pan + native scroll compose simultaneously, on the UI thread). Tap-outside (scrim) also dismisses. `motion.base`; reduced-motion = instant present, no travel. Admin titles in English.
+**Accessibility**: Title is the accessible name. Scrim dim + focus trap. Escape/back dismisses when the task is cancellable. The circular chrome button is present by default, pinned to the **top-left**: **Luk** (X) on a root sheet, **Tilbage** (chevron) on a sub-page (`onBack`). It may be **omitted only** on a Sheet that carries its own footer cancel (the capture Chooser: rows are the commit, footer `tertiary` **Annuller** cancels); swipe-down and scrim still dismiss. **Drag-down anywhere on the sheet dismisses** on `mobile` (velocity or distance, with rubberband + settle spring) — this is the default gesture, not just the handle. When the body scrolls (keyboard open / small screens), the drag engages only once the inner ScrollView is **at the top** and the finger keeps going down; otherwise the ScrollView scrolls normally (pan + native scroll compose simultaneously, on the UI thread). Tap-outside (scrim) also dismisses. `motion.base`; reduced-motion = instant present, no travel.
 
-**Composition**: `elevation.overlay`. Contains Search field, List row, Text field, Select field, or Chip groups. Does not contain Tab bar or Top tabs. Admin Filters: a right sheet. Country and League are searchable **multi-select** dropdowns (closed trigger + open menu with Text field search). Footer hugs: tertiary Clear, tertiary Cancel, primary Apply. Admin confirm: title, consequence sentence, `destructive` + `tertiary` Cancel. Collector confirm: same anatomy — title, consequence sentence, dock `destructive` (Log ud / Slet min konto) + `tertiary` Annuller. Genveje: list and Ny genvej **share one Sheet** (body swaps; titles “Genveje” / “Ny genvej”). Facet pick is a **full-screen overlay** on top of that Sheet (Search field + List row), not a second Sheet. Collector identity door: **one** sheet titled **Kom i gang** (plain `title`), opened from the demo result, from **Jeg har allerede en konto** on welcome, and over an own-photo result. It fills almost to the top (safe-area inset); the header row holds only the circular close button (top-left). Body, top to bottom: E-mail Text field, one `primary` **Fortsæt**, a divider (hairline `border.subtle` + muted “eller”), then **Google** and **Facebook** as equal full-width `secondary` Buttons, each with the provider mark **and** its name (icon + text; `primary` black is reserved for Fortsæt), then a caption line that continuing accepts the terms and privacy policy. An e-mail that is syntactically invalid shows an inline error under the field (`danger` on the field border and the error text only) and sends nothing; a valid e-mail moves to the code step. A successful social login skips the code step. A cancelled or failed social login keeps the sheet open and raises a **bottom Toast** naming the provider (e.g. “Google-login blev afbrudt”); the sheet mounts its own Toast host because the Sheet is a native Modal the root host cannot cover. The failed-sign-in toast has no **Prøv igen** action: both provider buttons stay on screen, so the collector taps again. No password field, no Login/Opret switcher, no mode swipe, no forgot-password page (old login, register and reset links open this sheet through the not-found route, KIT-276). Apple is not a provider this gap (contract `identityLinkedProviderSchema` = google/facebook only) — a third Apple button needs a contract + auth-wiring + lock change, not a UI edit.
+**Composition**: `elevation.overlay`. Contains Search field, List row, Text field, Select field, or Chip groups. Does not contain Tab bar or Top tabs. Collector confirm: title, consequence sentence, dock `destructive` (Log ud / Slet min konto) + `tertiary` Annuller. Genveje: list and Ny genvej **share one Sheet** (body swaps; titles “Genveje” / “Ny genvej”). Facet pick is a **full-screen overlay** on top of that Sheet (Search field + List row), not a second Sheet. Collector identity door: **one** sheet titled **Kom i gang** (plain `title`), opened from the demo result, from **Jeg har allerede en konto** on welcome, and over an own-photo result. It fills almost to the top (safe-area inset); the header row holds only the circular close button (top-left). Body, top to bottom: E-mail Text field, one `primary` **Fortsæt**, a divider (hairline `border.subtle` + muted “eller”), then **Google** and **Facebook** as equal full-width `secondary` Buttons, each with the provider mark **and** its name (icon + text; `primary` black is reserved for Fortsæt), then a caption line that continuing accepts the terms and privacy policy. An e-mail that is syntactically invalid shows an inline error under the field (`danger` on the field border and the error text only) and sends nothing; a valid e-mail moves to the code step. A successful social login skips the code step. A cancelled or failed social login keeps the sheet open and raises a **bottom Toast** naming the provider (e.g. “Google-login blev afbrudt”); the sheet mounts its own Toast host because the Sheet is a native Modal the root host cannot cover. The failed-sign-in toast has no **Prøv igen** action: both provider buttons stay on screen, so the collector taps again. No password field, no Login/Opret switcher, no mode swipe, no forgot-password page (old login, register and reset links open this sheet through the not-found route, KIT-276). Apple is not a provider this gap (contract `identityLinkedProviderSchema` = google/facebook only) — a third Apple button needs a contract + auth-wiring + lock change, not a UI edit.
 
 **Unsupported**: Full-screen **place** for Genveje (it is a Sheet over Samling, not a sixth tab). Full-screen **place** for Log ud or Slet min konto (both are Sheet `confirm`). Nested **Sheets** more than one deep — flag. Wash as scrim. Using Sheet as the admin drill (drill is a full page). The Samling capture button opening the **Genveje** Sheet (it opens the capture Chooser Sheet — see Patterns → Capture session).
 
-**Example** *(not a rule)*: “Vælg klub” with Search field + List rows. Genveje Sheet: manage rows + `primary` “Tilføj”. Admin: “Take down this jersey?” with `destructive` “Take down”. Collector: “Log ud af KitCollective?” + “Din samling og dine favoritter bliver gemt.” + `destructive` “Log ud” + `tertiary` “Annuller”.
+**Example** *(not a rule)*: “Vælg klub” with Search field + List rows. Genveje Sheet: manage rows + `primary` “Tilføj”. Collector: “Log ud af KitCollective?” + “Din samling og dine favoritter bliver gemt.” + `destructive` “Log ud” + `tertiary` “Annuller”.
 
 **Code**: Unmapped. Flag. Platform sheet OK if tokens (radius, colors) still apply.
 
@@ -1966,37 +1952,15 @@ Flag missing context; do not invent values, tokens, variants, or rules.
 
 ### Data table
 
-> **Revision 2026-12-04 (Admin 2.0)** replaces this section for every page in the new shell. See the revision near the top of this file.
-
-**Purpose**: Scan stamdata or collectors as rows, not as a photo grid.
-
-**Anatomy**: Column headers use the **same size** as body cells, at a **bolder weight** (Base Data Table). Rows **48px** tall. Sticky header on scroll. **32×32** square thumb (`radius.sm`) on Kit and UserJersey rows; empty 32px slot when no photo. Club, season, and user identity rows use Mark/monogram instead of a KitPhoto thumb. Primary cell `type.body`. Season/ID/count cells `mono` at body size. Row divider `border.subtle`. Odd data rows `fill.secondary`, even data rows `surface` (zebra). No checkbox column.
-
-**Properties**: `columns` (header + cell). `rows`. `onRowActivate` (required: opens drill). `selectedRowId` optional. Thumb URI required for Kit and UserJersey rows (empty slot if missing bytes).
-
-**Variants**: `stamdata` and `collectors` share anatomy; columns differ. Do not add a third visual variant.
-
-**States**: Rest (zebra), hover (row one shade darker: `border.subtle` on a gray row, `fill.secondary` on a white row), selected (same darker fill), focus (row + `border.focus`), empty (body replaced by Empty state `table`), loading (keep header; do not invent a skeleton wash). Column header hover may darken that header cell; do not invent sort chevrons until a column has a sort affordance.
-
-**Accessibility**: Role table (or grid if the host requires it for keyboard). Row is the control; Enter/Space activates drill. Tab moves to the table; arrow keys move between rows. Color is not the only selected signal (hover/selected fill plus focus ring). Thumbs have empty alt when decorative next to a text name; if the thumb is the only photo cue, name the row including “photo” / “no photo”.
-
-**Composition**: Admin shell body. Does not wrap Jersey tiles. Filters live in the toolbar Sheet, not as extra header widgets besides sort — flag a sort affordance if a column needs it rather than inventing a new primitive.
-
-**Unsupported**: Bulk checkboxes. Batch action bars. 4:5 tiles. “+ New” in the table header. Archive JPEG as a club Mark. Stretching the thumb to 4:5. Importing Base Web.
-
-**Example** *(not a rule)*: Master Data clubs: Mark, name (`en` CatalogLabel), country. Click opens club drill. Pagination Previous / Next under the table.
-
-**Code**: Unmapped until `apps/admin` exists. Flag; do not invent a host API.
-
-Flag missing context; do not invent values, tokens, variants, or rules.
+Admin 2.0 · 5, Data table.
 
 ### Top tabs
 
-**Purpose**: Two-to-three-item underline control. Unused for admin **place** switching (waffle: Master Data | User Data). Master Data table switcher **Clubs** | **Leagues** | **Players**. **Indbakke Beskeder | Aktivitet** on `mobile`. Club drill Players | Jerseys | Honours is Chip pills, not Top tabs.
+**Purpose**: Two-item underline control: **Indbakke Beskeder | Aktivitet** on `mobile`. Not on `admin` (views there are the Segmented control).
 
 **Anatomy**: Horizontal text tabs. Active: `content.primary` plus a **2px** `fill.primary` underline. Inactive: `content.secondary`. No pill fill. No icons required. Hairline under the row (`border.subtle`).
 
-**Properties**: `items`: two (Indbakke) or three (Master Data tables). `active`. `onChange`. Labels: English on `admin`; Danish on Indbakke (**Beskeder** | **Aktivitet**).
+**Properties**: `items`: two (Indbakke). `active`. `onChange`. Labels: Danish (**Beskeder** | **Aktivitet**).
 
 **Variants**: None.
 
@@ -2004,11 +1968,11 @@ Flag missing context; do not invent values, tokens, variants, or rules.
 
 **Accessibility**: Role tab/tablist. Keyboard: Left/Right between tabs. Hit target ≥ 44 tall.
 
-**Composition**: Not for waffle places. Master Data list reuses it for Clubs | Leagues | Players. Indbakke: under the **Indbakke** title, above the list. Does not replace mobile Tab bar. Does not contain a “+ New” control. Club drill does not use this primitive.
+**Composition**: Indbakke: under the **Indbakke** title, above the list. Does not replace mobile Tab bar. Does not contain a “+ New” control. Club drill does not use this primitive.
 
-**Unsupported**: Pill tabs. Four “metric table” pills. Icons-only tabs. Using Tab bar on `admin`. A third waffle place in this gap. Using Top tabs for Master Data | User Data. Chip `shortcut` as Beskeder | Aktivitet. Club drill Players | Jerseys | Honours as underline Top tabs.
+**Unsupported**: Pill tabs. Four “metric table” pills. Icons-only tabs. Tab bar or Top tabs on `admin`. Chip `shortcut` as Beskeder | Aktivitet. Club drill Players | Jerseys | Honours as underline Top tabs.
 
-**Example** *(not a rule)*: Indbakke: Beskeder underlined black; Aktivitet muted. Master Data: Clubs | Leagues | Players.
+**Example** *(not a rule)*: Indbakke: Beskeder underlined black; Aktivitet muted.
 
 **Code**: `apps/mobile/src/ui/text-tabs.tsx`. The underline travels with `motion.duration.base` when the active tab changes.
 
@@ -2558,13 +2522,7 @@ Flag missing context; do not invent patterns.
 
 ### Admin shell
 
-**Purpose**: Operator chrome for scanning master data or user data.
-
-**Composition**: App header (wordmark-black + Search field `admin` with leading icon + Icon buttons pin / notifications / help / waffle + Profile action) + toolbar (underline tabs for Master Data tables + Filters Icon button) + Data table with pagination footer (or Empty state `table`). Pagination footer: `caption` record count on the left, Previous / Next on the right. Waffle opens exactly two tiles, icon above title: **Master Data** (`/stamdata`) and **User Data** (`/collectors`). Master Data tabs: Clubs, Leagues, Players. Filters opens a right Sheet (pressed when catalog filters are on). User Data toolbar chips: Users, Jerseys — Chip language until that place is restyled. Profile action is a 32px circular monogram from operator email + chevron; menu is email + Sign out — not a User avatar primitive and not the product shield. Pin / notifications / help open empty menus this gap. Filters Sheet `form` contains searchable multi-select dropdowns (country; league when the active table is Clubs or Players). Login is a separate centered 400px card (lockup-black + Text field email/password + Button `primary` “Sign in”) — not this shell.
-
-**Unsupported**: “+ New”. Bulk checkboxes. Bottom Tab bar. Split-view detail. Zebra. Danish chrome. Dark canvas. Peek HTML as a pane inside the shell.
-
-Flag missing context; do not invent patterns.
+Admin 2.0 · 4, the shell.
 
 ### Admin drill
 
@@ -2572,11 +2530,11 @@ Flag missing context; do not invent patterns.
 
 **Composition**: Icon button “Back” + `title` + evidence (KitPhoto or UserJersey photos, not 4:5 collection grid as the page layout) + meta (`type.body` / `type.caption`). User drill: promote/demote as Button `secondary` (disabled with helper text for self or last admin). UserJersey drill: Take-down as Button `destructive`. Both destructive paths open Sheet `confirm` before the mutation. Squad on a **club–season** drill is count + expand, not a global Players table.
 
-**Club drill**: identity/details strip with Mark `lg` (72px) on the **left** as the crest — no invented crest asset, `object-fit: contain` inside the slot. The strip is a `summary-panel` with `space.inset.lg` padding. Facts sit to the right in two `type.caption` (13px) rows of four columns: **Current league** (latest season’s league), Country, Kind on the first row; Founded, Stadium, Capacity, Website on the second (Website may span two columns). Valid from / Valid to / Successor only when set, on that second row. Below: Chip `single-select` pills **Players** | **Jerseys** | **Honours** (full rounded sides, selected = `fill.primary` + `content.inverse`; tab/tablist a11y). A native labelled Season `<select>` aligns to the **right** of that chip row on Players and Jerseys only — Honours is not season-scoped. A 44×44 pill Icon button (sync, `fill.secondary`, not white-on-canvas) sits in the same row as that select on Players and Jerseys so the row does not hop (accessible name **Fetch kits**; busy/spin while listing ingest runs). Honours has neither Season nor Fetch. Empty **No jerseys** uses labelled Button `primary` **Fetch kits** under the body (one primary in that region; **Fetching…** while busy). Success and failure use Banner (`success` / `danger`) and then reload the club-season drill. Not “+ New”. Not a search field — the club is already selected. The Data table under Players lists that club’s squad for the selected season, grouped **Goalkeepers → Defenders → Midfielders → Attackers** (then Other), sorted by squad number inside each group; columns #, Name, Position. Jerseys list kits for the selected season. Honours lists titles (Mark, Season, Title); the Mark is the stored trophy or competition badge when `catalog_mark` exists, otherwise the letter monogram. Keep `<thead>` on loading and empty. Loading body is eight 48px rows of flat `fill.secondary` placeholders (opacity pulse on existing tokens, not a skeleton wash); facts/rows fade in together when the season JSON lands. `prefers-reduced-motion` keeps the placeholders still. Jersey thumbs prefetch and reuse the authenticated blob cache. Repeating a season is instant from the club–season cache. Jersey rows open kit drill. Squad player rows do not navigate (player drill is the Master Data Players table). Honour rows do not navigate.
+**Club drill**: a record page (Admin 2.0 · 4, Page). The header carries Mark `lg` (72px) as the crest — no invented crest asset, `object-fit: contain` inside the slot — beside the club’s name; Back goes to Clubs. The right rail lists the facts, label over value, and leaves out the ones the club does not have: **Current league** (latest season’s league), Country, Kind, Founded, Stadium, Capacity, Website, then Valid from / Valid to / Successor when set. The main column, divided by hairlines: the club’s aliases, then the Segmented control **Players** | **Jerseys** | **Honours** (Admin 2.0 · 5). A labelled Season Select (Admin 2.0 · 5) aligns to the **right** of the Segmented control on Players and Jerseys only — Honours is not season-scoped. A 44×44 pill Icon button (sync, `fill.secondary`, not white-on-canvas) sits in the same row as that select on Players and Jerseys so the row does not hop (accessible name **Fetch kits**; busy/spin while listing ingest runs). Honours has neither Season nor Fetch. Empty **No jerseys** uses labelled Button `primary` **Fetch kits** under the body (one primary in that region; **Fetching…** while busy). Success and failure use Banner (`success` / `danger`) and then reload the club-season drill. Not “+ New”. Not a search field — the club is already selected. The Data table (Admin 2.0 · 5) under Players lists that club’s squad for the selected season, grouped **Goalkeepers → Defenders → Midfielders → Attackers** (then Other), sorted by squad number inside each group; columns #, Name, Position. Jerseys list kits for the selected season. Honours lists titles (Mark, Season, Title); the Mark is the stored trophy or competition badge when `catalog_mark` exists, otherwise the letter monogram. Keep `<thead>` on loading and empty. Loading body is eight placeholder rows at the data table’s row height, flat `fill.secondary` (opacity pulse on existing tokens, not a skeleton wash); rows fade in when the season JSON lands. `prefers-reduced-motion` keeps the placeholders still. Jersey thumbs prefetch and reuse the authenticated blob cache. Repeating a season is instant from the club–season cache. Jersey rows open kit drill. Squad player rows do not navigate (player drill is the Master Data Players table). Honour rows do not navigate.
 
 **Kit drill**: Two columns (`repeat(auto-fit, minmax(20rem, 1fr))`): left is identity then facts; right is photos. Identity row: Back (to the club when `clubId` is set) + Mark `lg` crest + linked club name (`title`) with `type · season` (`mono`, `content.secondary`) under it — season is not a link. Then a two-column fact grid with `caption` labels **above** values (`label` 600): Team (link to club drill), Season, Type, Design, Colors (16px `radius.xs` swatches from kit hex, then names), Brand, Sponsor, Competition, Release date, and Description full-width when present. Right: first archive KitPhoto as a large flat (`object-fit: contain`, full column width, max-height 480px); remaining photos as 72px thumbs (same size as Mark `lg`) that select the large image (`aria-pressed`). Loading: keep the two-column geometry with flat `fill.secondary` placeholders (opacity pulse on existing tokens, not a skeleton wash); facts fade in together when the drill JSON lands; photos fade in when bytes arrive. `prefers-reduced-motion` keeps the placeholders still. Not a 4:5 collection grid. Not a horizontal equal-size strip. Not ratings. Not hot-linked CDN URLs. **Supersedes** the strip-then-`summary-panel` kit drill layout and the side-by-side label/value fact list.
 
-**Unsupported**: Editing CatalogLabel or Kit identity. Setting `rights: public`. Bulk take-down. Demoting self or the last admin. Showing KitPhoto on a collector-facing surface from this page. Left sidebar. “+ New”. Invented crest artwork. Underline Top tabs or waffle tiles for Players | Jerseys | Honours. A hopping text Button `secondary` **Fetch kits** beside Season. Using the mobile Select field (facet picker) as the season control — club drill uses a native labelled `<select>`. Hot-linking Transfermarkt mark URLs.
+**Unsupported**: Editing CatalogLabel or Kit identity. Setting `rights: public`. Bulk take-down. Demoting self or the last admin. Showing KitPhoto on a collector-facing surface from this page. “+ New”. Invented crest artwork. Underline Top tabs or Chips for Players | Jerseys | Honours. A hopping text Button `secondary` **Fetch kits** beside Season. Using the mobile Select field (facet picker) as the season control. Hot-linking Transfermarkt mark URLs.
 
 Flag missing context; do not invent patterns.
 

@@ -1,4 +1,7 @@
 // @vitest-environment jsdom
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { act, type ReactNode, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { MemoryRouter } from "react-router-dom";
@@ -7,6 +10,11 @@ import { ReasonField } from "./ReasonField.js";
 import { Select } from "./Select.js";
 import { Sheet } from "./Sheet.js";
 import { auditHref, ToastProvider, useToast } from "./Toast.js";
+
+const adminCss = readFileSync(
+  join(dirname(fileURLToPath(import.meta.url)), "../styles/admin.css"),
+  "utf8",
+);
 
 let host: HTMLElement;
 let root: Root;
@@ -78,6 +86,66 @@ describe("Sheet (Admin 2.0)", () => {
     expect(change).toContain("7");
     expect(button("Save Offer")?.className).toContain("btn-primary");
     expect(button("Cancel")).toBeDefined();
+  });
+
+  it("sets Now and After apart from the value they belong to, a hairline between rows", async () => {
+    // Admin's own rules for this table, so the cells are measured as Staff see them. jsdom parses
+    // neither the whole stylesheet nor custom properties: the rules are taken out and the
+    // stylesheet's own tokens put in place.
+    const tokens = new Map(
+      [...adminCss.matchAll(/(--[\w-]+):\s*([^;]+);/g)].map(([, name, value]) => [
+        name ?? "",
+        value?.trim() ?? "",
+      ]),
+    );
+    const style = document.createElement("style");
+    style.textContent = [...adminCss.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+      .filter(([, selector]) => selector?.includes(".sheet-changes"))
+      .map(([rule]) => rule)
+      .join("\n")
+      .replace(/var\((--[\w-]+)\)/g, (whole, name: string) => tokens.get(name) ?? whole);
+    document.head.append(style);
+    try {
+      await render(
+        <Sheet
+          open
+          title="Apply this proposal?"
+          description="Vision reads it from now on."
+          changes={[{ label: "Status", now: "Open", after: "Applied" }]}
+          confirmLabel="Apply"
+          confirmTone="primary"
+          onClose={() => undefined}
+          onConfirm={() => undefined}
+        >
+          <p>Fields</p>
+        </Sheet>,
+      );
+      const table = document.querySelector<HTMLTableElement>("table.sheet-changes");
+      const cells = [...(table?.querySelectorAll<HTMLElement>("th, td") ?? [])];
+      expect(cells.map((cell) => cell.textContent)).toEqual([
+        "Value",
+        "Now",
+        "After",
+        "Status",
+        "Open",
+        "Applied",
+      ]);
+      // At least `space.gap.sm` between columns and above and below, so "Status Open Applied"
+      // never runs together.
+      const px = (value: string) => Number.parseFloat(value) || 0;
+      for (const cell of cells.filter((cell) => cell.nextElementSibling)) {
+        expect(px(getComputedStyle(cell).paddingRight)).toBeGreaterThanOrEqual(8);
+      }
+      for (const cell of cells) {
+        expect(px(getComputedStyle(cell).paddingTop)).toBeGreaterThanOrEqual(8);
+        expect(px(getComputedStyle(cell).paddingBottom)).toBeGreaterThanOrEqual(8);
+      }
+      const row = table?.querySelector<HTMLElement>("tbody tr th");
+      expect(row ? getComputedStyle(row).borderTopStyle : "").toBe("solid");
+      expect(table ? getComputedStyle(table).width : "").toBe("100%");
+    } finally {
+      style.remove();
+    }
   });
 
   it("fills only a destructive confirm with danger", async () => {

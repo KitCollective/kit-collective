@@ -87,7 +87,14 @@ async function answer(url: URL, init?: RequestInit): Promise<Response> {
     if (url.searchParams.get("offset") !== "0") {
       await held;
     }
-    return auditFails ? json({ message: "It is down." }, 503) : json({ total, rows: records });
+    return auditFails
+      ? json({ message: "It is down." }, 503)
+      : json({
+          total,
+          totalAll: total,
+          facets: { action: [], targetType: [], actor: [] },
+          rows: records,
+        });
   }
   if (path === `/admin/collectors/${COLLECTOR}/entitlement/comp`) {
     records = [record(90, { reason: null }), ...records];

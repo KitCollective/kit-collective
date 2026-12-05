@@ -10,7 +10,12 @@ import {
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useApiResource } from "../api/use-api-resource.js";
-import { DataTable, type DataTableColumn, type SortState } from "../components/DataTable.js";
+import {
+  DataTable,
+  type DataTableColumn,
+  facetValues,
+  type SortState,
+} from "../components/DataTable.js";
 import { JerseyCell, PersonCell } from "../components/IdentityCells.js";
 import { oneOf, useListAddress } from "../components/list-address.js";
 
@@ -161,22 +166,18 @@ export function UserJerseysTable({ owner }: { owner?: string }) {
         {
           key: "visibility",
           label: "Visibility",
-          values: (data?.facets.visibility ?? []).map((facet) => ({
-            value: facet.value,
-            label: VISIBILITY_LABELS[facet.value],
-            count: facet.count,
-          })),
+          values: facetValues(
+            data?.facets.visibility,
+            visibilities,
+            (value) => VISIBILITY_LABELS[value],
+          ),
           selected: visibilities,
           onChange: (next) => change({ set: { visibility: next.join(",") || null } }),
         },
         {
           key: "state",
           label: "State",
-          values: (data?.facets.state ?? []).map((facet) => ({
-            value: facet.value,
-            label: STATE_LABELS[facet.value],
-            count: facet.count,
-          })),
+          values: facetValues(data?.facets.state, states, (value) => STATE_LABELS[value]),
           selected: states,
           onChange: (next) => change({ set: { state: next.join(",") || null } }),
         },

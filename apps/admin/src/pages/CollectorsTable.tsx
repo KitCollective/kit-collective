@@ -12,7 +12,12 @@ import { useNavigate } from "react-router-dom";
 import { apiFetch } from "../api/client.js";
 import { useApiResource } from "../api/use-api-resource.js";
 import { useAuth } from "../auth/AuthProvider.js";
-import { DataTable, type DataTableColumn, type SortState } from "../components/DataTable.js";
+import {
+  DataTable,
+  type DataTableColumn,
+  facetValues,
+  type SortState,
+} from "../components/DataTable.js";
 import { PersonCell } from "../components/IdentityCells.js";
 import { oneOf, useListAddress } from "../components/list-address.js";
 import { Segmented } from "../components/Segmented.js";
@@ -46,6 +51,14 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** A filter's chosen values from the address, comma separated; values it cannot have are dropped. */
 function chosen(raw: string | null, allowed: (value: string) => boolean): string[] {
   return (raw ?? "").split(",").filter((value) => value && allowed(value));
+}
+
+/** The chosen values the API knows, as its own values. */
+function known<T extends string>(raw: string | null, allowed: readonly T[]): T[] {
+  return (raw ?? "").split(",").flatMap((value) => {
+    const found = oneOf(allowed, value);
+    return found ? [found] : [];
+  });
 }
 
 function columns(): DataTableColumn<AdminCollectorRow>[] {
@@ -108,13 +121,9 @@ export function CollectorsTable() {
   const sortKey = oneOf(ADMIN_COLLECTOR_SORTS, address.get("sort"));
   const direction = oneOf(SORT_DIRECTIONS, address.get("direction")) ?? "asc";
   const sort: SortState = sortKey ? { key: sortKey, direction } : null;
-  const plans = chosen(address.get("plan"), (value) =>
-    ADMIN_COLLECTOR_PLAN_VALUES.some((allowed) => allowed === value),
-  );
+  const plans = known(address.get("plan"), ADMIN_COLLECTOR_PLAN_VALUES);
   const countries = chosen(address.get("country"), (value) => value === "none" || UUID.test(value));
-  const roles = chosen(address.get("role"), (value) =>
-    ADMIN_COLLECTOR_ROLE_VALUES.some((allowed) => allowed === value),
-  );
+  const roles = known(address.get("role"), ADMIN_COLLECTOR_ROLE_VALUES);
   const [revision, setRevision] = useState(0);
   const [revoking, setRevoking] = useState<AdminCollectorRow | null>(null);
   const [revokeBusy, setRevokeBusy] = useState(false);
@@ -219,11 +228,7 @@ export function CollectorsTable() {
           {
             key: "plan",
             label: "Plan",
-            values: (data?.facets.plan ?? []).map((facet) => ({
-              value: facet.value,
-              label: PLAN_LABELS[facet.value],
-              count: facet.count,
-            })),
+            values: facetValues(data?.facets.plan, plans, (value) => PLAN_LABELS[value]),
             selected: plans,
             onChange: (next) => change({ set: { plan: next.join(",") || null } }),
           },
@@ -243,11 +248,7 @@ export function CollectorsTable() {
           {
             key: "role",
             label: "Role",
-            values: (data?.facets.role ?? []).map((facet) => ({
-              value: facet.value,
-              label: ROLE_LABELS[facet.value],
-              count: facet.count,
-            })),
+            values: facetValues(data?.facets.role, roles, (value) => ROLE_LABELS[value]),
             selected: roles,
             onChange: (next) => change({ set: { role: next.join(",") || null } }),
           },

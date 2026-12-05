@@ -6,7 +6,7 @@ import {
 import { type Db, staffAudit, user } from "@kit/db";
 import type { StaffAuditAction, StaffAuditFields, StaffAuditTargetType } from "@kit/domain";
 import { Inject, Injectable } from "@nestjs/common";
-import { and, desc, eq, type SQL, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, type SQL, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { DB } from "../db/db.module.js";
 
@@ -77,12 +77,21 @@ export class StaffAuditService {
     targetType,
     targetId,
   }: AdminStaffAuditQuery): Promise<AdminStaffAuditList> {
-    const filters: SQL[] = [];
-    if (actorId) filters.push(eq(staffAudit.actorId, actorId));
-    if (action) filters.push(eq(staffAudit.action, action));
-    if (targetType) filters.push(eq(staffAudit.targetType, targetType));
-    if (targetId) filters.push(eq(staffAudit.targetId, targetId));
-    const where = filters.length > 0 ? and(...filters) : undefined;
+    const filters = {
+      actor: actorId.length > 0 ? inArray(staffAudit.actorId, actorId) : null,
+      action: action.length > 0 ? inArray(staffAudit.action, action) : null,
+      targetType: targetType.length > 0 ? inArray(staffAudit.targetType, targetType) : null,
+    };
+    const oneTarget = targetId ? eq(staffAudit.targetId, targetId) : null;
+    /** One target and every filter but `except`, ANDed; values within one filter are ORed. */
+    const matching = (except?: keyof typeof filters) =>
+      and(
+        ...[
+          oneTarget,
+          ...Object.entries(filters).map(([name, filter]) => (name === except ? null : filter)),
+        ].filter((filter): filter is SQL => filter !== null),
+      );
+    const where = matching();
 
     const rows = await this.db
       .select({
@@ -100,13 +109,35 @@ export class StaffAuditService {
       .orderBy(desc(staffAudit.at), desc(staffAudit.id))
       .limit(limit)
       .offset(offset);
-    const [counted] = await this.db
-      .select({ total: sql<number>`count(*)::int` })
-      .from(staffAudit)
-      .where(where);
+    const counted = () => sql<number>`count(*)::int`;
+    const [[matched], [everything], actionFacet, targetFacet, actorFacet] = await Promise.all([
+      this.db.select({ total: counted() }).from(staffAudit).where(where),
+      this.db.select({ total: counted() }).from(staffAudit),
+      this.db
+        .select({ value: staffAudit.action, count: counted() })
+        .from(staffAudit)
+        .where(matching("action"))
+        .groupBy(staffAudit.action)
+        .orderBy(staffAudit.action),
+      this.db
+        .select({ value: staffAudit.targetType, count: counted() })
+        .from(staffAudit)
+        .where(matching("targetType"))
+        .groupBy(staffAudit.targetType)
+        .orderBy(staffAudit.targetType),
+      this.db
+        .select({ value: staffAudit.actorId, email: actor.email, count: counted() })
+        .from(staffAudit)
+        .leftJoin(actor, eq(actor.id, staffAudit.actorId))
+        .where(matching("actor"))
+        .groupBy(staffAudit.actorId, actor.email)
+        .orderBy(sql`${actor.email} NULLS LAST`, staffAudit.actorId),
+    ]);
 
     return adminStaffAuditListSchema.parse({
-      total: counted?.total ?? 0,
+      total: matched?.total ?? 0,
+      totalAll: everything?.total ?? 0,
+      facets: { action: actionFacet, targetType: targetFacet, actor: actorFacet },
       rows: rows.map(({ record, actorEmail, targetLabel }) => ({
         id: record.id,
         at: record.at.toISOString(),

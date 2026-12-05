@@ -12,7 +12,12 @@ import { useNavigate } from "react-router-dom";
 import { useApiResource } from "../api/use-api-resource.js";
 import { useAdminChrome } from "../components/AdminShell.js";
 import { CloseReportSheet } from "../components/CloseReportSheet.js";
-import { DataTable, type DataTableColumn, type SortState } from "../components/DataTable.js";
+import {
+  DataTable,
+  type DataTableColumn,
+  facetValues,
+  type SortState,
+} from "../components/DataTable.js";
 import { JerseyCell, PersonCell } from "../components/IdentityCells.js";
 import { oneOf, useListAddress } from "../components/list-address.js";
 import { MissingJerseyCell } from "../components/MissingJerseyCell.js";
@@ -250,22 +255,14 @@ export function ReportsTable() {
           {
             key: "reason",
             label: "Reason",
-            values: (data?.facets.reason ?? []).map((facet) => ({
-              value: facet.value,
-              label: REASON_LABELS[facet.value],
-              count: facet.count,
-            })),
+            values: facetValues(data?.facets.reason, reasons, (value) => REASON_LABELS[value]),
             selected: reasons,
             onChange: (next) => change({ set: { reason: next.join(",") || null } }),
           },
           {
             key: "from",
             label: "Filed from",
-            values: (data?.facets.from ?? []).map((facet) => ({
-              value: facet.value,
-              label: ORIGIN_LABELS[facet.value],
-              count: facet.count,
-            })),
+            values: facetValues(data?.facets.from, origins, (value) => ORIGIN_LABELS[value]),
             selected: origins,
             onChange: (next) => change({ set: { from: next.join(",") || null } }),
           },

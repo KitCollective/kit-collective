@@ -4,10 +4,10 @@ import { RequireAdmin } from "./auth/RequireAdmin.js";
 import { AdminShell } from "./components/AdminShell.js";
 import { legacyAddress } from "./components/places.js";
 import { AccountPage } from "./pages/AccountPage.js";
+import { AuditTable } from "./pages/AuditTable.js";
 import { ClubDrillPage } from "./pages/ClubDrillPage.js";
 import { ClubSeasonDrillPage } from "./pages/ClubSeasonDrillPage.js";
 import { CollectorJerseyDrillPage } from "./pages/CollectorJerseyDrillPage.js";
-import { CollectorsPage } from "./pages/CollectorsPage.js";
 import { CollectorsTable } from "./pages/CollectorsTable.js";
 import { CollectorUserDrillPage } from "./pages/CollectorUserDrillPage.js";
 import { ConversationDrillPage } from "./pages/ConversationDrillPage.js";
@@ -66,7 +66,7 @@ export const adminRoutes = (
         <Route path="/vision" element={<VisionMatcherPage />} />
         <Route path="/ingest" element={<IngestPage />} />
         <Route path="/security" element={<SecurityPage />} />
-        <Route path="/audit" element={<CollectorsPage key="audit" tables={["audit"]} />} />
+        <Route path="/audit" element={<AuditTable />} />
 
         <Route path="/stamdata" element={<Moved otherwise={<Navigate to="/clubs" replace />} />} />
         <Route path="/stamdata/clubs/:clubId" element={<ClubDrillPage />} />

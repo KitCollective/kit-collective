@@ -246,7 +246,9 @@ describe("catalog record pages", () => {
       Stadium: "Parken",
       Capacity: "38,065",
     });
-    expect(host.querySelector('.record-main [role="tablist"]')).not.toBeNull();
+    expect(host.querySelector(".record-main fieldset.segmented legend")?.textContent).toBe(
+      "Club records",
+    );
   });
 
   it("names a club season by club and season in the header", async () => {

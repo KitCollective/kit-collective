@@ -11,10 +11,11 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AuthProvider } from "../auth/AuthProvider.js";
 import { AdminShell } from "../components/AdminShell.js";
-import { CollectorsPage } from "./CollectorsPage.js";
+import { CollectorsTable } from "./CollectorsTable.js";
 import { CollectorUserDrillPage } from "./CollectorUserDrillPage.js";
 import { LeagueDrillPage } from "./LeagueDrillPage.js";
 import { MasterDataPage } from "./MasterDataPage.js";
+import { UserJerseysTable } from "./UserJerseysTable.js";
 
 const OWNER = "00000000-0000-4000-8000-000000000002";
 const COUNTRY = "00000000-0000-4000-9000-000000000001";
@@ -194,7 +195,8 @@ async function open(entry: string) {
       <Route element={<AdminShell />}>
         <Route path="/clubs" element={<MasterDataPage table="club" />} />
         <Route path="/stamdata/leagues/:leagueId" element={<LeagueDrillPage />} />
-        <Route path="/collectors" element={<CollectorsPage />} />
+        <Route path="/collectors" element={<CollectorsTable />} />
+        <Route path="/jerseys" element={<UserJerseysTable />} />
         <Route path="/collectors/:userId" element={<CollectorUserDrillPage />} />
       </Route>,
     ),
@@ -221,10 +223,8 @@ async function refresh() {
   await open(`${pathname}${search}`);
 }
 
-/** The page's search: in the header, or in the toolbar of the shared data table (ticket 43). */
-const field = () =>
-  host.querySelector<HTMLInputElement>("header input[type=search]") ??
-  host.querySelector<HTMLInputElement>(".data-table-search input[type=search]");
+/** The page's search: in the toolbar of the shared data table (ticket 43); the header has none. */
+const field = () => host.querySelector<HTMLInputElement>(".data-table-search input[type=search]");
 
 async function type(value: string) {
   const input = field();
@@ -255,6 +255,12 @@ const range = () => host.querySelector(".table-pagination .record-count")?.textC
 
 async function openFirstRow() {
   await act(async () => firstRow()?.click());
+  await settle();
+}
+
+/** Another place, as from the rail: the old User Data tables behind chips are gone (ticket 53). */
+async function go(path: string) {
+  await act(async () => router.navigate(path));
   await settle();
 }
 
@@ -355,9 +361,9 @@ describe("Search belongs to one table", () => {
 
     await type("row");
     await pause();
-    await press("Jerseys");
+    await go("/jerseys");
     expect(field()?.value).toBe("");
-    expect(reads.at(-1)).toBe("/admin/collectors/jerseys?limit=50&offset=0");
+    expect(reads.at(-1)).toBe("/admin/collectors/jerseys?limit=25&offset=0");
   });
 
   // Auth events and Auth security moved to the Security place with its own search (ticket 49), and
@@ -365,10 +371,10 @@ describe("Search belongs to one table", () => {
 
   // The catalog's Club and National team are views of one list and keep the search, as the
   // Collectors views do (ticket 47); the old Master Data tables were separate lists.
-  it("drops what was typed on /collectors when the table changes to Jerseys", async () => {
+  it("drops what was typed on /collectors when the place changes to Jerseys", async () => {
     await open("/collectors");
     await type("row");
-    await press("Jerseys");
+    await go("/jerseys");
     await pause();
     expect(field()?.value).toBe("");
     expect(reads.join()).not.toContain("q=");
@@ -376,7 +382,7 @@ describe("Search belongs to one table", () => {
     await type("row");
     await pause();
     expect(reads.at(-1)).toContain("q=row");
-    await press("Users");
+    await go("/collectors");
     expect(field()?.value).toBe("");
     expect(reads.at(-1)).not.toContain("q=");
   });
@@ -402,20 +408,19 @@ describe("Search belongs to one table", () => {
     total = 0;
     await open("/collectors?q=nobody");
     expect(firstRow()?.textContent).toContain("No collectors match “nobody”");
-    await press("Jerseys");
+    await go("/jerseys");
     expect(firstRow()?.textContent).toContain("No jerseys yet");
   });
 });
 
 describe("The address holds the view", () => {
-  it("keeps table, page and search over a refresh", async () => {
-    await open("/collectors");
-    await press("Jerseys");
+  it("keeps place, page and search over a refresh", async () => {
+    await open("/jerseys");
     await type("row");
     await pause();
     await press("Next");
     await refresh();
-    expect(range()).toBe("51–100 of 120 jerseys");
+    expect(range()).toBe("26–50 of 120");
     expect(field()?.value).toBe("row");
   });
 
@@ -467,7 +472,7 @@ describe("The address holds the view", () => {
 
     await type("row");
     await pause();
-    await press("Jerseys");
+    await go("/jerseys");
     await back();
     expect(field()?.value).toBe("row");
   });

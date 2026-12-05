@@ -4,7 +4,7 @@
  * do not cover every entity type the list API can emit, or when Data table pages
  * drop the table header on loading/empty instead of replacing only the body.
  */
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 
 const violations = [];
 
@@ -61,13 +61,13 @@ for (const route of requiredRoutes) {
   }
 }
 
-const dataTablePages = [
-  "apps/admin/src/pages/MasterDataPage.tsx",
-  "apps/admin/src/pages/CollectorsPage.tsx",
-  "apps/admin/src/pages/ClubDrillPage.tsx",
-  "apps/admin/src/pages/LeagueDrillPage.tsx",
-  "apps/admin/src/pages/PlayerDrillPage.tsx",
-];
+// Every Admin page and component, not a hand-picked list: the old User Data page is gone (ticket 53)
+// and any hand-rolled table that remains keeps its header through loading and empty.
+const dataTablePages = ["apps/admin/src/pages", "apps/admin/src/components"].flatMap((folder) =>
+  readdirSync(folder)
+    .filter((name) => name.endsWith(".tsx") && !name.includes(".test."))
+    .map((name) => `${folder}/${name}`),
+);
 
 for (const pagePath of dataTablePages) {
   const pageSource = readFileSync(pagePath, "utf8");

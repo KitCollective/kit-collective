@@ -9,8 +9,6 @@ import { PLACE_GROUPS, PLACES, placeFor } from "./places.js";
 import { ToastProvider } from "./Toast.js";
 
 export type AdminChromeContext = {
-  /** Where the page's HeaderSearch goes. */
-  searchSlot: HTMLElement | null;
   /** The path with the view it last had in this shell: its table, page, search and filters. */
   lastView: (path: string) => string;
   /** Open reports, or null while unknown. */
@@ -56,7 +54,6 @@ export function AdminShell() {
   const accountRef = useRef<HTMLDivElement>(null);
   const [accountOpen, setAccountOpen] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const [searchSlot, setSearchSlot] = useState<HTMLElement | null>(null);
   const views = useRef(new Map<string, string>());
   const [reportRevision, setReportRevision] = useState(0);
   const openReportList = useApiResource(
@@ -243,15 +240,11 @@ export function AdminShell() {
               <MenuIcon />
             </button>
             <Find lastView={lastView} />
-            {/* A page's own search sits here until the data table carries it (ticket 43). */}
-            <div className="topbar-search" ref={setSearchSlot} />
           </header>
 
           <main className="app-main">
             <Outlet
-              context={
-                { searchSlot, lastView, openReports, reportsChanged } satisfies AdminChromeContext
-              }
+              context={{ lastView, openReports, reportsChanged } satisfies AdminChromeContext}
             />
           </main>
         </div>

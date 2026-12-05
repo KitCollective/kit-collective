@@ -2,7 +2,7 @@ import { type AdminIngestIssueRow, adminIngestIssueListSchema } from "@kit/api-c
 import { INGEST_ISSUE_SEVERITIES, INGEST_ISSUE_STAGES } from "@kit/domain";
 import { useState } from "react";
 import { useApiResource } from "../api/use-api-resource.js";
-import { DataTable, type DataTableColumn } from "../components/DataTable.js";
+import { DataTable, type DataTableColumn, facetValues } from "../components/DataTable.js";
 import { oneOf, onlyPicked, useListAddress } from "../components/list-address.js";
 import { ResolveIssueSheet } from "../components/ResolveIssueSheet.js";
 import { Segmented } from "../components/Segmented.js";
@@ -157,22 +157,20 @@ export function IngestIssuesTable() {
           {
             key: "severity",
             label: "Severity",
-            values: (data?.facets.severity ?? []).map((facet) => ({
-              value: facet.value,
-              label: SEVERITY_LABELS[facet.value],
-              count: facet.count,
-            })),
+            values: facetValues(
+              data?.facets.severity,
+              severity ? [severity] : [],
+              (value) => SEVERITY_LABELS[value],
+            ),
             selected: severity ? [severity] : [],
             onChange: (next) => change({ set: { severity: onlyPicked(severity ?? null, next) } }),
           },
           {
             key: "stage",
             label: "Stage",
-            values: (data?.facets.stage ?? []).map((facet) => ({
-              value: facet.value,
-              label: stageLabel(facet.value),
-              count: facet.count,
-            })),
+            values: facetValues(data?.facets.stage, stage ? [stage] : [], (value) =>
+              stageLabel(value),
+            ),
             selected: stage ? [stage] : [],
             onChange: (next) => change({ set: { stage: onlyPicked(stage ?? null, next) } }),
           },
