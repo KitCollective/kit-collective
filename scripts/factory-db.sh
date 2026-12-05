@@ -57,7 +57,10 @@ mirror_source() {
 
 start() {
   if [ ! -f "$data/PG_VERSION" ]; then
-    "$PGBIN/initdb" -D "$data" -U kit --auth=trust --encoding=UTF8 --locale=C > "$dir/pg.init.log" 2>&1
+    # CI's postgres:16 image runs en_US.utf8. Locale C would compare bytes, so ILIKE would not fold
+    # Ø to ø and text would sort differently than in CI. C.UTF-8 covers hosts without en_US.
+    "$PGBIN/initdb" -D "$data" -U kit --auth=trust --encoding=UTF8 --locale=en_US.UTF-8 > "$dir/pg.init.log" 2>&1 \
+      || { rm -rf "$data"; "$PGBIN/initdb" -D "$data" -U kit --auth=trust --encoding=UTF8 --locale=C.UTF-8 >> "$dir/pg.init.log" 2>&1; }
   fi
   if ! "$PGBIN/pg_ctl" -D "$data" status > /dev/null 2>&1; then
     # macOS refuses to start the postmaster without a valid locale in the environment.
@@ -65,6 +68,9 @@ start() {
       -o "-p $(port) -k /tmp -c listen_addresses=127.0.0.1 -c fsync=off -c synchronous_commit=off -c full_page_writes=off" start > /dev/null
   fi
   psql_local -d postgres -tc "SELECT 1 FROM pg_database WHERE datname = 'kit_api_test'" | grep -q 1 || psql_local -d postgres -c "CREATE DATABASE kit_api_test"
+  if [ "$(psql_local -d postgres -Atc "SELECT datctype FROM pg_database WHERE datname = 'template1'")" = "C" ]; then
+    echo "factory-db: this Postgres was made with locale C, unlike CI. Run 'down' then 'up' to remake it." >&2
+  fi
 }
 
 # The cached dump of development, refreshed when development changed since it was taken.

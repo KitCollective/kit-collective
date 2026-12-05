@@ -15,6 +15,17 @@ export function sitsAboveForeignJersey(routeNames: readonly string[], index: num
 type StackRoute = { name: string; params?: object };
 
 /**
+ * The index of the route with `key` in the Stack's routes. During render, `navigation.getState()`
+ * returns the state committed before this route was pushed (expo-router 58: React Navigation reads
+ * it through a latest-callback ref updated after commit), so a route that is not listed yet is
+ * the one being pushed: it sits on top, at `routes.length`.
+ */
+export function routeIndexIn(routes: readonly { key: string }[], key: string | undefined): number {
+  const index = routes.findIndex((candidate) => candidate.key === key);
+  return index === -1 ? routes.length : index;
+}
+
+/**
  * True when the route at `index` sits directly on top of the detail of this same jersey, so
  * going back lands on it. Send bud also opens from an Indbakke thread (Send nyt bud), where
  * going back lands on the thread and the detail, if any, shows another jersey.
