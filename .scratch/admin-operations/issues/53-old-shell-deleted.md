@@ -28,12 +28,13 @@ Admin: `/audit` is the shared data table, 25 a page, newest first: When, Staff, 
 
 Deleted: `CollectorsPage` (the old User Data tabs) and `HeaderSearch` with the top bar's slot for it; the last native selects (a club's season, a job's page state) are the shared `Select`; the data table has one style, Admin 2.0's (no `data-table--v2` overlay, no zebra); the Filters sheet's, the top tabs', the identity strip's and the old audit's CSS. `FiltersSheet` and `ConfirmSheet` were already gone. `apps/admin/src/old-shell.test.ts` reads everything Admin is built from (source, CSS, `index.html`) and fails on any old class name, on zebra rows and on a native select; it was red against the old CSS.
 
+Club page (asked for by Nicklas after the first review): Players, Jerseys and Honours are the Segmented control (`Club records`) instead of a chip group with tab roles and arrow keys; the chip group's CSS is gone, `chip-group`, `toolbar-chips` and `drill-tabs` are on the old-shell test's list, and the doc's club drill lines name the Segmented control (approved by Nicklas). The segments carry no count: the page reads one season's players and jerseys at a time and the honours apart, so no count for all three exists up front (flagged; the lock asks for a count in each segment).
+
 Ratchets, tightened: `check-admin-stamdata-navigation.mjs` reads every Admin page and component instead of a hand-picked list (one of which is gone); `check-admin-design-tokens.mjs` refuses any `.top-tab` rule instead of checking its underline.
 
 `docs/design-system.md` (approved by Nicklas): the superseded `admin` lines are removed. The old admin taste, Regions and Usage (admin), the old Data table section and the Admin shell pattern become pointers to Admin 2.0; waffle, header cluster, Filters sheet, zebra, 48 px rows and native select go from Scope, Typography, Spacing, Tokens, Icon button, Search field, Chip, Sheet, Top tabs and Admin drill. The Rollout line says it is done.
 
 Gaps (flagged, not invented):
-- The club page still switches Players, Jerseys and Honours with a chip group, which Admin 2.0 supersedes ("chip groups as a view switch"); its rule stays in the doc because a page uses it. A Segmented control there is a follow-up.
 - The Club drill paragraph under Patterns → Admin drill still describes the identity strip that ticket 47 replaced with the record layout.
 - The Sheet's Now → After table has no cell spacing ("Status Open Applied" reads as one line). It is the same on `development`; Admin 2.0 does not size it.
 - On Vision Proposals, after the last open proposal is applied, the Status token reads the raw value "proposed" instead of "Open", because the facet no longer has the value.
