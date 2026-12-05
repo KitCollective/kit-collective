@@ -194,6 +194,7 @@ describe("A Collector's record page (ticket 46)", () => {
     collector = {
       ...collector,
       role: "admin",
+      handle: "kit_staff",
       entitlement: { live: false, source: null, expires: null, trialUsed: false },
       suspended: {
         at: "2026-02-01T10:00:00.000Z",
@@ -202,10 +203,30 @@ describe("A Collector's record page (ticket 46)", () => {
       },
     };
     await open(`/collectors/${COLLECTOR}`);
-    expect(header()?.querySelector(".avatar-initials--staff")).not.toBeNull();
+    const avatar = header()?.querySelector(".avatar-initials--staff");
+    expect(avatar?.classList.contains("avatar-initials--record")).toBe(true);
+    // The initials come from the handle, not the e-mail's monogram.
+    expect(avatar?.textContent).toBe("KI");
     const pills = [...(header()?.querySelectorAll(".status-pill") ?? [])].map((p) => p.textContent);
     expect(pills).toEqual(["Suspended"]);
     expect(header()?.querySelector(".status-pill--danger")?.textContent).toBe("Suspended");
+    // Who, when and why sits in the rail, not again in the header.
+    expect(header()?.textContent).not.toContain("Suspended by");
+  });
+
+  it("explains why the last Staff member's access cannot be removed", async () => {
+    collector = { ...collector, role: "admin", adminCount: 1 };
+    await open(`/collectors/${COLLECTOR}`);
+    await act(async () =>
+      header()?.querySelector<HTMLButtonElement>('button[aria-label="More actions"]')?.click(),
+    );
+    const remove = [...document.querySelectorAll('[role="menu"] button')].find((item) =>
+      item.textContent?.startsWith("Remove Staff access"),
+    );
+    expect(remove?.getAttribute("aria-disabled")).toBe("true");
+    expect(remove?.querySelector(".menu-item-hint")?.textContent).toBe(
+      "At least one Staff access account must remain.",
+    );
   });
 
   it("puts the actions on the right, reversible first, the rest in a menu", async () => {
@@ -259,6 +280,9 @@ describe("A Collector's record page (ticket 46)", () => {
     };
     await open(`/collectors/${COLLECTOR}`);
     expect(details()[0]).toEqual(["Plan", "No plan"]);
+    // A trial that has run out is no plan pill either.
+    const pills = [...(header()?.querySelectorAll(".status-pill") ?? [])].map((p) => p.textContent);
+    expect(pills).toEqual(["Suspended"]);
     const suspended = details().find(([label]) => label === "Suspended");
     expect(suspended?.[1]).toMatch(/^By Deleted Staff, .*: Spam$/);
   });

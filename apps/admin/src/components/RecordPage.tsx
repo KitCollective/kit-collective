@@ -58,9 +58,7 @@ export function RecordPage({
             {mark}
             <div>
               <h2>{title ?? noun}</h2>
-              {subtitle && title !== null ? (
-                <p className="record-header-subtitle">{subtitle}</p>
-              ) : null}
+              {subtitle ? <p className="record-header-subtitle">{subtitle}</p> : null}
             </div>
           </div>
           {state ? <div className="record-header-state">{state}</div> : null}

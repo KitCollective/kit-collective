@@ -282,6 +282,35 @@ describe("The Jerseys list (ticket 46)", () => {
     expect(sortButton("State")).toBeUndefined();
   });
 
+  it("sorts ascending when the address names a column but no direction", async () => {
+    await open("/jerseys?sort=owner");
+    expect(last()?.get("sort")).toBe("owner");
+    expect(last()?.get("direction")).toBe("asc");
+  });
+
+  it("keeps two states in the address and the read", async () => {
+    await open();
+    await click(filterButton());
+    await click(item("State"));
+    await click(item("Shown2"));
+    await click(item("Hidden by Staff1"));
+    expect(router.state.location.search).toContain("state=shown%2Chidden");
+    expect(last()?.getAll("state")).toEqual(["shown", "hidden"]);
+  });
+
+  it("highlights a search match in the owner's e-mail", async () => {
+    await open();
+    await typeSearch("anna@");
+    const owner = bodyRows()[0]?.querySelector(".identity-cell:not(.jersey-cell)");
+    expect(owner?.querySelector(".data-table-meta mark")?.textContent).toBe("anna@");
+  });
+
+  it("names a row with no club by a dash in its menu", async () => {
+    await open();
+    const menu = bodyRows()[1]?.querySelector(".menu-trigger");
+    expect(menu?.getAttribute("aria-label")).toBe("Actions for — 2023/24 away");
+  });
+
   it("filters by visibility and state with their counts, in the address", async () => {
     await open("/jerseys?page=3");
     await click(filterButton());
