@@ -79,7 +79,12 @@ async function answer(url: URL, init?: RequestInit): Promise<Response> {
   }
   if (path === "/admin/audit") {
     auditReads += 1;
-    return json({ total: 0, rows: [] });
+    return json({
+      total: 0,
+      totalAll: 0,
+      facets: { action: [], targetType: [], actor: [] },
+      rows: [],
+    });
   }
   throw new Error(`Unexpected request ${method} ${path}`);
 }

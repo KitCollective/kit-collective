@@ -140,8 +140,11 @@ function body(path: string): unknown {
   if (path === "/admin/collectors/jerseys") {
     return { total: 0, totalAll: 0, facets: { visibility: [], state: [] }, rows: [] };
   }
-  if (path.endsWith("/jerseys") || path === "/admin/audit") {
+  if (path.endsWith("/jerseys")) {
     return noRows;
+  }
+  if (path === "/admin/audit") {
+    return { ...noRows, totalAll: 0, facets: { action: [], targetType: [], actor: [] } };
   }
   const clubSeason = path.match(/^\/admin\/catalog\/club-seasons\/([^/]+)\/([^/]+)$/);
   if (clubSeason) {
