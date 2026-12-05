@@ -125,7 +125,7 @@
     }
   },
   "paths": {
-    "helpers": ".cursor/agents",
+    "helpers": ".agents/specialists",
     "setupFile": "linear.setup.json",
     "specs": ".scratch"
   },
@@ -186,7 +186,9 @@
         "paths": [
           "scripts/**",
           ".cursor/**",
+          ".agents/**",
           ".claude/**",
+          ".grok/**",
           ".bb/**",
           ".github/**",
           "apps/mobile/.maestro/**",
@@ -204,7 +206,8 @@
           "scripts/**",
           "docs/**",
           "*.md",
-          ".cursor/**"
+          ".cursor/**",
+          ".agents/**"
         ],
         "command": "pnpm check:review-gate",
         "timeoutSeconds": 300

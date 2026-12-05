@@ -6,7 +6,7 @@ import { test } from "node:test";
 
 // harness-v2/02: `build` replaced `implement` and `review` replaced `code-review`.
 // History is not rewritten: ADRs, `.scratch/` and the licence note keep the old names.
-const HISTORY = [/^docs\/adr\//, /^\.scratch\//, /^\.cursor\/skills\/NOTICE\.md$/];
+const HISTORY = [/^docs\/adr\//, /^\.scratch\//, /^\.agents\/skills\/NOTICE\.md$/];
 
 const CALLS = [
   /(^|[^\w.-])\/implement(?![\w-]|\.\w)/,
@@ -27,7 +27,7 @@ const livingFiles = () =>
 
 test("a call to a retired skill is recognised, ordinary words are not", () => {
   assert.equal(callsRetiredSkill("Follow `/implement` for one ticket."), true);
-  assert.equal(callsRetiredSkill("Read .cursor/skills/implement/SKILL.md"), true);
+  assert.equal(callsRetiredSkill("Read .agents/skills/implement/SKILL.md"), true);
   assert.equal(callsRetiredSkill("run /code-review on the diff"), true);
   assert.equal(callsRetiredSkill("Follow /implement."), true);
   assert.equal(callsRetiredSkill('    "implement": {'), true);

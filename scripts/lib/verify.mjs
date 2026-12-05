@@ -3,7 +3,7 @@
  * factory.config.json. A green row is reused when the suite's command and the content of its
  * paths (the git tree at HEAD) are unchanged, so a fix that touches one app does not rerun
  * the others. Pure helpers plus a runner that takes its process spawner as a parameter.
- * Pattern from Optio's verify.sh (see .cursor/skills/NOTICE.md).
+ * Pattern from Optio's verify.sh (see .agents/skills/NOTICE.md).
  */
 import { createHash } from "node:crypto";
 import { matchesGlob } from "./pr-write-scope.mjs";

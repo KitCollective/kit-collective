@@ -2,10 +2,11 @@
 seed/
 .scratch/
 .cursor/
+.agents/
 !.cursor/rules/
 !.cursor/rules/*.mdc
-!.cursor/skills/
-!.cursor/skills/**/SKILL.md
+!.agents/skills/
+!.agents/skills/**/SKILL.md
 .git/
 .github/
 node_modules/
@@ -15,7 +16,7 @@ node_modules/
 **/tests/
 **/*.md
 !.pi/**/*.md
-!.cursor/skills/**/SKILL.md
+!.agents/skills/**/SKILL.md
 .env
 .env.*
 !.env.example

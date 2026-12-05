@@ -7,6 +7,7 @@ import { defineConfig } from "oxlint";
 export default defineConfig({
   ignorePatterns: [
     ".cursor/**",
+    ".agents/**",
     ".scratch/**",
     "**/dist/**",
     "**/fixtures/**",

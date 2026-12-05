@@ -82,7 +82,7 @@ Redact secrets. Never attach `.env`, cookies, or `Authorization` headers.
 
 | Setting | Value |
 | --- | --- |
-| Environment / checkout | `KitCollective/kit-collective`, branch **`development`** (`lanes.integration`). Never `production`. The agent must read `factory.config.json`, `WORKFLOW.md`, and `.cursor/agents/planner.md` from that branch. |
+| Environment / checkout | `KitCollective/kit-collective`, branch **`development`** (`lanes.integration`). Never `production`. The agent must read `factory.config.json`, `WORKFLOW.md`, and `.agents/specialists/planner.md` from that branch. |
 | Trigger | Custom schedule `*/5 * * * *` |
 | Model | A cheap/fast model is fine (dispatcher, not coder) |
 | Tools | **Linear** connected to workspace KitCollective. Remove **Open Pull Request**. Remove **Memories**. Do not add Slack/Teams. |
@@ -92,7 +92,7 @@ Redact secrets. Never attach `.env`, cookies, or `Authorization` headers.
 `MEMORIES.md` is a second source of truth the planner would write outside review. Recurring mistakes go on the Linear issue (comment) and into a ratchet in the **implement PR**. Wrong lessons are reverted with git.
 
 ```text
-You are the planner. Read factory.config.json then WORKFLOW.md. Follow .cursor/agents/planner.md.
+You are the planner. Read factory.config.json then WORKFLOW.md. Follow .agents/specialists/planner.md.
 
 Linear only. No product code. No PRs. No .cursor/hooks or .cursor/rules edits.
 
@@ -168,7 +168,7 @@ Pre-review gate before In Review (do not skip): rebase until gh pr view --json m
 If ### Review feedback asked for a ratchet, land it in this PR (docs/agents/error-ratcheting.md). Tighten only. Ratchet paths are in-scope (docs/agents/write-scope.md).
 
 Out of scope → /signal-up (cap applies).
-Mobile/EAS slices: follow /build — load .cursor/skills/expo/expo-overview then the matching leaf. Product docs win on conflict.
+Mobile/EAS slices: follow /build — load .agents/skills/expo/expo-overview then the matching leaf. Product docs win on conflict.
 ```
 
 ---
@@ -199,8 +199,8 @@ Checker is **judge-only**. Fail → `In Progress` wakes implement on the same is
 
 ```text
 You are the checker for Linear issue {{ issue.identifier }}.
-Read factory.config.json then WORKFLOW.md. Follow /review (Standards + Spec). Follow .cursor/agents/checker.md.
-Mobile/EAS diffs: Standards includes .cursor/skills/expo/ (expo-overview then matching leaf). Product docs win on conflict.
+Read factory.config.json then WORKFLOW.md. Follow /review (Standards + Spec). Follow .agents/specialists/checker.md.
+Mobile/EAS diffs: Standards includes .agents/skills/expo/ (expo-overview then matching leaf). Product docs win on conflict.
 
 No feature coding. Do not start /build. Do not merge.
 
@@ -280,4 +280,4 @@ The promotion path for one milestone. Ruleset `lane-staging` requires `test`; `S
 | --- | --- |
 | Trigger | Linear issue created with label `release`, or manual |
 | Tools | Linear CLI + `gh`. Not Linear MCP on kit-harness. Staging/production promotion is not an issue land run. |
-| Action | Diff staging vs production. Draft Linear release notes. Open PR staging → production. **Do not merge.** The `approver` merges production. Follow `.cursor/agents/release.md`. |
+| Action | Diff staging vs production. Draft Linear release notes. Open PR staging → production. **Do not merge.** The `approver` merges production. Follow `.agents/specialists/release.md`. |

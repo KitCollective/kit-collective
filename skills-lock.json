@@ -245,7 +245,7 @@
     }
   },
   "harnessTwists": {
-    "note": "Working copy is .cursor/skills/ (Matt’s loop inlined, then factory twist). Domain helpers stay in .cursor/agents/ per product. Do not recreate .agents/. Vendored Expo/EAS skills live under .cursor/skills/expo/. Update: npx skills@latest add expo/skills --skill '*' --agent cursor --copy -y then move .agents/skills/* into .cursor/skills/expo/ (skip expo-skill-eval) and delete .agents/.",
-    "vendorExpoPath": ".cursor/skills/expo"
+    "note": "Working copy is .agents/skills/ (Matt’s loop inlined, then factory twist). Domain helpers stay in .agents/specialists/ per product. Do not recreate .agents/. Vendored Expo/EAS skills live under .agents/skills/expo/. Update: npx skills@latest add expo/skills --skill '*' --agent cursor --copy -y then move .agents/skills/* into .agents/skills/expo/ (skip expo-skill-eval) and delete .agents/.",
+    "vendorExpoPath": ".agents/skills/expo"
   }
 }
