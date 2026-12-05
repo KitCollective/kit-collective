@@ -127,11 +127,8 @@ name: search-bid
     id: bid-keyboard-done
 - waitForAnimationToEnd:
     timeout: 5000
-# The Toast stays about four seconds. Without a cap the tap itself can spend that long waiting
-# for the UI to settle (run 47253863989: 3.3 s), and the Toast is gone before it is looked for.
 - tapOn:
     id: bid-submit
-    waitToSettleTimeoutMs: 500
 - extendedWaitUntil:
     visible:
       id: bid-sent-toast
