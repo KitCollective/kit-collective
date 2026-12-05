@@ -1,5 +1,5 @@
 import type { Queryable } from "./db.js";
-import { canonicalSeasonLabel } from "./kit-identity.js";
+import { canonicalSeasonLabel } from "./season-label.js";
 
 /** An organization's name from catalog_label (en, else mul, else da). */
 const ORG_NAME_SQL = `(

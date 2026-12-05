@@ -265,10 +265,25 @@
         ]
       },
       {
+        "id": "ingest-core",
+        "package": "@kit/ingest-core",
+        "paths": [
+          "packages/ingest-core/**",
+          "packages/db/**",
+          "packages/domain/**"
+        ],
+        "command": "pnpm --filter ./packages/ingest-core test",
+        "timeoutSeconds": 600,
+        "needs": [
+          "postgres"
+        ]
+      },
+      {
         "id": "ingest",
         "package": "@kit/ingest",
         "paths": [
           "packages/ingest/**",
+          "packages/ingest-core/**",
           "packages/db/**",
           "packages/domain/**"
         ],

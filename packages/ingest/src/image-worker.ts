@@ -1,12 +1,12 @@
-import type { Queryable } from "./db.js";
+import { type Queryable, recordIssue } from "@kit/ingest-core";
 import { ImageFetchError, type ImageFetcher } from "./image-fetcher.js";
 import { type ImageStore, kitImageObjectKey } from "./image-store.js";
-import { recordIssue } from "./issues.js";
 
 /**
  * ingest.image — fetches the kit images the promoter stored as URL rows (kit_image without
  * object_key). A failing image never blocks the kit: it gets an image_fetch_failed issue and can be
- * retried (retryFailedImages). At most MAX_IMAGE_ATTEMPTS attempts per round, with backoff.
+ * retried (retryFailedImages in @kit/ingest-core). At most MAX_IMAGE_ATTEMPTS attempts per round,
+ * with backoff.
  */
 export const MAX_IMAGE_ATTEMPTS = 3;
 
@@ -140,15 +140,4 @@ export async function processImageBatch(deps: ImageWorkerDeps): Promise<ImageBat
     deps.log?.("image.batch", { ...outcome });
   }
   return outcome;
-}
-
-/** Resets the attempts for images without a file so they are fetched again (all, or one job's only). */
-export async function retryFailedImages(db: Queryable, jobId?: string): Promise<number> {
-  const result = await db.query(
-    `UPDATE kit_image ki SET fetch_attempts = 0, last_attempt_at = NULL
-     WHERE ki.object_key IS NULL AND ki.fetch_attempts > 0
-       AND ($1::uuid IS NULL OR ki.source_url_id IN (SELECT source_url_id FROM ingest_job_item WHERE job_id = $1))`,
-    [jobId ?? null],
-  );
-  return result.rowCount ?? 0;
 }

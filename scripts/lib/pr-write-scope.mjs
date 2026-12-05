@@ -26,6 +26,8 @@ export const RATCHET_SCRIPT_PATHS = new Set([
   "scripts/lib/mobile-screens.mjs",
   "scripts/tests/select-checks.test.mjs",
   "scripts/check-import-boundaries.mjs",
+  "scripts/tests/check-import-boundaries.test.mjs",
+  "scripts/tests/check-image-workspace.test.mjs",
   "scripts/check-migration-prefixes.mjs",
   "scripts/lib/migration-prefix.mjs",
   "scripts/tests/check-migration-prefixes.test.mjs",

@@ -1,6 +1,6 @@
 import type { Queryable } from "./db.js";
-import { defaultFetch, type FetchLike } from "./firecrawl-client.js";
 import { SIGNATURE_HEADER, signatureHeaderValue, TIMESTAMP_HEADER } from "./hmac.js";
+import { defaultFetch, type FetchLike } from "./http.js";
 
 export type WebhookEvent = "job.completed" | "job.failed" | "job.blocked";
 export const MAX_WEBHOOK_ATTEMPTS = 8;
