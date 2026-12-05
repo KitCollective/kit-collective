@@ -1,6 +1,6 @@
 # Skill format
 
-Every new or rewritten skill under `.claude/skills/` has this shape. Writing rules live in [writing-rules.yaml](writing-rules.yaml); cite them by id.
+Every new or rewritten skill under `.claude/skills/` has this shape. Writing rules live in [writing-rules.yaml](writing-rules.yaml); cite them by id. `scripts/check-agent-files.mjs` holds the format for every SKILL.md with a `Kind:` line.
 
 ## Folder
 

@@ -57,12 +57,12 @@ rules:
   - id: W11
     rule: SKILL.md is at most 80 lines; a specialist file at most 120.
     why: Attention thins over long files.
-    check: none yet (lint planned)
+    check: scripts/check-agent-files.mjs
 
   - id: W12
     rule: No em dashes. Rewrite the sentence instead.
     why: House style shared with the sources; it keeps sentences short.
-    check: none yet (lint planned)
+    check: scripts/check-agent-files.mjs
 
   - id: W13
     rule: Sentences of at most 20 words in steps and 25 elsewhere. One instruction per sentence.
