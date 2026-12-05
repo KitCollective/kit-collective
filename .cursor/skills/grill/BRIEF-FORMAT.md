@@ -23,6 +23,9 @@ Date: <yyyy-mm-dd> · Tree: Kickoff | Feature · Verdict: <verdict>
 | Decision | By | Reason |
 <By is Nicklas or agent>
 
+## Glossary changes
+<exact new or changed CONTEXT.md entries, or n/a>
+
 ## Objections and answers
 | Objection | Answer | Reason |
 

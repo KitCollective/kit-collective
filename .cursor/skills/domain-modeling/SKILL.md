@@ -11,7 +11,7 @@ You own: the glossary and the decision records, written the moment they settle.
 
 1. **Challenge.** When a word fights `CONTEXT.md`, say so at once: "The glossary says X; you seem to mean Y. Which?" Done when Nicklas picks one.
 2. **Sharpen.** Propose one canonical term for a vague or overloaded word. Test it with a concrete edge-case scenario. Check the code when Nicklas states how something works. Done when the term survives the scenario.
-3. **Write the term.** Add it to `CONTEXT.md` **Language** right away, in [CONTEXT-FORMAT.md](CONTEXT-FORMAT.md). Glossary only: no spec prose, no implementation. Done when the line is in the file.
+3. **Write the term.** Add it to `CONTEXT.md` **Language** right away, in [CONTEXT-FORMAT.md](CONTEXT-FORMAT.md), when this session works on a branch that may change it. Otherwise write the exact new or changed entry under **Glossary changes** in the brief; the first ticket carries it. Glossary only: no spec prose, no implementation. Done when the entry is in the file or the brief.
 4. **Offer a record** only when all three hold: hard to reverse, surprising without context, a real trade-off. Write it after a yes. Done when written, or skipped because one test failed.
 
 ## Where a record goes
