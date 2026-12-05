@@ -28,7 +28,7 @@ const VIEW_LABELS: Record<(typeof ADMIN_COLLECTOR_VIEWS)[number], string> = {
   suspended: "Suspended",
 };
 
-const PLAN_LABELS: Record<(typeof ADMIN_COLLECTOR_PLAN_VALUES)[number], string> = {
+export const PLAN_LABELS: Record<(typeof ADMIN_COLLECTOR_PLAN_VALUES)[number], string> = {
   comp: "Comp",
   trial: "Trial",
   iap_apple: "Apple",

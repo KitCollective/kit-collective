@@ -2845,3 +2845,27 @@ img.monogram-slot {
   height: 100%;
   object-fit: cover;
 }
+
+/* Ticket 46: a Collector's record page. The 56 px avatar in the header, the e-mail under the
+ * handle, and the data requests in the rail under the details. */
+.avatar-initials--record {
+  width: 56px;
+  height: 56px;
+}
+
+.record-header-subtitle {
+  margin: 0;
+  color: var(--content-secondary);
+}
+
+.record-rail-section {
+  margin-top: var(--space-inset-lg);
+  padding-top: var(--space-inset-lg);
+  border-top: 1px solid var(--border-subtle);
+}
+
+.record-rail-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-gap-sm);
+}

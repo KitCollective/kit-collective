@@ -81,6 +81,7 @@ async function answer(url: URL): Promise<Response> {
       adminCount: 2,
       createdAt: "2026-01-01T00:00:00.000Z",
       monogram: "OW",
+      handle: "owner_kits",
       entitlement: { live: false, source: null, expires: null, trialUsed: false },
       suspended: null,
     });
@@ -116,6 +117,24 @@ async function answer(url: URL): Promise<Response> {
         facets: { plan: [], country: [], role: [] },
       });
     case "/admin/collectors/jerseys":
+      // The Jerseys list's answer since ticket 46, also for one Collector's (`owner`).
+      return json({
+        ...page(url, total, (index) => ({
+          id: id(index),
+          clubLabel: `Club ${index}`,
+          seasonLabel: "2024/25",
+          type: "home",
+          userId: OWNER,
+          userEmail: "owner@example.com",
+          userHandle: "owner_kits",
+          userRole: "user",
+          visibility: "visible",
+          hiddenByStaff: false,
+          createdAt: "2026-01-01T00:00:00.000Z",
+        })),
+        totalAll: total,
+        facets: { visibility: [], state: [] },
+      });
     case `/admin/collectors/${OWNER}/jerseys`:
       return json(
         page(url, total, (index) => ({
@@ -123,9 +142,6 @@ async function answer(url: URL): Promise<Response> {
           clubLabel: `Club ${index}`,
           seasonLabel: "2024/25",
           type: "home",
-          ...(path.endsWith(`${OWNER}/jerseys`)
-            ? {}
-            : { userId: OWNER, userEmail: "owner@example.com" }),
         })),
       );
     case "/admin/auth/events":
@@ -396,9 +412,12 @@ describe("Search belongs to one table", () => {
     expect(reads[0]).not.toContain("q=");
   });
 
-  it("has no field on a drill", async () => {
+  // A Collector's page has one field: their jerseys' table's, which starts empty (ticket 46).
+  it("has only the jerseys' own field on a Collector's page", async () => {
     await open(`/collectors/${OWNER}`);
-    expect(field()).toBeNull();
+    expect(host.querySelector("header input[type=search]")).toBeNull();
+    expect(field()?.closest(".record-section")?.textContent).toContain("Jerseys");
+    expect(field()?.value).toBe("");
   });
 
   it("says a search matched nothing, not that there are no users", async () => {
@@ -471,7 +490,7 @@ describe("The address holds the view", () => {
     await open(`/collectors/${OWNER}`);
     await press("Next");
     await refresh();
-    expect(range()).toBe("51–100 of 120 jerseys");
+    expect(range()).toBe("26–50 of 120");
   });
 
   it("goes back through pages, and to the search before", async () => {

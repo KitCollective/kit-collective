@@ -152,6 +152,7 @@ async function answer(url: URL, init?: RequestInit): Promise<Response> {
       adminCount: 1,
       createdAt: "2026-01-01T00:00:00.000Z",
       monogram: "BO",
+      handle: "bo_kits",
       entitlement: { live: false, source: null, expires: null, trialUsed: false },
       suspended: null,
     });

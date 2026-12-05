@@ -16,16 +16,19 @@ const SELF_HINT = "You cannot suspend your own account.";
 
 /**
  * Whether a Collector is Suspended (ADR-0074), and Suspend or Lift behind a Sheet with a reason.
- * The answer is the Collector drill again, which the page shows.
+ * The answer is the Collector drill again, which the page shows. `button` shows only the button,
+ * for a record page's header that names the suspension elsewhere (ticket 46).
  */
 export function SuspendCollector({
   userId,
   suspended,
   onChanged,
+  button = false,
 }: {
   userId: string;
   suspended: AdminSuspension | null;
   onChanged: (collector: AdminCollectorUser) => void;
+  button?: boolean;
 }) {
   const { token, user: currentUser } = useAuth();
   const toast = useToast();
@@ -65,29 +68,41 @@ export function SuspendCollector({
     }
   }
 
+  const trigger = (
+    <button
+      type="button"
+      // On a record page Suspend is the reversible action, so the plain one (Admin 2.0 · 2, 6).
+      className={lifting || button ? "btn btn-secondary" : "btn btn-destructive"}
+      disabled={!lifting && isSelf}
+      title={!lifting && isSelf ? SELF_HINT : undefined}
+      onClick={() => {
+        setReason("");
+        setError(null);
+        setOpen(true);
+      }}
+    >
+      {lifting ? "Lift suspension" : "Suspend"}
+    </button>
+  );
+
   return (
     <>
-      {suspended ? (
+      {suspended && !button ? (
         <p className="type-body">
           {`Suspended by ${suspended.by.email ?? "Deleted Staff"}, ${formatAuthDateTime(suspended.at)}: ${suspended.reason}`}
         </p>
       ) : null}
-      <div className="toolbar toolbar--actions">
-        <button
-          type="button"
-          className={lifting ? "btn btn-secondary" : "btn btn-destructive"}
-          disabled={!lifting && isSelf}
-          title={!lifting && isSelf ? SELF_HINT : undefined}
-          onClick={() => {
-            setReason("");
-            setError(null);
-            setOpen(true);
-          }}
-        >
-          {lifting ? "Lift suspension" : "Suspend"}
-        </button>
-        {!lifting && isSelf ? <p className="type-caption toolbar-hint">{SELF_HINT}</p> : null}
-      </div>
+      {button ? (
+        <>
+          {trigger}
+          {!lifting && isSelf ? <p className="type-caption toolbar-hint">{SELF_HINT}</p> : null}
+        </>
+      ) : (
+        <div className="toolbar toolbar--actions">
+          {trigger}
+          {!lifting && isSelf ? <p className="type-caption toolbar-hint">{SELF_HINT}</p> : null}
+        </div>
+      )}
 
       <Sheet
         open={open}
