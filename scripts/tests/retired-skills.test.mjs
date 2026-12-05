@@ -6,7 +6,7 @@ import { test } from "node:test";
 
 // harness-v2/02: `build` replaced `implement` and `review` replaced `code-review`.
 // History is not rewritten: ADRs, `.scratch/` and the licence note keep the old names.
-const HISTORY = [/^docs\/adr\//, /^\.scratch\//, /^\.cursor\/skills\/NOTICE\.md$/];
+const HISTORY = [/^docs\/adr\//, /^\.scratch\//, /^\.agents\/skills\/NOTICE\.md$/];
 
 const CALLS = [
   /(^|[^\w.-])\/implement(?![\w-]|\.\w)/,
