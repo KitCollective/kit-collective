@@ -205,7 +205,10 @@ describe("The Audit log on the data table (ticket 53)", () => {
   it("is the shared data table, read 25 at a time, newest first", async () => {
     await open();
 
-    expect(table()?.classList.contains("data-table--v2")).toBe(true);
+    // The shared data table: its toolbar, filters and footer around the one table style.
+    expect(
+      table()?.closest(".data-table-block")?.querySelector(".data-table-filters"),
+    ).not.toBeNull();
     expect(lastAudit()?.toString()).toBe("limit=25&offset=0");
     expect(headers()).toEqual(["When", "Staff", "Action", "Target", "Reason", "Changes", ""]);
     expect(host.querySelector(".record-count")?.textContent).toBe("1–5 of 5 · filtered from 40");

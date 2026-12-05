@@ -6,8 +6,9 @@ import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AuthProvider } from "../auth/AuthProvider.js";
 import { AdminShell } from "../components/AdminShell.js";
-import { CollectorsPage } from "./CollectorsPage.js";
+import { CollectorsTable } from "./CollectorsTable.js";
 import { CollectorUserDrillPage } from "./CollectorUserDrillPage.js";
+import { UserJerseysTable } from "./UserJerseysTable.js";
 
 const OWNER = "00000000-0000-4000-8000-000000000002";
 const STAFF: IdentityMe = {
@@ -127,7 +128,8 @@ async function open(path: string) {
         <MemoryRouter initialEntries={[path]}>
           <Routes>
             <Route element={<AdminShell />}>
-              <Route path="/collectors" element={<CollectorsPage />} />
+              <Route path="/collectors" element={<CollectorsTable />} />
+              <Route path="/jerseys" element={<UserJerseysTable />} />
               <Route path="/collectors/:userId" element={<CollectorUserDrillPage />} />
             </Route>
           </Routes>
@@ -222,11 +224,15 @@ describe("User Data paging", () => {
     expect(range()).toBe("1–25 of 120");
   });
 
-  it("starts at the first page when the table changes", async () => {
+  // The old User Data tables behind chips are places of their own in the rail (ticket 53).
+  it("starts at the first page in another place", async () => {
     await open("/collectors");
     await press("Next");
-    await press("Jerseys");
-    expect(range()).toBe("1–50 of 60 jerseys");
+    await act(async () => {
+      [...host.querySelectorAll("a")].find((link) => link.textContent === "Jerseys")?.click();
+    });
+    await settle();
+    expect(range()).toBe("1–25 of 60");
   });
 
   it("can go back from a page whose rows are gone", async () => {
@@ -241,8 +247,7 @@ describe("User Data paging", () => {
   });
 
   it("shows a dash for a jersey without a club label", async () => {
-    await open("/collectors");
-    await press("Jerseys");
+    await open("/jerseys");
     expect(host.querySelector("tbody .data-table-primary")?.textContent).toBe("—");
   });
 });

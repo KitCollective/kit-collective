@@ -12,6 +12,7 @@ import { useApiResource } from "../api/use-api-resource.js";
 import { useAuth } from "../auth/AuthProvider.js";
 import { oneOf, useListAddress } from "../components/list-address.js";
 import { RecordPage } from "../components/RecordPage.js";
+import { Select } from "../components/Select.js";
 import { Sheet } from "../components/Sheet.js";
 import { pageParams, TablePagination } from "../components/TablePagination.js";
 import { useToast } from "../components/Toast.js";
@@ -216,22 +217,20 @@ export function IngestJobPage() {
           ) : null}
           <section className="record-section">
             <h3 className="record-section-title">Pages</h3>
-            <div className="toolbar audit-filters">
-              <div className="field season-field">
-                <label htmlFor="ingest-item-status">State</label>
-                <select
-                  id="ingest-item-status"
-                  value={itemStatus ?? ""}
-                  onChange={(event) => change({ set: { item_status: event.target.value || null } })}
-                >
-                  <option value="">All pages</option>
-                  {INGEST_ITEM_STATUSES.map((value) => (
-                    <option key={value} value={value}>
-                      {formatIngestItemStatus(value)}
-                    </option>
-                  ))}
-                </select>
-              </div>
+            <div className="toolbar">
+              <Select
+                id="ingest-item-status"
+                label="State"
+                value={itemStatus ?? "all"}
+                options={[
+                  { value: "all", label: "All pages" },
+                  ...INGEST_ITEM_STATUSES.map((value) => ({
+                    value,
+                    label: formatIngestItemStatus(value),
+                  })),
+                ]}
+                onChange={(next) => change({ set: { item_status: next === "all" ? null : next } })}
+              />
             </div>
             {items.error ? <div className="banner-error">{items.error}</div> : null}
             <div className="data-table-wrap">

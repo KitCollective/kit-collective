@@ -526,7 +526,7 @@ export function DataTable<Row>({
 
       <div className="data-table-wrap">
         <table
-          className={`data-table data-table--v2${loading ? " data-table--loading" : ""}`}
+          className={`data-table${loading ? " data-table--loading" : ""}`}
           data-density={compact ? "compact" : "regular"}
           aria-label={label}
           aria-busy={loading}

@@ -414,11 +414,13 @@ describe("The club page's address", () => {
       (element) => element.textContent === "Jerseys",
     );
     await act(async () => tab?.click());
-    const select = host.querySelector("select");
-    await act(async () => {
-      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")?.set?.call(select, S2);
-      select?.dispatchEvent(new Event("change", { bubbles: true }));
-    });
+    // The season is the shared Select (ticket 53): open it and pick 2023/24 (S2).
+    const season = () => host.querySelector<HTMLButtonElement>("#club-season");
+    await act(async () => season()?.click());
+    const option = [...document.querySelectorAll<HTMLElement>('[role="option"]')].find(
+      (element) => element.textContent === "2023/24",
+    );
+    await act(async () => option?.click());
     await settle();
     const { pathname, search } = router.state.location;
     await act(async () => root.unmount());
@@ -426,7 +428,7 @@ describe("The club page's address", () => {
     reads = [];
     await open(`${pathname}${search}`);
     expect(host.querySelector('[role="tab"][aria-selected="true"]')?.textContent).toBe("Jerseys");
-    expect(host.querySelector("select")?.value).toBe(S2);
+    expect(season()?.textContent).toBe("2023/24");
     expect(reads.filter((read) => read.includes("club-seasons"))).not.toContain(
       `/admin/catalog/club-seasons/${A}/${S1}`,
     );

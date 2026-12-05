@@ -14,6 +14,7 @@ import { prefetchAuthenticatedBlobs } from "../components/authenticated-image-ca
 import { CatalogMark } from "../components/CatalogMark.js";
 import { oneOf } from "../components/list-address.js";
 import { type RecordDetail, RecordPage } from "../components/RecordPage.js";
+import { Select } from "../components/Select.js";
 import { formatAuthDateTime } from "./auth-event-labels.js";
 import { ClubAliases } from "./ClubAliases.js";
 import { groupSquadPlayers } from "./club-drill-squad.js";
@@ -471,42 +472,35 @@ export function ClubDrillPage() {
           </button>
         </div>
         {tab === "honours" ? null : (
-          <div className="field season-field">
-            <label htmlFor="club-season">Season</label>
-            <div className="season-field-row">
-              <select
-                id="club-season"
-                value={routedClub ? seasonId : ""}
-                disabled={!routedClub || routedClub.seasons.length === 0}
-                onChange={(event) => showView("season", event.target.value)}
-              >
-                {routedClub && routedClub.seasons.length > 0 ? (
-                  routedClub.seasons.map((season) => (
-                    <option key={season.id} value={season.id}>
-                      {season.label}
-                    </option>
-                  ))
-                ) : (
-                  <option value="">No seasons</option>
-                )}
-              </select>
-              <button
-                type="button"
-                className={
-                  fetchingKits
-                    ? "icon-btn icon-btn--toolbar icon-btn--sync icon-btn--busy"
-                    : "icon-btn icon-btn--toolbar icon-btn--sync"
-                }
-                disabled={!canFetchKits}
-                aria-busy={fetchingKits}
-                aria-label={fetchingKits ? "Fetching kits" : "Fetch kits"}
-                onClick={() => {
-                  void kitFetch.start();
-                }}
-              >
-                <SyncIcon />
-              </button>
-            </div>
+          <div className="season-field-row">
+            <Select
+              id="club-season"
+              label="Season"
+              value={routedClub && routedClub.seasons.length > 0 ? seasonId : null}
+              placeholder="No seasons"
+              disabled={!routedClub || routedClub.seasons.length === 0}
+              options={(routedClub?.seasons ?? []).map((season) => ({
+                value: season.id,
+                label: season.label,
+              }))}
+              onChange={(next) => showView("season", next)}
+            />
+            <button
+              type="button"
+              className={
+                fetchingKits
+                  ? "icon-btn icon-btn--toolbar icon-btn--sync icon-btn--busy"
+                  : "icon-btn icon-btn--toolbar icon-btn--sync"
+              }
+              disabled={!canFetchKits}
+              aria-busy={fetchingKits}
+              aria-label={fetchingKits ? "Fetching kits" : "Fetch kits"}
+              onClick={() => {
+                void kitFetch.start();
+              }}
+            >
+              <SyncIcon />
+            </button>
           </div>
         )}
       </div>

@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
@@ -8,7 +8,6 @@ const here = dirname(fileURLToPath(import.meta.url));
 describe("Admin Auth ops chrome", () => {
   it("keeps Auth ops in the Security place of the rail, not a dash iframe", () => {
     const security = readFileSync(join(here, "SecurityPage.tsx"), "utf8");
-    const collectors = readFileSync(join(here, "CollectorsPage.tsx"), "utf8");
     const shell = readFileSync(join(here, "../components/AdminShell.tsx"), "utf8");
     const places = readFileSync(join(here, "../components/places.ts"), "utf8");
     const routes = readFileSync(join(here, "../AdminRoutes.tsx"), "utf8");
@@ -22,7 +21,8 @@ describe("Admin Auth ops chrome", () => {
     expect(security).toContain("/admin/auth/security");
     expect(security).not.toContain("dash.better-auth.com");
     expect(security).not.toContain("<iframe");
-    expect(collectors).not.toContain("/admin/auth/");
+    // The User Data page with its table chips is gone (ticket 53).
+    expect(existsSync(join(here, "CollectorsPage.tsx"))).toBe(false);
 
     // Admin 2.0 (ticket 41): Auth events and Auth security are the Security place in the rail.
     expect(places).toContain('label: "Security", path: "/security"');
@@ -43,14 +43,12 @@ describe("Admin Auth ops chrome", () => {
   });
 
   it("keeps Saves and proposals as the two views of the Vision Matcher place (ticket 48)", () => {
-    const collectors = readFileSync(join(here, "CollectorsPage.tsx"), "utf8");
     const vision = readFileSync(join(here, "VisionMatcherPage.tsx"), "utf8");
     const places = readFileSync(join(here, "../components/places.ts"), "utf8");
     const routes = readFileSync(join(here, "../AdminRoutes.tsx"), "utf8");
 
     expect(vision).toContain("/admin/vision/labels");
     expect(vision).toContain("/admin/vision/improve");
-    expect(collectors).not.toContain("/admin/vision/");
 
     expect(places).toContain('label: "Vision Matcher", path: "/vision"');
     expect(routes).toContain('<Route path="/vision" element={<VisionMatcherPage />} />');
