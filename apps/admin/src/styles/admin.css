@@ -2918,3 +2918,28 @@ img.monogram-slot {
   gap: var(--space-gap-sm);
   padding: var(--space-gap-sm);
 }
+
+/* A record header's buttons are as wide as their words (`.btn-primary` fills a form's width
+ * elsewhere) and keep them on one line; the header wraps them below the name instead. */
+.record-header-actions {
+  flex-shrink: 0;
+}
+
+.record-header-actions .btn {
+  flex-shrink: 0;
+  width: auto;
+  white-space: nowrap;
+}
+
+/* A rail value is `type.body-dense` like every other admin item (Admin 2.0, Type); a link in the
+ * rail lines up under its label, its own text being the value. */
+.record-rail dd,
+.record-rail .btn-tertiary {
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.record-rail .btn-tertiary {
+  padding-inline: 0;
+  text-align: left;
+}
