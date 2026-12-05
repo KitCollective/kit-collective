@@ -264,9 +264,11 @@ describe("Admin UserJerseys table", () => {
     // Admin reads English, the default and Danish; a Swedish name alone is no name.
     expect(byName.staffSwedish?.clubLabel).toBe("");
 
-    // By handle, "staff_kits" sorts last; by e-mail, "jerseys-staff@" would sort before "bo@".
+    // By handle, "aa_staff" sorts first; by e-mail, "jerseys-staff@" would sort last.
+    await db.update(user).set({ handle: "aa_staff" }).where(eq(user.id, staff.id));
     const byOwner = await list("?sort=owner&direction=asc");
-    expect(names(byOwner.rows).slice(-2).sort()).toEqual(["staffSwedish", "staffTeam"]);
+    expect(names(byOwner.rows).slice(0, 2).sort()).toEqual(["staffSwedish", "staffTeam"]);
+    await db.update(user).set({ handle: "staff_kits" }).where(eq(user.id, staff.id));
   });
 
   it("names the Collector by handle on their page", async () => {
