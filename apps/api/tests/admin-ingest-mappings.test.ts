@@ -178,6 +178,26 @@ describe("Admin ingest mappings", () => {
     expect(page.rows.map((row) => row.name)).toEqual(["Erreà"]);
   });
 
+  it("counts each view under the kind, and each kind under the view (ticket 47)", async () => {
+    // The migrations seed mappings of their own, so the stored views are read from their lists.
+    const mapped = (await list("?view=mapped&limit=1")).total;
+    const mappedCompetitions = (await list("?view=mapped&kind=competition&limit=1")).total;
+    const unmapped = await list();
+    expect(unmapped.views).toEqual({ unmapped: 3, mapped, dropped: 1 });
+    expect(unmapped.facets.kind).toEqual([
+      { value: "competition", count: 2 },
+      { value: "manufacturer", count: 1 },
+    ]);
+    // A kind narrows the views' counts, not its own list of kinds.
+    const competitions = await list("?kind=competition");
+    expect(competitions.views).toEqual({ unmapped: 2, mapped: mappedCompetitions, dropped: 1 });
+    expect(competitions.facets.kind).toEqual(unmapped.facets.kind);
+    const manufacturers = await list("?kind=manufacturer&view=dropped");
+    expect(manufacturers.total).toBe(0);
+    expect(manufacturers.views.dropped).toBe(0);
+    expect(manufacturers.facets.kind).toEqual([{ value: "competition", count: 1 }]);
+  });
+
   it("lists stored mappings with what they mean", async () => {
     // The migrations seed mappings of their own (UEFA competitions and more), with no pages.
     const { rows } = await list("?view=mapped&limit=100");

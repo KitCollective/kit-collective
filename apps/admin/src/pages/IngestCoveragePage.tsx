@@ -2,14 +2,17 @@ import { adminIngestCoverageDrillSchema } from "@kit/api-contract";
 import { useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { useApiResource } from "../api/use-api-resource.js";
-import { BackLink } from "../components/BackLink.js";
+import { CountryName } from "../components/Flag.js";
+import { RecordPage } from "../components/RecordPage.js";
 import { StartIngestJobSheet } from "../components/StartIngestJob.js";
 import { formatAuthDateTime } from "./auth-event-labels.js";
 import { COMPLETE_MEANS } from "./IngestCoverageTable.js";
 
 const COLUMNS = 6;
 
-/** One club's or national team's coverage per season (ticket 38). */
+const KIND_LABELS = { club: "Club", national_team: "National team" } as const;
+
+/** One club's or national team's coverage per season (ticket 38), as a record page (ticket 47). */
 export function IngestCoveragePage() {
   const { organizationId } = useParams();
   const navigate = useNavigate();
@@ -20,32 +23,41 @@ export function IngestCoveragePage() {
     { failure: "Failed to load the coverage" },
   );
   const name = data?.organization.name ?? "Unnamed";
+  const country = data?.organization.countryIso ?? null;
 
   return (
-    <div className="drill-page">
-      <div className="drill-header">
-        <BackLink to="/ingest?view=coverage" />
-        <h2>{data ? name : "Coverage"}</h2>
-      </div>
-
-      {error ? <div className="banner-error">{error}</div> : null}
-      {loading ? <p className="type-body">Loading coverage…</p> : null}
-
+    <RecordPage
+      back="/ingest?view=coverage"
+      noun="Coverage"
+      title={data ? name : null}
+      actions={
+        data ? (
+          <button
+            type="button"
+            className="btn btn-primary btn-primary--auto"
+            onClick={() => setStarting(true)}
+          >
+            Start job
+          </button>
+        ) : null
+      }
+      details={
+        data
+          ? [
+              { label: "Kind", value: KIND_LABELS[data.organization.kind] },
+              {
+                label: "Country",
+                value: country ? <CountryName code={country} name={country} /> : null,
+              },
+            ]
+          : []
+      }
+      error={error}
+      loading={loading}
+    >
       {data ? (
-        <>
-          <section className="summary-panel" aria-label="Club">
-            <p className="type-caption">{COMPLETE_MEANS}</p>
-            <div className="toolbar toolbar--actions">
-              <button
-                type="button"
-                className="btn btn-primary btn-primary--auto"
-                onClick={() => setStarting(true)}
-              >
-                Start job
-              </button>
-            </div>
-          </section>
-
+        <section className="record-section">
+          <p className="type-caption">{COMPLETE_MEANS}</p>
           <div className="data-table-wrap">
             <table className="data-table">
               <thead>
@@ -90,18 +102,20 @@ export function IngestCoveragePage() {
               </tbody>
             </table>
           </div>
-
-          <StartIngestJobSheet
-            open={starting}
-            preset={{ id: data.organization.id, name }}
-            onClose={() => setStarting(false)}
-            onStarted={() => {
-              setStarting(false);
-              navigate("/ingest");
-            }}
-          />
-        </>
+        </section>
       ) : null}
-    </div>
+
+      {data ? (
+        <StartIngestJobSheet
+          open={starting}
+          preset={{ id: data.organization.id, name }}
+          onClose={() => setStarting(false)}
+          onStarted={() => {
+            setStarting(false);
+            navigate("/ingest");
+          }}
+        />
+      ) : null}
+    </RecordPage>
   );
 }
