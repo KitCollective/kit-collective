@@ -5,7 +5,7 @@ import {
   VISION_IMPROVE_STATUSES,
 } from "@kit/domain";
 import { z } from "zod";
-import { adminVisionLabelIdentitySchema } from "./vision-labels.js";
+import { adminVisionLabelIdentitySchema, adminVisionViewsSchema } from "./vision-labels.js";
 
 export type {
   VisionImproveEntityType,
@@ -46,9 +46,21 @@ export const adminVisionImproveRowSchema = z
 
 export type AdminVisionImproveRow = z.infer<typeof adminVisionImproveRowSchema>;
 
+const count = z.number().int().nonnegative();
+
+/** Proposals in one state, most Saves seen in first (ticket 48). */
 export const adminVisionImproveListSchema = z
   .object({
-    total: z.number().int().nonnegative(),
+    total: count,
+    /** Every proposal, whatever its state. */
+    totalAll: count,
+    views: adminVisionViewsSchema,
+    /** Each state with its count of proposals. */
+    facets: z
+      .object({
+        status: z.array(z.object({ value: visionImproveStatusSchema, count }).strict()),
+      })
+      .strict(),
     rows: z.array(adminVisionImproveRowSchema),
   })
   .strict();
@@ -74,6 +86,13 @@ export const adminVisionImproveIdParamSchema = z
   .strict();
 
 export type AdminVisionImproveIdParam = z.infer<typeof adminVisionImproveIdParamSchema>;
+
+/** Why Staff applies or dismisses a proposal; kept in the audit log. */
+export const adminVisionImproveDecisionSchema = z
+  .object({ reason: z.string().trim().min(1).max(500).optional() })
+  .strict();
+
+export type AdminVisionImproveDecision = z.infer<typeof adminVisionImproveDecisionSchema>;
 
 export const adminVisionImproveApplyResponseSchema = adminVisionImproveRowSchema;
 export type AdminVisionImproveApplyResponse = AdminVisionImproveRow;

@@ -67,7 +67,8 @@ describe("Admin places", () => {
     ["/collectors", "?table=jersey", "/jerseys"],
     ["/collectors", "?table=audit&audit_actor=someone", "/audit?audit_actor=someone"],
     ["/collectors", "?table=vision-labels&class=correct", "/vision?class=correct"],
-    ["/collectors", "?table=vision-improve", "/vision?table=vision-improve"],
+    // Proposals is the Vision Matcher's second view (ticket 48).
+    ["/collectors", "?table=vision-improve", "/vision?view=proposals"],
     ["/collectors", "?table=auth-events", "/security"],
     ["/collectors", "?table=auth-security", "/security?view=detections"],
     ["/collectors", "?table=auth-security&page=2", "/security?page=2&view=detections"],

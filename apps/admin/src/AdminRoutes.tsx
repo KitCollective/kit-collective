@@ -28,6 +28,7 @@ import { ResetRequestPage } from "./pages/ResetRequestPage.js";
 import { SeasonDrillPage } from "./pages/SeasonDrillPage.js";
 import { SecurityPage } from "./pages/SecurityPage.js";
 import { VerifyPage } from "./pages/VerifyPage.js";
+import { VisionMatcherPage } from "./pages/VisionMatcherPage.js";
 
 /** An address of the old shell opens where its page now lives (ticket 41). */
 function Moved({ otherwise }: { otherwise: ReactElement }) {
@@ -54,10 +55,7 @@ export const adminRoutes = (
         <Route path="/clubs" element={<MasterDataPage key="club" table="club" />} />
         <Route path="/competitions" element={<MasterDataPage key="league" table="league" />} />
         <Route path="/players" element={<MasterDataPage key="player" table="player" />} />
-        <Route
-          path="/vision"
-          element={<CollectorsPage key="vision" tables={["vision-labels", "vision-improve"]} />}
-        />
+        <Route path="/vision" element={<VisionMatcherPage />} />
         <Route path="/ingest" element={<IngestPage />} />
         <Route path="/security" element={<SecurityPage />} />
         <Route path="/audit" element={<CollectorsPage key="audit" tables={["audit"]} />} />
