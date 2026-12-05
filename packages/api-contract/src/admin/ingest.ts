@@ -61,7 +61,22 @@ export const adminIngestJobRowSchema = z
 export type AdminIngestJobRow = z.infer<typeof adminIngestJobRowSchema>;
 
 export const adminIngestJobListSchema = z
-  .object({ rows: z.array(adminIngestJobRowSchema), total: z.number().int().nonnegative() })
+  .object({
+    rows: z.array(adminIngestJobRowSchema),
+    total: z.number().int().nonnegative(),
+    /** Every job, whatever the status filter (ticket 47). */
+    totalAll: z.number().int().nonnegative(),
+    /** Jobs per status, most first, whatever the status filter. */
+    facets: z
+      .object({
+        status: z.array(
+          z
+            .object({ value: ingestJobStatusSchema, count: z.number().int().nonnegative() })
+            .strict(),
+        ),
+      })
+      .strict(),
+  })
   .strict();
 
 export type AdminIngestJobList = z.infer<typeof adminIngestJobListSchema>;
@@ -222,14 +237,28 @@ export const adminIngestIssueRowSchema = z
 
 export type AdminIngestIssueRow = z.infer<typeof adminIngestIssueRowSchema>;
 
+const issueCount = z.number().int().nonnegative();
+
 export const adminIngestIssueListSchema = z
   .object({
     rows: z.array(adminIngestIssueRowSchema),
     total: z.number().int().nonnegative(),
-    /** Open issues per code, most first. */
-    openByCode: z.array(
-      z.object({ code: z.string(), reason: z.string(), open: z.number().int() }).strict(),
-    ),
+    /** Every issue in the view, whatever the filters (ticket 47). */
+    totalAll: issueCount,
+    /** Issues in Open and in Resolved under the filters: the Segmented control's counts. */
+    views: z.object({ open: issueCount, resolved: issueCount }).strict(),
+    /** Each filter's values in the view under the other filters, most first (ticket 47). */
+    facets: z
+      .object({
+        code: z.array(
+          z.object({ value: z.string(), label: z.string(), count: issueCount }).strict(),
+        ),
+        severity: z.array(
+          z.object({ value: ingestIssueSeveritySchema, count: issueCount }).strict(),
+        ),
+        stage: z.array(z.object({ value: ingestIssueStageSchema, count: issueCount }).strict()),
+      })
+      .strict(),
   })
   .strict();
 
@@ -286,8 +315,32 @@ export const adminIngestCoverageRowSchema = z
 
 export type AdminIngestCoverageRow = z.infer<typeof adminIngestCoverageRowSchema>;
 
+const coverageCount = z.number().int().nonnegative();
+
 export const adminIngestCoverageListSchema = z
-  .object({ rows: z.array(adminIngestCoverageRowSchema), total: z.number().int().nonnegative() })
+  .object({
+    rows: z.array(adminIngestCoverageRowSchema),
+    total: coverageCount,
+    /** Every club and national team under the season range and competition (ticket 47). */
+    totalAll: coverageCount,
+    /** Each filter's values under the other filters, most first. */
+    facets: z
+      .object({
+        status: z.array(
+          z.object({ value: z.enum(INGEST_COVERAGE_STATUSES), count: coverageCount }).strict(),
+        ),
+        kind: z.array(
+          z.object({ value: z.enum(["club", "national_team"]), count: coverageCount }).strict(),
+        ),
+        /** By ISO 3166 code; the label is null when the country has no name yet. */
+        country: z.array(
+          z
+            .object({ value: z.string(), label: z.string().nullable(), count: coverageCount })
+            .strict(),
+        ),
+      })
+      .strict(),
+  })
   .strict();
 
 export type AdminIngestCoverageList = z.infer<typeof adminIngestCoverageListSchema>;
@@ -348,8 +401,21 @@ export const adminIngestMappingRowSchema = z
 
 export type AdminIngestMappingRow = z.infer<typeof adminIngestMappingRowSchema>;
 
+const count = z.number().int().nonnegative();
+
 export const adminIngestMappingListSchema = z
-  .object({ rows: z.array(adminIngestMappingRowSchema), total: z.number().int().nonnegative() })
+  .object({
+    rows: z.array(adminIngestMappingRowSchema),
+    total: count,
+    /** Values in each view under the kind filter: the Segmented control's counts (ticket 47). */
+    views: z.object({ unmapped: count, mapped: count, dropped: count }).strict(),
+    /** Values of each kind in the view, without the kind filter; kinds with none left out. */
+    facets: z
+      .object({
+        kind: z.array(z.object({ value: z.enum(INGEST_MAPPING_KINDS), count }).strict()),
+      })
+      .strict(),
+  })
   .strict();
 
 export type AdminIngestMappingList = z.infer<typeof adminIngestMappingListSchema>;

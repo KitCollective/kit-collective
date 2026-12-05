@@ -208,6 +208,21 @@ describe("Admin ingest jobs and budget", () => {
     expect((await list("?status=failed")).total).toBe(0);
   });
 
+  it("counts every job and each status, whatever the status filter (ticket 47)", async () => {
+    const statuses = [
+      { value: "completed", count: 1 },
+      { value: "paused_blocked", count: 1 },
+      { value: "queued", count: 1 },
+    ];
+    const all = await list();
+    expect(all.totalAll).toBe(3);
+    expect(all.facets.status).toEqual(statuses);
+    const blocked = await list("?status=paused_blocked");
+    expect(blocked.total).toBe(1);
+    expect(blocked.totalAll).toBe(3);
+    expect(blocked.facets.status).toEqual(statuses);
+  });
+
   it("shows the month's budget, what is used and what remains", async () => {
     await pool.query(
       `INSERT INTO source_url_fetch (source_url_id, method, credits_used, fetched_at)

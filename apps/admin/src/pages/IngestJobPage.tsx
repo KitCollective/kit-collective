@@ -10,8 +10,8 @@ import { useParams } from "react-router-dom";
 import { apiFetch } from "../api/client.js";
 import { useApiResource } from "../api/use-api-resource.js";
 import { useAuth } from "../auth/AuthProvider.js";
-import { BackLink } from "../components/BackLink.js";
 import { oneOf, useListAddress } from "../components/list-address.js";
+import { RecordPage } from "../components/RecordPage.js";
 import { Sheet } from "../components/Sheet.js";
 import { pageParams, TablePagination } from "../components/TablePagination.js";
 import { useToast } from "../components/Toast.js";
@@ -155,67 +155,67 @@ export function IngestJobPage() {
   const copy = confirming ? CONTROL_COPY[confirming] : null;
 
   return (
-    <div className="drill-page">
-      <div className="drill-header">
-        <BackLink to="/ingest" />
-        <h2>{data ? formatIngestScope(data.scope) : "Ingest job"}</h2>
-      </div>
-
-      {job.error ? <div className="banner-error">{job.error}</div> : null}
-      {job.loading ? <p className="type-body">Loading the job…</p> : null}
-
+    <RecordPage
+      back="/ingest"
+      noun="Ingest job"
+      title={data ? formatIngestScope(data.scope) : null}
+      state={
+        data ? (
+          <span
+            className={data.status === "failed" ? "status-pill status-pill--danger" : "status-pill"}
+          >
+            {formatIngestJobStatus(data.status)}
+          </span>
+        ) : null
+      }
+      actions={
+        data
+          ? CONTROLS_FOR[data.status].map((control) => (
+              <button
+                key={control}
+                type="button"
+                className={
+                  CONTROL_COPY[control].tone === "destructive"
+                    ? "btn btn-destructive"
+                    : "btn btn-secondary"
+                }
+                onClick={() => {
+                  setFailure(null);
+                  setConfirming(control);
+                }}
+              >
+                {CONTROL_COPY[control].label}
+              </button>
+            ))
+          : null
+      }
+      details={
+        data
+          ? [
+              { label: "Pages", value: formatIngestItems(data) },
+              { label: "Mode", value: <span className="type-mono">{data.mode}</span> },
+              {
+                label: "Credits",
+                value: <span className="type-mono">{formatIngestCredits(data)}</span>,
+              },
+              { label: "Requested by", value: formatIngestRequester(data) },
+              {
+                label: "Created",
+                value: <span className="type-mono">{formatAuthDateTime(data.createdAt)}</span>,
+              },
+            ]
+          : []
+      }
+      error={job.error}
+      loading={job.loading}
+    >
       {data ? (
         <>
-          <section className="summary-panel" aria-label="Job">
-            <dl className="stats-row">
-              <div>
-                <dt>Status</dt>
-                <dd className="type-mono">{formatIngestJobStatus(data.status)}</dd>
-              </div>
-              <div>
-                <dt>Mode</dt>
-                <dd className="type-mono">{data.mode}</dd>
-              </div>
-              <div>
-                <dt>Credits</dt>
-                <dd className="type-mono">{formatIngestCredits(data)}</dd>
-              </div>
-              <div>
-                <dt>Requested by</dt>
-                <dd className="type-mono">{formatIngestRequester(data)}</dd>
-              </div>
-              <div>
-                <dt>Created</dt>
-                <dd className="type-mono">{formatAuthDateTime(data.createdAt)}</dd>
-              </div>
-            </dl>
-            {data.statusReason ? (
-              <p className="type-body">{statusReasonSentence(data.statusReason)}</p>
-            ) : null}
-            <p className="type-caption">{formatIngestItems(data)}</p>
-            <div className="toolbar toolbar--actions">
-              {CONTROLS_FOR[data.status].map((control) => (
-                <button
-                  key={control}
-                  type="button"
-                  className={
-                    CONTROL_COPY[control].tone === "destructive"
-                      ? "btn btn-destructive"
-                      : "btn btn-secondary"
-                  }
-                  onClick={() => {
-                    setFailure(null);
-                    setConfirming(control);
-                  }}
-                >
-                  {CONTROL_COPY[control].label}
-                </button>
-              ))}
-            </div>
-          </section>
-
-          <section className="section-block">
-            <h3 className="section-title">Pages</h3>
+          {data.statusReason ? (
+            <p className="type-body record-reason">{statusReasonSentence(data.statusReason)}</p>
+          ) : null}
+          <section className="record-section">
+            <h3 className="record-section-title">Pages</h3>
             <div className="toolbar audit-filters">
               <div className="field season-field">
                 <label htmlFor="ingest-item-status">State</label>
@@ -312,6 +312,6 @@ export function IngestJobPage() {
       >
         {failure ? <div className="banner-error">{failure}</div> : null}
       </Sheet>
-    </div>
+    </RecordPage>
   );
 }
