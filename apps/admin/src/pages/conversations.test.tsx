@@ -370,6 +370,17 @@ describe("Conversations on the data table (ticket 45)", () => {
     );
   });
 
+  it("asks for the page in the address, and names the view that is empty", async () => {
+    await open("/conversations?page=2");
+    expect(lastRead()?.get("offset")).toBe("25");
+
+    rows = [];
+    await open("/conversations?view=reported");
+    expect(host.querySelector(".data-table-empty h2")?.textContent).toBe(
+      "No reported conversations",
+    );
+  });
+
   it("opens a Conversation's page from its row, and either Collector from its menu", async () => {
     await open("/conversations");
     await press("Conversation between @anna and @bo");
@@ -420,6 +431,14 @@ describe("The Conversation's record page (ticket 45)", () => {
     expect(bids?.querySelector(".jersey-thumb img")).not.toBeNull();
     await press("Open jersey F.C. København · 2023/24 · home");
     expect(router?.state.location.pathname).toBe(`/collectors/${BO.id}/jerseys/${JERSEY}`);
+  });
+
+  it("counts one message as one", async () => {
+    drill = { ...DRILL, messageCount: 1 };
+    await open(`/collectors/conversations/${CONVERSATION}`);
+    expect(host.querySelector('.record-main section[aria-label="Messages"] p')?.textContent).toBe(
+      "1 message, closed.",
+    );
   });
 
   it("shows a removed jersey's bid without a way to open it, and says when there are none", async () => {

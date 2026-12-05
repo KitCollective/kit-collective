@@ -63,6 +63,8 @@ let messageReads: { conversationId: string; body: unknown }[] = [];
 let suspendedReason: string | null;
 /** How many earlier reports the API says there are, when more than it sends. */
 let earlierTotal: number | null;
+/** How many jerseys others can see, when more than the API sends. */
+let jerseyTotal: number;
 let host: HTMLElement;
 let root: Root;
 let router: ReturnType<typeof createMemoryRouter> | undefined;
@@ -99,7 +101,7 @@ function drillOf(id: string): AdminReportDrill | null {
         : null,
     },
     jerseys: {
-      total: 1,
+      total: jerseyTotal,
       rows: [{ id: JERSEY, clubLabel: "FC Copenhagen", seasonLabel: "2024/25", type: "home" }],
     },
     earlierReports: { total: earlierTotal ?? earlier.length, rows: earlier },
@@ -334,6 +336,7 @@ beforeEach(() => {
   suspensions = [];
   suspendedReason = null;
   earlierTotal = null;
+  jerseyTotal = 1;
   sessionStorage.setItem(
     "kit.admin.session",
     JSON.stringify({ token: "staff-token", user: STAFF }),
@@ -442,6 +445,14 @@ describe("The report's record page (ticket 45)", () => {
     earlierTotal = 9;
     await open(`/collectors/reports/${report(1).id}`);
     expect(rail()["Earlier reports"]).toBe("2026-12-02 · Open · RudeShowing 1 of 9.");
+  });
+
+  it("says how many jerseys there are when the page shows only some", async () => {
+    jerseyTotal = 12;
+    await open(`/collectors/reports/${report(1).id}`);
+    expect(
+      host.querySelector('.record-main section[aria-label="Jerseys"] .type-caption')?.textContent,
+    ).toBe("Showing 1 of 12 jerseys.");
   });
 
   it("closes the report from the header and shows how it was closed", async () => {

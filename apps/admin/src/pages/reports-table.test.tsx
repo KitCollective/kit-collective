@@ -56,6 +56,7 @@ const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 
 let reads: URLSearchParams[];
+let countReads: number;
 let closes: { id: string; body: unknown }[];
 let rows: AdminReportRow[];
 let failing: boolean;
@@ -75,12 +76,16 @@ async function answer(url: URL, init?: RequestInit): Promise<Response> {
     // The rail's count of open reports reads one row; the table reads a page.
     if (url.searchParams.get("limit") !== "1") {
       reads.push(url.searchParams);
+    } else {
+      countReads += 1;
     }
     if (failing) {
       return json({ message: "The queue is down." }, 503);
     }
     const status = url.searchParams.get("status") ?? "open";
     const shown = rows.filter((row) => row.status === status);
+    const offset = Number(url.searchParams.get("offset") ?? 0);
+    const limit = Number(url.searchParams.get("limit") ?? 25);
     const count = (value: string) => rows.filter((row) => row.status === value).length;
     return json({
       total: shown.length,
@@ -97,7 +102,7 @@ async function answer(url: URL, init?: RequestInit): Promise<Response> {
           { value: "conversation", count: 1 },
         ],
       },
-      rows: shown,
+      rows: shown.slice(offset, offset + limit),
     });
   }
   const closing = path.match(/^\/admin\/reports\/([^/]+)\/close$/);
@@ -210,6 +215,7 @@ async function pickOutcome(outcome: string) {
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"], now: NOW });
   reads = [];
+  countReads = 0;
   closes = [];
   rows = [
     report(1, {
@@ -451,6 +457,44 @@ describe("Reports on the data table (ticket 45)", () => {
     expect(reads.length).toBeGreaterThan(before);
     expect(bodyRows()).toHaveLength(1);
     expect(document.querySelector(".toast")?.textContent).toContain("Report dismissed.");
+  });
+
+  it("asks for the page in the address, and goes back a page when its last report is closed", async () => {
+    rows = Array.from({ length: 26 }, (_, index) => report(index + 10));
+    await open("/reports?page=2");
+    expect(last()?.get("offset")).toBe("25");
+    expect(bodyRows()).toHaveLength(1);
+
+    await press("Actions for Report from @anna: Selling fakes");
+    await press("Close report…");
+    await pickOutcome("dismissed");
+    await typeNote("Nothing in it");
+    await press("Close report");
+
+    expect(router?.state.location.search).toBe("");
+    expect(last()?.get("offset")).toBe("0");
+    expect(bodyRows()).toHaveLength(25);
+  });
+
+  it("reads the rail's count of open reports again after a close", async () => {
+    await open();
+    const before = countReads;
+    await press("Actions for Report from @anna: no reason");
+    await press("Close report…");
+    await pickOutcome("dismissed");
+    await typeNote("Nothing in it");
+    await press("Close report");
+    expect(countReads).toBeGreaterThan(before);
+  });
+
+  it("keeps two chosen reasons in the address", async () => {
+    await open();
+    await press("Filter");
+    await press("Reason");
+    await press("Written4");
+    await press("No reason1");
+    expect(last()?.getAll("reason")).toEqual(["written", "none"]);
+    expect(router?.state.location.search).toBe("?reason=written%2Cnone");
   });
 
   it("offers no close on a closed report", async () => {
