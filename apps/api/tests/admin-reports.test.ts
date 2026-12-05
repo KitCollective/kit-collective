@@ -349,6 +349,7 @@ describe("Staff reads and closes reports", () => {
       const none = await reports("reason=none");
       expect(none.views).toEqual({ open: 0, actioned: 0, dismissed: 1 });
       expect(none.totalAll).toBe(4);
+      expect((await reports("reason=none&status=dismissed")).total).toBe(1);
     });
 
     it("searches the reporter's and the reported Collector's handle and the reason", async () => {

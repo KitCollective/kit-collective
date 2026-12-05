@@ -317,6 +317,7 @@ describe("Admin Conversations without message text", () => {
     expect(anna.total).toBe(1);
     expect(anna.totalAll).toBe(2);
     expect((await list("?reported=true")).total).toBe(1);
+    expect((await list("?reported=false")).total).toBe(1);
   });
 
   it("sorts by last activity and by message count", async () => {
