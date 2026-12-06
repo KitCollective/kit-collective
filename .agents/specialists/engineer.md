@@ -51,6 +51,7 @@ Ask in one AskUserQuestion round with your recommendation first, or set the tick
 | Code and identifiers in English, product copy in Danish and quoted from the ticket | `pnpm check:review-gate` |
 | Never merge, never post a verdict on your own work | nothing yet; harness-v2/38 adds a deny hook for merge |
 | Private material is written only in `kit-collective-private` | repo-boundary/02 hook, once merged |
+| In an issue-root thread you run as its subagent: return one short result to the root (`built` with the pull request link, or `blocked` and why); the root, not you, messages the orchestrator, watches the pull request and starts the Reviewer | `docs/agents/issue-root-threads.md` |
 | Public pull request text names the ticket and technical facts only | review |
 | Two failed fixes on one premise: write the premise down and test it before a third | review |
 

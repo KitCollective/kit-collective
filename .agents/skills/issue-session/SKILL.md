@@ -20,6 +20,14 @@ This skill is Desktop / Cloud Agent. Nothing dispatches by itself: this session 
 - Statuses are the ones in `docs/agents/issue-tracker.md`. Do not invent others. Only Nicklas moves `draft` to `ready`.
 - `/tdd`, `/signal-up`, `/diagnosing-bugs`, `/codebase-design` may run from inside the build follow-through (model-invoked).
 
+## Issue-root thread
+
+In T3 Code this skill runs in the ticket's **issue-root thread**, one ticket per root: titled `Issue #<NNN> · <Project>`, in auto mode, never full-access. [docs/agents/issue-root-threads.md](../../../docs/agents/issue-root-threads.md) holds the model. In short:
+
+- Step 2's claim on a `ready` ticket is the Engineer subagent's (`/engineer` step 5), so its start check still sees `ready`. Step 4 runs in that subagent, step 5 in a new Reviewer subagent per round with a fresh context, its own checkout, and a model the root names that is not the Engineer's.
+- The root links the issue and the pull request and watches the pull request; it runs `/compact` between rounds.
+- The root sends the orchestrator one line when the status changes: `built`, `review pass`, `review fail`, `To merge` or `blocked`.
+
 ## Inputs
 
 From the human message, collect:
