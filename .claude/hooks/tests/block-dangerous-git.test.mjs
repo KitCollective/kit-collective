@@ -39,7 +39,9 @@ const denied = (command) => {
 };
 
 test("allows the leased rebase push of a claude/ branch, with its exact sha", () => {
-  allowed(`git push --force-with-lease=claude/waitlist-consent-02-confirm:${SHA} origin HEAD:claude/waitlist-consent-02-confirm`);
+  allowed(
+    `git push --force-with-lease=claude/waitlist-consent-02-confirm:${SHA} origin HEAD:claude/waitlist-consent-02-confirm`,
+  );
   allowed(`git push --force-with-lease=claude/a/b.c_d:${SHA} origin HEAD:claude/a/b.c_d`);
 });
 
@@ -73,7 +75,16 @@ test("denies a +refspec, with or without a lease", () => {
 });
 
 test("denies a leased push to any branch that does not start with claude/", () => {
-  for (const branch of ["main", "development", "release/1.0", "staging", "production", "engineer/x", "t3/x", "claude"]) {
+  for (const branch of [
+    "main",
+    "development",
+    "release/1.0",
+    "staging",
+    "production",
+    "engineer/x",
+    "t3/x",
+    "claude",
+  ]) {
     denied(`git push --force-with-lease=${branch}:${SHA} origin HEAD:${branch}`);
   }
 });
