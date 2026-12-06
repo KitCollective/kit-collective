@@ -18,12 +18,21 @@
  * `/T`) leaves the test command running in the copy; stop the tree by the script's process id
  * with `taskkill /PID <pid> /T /F`.
  *
+ * One run per checkout: the first line names the run's process id, start time and lock file (in
+ * the temp folder, named from a hash of the checkout path). While that process lives and the lock is
+ * under two hours old, a second run in the same checkout refuses with exit 3 and runs nothing; wait
+ * for the first in the foreground. A lock whose process is gone, or that is older, is replaced. The
+ * lock is created with its content in one step; one that cannot be read counts as held for a few
+ * seconds.
+ *
  * Exit: 0 guarded (green before, red after), 1 hollow (green after), 2 usage, 3 not verified.
  */
 import { execFileSync, spawn } from "node:child_process";
+import { createHash } from "node:crypto";
 import {
   copyFileSync,
   existsSync,
+  linkSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
@@ -73,6 +82,101 @@ if (
 ) {
   console.error(USAGE);
   process.exit(EXIT.usage);
+}
+
+const LOCK_MAX_AGE_MS = 2 * 60 * 60 * 1000;
+const UNREADABLE_LOCK_GRACE_MS = 10 * 1000;
+const clock = (date) => date.toTimeString().slice(0, 5);
+const started = new Date();
+
+let top;
+try {
+  top = realpathSync.native(git(process.cwd(), "rev-parse", "--show-toplevel").trim());
+} catch (error) {
+  console.log(`result: not verified (no git checkout here: ${error.message.split("\n")[0]})`);
+  process.exit(EXIT.notVerified);
+}
+const lock = join(
+  tmpdir(),
+  `break-it-${createHash("sha256").update(top).digest("hex").slice(0, 16)}.lock`,
+);
+console.log(`break-it: pid ${process.pid}, started ${clock(started)}, lock ${lock}`);
+
+const readText = (path) => (existsSync(path) ? readFileSync(path, "utf8") : undefined);
+
+function alive(pid) {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    return error.code === "EPERM";
+  }
+}
+
+/**
+ * Takes the checkout's lock. The content is written in full to a file of this run's own, then
+ * hard-linked into place: the link fails when a lock exists, so of two runs started at once one
+ * wins, and the lock is never seen empty or half written. Returns the live holder when another
+ * run has it; a lock that cannot be read is held while it is younger than a few seconds. A stale
+ * lock is removed only while it still holds what was read.
+ */
+function takeLock() {
+  const mine = JSON.stringify({ pid: process.pid, started: started.toISOString() });
+  const draft = `${lock}.${process.pid}.tmp`;
+  writeFileSync(draft, mine);
+  try {
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      try {
+        linkSync(draft, lock);
+        process.on("exit", () => removeLockIf(mine));
+        return undefined;
+      } catch (error) {
+        if (error.code !== "EEXIST") throw error;
+      }
+      const text = readText(lock);
+      let holder;
+      try {
+        holder = JSON.parse(text);
+      } catch {
+        const changed = existsSync(lock) ? statSync(lock).mtimeMs : 0;
+        if (Date.now() - changed < UNREADABLE_LOCK_GRACE_MS) {
+          return { pid: "unknown", started: new Date(changed) };
+        }
+      }
+      const since = Date.parse(holder?.started);
+      if (
+        Number.isInteger(holder?.pid) &&
+        alive(holder.pid) &&
+        Date.now() - since < LOCK_MAX_AGE_MS
+      ) {
+        return { pid: holder.pid, started: new Date(since) };
+      }
+      removeLockIf(text);
+    }
+  } finally {
+    rmSync(draft, { force: true });
+  }
+  throw new Error("it kept changing");
+}
+
+/** Removes the lock only while it holds `text`: a lock another run has taken since is kept. */
+function removeLockIf(text) {
+  try {
+    if (readText(lock) === text) rmSync(lock, { force: true });
+  } catch {}
+}
+
+try {
+  const holder = takeLock();
+  if (holder) {
+    console.log(
+      `result: not verified (another break-it holds this checkout: pid ${holder.pid}, started ${clock(holder.started)}; wait for it in the foreground)`,
+    );
+    process.exit(EXIT.notVerified);
+  }
+} catch (error) {
+  console.log(`result: not verified (the lock ${lock} could not be taken: ${error.message})`);
+  process.exit(EXIT.notVerified);
 }
 
 // Real paths throughout: on macOS the temp folder is a link (`/var` to `/private/var`), and git and
@@ -249,9 +353,7 @@ function failingLine(output) {
 
 let exitCode;
 try {
-  let top;
   try {
-    top = realpathSync.native(git(process.cwd(), "rev-parse", "--show-toplevel").trim());
     prepare(top);
   } catch (error) {
     throw new Error(`the copy could not be prepared: ${error.message.split("\n")[0]}`);

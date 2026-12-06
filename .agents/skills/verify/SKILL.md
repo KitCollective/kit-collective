@@ -36,6 +36,7 @@ One line per step: the command, pass or fail, and the output line that shows it.
 
 - Proof is a command you ran and its output. "It compiles" or "the test file exists" is not proof.
 - Suspect the check before the system: wrong command, wrong directory, a skipped build step.
+- Wait for a command in the foreground with a bound (the tool's timeout of at most 10 minutes); one that will not fit runs again in parts. `t3_background_wait` never blocks: it is a marker that keeps the thread `Working` while a background command runs, returns at once, and is only for a command you start and then end the turn on. Start a background command only with the tool's own background start and record its task id, never with `( cmd & )` or another way that loses the id. Before you start a runner again, check the first is gone by its process id (`tasklist /FI "PID eq <pid>"` on Windows, `ps -p <pid>` elsewhere) and by whether its log grew; an empty log is not proof it died. Stop it only by its id (harness-v2/48).
 
 ## Tests
 

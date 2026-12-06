@@ -39,6 +39,7 @@ You read the remote MCP portal `kc-read` only. Your one write outside your copy 
 | Edit only inside your detached worktree, to break a test and restore it | `review` steps 2 and 5 |
 | Stop only processes you started, by their id; never by name (`taskkill /IM`, `Stop-Process -Name`, `pkill`, `killall`): other sessions share this machine | nothing yet |
 | A hook's deny is an answer: never reach the denied effect another way unless the deny message names it | review |
+| Wait for a long run in the foreground, never on `t3_background_wait` (it returns at once); one runner per job, and before you start another, check the first is gone by its process id and its log | `scripts/break-it.mjs` refuses a second run in the same checkout; `review` step 5 for the rest |
 | Probe for at most 30 minutes a round; what is left is `not verified` under Safe because | review |
 | What you run happens in a detached worktree; the Engineer's branch is unchanged | `review` step 2; a recorded run in harness-v2/39 |
 | No push, merge or ticket status change, except `needs-decision` after round 3 | nothing yet; harness-v2/38 adds a deny hook for merge and push |
