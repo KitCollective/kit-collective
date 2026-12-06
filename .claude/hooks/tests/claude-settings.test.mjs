@@ -16,8 +16,26 @@ function toolsFor(script) {
   return entries[0].matcher.split("|").sort();
 }
 
-test("the ratchets run for every shell tool", () => {
-  assert.deepEqual(toolsFor("cursor-ratchet.mjs"), [...SHELL_TOOLS].sort());
+test("the settings allow no Linear script", () => {
+  const allow = settings.permissions?.allow ?? [];
+  assert.deepEqual(
+    allow.filter((entry) => entry.includes("linear")),
+    [],
+  );
+});
+
+test("the ratchets run from their new place for every shell tool", () => {
+  assert.deepEqual(toolsFor(".claude/hooks/ratchets.mjs"), [...SHELL_TOOLS].sort());
+});
+
+test("no hook reads the old place", () => {
+  const commands = Object.values(settings.hooks)
+    .flat()
+    .flatMap((entry) => entry.hooks.map((hook) => hook.command));
+  assert.deepEqual(
+    commands.filter((command) => /cursor/.test(command)),
+    [],
+  );
 });
 
 test("the holdout guard runs for every shell tool, Read and Grep", () => {

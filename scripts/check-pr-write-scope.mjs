@@ -97,7 +97,7 @@ function main() {
     }
     console.error(`\nDeclared write-scope: ${globs.join(", ")}`);
     console.error(
-      "Ratchet-exception paths: .cursor/hooks/**, .cursor/rules/**, docs/agents/error-ratcheting.md, .github/workflows/** (CI wiring), and named ratchet scripts listed in scripts/lib/pr-write-scope.mjs. Companion paths: test files under apps/ and packages/, and the issue's own slice flow.",
+      "Ratchet-exception paths: .claude/hooks/**,.cursor/rules/**, docs/agents/error-ratcheting.md, .github/workflows/** (CI wiring), and named ratchet scripts listed in scripts/lib/pr-write-scope.mjs. Companion paths: test files under apps/ and packages/, and the issue's own slice flow.",
     );
     process.exit(1);
   }

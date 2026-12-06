@@ -97,8 +97,10 @@ test(".claude/settings.json registers the guard for Read, Grep and every shell n
   const settings = JSON.parse(readFileSync(join(ROOT, ".claude", "settings.json"), "utf8"));
   const entries = settings.hooks.PreToolUse;
   const commandsOf = (entry) => entry.hooks.map((h) => h.command);
-  const ratchet = entries.find((e) => commandsOf(e).some((c) => c.includes("cursor-ratchet.mjs")));
-  assert.ok(ratchet, "cursor-ratchet entry is still registered");
+  const ratchet = entries.find((e) =>
+    commandsOf(e).some((c) => c.includes(".claude/hooks/ratchets.mjs")),
+  );
+  assert.ok(ratchet, "ratchets entry is still registered");
   assert.equal(ratchet.matcher, "Bash|PowerShell|Monitor");
   const entry = entries.find((e) => commandsOf(e).some((c) => c.includes("holdout-guard.mjs")));
   assert.ok(entry, "holdout-guard entry is registered");

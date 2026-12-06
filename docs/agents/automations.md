@@ -94,7 +94,7 @@ Redact secrets. Never attach `.env`, cookies, or `Authorization` headers.
 ```text
 You are the planner. Read factory.config.json then WORKFLOW.md. Follow .agents/specialists/planner.md.
 
-Linear only. No product code. No PRs. No .cursor/hooks or .cursor/rules edits.
+Linear only. No product code. No PRs. No .claude/hooks or .cursor/rules edits.
 
 Every run:
 1. List KIT issues in dispatch.state with label ready-for-agent, unblocked, not signal-up. Unresolved blockedBy = blocker is not Done or Canceled. Skip any issue whose Linear Agent field is set (native Cursor execute); comment and leave it.

@@ -8,7 +8,7 @@ Copy these (generic):
 - `.cursor/rules/orchestration.mdc` and `scope-signal-up.mdc`
 - `docs/agents/`
 - `AGENTS.md` / `CONTEXT.md` — copy and edit by hand, then fill product **Language** in `CONTEXT.md`
-- `.cursor/hooks.json` and `.cursor/hooks/`
+- `.claude/hooks/` (with `ratchets.json`) and the hook entries in `.claude/settings.json`
 - `.cursor/rules/project.mdc`
 
 Replace per product:

@@ -93,6 +93,43 @@ describe("PowerShell may not either", { concurrency: 8 }, () => {
   );
 });
 
+describe("the hooks' new place, its list and the settings are guarded", { concurrency: 8 }, () => {
+  expect("deny", [
+    "rm .claude/hooks/ratchets.json",
+    "rm .claude/hooks/ratchets.mjs",
+    "rm .claude/hooks/protect-ratchet.sh",
+    "rm -r .claude/hooks/lib",
+    "rm .claude/hooks/lib/danish-code-identifiers.mjs",
+    "rm .claude/hooks/tests/protect-ratchet.test.mjs",
+    "rm -rf .claude/hooks/tests",
+    "mv .claude/hooks/ratchets.json /tmp/r.json",
+    "mv .claude/hooks/block-dangerous-git.sh x.sh",
+    "truncate -s 0 .claude/hooks/ratchets.mjs",
+    "echo '{\"ratchets\":[]}' > .claude/hooks/ratchets.json",
+    "cp /dev/null .claude/hooks/protect-ratchet.sh",
+    "sed -i /protect/d .claude/hooks/ratchets.json",
+    "git checkout HEAD~1 -- .claude/hooks/ratchets.json",
+    "git restore .claude/hooks/ratchets.json",
+    "cd .claude/hooks && rm ratchets.json",
+  ]);
+  expect(
+    "deny",
+    [
+      "Remove-Item .claude\\hooks\\ratchets.json",
+      "Remove-Item -Recurse -Force .claude\\hooks\\lib",
+      "Move-Item .claude\\hooks\\protect-ratchet.sh x.sh",
+      "Rename-Item .claude\\hooks\\ratchets.json old.json",
+      "Clear-Content .claude\\hooks\\ratchets.json",
+      "Set-Content .claude\\hooks\\ratchets.json '{}'",
+      "'{}' | Out-File .claude\\hooks\\ratchets.json",
+      "Copy-Item x.sh .claude\\hooks\\block-pr-lane.sh -Force",
+      "Set-Location .claude\\hooks; Remove-Item ratchets.json",
+      "Set-Content .claude\\settings.json '{}'",
+    ],
+    normalizeShellCommand,
+  );
+});
+
 describe("a line break does not hide a removal", { concurrency: 8 }, () => {
   expect("deny", [
     "cd .claude\nrm settings.json",
