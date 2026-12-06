@@ -1,6 +1,6 @@
 # 04 · Hooks live in `.claude/`, at the same strength
 
-Status: ready
+Status: in-progress
 Milestone: 1. Foundation
 Blocked by: 00, 03
 write-scope: .claude/**, .cursor/hooks/**, .cursor/hooks.json, .cursor/rules/**, biome.json, oxlint.config.ts, scripts/**, docs/agents/**, factory.config.json, WORKFLOW.md, AGENTS.md, .scratch/harness-v2/**, .scratch/triage/**
