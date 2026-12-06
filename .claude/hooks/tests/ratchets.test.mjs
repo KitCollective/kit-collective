@@ -337,3 +337,25 @@ describe("which bash runs the ratchets", () => {
     );
   });
 });
+
+describe("hooks that read git deny their cases with every hook running at once", { concurrency: 4 }, () => {
+  // Twenty times each through the whole runner: a race between the hooks shows as a lost deny.
+  const cases = [
+    ["push behind the lane", () => [`cd '${stale}' && git push`, /behind origin\/development/]],
+    [
+      "migration prefix",
+      () => ["git add packages/db/migrations/0001_other.sql", /migration prefix 0001/],
+    ],
+    ["Danish identifiers", () => ["git add -A", /Danish code identifiers/]],
+  ];
+  for (const [name, spelling] of cases) {
+    for (const tool of ["Bash", "PowerShell"]) {
+      test(`${name} (${tool})`, async () => {
+        const [command, reason] = spelling();
+        for (let i = 0; i < 20; i += 1) {
+          await denied(command, reason, { tool });
+        }
+      });
+    }
+  }
+});

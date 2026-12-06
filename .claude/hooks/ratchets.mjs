@@ -1,20 +1,77 @@
 #!/usr/bin/env node
-// Runs the ratchet hooks listed in ratchets.json, in order, for Claude Code (PreToolUse on every
-// shell tool). Each script reads `tool_input.command` and prints {"permission":"allow"|"deny"}.
+// Runs the ratchet hooks listed in ratchets.json for Claude Code (PreToolUse on every shell tool).
+// Each script reads `tool_input.command` and prints {"permission":"allow"|"deny"}.
 // A deny (exit 2 or {"permission":"deny"}) blocks the command and its message goes to stderr,
 // which Claude Code shows to the agent.
-// A hook that crashes or prints nothing is treated as a deny.
+// A hook that crashes, cannot start, prints nothing or no verdict, or does not answer within the
+// runner's limit is treated as a deny.
 // A command from another shell than Bash is checked twice: as written, and rewritten to the Bash
 // spellings the scripts match (shell-command.mjs). Either reading can deny it.
+// Every hook runs for every reading, all at the same time; the reason shown is that of the first
+// deny in list order (readings first, then the list), whichever answered first.
 // Anything this runner cannot do is a deny: any other exit code would let the command run.
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
+// Claude Code lets a command hook run 600 s by default and lets the tool run when it times out
+// (https://code.claude.com/docs/en/hooks, read 2026-12-06): the runner must answer well before.
+// 20 s was too short for a Windows machine running the hook tests: ordinary commands were denied.
+// KC_RATCHET_TIMEOUT_MS can only lower it.
+const LIMIT_MS = 60_000;
+
 function deny(reason) {
   process.stderr.write(`${reason}\n`);
   process.exit(2);
+}
+
+process.on("uncaughtException", (error) => deny(`Ratchet runner failed: ${error.message}`));
+process.on("unhandledRejection", (error) => deny(`Ratchet runner failed: ${error?.message}`));
+
+/** One hook on one reading: `null` when it allows, else the reason it denies. */
+function judge({ bash, script, path, reading, root, limit }) {
+  return new Promise((resolve) => {
+    let stdout = "";
+    let done = false;
+    const finish = (reason) => {
+      if (!done) {
+        done = true;
+        clearTimeout(timer);
+        resolve(reason);
+      }
+    };
+    const child = spawn(bash, [path], { cwd: root, stdio: ["pipe", "pipe", "ignore"] });
+    const timer = setTimeout(() => {
+      child.kill();
+      finish(`Ratchet hook did not answer within ${limit / 1000} s: ${script}`);
+    }, limit);
+    child.stdout.setEncoding("utf8");
+    child.stdout.on("data", (chunk) => {
+      stdout += chunk;
+    });
+    child.on("error", () => finish(`Ratchet hook gave no verdict: ${script}`));
+    child.on("close", (status) => {
+      let verdict = null;
+      try {
+        verdict = JSON.parse(stdout.trim().split("\n").pop() ?? "");
+      } catch {
+        // fall through: no verdict is a deny
+      }
+      if (status === 0 && verdict?.permission === "allow") {
+        finish(null);
+      } else {
+        finish(
+          (typeof verdict?.agent_message === "string" && verdict.agent_message) ||
+            `Ratchet hook gave no verdict: ${script}`,
+        );
+      }
+    });
+    child.stdin.on("error", () => {
+      // a hook that does not read its input is judged by its verdict
+    });
+    child.stdin.end(reading);
+  });
 }
 
 try {
@@ -51,24 +108,18 @@ try {
     deny("Ratchet runner found an empty hook list in .claude/hooks/ratchets.json.");
   }
 
-  for (const reading of readings) {
-    for (const script of ratchets) {
-      const result = spawnSync(bash, [join(here, script)], {
-        cwd: root,
-        input: reading,
-        encoding: "utf8",
-      });
-      let verdict = { permission: "", agent_message: "" };
-      try {
-        verdict = JSON.parse(result.stdout.trim().split("\n").pop() ?? "");
-      } catch {
-        // fall through: no verdict is a deny
-      }
-      if (result.status === 0 && verdict.permission === "allow") {
-        continue;
-      }
-      deny(verdict.agent_message || `Ratchet hook gave no verdict: ${script}`);
-    }
+  const lowered = Number(process.env.KC_RATCHET_TIMEOUT_MS);
+  const limit = lowered > 0 ? Math.min(lowered, LIMIT_MS) : LIMIT_MS;
+  const reasons = await Promise.all(
+    readings.flatMap((reading) =>
+      ratchets.map((script) =>
+        judge({ bash, script, path: join(here, script), reading, root, limit }),
+      ),
+    ),
+  );
+  const reason = reasons.find((found) => found !== null);
+  if (reason !== undefined) {
+    deny(reason);
   }
 } catch (error) {
   deny(`Ratchet runner failed: ${error.message}`);
