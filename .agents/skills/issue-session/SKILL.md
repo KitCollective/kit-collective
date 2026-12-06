@@ -74,13 +74,12 @@ Follow [build/SKILL.md](../build/SKILL.md), which **reads** `### Plan` instead o
 
 The combined gates (`node scripts/gate.mjs pre-review <pr> --issue <KIT-n>` and, after the reviewer, `node scripts/gate.mjs review <pr> --issue <KIT-n>`) read Linear and are **not run** for a local ticket (ADR-0079). The commands above and the matrix validation below stand in for them.
 
-Spawn one Task (`subagent_type` `generalPurpose`, or `bugbot` only if the human asked for Bugbot). Prompt: read `.agents/skills/review/SKILL.md` and run it on this ticket's PR / merge-base diff, with the previous verdict comment and `lastReviewSha` when there is one. Return every hard finding; do not stop at three. When the change is high risk (ADR-0084 point 4), the prompt states the budget: about 45 minutes from the reviewer's first message, sweeps one at a time, and an unverified criterion gives `incomplete` (`.agents/skills/review/BUDGET.md`). After an `incomplete`, the next reviewer gets the same head and only the criteria that verdict lists; the verified results stand. Write the verdict comment body to a file outside the repo. The parent runs `node scripts/review-matrix.mjs validate <file>`, posts the file unchanged as a PR comment, and takes no verdict from an incomplete matrix or from a sub-agent that returned none.
+Spawn one Task (`subagent_type` `generalPurpose`, or `bugbot` only if the human asked for Bugbot). Prompt: read `.agents/skills/review/SKILL.md` and run it on this ticket's PR / merge-base diff, with the previous verdict comment and `lastReviewSha` when there is one. Return every hard finding; do not stop at three. When the change is high risk (ADR-0084 point 4), the prompt states the budget in `.agents/skills/review/BUDGET.md`: about 45 minutes from the reviewer's first message, sweeps one at a time, and `incomplete` for a criterion left unverified, after which the next reviewer gets the same head and only the criteria that verdict lists. Write the verdict comment body to a file outside the repo. The parent runs `node scripts/review-matrix.mjs validate <file>`, posts the file unchanged as a PR comment, and takes no verdict from an incomplete matrix or from a sub-agent that returned none.
 
 Parent aggregates:
 
 - Hard findings, red required checks, or `CONFLICTING` → **fail**.
 - All axes clean, `MERGEABLE`, required checks green → **pass**.
-- An `incomplete` verdict → neither: not a review round. Run the next reviewer as above; a ticket's second `incomplete` → `needs-decision`.
 
 ### 6. Fix loop (fail)
 
