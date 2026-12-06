@@ -269,6 +269,23 @@ describe("a hook that crashes or prints nothing is a deny", () => {
   }
 });
 
+describe("an empty hook list is a deny", () => {
+  // Each case swaps the hook list in the scratch copy, so run them one at a time.
+  for (const text of ['{"ratchets":[]}', "{}", '{"ratchets":"protect-ratchet.sh"}']) {
+    test(text, async () => {
+      const list = join(root, ".claude/hooks/ratchets.json");
+      const before = readFileSync(list, "utf8");
+      writeFileSync(list, text);
+      try {
+        await denied("git status", /empty hook list/, { tool: "Bash" });
+        await denied("Get-ChildItem", /empty hook list/);
+      } finally {
+        writeFileSync(list, before);
+      }
+    });
+  }
+});
+
 test("a missing hook list is a deny", async () => {
   const list = join(root, ".claude/hooks/ratchets.json");
   const text = readFileSync(list, "utf8");

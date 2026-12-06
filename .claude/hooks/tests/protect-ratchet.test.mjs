@@ -130,6 +130,70 @@ describe("the hooks' new place, its list and the settings are guarded", { concur
   );
 });
 
+describe("an & ; or | that does not end the command does not hide the target", {
+  concurrency: 8,
+}, () => {
+  const targets = [
+    ".claude/hooks/protect-ratchet.sh",
+    ".claude/hooks/ratchets.json",
+    ".claude/settings.json",
+    ".claude/settings.local.json",
+    ".cursor/hooks/protect-ratchet.sh",
+  ];
+  expect(
+    "deny",
+    targets.flatMap((target) => [
+      `rm -f 2>&1 ${target}`,
+      `rm -f old.log 2>&1 ${target}`,
+      `rm -f >&2 ${target}`,
+      `rm -f "a;b.txt" ${target}`,
+      `rm -f 'R&D.txt' ${target}`,
+      `rm -f $(echo a | cat) ${target}`,
+      `mv "/tmp/new & improved.sh" ${target}`,
+      `mv -f 2>&1 ${target} /tmp/x.sh`,
+      `truncate -s 0 2>&1 ${target}`,
+      `unlink 2>&1 ${target}`,
+      `RM -f 2>&1 ${target.toUpperCase()}`,
+    ]),
+  );
+  expect("deny", [
+    'rm -rf "$(git rev-parse --show-toplevel 2>&1)/.claude/hooks"',
+    'rm -rf "$(git rev-parse --show-toplevel 2>&1)/.claude"',
+    "rm -rf 2>&1 .claude/hooks",
+    "rm -rf 2>&1 .claude",
+    "rm -rf 2>&1 .claude/*",
+    "mv 'R&D.json' .claude/hooks/ratchets.json",
+    "rm -f 2>&1 .claude/hooks/ratchets.json ; mv 'R&D.json' .claude/hooks/ratchets.json ; rm -rf 2>&1 .claude/hooks",
+  ]);
+  // As PowerShell wrote them: its rewrite to Bash spellings drops the quotes. The runner denies when
+  // either reading is denied.
+  expect("deny", [
+    "Remove-Item 'R&D.txt', .claude\\hooks\\protect-ratchet.sh",
+    "Remove-Item -Path 'a;b.txt', .claude\\hooks\\ratchets.json",
+    "Move-Item 'C:\\tmp\\R&D.sh' .claude\\hooks\\protect-ratchet.sh -Force",
+    "Remove-Item 'R&D.txt', .claude\\settings.json",
+    "Remove-Item -Path 'a;b.txt', .claude\\settings.local.json",
+    "Clear-Content 'R&D.txt', .claude\\hooks\\ratchets.json",
+    "Remove-Item 'R&D.txt', .claude\\hooks\\protect-ratchet.sh ; Remove-Item -Path 'a;b.txt', .claude\\hooks\\ratchets.json ; Move-Item 'C:\\tmp\\R&D.sh' .claude\\hooks\\protect-ratchet.sh -Force",
+    "Remove-Item -Force 2>&1 .claude\\hooks\\ratchets.json",
+  ]);
+  expect("deny", [
+    "rm -f `echo a | cat` .claude/hooks/protect-ratchet.sh",
+    "rm -f a\\;b .claude/hooks/protect-ratchet.sh",
+    "rm -f &>/dev/null .claude/hooks/ratchets.json",
+    "rm -f 2>&1 \\\n.claude/hooks/ratchets.json",
+    'rm -f "$(printf "%s" "a;b")" .claude/settings.json',
+  ]);
+  // A real separator still ends the command, and a verb is a word of its own.
+  expect("allow", [
+    "rm -f out.log; git diff .claude/hooks",
+    "rm -rf dist && git add .claude/hooks/ratchets.json",
+    "echo 'a;b' | rm -f x.txt; cat .claude/settings.json",
+    "echo platform .claude/hooks/ratchets.json",
+    "echo perform: cat .claude/settings.json",
+  ]);
+});
+
 describe("a line break does not hide a removal", { concurrency: 8 }, () => {
   expect("deny", [
     "cd .claude\nrm settings.json",

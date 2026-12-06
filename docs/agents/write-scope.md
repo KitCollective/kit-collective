@@ -28,7 +28,7 @@ Tests under `scripts/` are not companions. Code that a slice's tests need outsid
 
 When `### Review feedback` or Nicklas on **this** ticket requires a ratchet per `docs/agents/error-ratcheting.md`, these paths are in-scope for that PR even if they sit outside the ticket’s globs:
 
-- `.claude/hooks/**`, `.cursor/rules/**`
+- `.claude/hooks/**`, `.cursor/rules/**`, except the code beside the ratchets that is not one (`NOT_RATCHETS` in `scripts/lib/pr-write-scope.mjs`: the runner, the shell reader, the link check, the holdout guard and the auto-land allow)
 - `docs/agents/error-ratcheting.md`
 - `scripts/` check scripts that implement the ratchet
 - `.pi/first-pass-classes.json` when feedback requires a first-pass registry class
