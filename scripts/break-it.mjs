@@ -10,7 +10,13 @@
  *   node scripts/break-it.mjs --run "<test command>" --edit <path> --find <text> --replace <text>
  *
  * The copy holds the working tree as it is, uncommitted and untracked files included, and links
- * to the checkout's ignored `node_modules` folders so the test can load its dependencies.
+ * the entries of the checkout's ignored `node_modules` folders so the test can load its
+ * dependencies; a workspace package links to its folder in the copy. Other ignored files (a
+ * package's built `dist`) are not copied: a test that loads them builds them in its command.
+ *
+ * Stop it with Ctrl+C. On Windows a hard kill of this script (Task Manager, `taskkill /F` without
+ * `/T`) leaves the test command running in the copy; stop the tree by the script's process id
+ * with `taskkill /PID <pid> /T /F`.
  *
  * Exit: 0 guarded (green before, red after), 1 hollow (green after), 2 usage, 3 not verified.
  */
@@ -20,14 +26,16 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   realpathSync,
   rmSync,
+  statSync,
   symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { basename, dirname, join, relative, resolve } from "node:path";
+import { basename, dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { parseArgs } from "node:util";
 
 const EXIT = { guarded: 0, hollow: 1, usage: 2, notVerified: 3 };
@@ -67,7 +75,9 @@ if (
   process.exit(EXIT.usage);
 }
 
-const copy = mkdtempSync(join(tmpdir(), "break-it-"));
+// Real paths throughout: on macOS the temp folder is a link (`/var` to `/private/var`), and git and
+// node report the resolved path.
+const copy = realpathSync.native(mkdtempSync(join(tmpdir(), "break-it-")));
 console.log(`copy: ${copy}`);
 let running;
 
@@ -120,9 +130,38 @@ function prepare(top) {
   const installed = gitPaths(top, "ls-files", "-o", "-i", "--exclude-standard", "--directory")
     .map((path) => path.replace(/\/$/, ""))
     .filter((path) => basename(path) === "node_modules");
-  for (const path of installed) {
-    mkdirSync(dirname(join(copy, path)), { recursive: true });
-    symlinkSync(join(top, path), join(copy, path), "junction");
+  for (const path of installed) linkInstalled(top, path);
+}
+
+/**
+ * Links each entry of an installed `node_modules` folder (and of its `@scope` folders) into the copy.
+ * An entry that resolves to the checkout's own sources, such as a workspace package, links to the
+ * same folder in the copy, so the test loads and writes the copy's code, not the checkout's.
+ */
+function linkInstalled(top, path) {
+  mkdirSync(join(copy, path), { recursive: true });
+  for (const entry of readdirSync(join(top, path), { withFileTypes: true })) {
+    const name = join(path, entry.name);
+    if (entry.name.startsWith("@") && entry.isDirectory()) {
+      linkInstalled(top, name);
+      continue;
+    }
+    let real;
+    try {
+      real = realpathSync.native(join(top, name));
+    } catch {
+      continue;
+    }
+    if (!statSync(real).isDirectory()) {
+      copyFileSync(real, join(copy, name));
+      continue;
+    }
+    const inside = relative(top, real);
+    const source =
+      !inside.startsWith("..") &&
+      !isAbsolute(inside) &&
+      !/(^|[\\/])node_modules([\\/]|$)/.test(inside);
+    symlinkSync(source ? join(copy, inside) : real, join(copy, name), "junction");
   }
 }
 
@@ -198,14 +237,12 @@ function failingLine(output) {
   const failing = lines.find((line) => /AssertionError|not ok|✖|FAIL|Error:|Expected/.test(line));
   if (failing) console.log(`failing: ${failing.trim()}`);
   const slashed = output.replace(/\\+/g, "/");
-  for (const root of new Set([copy, realpathSync.native(copy)])) {
-    const prefix = root.replace(/\\+/g, "/").replace(/[.*+?^${}()|[\]]/g, "\\$&");
-    const places = slashed.matchAll(new RegExp(`${prefix}/([^\\s:()'"]+):(\\d+)`, "gi"));
-    for (const [, file, line] of places) {
-      if (!file.split("/").includes("node_modules")) {
-        console.log(`at: ${file}:${line}`);
-        return;
-      }
+  const prefix = copy.replace(/\\+/g, "/").replace(/[.*+?^${}()|[\]]/g, "\\$&");
+  const places = slashed.matchAll(new RegExp(`${prefix}/([^\\s:()'"]+):(\\d+)`, "gi"));
+  for (const [, file, line] of places) {
+    if (!file.split("/").includes("node_modules")) {
+      console.log(`at: ${file}:${line}`);
+      return;
     }
   }
 }
@@ -214,7 +251,7 @@ let exitCode;
 try {
   let top;
   try {
-    top = git(process.cwd(), "rev-parse", "--show-toplevel").trim();
+    top = realpathSync.native(git(process.cwd(), "rev-parse", "--show-toplevel").trim());
     prepare(top);
   } catch (error) {
     throw new Error(`the copy could not be prepared: ${error.message.split("\n")[0]}`);

@@ -8,17 +8,25 @@ import {
   mkdtempSync,
   readdirSync,
   readFileSync,
+  readlinkSync,
+  rmSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, relative } from "node:path";
-import { test } from "node:test";
+import { after, test } from "node:test";
 import { fileURLToPath } from "node:url";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const SCRIPT = join(ROOT, "scripts", "break-it.mjs");
 
 const git = (cwd, ...args) => execFileSync("git", args, { cwd, encoding: "utf8" });
+
+const made = [];
+after(() => {
+  for (const path of made) rmSync(path, { recursive: true, force: true, maxRetries: 5 });
+});
 
 function write(root, path, text) {
   mkdirSync(dirname(join(root, path)), { recursive: true });
@@ -32,6 +40,7 @@ function write(root, path, text) {
  */
 function fixture({ commit = false } = {}) {
   const root = mkdtempSync(join(tmpdir(), "break-it-repo-"));
+  made.push(root);
   git(root, "init", "-q", "-b", "main");
   git(root, "config", "user.email", "test@example.invalid");
   git(root, "config", "user.name", "test");
@@ -87,7 +96,8 @@ function snapshot(root) {
     for (const entry of readdirSync(dir, { withFileTypes: true })) {
       const path = join(dir, entry.name);
       if (entry.name === ".git") continue;
-      if (entry.isDirectory()) walk(path);
+      if (entry.isSymbolicLink()) files[relative(root, path)] = `link ${readlinkSync(path)}`;
+      else if (entry.isDirectory()) walk(path);
       else
         files[relative(root, path)] = createHash("sha256").update(readFileSync(path)).digest("hex");
     }
@@ -163,6 +173,7 @@ test("a copy that cannot be prepared is not verified, never a pass", () => {
     ["--base", "base", "--revert", "keep.mjs"],
     ["--base", "no-such-ref", "--revert", "sum.mjs"],
     ["--edit", "sum.mjs", "--find", "a * b", "--replace", "a"],
+    ["--edit", "sum.mjs", "--find", "a", "--replace", "b"],
   ]) {
     const run = breakIt(root, [...args, ...RUN_SUM]);
     assert.equal(run.status, 3, `${args.join(" ")}\n${run.stdout}${run.stderr}`);
@@ -204,6 +215,65 @@ test("the ignored dependencies the copy reached are still in the checkout", () =
   );
 });
 
+test("a workspace package linked in node_modules is the copy's, not the checkout's", () => {
+  const root = fixture();
+  write(
+    root,
+    "packages/lib/package.json",
+    '{ "name": "lib", "type": "module", "main": "index.mjs" }\n',
+  );
+  write(root, "packages/lib/index.mjs", "export const val = 1;\n");
+  git(root, "add", "-A");
+  git(root, "commit", "-q", "-m", "lib");
+  git(root, "tag", "lib-base");
+  write(root, "packages/lib/index.mjs", "export const val = 2;\n");
+  mkdirSync(join(root, "apps/app/node_modules"), { recursive: true });
+  symlinkSync(join(root, "packages/lib"), join(root, "apps/app/node_modules/lib"), "junction");
+  write(
+    root,
+    "apps/app/lib.test.mjs",
+    [
+      'import assert from "node:assert/strict";',
+      'import { writeFileSync } from "node:fs";',
+      'import { test } from "node:test";',
+      'import { val } from "lib";',
+      'writeFileSync(new URL("generated.txt", import.meta.resolve("lib")), "x");',
+      'test("lib has val 2", () => assert.equal(val, 2));',
+      "",
+    ].join("\n"),
+  );
+  const run = breakIt(root, [
+    "--base",
+    "lib-base",
+    "--revert",
+    "packages/lib/index.mjs",
+    "--run",
+    "node --test apps/app/lib.test.mjs",
+  ]);
+  assert.equal(run.status, 0, run.stdout + run.stderr);
+  assert.match(run.stdout, /^result: guarded$/m);
+});
+
+test("a file the change deletes is deleted in the copy too", () => {
+  const root = fixture();
+  rmSync(join(root, "keep.mjs"));
+  write(
+    root,
+    "gone.test.mjs",
+    'import assert from "node:assert/strict";\nimport { existsSync } from "node:fs";\nimport { test } from "node:test";\ntest("keep is gone", () => assert.equal(existsSync("keep.mjs"), false));\n',
+  );
+  const run = breakIt(root, [
+    "--base",
+    "base",
+    "--revert",
+    "keep.mjs",
+    "--run",
+    "node --test gone.test.mjs",
+  ]);
+  assert.equal(run.status, 0, run.stdout + run.stderr);
+  assert.match(run.stdout, /^result: guarded$/m);
+});
+
 test("stopped halfway, the checkout is unchanged and the copy is removed or its path printed", async () => {
   const root = fixture();
   write(root, "slow.test.mjs", 'console.log("RUNNING");\nsetTimeout(() => {}, 20000);\n');
@@ -216,9 +286,15 @@ test("stopped halfway, the checkout is unchanged and the copy is removed or its 
     },
   );
   let stdout = "";
+  let stopped = false;
   child.stdout.on("data", (chunk) => {
     stdout += chunk;
-    if (stdout.includes("RUNNING")) child.kill("SIGINT");
+    if (stopped || !stdout.includes("RUNNING")) return;
+    stopped = true;
+    // On Windows a signal ends only the script; its test command is stopped by the tree of its id.
+    if (process.platform === "win32") {
+      spawnSync("taskkill", ["/PID", String(child.pid), "/T", "/F"], { stdio: "ignore" });
+    } else child.kill("SIGINT");
   });
   const status = await new Promise((resolve) => child.on("exit", (code) => resolve(code)));
   assert.ok(stdout.includes("RUNNING"), stdout);
@@ -226,6 +302,7 @@ test("stopped halfway, the checkout is unchanged and the copy is removed or its 
   assert.deepEqual(snapshot(root), before, "the checkout changed");
   const copy = stdout.match(/^copy: (.+)$/m)?.[1];
   assert.ok(copy, stdout);
+  made.push(copy);
   if (process.platform !== "win32") {
     assert.equal(existsSync(copy), false, `copy left behind at ${copy}`);
   }
