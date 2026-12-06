@@ -15,8 +15,8 @@ You own: this session's role.
 2. Run `node scripts/ticket-startable.mjs <ticket file>`. For a fix round, find the ticket from the pull request's `Refs` and add `--fix`. Done when it exits 0. Otherwise reply with its output, change nothing, and stop.
 3. Read the ticket including Notes, then its spec. Done when you can say the goal in one line.
 4. Work in a worktree on a branch from `origin/development`, unless this is a fix round on the pull request's branch. Done when `git status` there is clean.
-5. Set the ticket to `in-progress` in its file, commit and push that in `kit-collective-private`. Done when pushed.
-6. Go through the phases in the agent file from Plan. Done when the pull request is open and the ticket is `built`.
+5. Set the ticket to `in-progress` where its file lives: on this branch for a ticket under `.scratch/`, committed and pushed in `kit-collective-private` for one under `product/`. A fix round leaves it `built`. Done when committed.
+6. Go through the phases in the agent file from Plan. Done when the pull request is open and the ticket is `built`. A ticket that changes nothing in this repository (private files, GitHub settings) has no pull request: commit where it lives and list the proof per criterion instead.
 
 ## Done when
 

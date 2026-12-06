@@ -11,7 +11,7 @@ Exactly four kinds of finding block a merge. Everything else is a base problem o
 
 ## Not blocking
 
-- **Base problem:** the base commit has it too. Show it on the base. One line; file it with `signal-up` if it is new.
+- **Base problem:** the base commit has it too, and no acceptance criterion names it; a gap a criterion names blocks even when the base has it. Show it on the base. One line; file it with `signal-up` if it is new.
 - **Remark:** style, naming, structure, a simpler way. One line. A remark that keeps coming back is a proposal for a lint or CI check (`docs/agents/qualified-proposals.md`), not a blocker.
 
 ## Rounds

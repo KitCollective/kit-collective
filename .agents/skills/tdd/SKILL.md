@@ -40,7 +40,7 @@ Before the first red test, list every agent file in `paths.helpers` (default `.a
 
 For the current seam / slice, spawn **every Role** whose `description` matches (Frontend, Backend, DevOps). Skip files whose description is not this job (planner, lead, checker, release) and skip deprecated aliases (`Do not spawn from /tdd`). A slice that matches a Role description and whose helper list still says `(none)` is a process miss — spawn before the PR. A ticket that cites `docs/design-system.md` or named lock components matches **Frontend** even when Backend already matched.
 
-Write the chosen Role names in the PR description under `### Domain helpers used`.
+Write the chosen Role names in the PR description under `### Domain helpers used`, or `(none)` and the one-line reason no description matched.
 
 Roles load **Area skills** on demand (not as agent ids): Expo, Nest, design-system. Frontend loads design-system before Expo leaves. Backend loads Nest when HTTP/auth is in scope. Data/Drizzle stays under Backend in v1. Product docs win on conflict with vendor Expo defaults.
 

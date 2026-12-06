@@ -18,7 +18,14 @@ The base ref is `origin/development`: every ticket branches from it and its pull
 | `packages/*` | `pnpm --filter @kit/<name> exec vitest run <file>` | `pnpm --filter @kit/<name> test` | `pnpm --filter @kit/<name> typecheck` |
 | `scripts/` | `node --test scripts/tests/<file>` | `node scripts/run-ratchets.mjs --factory` | n/a |
 
-On Windows some script tests fail on the base too; CI on Linux is the gate for those. Compare with the base before calling one yours.
+## On Windows
+
+Some script tests fail on the base too; CI on Linux is the gate for those. Run a red one on the base before calling it yours or the environment's.
+
+- `pnpm` is not on the Git Bash path: run `corepack pnpm <command>`. Never bare `npx biome`: it fetches another package; use `corepack pnpm exec biome`.
+- The checkout has CRLF line endings, so Biome reports format errors CI does not. Check format on an LF copy: `git archive HEAD | tar -x -C <scratch dir>`, then run Biome there and on the same copy of the base, and compare the counts.
+- Git Bash rewrites arguments that start with `/` for Windows programs. Set `MSYS_NO_PATHCONV=1` for such a command.
+- `node scripts/run-ratchets.mjs --factory` can time out and `scripts/tests/pr-checks.test.mjs` can hang, on the base too. Run the test files the diff touches one by one, always with `scripts/tests/offline-github.test.mjs`, and let CI run the whole suite.
 
 ## The worktree's own database
 
