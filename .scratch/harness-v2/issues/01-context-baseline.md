@@ -1,6 +1,6 @@
 # 01 · Measure what a ticket loads
 
-Status: ready
+Status: built
 Milestone: 1. Foundation
 Blocked by: none
 write-scope: scripts/context-budget.mjs, scripts/lib/**, scripts/tests/**, .scratch/harness-v2/**, .scratch/triage/**
@@ -31,3 +31,8 @@ Risk: low. Read-only apart from the report.
 Needs you: merging confirms the budget written there; say another number on the pull request if you want one. Numbers from the Mac are included only if you approve reading its logs; without that the baseline says it covers one machine.
 
 Sizes seen 2026-12-05, estimated at four characters per token: design lock about 78,000, `CONTEXT.md` about 22,000, error-ratcheting about 16,000.
+
+Signal-up (fix round 1): what has to leave to reach the UI budget and has no ticket yet:
+- `.scratch/triage/issues/2026-12-05-device-flows-guide-by-task.md`
+- `.scratch/triage/issues/2026-12-05-architecture-lock-reread-only-for-nest.md`
+- `.scratch/triage/issues/2026-12-05-factory-config-holds-only-what-sessions-use.md`
