@@ -89,7 +89,8 @@ function readingsOf({ log }) {
 }
 
 const RECORDERS = ["one", "two", "three", "four", "five"];
-const recorders = () => Object.fromEntries(RECORDERS.map((name) => [`${name}.sh`, recording(name)]));
+const recorders = () =>
+  Object.fromEntries(RECORDERS.map((name) => [`${name}.sh`, recording(name)]));
 const everyHook = (commands) => Object.fromEntries(RECORDERS.map((name) => [name, commands]));
 
 describe("every hook runs for every reading", { concurrency: 4 }, () => {
@@ -160,7 +161,10 @@ case "$INPUT" in *'${needle}'*) sleep 1; printf '%s\\n' '{"permission":"deny","a
 printf '%s\\n' '{"permission":"allow"}'
 `;
     // Both readings deny; the rewritten one answers first.
-    const copy = runnerWith({ "a.sh": guard("x\\\\y", "as written"), "b.sh": guard("x/y", "rewritten") });
+    const copy = runnerWith({
+      "a.sh": guard("x\\\\y", "as written"),
+      "b.sh": guard("x/y", "rewritten"),
+    });
     for (let i = 0; i < 3; i += 1) {
       const result = await run(copy, "Get-Item x\\y", { tool: "PowerShell" });
       assert.equal(result.status, 2);
@@ -198,7 +202,8 @@ describe("a hook without a readable allow is a deny", { concurrency: 4 }, () => 
 });
 
 describe("a hook that does not answer in time is a deny", { concurrency: 4 }, () => {
-  const sleeper = (seconds) => `cat >/dev/null\nsleep ${seconds}\nprintf '%s\\n' '{"permission":"allow"}'\n`;
+  const sleeper = (seconds) =>
+    `cat >/dev/null\nsleep ${seconds}\nprintf '%s\\n' '{"permission":"allow"}'\n`;
 
   test("within the runner's limit", async () => {
     // The slow hook comes first: under load the quick one may time out too.

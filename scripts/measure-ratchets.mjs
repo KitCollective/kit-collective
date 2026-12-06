@@ -13,7 +13,15 @@
  * Exit 1 when the runner does not allow a harmless command: that is no measurement.
  */
 import { spawn, spawnSync } from "node:child_process";
-import { cpSync, existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import {
+  cpSync,
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { availableParallelism, tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -67,7 +75,8 @@ async function series(runs, once) {
 const line = ({ median, worst, runs }) =>
   `median ${median.toFixed(2)} s, worst ${worst.toFixed(2)} s, ${runs} runs`;
 
-const payload = (tool, command) => JSON.stringify({ tool_name: tool, cwd: ROOT, tool_input: { command } });
+const payload = (tool, command) =>
+  JSON.stringify({ tool_name: tool, cwd: ROOT, tool_input: { command } });
 
 async function measureRunner(runner, runs) {
   const medians = [];
@@ -131,7 +140,10 @@ async function main(argv) {
       for (const name of extras) {
         writeFileSync(join(copy, name), EXTRA_HOOK);
       }
-      writeFileSync(join(copy, "ratchets.json"), JSON.stringify({ ratchets: [...list, ...extras] }));
+      writeFileSync(
+        join(copy, "ratchets.json"),
+        JSON.stringify({ ratchets: [...list, ...extras] }),
+      );
       console.log(`extra hooks: ${extra}`);
       const grown = await measureRunner(join(copy, basename(runner)), runs);
       const sign = (n) => `${n < 0 ? "-" : "+"}${Math.abs(n).toFixed(2)} s`;

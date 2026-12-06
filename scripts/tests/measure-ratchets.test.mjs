@@ -1,7 +1,15 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { availableParallelism, tmpdir } from "node:os";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { after, before, test } from "node:test";
 import { fileURLToPath } from "node:url";
@@ -51,7 +59,10 @@ before(() => {
   hooks = join(scratch, "repo/.claude/hooks");
   mkdirSync(hooks, { recursive: true });
   writeFileSync(join(hooks, "ratchets.mjs"), RUNNER);
-  writeFileSync(join(hooks, "ratchets.json"), JSON.stringify({ ratchets: ["a.sh", "b.sh", "c.sh"] }));
+  writeFileSync(
+    join(hooks, "ratchets.json"),
+    JSON.stringify({ ratchets: ["a.sh", "b.sh", "c.sh"] }),
+  );
   log = join(scratch, "log.jsonl");
 });
 
@@ -78,12 +89,18 @@ test("prints median, worst, hooks and cores for a command read once and one read
   assert.match(stdout, /^hooks: 3$/m);
   assert.match(stdout, new RegExp(`^cores: ${availableParallelism()}$`, "m"));
   assert.match(stdout, /^read once \(Bash\) .*: median \d+\.\d\d s, worst \d+\.\d\d s, 3 runs$/m);
-  assert.match(stdout, /^read twice \(PowerShell\) .*: median \d+\.\d\d s, worst \d+\.\d\d s, 3 runs$/m);
+  assert.match(
+    stdout,
+    /^read twice \(PowerShell\) .*: median \d+\.\d\d s, worst \d+\.\d\d s, 3 runs$/m,
+  );
   const bash = calls.filter((call) => call.tool === "Bash");
   const powershell = calls.filter((call) => call.tool === "PowerShell");
   assert.equal(bash.length, 3);
   assert.equal(powershell.length, 3);
-  assert.ok(powershell.every((call) => call.command.includes("\\")), "a backslash path");
+  assert.ok(
+    powershell.every((call) => call.command.includes("\\")),
+    "a backslash path",
+  );
   assert.ok(bash.every((call) => !call.command.includes("\\")));
 });
 
@@ -92,7 +109,10 @@ test("times the other command hooks of the settings separately", () => {
   assert.equal(status, 0, stderr);
   assert.match(stdout, /^other command hooks:$/m);
   assert.match(stdout, /^ {2}holdout-guard\.mjs: median \d+\.\d\d s, worst \d+\.\d\d s, 3 runs$/m);
-  assert.match(stdout, /^ {2}auto-land-allow\.mjs: median \d+\.\d\d s, worst \d+\.\d\d s, 3 runs$/m);
+  assert.match(
+    stdout,
+    /^ {2}auto-land-allow\.mjs: median \d+\.\d\d s, worst \d+\.\d\d s, 3 runs$/m,
+  );
   assert.doesNotMatch(stdout, /^ {2}ratchets\.mjs/m);
 });
 

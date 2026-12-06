@@ -338,7 +338,9 @@ describe("which bash runs the ratchets", () => {
   });
 });
 
-describe("hooks that read git deny their cases with every hook running at once", { concurrency: 4 }, () => {
+describe("hooks that read git deny their cases with every hook running at once", {
+  concurrency: 4,
+}, () => {
   // Twenty times each through the whole runner: a race between the hooks shows as a lost deny.
   const cases = [
     ["push behind the lane", () => [`cd '${stale}' && git push`, /behind origin\/development/]],
