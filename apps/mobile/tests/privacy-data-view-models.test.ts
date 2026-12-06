@@ -55,8 +55,11 @@ describe("Hjælp og kontakt", () => {
     expect(messages?.question).toBe("Kan KitCollective læse mine beskeder?");
     expect(messages?.answer).toMatch(/^Kun hvis en samler anmelder/);
     expect(messages?.answer).toContain("begrundelse");
-    expect(messages?.answer).toContain("registreret");
-    expect(messages?.answer).toContain("ingen har anmeldt, læser vi aldrig");
+    expect(messages?.answer).toContain("hver læsning bliver registreret med medarbejderens navn");
+    expect(messages?.answer).toContain(
+      "ingen har anmeldt, læser vi ikke, medmindre loven kræver det",
+    );
+    expect(messages?.answer).not.toContain("aldrig");
   });
 });
 
