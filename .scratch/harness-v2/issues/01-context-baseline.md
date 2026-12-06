@@ -1,6 +1,6 @@
 # 01 · Measure what a ticket loads
 
-Status: in-progress
+Status: built
 Milestone: 1. Foundation
 Blocked by: none
 write-scope: scripts/context-budget.mjs, scripts/lib/**, scripts/tests/**, .scratch/harness-v2/**, .scratch/triage/**

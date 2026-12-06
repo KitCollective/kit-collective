@@ -123,7 +123,9 @@ function logs() {
   writeFileSync(
     join(mine, "s2.jsonl"),
     toolUse("s2", cwd, "t4", "Edit", { file_path: `${cwd}\\apps\\api\\src\\x.ts` }) +
-      toolResult("s2", "t4", "ok"),
+      toolResult("s2", "t4", "ok") +
+      toolUse("s2", cwd, "t9", "Read", { file_path: `${cwd}\\docs\\agents\\device-flows.md` }) +
+      toolResult("s2", "t9", "v".repeat(120)),
   );
   const nested = join(projects, "C--work-kit-collective--claude-worktrees-w");
   mkdirSync(nested, { recursive: true });
@@ -340,9 +342,26 @@ test("the command prints what this project's sessions read, and no session text"
   assert.match(out, /\(6 files, subagents included in their session\)/);
   assert.match(out, /### All sessions\n\nSessions counted: 5\n/);
   assert.match(out, /### UI sessions\n\nSessions counted: 2\n/);
-  // Two sessions of this project read AGENTS.md (10 and 1,000 tokens); the other projects' do not count.
-  assert.match(out, /### All sessions[\s\S]*?\| `AGENTS\.md` \| 3 \| 1,000 \| 1,000 \|/);
-  assert.doesNotMatch(out, /x{40}|y{80}|z{40}/);
+  assert.deepEqual(out.match(/^### .+$/gm), [
+    "### All sessions",
+    "### UI sessions",
+    "### API sessions",
+  ]);
+  const [, all, uiSessions, apiSessions] = out.split(/^### /m);
+  // AGENTS.md: s1 read 10 tokens, sub and wt 1,000 each; the other projects' sessions do not count.
+  assert.match(all, /^\| `AGENTS\.md` \| 3 \| 1,000 \| 1,000 \|$/m);
+  // Per session: s1 10 + 27 + 5 + 20 = 62, s2 30, sub and wt 1,000. The median of four is (62 + 1,000) / 2.
+  assert.match(all, /^\| \*\*All of them together\*\* \| 4 \| 531 \| 1,000 \|$/m);
+  // UI sessions are s1 and s3, and only s1 read anything, so the rows differ from all sessions'.
+  assert.match(uiSessions, /^UI sessions\n\nSessions counted: 2\n/);
+  assert.match(uiSessions, /^\| `AGENTS\.md` \| 1 \| 10 \| 10 \|$/m);
+  assert.match(uiSessions, /^\| \*\*All of them together\*\* \| 1 \| 62 \| 62 \|$/m);
+  // The API session s2 read the device-flows guide: 120 characters, 30 tokens.
+  assert.match(apiSessions, /^API sessions\n\nSessions counted: 1\n/);
+  assert.match(apiSessions, /^\| `docs\/agents\/device-flows\.md` \| 1 \| 30 \| 30 \|$/m);
+  assert.doesNotMatch(apiSessions, /`AGENTS\.md`/);
+  assert.match(apiSessions, /^\| \*\*All of them together\*\* \| 1 \| 30 \| 30 \|$/m);
+  assert.doesNotMatch(out, /x{40}|y{80}|z{40}|v{120}/);
 });
 
 test("with no logs the report says so instead of printing zero", () => {
