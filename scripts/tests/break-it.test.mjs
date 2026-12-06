@@ -123,7 +123,8 @@ function breakIt(root, args) {
   return run;
 }
 
-const RUN_SUM = ["--run", "node --test sum.test.mjs"];
+// The reporter is named: Node 23 and later default to `spec` even when piped, older Node to TAP.
+const RUN_SUM = ["--run", "node --test --test-reporter=tap sum.test.mjs"];
 
 test("a test that guards its change is green before, red after the revert, with its failing line", () => {
   const root = fixture();
@@ -131,7 +132,23 @@ test("a test that guards its change is green before, red after the revert, with 
   assert.equal(run.status, 0, run.stdout + run.stderr);
   assert.match(run.stdout, /^before: green$/m);
   assert.match(run.stdout, /^after: red$/m);
-  assert.match(run.stdout, /^failing: .*(AssertionError|not ok|Expected)/m);
+  assert.match(run.stdout, /^failing: not ok \d+ - sum adds$/m);
+  assert.match(run.stdout, /^at: sum\.test\.mjs:\d+/m);
+  assert.match(run.stdout, /^result: guarded$/m);
+});
+
+test("with the spec reporter the failing line names the failing test and its place", () => {
+  const root = fixture();
+  const run = breakIt(root, [
+    "--base",
+    "base",
+    "--revert",
+    "sum.mjs",
+    "--run",
+    "node --test --test-reporter=spec sum.test.mjs",
+  ]);
+  assert.equal(run.status, 0, run.stdout + run.stderr);
+  assert.match(run.stdout, /^failing: ✖ sum adds( \(|$)/m);
   assert.match(run.stdout, /^at: sum\.test\.mjs:\d+/m);
   assert.match(run.stdout, /^result: guarded$/m);
 });
@@ -144,7 +161,7 @@ test("a test that stays green when the change is undone is hollow, exit 1", () =
     "--revert",
     "sum.mjs",
     "--run",
-    "node --test hollow.test.mjs",
+    "node --test --test-reporter=tap hollow.test.mjs",
   ]);
   assert.equal(run.status, 1, run.stdout + run.stderr);
   assert.match(run.stdout, /^after: green$/m);
@@ -159,7 +176,7 @@ test("a test that fails before anything is broken is not verified, exit 3", () =
     "--revert",
     "sum.mjs",
     "--run",
-    "node --test broken.test.mjs",
+    "node --test --test-reporter=tap broken.test.mjs",
   ]);
   assert.equal(run.status, 3, run.stdout + run.stderr);
   assert.match(run.stdout, /^before: red$/m);
@@ -248,7 +265,7 @@ test("a workspace package linked in node_modules is the copy's, not the checkout
     "--revert",
     "packages/lib/index.mjs",
     "--run",
-    "node --test apps/app/lib.test.mjs",
+    "node --test --test-reporter=tap apps/app/lib.test.mjs",
   ]);
   assert.equal(run.status, 0, run.stdout + run.stderr);
   assert.match(run.stdout, /^result: guarded$/m);
@@ -268,7 +285,7 @@ test("a file the change deletes is deleted in the copy too", () => {
     "--revert",
     "keep.mjs",
     "--run",
-    "node --test gone.test.mjs",
+    "node --test --test-reporter=tap gone.test.mjs",
   ]);
   assert.equal(run.status, 0, run.stdout + run.stderr);
   assert.match(run.stdout, /^result: guarded$/m);
