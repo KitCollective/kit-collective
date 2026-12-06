@@ -6,7 +6,8 @@
  * held by a lock, and a push that loses a race is rebased and pushed again. A real conflict is
  * not resolved for you: the change stays uncommitted in the folder and the reason is printed; the
  * next fetch merges it with conflict markers, and every command says `conflicted` until a commit
- * of the edited file holds no markers. A folder git left half done is refused, never synced.
+ * of the edited file holds no markers. A folder git left half done is refused as `unfinished`
+ * (the states are listed at `assertSettled`).
  *
  * Usage:
  *   node scripts/private-home.mjs where
@@ -154,7 +155,11 @@ export function sync(home, timeout, lockWaitMs) {
   return must(home.dir, ["rev-parse", "--short", "HEAD"], timeout);
 }
 
-/** Refuses a folder git left half done, or holding conflicts not resolved in `resolving`. */
+/**
+ * Refuses a folder git left half done as `unfinished`: one of the entries below in its `.git`
+ * (`rebase-apply` is also what a stopped `git am` leaves), a leftover `index.lock`, or HEAD not on
+ * the branch. Each state has its own test. Then refuses conflicts not resolved in `resolving`.
+ */
 function assertSettled(home, resolving = []) {
   const gitDir = join(home.dir, ".git");
   for (const [entry, operation] of [
