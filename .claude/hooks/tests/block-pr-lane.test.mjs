@@ -34,17 +34,13 @@ test("denies gh pr create without --base", () => {
 });
 
 test("denies gh pr create --base production from a feature head", () => {
-  const result = runHook(
-    "gh pr create --base production --head nicklas/kit-101 --title demo",
-  );
+  const result = runHook("gh pr create --base production --head nicklas/kit-101 --title demo");
   assert.equal(result.permission, "deny");
   assert.match(result.message, /development/);
 });
 
 test("allows issue land onto development", () => {
-  const result = runHook(
-    "gh pr create --base development --head nicklas/kit-102 --title demo",
-  );
+  const result = runHook("gh pr create --base development --head nicklas/kit-102 --title demo");
   assert.equal(result.permission, "allow");
   assert.equal(result.status, 0);
 });

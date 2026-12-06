@@ -40,9 +40,9 @@ test("findDanishCodeIdentifiers ignores English identifiers and UI string litera
   const hits = findDanishCodeIdentifiers(
     [
       "+export default function AccountSettingsScreen() {",
-      '+  return <Text>Kontoindstillinger</Text>;',
+      "+  return <Text>Kontoindstillinger</Text>;",
       "+}",
-      "+const title = \"Fødselsdag\";",
+      '+const title = "Fødselsdag";',
     ].join("\n"),
   );
   assert.deepEqual(hits, []);

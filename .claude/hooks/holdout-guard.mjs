@@ -6,7 +6,7 @@
 // not unforgeability: it stops the ordinary route, and the log shows the rest. A command that builds
 // the name at runtime (`node -e`, a script, a child process) gets past it. Docs: docs/agents/scenarios.md.
 // Deny = exit 2 with the message on stderr. Allow = exit 0, no output. A payload or config the hook
-// cannot read is a deny (fail closed), as in cursor-ratchet.mjs.
+// cannot read is a deny (fail closed), as in ratchets.mjs.
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";

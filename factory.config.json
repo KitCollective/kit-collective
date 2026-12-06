@@ -194,7 +194,7 @@
           "apps/mobile/.maestro/**",
           "docs/adr/**"
         ],
-        "command": "node --test scripts/tests/*.test.mjs .cursor/hooks/tests/*.test.mjs",
+        "command": "node --test scripts/tests/*.test.mjs .claude/hooks/tests/*.test.mjs",
         "timeoutSeconds": 600
       },
       {

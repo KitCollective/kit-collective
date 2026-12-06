@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 import {
   findDanishCodeIdentifiers,
   findDanishFileNames,
-} from "../../.cursor/hooks/lib/danish-code-identifiers.mjs";
+} from "../../.claude/hooks/lib/danish-code-identifiers.mjs";
 
 const SCRIPT = join(dirname(fileURLToPath(import.meta.url)), "..", "check-code-english.mjs");
 

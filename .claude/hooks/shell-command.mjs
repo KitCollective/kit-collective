@@ -175,7 +175,8 @@ export function normalizeShellCommand(text) {
         (_, name) => `${name.toUpperCase()}=`,
       )
       .replace(/\$\{env:([A-Za-z_]\w*)\}|\$env:([A-Za-z_]\w*)/gi, (_, a, b) => `$${a ?? b}`)
-      .replace(/(["'])([^"'\s]*)\1/g, "$2")
+      // A quote around `;`, `&` or `|` stays: without it they would end the command.
+      .replace(/(["'])([^"'\s;&|]*)\1/g, "$2")
       .replace(/(?<=[\s=(,:])\.\/(?=\S)/g, "")
       .replace(/(?<=^|[;|&({\n][ \t]*)cd[ \t][^;|&\n)}]*/g, plainCd)
       .replace(/(?<=^|[;|&({\n][ \t]*)rm[ \t]+([^;|&\n)}]*)/g, recursiveRemove)

@@ -7,7 +7,11 @@ import { after, before, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { normalizeShellCommand } from "../../../.claude/hooks/shell-command.mjs";
 
-const HOOK = join(dirname(fileURLToPath(import.meta.url)), "..", "block-push-behind-development.sh");
+const HOOK = join(
+  dirname(fileURLToPath(import.meta.url)),
+  "..",
+  "block-push-behind-development.sh",
+);
 
 function git(cwd, ...args) {
   return execFileSync("git", ["-C", cwd, ...args], { encoding: "utf8" }).trim();
@@ -154,7 +158,11 @@ test("(d7) Set-Location with a parameter name arrives as cd and is followed", ()
 });
 
 test("(e) a refspec naming a behind branch is denied from an up-to-date checkout", () => {
-  for (const command of ["git push origin stale", "git push origin stale:refs/heads/x", "git push origin +stale:x"]) {
+  for (const command of [
+    "git push origin stale",
+    "git push origin stale:refs/heads/x",
+    "git push origin +stale:x",
+  ]) {
     const result = runHook(push(command, { cwd: mainDir }), current);
     // main-work is also behind, so use the up-to-date worktree as cwd where `stale` is visible by name.
     const fromFresh = runHook(push(command, { cwd: freshWt }), current);
@@ -184,7 +192,11 @@ test("a detached HEAD is checked as HEAD", () => {
 });
 
 test("(f) deleting a branch is allowed", () => {
-  for (const command of ["git push origin --delete stale", "git push origin -d stale", "git push origin :stale"]) {
+  for (const command of [
+    "git push origin --delete stale",
+    "git push origin -d stale",
+    "git push origin :stale",
+  ]) {
     const result = runHook(push(command, { cwd: staleWt }), staleWt);
     assert.equal(result.permission, "allow", command);
   }
@@ -216,7 +228,13 @@ test("(i) malformed or empty JSON is allowed", () => {
 
 test("(j) a non-push command is allowed quickly", () => {
   const started = Date.now();
-  for (const command of ["git status", "git fetch origin", "pnpm test", "echo git pushy", 'git commit -m "fix push bug"']) {
+  for (const command of [
+    "git status",
+    "git fetch origin",
+    "pnpm test",
+    "echo git pushy",
+    'git commit -m "fix push bug"',
+  ]) {
     const result = runHook(push(command, { cwd: staleWt }), staleWt);
     assert.equal(result.permission, "allow", command);
   }

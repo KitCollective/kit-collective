@@ -10,7 +10,7 @@ import { EXIT, isPermanentGhError, prArgument, verdict } from "../lib/pr-checks.
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const SCRIPT = join(HERE, "..", "wait-for-checks.mjs");
-const HOOK = join(HERE, "..", "..", ".cursor", "hooks", "block-pi-ci-sleep.sh");
+const HOOK = join(HERE, "..", "..", ".claude", "hooks", "block-pi-ci-sleep.sh");
 const merge = { mergeable: "MERGEABLE", mergeStateStatus: "CLEAN" };
 const check = (name, bucket) => ({ name, bucket });
 

@@ -6,10 +6,22 @@ import { changedFilesArgs } from "./git-files.mjs";
  */
 
 /** Documented ratchet-exception prefixes (hooks, rules). */
-export const RATCHET_EXCEPTION_PREFIXES = [".cursor/hooks/", ".cursor/rules/"];
+export const RATCHET_EXCEPTION_PREFIXES = [".claude/hooks/", ".cursor/rules/"];
+
+/**
+ * Code beside the ratchets in `.claude/hooks/` that is not a ratchet: it lived there before the
+ * ratchets moved in, or runs them. A change to it must be inside write-scope.
+ */
+export const NOT_RATCHETS = new Set([
+  ".claude/hooks/agent-links.mjs",
+  ".claude/hooks/auto-land-allow.mjs",
+  ".claude/hooks/holdout-guard.mjs",
+  ".claude/hooks/ratchets.mjs",
+  ".claude/hooks/shell-command.mjs",
+]);
 
 /** Exact paths exempt per docs/agents/write-scope.md. */
-export const RATCHET_EXCEPTION_EXACT = [".cursor/hooks.json", "docs/agents/error-ratcheting.md"];
+export const RATCHET_EXCEPTION_EXACT = ["docs/agents/error-ratcheting.md"];
 
 /**
  * Scripts that implement committed ratchets (see docs/agents/error-ratcheting.md).
@@ -111,6 +123,9 @@ export function matchesGlob(filePath, glob) {
 }
 
 export function isRatchetException(filePath) {
+  if (NOT_RATCHETS.has(filePath)) {
+    return false;
+  }
   if (RATCHET_EXCEPTION_PREFIXES.some((prefix) => filePath.startsWith(prefix))) {
     return true;
   }

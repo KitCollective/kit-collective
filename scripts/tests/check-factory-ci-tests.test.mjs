@@ -34,7 +34,7 @@ test("the runner finds the ratchets and their tests by name", () => {
   assert.ok(checks.includes("scripts/check-import-boundaries.mjs"));
   assert.ok(checks.includes("scripts/check-factory-ci-tests.mjs"));
   assert.ok(ratchetTests.includes("scripts/tests/check-mobile-tab-bar.test.mjs"));
-  assert.ok(ratchetTests.includes(".cursor/hooks/tests/block-pr-lane.test.mjs"));
+  assert.ok(ratchetTests.includes(".claude/hooks/tests/block-pr-lane.test.mjs"));
   assert.ok(factoryTests.includes("scripts/tests/land-policy.test.mjs"));
   assert.ok(factoryTests.includes("scripts/tests/select-checks.test.mjs"));
 });

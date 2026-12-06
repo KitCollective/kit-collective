@@ -130,6 +130,20 @@ test("isRatchetException allows named ratchet scripts, not arbitrary scripts/lib
   assert.equal(isRatchetException("scripts/lib/pr-write-scope.mjs"), true);
   assert.equal(isRatchetException("scripts/tests/check-pr-write-scope.test.mjs"), true);
   assert.equal(isRatchetException(".cursor/rules/write-scope.mdc"), true);
+  assert.equal(isRatchetException(".claude/hooks/ratchets.json"), true);
+  assert.equal(isRatchetException(".claude/hooks/tests/protect-ratchet.test.mjs"), true);
+  assert.equal(isRatchetException(".claude/hooks/protect-ratchet.sh"), true);
+  assert.equal(isRatchetException(".claude/hooks/lib/danish-code-identifiers.mjs"), true);
+  assert.equal(isRatchetException(".claude/hooks/block-new-ratchet.sh"), true);
+  // The code that already lived beside the ratchets is not a ratchet: a change to it needs scope.
+  assert.equal(isRatchetException(".claude/hooks/agent-links.mjs"), false);
+  assert.equal(isRatchetException(".claude/hooks/auto-land-allow.mjs"), false);
+  assert.equal(isRatchetException(".claude/hooks/holdout-guard.mjs"), false);
+  assert.equal(isRatchetException(".claude/hooks/shell-command.mjs"), false);
+  assert.equal(isRatchetException(".claude/hooks/ratchets.mjs"), false);
+  assert.equal(isRatchetException(".claude/settings.json"), false);
+  assert.equal(isRatchetException(".cursor/hooks/protect-ratchet.sh"), false);
+  assert.equal(isRatchetException(".cursor/hooks.json"), false);
   assert.equal(isRatchetException(".github/workflows/ci.yml"), true);
   assert.equal(isRatchetException("scripts/lib/unrelated-helper.mjs"), false);
   assert.equal(isRatchetException("scripts/check-something-else.mjs"), false);

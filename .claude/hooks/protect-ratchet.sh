@@ -37,12 +37,6 @@ PATTERNS=(
 
 BLOCKED="BLOCKED: cannot loosen the factory ratchet via shell. File a signal-up triage file (docs/agents/signal-up.md)."
 
-for pattern in "${PATTERNS[@]}"; do
-  if printf '%s' "$COMMAND" | grep -qE "$pattern"; then
-    deny "$BLOCKED"
-  fi
-done
-
 # Every place a guard lives, with either path separator and in any letter case (Windows ignores it).
 HOOKS='\.(cursor|claude)[/\\]+hooks'
 SETTINGS='\.claude[/\\]+settings(\.[[:alnum:]_-]+)*\.json'
@@ -55,6 +49,76 @@ FILES="(${HOOKS}|${SETTINGS})"
 ANY="(${HOOKS}|${SETTINGS}|${FOLDER}|${GLOB}|${BRACE})"
 
 VERB='(^|[^[:alnum:]_.-])'
+
+# The command with every `&`, `;` and `|` that does not end a command made `_`: one in a redirect
+# (`2>&1`, `&>`), inside quotes, after a backslash, or inside `$( )` or backticks. A quote left open
+# hides the rest, which can only deny more.
+MASKED=$(printf '%s' "$COMMAND" | node -e '
+let d = "";
+process.stdin.setEncoding("utf8");
+process.stdin.on("data", (c) => { d += c; });
+process.stdin.on("end", () => {
+  const text = d.replace(/\r/g, "").replace(/\\\n/g, " ");
+  const single = String.fromCharCode(39);
+  const stack = [];
+  let out = "";
+  for (let i = 0; i < text.length; i += 1) {
+    const c = text[i];
+    const top = stack[stack.length - 1];
+    let hidden = stack.length > 0;
+    if (top === single) {
+      if (c === single) stack.pop();
+    } else if (c === "\\") {
+      out += c + (text[i + 1] ?? "").replace(/[;&|]/, "_");
+      i += 1;
+      continue;
+    } else if (c === "\"" && top === "\"") {
+      stack.pop();
+    } else if (c === single || c === "\"") {
+      if (top !== "\"" || c === "\"") stack.push(c);
+    } else if (c === "`") {
+      if (top === "`") stack.pop();
+      else stack.push(c);
+    } else if (c === "$" && text[i + 1] === "(") {
+      stack.push("(");
+      out += "$(";
+      i += 1;
+      continue;
+    } else if (c === "(" && top === "(") {
+      stack.push(c);
+    } else if (c === ")" && top === "(") {
+      stack.pop();
+    } else if (c === "&" && (/[<>]$/.test(out) || text[i + 1] === ">")) {
+      hidden = true;
+    }
+    out += hidden && /[;&|]/.test(c) ? "_" : c;
+  }
+  process.stdout.write(out);
+});
+') || deny "$BLOCKED"
+
+# A command that removes, moves or empties, then a guard in the same command. Bash spellings and
+# PowerShell's own: PowerShell keeps quotes that its rewrite to Bash spellings drops.
+REMOVE_VERBS="(rm|rmdir|unlink|shred|mv|truncate|remove-item|ri|del|erase|rd|move-item|mi|move|rename-item|ren|rni|clear-content|clc|clear-item|cli)"
+PATTERNS+=("${VERB}${REMOVE_VERBS}[[:space:]][^;&|]*${ANY}")
+# The old rules above, for every place a guard lives: what denies for the old place denies for each
+# of them, whatever stands between the verb and the path.
+PATTERNS+=(
+  "rm[[:space:]]+.*${ANY}"
+  "truncate[[:space:]].*${ANY}"
+  "mv[[:space:]]+.*${ANY}"
+  ">[[:space:]]*${ANY}"
+)
+# One grep for all, in any letter case. Anything but "no match" denies.
+LOOSE=()
+for pattern in "${PATTERNS[@]}"; do
+  LOOSE+=(-e "$pattern")
+done
+printf '%s' "$MASKED" | grep -qiE "${LOOSE[@]}"
+case $? in
+  1) ;;
+  *) deny "$BLOCKED" ;;
+esac
 # Whatever may stand between a verb and a path: other arguments, quotes, a parent folder.
 BEFORE="([^;&|]*[][:space:]\"'/\\\\=:,({])?"
 # The rest of one command: a separator inside quotes does not end it.
@@ -133,19 +197,22 @@ GUARD_PATTERNS=(
 
 # The patterns read one line: continued lines are joined, any other line break separates two
 # commands, and `||` is a separator rather than a pipe. Node joins them: bash's own substitution
-# takes minutes on a long Markdown table.
-LINE=$(printf '%s' "$COMMAND" | node -e '
+# takes minutes on a long Markdown table. Two lines are read: the command as written, and the same
+# with the `&`, `;` and `|` that do not end a command hidden (MASKED). Either one can deny.
+LINE=$(printf '%s\0%s' "$COMMAND" "$MASKED" | node -e '
 let d = "";
 process.stdin.setEncoding("utf8");
 process.stdin.on("data", (c) => { d += c; });
 process.stdin.on("end", () => {
-  process.stdout.write(
-    d.replace(/\r/g, "")
+  const join = (text) =>
+    text.replace(/\r/g, "")
       .replace(/\\\n/g, " ")
       .replace(/\|(&?)[ \t]*\n/g, "|$1 ")
       .replace(/\n/g, " ; ")
-      .replace(/\|\|/g, " ; "),
-  );
+      .replace(/\|\|/g, " ; ");
+  const [written, masked] = d.split("\0");
+  if (masked === undefined) process.exit(1);
+  process.stdout.write(`${join(written)}\n${join(masked)}`);
 });
 ') || deny "$BLOCKED"
 

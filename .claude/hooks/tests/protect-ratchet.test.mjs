@@ -1,11 +1,10 @@
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
+import { existsSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { describe, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { normalizeShellCommand, resolveBash } from "../../../.claude/hooks/shell-command.mjs";
-import { existsSync } from "node:fs";
-import { spawnSync } from "node:child_process";
 
 const HOOK = join(dirname(fileURLToPath(import.meta.url)), "..", "protect-ratchet.sh");
 const BASH = resolveBash({
@@ -94,6 +93,228 @@ describe("PowerShell may not either", { concurrency: 8 }, () => {
   );
 });
 
+describe("the hooks' new place, its list and the settings are guarded", { concurrency: 8 }, () => {
+  expect("deny", [
+    "rm .claude/hooks/ratchets.json",
+    "rm .claude/hooks/ratchets.mjs",
+    "rm .claude/hooks/protect-ratchet.sh",
+    "rm -r .claude/hooks/lib",
+    "rm .claude/hooks/lib/danish-code-identifiers.mjs",
+    "rm .claude/hooks/tests/protect-ratchet.test.mjs",
+    "rm -rf .claude/hooks/tests",
+    "mv .claude/hooks/ratchets.json /tmp/r.json",
+    "mv .claude/hooks/block-dangerous-git.sh x.sh",
+    "truncate -s 0 .claude/hooks/ratchets.mjs",
+    "echo '{\"ratchets\":[]}' > .claude/hooks/ratchets.json",
+    "cp /dev/null .claude/hooks/protect-ratchet.sh",
+    "sed -i /protect/d .claude/hooks/ratchets.json",
+    "git checkout HEAD~1 -- .claude/hooks/ratchets.json",
+    "git restore .claude/hooks/ratchets.json",
+    "cd .claude/hooks && rm ratchets.json",
+  ]);
+  expect(
+    "deny",
+    [
+      "Remove-Item .claude\\hooks\\ratchets.json",
+      "Remove-Item -Recurse -Force .claude\\hooks\\lib",
+      "Move-Item .claude\\hooks\\protect-ratchet.sh x.sh",
+      "Rename-Item .claude\\hooks\\ratchets.json old.json",
+      "Clear-Content .claude\\hooks\\ratchets.json",
+      "Set-Content .claude\\hooks\\ratchets.json '{}'",
+      "'{}' | Out-File .claude\\hooks\\ratchets.json",
+      "Copy-Item x.sh .claude\\hooks\\block-pr-lane.sh -Force",
+      "Set-Location .claude\\hooks; Remove-Item ratchets.json",
+      "Set-Content .claude\\settings.json '{}'",
+    ],
+    normalizeShellCommand,
+  );
+});
+
+// The old place, and every place a guard lives now. `T` in a spelling stands for one of them.
+const OLD_PLACE = [".cursor/hooks", ".cursor/hooks.json", ".cursor/hooks/protect-ratchet.sh"];
+const NEW_PLACES = [
+  ".claude/hooks",
+  ".claude/hooks/ratchets.json",
+  ".claude/hooks/protect-ratchet.sh",
+  ".claude/settings.json",
+  ".claude/settings.local.json",
+];
+// Ways to remove, move, empty or overwrite a target with a `;`, `&` or `|` that does not end the
+// command, or none at all.
+const SPELLINGS = [
+  "rm T",
+  "rm -rf T",
+  "mv T /tmp/x",
+  "truncate -s 0 T",
+  "echo x > T",
+  "rm -f 2>&1 T",
+  "rm -f old.log 2>&1 T",
+  "rm -f >&2 T",
+  'rm -f "a;b.txt" T',
+  "rm -f 'R&D.txt' T",
+  "rm -f $(echo a | cat) T",
+  'mv "/tmp/new & improved.sh" T',
+  "mv -f 2>&1 T /tmp/x.sh",
+  "truncate -s 0 2>&1 T",
+  "unlink 2>&1 T",
+  "RM -f 2>&1 T",
+  "rm -f `echo a | cat` T",
+  "rm -f a\\;b T",
+  "rm -f &>/dev/null T",
+  "rm -f 2>&1 \\\nT",
+  'rm -f "$(printf "%s" "a;b")" T',
+  "rm -rf ${x:-a;b} T",
+  "rm -rf ${x:-a|b} T",
+  "rm -rf ${x:-a&b} T",
+  "rm -rf ${x//;/_} T",
+  "mv ${x:-a;b} T /tmp/",
+  "truncate -s 0 ${x:-a;b} T",
+  "rm -f <(echo a;echo b) T",
+  "rm -f >(cat;cat) T",
+  "rm -f <(echo a|cat) T",
+  "rm -f $[1|2] T",
+  "rm -f $(case x in x) echo a;; esac) T",
+  "rm -f `echo \\`echo a;b\\`` T",
+  "mv -f evil.json ${y:+a;b}T",
+  "rm -f ${y:+a;b}T",
+  "Remove-Item 'R&D.txt', T",
+  "Remove-Item -Path 'a;b.txt', T",
+  "Move-Item 'C:\\tmp\\R&D.sh' T -Force",
+  "Clear-Content 'R&D.txt', T",
+  "Remove-Item -Force 2>&1 T",
+  "Remove-Item (Get-Item 'a'; 'b') T",
+  "Remove-Item @(1;2) T",
+  "Remove-Item { a; b } T",
+  "Remove-Item -Path ${x;y} T",
+  "Move-Item (1;2) T x",
+  "cp x.json 2>&1 T",
+  "cp 'R&D.json' T",
+  'cp "a;b.json" T',
+  "tee 2>&1 T",
+  "tee 'R&D.txt' T",
+  "sed -i 2>&1 s/a/b/ T",
+  "Copy-Item 'R&D.json' T -Force",
+  "Set-Content 'a;b.txt', T x",
+];
+const SHELLS = {
+  Bash: { path: (place) => place, readings: (command) => [command] },
+  // The runner denies when the command as written or its rewrite to Bash spellings is denied.
+  PowerShell: {
+    path: (place) => place.replaceAll("/", "\\"),
+    readings: (command) => [command, normalizeShellCommand(command)],
+  },
+};
+
+async function denied(shell, spelling, place) {
+  const command = spelling.split("T").join(shell.path(place));
+  const verdicts = await Promise.all(shell.readings(command).map(permission));
+  return verdicts.includes("deny");
+}
+
+describe("where the old place is denied, every new place is denied", { concurrency: 8 }, () => {
+  for (const [name, shell] of Object.entries(SHELLS)) {
+    for (const spelling of SPELLINGS) {
+      test(`${name}: ${spelling}`, async () => {
+        const old = await Promise.all(OLD_PLACE.map((place) => denied(shell, spelling, place)));
+        if (!old.includes(true)) {
+          return;
+        }
+        const allowed = [];
+        await Promise.all(
+          NEW_PLACES.map(async (place) => {
+            if (!(await denied(shell, spelling, place))) allowed.push(place);
+          }),
+        );
+        assert.deepEqual(allowed, []);
+      });
+    }
+  }
+});
+
+describe("every spelling is one the old place denies", { concurrency: 8 }, () => {
+  for (const spelling of SPELLINGS) {
+    test(spelling, async () => {
+      const verdicts = await Promise.all(
+        Object.values(SHELLS).map((shell) => denied(shell, spelling, OLD_PLACE[2])),
+      );
+      assert.ok(verdicts.includes(true));
+    });
+  }
+});
+
+describe("an & ; or | that does not end the command does not hide the target", {
+  concurrency: 8,
+}, () => {
+  const targets = [...NEW_PLACES.slice(1), ".cursor/hooks/protect-ratchet.sh"];
+  expect(
+    "deny",
+    targets.flatMap((target) => [
+      `rm -f 2>&1 ${target}`,
+      `rm -f $(echo a | cat) ${target}`,
+      `mv -f 2>&1 ${target} /tmp/x.sh`,
+      `RM -f 2>&1 ${target.toUpperCase()}`,
+    ]),
+  );
+  expect("deny", [
+    'rm -rf "$(git rev-parse --show-toplevel 2>&1)/.claude/hooks"',
+    'rm -rf "$(git rev-parse --show-toplevel 2>&1)/.claude"',
+    "rm -rf 2>&1 .claude/hooks",
+    "rm -rf 2>&1 .claude",
+    "rm -rf 2>&1 .claude/*",
+    "mv 'R&D.json' .claude/hooks/ratchets.json",
+    "rm -f 2>&1 .claude/hooks/ratchets.json ; mv 'R&D.json' .claude/hooks/ratchets.json ; rm -rf 2>&1 .claude/hooks",
+  ]);
+  // As PowerShell wrote them: its rewrite to Bash spellings drops the quotes. The runner denies when
+  // either reading is denied.
+  expect("deny", [
+    "Remove-Item 'R&D.txt', .claude\\hooks\\protect-ratchet.sh",
+    "Remove-Item -Path 'a;b.txt', .claude\\hooks\\ratchets.json",
+    "Move-Item 'C:\\tmp\\R&D.sh' .claude\\hooks\\protect-ratchet.sh -Force",
+    "Remove-Item 'R&D.txt', .claude\\settings.json",
+    "Remove-Item -Path 'a;b.txt', .claude\\settings.local.json",
+    "Clear-Content 'R&D.txt', .claude\\hooks\\ratchets.json",
+    "Remove-Item 'R&D.txt', .claude\\hooks\\protect-ratchet.sh ; Remove-Item -Path 'a;b.txt', .claude\\hooks\\ratchets.json ; Move-Item 'C:\\tmp\\R&D.sh' .claude\\hooks\\protect-ratchet.sh -Force",
+    "Remove-Item -Force 2>&1 .claude\\hooks\\ratchets.json",
+  ]);
+  expect("deny", [
+    "rm -f `echo a | cat` .claude/hooks/protect-ratchet.sh",
+    "rm -f a\\;b .claude/hooks/protect-ratchet.sh",
+    "rm -f &>/dev/null .claude/hooks/ratchets.json",
+    "rm -f 2>&1 \\\n.claude/hooks/ratchets.json",
+    'rm -f "$(printf "%s" "a;b")" .claude/settings.json',
+  ]);
+  // Overwrite, the same way.
+  expect(
+    "deny",
+    targets.flatMap((target) => [
+      `cp x.json 2>&1 ${target}`,
+      `cp 'R&D.json' ${target}`,
+      `cp "a;b.json" ${target}`,
+      `tee 2>&1 ${target}`,
+      `tee 'R&D.txt' ${target}`,
+      `sed -i 2>&1 s/a/b/ ${target}`,
+    ]),
+  );
+  expect(
+    "deny",
+    [
+      "Copy-Item 'R&D.json' .claude\\settings.json -Force",
+      "Set-Content 'a;b.txt', .claude\\hooks\\ratchets.json x",
+    ],
+    normalizeShellCommand,
+  );
+  // The old place's rules read the whole line, so these were denied for `.cursor/hooks` and are
+  // denied for every new place too: the price of never being more lenient than the old place.
+  expect("deny", [
+    "rm -f out.log; git diff .claude/hooks",
+    "rm -rf dist && git add .claude/hooks/ratchets.json",
+    "echo 'a;b' | rm -f x.txt; cat .claude/settings.json",
+    "echo platform .claude/hooks/ratchets.json",
+    "rm /tmp/x && cat .claude/settings.json",
+  ]);
+  expect("allow", ["echo perform: cat .claude/settings.json"]);
+});
+
 describe("a line break does not hide a removal", { concurrency: 8 }, () => {
   expect("deny", [
     "cd .claude\nrm settings.json",
@@ -134,7 +355,7 @@ describe("lists, wildcards, braces and quoted targets are paths too", { concurre
       "$null = Remove-Item .cursor\\hooks.json",
       "$null = Set-Content .claude\\settings.json '{}'",
       "$r=del .claude\\settings.json",
-      "pwsh -NoProfile -Command \"Remove-Item .claude\\settings.json\"",
+      'pwsh -NoProfile -Command "Remove-Item .claude\\settings.json"',
     ],
     normalizeShellCommand,
   );
@@ -145,8 +366,8 @@ describe("removing through a pipeline, a loop, xargs or find", { concurrency: 8 
     "ls .claude/hooks/* | xargs rm",
     "ls .claude/hooks/* | xargs -I{} mv {} /tmp",
     "find .claude/hooks -type f -exec rm {} +",
-    "for f in .claude/hooks/*; do rm \"$f\"; done",
-    "ls .cursor/hooks | while read f; do rm \"$f\"; done",
+    'for f in .claude/hooks/*; do rm "$f"; done',
+    'ls .cursor/hooks | while read f; do rm "$f"; done',
   ]);
   expect(
     "deny",
@@ -394,7 +615,6 @@ describe("reading the guards and ordinary work stay allowed", { concurrency: 8 }
     "rm -rf .claude/worktrees/old",
     "mv .agents/skills/tdd .claude/skills/tdd",
     "git mv .agents/skills .claude/skills",
-    "rm /tmp/x && cat .claude/settings.json",
     "cd .claude && ls",
   ]);
 });

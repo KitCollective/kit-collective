@@ -36,7 +36,7 @@ ROOT=$(git rev-parse --show-toplevel 2>/dev/null || true)
 
 DIFF=$(git -C "$ROOT" diff HEAD -- '*.ts' '*.tsx' '*.js' '*.mjs' '*.cts' '*.mts' 2>/dev/null || true)
 
-HITS=$(printf '%s' "$DIFF" | node "$ROOT/.cursor/hooks/lib/danish-code-identifiers.mjs" 2>/dev/null || true)
+HITS=$(printf '%s' "$DIFF" | node "$ROOT/.claude/hooks/lib/danish-code-identifiers.mjs" 2>/dev/null || true)
 
 if [ -n "${HITS}" ]; then
   deny "BLOCKED: Danish code identifiers ($HITS). Use English for function/const/class/type names. UI copy may stay Danish. See .cursor/rules/code-english.mdc."

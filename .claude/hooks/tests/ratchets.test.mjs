@@ -1,6 +1,14 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import {
+  cpSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { after, before, describe, test } from "node:test";
@@ -39,9 +47,8 @@ before(() => {
   execFileSync("git", ["init", "-q", "--bare", "-b", "development", bare]);
   execFileSync("git", ["clone", "-q", bare, root]);
   git(root, "checkout", "-q", "-b", "development");
-  for (const path of [".claude/hooks", ".cursor/hooks", ".cursor/hooks.json"]) {
-    cpSync(join(REPO, path), join(root, path), { recursive: true });
-  }
+  // Only the new place: the runner must not need anything under .cursor.
+  cpSync(join(REPO, ".claude/hooks"), join(root, ".claude/hooks"), { recursive: true });
   write(join(root, "packages/db/migrations/0001_first.sql"), "-- lane\n");
   write(join(root, "src/screen.ts"), "export const ready = true;\n");
   git(root, "add", "-A");
@@ -66,7 +73,7 @@ function run(command, { tool = "PowerShell", env = {}, raw } = {}) {
   }
   const payload = raw ?? JSON.stringify({ tool_name: tool, cwd: root, tool_input: { command } });
   return new Promise((resolve, reject) => {
-    const child = spawn(process.execPath, [join(root, ".claude/hooks/cursor-ratchet.mjs")], {
+    const child = spawn(process.execPath, [join(root, ".claude/hooks/ratchets.mjs")], {
       env: { ...base, ...env },
     });
     let stderr = "";
@@ -90,14 +97,17 @@ async function allowed(command, options) {
   assert.equal(result.status, 0, `${command}\n${result.stderr}`);
 }
 
-/** One PowerShell spelling per ratchet in .cursor/hooks.json. */
+/** One PowerShell spelling per ratchet in .claude/hooks/ratchets.json. */
 const SPELLINGS = {
   "block-dangerous-git": () => [
     '& "C:\\Program Files\\Git\\cmd\\git.exe" clean -f',
     /destructive git/,
   ],
   "block-reward-hacks": () => ["Remove-Item -Recurse -Force .\\.github", /reward-hack/],
-  "protect-ratchet": () => ["Remove-Item .cursor\\hooks.json", /loosen the factory ratchet/],
+  "protect-ratchet": () => [
+    "Remove-Item .claude\\hooks\\ratchets.json",
+    /loosen the factory ratchet/,
+  ],
   "block-seed-substitute-db": () => [
     '$env:DATABASE_URL = "postgresql://localhost:5432/kit"; node seed\\apify\\dist\\cli.js',
     /localhost\/kit_test override/,
@@ -142,10 +152,8 @@ const SPELLINGS = {
 };
 
 test("every ratchet in the hook list has a PowerShell spelling here", () => {
-  const config = JSON.parse(readFileSync(join(REPO, ".cursor/hooks.json"), "utf8"));
-  const names = config.hooks.beforeShellExecution.map((hook) =>
-    hook.command.replace(/^.*\//, "").replace(/\.sh$/, ""),
-  );
+  const { ratchets } = JSON.parse(readFileSync(join(REPO, ".claude/hooks/ratchets.json"), "utf8"));
+  const names = ratchets.map((script) => script.replace(/\.sh$/, ""));
   assert.deepEqual(Object.keys(SPELLINGS).sort(), names.sort());
 });
 
@@ -165,6 +173,7 @@ describe("ordinary PowerShell commands are allowed", { concurrency: 4 }, () => {
     "git status",
     "node scripts\\x.mjs",
     "Get-Content .claude\\settings.json",
+    "Get-Content .claude\\hooks\\ratchets.json",
     "Remove-Item -Recurse -Force node_modules",
     "Set-Location apps\\api; git.exe log --oneline -3",
     "Start-Sleep 2",
@@ -184,6 +193,7 @@ describe("PowerShell spellings behind an assignment or cmd are denied", { concur
     ["$null = Start-Sleep -Seconds 60", /do not sleep or poll/],
     ["1..20 | % { gh.exe pr checks 690 }", /do not sleep or poll/],
     ["cmd /c del .claude\\settings.json", /loosen the factory ratchet/],
+    ["cmd /c del .claude\\hooks\\ratchets.json", /loosen the factory ratchet/],
   ];
   for (const [command, reason] of cases) {
     test(command, () => denied(command, reason));
@@ -226,8 +236,7 @@ test("one snapshot of checks piped on is not polling", () =>
 test("Monitor commands are read like PowerShell ones", () =>
   denied("Start-Sleep -Seconds 60", /do not sleep or poll/, { tool: "Monitor" }));
 
-test("a Monitor call without a command is allowed", () =>
-  allowed(undefined, { tool: "Monitor" }));
+test("a Monitor call without a command is allowed", () => allowed(undefined, { tool: "Monitor" }));
 
 test("a Bash command is read as written, as before", async () => {
   await denied("git clean -f", /destructive git/, { tool: "Bash" });
@@ -236,6 +245,57 @@ test("a Bash command is read as written, as before", async () => {
 
 test("a payload the runner cannot read is denied", () =>
   denied("", /Ratchet runner/, { raw: "not json" }));
+
+describe("a hook that crashes or prints nothing is a deny", () => {
+  // Each case swaps the hook list in the scratch copy, so run them one at a time.
+  const cases = {
+    "silent.sh": "exit 0\n",
+    "crash.sh": 'echo \'{"permission":"allow"}\'\nexit 1\n',
+    "garbage.sh": "echo not-json\n",
+  };
+  for (const [script, body] of Object.entries(cases)) {
+    test(script, async () => {
+      const hooks = join(root, ".claude/hooks");
+      const list = readFileSync(join(hooks, "ratchets.json"), "utf8");
+      writeFileSync(join(hooks, script), body);
+      writeFileSync(join(hooks, "ratchets.json"), JSON.stringify({ ratchets: [script] }));
+      try {
+        await denied("git status", new RegExp(`no verdict: ${script}`), { tool: "Bash" });
+      } finally {
+        writeFileSync(join(hooks, "ratchets.json"), list);
+        rmSync(join(hooks, script));
+      }
+    });
+  }
+});
+
+describe("an empty hook list is a deny", () => {
+  // Each case swaps the hook list in the scratch copy, so run them one at a time.
+  for (const text of ['{"ratchets":[]}', "{}", '{"ratchets":"protect-ratchet.sh"}']) {
+    test(text, async () => {
+      const list = join(root, ".claude/hooks/ratchets.json");
+      const before = readFileSync(list, "utf8");
+      writeFileSync(list, text);
+      try {
+        await denied("git status", /empty hook list/, { tool: "Bash" });
+        await denied("Get-ChildItem", /empty hook list/);
+      } finally {
+        writeFileSync(list, before);
+      }
+    });
+  }
+});
+
+test("a missing hook list is a deny", async () => {
+  const list = join(root, ".claude/hooks/ratchets.json");
+  const text = readFileSync(list, "utf8");
+  rmSync(list);
+  try {
+    await denied("git status", /Ratchet runner failed/, { tool: "Bash" });
+  } finally {
+    writeFileSync(list, text);
+  }
+});
 
 describe("which bash runs the ratchets", () => {
   const WSL = "C:\\Windows\\System32\\bash.exe";
@@ -256,15 +316,24 @@ describe("which bash runs the ratchets", () => {
   });
 
   test("CLAUDE_CODE_GIT_BASH_PATH wins", () => {
-    assert.equal(pick({ CLAUDE_CODE_GIT_BASH_PATH: "D:\\git\\bin\\bash.exe" }), "D:\\git\\bin\\bash.exe");
+    assert.equal(
+      pick({ CLAUDE_CODE_GIT_BASH_PATH: "D:\\git\\bin\\bash.exe" }),
+      "D:\\git\\bin\\bash.exe",
+    );
   });
 
   test("the Linux subsystem's bash is never picked", () => {
     assert.equal(pick({ CLAUDE_CODE_GIT_BASH_PATH: WSL }), gitBash);
-    assert.equal(pick({ CLAUDE_CODE_GIT_BASH_PATH: WSL }, () => true, ""), null);
+    assert.equal(
+      pick({ CLAUDE_CODE_GIT_BASH_PATH: WSL }, () => true, ""),
+      null,
+    );
   });
 
   test("without a Git bash there is none", () => {
-    assert.equal(pick({}, () => false), null);
+    assert.equal(
+      pick({}, () => false),
+      null,
+    );
   });
 });
