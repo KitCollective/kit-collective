@@ -6,6 +6,7 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  realpathSync,
   statSync,
   utimesSync,
   writeFileSync,
@@ -37,7 +38,8 @@ function git(cwd, ...args) {
 
 /** A bare repository on `main` with one commit holding `notes/a.md` and `notes/b.md`. */
 function bareRepo() {
-  const root = mkdtempSync(join(tmpdir(), "private-home-"));
+  // Resolved, so a path is compared where it lies and not through a linked temp folder (macOS).
+  const root = realpathSync.native(mkdtempSync(join(tmpdir(), "private-home-")));
   const bare = join(root, "remote.git");
   git(root, "init", "-q", "--bare", "-b", "main", bare);
   const seed = join(root, "seed");
