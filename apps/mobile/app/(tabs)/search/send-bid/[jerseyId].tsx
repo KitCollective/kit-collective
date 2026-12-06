@@ -1,4 +1,4 @@
-import { type Href, useLocalSearchParams, useNavigation, useRouter } from "expo-router";
+import { type Href, useLocalSearchParams, useNavigation, useRoute, useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Keyboard, Platform, type TextInputInstance } from "react-native";
 import { BiddingFetchError, fetchPeerJersey, sendBid } from "@/api/bidding";
@@ -8,7 +8,7 @@ import { copy } from "@/locales";
 import { BidNoteSheet } from "@/search/bid-note-sheet";
 import { normalizeBidAmountInput, sendBidButton, sendBidRequest } from "@/search/bid-rules";
 import { rememberBidSent } from "@/search/bid-sent-handoff";
-import { sitsDirectlyAboveForeignJerseyOf } from "@/search/foreign-jersey-route";
+import { routeIndexIn, sitsDirectlyAboveForeignJerseyOf } from "@/search/foreign-jersey-route";
 import { DockedBody, SearchDock } from "@/search/search-dock";
 import { SearchScroll } from "@/search/search-section";
 import { SearchFailureBanner, SearchLoading, SearchNotice } from "@/search/search-states";
@@ -37,6 +37,7 @@ export default function SendBidScreen() {
   const insets = useStableSafeAreaInsets();
   const { largeText } = useLargeText();
   const navigation = useNavigation();
+  const route = useRoute();
   const [keyboardVisible, setKeyboardVisible] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [amount, setAmount] = useState("");
@@ -73,9 +74,16 @@ export default function SendBidScreen() {
   // The detail of this jersey is what back returns to. From an Indbakke thread (Send nyt bud) it
   // is not, and the Toast must not wait for a later visit to the detail.
   const [landsOnJerseyDetail] = useState(() => {
+    // Read during the first render, the state may not list this route yet (routeIndexIn).
     const state = navigation.getState();
     return (
-      !!state && !!jerseyId && sitsDirectlyAboveForeignJerseyOf(state.routes, state.index, jerseyId)
+      !!state &&
+      !!jerseyId &&
+      sitsDirectlyAboveForeignJerseyOf(
+        state.routes,
+        routeIndexIn(state.routes, route.key),
+        jerseyId,
+      )
     );
   });
 

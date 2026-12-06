@@ -121,7 +121,6 @@ export const firstSession = {
     size: "Størrelse",
     moreDetails: "Flere detaljer",
     moreJerseys: "Flere trøjer i denne upload",
-    moreJerseysHint: "Åbner binding af flere trøjer uden at vælge billeder igen",
     searchClub: "Søg klub eller landshold",
     searchFailed: "Kunne ikke søge i kataloget. Prøv igen.",
     retry: "Prøv igen",
@@ -133,9 +132,5 @@ export const firstSession = {
   firstArrival: {
     slot: "Tilføj din første trøje",
     note: "Eksemplet blev ikke gemt.",
-  },
-  /** Samling after the first Save. */
-  resultCollection: {
-    budCaption: "Bud kan lande i Indbakke i baggrunden.",
   },
 };

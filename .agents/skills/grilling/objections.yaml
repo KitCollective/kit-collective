@@ -1,0 +1,33 @@
+# Read by grilling steps 3 and 4.
+
+objection_angles:
+  - id: problem
+    ask: What shows the problem is real?
+    label_evidence: [measured, inferred, guess]
+  - id: smaller
+    ask: What is the smallest version with the same value, and what gets cut?
+  - id: conflict
+    ask: Which glossary term, decision, design rule, screen or milestone does it fight?
+  - id: cost
+    ask: Which surfaces, one-way doors, running cost, privacy and moderation load does it bring?
+  - id: missing
+    ask: What would an expert in this do that was not asked for?
+
+verdicts: [build, build smaller, prototype first, park, don't build]
+
+decision_kinds:
+  - kind: nicklas
+    covers: product behaviour, copy, design, money, data, privacy, anything not reversible
+    handling: Asked in a round, with a recommendation and the best reason against it.
+  - kind: agent
+    covers: reversible technical choices
+    handling: Listed with one line of reason. Nicklas may override.
+  - kind: fact
+    covers: anything the code, docs, tracker or web can answer
+    handling: Looked up by a subagent. Never asked.
+  - kind: experiment
+    covers: forks a run can settle; a new screen or interaction
+    handling: Call the Skill tool with "prototype". Two or three variants for a screen.
+  - kind: someone_else
+    covers: answers held by a person other than Nicklas
+    handling: A questionnaire, or Call the Skill tool with "research".

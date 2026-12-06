@@ -8,7 +8,17 @@ import { ConfirmBadgeSection } from "@/components/confirm-badge-section";
 import { ConfirmSizeCondition } from "@/components/confirm-size-condition";
 import { useKitTheme } from "@/kit-theme";
 import { copy } from "@/locales";
-import { Button, Inline, Inset, JerseyPhoto, Screen, Stack, Text, TextField } from "@/ui";
+import {
+  Button,
+  DrillHeader,
+  Inline,
+  Inset,
+  JerseyPhoto,
+  Screen,
+  Stack,
+  Text,
+  TextField,
+} from "@/ui";
 
 /**
  * Board Tilføj · Detaljer: the jersey in one line, size and condition, then the optional Badge
@@ -41,34 +51,36 @@ export function ConfirmDetailsScreen() {
 
   return (
     <Screen safeBottom avoidKeyboard>
+      {/* Edits are kept as they are made, so back leaves the way Gem does. */}
+      <DrillHeader
+        title={copy.capture.details.title}
+        backLabel={copy.capture.common.back}
+        onBack={handleCommitDrill}
+        backTestID="confirm-details-back"
+      />
       <ScrollView
         style={scroll.fill}
         contentContainerStyle={scroll.content}
         keyboardShouldPersistTaps="handled"
       >
         <Inset x="lg">
-          <Stack gap="md">
-            <Text variant="screenTitle" accessibilityRole="header">
-              {copy.capture.details.title}
-            </Text>
-            <Inline gap="md">
-              <View style={summary.thumb}>
-                <JerseyPhoto source={front ? { uri: front.uri } : undefined} variant="thumb" />
-              </View>
-              <View style={summary.text}>
-                <Text variant="heading">{side ?? copy.capture.details.chooseSideAndSeason}</Text>
-                {detail ? (
-                  <Text variant="caption" color="contentSecondary">
-                    {detail}
-                  </Text>
-                ) : null}
-              </View>
-              {draft.seasonLabel ? <Text variant="season">{draft.seasonLabel}</Text> : null}
-            </Inline>
-          </Stack>
+          <Inline gap="md">
+            <View style={summary.thumb}>
+              <JerseyPhoto source={front ? { uri: front.uri } : undefined} variant="thumb" />
+            </View>
+            <View style={summary.text}>
+              <Text variant="heading">{side ?? copy.capture.details.chooseSideAndSeason}</Text>
+              {detail ? (
+                <Text variant="caption" color="contentSecondary">
+                  {detail}
+                </Text>
+              ) : null}
+            </View>
+            {draft.seasonLabel ? <Text variant="season">{draft.seasonLabel}</Text> : null}
+          </Inline>
         </Inset>
 
-        <ConfirmSizeCondition draft={draft} mutate={mutate} showHint />
+        <ConfirmSizeCondition draft={draft} mutate={mutate} />
 
         <ConfirmBadgeSection draft={draft} mutate={mutate} />
 

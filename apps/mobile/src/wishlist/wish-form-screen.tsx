@@ -16,7 +16,6 @@ import {
   applyWishlistSideSelection,
   buildWishFormPickerRows,
   buildWishlistWritePayload,
-  buildWishSizeOptions,
   buildWishTypeOptions,
   canSaveWishlistEntry,
   resolveWishlistSheetTitle,
@@ -29,6 +28,7 @@ import { copy } from "@/locales";
 import { readPlaceOverview, writePlaceOverview } from "@/navigation/place-overview-cache";
 import { resolveWishlistPage } from "@/premium/plus-view-model";
 import { DrillHeader, Screen } from "@/ui";
+import { SizeSegment } from "@/ui/size-segment";
 import {
   buildWishPreviewKey,
   type LoadedWishPreview,
@@ -245,11 +245,12 @@ export function WishFormScreen({
               />
             </WishField>
             <WishField label={copy.wishlist.form.size}>
-              <WishChoices
+              <SizeSegment
                 label={copy.wishlist.form.size}
-                grow
-                options={buildWishSizeOptions(criteria.size)}
-                onSelect={(size) => setCriteria((current) => ({ ...current, size }))}
+                allLabel={copy.wishlist.form.any}
+                testIDPrefix="wish-form-size"
+                value={criteria.size}
+                onChange={(size) => setCriteria((current) => ({ ...current, size }))}
               />
             </WishField>
           </>

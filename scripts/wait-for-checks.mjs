@@ -6,7 +6,7 @@
  * Usage: node scripts/wait-for-checks.mjs <pr> [--timeout 1800] [--interval 30] [--fail-fast]
  *          [--also "Device flows"]
  *
- * Polls inside the process (the cursor-ratchet hook sees one command, not a loop), prints one
+ * Polls inside the process (the ratchet hooks see one command, not a loop), prints one
  * line per change, then the final verdict. Exit: 0 green and MERGEABLE, 1 red, 2 still pending
  * at the timeout, 3 green but not mergeable (behind, conflicting), 4 unknown (retried until the
  * timeout), 5 gh itself is unusable: too old for `--json` on `pr checks`, a usage or auth error,

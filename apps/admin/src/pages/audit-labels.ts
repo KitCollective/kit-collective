@@ -20,6 +20,40 @@ export function formatAuditAction(action: StaffAuditAction): string {
       return "Vision improve dismissed";
     case "kit_fetch.started":
       return "Fetch kits started";
+    case "report.closed":
+      return "Report closed";
+    case "user_jersey.hidden":
+      return "Jersey hidden";
+    case "user_jersey.restored":
+      return "Jersey restored";
+    case "user.suspended":
+      return "Collector suspended";
+    case "user.suspension_lifted":
+      return "Suspension lifted";
+    case "user.deleted":
+      return "Account deleted";
+    case "user.exported":
+      return "Data exported";
+    case "conversation.read":
+      return "Conversation read";
+    case "ingest_job.started":
+      return "Ingest job started";
+    case "ingest_job.paused":
+      return "Ingest job paused";
+    case "ingest_job.resumed":
+      return "Ingest job resumed";
+    case "ingest_job.cancelled":
+      return "Ingest job cancelled";
+    case "ingest_job.retried":
+      return "Ingest job retried";
+    case "ingest_issue.resolved":
+      return "Ingest issue resolved";
+    case "ingest_mapping.saved":
+      return "Ingest mapping saved";
+    case "catalog_alias.removed":
+      return "Alias removed";
+    case "auth_detection.reviewed":
+      return "Detection reviewed";
     default: {
       const exhaustive: never = action;
       return exhaustive;
@@ -37,6 +71,20 @@ export function formatAuditTargetType(type: StaffAuditTargetType): string {
       return "Vision improve";
     case "club":
       return "Club";
+    case "report":
+      return "Report";
+    case "user_jersey":
+      return "Jersey";
+    case "conversation":
+      return "Conversation";
+    case "ingest_job":
+      return "Ingest job";
+    case "ingest_issue":
+      return "Ingest issue";
+    case "ingest_mapping":
+      return "Mapping";
+    case "auth_detection":
+      return "Detection";
     default: {
       const exhaustive: never = type;
       return exhaustive;
@@ -62,9 +110,24 @@ export function auditTargetPath(target: Target): string | null {
     case "club":
       return target.id ? `/stamdata/clubs/${target.id}` : null;
     case "offer":
-      return "/collectors/offers";
+      return "/offer";
     case "vision_improve":
       return null;
+    case "report":
+      return "/reports";
+    // The record names the jersey, not its owner, so there is no drill address to open.
+    case "user_jersey":
+      return null;
+    case "conversation":
+      return target.id ? `/collectors/conversations/${target.id}` : null;
+    case "ingest_job":
+      return target.id ? `/ingest/jobs/${target.id}` : null;
+    case "ingest_issue":
+      return "/ingest?view=issues&open=false";
+    case "ingest_mapping":
+      return "/ingest?view=mappings&mapping=mapped";
+    case "auth_detection":
+      return "/security?view=detections";
     default: {
       const exhaustive: never = target.type;
       return exhaustive;
@@ -91,6 +154,20 @@ const FIELD_LABELS: Record<string, string> = {
   aliasText: "Alias",
   seasonId: "Season",
   runId: "Run",
+  note: "Note",
+  reportId: "Report",
+  messageCount: "Messages",
+  requeued: "Pages queued again",
+  organizations: "Clubs",
+  pages: "Pages",
+  creditsEstimated: "Credits estimated",
+  maxCredits: "Credit cap",
+  seasonFrom: "From season",
+  seasonTo: "To season",
+  mode: "Mode",
+  open: "Open",
+  organizationId: "Club",
+  fkaTeamId: "FKA team",
 };
 
 /** A stored field name in words: a known one by name, an unknown one split at its capitals. */

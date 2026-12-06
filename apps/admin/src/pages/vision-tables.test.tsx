@@ -1,12 +1,14 @@
 // @vitest-environment jsdom
-import type { IdentityMe } from "@kit/api-contract";
+import type { AdminVisionImproveRow, IdentityMe } from "@kit/api-contract";
 import { act, StrictMode } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { createMemoryRouter, Outlet, RouterProvider } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AuthProvider } from "../auth/AuthProvider.js";
-import { AdminShell } from "../components/AdminShell.js";
-import { CollectorsPage } from "./CollectorsPage.js";
+import { ToastProvider } from "../components/Toast.js";
+import { VisionMatcherPage } from "./VisionMatcherPage.js";
+
+/** Every row of the Vision Matcher can be reached, page by page (ticket 4, on ticket 48's page). */
 
 const STAFF: IdentityMe = {
   id: "00000000-0000-4000-8000-000000000001",
@@ -27,153 +29,155 @@ const STAFF: IdentityMe = {
   showCity: false,
 };
 
-const LABELS = 120;
+const SAVES = 120;
 const id = (index: number) => `00000000-0000-4000-9000-${String(index).padStart(12, "0")}`;
+const HITS = {
+  side: true,
+  season: true,
+  type: true,
+  catalogKitId: true,
+  player: true,
+  patch: true,
+};
 
-type Improve = { id: string; fingerprint: string; status: string };
-
-const improveRow = (row: Improve) => ({
-  ...row,
+const proposal = (index: number): AdminVisionImproveRow => ({
+  id: id(index),
   kind: "seed",
+  status: "proposed",
   count: 1,
-  suggested: {},
+  fingerprint: `seed-${index}`,
+  suggested: { clubLabel: `Seed ${index}` },
   selected: {},
   lastSeenAt: "2026-01-01T00:00:00.000Z",
 });
 
 const json = (body: unknown, status = 200) =>
-  new Response(JSON.stringify(body), {
-    status,
-    headers: { "content-type": "application/json" },
-  });
+  new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 
-let requests: string[];
-let improves: Improve[];
-let refuse: ((target: Improve) => Response) | null;
+let improves: AdminVisionImproveRow[];
 let host: HTMLElement;
 let root: Root;
 
-const window = <T,>(url: URL, rows: T[]) => {
+const slice = <T,>(url: URL, rows: T[]) => {
   const offset = Number(url.searchParams.get("offset") ?? 0);
   return rows.slice(offset, offset + Number(url.searchParams.get("limit") ?? 50));
 };
 
 function answer(method: string, url: URL): Response {
   const path = url.pathname.replace(/^.*\/v1/, "");
+  const views = { saves: SAVES, proposals: improves.length };
   switch (`${method} ${path}`) {
     case "GET /identity/me":
       return json(STAFF);
-    case "GET /admin/collectors":
-      return json({ total: 0, rows: [] });
     case "GET /admin/vision/labels":
       return json({
-        total: LABELS,
-        acceptedCount: 40,
-        labelledCount: LABELS,
-        hitRateCaption: `40 / ${LABELS}`,
-        rows: window(
+        total: SAVES,
+        totalAll: SAVES,
+        views,
+        facets: { outcome: [{ value: "accepted", count: SAVES }] },
+        misses: [],
+        acceptedCount: SAVES,
+        labelledCount: SAVES,
+        hitRateCaption: `${SAVES} / ${SAVES}`,
+        rows: slice(
           url,
-          Array.from({ length: LABELS }, (_, index) => ({
+          Array.from({ length: SAVES }, (_, index) => ({
             jobId: id(index),
             createdAt: "2026-01-01T00:00:00.000Z",
             class: "accepted",
             userAction: null,
             suggested: { clubLabel: `Club ${index}` },
-            selected: {},
-            fieldHits: {
-              side: false,
-              season: false,
-              type: false,
-              catalogKitId: false,
-              player: false,
-              patch: false,
-            },
+            selected: { clubLabel: `Club ${index}` },
+            fieldHits: HITS,
             photoKeys: [],
+            userJersey: null,
+            photoPath: null,
           })),
         ),
       });
     case "GET /admin/vision/improve":
-      return json({ total: improves.length, rows: window(url, improves).map(improveRow) });
+      return json({
+        total: improves.length,
+        totalAll: improves.length,
+        views,
+        facets: { status: [{ value: "proposed", count: improves.length }] },
+        rows: slice(url, improves),
+      });
     default: {
       const decision = path.match(/^\/admin\/vision\/improve\/(.+)\/(apply|dismiss)$/);
       const target = improves.find((row) => row.id === decision?.[1]);
       if (!decision || !target) {
         throw new Error(`Unexpected request ${method} ${path}`);
       }
-      if (refuse) {
-        return refuse(target);
-      }
       improves = improves.filter((row) => row !== target);
-      return json(improveRow({ ...target, status: "noted" }));
+      return json({ ...target, status: "noted" });
     }
   }
 }
 
 async function settle() {
-  for (let turn = 0; turn < 3; turn += 1) {
+  for (let turn = 0; turn < 6; turn += 1) {
     await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 0));
+      await new Promise((resolve) => setImmediate(resolve));
     });
   }
 }
 
 const button = (name: string) =>
-  [...host.querySelectorAll("button")].find(
+  [...document.querySelectorAll<HTMLButtonElement>("button")].find(
     (element) => (element.getAttribute("aria-label") ?? element.textContent?.trim()) === name,
   );
 
-async function press(name: string) {
-  const target = button(name);
-  if (!target) {
-    throw new Error(`No button ${name}`);
+async function press(target: Element | undefined | null) {
+  if (!(target instanceof HTMLElement)) {
+    throw new Error("Nothing to press");
   }
   await act(async () => target.click());
   await settle();
 }
 
-const range = () => host.querySelector(".table-pagination .record-count")?.textContent;
-const firstRow = () => host.querySelector("tbody tr")?.textContent;
-const banner = () => host.querySelector(".banner-error")?.textContent;
-const propose = (count: number) =>
-  Array.from({ length: count }, (_, index) => ({
-    id: id(index),
-    fingerprint: `seed-${index}`,
-    status: "proposed",
-  }));
+const footer = () => host.querySelector(".table-pagination .record-count")?.textContent;
+const firstRow = () => host.querySelector("tbody tr[data-row]")?.textContent;
 
-beforeEach(async () => {
-  requests = [];
-  improves = propose(60);
-  refuse = null;
-  sessionStorage.setItem(
-    "kit.admin.session",
-    JSON.stringify({ token: "staff-token", user: STAFF }),
+async function open(entry: string) {
+  const router = createMemoryRouter(
+    [
+      {
+        element: (
+          <ToastProvider>
+            <Outlet />
+          </ToastProvider>
+        ),
+        children: [{ path: "/vision", element: <VisionMatcherPage /> }],
+      },
+    ],
+    { initialEntries: [entry] },
   );
-  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
-  vi.stubGlobal("fetch", async (input: string, init?: RequestInit) => {
-    const url = new URL(input, "http://localhost");
-    requests.push(`${url.pathname.replace(/^.*\/v1/, "")}${url.search}`);
-    return answer(init?.method ?? "GET", url);
-  });
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
   await act(async () => {
     root.render(
       <StrictMode>
         <AuthProvider>
-          <MemoryRouter initialEntries={["/collectors"]}>
-            <Routes>
-              <Route element={<AdminShell />}>
-                <Route path="/collectors" element={<CollectorsPage />} />
-              </Route>
-            </Routes>
-          </MemoryRouter>
+          <RouterProvider router={router} />
         </AuthProvider>
       </StrictMode>,
     );
   });
   await settle();
+}
+
+beforeEach(() => {
+  improves = Array.from({ length: 30 }, (_, index) => proposal(index));
+  sessionStorage.setItem(
+    "kit.admin.session",
+    JSON.stringify({ token: "staff-token", user: STAFF }),
+  );
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  vi.stubGlobal("fetch", async (input: string, init?: RequestInit) =>
+    answer(init?.method ?? "GET", new URL(input, "http://localhost")),
+  );
+  host = document.createElement("div");
+  document.body.append(host);
+  root = createRoot(host);
 });
 
 afterEach(async () => {
@@ -183,88 +187,50 @@ afterEach(async () => {
   vi.unstubAllGlobals();
 });
 
-describe("Vision labels", () => {
-  it("pages to the end and keeps the hit rate", async () => {
-    await press("Vision labels");
-    expect(range()).toBe("1–50 of 120 vision labels");
-    expect(host.querySelector(".toolbar .record-count")?.textContent).toBe("Hit rate 40 / 120");
-
-    await press("Next");
-    await press("Next");
-    expect(range()).toBe("101–120 of 120 vision labels");
+describe("Paging the Vision Matcher", () => {
+  it("pages the Saves to the end", async () => {
+    await open("/vision");
+    expect(footer()).toBe("1–25 of 120");
+    for (let page = 0; page < 4; page += 1) {
+      await press(button("Next"));
+    }
+    expect(footer()).toBe("101–120 of 120");
     expect(firstRow()).toContain("Club 100");
     expect(button("Next")?.disabled).toBe(true);
   });
 
-  it("starts at the first page when a filter changes, with one read", async () => {
-    await press("Vision labels");
-    await press("Next");
-    requests = [];
-    await press("Alias");
-    expect(requests).toEqual(["/admin/vision/labels?limit=50&offset=0&class=alias"]);
-
-    await press("Next");
-    requests = [];
-    await press("All classes");
-    expect(requests).toEqual(["/admin/vision/labels?limit=50&offset=0"]);
-
-    await press("Next");
-    requests = [];
-    await press("Edited");
-    expect(requests).toEqual(["/admin/vision/labels?limit=50&offset=0&user_action=edited"]);
-  });
-});
-
-describe("Vision improve", () => {
-  it("pages to the end", async () => {
-    await press("Vision improve");
-    expect(range()).toBe("1–50 of 60 vision improve");
-    await press("Next");
-    expect(range()).toBe("51–60 of 60 vision improve");
-    expect(firstRow()).toContain("seed-50");
+  it("pages the proposals to the end", async () => {
+    await open("/vision?view=proposals");
+    expect(footer()).toBe("1–25 of 30");
+    await press(button("Next"));
+    expect(footer()).toBe("26–30 of 30");
+    expect(firstRow()).toContain("Seed 25");
   });
 
-  it("fills the page from the server after a decision", async () => {
-    await press("Vision improve");
-    await press("Apply seed-0");
-    expect(range()).toBe("1–50 of 59 vision improve");
-    expect(host.querySelectorAll("tbody tr")).toHaveLength(50);
-    expect(button("Dismiss seed-50")).toBeDefined();
-  });
-
-  it("goes back a page when the last row on it is decided", async () => {
-    improves = propose(51);
-    await press("Vision improve");
-    await press("Next");
-    await press("Dismiss seed-50");
-    expect(range()).toBe("1–50 of 50 vision improve");
-    expect(firstRow()).toContain("seed-0");
-  });
-
-  it("says why a decision was refused and drops the row someone else decided", async () => {
-    refuse = (target) => {
-      improves = improves.filter((row) => row !== target);
-      return json({ statusCode: 409, message: "This Vision improve is already applied." }, 409);
-    };
-    await press("Vision improve");
-    await press("Dismiss seed-0");
-    expect(banner()).toBe("This Vision improve is already applied.");
-    expect(button("Dismiss seed-0")).toBeUndefined();
-    expect(range()).toBe("1–50 of 59 vision improve");
-
-    await press("Vision labels");
-    expect(banner()).toBeUndefined();
-  });
-
-  it("offers Apply and Dismiss only on a proposed row", async () => {
-    improves = [
-      { id: id(0), fingerprint: "open", status: "proposed" },
-      { id: id(1), fingerprint: "closed", status: "dismissed" },
-    ];
-    await press("Vision improve");
-    expect(button("Apply open")).toBeDefined();
-    expect(host.textContent).toContain("closed");
-    expect(button("Apply closed")).toBeUndefined();
-    expect(button("Dismiss closed")).toBeUndefined();
+  it("goes back a page when the last proposal on it is decided", async () => {
+    improves = improves.slice(0, 26);
+    await open("/vision?view=proposals&page=2");
+    expect(footer()).toBe("26–26 of 26");
+    await press(button("Actions for Seed 25 → —"));
+    await press(
+      [...document.querySelectorAll('[role="menuitem"]')].find(
+        (item) => item.textContent === "Dismiss",
+      ),
+    );
+    const field = document.querySelector<HTMLTextAreaElement>('[role="dialog"] textarea');
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")?.set?.call(
+        field,
+        "Done",
+      );
+      field?.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await press(
+      [...document.querySelectorAll('[role="dialog"] button')].find((element) =>
+        element.textContent?.startsWith("Dismiss"),
+      ),
+    );
+    expect(footer()).toBe("1–25 of 25");
+    expect(firstRow()).toContain("Seed 0");
   });
 });

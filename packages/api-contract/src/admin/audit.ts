@@ -2,11 +2,15 @@ import { STAFF_AUDIT_ACTIONS, STAFF_AUDIT_TARGET_TYPES } from "@kit/domain";
 import { z } from "zod";
 import { adminPageQuerySchema } from "./collectors.js";
 
-/** The Staff audit log, newest first. Every filter is optional; an unknown key is refused. */
+/**
+ * The Staff audit log, newest first. Every filter is optional; an unknown key is refused.
+ * Values within one filter are OR, filters are AND (ticket 53).
+ */
 export const adminStaffAuditQuerySchema = adminPageQuerySchema.extend({
-  actorId: z.string().uuid().optional(),
-  action: z.enum(STAFF_AUDIT_ACTIONS).optional(),
-  targetType: z.enum(STAFF_AUDIT_TARGET_TYPES).optional(),
+  actorId: z.array(z.string().uuid()).default([]),
+  action: z.array(z.enum(STAFF_AUDIT_ACTIONS)).default([]),
+  targetType: z.array(z.enum(STAFF_AUDIT_TARGET_TYPES)).default([]),
+  /** One target, from a toast's "View in audit log" or a row's menu. */
   targetId: z.string().uuid().optional(),
 });
 
@@ -40,8 +44,29 @@ export const adminStaffAuditRowSchema = z
 
 export type AdminStaffAuditRow = z.infer<typeof adminStaffAuditRowSchema>;
 
+const count = z.number().int().nonnegative();
+
 export const adminStaffAuditListSchema = z
-  .object({ rows: z.array(adminStaffAuditRowSchema), total: z.number().int().nonnegative() })
+  .object({
+    /** Records matching every filter. */
+    total: count,
+    /** Every record, whatever the filters. */
+    totalAll: count,
+    /** Each filter's values with their count under the other filters, not its own. */
+    facets: z
+      .object({
+        action: z.array(z.object({ value: z.enum(STAFF_AUDIT_ACTIONS), count }).strict()),
+        targetType: z.array(z.object({ value: z.enum(STAFF_AUDIT_TARGET_TYPES), count }).strict()),
+        /** `email` is null once the Staff account is deleted. */
+        actor: z.array(
+          z
+            .object({ value: z.string().uuid(), email: z.string().email().nullable(), count })
+            .strict(),
+        ),
+      })
+      .strict(),
+    rows: z.array(adminStaffAuditRowSchema),
+  })
   .strict();
 
 export type AdminStaffAuditList = z.infer<typeof adminStaffAuditListSchema>;

@@ -1,44 +1,46 @@
 # Signal-up
 
-When you discover work that is **out of scope** for the current Linear issue, file it as a new Linear **Triage** issue so a human can triage it. Do not expand the current PR. Do not file into Backlog.
+When you find work that is **out of scope** for the current ticket, file it so a human can triage it. This inbox is **Triage**. Do not expand the current pull request.
 
 ## When to use
 
-- You found a bug, debt, or follow-up that is not required to close the current issue.
-- Fixing it would widen the diff or acceptance criteria.
+- You found a bug, debt or follow-up that is not required to close the current ticket.
+- Fixing it would widen the diff or the acceptance criteria.
 
 ## When not to use
 
-- Red CI or review feedback on the current PR — fix or resume the current run.
-- A feature or optimisation (not a bug/debt) — use `docs/agents/qualified-proposals.md`.
-- Failures that block *this* issue’s acceptance — fix them here.
+- Red CI or review feedback on the current pull request: fix it.
+- A feature or optimisation: `docs/agents/qualified-proposals.md`.
+- Failures that block *this* ticket's acceptance: fix them here.
 
 ## Create contract
 
-New Linear issue only. Do not edit issues you did not create. Do not delegate.
+One new file in `.scratch/triage/issues/`, named `YYYY-MM-DD-slug.md`. Do not edit tickets you did not create, except to link the new file from the current one.
 
 **Required**
 
-- Status = Linear **Triage** (the state, not the label group)
-- Label: `signal-up` only
-- Same project as the origin; related to the origin
-- Cap: `agent.signalUpCapPerRun` (default 3). Further findings go in the workpad only.
+- `Status: triage`
+- `Kind: signal-up`
+- `Origin: <effort>/NN` (or the pull request)
+- Cap: `agent.signalUpCapPerRun` (default 3). Further findings go in the pull request description only.
 
 **Forbidden**
 
-- `ready-for-agent`
-- `needs-triage` on the same issue while the Triage group is exclusive (Linear rejects two labels from one exclusive group). A human may split that group in the workspace UI; until then do not pair the labels.
-- `proposal` on the same issue
-- Moving it to `In Progress`
-
-A human shapes the ticket, then may apply `ready-for-agent`. Dispatch still requires `dispatch.state` + `ready-for-agent` + unblocked. Never delegate.
+- `Status: ready` or `Status: draft`
+- Filing it into an effort's `issues/` folder
+- Building it in the current run
 
 ## Body shape
 
 ```markdown
-## Signal-up
-- Origin: <teamKey>-n
-- Why out of scope: <1–3 sentences>
+# Short, actionable title
+
+Status: triage
+Kind: signal-up
+Origin: <effort>/NN
+
+## Why out of scope
+<1–3 sentences>
 
 ## Finding
 <what you observed>
@@ -47,6 +49,4 @@ A human shapes the ticket, then may apply `ready-for-agent`. Dispatch still requ
 - …
 ```
 
-Create it with `node scripts/linear.mjs signal-up "<title>" --origin <teamKey>-n --body-file <path>`: the command sets Triage, the `signal-up` label only, the origin's project and a "related" link to the origin, and refuses to run without `--origin`. `relate` and `project` repair an issue that missed either.
-
-Title: short and actionable. Link the new id under workpad `### Signal-up`.
+Link the file under the current ticket's `## Notes` and commit it with the pull request.

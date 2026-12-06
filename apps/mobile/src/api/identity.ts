@@ -26,7 +26,11 @@ import {
   type NotificationPrefsUpdate,
   notificationPrefsSchema,
 } from "@kit/api-contract";
-import { identityAuthErrorFromResponse } from "@/auth/identity-auth-error";
+import { apiFetch } from "@/api/api-fetch";
+import {
+  identityAuthErrorFromResponse,
+  identityAuthErrorWithCode,
+} from "@/auth/identity-auth-error";
 import { copy } from "@/locales";
 import { getApiBaseUrl } from "./config";
 
@@ -36,7 +40,7 @@ async function requestJson(path: string, init: RequestInit = {}): Promise<Respon
     headers.set("Content-Type", "application/json");
   }
 
-  return fetch(`${getApiBaseUrl()}${path}`, {
+  return apiFetch(`${getApiBaseUrl()}${path}`, {
     ...init,
     headers,
   });
@@ -66,7 +70,7 @@ export async function verifySignInCode(email: string, code: string): Promise<Ide
   });
 
   if (!response.ok) {
-    throw identityAuthErrorFromResponse(response, {
+    throw await identityAuthErrorWithCode(response, {
       fallbackMessage: copy.api.identity.verifyCode,
     });
   }
@@ -88,7 +92,7 @@ export async function loginSocial(
   });
 
   if (!response.ok) {
-    throw identityAuthErrorFromResponse(response, {
+    throw await identityAuthErrorWithCode(response, {
       fallbackMessage: copy.api.identity.login,
     });
   }
@@ -104,7 +108,7 @@ export async function fetchCurrentUser(accessToken: string): Promise<IdentityMe>
   });
 
   if (!response.ok) {
-    throw identityAuthErrorFromResponse(response, {
+    throw await identityAuthErrorWithCode(response, {
       fallbackMessage: copy.api.identity.sessionExpired,
     });
   }

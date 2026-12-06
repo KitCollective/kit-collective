@@ -1,6 +1,9 @@
 import type { Theme } from "@/kit-theme/theme";
 
-export function questionPanelStyle(theme: Theme, { bottomInset }: { bottomInset: number }) {
+export function questionPanelStyle(
+  theme: Theme,
+  { bottomInset, largeText = false }: { bottomInset: number; largeText?: boolean },
+) {
   return {
     panel: {
       gap: theme.space.md,
@@ -11,11 +14,15 @@ export function questionPanelStyle(theme: Theme, { bottomInset }: { bottomInset:
       borderTopRightRadius: theme.radius.xl,
       backgroundColor: theme.color.fillSecondary,
     },
+    /**
+     * With large text the button leaves the question's row for a line of its own (Large text,
+     * rule 6): beside it the question had a third of the width and broke mid-word.
+     */
     heading: {
-      flexDirection: "row" as const,
-      alignItems: "center" as const,
+      flexDirection: largeText ? ("column" as const) : ("row" as const),
+      alignItems: largeText ? ("flex-start" as const) : ("center" as const),
       gap: theme.space.md,
     },
-    question: { flex: 1 },
+    question: largeText ? { alignSelf: "stretch" as const } : { flex: 1 },
   };
 }

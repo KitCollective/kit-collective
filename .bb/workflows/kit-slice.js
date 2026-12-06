@@ -41,7 +41,7 @@ export const meta = {
   phases: [
     {
       title: "Implement",
-      detail: "/implement + TDD + Role subagents on ACP Cursor",
+      detail: "/build + TDD + Role subagents on ACP Cursor",
     },
     {
       title: "Mechanical close",
@@ -146,7 +146,7 @@ const implemented = await agent(
   [
     "Run the In Progress phase of kit-slice for " + issueId + ".",
     "Machine: " + machine + ". Provider: acp-cursor.",
-    "Follow the /implement command contract: one workpad, one branch, one PR.",
+    "Follow the /build command contract: one workpad, one branch, one PR.",
     "Use Method skill TDD first at the spec seams.",
     "Spawn Role subagents as needed: " +
       roleLine +

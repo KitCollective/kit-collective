@@ -12,14 +12,14 @@ surfaces. `admin` and `api` are outside the lock.
 When the implement append includes a **Slice design lock (excerpt)**, that excerpt is
 the lock for this job. Do not read the full file unless a named AC pattern is missing
 from the excerpt. When no excerpt is present, read only the Components inventory and
-the specific `###` sections named in the issue — not the entire file.
+the specific `###` sections named in the ticket — not the entire file.
 
 Apply the lock; do not invent taste:
 
 - Take tokens, spacing, type, motion, and component variants from the lock. If a value
-  you need is missing, flag the gap on the issue instead of inventing one.
+  you need is missing, flag the gap on the ticket instead of inventing one.
 - Before adding a screen or component not named in `docs/design-system.md` Scope §Included
-  or Components inventory, flag the gap on the Linear issue. Do not invent layout, tokens,
+  or Components inventory, flag the gap on the ticket. Do not invent layout, tokens,
   or new primitive names (e.g. `Screen`, `FieldLabel`) — use locked tokens inline or wait
   for sign-off.
 - Tab bar screens (`apps/mobile/app/(tabs)/`) use the locked floating icon-only glass pill

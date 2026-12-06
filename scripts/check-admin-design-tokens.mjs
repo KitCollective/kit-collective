@@ -14,6 +14,10 @@ const ALLOWED_TYPOGRAPHY = [
   { size: "16px", weight: "400", lineHeight: "24px", role: "type.body" },
   { size: "16px", weight: "500", lineHeight: "20px", role: "type.label" },
   { size: "13px", weight: "400", lineHeight: "18px", role: "type.caption" },
+  // Admin only, locked in docs/design-system.md, Revision 2026-12-04 (Admin 2.0).
+  { size: "14px", weight: "400", lineHeight: "20px", role: "type.body-dense" },
+  // `label` at its 13px size (Typography: 13px–16px, 18px line at 13); Admin 2.0 table headers.
+  { size: "13px", weight: "500", lineHeight: "18px", role: "type.label" },
 ];
 
 const DEFAULT_TYPOGRAPHY = { size: "16px", weight: "400", lineHeight: "24px" };
@@ -97,15 +101,12 @@ for (const rule of rules) {
   }
 }
 
-const activeTopTabRule = rules.find((rule) =>
-  rule.selector.includes('.top-tab[aria-current="page"]'),
-);
-if (activeTopTabRule) {
-  if (!activeTopTabRule.body.includes("border-bottom-color: var(--fill-primary)")) {
-    violations.push(
-      `${cssPath}: .top-tab[aria-current="page"] must use border-bottom-color: var(--fill-primary) for the active underline`,
-    );
-  }
+// The old shell's top tabs are gone (ticket 53): views are a Segmented control and places are in
+// the rail (docs/design-system.md, Revision 2026-12-04). No `.top-tab` rule may come back.
+for (const rule of rules.filter((candidate) => /\.top-tabs?(?![\w-])/.test(candidate.selector))) {
+  violations.push(
+    `${cssPath}: ${rule.selector} is the old shell's top tab — use the rail or a Segmented control`,
+  );
 }
 
 const loginCardRule = rules.find((rule) => rule.selector === ".login-card");

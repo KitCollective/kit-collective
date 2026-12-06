@@ -1,12 +1,11 @@
 import { createHash, createHmac, randomBytes, randomInt, timingSafeEqual } from "node:crypto";
 import {
   type AdminAuthEvents,
-  type AdminPageQuery,
+  type AdminDetectionQuery,
+  type AdminSignInQuery,
   type AuthEvents,
   type AuthSecurityDetections,
-  adminAuthEventsSchema,
   authEventsSchema,
-  authSecurityDetectionsSchema,
   type CookieConsent,
   type CookieConsentUpdate,
   cookieConsentSchema,
@@ -31,6 +30,7 @@ import {
   type IdentityPrefsUpdate,
   type IdentityProfileUpdate,
   type IdentityRole,
+  type IdentityRoleErrorCode,
   type IdentitySession,
   type IdentityVerifyResponse,
   identityAccountUpdateSchema,
@@ -53,6 +53,7 @@ import {
   identityPrefsSchema,
   identityPrefsUpdateSchema,
   identityProfileUpdateSchema,
+  identityRoleErrorSchema,
   identitySessionSchema,
   identitySocialLoginSchema,
   identityVerifyRequestSchema,
@@ -71,6 +72,7 @@ import {
   conversationMessage,
   conversationParticipant,
   country,
+  entitlement,
   identityProvider,
   jerseyDraft,
   moderationBlock,
@@ -83,6 +85,7 @@ import {
   userJerseyPhoto,
   verification,
   visionLog,
+  wishlistEntry,
 } from "@kit/db";
 import type { AuthEventKind } from "@kit/domain";
 import {
@@ -91,13 +94,15 @@ import {
   ConflictException,
   forwardRef,
   GoneException,
+  HttpException,
+  HttpStatus,
   Inject,
   Injectable,
   NotFoundException,
   UnauthorizedException,
 } from "@nestjs/common";
 import bcrypt from "bcryptjs";
-import { and, desc, eq, inArray, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, or, sql } from "drizzle-orm";
 import { recordStaffAction } from "../audit/staff-audit.js";
 import { BillingService } from "../billing/billing.service.js";
 import { collectorImageContentType } from "../collection/image-content-type.js";
@@ -110,7 +115,9 @@ import { DB, type DbToken } from "../db/db.module.js";
 import { ModerationService } from "../moderation/moderation.service.js";
 import { loadNotificationPrefs, saveNotificationPrefs } from "../notify/notification-prefs.js";
 import { NotifyService } from "../notify/notify.service.js";
+import { throwAccountSuspended } from "./account-suspended.js";
 import { AUTH, type AuthInstance } from "./auth.js";
+import { listDetections, listSignIns, reviewDetection } from "./auth-ops-lists.js";
 import { AuthThrottleService, tooManyLoginAttempts } from "./auth-throttle.service.js";
 import type { IdTokenVerifierAdapter, VerifiedIdToken } from "./id-token.adapter.js";
 import { ID_TOKEN_VERIFIER } from "./id-token.token.js";
@@ -188,6 +195,14 @@ function hasR2Config(): boolean {
       process.env.R2_BUCKET &&
       process.env.R2_ACCESS_KEY_ID &&
       process.env.R2_SECRET_ACCESS_KEY,
+  );
+}
+
+/** A refused delete that would leave no Staff account, with the same shape as a refused demote. */
+function throwStaffGuard(code: IdentityRoleErrorCode, message: string): never {
+  throw new HttpException(
+    { statusCode: HttpStatus.CONFLICT, ...identityRoleErrorSchema.parse({ code, message }) },
+    HttpStatus.CONFLICT,
   );
 }
 
@@ -379,6 +394,8 @@ export class IdentityService {
       .limit(1);
 
     if (existingUser) {
+      // Before the e-mail is marked verified and the provider linked.
+      await this.refuseSuspended(existingUser.id);
       const [updated] = await this.db
         .update(user)
         .set({ emailVerified: true })
@@ -775,6 +792,7 @@ export class IdentityService {
   async verifyEmail(rawBody: unknown): Promise<IdentityVerifyResponse> {
     const { token } = identityVerifyRequestSchema.parse(rawBody);
     const userId = await this.consumeAuthToken(token, "verify");
+    await this.refuseSuspended(userId);
     await this.db.update(user).set({ emailVerified: true }).where(eq(user.id, userId));
     return identityVerifyResponseSchema.parse({ emailVerified: true });
   }
@@ -809,6 +827,7 @@ export class IdentityService {
   async completePasswordReset(rawBody: unknown): Promise<IdentityPasswordResetAccepted> {
     const { token, password } = identityPasswordResetCompleteSchema.parse(rawBody);
     const userId = await this.consumeAuthToken(token, "reset");
+    await this.refuseSuspended(userId);
     const passwordHash = await hash(password, 12);
     await this.db.update(user).set({ passwordHash }).where(eq(user.id, userId));
     await this.db.delete(session).where(eq(session.userId, userId));
@@ -831,24 +850,9 @@ export class IdentityService {
     return this.listAuthEventsForUser(userId);
   }
 
-  async listAllAuthEvents({ limit, offset }: AdminPageQuery): Promise<AdminAuthEvents> {
-    const rows = await this.db
-      .select({
-        id: authEvent.id,
-        kind: authEvent.kind,
-        userId: authEvent.userId,
-        provider: authEvent.provider,
-        createdAt: authEvent.createdAt,
-      })
-      .from(authEvent)
-      .orderBy(desc(authEvent.createdAt), desc(authEvent.id))
-      .limit(limit)
-      .offset(offset);
-
-    return adminAuthEventsSchema.parse({
-      total: await this.db.$count(authEvent),
-      rows: this.parseAuthEvents(rows).events,
-    });
+  /** Sign-ins on the Security place (ticket 49). */
+  async listAllAuthEvents(query: AdminSignInQuery): Promise<AdminAuthEvents> {
+    return listSignIns(this.db, query);
   }
 
   async listCollectorAuthEvents(userId: string): Promise<AuthEvents> {
@@ -909,34 +913,24 @@ export class IdentityService {
   }
 
   /** The stored detections. Reading them neither writes nor calls Sentinel. */
-  async listAuthSecurityDetections({
-    limit,
-    offset,
-  }: AdminPageQuery): Promise<AuthSecurityDetections> {
-    const rows = await this.db
-      .select({
-        id: authSecurityDetection.id,
-        kind: authSecurityDetection.kind,
-        userId: authSecurityDetection.userId,
-        summary: authSecurityDetection.summary,
-        detectedAt: authSecurityDetection.detectedAt,
-      })
-      .from(authSecurityDetection)
-      .orderBy(desc(authSecurityDetection.detectedAt), desc(authSecurityDetection.id))
-      .limit(limit)
-      .offset(offset);
+  async listAuthSecurityDetections(query: AdminDetectionQuery): Promise<AuthSecurityDetections> {
+    return listDetections(this.db, query);
+  }
 
-    return authSecurityDetectionsSchema.parse({
-      total: await this.db.$count(authSecurityDetection),
-      rows: rows.map((row) => ({ ...row, detectedAt: row.detectedAt.toISOString() })),
-    });
+  /** Staff marks an open detection reviewed, with its audit record (ticket 49). */
+  async reviewAuthSecurityDetection(
+    actorId: string,
+    detectionId: string,
+    reason: string,
+  ): Promise<void> {
+    await reviewDetection(this.db, actorId, detectionId, reason);
   }
 
   /** Pulls Sentinel and stores what it detected: all of it or none. */
   async refreshAuthSecurityDetections(): Promise<void> {
     const pulled = await this.pullSentinelDetections();
     await this.db.transaction(async (tx) => {
-      for (const { sentinelId, kind, userId, summary, detectedAt } of pulled) {
+      for (const { sentinelId, kind, userId, summary, severity, detectedAt } of pulled) {
         await tx
           .insert(authSecurityDetection)
           .values({
@@ -945,14 +939,17 @@ export class IdentityService {
             // Sentinel can name a user who has deleted the account since.
             userId: userId && sql`(select ${user.id} from ${user} where ${user.id} = ${userId})`,
             summary,
+            severity,
             detectedAt,
           })
           .onConflictDoUpdate({
             target: authSecurityDetection.sentinelId,
+            // A review stays: Sentinel naming the detection again does not reopen it.
             set: {
               kind,
               userId: sql`excluded.user_id`,
               summary,
+              severity,
               detectedAt,
               updatedAt: new Date(),
             },
@@ -1089,7 +1086,22 @@ export class IdentityService {
     });
   }
 
-  async exportAccountData(userId: string): Promise<IdentityExport> {
+  /**
+   * The Collector's data export, for the Collector or for Staff on their request (`byStaff`). One
+   * implementation for both. A Staff export is recorded before anything is read: no record, no
+   * answer.
+   */
+  async exportAccountData(userId: string, byStaff?: { actorId: string }): Promise<IdentityExport> {
+    if (byStaff) {
+      await this.requireUser(userId);
+      await recordStaffAction(this.db, {
+        actorId: byStaff.actorId,
+        action: "user.exported",
+        target: { type: "user", id: userId },
+        before: null,
+        after: null,
+      });
+    }
     const [found] = await this.db
       .select({
         id: user.id,
@@ -1171,12 +1183,24 @@ export class IdentityService {
     await this.db.update(user).set({ passwordHash }).where(eq(user.id, userId));
   }
 
-  async deleteAccount(userId: string): Promise<void> {
+  /**
+   * Deletes an account, by the Collector themselves or by Staff on their request (`byStaff`). One
+   * implementation for both. Refuses the last Staff account, and Staff deleting themselves here;
+   * the Staff rows are locked while it counts, so two deletes cannot each leave the other as the
+   * last one.
+   */
+  async deleteAccount(
+    userId: string,
+    byStaff?: { actorId: string; reason: string },
+  ): Promise<void> {
     const [account] = await this.db
       .select({ email: user.email })
       .from(user)
       .where(eq(user.id, userId))
       .limit(1);
+    if (byStaff && !account) {
+      throw new NotFoundException("User not found");
+    }
     // Composed before the data is removed; it carries the address and nothing else.
     const deliverConfirmation = account
       ? this.notifyService.prepare({ kind: "account-deleted", to: account.email, data: {} })
@@ -1199,6 +1223,32 @@ export class IdentityService {
     const conversationIds = participantConversations.map((row) => row.id);
 
     await this.db.transaction(async (tx) => {
+      const staff = await tx
+        .select({ id: user.id, suspendedAt: user.suspendedAt })
+        .from(user)
+        .where(eq(user.role, "admin"))
+        .orderBy(asc(user.id))
+        .for("update");
+      const isStaff = staff.some((row) => row.id === userId);
+      // A Suspended Staff account cannot sign in, so it does not count as one that remains.
+      const activeStaff = staff.filter((row) => row.suspendedAt === null);
+      if (byStaff && byStaff.actorId === userId) {
+        throwStaffGuard("SELF_DELETE", "You cannot delete your own account from Admin.");
+      }
+      if (activeStaff.some((row) => row.id === userId) && activeStaff.length <= 1) {
+        throwStaffGuard("LAST_ADMIN_DELETE", "At least one Staff access account must remain.");
+      }
+      if (byStaff) {
+        await recordStaffAction(tx, {
+          actorId: byStaff.actorId,
+          action: "user.deleted",
+          target: { type: "user", id: userId },
+          before: { role: isStaff ? "admin" : "user" },
+          after: null,
+          reason: byStaff.reason,
+        });
+      }
+
       if (conversationIds.length > 0) {
         await tx
           .delete(conversationMessage)
@@ -1228,6 +1278,13 @@ export class IdentityService {
         await tx.delete(userJersey).where(eq(userJersey.userId, userId));
       }
 
+      // Blocks either way, wishes and the entitlement row belong to this account only. Reports
+      // stay for Staff: they carry the id without a foreign key.
+      await tx
+        .delete(moderationBlock)
+        .where(or(eq(moderationBlock.blockerId, userId), eq(moderationBlock.blockedId, userId)));
+      await tx.delete(wishlistEntry).where(eq(wishlistEntry.userId, userId));
+      await tx.delete(entitlement).where(eq(entitlement.userId, userId));
       await tx.delete(collectionShortcut).where(eq(collectionShortcut.userId, userId));
       await tx.delete(identityProvider).where(eq(identityProvider.userId, userId));
       await tx.delete(notificationPreference).where(eq(notificationPreference.userId, userId));
@@ -1686,13 +1743,26 @@ export class IdentityService {
     return row.identifier.slice(kind.length + 1);
   }
 
+  /** Every route that signs a User in makes its session here, so a Suspended User gets none. */
   private async createSessionToken(userId: string): Promise<string> {
+    await this.refuseSuspended(userId);
     const ctx = await this.auth.$context;
     const created = await ctx.internalAdapter.createSession(userId);
     if (!created?.token) {
       throw new UnauthorizedException();
     }
     return created.token;
+  }
+
+  private async refuseSuspended(userId: string): Promise<void> {
+    const [row] = await this.db
+      .select({ suspendedAt: user.suspendedAt })
+      .from(user)
+      .where(eq(user.id, userId))
+      .limit(1);
+    if (row && row.suspendedAt !== null) {
+      throwAccountSuspended(HttpStatus.FORBIDDEN);
+    }
   }
 
   private async listAuthEventsForUser(userId: string): Promise<AuthEvents> {

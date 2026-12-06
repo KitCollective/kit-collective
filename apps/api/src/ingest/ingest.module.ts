@@ -13,5 +13,7 @@ import { INGEST_POOL, ingestPoolFrom } from "./ingest-pool.js";
     IngestHmacGuard,
     { provide: INGEST_POOL, inject: [DB], useFactory: (db: DbToken) => ingestPoolFrom(db) },
   ],
+  // Admin's ingest routes call the same service as the signed API.
+  exports: [IngestService],
 })
 export class IngestModule {}

@@ -21,10 +21,12 @@ import {
   visionLog,
 } from "@kit/db";
 import type { KitType, LabelKind, LabelLocale } from "@kit/domain";
-import { Inject, Injectable, Logger } from "@nestjs/common";
+import { Inject, Injectable, Logger, Optional } from "@nestjs/common";
 import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { createMemoryObjectStore, type ObjectStoreAdapter } from "../collection/object-store.js";
 import { DB } from "../db/db.module.js";
 import { SortingNoticeService } from "../notify/push/sorting-notice.service.js";
+import { IDENTITY_SUGGEST_PHOTO_CAP } from "./identity-photos-from-suggest.js";
 import type {
   VisionAdapter,
   VisionGroupingPhotoInput,
@@ -40,12 +42,49 @@ import {
   resolveIdentityJob,
   serializeConfidences,
 } from "./vision-confidence.js";
+import { GroupingPiles, groupingFeedDone, nextGroupingChunk } from "./vision-grouping-chunks.js";
 import {
   parseGroupingResult,
   resolveGroupingStatus,
   serializeGroupingResult,
   shouldPreselectGrouping,
 } from "./vision-grouping-confidence.js";
+import {
+  appendPhotoKeys,
+  feedOf,
+  GROUPING_FEED_MAX_PHOTOS,
+  type GroupingFeedState,
+  groupingPhotoKey,
+  openFeedState,
+  parseFeedState,
+  parsePhotoKeyList,
+  photoIdOfGroupingKey,
+  serializeFeedState,
+} from "./vision-grouping-feed.js";
+import { groupingThumbFromUpload } from "./vision-grouping-thumb.js";
+import {
+  ONLY_ATTEMPT,
+  VISION_READ_BACKOFF_MS,
+  type VisionJobAttempt,
+  VisionTransientError,
+  visionJobAttempts,
+  visionReadBackoffMs,
+} from "./vision-read-retry.js";
+import { stackIdOf, stacksToRead } from "./vision-stack-reads.js";
+
+/** Where the photos of a batch-fed grouping job are kept between upload and grouping (R2). */
+export const VISION_PHOTO_STORE = Symbol("VISION_PHOTO_STORE");
+
+/** The first wait between tries of a read run in this process; tests make it short. */
+export const VISION_READ_BACKOFF = Symbol("VISION_READ_BACKOFF");
+
+/** Why an append or finish was refused; the controller turns it into an HTTP answer. */
+export class GroupingFeedRefusal extends Error {
+  constructor(readonly reason: "not-found" | "closed" | "too-many") {
+    super(`Grouping job ${reason}`);
+    this.name = "GroupingFeedRefusal";
+  }
+}
 
 export const VISION_QUEUE_NAME = "vision";
 
@@ -68,17 +107,55 @@ export type VisionJobPayload = {
   identityPhotos?: VisionIdentityPhotoInput[];
   groupingPhotos?: VisionGroupingPhotoInput[];
   groupingPriorGroups?: Array<{ photoIds: string[] }>;
+  /** A grouping job fed in batches: sort what has arrived, photos come from the photo store. */
+  groupingFeed?: true;
+  /** An identity read of one stack of a batch-fed grouping job; photos from the photo store. */
+  stackRead?: { groupingJobId: string; photoKeys: string[] };
 };
+
+type VisionEnqueue = (payload: VisionJobPayload) => void;
 
 @Injectable()
 export class VisionService {
   private readonly logger = new Logger(VisionService.name);
+  /** One feed step per job at a time in this process; the row lock guards across processes. */
+  private readonly feedSteps = new Map<string, Promise<void>>();
+  private readonly photoStore: ObjectStoreAdapter;
+  private readonly readBackoffMs: number;
+  /** How a stack read is started; the queue sets it, alone it runs in this process. */
+  private enqueue: VisionEnqueue = (payload) => this.runInProcess(payload);
 
   constructor(
     @Inject(DB) private readonly db: Db,
     @Inject(VISION_ADAPTER) private readonly adapter: VisionAdapter,
     private readonly sortingNotice: SortingNoticeService,
-  ) {}
+    @Optional() @Inject(VISION_PHOTO_STORE) photoStore?: ObjectStoreAdapter,
+    @Optional() @Inject(VISION_READ_BACKOFF) readBackoffMs?: number,
+  ) {
+    this.photoStore = photoStore ?? createMemoryObjectStore();
+    this.readBackoffMs = readBackoffMs ?? VISION_READ_BACKOFF_MS;
+  }
+
+  /**
+   * Runs a job in this process, without a queue, with the tries the queue would give it. A job
+   * waiting here is lost if the process stops: its read stays `pending`.
+   */
+  runInProcess(payload: VisionJobPayload, failedTries = 0): void {
+    const final = failedTries + 1 >= visionJobAttempts(payload);
+    const start = () => {
+      void this.processJob(payload, { final }).catch((error: unknown) => {
+        // Vision is fail-open: background inference must not crash the process.
+        if (error instanceof VisionTransientError && !final) {
+          this.runInProcess(payload, failedTries + 1);
+        }
+      });
+    };
+    if (failedTries === 0) {
+      setImmediate(start);
+    } else {
+      setTimeout(start, visionReadBackoffMs(failedTries, this.readBackoffMs));
+    }
+  }
 
   async createJob(
     userId: string,
@@ -109,9 +186,30 @@ export class VisionService {
     enqueue(payload);
   }
 
-  async processJob(payload: VisionJobPayload): Promise<void> {
+  /** The queue the stack reads of a batch-fed grouping job go to. */
+  useQueue(enqueue: VisionEnqueue): void {
+    this.enqueue = enqueue;
+  }
+
+  /**
+   * Runs one try of a job. A read that failed for a reason that may pass throws
+   * `VisionTransientError` unless this is its last try, and leaves its row `pending`.
+   */
+  async processJob(
+    payload: VisionJobPayload,
+    attempt: VisionJobAttempt = ONLY_ATTEMPT,
+  ): Promise<void> {
+    if (payload.kind === "grouping" && payload.groupingFeed) {
+      await this.stepGroupingFeed(payload.jobId, payload.userId);
+      return;
+    }
     if (payload.kind === "grouping") {
       await this.processGroupingJob(payload);
+      return;
+    }
+
+    if (payload.stackRead && !(await this.isPending(payload.jobId))) {
+      // The queue ran this read again: its answer stands, and its photos may be gone.
       return;
     }
 
@@ -119,7 +217,9 @@ export class VisionService {
     let status: VisionJobStatus = "noop";
 
     try {
-      const photos = payload.identityPhotos ?? [];
+      const photos = payload.stackRead
+        ? await this.loadStackPhotos(payload.stackRead.photoKeys)
+        : (payload.identityPhotos ?? []);
       if (photos.length === 0) {
         throw new Error("Identity vision job missing photo bytes");
       }
@@ -127,7 +227,11 @@ export class VisionService {
       const resolved = resolveIdentityJob(result);
       status = resolved.status;
       result = resolved.storedResult;
-    } catch {
+    } catch (error) {
+      if (error instanceof VisionTransientError && !attempt.final) {
+        this.logger.warn(`Vision read ${payload.jobId} is tried again: ${error.message}`);
+        throw error;
+      }
       status = "failed";
     }
 
@@ -149,9 +253,18 @@ export class VisionService {
           model: result?.model ?? null,
           updatedAt: new Date(),
         })
-        .where(eq(visionLog.id, payload.jobId));
+        .where(
+          payload.stackRead
+            ? and(eq(visionLog.id, payload.jobId), eq(visionLog.status, "pending"))
+            : eq(visionLog.id, payload.jobId),
+        );
     } catch {
       // Fail open — a late or orphaned worker must not reject the Save path.
+    }
+    if (payload.stackRead) {
+      await this.settleStackReads(payload.stackRead.groupingJobId, payload.userId).catch(() => {
+        // Fail open: the next read that ends settles the job.
+      });
     }
   }
 
@@ -231,6 +344,435 @@ export class VisionService {
     }
   }
 
+  /** Opens a grouping job that receives its photos in batches. */
+  async openGroupingFeed(
+    userId: string,
+    input: { sessionId?: string; priorGroups?: Array<{ photoIds: string[] }> },
+  ): Promise<string> {
+    const [row] = await this.db
+      .insert(visionLog)
+      .values({
+        userId,
+        kind: "grouping",
+        status: "pending",
+        photoKeys: JSON.stringify([]),
+        groupingResult: serializeFeedState(openFeedState(input)),
+      })
+      .returning({ id: visionLog.id });
+    if (!row) {
+      throw new Error("Could not create vision job");
+    }
+    return row.id;
+  }
+
+  /**
+   * Keeps one batch of photos in the photo store and on the job, in upload order. A photo sent
+   * again keeps its place. Returns how many photos the job has. The caller enqueues a step.
+   */
+  async appendGroupingPhotos(
+    userId: string,
+    jobId: string,
+    photos: Array<{ photoId: string; bytes: Uint8Array }>,
+  ): Promise<number> {
+    const before = await this.openFeedRow(userId, jobId);
+    const keys = photos.map((photo) => groupingPhotoKey(jobId, photo.photoId));
+    if (appendPhotoKeys(before.keys, keys).length > GROUPING_FEED_MAX_PHOTOS) {
+      throw new GroupingFeedRefusal("too-many");
+    }
+    await Promise.all(
+      photos.map((photo, index) => this.photoStore.putObject(keys[index] ?? "", photo.bytes)),
+    );
+    return this.db.transaction(async (tx) => {
+      const [row] = await tx
+        .select({ photoKeys: visionLog.photoKeys, groupingResult: visionLog.groupingResult })
+        .from(visionLog)
+        .where(eq(visionLog.id, jobId))
+        .for("update");
+      const state = parseFeedState(row?.groupingResult);
+      if (!row || !state || state.feed.finished) {
+        throw new GroupingFeedRefusal("closed");
+      }
+      const next = appendPhotoKeys(parsePhotoKeyList(row.photoKeys), keys);
+      await tx
+        .update(visionLog)
+        .set({ photoKeys: JSON.stringify(next), updatedAt: new Date() })
+        .where(eq(visionLog.id, jobId));
+      return next.length;
+    });
+  }
+
+  /** No more photos come: the rest is sorted as the last call. The caller enqueues a step. */
+  async finishGroupingFeed(userId: string, jobId: string): Promise<void> {
+    await this.openFeedRow(userId, jobId, { allowFinished: true });
+    await this.db.transaction(async (tx) => {
+      const [row] = await tx
+        .select({ groupingResult: visionLog.groupingResult })
+        .from(visionLog)
+        .where(eq(visionLog.id, jobId))
+        .for("update");
+      const state = parseFeedState(row?.groupingResult);
+      if (!state || state.feed.finished) {
+        return;
+      }
+      state.feed.finished = true;
+      await tx
+        .update(visionLog)
+        .set({ groupingResult: serializeFeedState(state), updatedAt: new Date() })
+        .where(eq(visionLog.id, jobId));
+    });
+  }
+
+  private async openFeedRow(
+    userId: string,
+    jobId: string,
+    { allowFinished = false }: { allowFinished?: boolean } = {},
+  ): Promise<{ keys: string[] }> {
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(jobId)) {
+      throw new GroupingFeedRefusal("not-found");
+    }
+    const [row] = await this.db
+      .select({
+        userId: visionLog.userId,
+        kind: visionLog.kind,
+        status: visionLog.status,
+        photoKeys: visionLog.photoKeys,
+        groupingResult: visionLog.groupingResult,
+      })
+      .from(visionLog)
+      .where(eq(visionLog.id, jobId))
+      .limit(1);
+    const state = parseFeedState(row?.groupingResult);
+    if (!row || row.userId !== userId || row.kind !== "grouping" || !state) {
+      throw new GroupingFeedRefusal("not-found");
+    }
+    if (row.status !== "pending" || (state.feed.finished && !allowFinished)) {
+      throw new GroupingFeedRefusal("closed");
+    }
+    return { keys: parsePhotoKeyList(row.photoKeys) };
+  }
+
+  /**
+   * Sorts what has arrived on a batch-fed job: a call for every full chunk waiting, the rest once
+   * the job is finished, then marks it ready. Steps of one job run one after another.
+   */
+  stepGroupingFeed(jobId: string, userId: string): Promise<void> {
+    const previous = this.feedSteps.get(jobId) ?? Promise.resolve();
+    const step = previous
+      .then(() => this.runGroupingFeed(jobId, userId))
+      .catch(() => {
+        // Fail open: the job stays pending and the next step or the app's wait takes over.
+      })
+      .finally(() => {
+        if (this.feedSteps.get(jobId) === step) {
+          this.feedSteps.delete(jobId);
+        }
+      });
+    this.feedSteps.set(jobId, step);
+    return step;
+  }
+
+  private async runGroupingFeed(jobId: string, userId: string): Promise<void> {
+    for (;;) {
+      const [row] = await this.db
+        .select({
+          status: visionLog.status,
+          photoKeys: visionLog.photoKeys,
+          groupingResult: visionLog.groupingResult,
+        })
+        .from(visionLog)
+        .where(eq(visionLog.id, jobId))
+        .limit(1);
+      const state = parseFeedState(row?.groupingResult);
+      if (!row || !state || row.status !== "pending") {
+        return;
+      }
+      const keys = parsePhotoKeyList(row.photoKeys);
+      const feed = feedOf(state, keys.length);
+      if (groupingFeedDone(feed)) {
+        await this.closeGroupingFeed(jobId, userId, state, keys);
+        return;
+      }
+      const chunk = nextGroupingChunk(feed);
+      if (!chunk) {
+        return;
+      }
+      const piles = GroupingPiles.resume(state.feed.priorGroups, state.groups);
+      const fresh = await this.loadGroupingPhotos(keys.slice(chunk.start, chunk.end));
+      const tailIds = piles.tailAfter(
+        photoIdOfGroupingKey(keys[chunk.start - 1] ?? "") ?? undefined,
+      );
+      const tail = await this.loadGroupingPhotos(tailIds.map((id) => groupingPhotoKey(jobId, id)));
+      const answered =
+        fresh.length > 0 &&
+        (await piles.runCall(fresh, tail, async (shown, carried) => {
+          if (!this.adapter.inferGrouping) {
+            return null;
+          }
+          const result = await this.adapter.inferGrouping(
+            shown,
+            { priorGroups: carried, chunkSize: shown.length },
+            { userId },
+          );
+          return result?.groups ?? null;
+        }));
+      const moved = await this.saveGroupingStep(jobId, chunk.start, (latest) => ({
+        groups: piles.grown(),
+        feed: {
+          ...latest.feed,
+          consumed: chunk.end,
+          calls: latest.feed.calls + 1,
+          answered: latest.feed.answered + (answered ? 1 : 0),
+        },
+      }));
+      // Counts only: never photo bytes or ids.
+      this.logger.log(
+        `Vision grouping job step: photos ${chunk.start + 1}-${chunk.end} of ${keys.length}${
+          feed.finished ? "" : "+"
+        }, ${answered ? "answered" : "no groups"}${moved ? "" : ", lost a race and was dropped"}`,
+      );
+      if (moved) {
+        await this.startStackReads(jobId, userId);
+      }
+    }
+  }
+
+  /** Writes a step's piles unless another step has moved the job on; keeps a later finish. */
+  private async saveGroupingStep(
+    jobId: string,
+    consumedBefore: number,
+    next: (latest: GroupingFeedState) => GroupingFeedState,
+  ): Promise<boolean> {
+    return this.db.transaction(async (tx) => {
+      const [row] = await tx
+        .select({ status: visionLog.status, groupingResult: visionLog.groupingResult })
+        .from(visionLog)
+        .where(eq(visionLog.id, jobId))
+        .for("update");
+      const latest = parseFeedState(row?.groupingResult);
+      if (!row || !latest || row.status !== "pending" || latest.feed.consumed !== consumedBefore) {
+        return false;
+      }
+      await tx
+        .update(visionLog)
+        .set({ groupingResult: serializeFeedState(next(latest)), updatedAt: new Date() })
+        .where(eq(visionLog.id, jobId));
+      return true;
+    });
+  }
+
+  private async closeGroupingFeed(
+    jobId: string,
+    userId: string,
+    state: GroupingFeedState,
+    keys: string[],
+  ): Promise<void> {
+    const groups = state.groups;
+    const status: VisionJobStatus = groups.length > 0 ? "ready" : "noop";
+    const [closed] = await this.db
+      .update(visionLog)
+      .set({
+        status,
+        confidences:
+          groups.length > 0
+            ? serializeConfidences({
+                overall: Math.max(...groups.map((group) => group.confidence)),
+              })
+            : null,
+        updatedAt: new Date(),
+      })
+      .where(and(eq(visionLog.id, jobId), eq(visionLog.status, "pending")))
+      .returning({ id: visionLog.id });
+    if (!closed) {
+      return;
+    }
+    this.logger.log(
+      `Vision grouping job closed: ${keys.length} photos, ${groups.length} piles, ${state.feed.answered}/${state.feed.calls} calls answered`,
+    );
+    // The last stacks are read now; the Collector hears once every stack is read.
+    await this.startStackReads(jobId, userId);
+    await this.settleStackReads(jobId, userId);
+  }
+
+  /**
+   * Starts the identity read of every stack no later call can change, once each: an identity
+   * job per stack, read from the uploaded photos while the rest are still being grouped.
+   */
+  private async startStackReads(jobId: string, userId: string): Promise<void> {
+    const started = await this.db.transaction(async (tx) => {
+      const [row] = await tx
+        .select({ photoKeys: visionLog.photoKeys, groupingResult: visionLog.groupingResult })
+        .from(visionLog)
+        .where(eq(visionLog.id, jobId))
+        .for("update");
+      const state = parseFeedState(row?.groupingResult);
+      if (!row || !state || state.feed.readsSettled) {
+        return [];
+      }
+      const stacks = stacksToRead(state, parsePhotoKeyList(row.photoKeys));
+      if (stacks.length === 0) {
+        return [];
+      }
+      const reads = await tx
+        .insert(visionLog)
+        .values(
+          stacks.map(() => ({ userId, kind: "identity" as const, status: "pending" as const })),
+        )
+        .returning({ id: visionLog.id });
+      const begun = stacks.map((stack, index) => ({
+        stackId: stackIdOf(stack) ?? "",
+        jobId: reads[index]?.id ?? "",
+        photoIds: stack.photoIds,
+      }));
+      state.feed.reads.push(
+        ...begun.map(({ stackId, jobId: readId }) => ({ stackId, jobId: readId })),
+      );
+      await tx
+        .update(visionLog)
+        .set({ groupingResult: serializeFeedState(state), updatedAt: new Date() })
+        .where(eq(visionLog.id, jobId));
+      return begun;
+    });
+    for (const read of started) {
+      this.enqueue({
+        jobId: read.jobId,
+        userId,
+        kind: "identity",
+        stackRead: {
+          groupingJobId: jobId,
+          photoKeys: read.photoIds
+            .slice(0, IDENTITY_SUGGEST_PHOTO_CAP)
+            .map((photoId) => groupingPhotoKey(jobId, photoId)),
+        },
+      });
+    }
+    if (started.length > 0) {
+      this.logger.log(`Vision grouping job: ${started.length} stack read(s) started`);
+    }
+  }
+
+  /**
+   * Once the job is grouped and every stack is read (or failed): the photos go, and the
+   * Collector is told once how many jerseys are ready. Nothing on a later call.
+   */
+  private async settleStackReads(jobId: string, userId: string): Promise<void> {
+    const settled = await this.db.transaction(async (tx) => {
+      const [row] = await tx
+        .select({
+          status: visionLog.status,
+          photoKeys: visionLog.photoKeys,
+          groupingResult: visionLog.groupingResult,
+        })
+        .from(visionLog)
+        .where(eq(visionLog.id, jobId))
+        .for("update");
+      const state = parseFeedState(row?.groupingResult);
+      if (!row || !state || row.status === "pending" || state.feed.readsSettled) {
+        return null;
+      }
+      const readIds = state.feed.reads.map((read) => read.jobId);
+      const reads =
+        readIds.length > 0
+          ? await tx
+              .select({ status: visionLog.status })
+              .from(visionLog)
+              .where(inArray(visionLog.id, readIds))
+          : [];
+      if (reads.some((read) => read.status === "pending")) {
+        return null;
+      }
+      state.feed.readsSettled = true;
+      await tx
+        .update(visionLog)
+        .set({ photoKeys: null, groupingResult: serializeFeedState(state), updatedAt: new Date() })
+        .where(eq(visionLog.id, jobId));
+      return {
+        keys: parsePhotoKeyList(row.photoKeys),
+        stacks: reads.length,
+        ready: reads.filter((read) => read.status === "ready").length,
+        sessionId: state.feed.sessionId,
+      };
+    });
+    if (!settled) {
+      return;
+    }
+    this.logger.log(`Vision grouping job read: ${settled.ready} of ${settled.stacks} stacks ready`);
+    if (settled.sessionId && settled.ready > 0) {
+      this.sortingNotice.jerseysRead({
+        jobId,
+        userId,
+        sessionId: settled.sessionId,
+        count: settled.ready,
+      });
+    }
+    // The photos were only kept for grouping and reading.
+    for (const key of settled.keys) {
+      await this.photoStore.deleteObject(key).catch(() => undefined);
+    }
+  }
+
+  private async isPending(jobId: string): Promise<boolean> {
+    const [row] = await this.db
+      .select({ status: visionLog.status })
+      .from(visionLog)
+      .where(eq(visionLog.id, jobId))
+      .limit(1);
+    return row?.status === "pending";
+  }
+
+  /** The photos of one stack at the size they were uploaded; a photo that is gone is left out. */
+  private async loadStackPhotos(keys: string[]): Promise<VisionIdentityPhotoInput[]> {
+    const loaded = await Promise.all(
+      keys.map(async (key) => {
+        const bytes = await this.photoStore.getObject(key);
+        return bytes ? [{ bytes }] : [];
+      }),
+    );
+    return loaded.flat();
+  }
+
+  /** A grouping's stacks with the state of their reads, for a job fed in batches. */
+  private async withStackReads(
+    grouping: VisionGroupingSuggestions,
+    state: GroupingFeedState | null,
+  ): Promise<VisionGroupingSuggestions> {
+    const reads = state?.feed.reads ?? [];
+    if (reads.length === 0) {
+      return grouping;
+    }
+    const rows = await this.db
+      .select({ id: visionLog.id, status: visionLog.status })
+      .from(visionLog)
+      .where(
+        inArray(
+          visionLog.id,
+          reads.map((read) => read.jobId),
+        ),
+      );
+    const statusOf = new Map(rows.map((row) => [row.id, row.status]));
+    const readOf = new Map(reads.map((read) => [read.stackId, read.jobId]));
+    return {
+      groups: grouping.groups.map((group) => {
+        const jobId = readOf.get(stackIdOf(group) ?? "");
+        const status = jobId ? statusOf.get(jobId) : undefined;
+        return jobId && status ? { ...group, read: { jobId, status } } : group;
+      }),
+    };
+  }
+
+  /** The photos behind `keys` made small for grouping; a photo that is gone is left out. */
+  private async loadGroupingPhotos(
+    keys: string[],
+  ): Promise<Array<{ photoId: string; bytes: Uint8Array }>> {
+    const loaded = await Promise.all(
+      keys.map(async (key) => {
+        const photoId = photoIdOfGroupingKey(key);
+        const bytes = photoId ? await this.photoStore.getObject(key) : null;
+        return photoId && bytes ? [{ photoId, bytes: await groupingThumbFromUpload(bytes) }] : [];
+      }),
+    );
+    return loaded.flat();
+  }
+
   async findActiveJobForDraft(userId: string, draftId: string): Promise<string | null> {
     const [row] = await this.db
       .select({ id: visionLog.id })
@@ -300,10 +842,13 @@ export class VisionService {
     if (row.status !== "ready") {
       // A large grouping shows the piles found so far while it runs. Older apps wait for
       // `ready` and never read `grouping` on a pending job.
-      const sofar =
+      const piles =
         row.kind === "grouping" && row.status === "pending"
           ? parseGroupingResult(row.groupingResult)
           : null;
+      const sofar = piles
+        ? await this.withStackReads(piles, parseFeedState(row.groupingResult))
+        : null;
       return {
         jobId: row.id,
         status: row.status,
@@ -313,8 +858,8 @@ export class VisionService {
     }
 
     if (row.kind === "grouping") {
-      const grouping = parseGroupingResult(row.groupingResult);
-      if (!grouping) {
+      const piles = parseGroupingResult(row.groupingResult);
+      if (!piles) {
         return {
           jobId: row.id,
           status: row.status,
@@ -322,8 +867,13 @@ export class VisionService {
         };
       }
 
-      // The app has the piles now, so it is not told about them again.
-      await this.sortingNotice.resultRead(row.id);
+      const feed = parseFeedState(row.groupingResult);
+      const grouping = await this.withStackReads(piles, feed);
+      // The app has the piles now, so it is not told about them again. A job fed in batches
+      // counts as seen only once the app has every stack read.
+      if (!feed || feed.feed.readsSettled) {
+        await this.sortingNotice.resultRead(row.id);
+      }
 
       const confidences = parseConfidences(row.confidences);
       const overall = confidences?.overall ?? 0;

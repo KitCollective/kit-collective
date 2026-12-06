@@ -3,6 +3,7 @@
  * Pure apart from the session store the state carries.
  */
 import { MAX_USER_JERSEY_PHOTOS, type PhotoRole } from "@kit/domain";
+import { markPath } from "@/catalog/side-mark";
 import { copy } from "@/locales";
 import { shortSeason } from "@/profile/profile-view-model";
 import {
@@ -126,6 +127,8 @@ export type Pile = {
   draftId: string | null;
   title: string;
   crestName: string | null;
+  /** Where the side's mark is served; null without a side. */
+  crestPath: string | null;
   photos: Array<{ uri: string; label: string; selected: boolean }>;
   /** The pill on the pile Vision was unsure it grouped right. */
   pill: string | null;
@@ -142,6 +145,7 @@ export function pilesView(
     draftId: string | null,
     title: string,
     crestName: string | null,
+    crestPath: string | null,
     uris: string[],
     doubtful = false,
   ): Pile => {
@@ -152,6 +156,7 @@ export function pilesView(
       draftId,
       title,
       crestName,
+      crestPath,
       photos: uris.map((uri, index) => ({
         uri,
         label: copy.capture.piles.photoLabel(index + 1, title),
@@ -176,10 +181,10 @@ export function pilesView(
         ? [side, season].filter(Boolean).join(" ")
         : copy.capture.common.jerseyNumber(index + 1);
       const uris = draft.photos.map((photo) => photo.uri);
-      return pile(draft.id, title, side, uris, draft.needsCheck);
+      return pile(draft.id, title, side, markPath(draft), uris, draft.needsCheck);
     });
 
   return state.unboundUris.length > 0
-    ? [...jerseys, pile(null, copy.capture.unassigned.title, null, state.unboundUris)]
+    ? [...jerseys, pile(null, copy.capture.unassigned.title, null, null, state.unboundUris)]
     : jerseys;
 }

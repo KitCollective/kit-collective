@@ -1,16 +1,15 @@
 import { useRouter } from "expo-router";
 import { useCallback, useState } from "react";
 import { fetchCollectionJerseys, resolvePhotoUrl } from "@/api/collection";
-import { fetchCurrentUser } from "@/api/identity";
+import { fetchCurrentUser, resolveAvatarUrl } from "@/api/identity";
 import { useAuth } from "@/auth/AuthProvider";
 import { copy } from "@/locales";
 import { JerseyGrid, JerseyGridLoading } from "@/profile/jersey-grid";
 import { type OwnViewTab, ownProfileView } from "@/profile/own-view-model";
-import { ProfileIdentity } from "@/profile/profile-identity";
 import { identityCaption } from "@/profile/profile-view-model";
 import { useLoaded } from "@/profile/use-loaded";
 import { useStableSafeAreaInsets } from "@/theme/use-stable-safe-area-insets";
-import { EmptyState, IconButton, Inline, Inset, Screen, Stack, Text, TextTabs } from "@/ui";
+import { Avatar, DrillHeader, EmptyState, Inset, Screen, Stack, Text, TextTabs } from "@/ui";
 
 /**
  * Se som andre: the Peer Profil as others get it, without Rapportér, Blokér or Skriv besked, and
@@ -40,9 +39,33 @@ export default function SeeAsOthersScreen() {
 
   return (
     <Screen testID="profile-own-view">
-      <Inline>
-        <IconButton icon="chevron-back" label={copy.profile.back} onPress={() => router.back()} />
-      </Inline>
+      <DrillHeader
+        title={ready?.profile.handle ?? ""}
+        caption={
+          ready
+            ? identityCaption({
+                city: ready.profile.city,
+                countryLabel: ready.profile.countryLabel,
+                showCity: ready.profile.showCity,
+                jerseyCount: ownProfileView(ready.jerseys, "all").tiles.length,
+              })
+            : null
+        }
+        mark={
+          ready ? (
+            <Avatar
+              name={ready.profile.handle}
+              label={copy.profile.avatar}
+              uri={resolveAvatarUrl(ready.profile.avatarUrl)}
+              headers={headers}
+              size="sm"
+            />
+          ) : undefined
+        }
+        backLabel={copy.profile.back}
+        onBack={() => router.back()}
+        backTestID="profile-own-view-back"
+      />
       {state.status === "loading" ? <JerseyGridLoading /> : null}
       {state.status === "error" ? (
         <EmptyState
@@ -55,18 +78,6 @@ export default function SeeAsOthersScreen() {
           bottomInset={insets.bottom}
           header={
             <Stack gap="md">
-              <ProfileIdentity
-                variant="title"
-                handle={ready.profile.handle}
-                caption={identityCaption({
-                  city: ready.profile.city,
-                  countryLabel: ready.profile.countryLabel,
-                  showCity: ready.profile.showCity,
-                  jerseyCount: ownProfileView(ready.jerseys, "all").tiles.length,
-                })}
-                avatarUrl={ready.profile.avatarUrl}
-                accessToken={accessToken}
-              />
               {ready.profile.aboutMe ? (
                 <Inset x="lg">
                   <Text variant="body">{ready.profile.aboutMe}</Text>

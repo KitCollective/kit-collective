@@ -5,6 +5,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { createMemoryRouter, RouterProvider } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AuthProvider } from "../auth/AuthProvider.js";
+import { ToastProvider } from "../components/Toast.js";
 import { CollectorUserDrillPage } from "./CollectorUserDrillPage.js";
 
 const STAFF: IdentityMe = {
@@ -69,22 +70,31 @@ async function answer(url: URL, init?: RequestInit): Promise<Response> {
       adminCount: 2,
       createdAt: "2026-01-01T00:00:00.000Z",
       monogram: "CO",
+      handle: "collector_kits",
       entitlement,
+      suspended: null,
     });
   }
   if (path === `/admin/collectors/${COLLECTOR}/auth-events`) {
     eventReads += 1;
     return json({ events: [] });
   }
-  if (path === `/admin/collectors/${COLLECTOR}/jerseys`) {
-    return json({ total: 0, rows: [] });
+  if (path === "/admin/collectors/jerseys") {
+    return json({ total: 0, totalAll: 0, facets: { visibility: [], state: [] }, rows: [] });
   }
   if (path === "/admin/audit") {
     auditReads.push(url.searchParams);
     if (url.searchParams.get("offset") !== "0") {
       await held;
     }
-    return auditFails ? json({ message: "It is down." }, 503) : json({ total, rows: records });
+    return auditFails
+      ? json({ message: "It is down." }, 503)
+      : json({
+          total,
+          totalAll: total,
+          facets: { action: [], targetType: [], actor: [] },
+          rows: records,
+        });
   }
   if (path === `/admin/collectors/${COLLECTOR}/entitlement/comp`) {
     records = [record(90, { reason: null }), ...records];
@@ -107,7 +117,9 @@ async function answer(url: URL, init?: RequestInit): Promise<Response> {
       adminCount: 3,
       createdAt: "2026-01-01T00:00:00.000Z",
       monogram: "CO",
+      handle: "collector_kits",
       entitlement,
+      suspended: null,
     });
   }
   if (path === `/admin/collectors/${COLLECTOR}/sessions/revoke`) {
@@ -128,7 +140,16 @@ async function settle() {
 
 async function open(entry = `/collectors/${COLLECTOR}`) {
   router = createMemoryRouter(
-    [{ path: "/collectors/:userId", element: <CollectorUserDrillPage /> }],
+    [
+      {
+        path: "/collectors/:userId",
+        element: (
+          <ToastProvider>
+            <CollectorUserDrillPage />
+          </ToastProvider>
+        ),
+      },
+    ],
     { initialEntries: [entry] },
   );
   await act(async () => {
@@ -168,12 +189,26 @@ function button(name: string, within: ParentNode = host): HTMLButtonElement {
   return found;
 }
 
+/** The record page's menu of actions that are not its first (ticket 46). */
+function moreActions(): HTMLButtonElement {
+  const found = host.querySelector<HTMLButtonElement>('button[aria-label="More actions"]');
+  if (!found) {
+    throw new Error("No More actions menu");
+  }
+  return found;
+}
+
 async function press(target: HTMLElement) {
   await act(async () => target.click());
   await settle();
 }
 
 const sheet = () => host.querySelector<HTMLElement>('[role="dialog"]') ?? host;
+/** The toast's message and its audit link (ticket 42). */
+const toast = () => ({
+  message: host.querySelector(".toast > span")?.textContent ?? null,
+  link: host.querySelector(".toast a")?.getAttribute("href") ?? null,
+});
 const lastAudit = () => auditReads[auditReads.length - 1];
 
 beforeEach(() => {
@@ -224,28 +259,43 @@ describe("Staff actions on the Collector page", () => {
   it("shows a Comp without a reload", async () => {
     await open();
     await press(button("Grant comp"));
-    await press(button("Save", sheet()));
+    // The confirm is named after the action (ticket 42).
+    await press(button("Grant comp", sheet()));
 
     expect(actionRows()).toHaveLength(3);
     expect(actionRows()[0]?.[2]).toBe("Comp granted");
+    expect(toast()).toEqual({
+      message: "Comp granted.",
+      link: `/audit?audit_action=entitlement.comp_granted&audit_target=user&audit_target_id=${COLLECTOR}`,
+    });
   });
 
   it("shows a role change without a reload", async () => {
     await open();
+    await press(moreActions());
     await press(button("Grant Staff access"));
     await press(button("Grant access", sheet()));
 
     expect(actionRows()[0]?.[2]).toBe("Staff access changed");
+    expect(toast()).toEqual({
+      message: "Staff access granted.",
+      link: `/audit?audit_action=staff_access.changed&audit_target=user&audit_target_id=${COLLECTOR}`,
+    });
   });
 
   it("shows a revoke, and reads the Auth events again", async () => {
     await open();
     const before = eventReads;
+    await press(moreActions());
     await press(button("Revoke sessions"));
     await press(button("Revoke sessions", sheet()));
 
     expect(actionRows()[0]?.[2]).toBe("Sessions ended");
     expect(eventReads).toBeGreaterThan(before);
+    expect(toast()).toEqual({
+      message: "Sessions revoked.",
+      link: `/audit?audit_action=sessions.revoked&audit_target=user&audit_target_id=${COLLECTOR}`,
+    });
   });
 
   it("pages past 50 without moving the jerseys", async () => {
@@ -291,7 +341,7 @@ describe("Staff actions on the Collector page", () => {
     await open();
 
     expect(section().textContent).toContain("Could not be loaded.");
-    expect(host.querySelector("h2")?.textContent).toBe("collector@example.com");
+    expect(host.querySelector(".record-header h2")?.textContent).toBe("@collector_kits");
     expect(host.querySelector(".banner-error")).toBeNull();
     expect(button("Grant comp")).toBeDefined();
   });

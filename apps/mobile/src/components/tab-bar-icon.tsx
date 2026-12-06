@@ -1,55 +1,18 @@
-import { Ionicons } from "@expo/vector-icons";
-import { type ComponentProps, useEffect, useState } from "react";
 import type { ImageSourcePropType } from "react-native";
-import { TAB_BAR_ICON_SIZE } from "@/components/tab-bar-metrics";
-
-type IoniconName = ComponentProps<typeof Ionicons>["name"];
-
-export type TabBarIconSrc = {
-  default: ImageSourcePropType;
-  selected: ImageSourcePropType;
-};
-
-const pending = new Map<string, Promise<ImageSourcePropType | null>>();
-
-function loadTabIcon(name: IoniconName): Promise<ImageSourcePropType | null> {
-  const cached = pending.get(name);
-  if (cached) {
-    return cached;
-  }
-  const next = Ionicons.getImageSource(name, TAB_BAR_ICON_SIZE, "white");
-  pending.set(name, next);
-  return next;
-}
+import type { PlaceId } from "@/navigation/place-swipe";
 
 /**
- * Native tab icon at `TAB_BAR_ICON_SIZE`. RNScreens throws if `selectedIcon`
- * arrives before `icon`, so this waits for both template images before
- * returning. Pass the result to `NativeTabs.Trigger.Icon` as a direct child.
+ * Our own tab icons (docs/design-system.md → Tab bar, revision 2026-12-03, rule 2a):
+ * filled shapes in Skjoldet's language, the same image in both states. They are
+ * black-on-transparent PNGs at `TAB_BAR_ICON_SIZE` (@1x/@2x/@3x), rendered from
+ * the vector sources in `.scratch/app-polish/tab-icons/`. Pass one to
+ * `NativeTabs.Trigger.Icon` with `renderingMode="template"` so `tintColor` applies.
+ * Samling is Skjoldet, drawn slightly smaller so the five read the same size.
  */
-export function useTabBarIconSrc(
-  outline: IoniconName,
-  filled?: IoniconName,
-): TabBarIconSrc | undefined {
-  const selectedName = filled ?? outline;
-  const [src, setSrc] = useState<TabBarIconSrc | undefined>(undefined);
-
-  useEffect(() => {
-    let active = true;
-
-    void Promise.all([loadTabIcon(outline), loadTabIcon(selectedName)]).then(
-      ([defaultSrc, selectedSrc]) => {
-        if (!active || !defaultSrc || !selectedSrc) {
-          return;
-        }
-        setSrc({ default: defaultSrc, selected: selectedSrc });
-      },
-    );
-
-    return () => {
-      active = false;
-    };
-  }, [outline, selectedName]);
-
-  return src;
-}
+export const tabBarIcons: Record<PlaceId, ImageSourcePropType> = {
+  search: require("../../assets/brand/kitcollective-tab-search.png"),
+  inbox: require("../../assets/brand/kitcollective-tab-inbox.png"),
+  collection: require("../../assets/brand/kitcollective-tab-collection.png"),
+  wishlist: require("../../assets/brand/kitcollective-tab-wishlist.png"),
+  profile: require("../../assets/brand/kitcollective-tab-profile.png"),
+};

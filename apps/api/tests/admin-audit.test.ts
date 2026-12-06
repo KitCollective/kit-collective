@@ -198,13 +198,116 @@ describe("The Staff audit log", () => {
     expect(page.rows.map((row) => row.target.id)).toEqual([second.id]);
   });
 
+  describe("filters with counts (ticket 53)", () => {
+    /** Writes one record straight into the table, so many actions and targets are cheap. */
+    async function insert(
+      actorId: string,
+      action: string,
+      targetType: string,
+      targetId: string | null,
+    ) {
+      await pool.query(
+        "INSERT INTO staff_audit (actor_id, action, target_type, target_id) VALUES ($1, $2, $3, $4)",
+        [actorId, action, targetType, targetId],
+      );
+    }
+
+    beforeEach(async () => {
+      await insert(owner.id, "user.suspended", "user", collector.id);
+      await insert(owner.id, "user.suspension_lifted", "user", collector.id);
+      await insert(second.id, "user.suspended", "user", other.id);
+      await insert(owner.id, "offer.changed", "offer", null);
+      await insert(second.id, "report.closed", "report", UNKNOWN);
+    });
+
+    it("answers each filter's values with their counts, and the total of all", async () => {
+      const list = await audit();
+      expect(list.total).toBe(5);
+      expect(list.totalAll).toBe(5);
+      expect(list.facets.action).toEqual([
+        { value: "offer.changed", count: 1 },
+        { value: "report.closed", count: 1 },
+        { value: "user.suspended", count: 2 },
+        { value: "user.suspension_lifted", count: 1 },
+      ]);
+      expect(list.facets.targetType).toEqual([
+        { value: "offer", count: 1 },
+        { value: "report", count: 1 },
+        { value: "user", count: 3 },
+      ]);
+      expect(list.facets.actor).toEqual(
+        [
+          { value: owner.id, email: owner.email, count: 3 },
+          { value: second.id, email: second.email, count: 2 },
+        ].sort((a, b) => a.email.localeCompare(b.email)),
+      );
+    });
+
+    it("ORs the values of one filter and ANDs the filters", async () => {
+      const list = await audit("action=user.suspended&action=offer.changed&targetType=user");
+      expect(list.total).toBe(2);
+      expect(list.rows.map((row) => row.action)).toEqual(["user.suspended", "user.suspended"]);
+      expect(list.totalAll).toBe(5);
+    });
+
+    it("counts each filter without its own values, under the others", async () => {
+      const list = await audit(`action=user.suspended&targetType=offer&actorId=${owner.id}`);
+      expect(list.total).toBe(0);
+      expect(list.totalAll).toBe(5);
+      // Action: by owner on an offer, whatever the action.
+      expect(list.facets.action).toEqual([{ value: "offer.changed", count: 1 }]);
+      // Target: by owner, suspended, whatever the target.
+      expect(list.facets.targetType).toEqual([{ value: "user", count: 1 }]);
+      // Actor: suspended on an offer, whoever did it: none.
+      expect(list.facets.actor).toEqual([]);
+    });
+
+    it("counts under one target and many actors", async () => {
+      const list = await audit(`targetId=${collector.id}&actorId=${owner.id}&actorId=${second.id}`);
+      expect(list.total).toBe(2);
+      expect(list.facets.action).toEqual([
+        { value: "user.suspended", count: 1 },
+        { value: "user.suspension_lifted", count: 1 },
+      ]);
+      expect(list.facets.targetType).toEqual([{ value: "user", count: 2 }]);
+      expect(list.facets.actor).toEqual([{ value: owner.id, email: owner.email, count: 2 }]);
+    });
+
+    it("names an actor whose account is gone by its id alone", async () => {
+      const gone = await register("audit-facet-gone@example.com");
+      await insert(gone.id, "offer.changed", "offer", null);
+      await db.delete(user).where(eq(user.id, gone.id));
+
+      const { facets } = await audit("action=offer.changed");
+      // Named Staff first by e-mail, then the ones whose account is gone.
+      expect(facets.actor).toEqual([
+        { value: owner.id, email: owner.email, count: 1 },
+        { value: gone.id, email: null, count: 1 },
+      ]);
+    });
+
+    it("counts the Staff filter without its own values, and ORs many Staff", async () => {
+      const one = await audit(`actorId=${owner.id}`);
+      expect(one.total).toBe(3);
+      expect(one.facets.actor).toEqual(
+        [
+          { value: owner.id, email: owner.email, count: 3 },
+          { value: second.id, email: second.email, count: 2 },
+        ].sort((a, b) => a.email.localeCompare(b.email)),
+      );
+
+      const both = await audit(`actorId=${owner.id}&actorId=${second.id}&action=user.suspended`);
+      expect(both.total).toBe(2);
+    });
+  });
+
   it.each([
     "limit=0",
     "limit=101",
     "offset=-1",
     "actorId=not-an-id",
     "targetId=not-an-id",
-    "action=user.deleted",
+    "action=user.renamed",
     "targetType=photo",
     "q=x",
   ])("refuses %s", async (query) => {

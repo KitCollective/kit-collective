@@ -196,9 +196,11 @@ describe("Confirm chrome", () => {
     expect(grouping).toContain("markGroupingSettled");
     expect(grouping).toContain("if (!accessToken || !sessionId)");
     expect(grouping).toContain("ensureSessionPhotoIds");
-    expect(grouping).toContain("buildGroupingSuggestRequest");
-    // Each photo is prepared on its own (tests/capture-prepare.test.ts holds the behaviour).
-    expect(grouping).toContain("prepareGroupingPhotos");
+    // Photos go up in small batches as they are made small; the server sorts each full chunk
+    // (tests/grouping-upload-batches.test.ts holds the behaviour).
+    expect(grouping).toContain("uploadGroupingInBatches");
+    expect(grouping).toContain("finishVisionGroupingJob");
+    expect(grouping).not.toContain("startVisionGroupingSuggest");
     expect(readFileSync(join(__dirname, "../src/capture/groupingPrepare.ts"), "utf8")).toContain(
       "Promise.allSettled",
     );

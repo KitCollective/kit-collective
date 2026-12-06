@@ -15,9 +15,7 @@ export const inbox = {
   },
   empty: {
     title: "Ingen samtaler endnu",
-    body: "En samtale starter med et bud eller en besked.",
     find: "Find trøjer",
-    openForBid: "Åbn for bud",
   },
   pickConversation: {
     title: "Vælg en samtale",

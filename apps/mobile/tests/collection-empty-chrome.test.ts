@@ -12,19 +12,33 @@ const chooserPath = join(__dirname, "../src/capture/capture-chooser.tsx");
 const postSavePath = join(__dirname, "../src/components/post-save-sheet.tsx");
 
 describe("Collection empty chrome", () => {
-  it("shows the empty rail with two ways to start, from the Samling copy", () => {
+  it("shows the empty rail with one line and one button that opens the chooser", () => {
     const source = readFileSync(collectionPath, "utf8");
     const copy = readFileSync(copyPath, "utf8");
 
     expect(copy).toContain('title: "Stativet er tomt"');
-    expect(copy).toContain('camera: "Tag billeder"');
-    expect(copy).toContain('gallery: "Vælg fra fotos"');
+    expect(copy).toContain('add: "Tilføj trøje"');
+    expect(copy).not.toContain("Start med den trøje");
     expect(source).toContain("title={copy.collection.empty.title}");
-    expect(source).toContain("label: copy.collection.empty.camera");
-    expect(source).toContain("label: copy.collection.empty.gallery");
-    expect(source).toContain("collection-empty-camera");
-    expect(source).toContain("collection-empty-gallery");
+    expect(source).not.toContain("copy.collection.empty.body");
+    expect(source).toContain("label: copy.collection.empty.add");
+    expect(source).toContain("collection-empty-add");
+    expect(source).not.toContain("secondary={{");
     expect(source).not.toContain("ButtonDock");
+  });
+
+  it("shows offline as one pill whose message is its accessibility hint", () => {
+    const source = readFileSync(collectionPath, "utf8");
+    const pill = readFileSync(
+      join(__dirname, "../src/collection/collection-offline-pill.tsx"),
+      "utf8",
+    );
+
+    expect(source).toContain("{offline ? <CollectionOfflinePill /> : null}");
+    expect(source).not.toContain("<Banner");
+    expect(pill).toContain('testID="collection-offline"');
+    expect(pill).toContain("accessibilityHint={copy.collection.offline.hint}");
+    expect(pill).toContain("{copy.collection.offline.label}");
   });
 
   it("offers a retry when the collection cannot be fetched", () => {
@@ -37,32 +51,6 @@ describe("Collection empty chrome", () => {
 });
 
 describe("Native tab bar chrome", () => {
-  it("renders NativeTabs with the five locked tabs in order", () => {
-    const layout = readFileSync(tabLayoutPath, "utf8");
-
-    expect(layout).toContain("NativeTabs");
-    expect(layout).not.toContain("FloatingTabBar");
-    const order = [...layout.matchAll(/<NativeTabs\.Trigger\s+name="([^"]+)"/g)].map((m) => m[1]);
-    expect(order).toEqual(["collection", "inbox", "search", "wishlist", "profile"]);
-    // Søg (search) is the center tab.
-    expect(order[2]).toBe("search");
-    // NativeTabs would inset the first UIScrollView on focus. Outer overviews
-    // no longer use PagerView; keep the Trigger opt-out so lists stay manual.
-    expect([...layout.matchAll(/disableAutomaticContentInsets/g)]).toHaveLength(5);
-    expect([...layout.matchAll(/contentStyle=\{tabContentStyle\}/g)]).toHaveLength(5);
-  });
-
-  it("renders tab icons a little under the system SF default", () => {
-    const layout = readFileSync(tabLayoutPath, "utf8");
-    const icon = readFileSync(join(__dirname, "../src/components/tab-bar-icon.tsx"), "utf8");
-    const metrics = readFileSync(join(__dirname, "../src/components/tab-bar-metrics.ts"), "utf8");
-
-    expect(layout).toContain("useTabBarIconSrc");
-    expect(icon).toContain("TAB_BAR_ICON_SIZE");
-    expect(icon).toContain("Promise.all");
-    expect(metrics).toContain("export const TAB_BAR_ICON_SIZE = 22");
-  });
-
   it("pages parent overviews with the finger and keeps drills on the stack", () => {
     const collection = readFileSync(collectionPath, "utf8");
     const inbox = readFileSync(join(__dirname, "../app/(tabs)/inbox/index.tsx"), "utf8");
@@ -79,15 +67,15 @@ describe("Native tab bar chrome", () => {
       expect(source).toContain("PlacePagerScreen");
     }
     expect(jersey).not.toContain("PlacePagerScreen");
-    expect(swipe).toContain("inboxYieldsToPlaceSwipe");
-    expect(swipe).toContain("inboxOuterPanShouldActivate");
+    // The Indbakke inner pager is gone (slice 4); its swipe hand-off went with it.
+    expect(swipe).not.toContain("inboxOuterPanShouldActivate");
+    expect(swipe).toContain("placeSwipeLockYields");
     expect(layout).toContain("prefetchPlaceOverviews");
     expect(layout).toContain("place-home-warmup");
     expect(pager).toContain("GestureDetector");
-    expect(pager).toContain("inboxOuterPanShouldActivate");
     expect(pager).not.toContain("blocksExternalGesture");
-    expect(pager).toContain("requireExternalGestureToFail");
-    expect(pager).toContain("inboxInnerConsumesSwipe");
+    expect(pager).not.toContain("inboxInnerConsumesSwipe");
+    expect(pager).toContain("placeSwipeLockYields");
     expect(inbox).not.toContain("InboxInnerPager");
     expect(inbox).not.toContain("inboxPagerNative");
     expect(inbox).not.toContain("react-native-pager-view");

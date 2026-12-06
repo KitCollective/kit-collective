@@ -22,7 +22,13 @@ export function ConversationHeader({ handle, onBack, onMore }: ConversationHeade
       testID="conversation-header"
       style={[style.header, { paddingTop: insets.top + style.headerTop }]}
     >
-      <IconButton icon="chevron-back" label={copy.inbox.chrome.back} onPress={onBack} />
+      <IconButton
+        variant="soft"
+        icon="chevron-back"
+        label={copy.inbox.chrome.back}
+        onPress={onBack}
+        testID="conversation-back"
+      />
       <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
         <Avatar name={handle} label={handle} size="sm" />
       </View>
@@ -43,7 +49,7 @@ export function ConversationHeader({ handle, onBack, onMore }: ConversationHeade
   );
 }
 
-/** A thread on its way, or one that could not be fetched. */
+/** A thread on its way, or one that could not be fetched: back stays on the header's row. */
 export function ConversationStatus({
   message,
   onBack,
@@ -53,19 +59,28 @@ export function ConversationStatus({
   onBack: () => void;
 }) {
   const style = conversationViewStyle(useKitTheme());
+  const insets = useSafeAreaInsets();
 
   return (
-    <View style={style.centered}>
-      {message ? (
-        <>
+    <View style={style.container}>
+      <View style={[style.statusHeader, { paddingTop: insets.top + style.headerTop }]}>
+        <IconButton
+          variant="soft"
+          icon="chevron-back"
+          label={copy.inbox.chrome.back}
+          onPress={onBack}
+          testID="conversation-back"
+        />
+      </View>
+      <View style={style.centered}>
+        {message ? (
           <Text variant="body" color="contentSecondary" align="center">
             {message}
           </Text>
-          <IconButton icon="chevron-back" label={copy.inbox.chrome.back} onPress={onBack} />
-        </>
-      ) : (
-        <ActivityIndicator color={style.spinnerColor} />
-      )}
+        ) : (
+          <ActivityIndicator color={style.spinnerColor} />
+        )}
+      </View>
     </View>
   );
 }

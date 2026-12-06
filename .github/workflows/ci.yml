@@ -221,6 +221,8 @@ jobs:
       # The layers every PR's image check reads (verify-api-image.yml).
       - name: Warm the API image layers
         uses: docker/build-push-action@v6
+        env:
+          DOCKER_BUILD_RECORD_UPLOAD: false
         with:
           context: .
           cache-from: type=gha,scope=api-image

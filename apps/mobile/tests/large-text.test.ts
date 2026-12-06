@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
+import { sourceSheetStyle } from "@/capture/capture-style";
 import type { CollectionGroup } from "@/collection/collection-view-model";
 import { toListRows } from "@/collection/collection-view-model";
+import { buildTheme } from "@/kit-theme/theme";
 import { gridColumns, inRows, isLargeText } from "@/ui/large-text";
+import { questionPanelStyle } from "@/ui/question-panel-style";
 import { sheetMaxHeight } from "@/ui/sheet-style";
 import { BIG_ROLE_MAX_SCALE, linesFor, maxScaleOf } from "@/ui/text-style";
 
@@ -89,5 +92,38 @@ describe("Large text: sheets", () => {
 
   it("takes the screen less the safe areas when the text is large", () => {
     expect(sheetMaxHeight({ windowHeight: 874, insets, largeText: true })).toBe(874 - 59 - 34);
+  });
+});
+
+describe("Large text: two pieces side by side stack instead", () => {
+  const theme = buildTheme({ scheme: "light", reduceMotion: false });
+
+  it("puts a question panel's button under the question, so the question keeps whole words", () => {
+    const ordinary = questionPanelStyle(theme, {
+      bottomInset: 34,
+      largeText: false,
+    });
+    const large = questionPanelStyle(theme, {
+      bottomInset: 34,
+      largeText: true,
+    });
+
+    expect(ordinary.heading).toMatchObject({
+      flexDirection: "row",
+      alignItems: "center",
+    });
+    expect(large.heading).toMatchObject({
+      flexDirection: "column",
+      alignItems: "flex-start",
+    });
+  });
+
+  it("stacks the add sheet's two source tiles, so a title keeps whole words", () => {
+    expect(sourceSheetStyle(theme, { largeText: false }).tiles).toMatchObject({
+      flexDirection: "row",
+    });
+    expect(sourceSheetStyle(theme, { largeText: true }).tiles).toMatchObject({
+      flexDirection: "column",
+    });
   });
 });

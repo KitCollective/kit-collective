@@ -12,6 +12,7 @@ import {
 } from "@/collection/rail-view-model";
 import { useKitTheme } from "@/kit-theme";
 import { copy, localeTag } from "@/locales";
+import { SwipeLockedScrollView } from "@/navigation/place-swipe-lock";
 import { Pressable, Text, TextTabs } from "@/ui";
 import { jerseyTileLabel } from "@/ui/jersey-tile-style";
 
@@ -107,7 +108,7 @@ function RailGroupRow({ group, forward, headers, onPress }: RailGroupRowProps) {
         </Text>
       </View>
       <View style={style.rail} />
-      <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+      <SwipeLockedScrollView showsHorizontalScrollIndicator={false}>
         <View>
           <View style={{ width: layout.width, height: layout.height }}>
             {group.tiles.map((tile, position) => {
@@ -171,7 +172,7 @@ function RailGroupRow({ group, forward, headers, onPress }: RailGroupRowProps) {
             </View>
           ) : null}
         </View>
-      </ScrollView>
+      </SwipeLockedScrollView>
     </View>
   );
 }

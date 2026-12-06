@@ -1,38 +1,33 @@
 import {
   type AdminCollectorUser,
-  adminCollectorJerseyListSchema,
   adminCollectorUserSchema,
   authEventsSchema,
   type Entitlement,
   grantCompResponseSchema,
 } from "@kit/api-contract";
-import { type KeyboardEvent, useEffect, useState } from "react";
+import { useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { apiFetch } from "../api/client.js";
 import { useApiResource } from "../api/use-api-resource.js";
 import { useAuth } from "../auth/AuthProvider.js";
-import { AuthenticatedImage } from "../components/AuthenticatedImage.js";
-import { BackLink } from "../components/BackLink.js";
-import { ConfirmSheet } from "../components/ConfirmSheet.js";
 import { GrantCompSheet } from "../components/GrantCompSheet.js";
-import { useListAddress } from "../components/list-address.js";
-import { PAGE_SIZE, pageParams, TablePagination } from "../components/TablePagination.js";
+import { Menu } from "../components/Menu.js";
+import { RecordPage } from "../components/RecordPage.js";
+import { Sheet } from "../components/Sheet.js";
+import { SuspendCollector } from "../components/SuspendCollector.js";
+import { useToast } from "../components/Toast.js";
 import { formatAuthDateTime, formatAuthEventKind } from "./auth-event-labels.js";
 import { CollectorStaffActions } from "./CollectorStaffActions.js";
+import { PLAN_LABELS } from "./CollectorsTable.js";
+import { UserJerseysTable } from "./UserJerseysTable.js";
 
-function formatEntitlementSource(source: Entitlement["source"]): string {
-  return source ?? "none";
-}
-
-function formatEntitlementExpires(expires: Entitlement["expires"]): string {
-  if (!expires) {
-    return "—";
+/** "Comp until 2027-01-05", "Apple", or "No plan". */
+function planText(entitlement: Entitlement): string {
+  if (!entitlement.live || !entitlement.source) {
+    return PLAN_LABELS.none;
   }
-  return new Date(expires).toLocaleDateString("en-GB", {
-    year: "numeric",
-    month: "short",
-    day: "numeric",
-  });
+  const plan = PLAN_LABELS[entitlement.source];
+  return entitlement.expires ? `${plan} until ${entitlement.expires.slice(0, 10)}` : plan;
 }
 
 function toLocalDatetime(date: Date): string {
@@ -50,11 +45,17 @@ function localDatetimeToIso(value: string): string {
   return new Date(value).toISOString();
 }
 
+/**
+ * A Collector's record page (ticket 46; docs/design-system.md, Revision 2026-12-04): avatar,
+ * handle, e-mail and state in the header with the actions on the right, reversible first; their
+ * UserJerseys, the Staff actions on them and their Auth events in the main column; details and
+ * data requests in the rail.
+ */
 export function CollectorUserDrillPage() {
   const { userId } = useParams();
   const { token, user: currentUser } = useAuth();
+  const toast = useToast();
   const navigate = useNavigate();
-  const { page, change } = useListAddress();
   const path = userId ? `/admin/collectors/${userId}` : null;
   const user = useApiResource(path, adminCollectorUserSchema, {
     failure: "Failed to load collector",
@@ -66,15 +67,9 @@ export function CollectorUserDrillPage() {
     failure: "Failed to load Auth events",
     revision: revokes,
   });
-  const jerseyList = useApiResource(
-    path && `${path}/jerseys?${pageParams(page)}`,
-    adminCollectorJerseyListSchema,
-    { failure: "Failed to load jerseys" },
-  );
   const collector = user.data;
   const authEvents = events.data;
-  const jerseys = jerseyList.data;
-  const error = user.error ?? jerseyList.error ?? events.error;
+  const error = user.error ?? events.error;
   const [roleError, setRoleError] = useState<string | null>(null);
   const [roleSheetOpen, setRoleSheetOpen] = useState(false);
   const [pendingRole, setPendingRole] = useState<"user" | "admin" | null>(null);
@@ -83,77 +78,24 @@ export function CollectorUserDrillPage() {
   const [grantCompExpires, setGrantCompExpires] = useState(defaultGrantCompExpiresLocal);
   const [grantCompSaving, setGrantCompSaving] = useState(false);
   const [grantCompError, setGrantCompError] = useState<string | null>(null);
-  const [focusedRowIndex, setFocusedRowIndex] = useState(0);
   const [revokeOpen, setRevokeOpen] = useState(false);
   const [revoking, setRevoking] = useState(false);
-
-  useEffect(() => {
-    if (jerseys) {
-      setFocusedRowIndex(0);
-    }
-  }, [jerseys]);
+  const [exporting, setExporting] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [deleteReason, setDeleteReason] = useState("");
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   const isSelf = currentUser?.id === userId;
   const isLastAdmin = collector?.role === "admin" && (collector?.adminCount ?? 0) <= 1;
-  const demoteDisabled = isSelf || isLastAdmin;
   const demoteHelperText = isSelf
     ? "You cannot demote your own Staff access."
     : isLastAdmin
       ? "At least one Staff access account must remain."
-      : null;
-
-  function openJersey(jerseyId: string) {
-    navigate(`/collectors/${userId}/jerseys/${jerseyId}`);
-  }
-
-  function handleRowKeyDown(
-    event: KeyboardEvent<HTMLTableRowElement>,
-    jerseyId: string,
-    rowIndex: number,
-  ) {
-    if (event.key === "Enter" || event.key === " ") {
-      event.preventDefault();
-      openJersey(jerseyId);
-      return;
-    }
-
-    const rowElements = event.currentTarget.parentElement?.children;
-    if (!rowElements) {
-      return;
-    }
-
-    if (event.key === "ArrowDown") {
-      event.preventDefault();
-      const nextIndex = rowIndex + 1;
-      const next = rowElements.item(nextIndex);
-      if (next instanceof HTMLTableRowElement) {
-        setFocusedRowIndex(nextIndex);
-        next.focus();
-      }
-      return;
-    }
-
-    if (event.key === "ArrowUp") {
-      event.preventDefault();
-      const previousIndex = rowIndex - 1;
-      const previous = rowElements.item(previousIndex);
-      if (previous instanceof HTMLTableRowElement) {
-        setFocusedRowIndex(previousIndex);
-        previous.focus();
-      }
-    }
-  }
+      : undefined;
 
   function requestRoleChange(nextRole: "user" | "admin") {
     setRoleError(null);
-    if (isSelf && nextRole === "user") {
-      setRoleError("You cannot demote your own Staff access.");
-      return;
-    }
-    if (isLastAdmin && nextRole === "user") {
-      setRoleError("At least one Staff access account must remain.");
-      return;
-    }
     setPendingRole(nextRole);
     setRoleSheetOpen(true);
   }
@@ -174,6 +116,10 @@ export function CollectorUserDrillPage() {
       setStaffActions((count) => count + 1);
       setRoleSheetOpen(false);
       setPendingRole(null);
+      toast.show({
+        message: pendingRole === "admin" ? "Staff access granted." : "Staff access removed.",
+        audit: { action: "staff_access.changed", targetType: "user", targetId: userId },
+      });
     } catch (updateError) {
       setRoleError(updateError instanceof Error ? updateError.message : "Failed to update role");
     } finally {
@@ -205,6 +151,10 @@ export function CollectorUserDrillPage() {
       );
       setStaffActions((count) => count + 1);
       setGrantCompOpen(false);
+      toast.show({
+        message: "Comp granted.",
+        audit: { action: "entitlement.comp_granted", targetType: "user", targetId: userId },
+      });
     } catch (updateError) {
       setGrantCompError(
         updateError instanceof Error ? updateError.message : "Failed to grant comp",
@@ -224,12 +174,72 @@ export function CollectorUserDrillPage() {
       setStaffActions((count) => count + 1);
       setRevokes((count) => count + 1);
       setRevokeOpen(false);
+      toast.show({
+        message: "Sessions revoked.",
+        audit: { action: "sessions.revoked", targetType: "user", targetId: userId },
+      });
     } catch (revokeError) {
       setRoleError(
         revokeError instanceof Error ? revokeError.message : "Failed to revoke sessions",
       );
     } finally {
       setRevoking(false);
+    }
+  }
+
+  /**
+   * Reads the export with the bearer and hands it over as a file, so no token ever sits in a URL.
+   * Each export is recorded, so Staff actions are read again.
+   */
+  async function exportCollector() {
+    if (!token || !userId) {
+      return;
+    }
+    setExporting(true);
+    setRoleError(null);
+    try {
+      const body = await apiFetch(`/admin/collectors/${userId}/export`, { token });
+      const file = new Blob([JSON.stringify(body, null, 2)], { type: "application/json" });
+      const address = URL.createObjectURL(file);
+      const link = document.createElement("a");
+      link.href = address;
+      link.download = `kitcollective-export-${userId}.json`;
+      link.click();
+      URL.revokeObjectURL(address);
+      toast.show({
+        message: "Data exported.",
+        audit: { action: "user.exported", targetType: "user", targetId: userId },
+      });
+    } catch (failure) {
+      setRoleError(failure instanceof Error ? failure.message : "Failed to export the data");
+    } finally {
+      setStaffActions((count) => count + 1);
+      setExporting(false);
+    }
+  }
+
+  async function confirmDeleteCollector() {
+    if (!token || !userId) {
+      return;
+    }
+    setDeleting(true);
+    setDeleteError(null);
+    try {
+      await apiFetch(`/admin/collectors/${userId}`, {
+        token,
+        method: "DELETE",
+        body: JSON.stringify({ reason: deleteReason.trim() }),
+      });
+      setDeleteOpen(false);
+      navigate("/collectors");
+      toast.show({
+        message: "Account deleted.",
+        audit: { action: "user.deleted", targetType: "user", targetId: userId },
+      });
+    } catch (failure) {
+      setDeleteError(failure instanceof Error ? failure.message : "Failed to delete the account");
+    } finally {
+      setDeleting(false);
     }
   }
 
@@ -240,50 +250,44 @@ export function CollectorUserDrillPage() {
       : `Remove Staff access from ${collector?.email ?? "this user"}? They will no longer access Admin SPA.`;
 
   return (
-    <div className="drill-page">
-      <div className="drill-header">
-        <BackLink to="/collectors" />
-        <h2>{collector?.email ?? "Collector"}</h2>
-      </div>
-
-      {error ? <div className="banner-error">{error}</div> : null}
-      {roleError ? <div className="banner-error">{roleError}</div> : null}
-
-      {user.loading ? <p className="type-body">Loading collector…</p> : null}
-
-      {collector ? (
-        <section className="summary-panel">
-          <dl className="stats-row">
-            <div>
-              <dt>Role</dt>
-              <dd className="type-mono">{collector.role}</dd>
-            </div>
-            <div>
-              <dt>Jerseys</dt>
-              <dd className="type-mono">{collector.jerseyCount}</dd>
-            </div>
-            <div>
-              <dt>Joined</dt>
-              <dd className="type-mono">
-                {new Date(collector.createdAt).toLocaleDateString("en-GB", {
-                  year: "numeric",
-                  month: "short",
-                  day: "numeric",
-                })}
-              </dd>
-            </div>
-            <div>
-              <dt>Entitlement</dt>
-              <dd className="type-mono">
-                {formatEntitlementSource(collector.entitlement.source)}
-                {collector.entitlement.source
-                  ? ` · ${formatEntitlementExpires(collector.entitlement.expires)}`
-                  : null}
-              </dd>
-            </div>
-          </dl>
-
-          <div className="toolbar toolbar--actions">
+    <RecordPage
+      back="/collectors"
+      noun="Collector"
+      title={collector ? `@${collector.handle}` : null}
+      mark={
+        collector ? (
+          <span
+            className={
+              collector.role === "admin"
+                ? "avatar-initials avatar-initials--record avatar-initials--staff"
+                : "avatar-initials avatar-initials--record"
+            }
+            aria-hidden="true"
+          >
+            {collector.handle.slice(0, 2).toUpperCase() || collector.monogram}
+          </span>
+        ) : null
+      }
+      subtitle={collector?.email}
+      state={
+        collector ? (
+          <>
+            {collector.suspended ? (
+              <span className="status-pill status-pill--danger">Suspended</span>
+            ) : collector.role === "admin" ? (
+              <span className="status-pill">Staff</span>
+            ) : (
+              <span className="status-pill">Active</span>
+            )}
+            {collector.entitlement.live && collector.entitlement.source ? (
+              <span className="status-pill">{PLAN_LABELS[collector.entitlement.source]}</span>
+            ) : null}
+          </>
+        ) : null
+      }
+      actions={
+        collector && userId ? (
+          <>
             <button
               type="button"
               className="btn btn-secondary"
@@ -295,157 +299,149 @@ export function CollectorUserDrillPage() {
             >
               Grant comp
             </button>
+            <SuspendCollector
+              userId={userId}
+              suspended={collector.suspended}
+              inHeader
+              onChanged={(changed) => {
+                user.replace(changed);
+                // A suspend is a Staff action, and it ends every session.
+                setStaffActions((count) => count + 1);
+                setRevokes((count) => count + 1);
+              }}
+            />
+            <Menu
+              label="More actions"
+              items={[
+                collector.role === "user"
+                  ? { label: "Grant Staff access", onSelect: () => requestRoleChange("admin") }
+                  : {
+                      label: "Remove Staff access",
+                      disabledReason: demoteHelperText,
+                      onSelect: () => requestRoleChange("user"),
+                    },
+                {
+                  label: "Revoke sessions",
+                  destructive: true,
+                  onSelect: () => setRevokeOpen(true),
+                },
+              ]}
+            />
+          </>
+        ) : null
+      }
+      details={
+        collector
+          ? [
+              { label: "Plan", value: planText(collector.entitlement) },
+              {
+                label: "Jerseys",
+                value: <span className="type-mono">{collector.jerseyCount}</span>,
+              },
+              {
+                label: "Joined",
+                value: <span className="type-mono">{collector.createdAt.slice(0, 10)}</span>,
+              },
+              { label: "Role", value: collector.role === "admin" ? "Staff" : "Collector" },
+              ...(collector.suspended
+                ? [
+                    {
+                      label: "Suspended",
+                      value: `By ${collector.suspended.by.email ?? "Deleted Staff"}, ${formatAuthDateTime(collector.suspended.at)}: ${collector.suspended.reason}`,
+                    },
+                  ]
+                : []),
+            ]
+          : undefined
+      }
+      rail={
+        <section className="record-rail-section" aria-labelledby="data-requests">
+          <h3 id="data-requests" className="record-section-title">
+            Data requests
+          </h3>
+          <div className="record-rail-actions">
             <button
               type="button"
-              className="btn btn-destructive"
-              onClick={() => setRevokeOpen(true)}
+              className="btn btn-secondary"
+              disabled={exporting}
+              aria-busy={exporting}
+              onClick={() => void exportCollector()}
             >
-              Revoke sessions
+              <span className="btn-label">Export data</span>
+              {exporting ? <span className="btn-spinner" aria-hidden="true" /> : null}
             </button>
-            {collector.role === "user" ? (
-              <button
-                type="button"
-                className="btn btn-secondary"
-                onClick={() => requestRoleChange("admin")}
-              >
-                Grant Staff access
-              </button>
-            ) : (
-              <button
-                type="button"
-                className="btn btn-secondary"
-                onClick={() => requestRoleChange("user")}
-                disabled={demoteDisabled}
-                title={demoteHelperText ?? undefined}
-              >
-                Remove Staff access
-              </button>
-            )}
-            {demoteHelperText ? (
-              <p className="type-caption toolbar-hint">{demoteHelperText}</p>
-            ) : null}
+            <button
+              type="button"
+              className="btn btn-danger-text"
+              onClick={() => {
+                setDeleteReason("");
+                setDeleteError(null);
+                setDeleteOpen(true);
+              }}
+            >
+              Delete account
+            </button>
           </div>
         </section>
+      }
+      error={error ?? roleError}
+      loading={user.loading}
+    >
+      {collector && userId ? (
+        <>
+          <section className="record-section">
+            <h3 className="record-section-title">Jerseys</h3>
+            <UserJerseysTable owner={userId} />
+          </section>
+
+          <CollectorStaffActions key={userId} userId={userId} revision={staffActions} />
+
+          <section className="record-section">
+            <h3 className="record-section-title">Auth events</h3>
+            <div className="data-table-wrap">
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th scope="col">Kind</th>
+                    <th scope="col">Provider</th>
+                    <th scope="col">When</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {!authEvents ? (
+                    <tr>
+                      <td colSpan={3}>
+                        <div className="empty-state data-table-empty">
+                          {events.loading ? "Loading Auth events…" : "Could not be loaded."}
+                        </div>
+                      </td>
+                    </tr>
+                  ) : authEvents.events.length === 0 ? (
+                    <tr>
+                      <td colSpan={3}>
+                        <div className="empty-state data-table-empty">
+                          <h2>No Auth events</h2>
+                          <p>This collector has no login history yet.</p>
+                        </div>
+                      </td>
+                    </tr>
+                  ) : (
+                    authEvents.events.map((row) => (
+                      <tr key={row.id}>
+                        <td className="data-table-primary">{formatAuthEventKind(row.kind)}</td>
+                        <td className="data-table-mono">{row.provider ?? "—"}</td>
+                        <td className="data-table-meta">{formatAuthDateTime(row.createdAt)}</td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        </>
       ) : null}
 
-      <section className="section-block">
-        <h3 className="section-title">Jerseys</h3>
-        <div className="data-table-wrap">
-          <table className="data-table">
-            <thead>
-              <tr>
-                <th className="data-table-mark" scope="col">
-                  Thumb
-                </th>
-                <th scope="col">Club</th>
-                <th scope="col">Season</th>
-                <th scope="col">Type</th>
-              </tr>
-            </thead>
-            <tbody>
-              {!jerseys ? (
-                <tr>
-                  <td colSpan={4}>
-                    <div className="empty-state data-table-empty">
-                      {jerseyList.loading ? "Loading jerseys…" : "Could not be loaded."}
-                    </div>
-                  </td>
-                </tr>
-              ) : jerseys.rows.length === 0 ? (
-                <tr>
-                  <td colSpan={4}>
-                    <div className="empty-state data-table-empty">
-                      <h2>No jerseys</h2>
-                      <p>This collector has not saved any jerseys yet.</p>
-                    </div>
-                  </td>
-                </tr>
-              ) : (
-                jerseys.rows.map((row, rowIndex) => (
-                  <tr
-                    key={row.id}
-                    tabIndex={rowIndex === focusedRowIndex ? 0 : -1}
-                    onClick={() => openJersey(row.id)}
-                    onFocus={() => setFocusedRowIndex(rowIndex)}
-                    onKeyDown={(event) => handleRowKeyDown(event, row.id, rowIndex)}
-                  >
-                    <td className="data-table-mark">
-                      {row.photoPath && token ? (
-                        <span className="thumb-slot">
-                          <AuthenticatedImage path={row.photoPath} token={token} />
-                        </span>
-                      ) : (
-                        <span className="thumb-slot" aria-hidden />
-                      )}
-                    </td>
-                    <td className="data-table-primary">{row.clubLabel || "—"}</td>
-                    <td className="data-table-mono">{row.seasonLabel}</td>
-                    <td className="data-table-mono">{row.type}</td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
-        {page > 0 || (jerseys && jerseys.total > PAGE_SIZE) ? (
-          <TablePagination
-            label="jerseys"
-            page={page}
-            list={jerseys}
-            loading={jerseyList.loading}
-            onPage={(next) => change({ page: next })}
-          />
-        ) : null}
-      </section>
-
-      <section className="section-block">
-        <h3 className="section-title">Auth events</h3>
-        <div className="data-table-wrap">
-          <table className="data-table">
-            <thead>
-              <tr>
-                <th scope="col">Kind</th>
-                <th scope="col">Provider</th>
-                <th scope="col">When</th>
-              </tr>
-            </thead>
-            <tbody>
-              {!authEvents ? (
-                <tr>
-                  <td colSpan={3}>
-                    <div className="empty-state data-table-empty">
-                      {events.loading ? "Loading Auth events…" : "Could not be loaded."}
-                    </div>
-                  </td>
-                </tr>
-              ) : authEvents.events.length === 0 ? (
-                <tr>
-                  <td colSpan={3}>
-                    <div className="empty-state data-table-empty">
-                      <h2>No Auth events</h2>
-                      <p>This collector has no login history yet.</p>
-                    </div>
-                  </td>
-                </tr>
-              ) : (
-                authEvents.events.map((row) => (
-                  <tr key={row.id}>
-                    <td className="data-table-primary">{formatAuthEventKind(row.kind)}</td>
-                    <td className="data-table-mono">{row.provider ?? "—"}</td>
-                    <td className="data-table-meta">{formatAuthDateTime(row.createdAt)}</td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
-      </section>
-
-      {userId ? (
-        <CollectorStaffActions key={userId} userId={userId} revision={staffActions} />
-      ) : null}
-
-      <ConfirmSheet
+      <Sheet
         open={roleSheetOpen}
         title={roleSheetTitle}
         description={roleSheetDescription}
@@ -460,7 +456,7 @@ export function CollectorUserDrillPage() {
         confirming={roleUpdating}
       />
 
-      <ConfirmSheet
+      <Sheet
         open={revokeOpen}
         title="Revoke this collector’s sessions?"
         description="Every Auth session for this User will stop working. They will need to sign in again."
@@ -473,6 +469,35 @@ export function CollectorUserDrillPage() {
         }}
         onConfirm={() => void confirmRevokeSessions()}
       />
+
+      <Sheet
+        open={deleteOpen}
+        title="Delete this account?"
+        description={`This deletes ${collector?.email ?? "this collector"}, their jerseys, wishes and Conversations, as when they delete their account in the app. It cannot be undone. They get the account-deleted mail, and the reason is kept in the audit log.`}
+        confirmLabel="Delete account"
+        confirming={deleting}
+        confirmDisabled={deleteReason.trim().length === 0}
+        onClose={() => {
+          if (!deleting) {
+            setDeleteOpen(false);
+          }
+        }}
+        onConfirm={() => void confirmDeleteCollector()}
+      >
+        {deleteError ? <div className="banner-error">{deleteError}</div> : null}
+        <div className="field">
+          <label htmlFor="delete-collector-reason">Reason</label>
+          <textarea
+            id="delete-collector-reason"
+            value={deleteReason}
+            maxLength={500}
+            rows={3}
+            required
+            disabled={deleting}
+            onChange={(event) => setDeleteReason(event.target.value)}
+          />
+        </div>
+      </Sheet>
 
       <GrantCompSheet
         open={grantCompOpen}
@@ -489,6 +514,6 @@ export function CollectorUserDrillPage() {
         saving={grantCompSaving}
         error={grantCompError}
       />
-    </div>
+    </RecordPage>
   );
 }

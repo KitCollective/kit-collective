@@ -1,7 +1,6 @@
 import path from "node:path";
 import { resolveTransfermarktTransport } from "@kit/seed-shared";
 import type { CatalogMarksFetcher, FetchAdapter, JerseyNumbersFetcher } from "./fetch/adapter.js";
-import { createApifyFetchAdapter, createLiveApifyFetchAdapter } from "./fetch/apify-adapter.js";
 import { createFixtureFetchAdapter } from "./fetch/fixture-adapter.js";
 import { createKaderFetchAdapter } from "./fetch/kader-fetch-adapter.js";
 import {
@@ -59,42 +58,28 @@ export function resolveKaderFetchPolicyFromEnv(
   };
 }
 
-export type SeedFetchMode = "kader" | "apify";
-
 /**
- * What actually carries this run. `fixture` and `apify` never reach Transfermarkt, so the
- * transport policy is not consulted for them — reporting the label from here keeps the CLI
+ * What actually carries this run. `fixture` never reaches Transfermarkt, so the
+ * transport policy is not consulted for it — reporting the label from here keeps the CLI
  * from re-deriving it and tripping the fail-closed refusal on an offline run.
  */
-export type ResolvedTransportLabel = "fixture" | "apify" | "proxy" | "direct";
+export type ResolvedTransportLabel = "fixture" | "proxy" | "direct";
 
 export interface ResolvedFetchAdapter {
   adapter: FetchAdapter;
   transport: ResolvedTransportLabel;
   /**
-   * Present only on the Transfermarkt HTML transports. The Apify actor and the recorded
-   * JSON payload adapters have no `/rueckennummern` source to read.
+   * Present only on the Transfermarkt HTML transports. The JSON payload fixture adapter
+   * has no `/rueckennummern` source to read.
    */
   jerseyNumbers?: JerseyNumbersFetcher;
   catalogMarks?: CatalogMarksFetcher;
   close?: () => Promise<void>;
 }
 
-function resolveFetchMode(): SeedFetchMode {
-  const mode = process.env.SEED_FETCH?.trim().toLowerCase();
-  if (mode === "apify") {
-    return "apify";
-  }
-  return "kader";
-}
-
 export async function resolveFetchAdapter(): Promise<ResolvedFetchAdapter> {
   const fixturePath = process.env.SEED_APIFY_FIXTURE;
   const kaderHtmlDir = process.env.SEED_KADER_HTML;
-  const recordingsDir = process.env.SEED_APIFY_RECORDINGS;
-  const apifyToken = process.env.APIFY_TOKEN;
-  const actorId = process.env.SEED_APIFY_ACTOR_ID;
-  const fetchMode = resolveFetchMode();
 
   if (fixturePath) {
     return { adapter: createFixtureFetchAdapter(fixturePath), transport: "fixture" };
@@ -103,21 +88,6 @@ export async function resolveFetchAdapter(): Promise<ResolvedFetchAdapter> {
   if (kaderHtmlDir) {
     const adapter = createKaderFetchAdapter({ fixturesDir: kaderHtmlDir });
     return { adapter, jerseyNumbers: adapter, catalogMarks: adapter, transport: "fixture" };
-  }
-
-  if (fetchMode === "apify") {
-    if (recordingsDir) {
-      return { adapter: createApifyFetchAdapter({ recordingsDir, actorId }), transport: "apify" };
-    }
-    if (apifyToken) {
-      return {
-        adapter: createLiveApifyFetchAdapter({ token: apifyToken, actorId }),
-        transport: "apify",
-      };
-    }
-    throw new Error(
-      "SEED_FETCH=apify requires SEED_APIFY_RECORDINGS (recorded actor datasets) or APIFY_TOKEN (live Apify fetch).",
-    );
   }
 
   const transport = resolveTransfermarktTransport(process.env);

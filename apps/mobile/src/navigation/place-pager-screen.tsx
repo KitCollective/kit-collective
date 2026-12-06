@@ -14,7 +14,9 @@ type PlacePagerScreenProps = {
 };
 
 /**
- * Parent-overview swipe: the five bottom-nav homes page with the finger.
+ * Parent-overview swipe: the five bottom-nav homes page with the finger, and a
+ * tab tap moves the same row. With reduced motion the row does not follow the
+ * finger and a tap cross-fades. Wide layout and web stay one home, tap only.
  * Drill screens live in each tab's stack, so they never mount this.
  */
 export function PlacePagerScreen({ place }: PlacePagerScreenProps) {
@@ -33,10 +35,10 @@ export function PlacePagerScreen({ place }: PlacePagerScreenProps) {
   }, [focused, place, setHostedPlace]);
 
   const tree =
-    reduceMotion || isWide || Platform.OS === "web" ? (
+    isWide || Platform.OS === "web" ? (
       <PlaceHome place={place} />
     ) : (
-      <PlacePager hostedPlace={place} focused={focused} />
+      <PlacePager hostedPlace={place} focused={focused} swipeEnabled={!reduceMotion} />
     );
 
   return (

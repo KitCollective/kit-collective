@@ -26,11 +26,8 @@ export const search: Copy["search"] = {
   offlineBody: "Search needs a connection.",
   errorTitle: "Search couldn't be loaded",
   emptyTitle: "No jerseys to browse",
-  emptyBody: "When other collectors save visible jerseys, they show up here.",
   noResultsTitle: "No results",
-  noResultsBody: "Try another club, national team, kit, player or collector name.",
   noOpenForBidTitle: "No jerseys open for bids",
-  noOpenForBidBody: "When other collectors open a jersey for bids, it shows up here.",
   notFoundTitle: "Not found",
   jerseyCount,
   teams: {
@@ -49,7 +46,7 @@ export const search: Copy["search"] = {
   drill: {
     fallbackTitles: drillFallbackTitles,
     failedTitle: "The page couldn't be loaded",
-    notFoundBody: "This catalog page doesn't exist.",
+    notFound: "The page doesn't exist",
     noJerseysTitle: "No jerseys",
     noJerseysBody: "No visible jerseys match this catalog page.",
   },
@@ -114,7 +111,7 @@ export const search: Copy["search"] = {
   peer: {
     moreActions: "More actions",
     failedTitle: "The profile couldn't be loaded",
-    notFoundBody: "The profile doesn't exist.",
+    notFound: "The profile doesn't exist",
     writeMessage: "Write a message",
     noJerseysTitle: "No jerseys yet",
     noOpenForBidBody: "This collector has no jerseys open for bids.",

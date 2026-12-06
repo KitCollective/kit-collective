@@ -12,7 +12,6 @@ export type ApplyToAllDockProps = {
   hint: string;
   size: ReactNode;
   conditionTitle: string;
-  conditionHint: string;
   condition: ReactNode;
   action: ReactNode;
   /** The shared choices in a few words; tapping it opens size and condition. */
@@ -29,7 +28,6 @@ export function ApplyToAllDock({
   hint,
   size,
   conditionTitle,
-  conditionHint,
   condition,
   action,
   summary,
@@ -46,7 +44,7 @@ export function ApplyToAllDock({
     <View testID={testID} style={style.panel}>
       <View style={style.bar}>
         <View style={style.title}>
-          <Text variant="heading" accessibilityRole="header" numberOfLines={1}>
+          <Text variant="heading" accessibilityRole="header" numberOfLines={2}>
             {title}
           </Text>
         </View>
@@ -66,12 +64,7 @@ export function ApplyToAllDock({
           </Text>
           {size}
           <View style={style.section}>
-            <View style={style.heading}>
-              <Text variant="headingSm">{conditionTitle}</Text>
-              <Text variant="caption" color="contentSecondary">
-                {conditionHint}
-              </Text>
-            </View>
+            <Text variant="headingSm">{conditionTitle}</Text>
             {condition}
           </View>
         </>

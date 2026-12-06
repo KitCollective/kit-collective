@@ -9,8 +9,10 @@
  * - the counter follows the real count one step at a time and never goes backwards;
  * - the floor shrinks with volume, so the screen never holds back what Vision has found;
  * - beyond `LANDING_BACKLOG` waiting answers, the oldest land at once (as in `landingQueue.ts`);
- * - the beat may end only when the backend is done and everything has landed and been counted,
- *   its minimum time on screen has passed, and its loop has reached a cycle boundary.
+ * - the beat may end when its minimum time on screen has passed, its loop has reached a cycle
+ *   boundary, and either the backend is done and everything has landed and been counted, or the
+ *   next beat has enough to show (rule 4, "Revision 2026-12-04 · upload først, løbende trøjer").
+ *   What still waits then lands through the next beat's queue.
  *
  * The screen feeds backend news to `receive`, calls `tick` when `nextChangeAt` comes due, renders
  * `landed` and `count`, and starts the next beat at `beatEndsAt`.
@@ -43,6 +45,30 @@ export const STAGE_PACE = {
 } as const satisfies Record<string, BeatPace>;
 
 /**
+ * Beat 4 starts once this many jerseys are read (design lock, rule 4; "two or three", the lock
+ * takes 3). Tune after the device test.
+ */
+export const READ_HANDOVER = 3;
+
+/**
+ * Whether beat 4 has enough to show: 3 jerseys read, or every jersey once no more will be found.
+ * `read` counts reads that are over, answered or failed ("Ukendt trøje" is a row too).
+ */
+export function rowsHaveEnough({
+  read,
+  total,
+  final,
+}: {
+  read: number;
+  /** Jerseys found so far. */
+  total: number;
+  /** Grouping is over: no more jerseys will be found. */
+  final: boolean;
+}): boolean {
+  return read >= READ_HANDOVER || (final && read >= total);
+}
+
+/**
  * The counter text is set from JS: faster than this it would only cost frames. Below it the
  * counter steps by more than one, still evenly.
  */
@@ -57,7 +83,9 @@ export type StageEvent<T> =
   /** How many are done so far, for steps that report a count (photos prepared). */
   | { type: "progress"; count: number }
   /** The backend step behind this beat has finished. */
-  | { type: "done" };
+  | { type: "done" }
+  /** The next beat has enough to show (first stacks formed, 3 jerseys read): hand over early. */
+  | { type: "enough" };
 
 /** An answer on screen, and when it landed. */
 export type Landing<T> =
@@ -81,6 +109,8 @@ type Clock<T> = {
   /** When the counter last fell behind its target. */
   behindSince: number;
   doneAt: number | null;
+  /** When the next beat first had enough to show. */
+  enoughAt: number | null;
 };
 
 export type Beat<T> = Readonly<{
@@ -123,6 +153,7 @@ export function beginBeat<T>(pace: BeatPace, now: number, options: BeatOptions):
       lastStepAt: null,
       behindSince: now,
       doneAt: null,
+      enoughAt: null,
     },
   };
 }
@@ -165,19 +196,19 @@ export function nextChangeAt<T>(beat: Beat<T>): number | null {
 
 /**
  * When the beat may hand over to the next one, or null while it must not yet: the backend is
- * still working, or answers still wait to land or be counted.
+ * still working (or answers still wait to land or be counted) and the next beat has nothing yet.
  */
 export function beatEndsAt<T>(beat: Beat<T>): number | null {
   const { clock } = beat;
-  if (clock.doneAt === null || clock.queue.length > 0 || beat.count < target(beat)) {
+  const finished =
+    clock.doneAt !== null && clock.queue.length === 0 && beat.count >= target(beat)
+      ? Math.max(clock.doneAt, clock.lastLandAt ?? clock.doneAt, clock.lastStepAt ?? clock.doneAt)
+      : null;
+  const ready = [finished, clock.enoughAt].filter((at): at is number => at !== null);
+  if (ready.length === 0) {
     return null;
   }
-  const earliest = Math.max(
-    clock.startedAt + clock.pace.minOnScreenMs,
-    clock.doneAt,
-    clock.lastLandAt ?? clock.doneAt,
-    clock.lastStepAt ?? clock.doneAt,
-  );
+  const earliest = Math.max(clock.startedAt + clock.pace.minOnScreenMs, Math.min(...ready));
   const cycle = clock.pace.cycleMs;
   if (cycle === null || clock.reduced) {
     return earliest;
@@ -207,6 +238,8 @@ function apply<T>(beat: Beat<T>, event: StageEvent<T>, now: number): Beat<T> {
       return withClock(beat, { ...clock, progress: Math.max(clock.progress, event.count) }, now);
     case "done":
       return clock.doneAt === null ? withClock(beat, { ...clock, doneAt: now }, now) : beat;
+    case "enough":
+      return clock.enoughAt === null ? withClock(beat, { ...clock, enoughAt: now }, now) : beat;
   }
 }
 

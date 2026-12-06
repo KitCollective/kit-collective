@@ -25,11 +25,8 @@ export const search = {
   offlineBody: "Søg kræver forbindelse.",
   errorTitle: "Søg kunne ikke hentes",
   emptyTitle: "Ingen trøjer at browse",
-  emptyBody: "Når andre samlere gemmer synlige trøjer, vises de her.",
   noResultsTitle: "Ingen resultater",
-  noResultsBody: "Prøv et andet klub-, landsholds-, kit-, spiller- eller samlernavn.",
   noOpenForBidTitle: "Ingen trøjer åbne for bud",
-  noOpenForBidBody: "Når andre samlere åbner en trøje for bud, vises den her.",
   notFoundTitle: "Ikke fundet",
   jerseyCount,
   teams: {
@@ -48,7 +45,7 @@ export const search = {
   drill: {
     fallbackTitles: drillFallbackTitles,
     failedTitle: "Siden kunne ikke hentes",
-    notFoundBody: "Denne katalogside findes ikke.",
+    notFound: "Siden findes ikke",
     noJerseysTitle: "Ingen trøjer",
     noJerseysBody: "Ingen synlige trøjer matcher denne katalogside.",
   },
@@ -116,7 +113,7 @@ export const search = {
   peer: {
     moreActions: "Flere handlinger",
     failedTitle: "Profilen kunne ikke hentes",
-    notFoundBody: "Profilen findes ikke.",
+    notFound: "Profilen findes ikke",
     writeMessage: "Skriv besked",
     noJerseysTitle: "Ingen trøjer endnu",
     noOpenForBidBody: "Samleren har ingen trøjer åbne for bud.",

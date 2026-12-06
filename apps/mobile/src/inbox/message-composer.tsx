@@ -8,6 +8,7 @@ import { useKitTheme } from "@/kit-theme";
 import { copy } from "@/locales";
 import { useKitFontsEnabled } from "@/theme/brand-fonts";
 import { Icon, IconButton, Pressable, Text } from "@/ui";
+import { useLargeText } from "@/ui/use-large-text";
 
 type MessageComposerProps = {
   value: string;
@@ -44,7 +45,8 @@ export function MessageComposer({
   const fontsEnabled = useKitFontsEnabled();
   const insets = useSafeAreaInsets();
   const [focused, setFocused] = useState(false);
-  const style = messageComposerStyle(theme, { focused, canSend: !disabledSend });
+  const { fontScale } = useLargeText();
+  const style = messageComposerStyle(theme, { focused, canSend: !disabledSend, fontScale });
 
   return (
     <View style={[style.container, { paddingBottom: Math.max(insets.bottom, style.minBottom) }]}>

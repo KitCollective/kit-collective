@@ -8,6 +8,7 @@ import { SortingConditionPanel } from "@/capture/sorting-condition-panel";
 import type { SortingView } from "@/capture/sortingPiles";
 import { StageHeader } from "@/capture/stage-header";
 import { sortingFlowStep } from "@/capture/stageHeader";
+import { useMarks } from "@/catalog/use-mark";
 import { useKitTheme } from "@/kit-theme";
 import { copy } from "@/locales";
 import { useSortingNotice } from "@/notify/use-sorting-notice";
@@ -65,6 +66,7 @@ export function SortingScreen({
   const stage = sortingStageStyle(theme);
   const { notice, turnOn } = useSortingNotice();
   const [stageWidth, setStageWidth] = useState(0);
+  const mark = useMarks();
   const landing = view.landing;
   // A new row at the top moves the rows under it down in one glide, not a jump.
   const rowsMove = theme.motion.reduced
@@ -130,6 +132,8 @@ export function SortingScreen({
                   season={pile.season}
                   seasonPending={pile.seasonPending}
                   crestName={pile.crestName}
+                  crestUri={mark(pile.crestPath).uri}
+                  crestHeaders={mark(pile.crestPath).headers}
                   reading={pile.reading}
                   asks={pile.asks}
                   photoUris={pile.photoUris}
@@ -155,6 +159,8 @@ export function SortingScreen({
             season={landing.season}
             seasonPending={landing.seasonPending}
             crestName={landing.crestName}
+            crestUri={mark(landing.crestPath).uri}
+            crestHeaders={mark(landing.crestPath).headers}
             reading={landing.reading}
             asks={landing.asks}
             photoUris={landing.photoUris}

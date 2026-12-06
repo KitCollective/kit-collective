@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
-  catalogMarkObjectKeyFromCdnUrl,
   clubCrestCdnUrl,
   clubCrestObjectKey,
+  honourMarkObjectKeyFromCdnUrl,
   leagueBadgeCdnUrl,
   leagueBadgeObjectKey,
 } from "../src/catalog-mark-cdn.js";
@@ -19,27 +19,27 @@ describe("catalog mark CDN keys", () => {
     expect(leagueBadgeObjectKey("DK1")).toBe("league/dk1/badge");
   });
 
-  it("maps honour trophy, competition logo, and crest URLs to object keys", () => {
+  it("keys every honour mark under honour/, apart from league and club marks", () => {
     expect(
-      catalogMarkObjectKeyFromCdnUrl(
+      honourMarkObjectKeyFromCdnUrl(
         "https://img.a.transfermarkt.technology/erfolge/tiny/6.png?lm=4711",
       ),
     ).toBe("honour/erfolge/6");
     expect(
-      catalogMarkObjectKeyFromCdnUrl(
+      honourMarkObjectKeyFromCdnUrl(
         "https://img.a.transfermarkt.technology/logo/tiny/dk1.png?lm=4711",
       ),
-    ).toBe("league/dk1/badge");
+    ).toBe("honour/logo/dk1");
     expect(
-      catalogMarkObjectKeyFromCdnUrl(
+      honourMarkObjectKeyFromCdnUrl(
         "https://img.a.transfermarkt.technology/wappen/tiny/190_1765210308.png",
       ),
-    ).toBe("club/190/crest");
+    ).toBe("honour/wappen/190");
   });
 
   it("drops URLs that are not the Transfermarkt image CDN", () => {
     expect(
-      catalogMarkObjectKeyFromCdnUrl("https://example.test/erfolge/tiny/6.png"),
+      honourMarkObjectKeyFromCdnUrl("https://example.test/erfolge/tiny/6.png"),
     ).toBeUndefined();
   });
 });

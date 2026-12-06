@@ -1,15 +1,25 @@
 import type { CollectionJersey } from "@kit/api-contract";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
+import {
+  type CollectionFilters,
+  filterCount,
+  NO_COLLECTION_FILTERS,
+} from "@/collection/collection-filter";
 import {
   buildCollectionView,
+  buildTile,
   COLLECTION_SORTS,
-  COLLECTION_VIEWS,
+  type CollectionSort,
+  collectionSummary,
   crestFilters,
+  matchesSearch,
   samlingState,
   seasonStartYear,
+  sideChips,
+  tileStatus,
   toListRows,
 } from "@/collection/collection-view-model";
-import { copy } from "@/locales";
+import { copy, setLocale } from "@/locales";
 
 let counter = 0;
 
@@ -49,20 +59,25 @@ const DENMARK = {
   nationalTeamId: "nt-dk",
   nationalTeamLabel: "Danmark",
 };
+const NO_SIDE = { clubId: null, clubLabel: null, nationalTeamId: null, nationalTeamLabel: null };
 
 function build(
   jerseys: CollectionJersey[],
   options: {
-    teamKey?: string | null;
-    view?: "all" | "open" | "bids" | "private";
-    sort?: "latest" | "club" | "seasonNewest" | "seasonOldest";
+    sideKey?: string | null;
+    sort?: CollectionSort;
+    query?: string;
+    filters?: Partial<CollectionFilters>;
+    newIds?: ReadonlySet<string>;
   } = {},
 ) {
   return buildCollectionView({
     jerseys,
-    teamKey: options.teamKey ?? null,
-    view: options.view ?? "all",
-    sort: options.sort ?? "latest",
+    sideKey: options.sideKey ?? null,
+    sort: options.sort ?? "newest",
+    query: options.query ?? "",
+    filters: { ...NO_COLLECTION_FILTERS, ...options.filters },
+    newIds: options.newIds,
   });
 }
 
@@ -70,131 +85,162 @@ function ids(view: ReturnType<typeof build>): string[] {
   return view.groups.flatMap((group) => group.tiles.map((tile) => tile.id));
 }
 
-describe("crest filters", () => {
-  it("has one crest per club and national team, in the order the collection first names them", () => {
+afterEach(() => {
+  setLocale("da");
+});
+
+describe("collectionSummary", () => {
+  it("sums up jerseys, sides and the oldest season's start year", () => {
     const list = [
+      jersey({ ...FCK, seasonLabel: "2015/16" }),
+      jersey({ ...FCK, seasonLabel: "1998/99" }),
+      jersey({ ...DENMARK, seasonLabel: "1992" }),
+      jersey({ ...AGF, seasonLabel: "2023/24", private: true }),
+    ];
+    expect(collectionSummary(list)).toBe("4 trøjer · 3 hold · ældste fra 1992");
+  });
+
+  it("says trøje for one jersey", () => {
+    expect(collectionSummary([jersey({ seasonLabel: "2006" })])).toBe(
+      "1 trøje · 1 hold · ældste fra 2006",
+    );
+  });
+
+  it("leaves out the oldest year when no season has a start year", () => {
+    const list = [jersey({ seasonLabel: "Retro" }), jersey({ ...AGF, seasonLabel: "Retro" })];
+    expect(collectionSummary(list)).toBe("2 trøjer · 2 hold");
+  });
+
+  it("counts only jerseys with a side as hold, and leaves hold out when there is none", () => {
+    expect(collectionSummary([jersey({ ...NO_SIDE, seasonLabel: "2001/02" })])).toBe(
+      "1 trøje · ældste fra 2001",
+    );
+  });
+
+  it("is null for an empty collection", () => {
+    expect(collectionSummary([])).toBeNull();
+  });
+
+  it("is English in the en step", () => {
+    setLocale("en");
+    expect(collectionSummary([jersey({ seasonLabel: "1998/99" })])).toBe(
+      "1 jersey · 1 team · oldest from 1998",
+    );
+    expect(
+      collectionSummary([
+        jersey({ seasonLabel: "1998/99" }),
+        jersey({ ...AGF, seasonLabel: "2001" }),
+      ]),
+    ).toBe("2 jerseys · 2 teams · oldest from 1998");
+  });
+});
+
+describe("sideChips", () => {
+  it("starts with Alle and the whole count, then sides with the most jerseys first", () => {
+    const list = [
+      jersey({ ...AGF }),
+      jersey({ ...FCK, markUrl: "/marks/fck" }),
       jersey({ ...FCK }),
       jersey({ ...DENMARK, markUrl: "/marks/dk" }),
-      jersey({ ...FCK, markUrl: "/marks/fck" }),
+      jersey({ ...FCK }),
+      jersey({ ...DENMARK }),
     ];
-    expect(crestFilters(list)).toEqual([
-      { key: "club-f", name: "F.C. København", markUrl: "/marks/fck" },
-      { key: "nt-dk", name: "Danmark", markUrl: "/marks/dk" },
+    expect(sideChips(list)).toEqual([
+      { kind: "all", key: "all", label: "Alle", count: 6 },
+      { kind: "side", key: "club-f", label: "F.C. København", count: 3, markUrl: "/marks/fck" },
+      { kind: "side", key: "nt-dk", label: "Danmark", count: 2, markUrl: "/marks/dk" },
+      { kind: "side", key: "club-g", label: "AGF", count: 1 },
     ]);
   });
 
-  it("is empty for an empty collection", () => {
-    expect(crestFilters([])).toEqual([]);
+  it("orders sides with equal counts by name, Danish collation", () => {
+    const list = [
+      jersey({ clubId: "club-ae", clubLabel: "Ærø IF" }),
+      jersey({ ...AAB }),
+      jersey({ clubId: "club-z", clubLabel: "Zulte" }),
+      jersey({ ...AGF }),
+    ];
+    expect(sideChips(list).map((chip) => chip.label)).toEqual([
+      "Alle",
+      "AGF",
+      "Zulte",
+      "Ærø IF",
+      "Aalborg BK",
+    ]);
+  });
+
+  it("has a chip for a side with one jersey", () => {
+    expect(sideChips([jersey({ ...AGF })])).toEqual([
+      { kind: "all", key: "all", label: "Alle", count: 1 },
+      { kind: "side", key: "club-g", label: "AGF", count: 1 },
+    ]);
+  });
+
+  it("counts a jersey without a side under Alle only", () => {
+    const chips = sideChips([jersey({ ...NO_SIDE }), jersey({ ...AGF })]);
+    expect(chips.map((chip) => [chip.label, chip.count])).toEqual([
+      ["Alle", 2],
+      ["AGF", 1],
+    ]);
+  });
+
+  it("is only Alle 0 for an empty collection", () => {
+    expect(sideChips([])).toEqual([{ kind: "all", key: "all", label: "Alle", count: 0 }]);
   });
 });
 
-describe("filtering by crest", () => {
-  const fck = jersey({ ...FCK, seasonLabel: "2015/16" });
-  const dk = jersey({ ...DENMARK, seasonLabel: "2006" });
-  const fckPrivate = jersey({ ...FCK, seasonLabel: "2023/24", private: true });
-  const all = [fck, dk, fckPrivate];
+describe("matchesSearch", () => {
+  const messi = jersey({
+    clubId: "club-b",
+    clubLabel: "FC Barcelona",
+    seasonLabel: "2011/12",
+    playerId: "p-10",
+    playerLabel: "Lionel Messi",
+    playerNumber: "10",
+  });
+  const fck = jersey({ ...FCK, seasonLabel: "1998/99" });
+  const brondby = jersey({ clubLabel: "Brøndby IF" });
 
-  it("shows one team under its name with the count of what is shown", () => {
-    const view = build(all, { teamKey: "club-f" });
-    expect(view.groups).toHaveLength(1);
-    expect(view.groups[0]).toMatchObject({ label: "F.C. København", count: 2, filtered: true });
-    expect(ids(view)).toEqual([fck.id, fckPrivate.id]);
+  it("matches everything for an empty or blank query", () => {
+    expect(matchesSearch(messi, "")).toBe(true);
+    expect(matchesSearch(messi, "   ")).toBe(true);
   });
 
-  it("filters a national team", () => {
-    expect(ids(build(all, { teamKey: "nt-dk" }))).toEqual([dk.id]);
+  it("finds the side name, case-insensitive", () => {
+    expect(matchesSearch(messi, "barcelona")).toBe(true);
+    expect(matchesSearch(fck, "KØBENHAVN")).toBe(true);
+    expect(matchesSearch(fck, "barcelona")).toBe(false);
   });
 
-  it("lets the count follow the view as well as the crest", () => {
-    const view = build(all, { teamKey: "club-f", view: "private" });
-    expect(view.groups[0]?.count).toBe(1);
-    expect(view.viewCounts).toEqual({ all: 2, open: 0, bids: 0, private: 1 });
+  it("finds the side name without the accents and Danish letters", () => {
+    expect(matchesSearch(fck, "kobenhavn")).toBe(true);
+    expect(matchesSearch(brondby, "brondby")).toBe(true);
+    expect(matchesSearch(jersey({ clubLabel: "Malmö FF" }), "malmo")).toBe(true);
+    expect(matchesSearch(jersey({ clubLabel: "Atlético Madrid" }), "ATLETICO")).toBe(true);
+    expect(matchesSearch(jersey({ clubLabel: "Ærø IF" }), "aero")).toBe(true);
   });
 
-  it("keeps the sort inside one team, also club sort", () => {
-    const view = build(all, { teamKey: "club-f", sort: "seasonNewest" });
-    expect(ids(view)).toEqual([fckPrivate.id, fck.id]);
-    expect(build(all, { teamKey: "club-f", sort: "club" }).groups).toHaveLength(1);
+  it("finds the season label, also its short print", () => {
+    expect(matchesSearch(messi, "2011")).toBe(true);
+    expect(matchesSearch(messi, "11/12")).toBe(true);
+    expect(matchesSearch(fck, "2011")).toBe(false);
   });
 
-  it("falls back to every jersey when the chosen team has left the collection", () => {
-    const view = build(all, { teamKey: "club-gone" });
-    expect(view.teamKey).toBeNull();
-    expect(ids(view)).toEqual([fck.id, dk.id, fckPrivate.id]);
-  });
-});
-
-describe("a filter with no result", () => {
-  const fck = jersey({ ...FCK });
-  const dk = jersey({ ...DENMARK, private: true });
-  const title = (options: Parameters<typeof build>[1]) => build([fck, dk], options).noResult?.title;
-
-  it("names the view and the team", () => {
-    expect(title({ teamKey: "club-f", view: "private" })).toBe(
-      "Ingen private F.C. København-trøjer",
-    );
-    expect(title({ teamKey: "club-f", view: "open" })).toBe(
-      "Ingen F.C. København-trøjer åbne for bud",
-    );
-    expect(title({ teamKey: "club-f", view: "bids" })).toBe("Ingen F.C. København-trøjer med bud");
+  it("finds the player name and number", () => {
+    expect(matchesSearch(messi, "messi")).toBe(true);
+    expect(matchesSearch(messi, "lionel")).toBe(true);
+    expect(matchesSearch(messi, "10")).toBe(true);
+    expect(matchesSearch(fck, "messi")).toBe(false);
   });
 
-  it("names only the view without a team", () => {
-    expect(title({ view: "open" })).toBe("Ingen trøjer åbne for bud");
-    expect(title({ view: "bids" })).toBe("Ingen trøjer med bud");
-    expect(build([fck], { view: "private" }).noResult?.title).toBe("Ingen private trøjer");
+  it("needs every word of the query to match somewhere", () => {
+    expect(matchesSearch(messi, "messi 10")).toBe(true);
+    expect(matchesSearch(messi, "barcelona 2011")).toBe(true);
+    expect(matchesSearch(messi, "messi 1998")).toBe(false);
   });
 
-  it("is absent while something is shown, or while the collection is empty", () => {
-    expect(build([fck, dk]).noResult).toBeNull();
-    expect(build([], { view: "private" }).noResult).toBeNull();
-  });
-});
-
-describe("seasonStartYear", () => {
-  it("is the leading four digits", () => {
-    expect(seasonStartYear("2023/24")).toBe(2023);
-    expect(seasonStartYear("2010")).toBe(2010);
-    expect(seasonStartYear("Retro")).toBeNull();
-    expect(seasonStartYear("23/24")).toBeNull();
-  });
-});
-
-describe("views", () => {
-  const plain = jersey({ ...FCK });
-  const open = jersey({ ...FCK, biddingEnabled: true });
-  const withBids = jersey({ ...AGF, biddingEnabled: true, unansweredBidCount: 2 });
-  const priv = jersey({ ...AGF, private: true });
-  const all = [plain, open, withBids, priv];
-
-  it("lists the four views and their Danish names", () => {
-    expect(COLLECTION_VIEWS).toEqual(["all", "open", "bids", "private"]);
-    expect(copy.collection.views).toEqual({
-      all: "Alle",
-      open: "Åbne for bud",
-      bids: "Med bud",
-      private: "Private",
-    });
-  });
-
-  it("counts every view over the list", () => {
-    expect(build(all).viewCounts).toEqual({ all: 4, open: 2, bids: 1, private: 1 });
-  });
-
-  it("filters by each view", () => {
-    expect(ids(build(all, { view: "all" }))).toEqual([plain.id, open.id, withBids.id, priv.id]);
-    expect(ids(build(all, { view: "open" }))).toEqual([open.id, withBids.id]);
-    expect(ids(build(all, { view: "bids" }))).toEqual([withBids.id]);
-    expect(ids(build(all, { view: "private" }))).toEqual([priv.id]);
-  });
-
-  it("treats a missing bid count as zero", () => {
-    const view = build(
-      [jersey({ unansweredBidCount: undefined }), jersey({ unansweredBidCount: 0 })],
-      { view: "bids" },
-    );
-    expect(view.viewCounts.bids).toBe(0);
-    expect(ids(view)).toEqual([]);
+  it("finds a national team", () => {
+    expect(matchesSearch(jersey({ ...DENMARK }), "danmark")).toBe(true);
   });
 });
 
@@ -205,22 +251,30 @@ describe("sorts", () => {
   const d = jersey({ ...FCK, seasonLabel: "2023/24" });
   const all = [a, b, c, d];
 
-  it("lists the four sorts and their Danish names", () => {
-    expect(COLLECTION_SORTS).toEqual(["latest", "club", "seasonNewest", "seasonOldest"]);
+  it("lists the three sorts of the lock and their Danish names", () => {
+    expect(COLLECTION_SORTS).toEqual(["newest", "oldestSeason", "sideAZ"]);
     expect(copy.collection.sorts).toEqual({
-      latest: "Senest tilføjet",
-      club: "Klub A–Å",
-      seasonNewest: "Sæson nyeste først",
-      seasonOldest: "Sæson ældste først",
+      newest: "Nyeste",
+      oldestSeason: "Ældste sæson",
+      sideAZ: "Hold A–Å",
     });
   });
 
-  it("latest added keeps the API order", () => {
-    expect(ids(build(all, { sort: "latest" }))).toEqual([a.id, b.id, c.id, d.id]);
+  it("Nyeste keeps the API order, latest added first", () => {
+    expect(ids(build(all, { sort: "newest" }))).toEqual([a.id, b.id, c.id, d.id]);
   });
 
-  it("club A–Å orders groups with Danish collation (Aa counts as Å) and keeps API order inside a club", () => {
-    const view = build(all, { sort: "club" });
+  it("Ældste sæson sorts by start year, stable on ties", () => {
+    expect(ids(build(all, { sort: "oldestSeason" }))).toEqual([c.id, a.id, b.id, d.id]);
+  });
+
+  it("Ældste sæson puts a label without a start year last", () => {
+    const odd = jersey({ seasonLabel: "Retro" });
+    expect(ids(build([odd, a, c], { sort: "oldestSeason" }))).toEqual([c.id, a.id, odd.id]);
+  });
+
+  it("Hold A–Å groups sides with Danish collation (Aa counts as Å), API order inside a side", () => {
+    const view = build(all, { sort: "sideAZ" });
     expect(view.groups.map((group) => group.label)).toEqual([
       "AGF",
       "F.C. København",
@@ -229,74 +283,88 @@ describe("sorts", () => {
     expect(ids(view)).toEqual([b.id, a.id, d.id, c.id]);
   });
 
-  it("sorts Danish letters after Z in club order", () => {
-    const ae = jersey({ clubId: "club-ae", clubLabel: "Ærø IF" });
-    const z = jersey({ clubId: "club-z", clubLabel: "Zulte" });
-    const view = build([ae, z], { sort: "club" });
-    expect(view.groups.map((group) => group.label)).toEqual(["Zulte", "Ærø IF"]);
+  it("Hold A–Å keeps two sides with the same name apart, in API order", () => {
+    const one = jersey({ clubId: "club-1", clubLabel: "Nordsjælland" });
+    const two = jersey({ clubId: "club-2", clubLabel: "Nordsjælland" });
+    const view = build([two, one], { sort: "sideAZ" });
+    expect(view.groups.map((group) => group.key)).toEqual(["club-2", "club-1"]);
   });
 
-  it("season newest first by start year, stable on ties", () => {
-    expect(ids(build(all, { sort: "seasonNewest" }))).toEqual([b.id, d.id, a.id, c.id]);
-  });
-
-  it("season oldest first by start year, stable on ties", () => {
-    expect(ids(build(all, { sort: "seasonOldest" }))).toEqual([c.id, a.id, b.id, d.id]);
-  });
-
-  it("puts a label without a start year last in both season sorts", () => {
-    const odd = jersey({ seasonLabel: "Retro" });
-    const list = [odd, a, c];
-    expect(ids(build(list, { sort: "seasonNewest" }))).toEqual([a.id, c.id, odd.id]);
-    expect(ids(build(list, { sort: "seasonOldest" }))).toEqual([c.id, a.id, odd.id]);
+  it("has one group without a heading outside Hold A–Å", () => {
+    for (const sort of ["newest", "oldestSeason"] as const) {
+      const view = build(all, { sort });
+      expect(view.groups).toHaveLength(1);
+      expect(view.groups[0]).toMatchObject({ label: null, count: 4 });
+    }
   });
 });
 
-describe("groups", () => {
-  const fck = jersey({
-    ...FCK,
-    seasonLabel: "2023/24",
-    size: "l",
-    type: "away",
-  });
-  const fckPlain = jersey({ ...FCK, seasonLabel: "2015/16", size: "xl", type: "home" });
-  const dk = jersey({ ...DENMARK, seasonLabel: "1992", size: "m", type: "home" });
-  const all = [fck, fckPlain, dk];
+describe("new jerseys", () => {
+  const old = jersey({ ...FCK, seasonLabel: "1998/99" });
+  const fresh = jersey({ ...AGF, seasonLabel: "2023/24" });
+  const newIds = new Set([fresh.id]);
 
-  it("has one group without a heading outside club sort", () => {
-    for (const sort of ["latest", "seasonNewest", "seasonOldest"] as const) {
-      const view = build(all, { sort });
-      expect(view.groups).toHaveLength(1);
-      expect(view.groups[0]?.label).toBeNull();
-      expect(view.groups[0]?.count).toBe(3);
-    }
+  it("come first in every flat sort", () => {
+    expect(ids(build([old, fresh], { sort: "newest", newIds }))).toEqual([fresh.id, old.id]);
+    expect(ids(build([old, fresh], { sort: "oldestSeason", newIds }))).toEqual([fresh.id, old.id]);
   });
 
-  it("groups by club and national team with a label and count in club sort", () => {
-    const view = build(all, { sort: "club" });
-    expect(view.groups.map((group) => [group.label, group.count])).toEqual([
-      ["Danmark", 1],
-      ["F.C. København", 2],
-    ]);
+  it("come first inside their side in Hold A–Å", () => {
+    const freshFck = jersey({ ...FCK });
+    const view = build([old, freshFck], { sort: "sideAZ", newIds: new Set([freshFck.id]) });
+    expect(ids(view)).toEqual([freshFck.id, old.id]);
   });
 
-  it("has no groups for an empty result", () => {
-    expect(build(all, { view: "private" }).groups).toEqual([]);
+  it("keep the sort without new jerseys", () => {
+    expect(ids(build([old, fresh], { sort: "oldestSeason" }))).toEqual([old.id, fresh.id]);
+  });
+});
+
+describe("tileStatus", () => {
+  const none = new Set<string>();
+
+  it("is Ny for a jersey from the latest hang-up, before anything else", () => {
+    const item = jersey({ unansweredBidCount: 2 });
+    expect(tileStatus(item, new Set([item.id]))).toEqual({ kind: "new", label: "Ny" });
+  });
+
+  it("is N bud while bids wait", () => {
+    expect(tileStatus(jersey({ unansweredBidCount: 3 }), none)).toEqual({
+      kind: "bids",
+      label: "3 bud",
+    });
+  });
+
+  it("is Mangler sæson, then Mangler hold, from the data", () => {
+    expect(tileStatus(jersey({ seasonLabel: "", ...NO_SIDE }), none)).toEqual({
+      kind: "missingSeason",
+      label: "Mangler sæson",
+    });
+    expect(tileStatus(jersey({ ...NO_SIDE }), none)).toEqual({
+      kind: "missingSide",
+      label: "Mangler hold",
+    });
+  });
+
+  it("ranks bids over missing data", () => {
+    expect(tileStatus(jersey({ seasonLabel: "", unansweredBidCount: 1 }), none)?.kind).toBe("bids");
+  });
+
+  it("is null for a complete jersey without bids, also when open for bids", () => {
+    expect(tileStatus(jersey(), none)).toBeNull();
+    expect(tileStatus(jersey({ biddingEnabled: true, unansweredBidCount: 0 }), none)).toBeNull();
+    expect(tileStatus(jersey({ unansweredBidCount: undefined }), none)).toBeNull();
   });
 });
 
 describe("tiles", () => {
-  const first = (overrides: Partial<CollectionJersey>) =>
-    build([jersey(overrides)]).groups[0]?.tiles[0];
+  const first = (overrides: Partial<CollectionJersey>, newIds?: ReadonlySet<string>) =>
+    build([jersey(overrides)], { newIds }).groups[0]?.tiles[0];
 
-  it("carries club, short season and player with number", () => {
-    const tile = first({
-      ...FCK,
-      seasonLabel: "2011/12",
-      playerLabel: "Henry",
-      playerNumber: "12",
-    });
-    expect(tile).toMatchObject({ club: "F.C. København", season: "11/12", detail: "Henry 12" });
+  it("carries side, short season and player with number", () => {
+    expect(
+      first({ ...FCK, seasonLabel: "2011/12", playerLabel: "Henry", playerNumber: "12" }),
+    ).toMatchObject({ club: "F.C. København", season: "11/12", detail: "Henry 12" });
   });
 
   it("uses the national team when there is no club, and keeps a one-year season", () => {
@@ -311,17 +379,29 @@ describe("tiles", () => {
     expect(first({ playerLabel: "Zeca" })?.detail).toBe("Zeca");
   });
 
-  it("says how many bids wait, and nothing for open bidding without bids", () => {
-    expect(first({ unansweredBidCount: 3 })?.pill).toBe("3 bud");
-    expect(first({ biddingEnabled: true, unansweredBidCount: 0 })?.pill).toBeUndefined();
+  it("shows the one status pill and its kind", () => {
+    expect(first({ unansweredBidCount: 3 })).toMatchObject({ pill: "3 bud", status: "bids" });
+    expect(first({})).toMatchObject({ pill: undefined, status: undefined });
+    const fresh = jersey({ unansweredBidCount: 3 });
+    expect(build([fresh], { newIds: new Set([fresh.id]) }).groups[0]?.tiles[0]).toMatchObject({
+      pill: "Ny",
+      status: "new",
+    });
+    // Outside Samling's grid a tile has no Ny.
+    expect(buildTile(fresh)).toMatchObject({ pill: "3 bud", status: "bids" });
   });
 
-  it("marks a private jersey, also while bids wait", () => {
-    expect(first({ private: true })?.isPrivate).toBe(true);
+  it("shows – in the season slot when the season is missing", () => {
+    expect(first({ seasonLabel: "" })).toMatchObject({ season: "–", pill: "Mangler sæson" });
+  });
+
+  it("marks a private jersey, also while bids wait, and one Staff hid", () => {
     expect(first({ private: true, unansweredBidCount: 1 })).toMatchObject({
       isPrivate: true,
       pill: "1 bud",
     });
+    expect(first({ hiddenByStaff: true })?.isPrivate).toBe(true);
+    expect(first({ hiddenByStaff: false })?.isPrivate).toBe(false);
   });
 
   it("carries the crest mark when the API serves one", () => {
@@ -329,6 +409,101 @@ describe("tiles", () => {
       "/v1/collection/marks/club/a",
     );
     expect(first({})?.markUrl).toBeUndefined();
+  });
+});
+
+describe("buildCollectionView", () => {
+  const fckOld = jersey({ ...FCK, seasonLabel: "1998/99", type: "away", biddingEnabled: true });
+  const fckNew = jersey({ ...FCK, seasonLabel: "2023/24", type: "home" });
+  const dk = jersey({ ...DENMARK, seasonLabel: "1992", type: "away", signed: true });
+  const all = [fckOld, fckNew, dk];
+
+  it("shows everything with no search, filter or side, and counts it", () => {
+    const view = build(all);
+    expect(ids(view)).toEqual([fckOld.id, fckNew.id, dk.id]);
+    expect(view.count).toBe(3);
+    expect(view.noResult).toBeNull();
+  });
+
+  it("applies the filters", () => {
+    expect(ids(build(all, { filters: { types: ["away"] } }))).toEqual([fckOld.id, dk.id]);
+    expect(ids(build(all, { filters: { types: ["away"], decades: [1990] } }))).toEqual([
+      fckOld.id,
+      dk.id,
+    ]);
+    expect(ids(build(all, { filters: { showOnly: ["openForBids", "signed"] } }))).toEqual([
+      fckOld.id,
+      dk.id,
+    ]);
+  });
+
+  it("applies search together with the filters", () => {
+    const view = build(all, { query: "kobenhavn", filters: { types: ["away"] } });
+    expect(ids(view)).toEqual([fckOld.id]);
+    expect(view.count).toBe(1);
+  });
+
+  it("hands the searched side, before filters, to the live count of a filter draft", () => {
+    const view = build(all, { query: "kobenhavn", filters: { types: ["away"] } });
+    expect(view.beforeFilters.map((item) => item.id)).toEqual([fckOld.id, fckNew.id]);
+    expect(filterCount(view.beforeFilters, { ...NO_COLLECTION_FILTERS, types: ["home"] })).toBe(1);
+    expect(build(all, { sideKey: "nt-dk" }).beforeFilters.map((item) => item.id)).toEqual([dk.id]);
+  });
+
+  it("narrows to one side under its name", () => {
+    const view = build(all, { sideKey: "club-f" });
+    expect(view.sideKey).toBe("club-f");
+    expect(view.groups).toEqual([
+      expect.objectContaining({ label: "F.C. København", count: 2, filtered: true }),
+    ]);
+  });
+
+  it("falls back to every jersey when the chosen side has left the collection", () => {
+    const view = build(all, { sideKey: "club-gone" });
+    expect(view.sideKey).toBeNull();
+    expect(view.count).toBe(3);
+  });
+
+  it("says nothing was found when search or filters match nothing", () => {
+    const filtered = build(all, { filters: { types: ["gk"] } });
+    expect(filtered.groups).toEqual([]);
+    expect(filtered.count).toBe(0);
+    expect(filtered.noResult).toEqual({ title: "Ingen trøjer fundet" });
+    expect(build(all, { query: "messi" }).noResult?.title).toBe("Ingen trøjer fundet");
+    expect(build(all, { sideKey: "club-f", query: "messi" }).noResult?.title).toBe(
+      "Ingen F.C. København-trøjer fundet",
+    );
+    expect(copy.collection.noResult.showAll).toBe("Vis alle trøjer");
+  });
+
+  it("has no groups and no no-result line for an empty collection", () => {
+    const view = build([], { filters: { types: ["home"] } });
+    expect(view.groups).toEqual([]);
+    expect(view.count).toBe(0);
+    expect(view.noResult).toBeNull();
+  });
+});
+
+describe("crestFilters (Profil's crest row)", () => {
+  it("has one crest per side, in the order the collection first names them", () => {
+    const list = [
+      jersey({ ...FCK }),
+      jersey({ ...DENMARK, markUrl: "/marks/dk" }),
+      jersey({ ...FCK, markUrl: "/marks/fck" }),
+    ];
+    expect(crestFilters(list)).toEqual([
+      { key: "club-f", name: "F.C. København", markUrl: "/marks/fck" },
+      { key: "nt-dk", name: "Danmark", markUrl: "/marks/dk" },
+    ]);
+  });
+});
+
+describe("seasonStartYear", () => {
+  it("is the leading four digits", () => {
+    expect(seasonStartYear("2023/24")).toBe(2023);
+    expect(seasonStartYear("2010")).toBe(2010);
+    expect(seasonStartYear("Retro")).toBeNull();
+    expect(seasonStartYear("23/24")).toBeNull();
   });
 });
 
@@ -354,17 +529,16 @@ describe("samlingState", () => {
 });
 
 describe("toListRows", () => {
-  it("puts tiles two to a row with no headings outside club sort", () => {
-    const list = [jersey(), jersey(), jersey()];
-    const rows = toListRows(build(list).groups, 2);
+  it("puts tiles two to a row with no headings outside Hold A–Å", () => {
+    const rows = toListRows(build([jersey(), jersey(), jersey()]).groups, 2);
     expect(rows.map((row) => row.kind)).toEqual(["row", "row"]);
     expect(rows[0]?.kind === "row" && rows[0].tiles).toHaveLength(2);
     expect(rows[1]?.kind === "row" && rows[1].tiles).toHaveLength(1);
   });
 
-  it("starts a new row under every heading in club sort", () => {
+  it("starts a new row under every heading in Hold A–Å", () => {
     const list = [jersey({ ...FCK }), jersey({ ...AGF }), jersey({ ...FCK })];
-    const rows = toListRows(build(list, { sort: "club" }).groups, 2);
+    const rows = toListRows(build(list, { sort: "sideAZ" }).groups, 2);
     expect(rows.map((row) => row.kind)).toEqual(["heading", "row", "heading", "row"]);
     expect(rows[0]).toMatchObject({ kind: "heading", label: "AGF", count: 1 });
     expect(rows[2]).toMatchObject({ kind: "heading", label: "F.C. København", count: 2 });
@@ -372,7 +546,7 @@ describe("toListRows", () => {
 
   it("gives every row a unique key", () => {
     const list = [jersey({ ...FCK }), jersey({ ...AGF }), jersey({ ...FCK }), jersey({ ...AGF })];
-    const keys = toListRows(build(list, { sort: "club" }).groups, 2).map((row) => row.key);
+    const keys = toListRows(build(list, { sort: "sideAZ" }).groups, 2).map((row) => row.key);
     expect(new Set(keys).size).toBe(keys.length);
   });
 });

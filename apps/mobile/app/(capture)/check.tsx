@@ -6,16 +6,18 @@ import { catalogSideId } from "@/capture/captureSession";
 import { answerDraftSeason, seasonChoices } from "@/capture/seasonCheck";
 import { useClubSeasons } from "@/capture/use-club-seasons";
 import { usePersistedCaptureSession } from "@/capture/usePersistedCaptureSession";
+import { markPath } from "@/catalog/side-mark";
+import { useMarks } from "@/catalog/use-mark";
 import { copy } from "@/locales";
 import {
   Button,
   Crest,
-  IconButton,
   Inline,
   Inset,
   ListRow,
   PhotoStage,
   PhotoThumb,
+  PresentedHeader,
   Screen,
   SeasonChoice,
   Sheet,
@@ -43,6 +45,7 @@ export default function CheckSeasonScreen() {
   const draft = asking.find((entry) => entry.id === params.draftId) ?? asking[0] ?? null;
   const sideId = draft ? (catalogSideId(draft) ?? null) : null;
   const seasons = useClubSeasons(accessToken, sideId);
+  const mark = useMarks();
 
   const finished = isSessionResolved && !draft;
   useEffect(() => {
@@ -56,6 +59,7 @@ export default function CheckSeasonScreen() {
   }
 
   const side = draft.clubLabel ?? draft.nationalTeamLabel ?? "";
+  const sideMark = mark(markPath(draft));
   const suggestedId = draft.identityRead?.suggestion?.suggestions?.seasonId ?? null;
   const offer = draft.identityRead?.seasonOffer;
   const offeredIds =
@@ -82,24 +86,17 @@ export default function CheckSeasonScreen() {
 
   return (
     <Screen testID="capture-check" safeBottom>
-      <Inset x="lg">
-        <Inline justify="between" align="center">
-          <IconButton
-            variant="soft"
-            icon="chevron-back"
-            label={copy.capture.common.back}
-            testID="check-back"
-            onPress={() => router.back()}
-          />
-          <Button
-            size="compact"
-            trailingIcon="chevron-forward"
-            label={copy.capture.seasonCheck.skip}
-            testID="check-skip"
-            onPress={pass}
-          />
-        </Inline>
-      </Inset>
+      <PresentedHeader
+        onClose={() => router.back()}
+        closeLabel={copy.capture.common.close}
+        closeTestID="check-close"
+        action={{
+          trailingIcon: "chevron-forward",
+          label: copy.capture.seasonCheck.skip,
+          testID: "check-skip",
+          onPress: pass,
+        }}
+      />
 
       <Inset x="lg" fill>
         <Stack gap="md" fill>
@@ -119,7 +116,7 @@ export default function CheckSeasonScreen() {
             </Inline>
           ) : null}
           <Inline gap="md">
-            <Crest name={side} size="lg" />
+            <Crest uri={sideMark.uri} headers={sideMark.headers} name={side} size="lg" />
             <Stack fill>
               <Text variant="heading" accessibilityRole="header">
                 {copy.capture.seasonCheck.question}
@@ -130,9 +127,11 @@ export default function CheckSeasonScreen() {
             <Inline gap="sm" justify="between" wrap>
               <Text variant="body">{copy.capture.seasonCheck.failed}</Text>
               <Button
-                variant="text"
+                size="compact"
+                icon="refresh"
                 label={copy.capture.seasonCheck.retry}
                 onPress={seasons.retry}
+                testID="check-retry"
               />
             </Inline>
           ) : seasons.seasons ? (

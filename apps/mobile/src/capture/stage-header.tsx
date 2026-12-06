@@ -11,7 +11,7 @@ import { scheduleOnRN } from "react-native-worklets";
 import { type FlowStep, flowFraction, headerBack } from "@/capture/stageHeader";
 import { useKitTheme } from "@/kit-theme";
 import { copy } from "@/locales";
-import { IconButton, Inline, Inset, Stack, Text } from "@/ui";
+import { Button, IconButton, Inline, Inset, Stack, Text } from "@/ui";
 import { stageHeaderStyle } from "./stage-header-style";
 
 type StageHeaderProps = {
@@ -27,6 +27,11 @@ type StageHeaderProps = {
   progressLabel: string;
   /** Leaves the flow; the session is kept as it is. None while the flow cannot be left. */
   onBack?: () => void;
+  /**
+   * While `working`, back reads this as a pill instead of a round button ("Gå ud – vi giver
+   * besked", Revision 2026-12-04 · upload først, løbende trøjer).
+   */
+  leaveLabel?: string;
   /** On the whole header; flows use it to see that the screen is up. */
   testID: string;
   backTestID: string;
@@ -47,6 +52,7 @@ export function StageHeader({
   counter,
   progressLabel,
   onBack,
+  leaveLabel,
   testID,
   backTestID,
   lineTestID,
@@ -100,7 +106,15 @@ export function StageHeader({
             accessibilityElementsHidden={!backShown}
             importantForAccessibility={backShown ? "auto" : "no-hide-descendants"}
           >
-            {onBack ? (
+            {onBack && back === "background" && leaveLabel ? (
+              <Button
+                size="compact"
+                icon="chevron-back"
+                label={leaveLabel}
+                testID={backTestID}
+                onPress={onBack}
+              />
+            ) : onBack ? (
               <IconButton
                 variant="soft"
                 icon="chevron-back"

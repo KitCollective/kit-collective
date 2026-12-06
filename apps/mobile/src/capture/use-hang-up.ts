@@ -1,10 +1,14 @@
 import { useEffect, useRef, useState } from "react";
 import Toast from "react-native-toast-message";
 import { deleteUserJerseys, fetchCollectionJerseys } from "@/api/collection";
+import { useAuth } from "@/auth/AuthProvider";
+import { recordHangUp } from "@/collection/new-since-hang-up";
 import { copy } from "@/locales";
+import { writePlaceOverview } from "@/navigation/place-overview-cache";
+import { securePromptStore } from "@/profile-prompt/secure-prompt-store";
 import { bulkOverviewView } from "./bulkOverview";
 import { loadPersistedCaptureSession } from "./captureFlow";
-import { restoreHungDrafts } from "./captureSession";
+import { canSave, restoreHungDrafts } from "./captureSession";
 import type { CaptureJerseyDraft, CaptureSessionMutator } from "./captureSessionTypes";
 import { addRun, batchScreen, continueWithHung, type HangBatch } from "./hangBatch";
 import { hangUpJerseys } from "./hangUpJerseys";
@@ -37,6 +41,11 @@ export function useHangUp({
   }, []);
 
   const screen = batchScreen(batch);
+
+  // Samling marks what this hang-up saved as "Ny"; a retry adds to the same hang-up.
+  const userId = useAuth().user?.id ?? null;
+  const batchRef = useRef(batch);
+  batchRef.current = batch;
 
   // "Nu har du n trøjer": asked once the jerseys hang. The line is left out if it fails.
   useEffect(() => {
@@ -87,6 +96,25 @@ export function useHangUp({
     setHanging(true);
     const result = await hangUpJerseys({ draftIds: drafts.map((draft) => draft.id), save });
     runningRef.current = false;
+    // Recorded before the leave check: leaving mid-run still keeps what the API saved.
+    if (userId && result.saved.length > 0) {
+      const earlier = batchRef.current?.hung.map((entry) => entry.jerseyId) ?? [];
+      const saved = result.saved.map((entry) => entry.jerseyId);
+      void recordHangUp(securePromptStore, userId, [...earlier, ...saved], Date.now());
+    }
+    // Samling shows its cached list first: refresh it now, so "Se trøjerne" lands on the new
+    // jerseys instead of the collection as it was before the hang-up.
+    if (accessToken && result.saved.length > 0) {
+      fetchCollectionJerseys(accessToken).then(
+        ({ jerseys }) =>
+          writePlaceOverview("collection", {
+            jerseys,
+            allJerseys: jerseys,
+            totalJerseyCount: jerseys.length,
+          }),
+        () => undefined,
+      );
+    }
     if (leftRef.current) {
       return;
     }
@@ -94,9 +122,18 @@ export function useHangUp({
     setBatch((previous) => addRun(previous, drafts, result));
   };
 
-  const hangUp = () => {
+  /**
+   * Hæng op. The overview hangs every settled jersey once all of them are complete; the stage
+   * names the ready jerseys itself (`draftIds`), and only those that can still be saved go.
+   */
+  const hangUp = (draftIds?: readonly string[]) => {
     const state = sessionId ? loadPersistedCaptureSession(sessionId) : null;
     if (!state) {
+      return;
+    }
+    if (draftIds) {
+      const wanted = new Set(draftIds);
+      void run(state.drafts.filter((draft) => wanted.has(draft.id) && canSave(draft)));
       return;
     }
     const { hang } = bulkOverviewView(state, { readingIds: new Set() });

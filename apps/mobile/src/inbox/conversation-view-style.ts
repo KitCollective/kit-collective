@@ -25,6 +25,12 @@ export function conversationViewStyle(theme: Theme) {
       borderBottomColor: theme.color.borderSubtle,
     },
     headerTop: theme.space.sm,
+    /** The header's row before the thread is there: back alone, where the header puts it. */
+    statusHeader: {
+      flexDirection: "row" as const,
+      paddingHorizontal: theme.space.xs,
+      paddingBottom: theme.space.sm,
+    },
     headerHandle: { flex: 1 },
     column: { paddingVertical: theme.space.lg, gap: theme.space.md },
     date: { paddingTop: theme.space.xs },

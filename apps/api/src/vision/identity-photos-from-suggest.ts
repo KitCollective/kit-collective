@@ -1,6 +1,7 @@
 import type { VisionIdentityPhotoInput } from "./vision.adapter.js";
 
-const IDENTITY_SUGGEST_PHOTO_CAP = 8;
+/** Photos one identity read is shown at most (the prompt takes 1–8). */
+export const IDENTITY_SUGGEST_PHOTO_CAP = 8;
 
 const ROLE_PRIORITY: Record<string, number> = {
   front: 0,

@@ -2,8 +2,8 @@ import { adminLeagueDrillSchema } from "@kit/api-contract";
 import { useParams } from "react-router-dom";
 import { useApiResource } from "../api/use-api-resource.js";
 import { useAuth } from "../auth/AuthProvider.js";
-import { BackLink } from "../components/BackLink.js";
 import { CatalogMark } from "../components/CatalogMark.js";
+import { RecordPage } from "../components/RecordPage.js";
 
 export function LeagueDrillPage() {
   const { leagueId } = useParams();
@@ -19,58 +19,35 @@ export function LeagueDrillPage() {
   );
 
   return (
-    <div className="drill-page">
-      <div className="drill-header">
-        <BackLink to="/stamdata" />
-        <h2>{league?.label ?? "League"}</h2>
-      </div>
-
-      {error ? <div className="banner-error">{error}</div> : null}
-      {loading ? <p className="type-body">Loading league…</p> : null}
-
+    <RecordPage
+      back="/competitions"
+      noun="League"
+      title={league?.label ?? null}
+      mark={
+        league ? (
+          <CatalogMark markPath={league.markPath} monogram={league.monogram} token={token} />
+        ) : null
+      }
+      details={[{ label: "Country", value: league?.countryLabel }]}
+      error={error}
+      loading={loading}
+    >
       {league ? (
-        <section className="summary-panel">
-          <dl className="stats-row">
-            <div>
-              <dt>Country</dt>
-              <dd>{league.countryLabel ?? "—"}</dd>
-            </div>
-            <div>
-              <dt>Mark</dt>
-              <dd>
-                <CatalogMark markPath={league.markPath} monogram={league.monogram} token={token} />
-              </dd>
-            </div>
-          </dl>
+        <section className="record-section">
+          <h3 className="record-section-title">Seasons</h3>
+          {league?.seasons.length ? (
+            <ul className="record-list">
+              {league.seasons.map((season) => (
+                <li key={season.id} className="data-table-mono">
+                  {season.label}
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="type-body">No seasons on this league.</p>
+          )}
         </section>
       ) : null}
-
-      {league ? (
-        <div className="data-table-wrap">
-          <table className="data-table">
-            <thead>
-              <tr>
-                <th scope="col">Season</th>
-              </tr>
-            </thead>
-            <tbody>
-              {league.seasons.length === 0 ? (
-                <tr>
-                  <td>
-                    <div className="empty-state data-table-empty">No seasons on this league.</div>
-                  </td>
-                </tr>
-              ) : (
-                league.seasons.map((season) => (
-                  <tr key={season.id}>
-                    <td className="data-table-mono">{season.label}</td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
-      ) : null}
-    </div>
+    </RecordPage>
   );
 }

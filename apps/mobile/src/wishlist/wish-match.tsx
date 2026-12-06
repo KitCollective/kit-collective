@@ -1,7 +1,9 @@
-import { Image, ScrollView, View } from "react-native";
+import { Image, View } from "react-native";
 import Animated, { cubicBezier } from "react-native-reanimated";
+import { useMarks } from "@/catalog/use-mark";
 import { useKitTheme } from "@/kit-theme";
 import { copy } from "@/locales";
+import { SwipeLockedScrollView } from "@/navigation/place-swipe-lock";
 import { Button, Crest, IconButton, JerseyPhoto, Pressable, StatusPill, Text } from "@/ui";
 import { foundMomentKey } from "./found-moment";
 import { useFoundMoment } from "./use-found-moment";
@@ -45,6 +47,7 @@ export function WishMatch({
   };
   const photo = (match: WishMatchPhoto) => photoSource(match.thumbUrl) ?? undefined;
   const source = photo(wish.match);
+  const crest = useMarks()(wish.crestPath);
 
   return (
     <View style={style.container} testID="wishlist-match">
@@ -77,7 +80,7 @@ export function WishMatch({
         </View>
       </Pressable>
       <View style={style.info}>
-        <Crest name={wish.mark} size="lg" />
+        <Crest uri={crest.uri} headers={crest.headers} name={wish.mark} size="lg" />
         <View
           style={style.text}
           accessible
@@ -112,8 +115,8 @@ export function WishMatch({
         />
       </View>
       {wish.others.length > 0 ? (
-        <ScrollView
-          horizontal
+        // Swipe lock (Tab bar revision 2026-12-03, rule 5): the row keeps the finger until its edge.
+        <SwipeLockedScrollView
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={style.others}
         >
@@ -131,7 +134,7 @@ export function WishMatch({
               </View>
             </Pressable>
           ))}
-        </ScrollView>
+        </SwipeLockedScrollView>
       ) : null}
     </View>
   );

@@ -84,7 +84,7 @@ export const capture: Copy["capture"] = {
     tabRecent: "Recent",
     tabAlbums: "Albums",
     camera: "Camera",
-    title: "Choose everything at once",
+    title: "Choose",
     body: "Fronts, backs and labels. The order doesn't matter.",
     allAlbums: "All albums",
     noAlbums: "No albums",
@@ -116,12 +116,54 @@ export const capture: Copy["capture"] = {
   stage: {
     /** The add flow header's back while Vision works on: leaving does not stop it. */
     continueInBackground: "Continue in background",
+    /** Back once every photo is up: the server works on and sends one push when it is done. */
+    leaveWithNotice: "Leave – we'll let you know",
+    /** While photos still go up, back is "Close": leaving would stop them. */
+    uploadFirst: "Stay until every photo is sent",
+    /** Asked before leaving when push is off. */
+    leaveSheet: {
+      title: "Turn on notifications, and we'll tell you when your jerseys are ready",
+      blocked: "Notifications are turned off in the phone's settings.",
+      turnOn: "Turn on notifications",
+      stay: "Stay here",
+    },
     /** Beat 1: the picked photos fly onto the pile. */
     picked: (count: number) => `${photos(count)} picked`,
     inPile: (placed: number, total: number) => `${placed} of ${total} in the pile`,
     /** Beat 3: one line after 5 s of grouping. */
     waitLine: "Looking at collars and sponsors…",
     sizeQuestion: "What size are most of them?",
+  },
+  /** Beat 4 of the add flow's stage: the stacks became rows, and Vision reads them. */
+  rows: {
+    readingTitle: "Reading your jerseys",
+    /** While jerseys are still found or read: "12 of 34 jerseys read". */
+    readArriving: (read: number, total: number) => `${read} of ${jerseys(total)} read`,
+    readCounter: (read: number, total: number, sides: number) =>
+      `${read} of ${total} · ${sides} ${sides === 1 ? "team" : "teams"}`,
+    whichSeason: (side: string) => `${side} · which season?`,
+    whichType: (side: string) => `${side} · which kit?`,
+    chooseSideMeta: (count: number) => `${photos(count)} · choose team`,
+    otherSeason: "Other",
+    sizeAndCondition: "Size and condition",
+    looseCaption: (count: number) =>
+      count === 1 ? "Vision could not place it" : "Vision could not place them",
+    noneReady: "No jerseys are ready yet",
+  },
+  finale: {
+    hangingTitle: "Hanging your jerseys",
+    saving: (count: number) => `Saving ${jerseys(count)}…`,
+    hungTitle: (count: number) => (count > 0 ? `${jerseys(count)} hung up` : "No jerseys got up"),
+    inCollection: (count: number) => `${count} in your collection`,
+    missing: (count: number) => `${count} to finish`,
+    failed: (count: number) => `${count} did not get up`,
+    bigCaption: (sides: number) => `hung up · ${sides} ${sides === 1 ? "team" : "teams"}`,
+    oldest: "Oldest jersey",
+    playerPrint: "With a player print",
+    seeJerseys: "See the jerseys",
+    finishRest: (count: number) => `${count} to finish · finish them`,
+    retryFailed: (count: number) => `${count} did not get up · Try again`,
+    progressLabel: "Hanging jerseys",
   },
   sorting: {
     byHand: "Sort manually instead",

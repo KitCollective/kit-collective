@@ -1,51 +1,36 @@
-import { StyleSheet, View } from "react-native";
-import { Banner } from "@/components/catalog-ui";
-import { Button } from "@/components/ui";
+import { View } from "react-native";
 import { useKitTheme } from "@/kit-theme";
 import { copy } from "@/locales";
+import { Button, IconButton } from "@/ui";
+import { profilePromptStyle } from "./profile-prompt-style";
 
 type ProfilePromptProps = {
   onOpen: () => void;
   onDismiss: () => void;
 };
 
-/** Dismissible prompt in Samling that offers the profile once the first jersey is saved. */
+/**
+ * One chip in Samling that offers the profile once the first jersey is saved, with a quiet close
+ * (docs/design-system.md → Revision 2026-12-03 · Opstramning, part 4).
+ */
 export function ProfilePrompt({ onOpen, onDismiss }: ProfilePromptProps) {
-  const theme = useKitTheme();
+  const style = profilePromptStyle(useKitTheme());
 
   return (
-    <View
-      style={{ paddingHorizontal: theme.space.lg, paddingBottom: theme.space.sm }}
-      testID="profile-prompt"
-    >
-      <Banner
-        tone="info"
-        message={copy.profilePrompt.message}
-        action={
-          <View style={[styles.actions, { gap: theme.space.sm }]}>
-            <Button
-              label={copy.profilePrompt.open}
-              variant="tertiary"
-              width="hug"
-              testID="profile-prompt-open"
-              onPress={onOpen}
-            />
-            <Button
-              label={copy.profilePrompt.dismiss}
-              variant="tertiary"
-              width="hug"
-              testID="profile-prompt-dismiss"
-              onPress={onDismiss}
-            />
-          </View>
-        }
+    <View style={style.row} testID="profile-prompt">
+      <Button
+        size="compact"
+        label={copy.profilePrompt.open}
+        trailingIcon="chevron-forward"
+        testID="profile-prompt-open"
+        onPress={onOpen}
+      />
+      <IconButton
+        icon="close"
+        label={copy.profilePrompt.dismiss}
+        testID="profile-prompt-dismiss"
+        onPress={onDismiss}
       />
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  actions: {
-    flexDirection: "row",
-  },
-});

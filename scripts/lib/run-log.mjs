@@ -2,7 +2,7 @@
  * Central run log of the factory flow (ADR-0052). One JSON line per event, appended only by the
  * orchestrator thread: workers run on several machines, so a per-checkout log would split.
  * Every value is validated against a fixed shape: no free text and no secrets can reach the file.
- * Pattern from Optio's decide/runlog.mjs, rewritten for this repo (see .cursor/skills/NOTICE.md).
+ * Pattern from Optio's decide/runlog.mjs, rewritten for this repo (see .agents/skills/NOTICE.md).
  */
 import { execFileSync } from "node:child_process";
 import { appendFileSync, mkdirSync, readFileSync } from "node:fs";

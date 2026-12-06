@@ -28,6 +28,9 @@ export type LandingJerseyProps = {
   season: string | null;
   seasonPending: boolean;
   crestName: string | null;
+  /** The side's mark; the crest shows the side's first letter without one. */
+  crestUri?: string | null;
+  crestHeaders?: Record<string, string>;
   reading: boolean;
   asks: string | null;
   /** Front first; two are drawn. */
@@ -201,6 +204,8 @@ function CardFoot({
   season,
   seasonPending,
   crestName,
+  crestUri,
+  crestHeaders,
   reading,
   asks,
 }: LandingJerseyProps) {
@@ -212,7 +217,7 @@ function CardFoot({
     <View style={style.cardFoot}>
       {crestName ? (
         <Animated.View key={crestName} style={fade}>
-          <Crest name={crestName} size="md" />
+          <Crest uri={crestUri} headers={crestHeaders} name={crestName} size="md" />
         </Animated.View>
       ) : (
         <View style={style.crestSlot} />

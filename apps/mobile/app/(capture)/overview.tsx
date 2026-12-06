@@ -1,4 +1,3 @@
-import { JERSEY_SIZES, type JerseySize } from "@kit/domain";
 import { useFocusEffect, useLocalSearchParams, useNavigation, useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { BackHandler, ScrollView } from "react-native";
@@ -49,6 +48,7 @@ import { useConfirmVision } from "@/capture/use-confirm-vision";
 import { useHangUp } from "@/capture/use-hang-up";
 import { useLandingQueue } from "@/capture/use-landing-queue";
 import { usePersistedCaptureSession } from "@/capture/usePersistedCaptureSession";
+import { useMarks } from "@/catalog/use-mark";
 import { SessionSummaryRow } from "@/components/session-summary-row";
 import { JerseyConditionScale } from "@/jersey-detail/jersey-condition-scale";
 import { useKitTheme } from "@/kit-theme";
@@ -62,14 +62,13 @@ import {
   BulkGrid,
   BulkTile,
   Button,
-  IconButton,
-  Inline,
   Inset,
+  PresentedHeader,
   Screen,
-  SegmentedControl,
   Stack,
   Text,
 } from "@/ui";
+import { SizeSegment } from "@/ui/size-segment";
 
 /**
  * The bulk overview (board Bulk 3): four or more photos with Vision on land here before Confirm.
@@ -84,6 +83,7 @@ export default function CaptureOverviewScreen() {
   const { sessionId } = useLocalSearchParams<{ sessionId: string }>();
   const { accessToken: sessionToken, entitlement, requestPremiumAccess } = useAuth();
   const visionRemembered = useVisionSwitch();
+  const mark = useMarks();
   const visionEnabled = resolveVisionEnabled(visionRemembered, entitlement?.visionMatcher);
   // Vision off means no grouping request leaves the device.
   const accessToken = visionRequestToken(sessionToken, visionEnabled);
@@ -363,31 +363,24 @@ export default function CaptureOverviewScreen() {
 
   return (
     <Screen testID="capture-overview" safeBottom={!hasTiles}>
-      <Inset x="lg">
-        <Inline justify="between" align="center">
-          <IconButton
-            variant="soft"
-            icon="close"
-            label={copy.capture.common.close}
-            testID="overview-close"
-            onPress={exitToCollection}
-          />
-          {hasTiles && !hanging ? (
-            <Button
-              size="compact"
-              icon="swap-horizontal-outline"
-              label={copy.capture.bulk.fixPiles}
-              testID="overview-fix-piles"
-              onPress={openPiles}
-            />
-          ) : null}
-        </Inline>
-      </Inset>
+      <PresentedHeader
+        title={title}
+        onClose={exitToCollection}
+        closeLabel={copy.capture.common.close}
+        closeTestID="overview-close"
+        action={
+          hasTiles && !hanging
+            ? {
+                icon: "swap-horizontal-outline",
+                label: copy.capture.bulk.fixPiles,
+                testID: "overview-fix-piles",
+                onPress: openPiles,
+              }
+            : undefined
+        }
+      />
       <Inset x="lg" y="sm">
         <Stack gap="xs">
-          <Text variant="screenTitle" accessibilityRole="header">
-            {title}
-          </Text>
           {view.askingLine && view.firstAsking ? (
             <AttentionBar
               message={view.askingLine}
@@ -454,6 +447,8 @@ export default function CaptureOverviewScreen() {
               photoUri={tile.photoUri}
               caption={tile.caption}
               crestName={tile.crestName}
+              crestUri={mark(tile.crestPath).uri}
+              crestHeaders={mark(tile.crestPath).headers}
               pill={tile.pill}
               reading={tile.reading}
               label={tile.accessibilityLabel}
@@ -479,25 +474,18 @@ export default function CaptureOverviewScreen() {
           openLabel={copy.capture.bulk.sharedOpen}
           closeLabel={copy.capture.bulk.sharedClose}
           size={
-            <SegmentedControl<JerseySize | "">
-              kind="number"
-              grow
+            <SizeSegment
               label={copy.capture.details.size}
-              options={JERSEY_SIZES.map((value) => ({
-                value,
-                label: copy.labels.size[value],
-                testID: `overview-size-${value}`,
-              }))}
-              value={view.size ?? ""}
+              testIDPrefix="overview-size"
+              value={view.size ?? null}
               onChange={(value) => {
-                if (value && !hanging) {
+                if (!hanging) {
                   mutate((current) => applySharedSize(current, value));
                 }
               }}
             />
           }
           conditionTitle={copy.jerseyDetail.condition.title}
-          conditionHint={copy.jerseyDetail.condition.hint}
           condition={
             <JerseyConditionScale
               testID="overview-condition"

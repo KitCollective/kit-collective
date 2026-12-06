@@ -2,7 +2,6 @@ import type {
   CollectionConversations,
   CollectionDiscoverHome,
   CollectionJersey,
-  CollectionShortcut,
   WishlistEntry,
 } from "@kit/api-contract";
 import { PLACE_ORDER, type PlaceId } from "./place-swipe";
@@ -12,7 +11,6 @@ export type PlaceOverviewSnapshot = {
     jerseys: CollectionJersey[];
     allJerseys: CollectionJersey[];
     totalJerseyCount: number;
-    shortcuts: CollectionShortcut[];
   };
   /** The Indbakke response: waiting Buds and Conversations in one. */
   inbox: CollectionConversations;

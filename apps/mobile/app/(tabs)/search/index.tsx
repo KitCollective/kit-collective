@@ -173,7 +173,14 @@ function SearchHome() {
       ) : searching ? (
         state === "empty" ? (
           <SearchScroll testID="typeahead-empty" bottomInset={tabBarPadding}>
-            <SearchNotice title={copy.search.noResultsTitle} body={copy.search.noResultsBody} />
+            <SearchNotice
+              title={copy.search.noResultsTitle}
+              action={{
+                label: copy.search.clear,
+                onPress: () => setQuery(""),
+                testID: "typeahead-empty-clear",
+              }}
+            />
             {teamShelf}
           </SearchScroll>
         ) : (
@@ -207,7 +214,7 @@ function SearchHome() {
           </SearchScroll>
         )
       ) : state === "empty" ? (
-        <SearchNotice title={copy.search.emptyTitle} body={copy.search.emptyBody} />
+        <SearchNotice title={copy.search.emptyTitle} />
       ) : (
         <SearchScroll bottomInset={tabBarPadding}>
           {shelves.map((shelf) => {

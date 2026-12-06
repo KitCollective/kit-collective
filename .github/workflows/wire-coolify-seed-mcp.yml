@@ -44,7 +44,6 @@ jobs:
           SEED_MCP_TOKEN: ${{ secrets.SEED_MCP_TOKEN }}
           SEED_PROXY_URL: ${{ secrets.SEED_PROXY_URL }}
           SEED_REQUIRE_PROXY: ${{ secrets.SEED_REQUIRE_PROXY }}
-          APIFY_TOKEN: ${{ secrets.APIFY_TOKEN }}
           FKAPI_BASE_URL: ${{ secrets.FKAPI_BASE_URL }}
           FKAPI_TOKEN: ${{ secrets.FKAPI_TOKEN }}
           R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}

@@ -1,16 +1,16 @@
 ---
-description: Scope discipline and signal-up — never silently expand an issue
+description: Scope discipline and signal-up — never silently expand a ticket
 alwaysApply: true
 ---
 
 # Scope
 
-Work only the current Linear issue’s acceptance criteria.
+Work only the current ticket’s acceptance criteria.
 
 If you discover a bug, debt, or improvement **outside** those criteria:
 
 1. Do not fix it in this PR.
-2. Follow the `signal-up` skill: new `Triage` issue, label `signal-up` only, related to the origin, at most 3 per run.
-3. Never delegate a signal-up issue. Never move it to `In Progress`.
+2. Follow the `signal-up` skill: a new file under `.scratch/triage/issues/` with `Status: triage` (Triage), at most 3 per run.
+3. Never set it to `ready` or `draft`, and never build it in this run.
 
-You **may** fix in this run: failures that block this issue’s acceptance, or red CI / review feedback on this PR.
+You **may** fix in this run: failures that block this ticket’s acceptance, or red CI / review feedback on this PR.

@@ -34,7 +34,6 @@ export const wishlist: Copy["wishlist"] = {
   list: {
     lapsedCard: {
       title: "Plus has expired",
-      body: "You won't be notified about new jerseys.",
       buttonLabel: "Continue",
     },
     searchingHeading: "Still looking",
@@ -76,8 +75,7 @@ export const wishlist: Copy["wishlist"] = {
   },
   sell: {
     header: "Wishes",
-    title: "Get a heads-up when the jersey turns up",
-    body: "We'll tell you when a collector opens it for bids.",
+    title: "Get a heads-up when it turns up",
     exampleLabel: (title: string, newLabel: string) => `Example of a wish, ${title}, ${newLabel}`,
     exampleTitle: "Arsenal, home",
     exampleDetail: "Size M",

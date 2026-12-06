@@ -16,14 +16,15 @@ describe("Admin club drill honours", () => {
     expect(page).not.toContain("tmLogoUrl");
   });
 
-  it("puts a large crest on the left of Current league and Club facts, and groups the squad", () => {
+  it("is a record page: a large crest in the header, Current league first in the rail, and groups the squad", () => {
+    // Ticket 47: the identity strip became the record layout (header, main column, right rail).
     const page = readFileSync(join(here, "ClubDrillPage.tsx"), "utf8");
 
-    expect(page).toContain("identity-facts");
+    expect(page).toContain("<RecordPage");
     expect(page).toContain('size="lg"');
-    expect(page).toContain("Current league");
+    expect(page).toContain("details={routedClub ? clubDetails(routedClub, website) : []}");
+    expect(page.indexOf('label: "Current league"')).toBeLessThan(page.indexOf('label: "Country"'));
     expect(page).toContain("groupSquadPlayers");
-    expect(page.indexOf("identity-mark")).toBeLessThan(page.indexOf("Current league"));
 
     const squad = readFileSync(join(here, "club-drill-squad.ts"), "utf8");
     expect(squad).toContain("Goalkeepers");
@@ -37,7 +38,9 @@ describe("Admin club drill honours", () => {
 
     expect(page).toContain("Fetch kits");
     expect(page).toContain("/kits/fetch");
-    expect(page).toContain("chip-group toolbar-chips drill-tabs");
+    // Players, Jerseys and Honours are views of the club: the Segmented control (Admin 2.0).
+    expect(page).toContain('<Segmented\n          label="Club records"');
+    expect(page).not.toContain("chip-group");
     expect(page).not.toContain("top-tab");
     expect(page).not.toContain('className="btn btn-secondary"');
     expect(page).toContain("prefetchAuthenticatedBlobs");

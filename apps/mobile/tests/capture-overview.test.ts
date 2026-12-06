@@ -225,6 +225,7 @@ describe("parked session row", () => {
       title: "3 trøjer mangler",
       caption: "Fra i går · 4 løse fotos",
       pill: "Fortsæt",
+      missingCount: 3,
     });
     expect(row!.thumbUris.length).toBeLessThanOrEqual(3);
   });
@@ -241,6 +242,21 @@ describe("parked session row", () => {
     state = completeOverviewDraft(state, firstUnsavedDraftId(state)!);
     const row = parkedRow(parkSession(state, now), now);
     expect(row!.title).toBe("2 trøjer mangler");
+    expect(row!.missingCount).toBe(2);
+  });
+
+  it("counts the jerseys ready to hang up, as 'Hæng N trøjer op' would", () => {
+    let state = groupedSession();
+    expect(parkedRow(parkSession(state, now), now)!.readyCount).toBe(0);
+    const [first, second] = state.drafts.filter((draft) => draft.photos.length > 0);
+    for (const draft of [first!, second!]) {
+      state = fillIdentity(state, draft.id, `club-${draft.id}`);
+      state = selectDraftSize(state, draft.id, "m");
+    }
+    // Only the first has a condition too: the second cannot be saved yet.
+    state = selectDraftCondition(state, first!.id, 7);
+
+    expect(parkedRow(parkSession(state, now), now)!.readyCount).toBe(1);
   });
 
   it("is gone once the collector reopens the overview", () => {
@@ -251,7 +267,11 @@ describe("parked session row", () => {
   it("names the photos when no jersey is missing but photos are still loose", () => {
     const session = createCaptureSession(URIS.slice(0, 5));
     const row = parkedRow(parkSession(session, yesterday), now);
-    expect(row).toMatchObject({ title: "5 fotos uden trøje", caption: "Fra i går" });
+    expect(row).toMatchObject({
+      title: "5 fotos uden trøje",
+      caption: "Fra i går",
+      missingCount: 0,
+    });
   });
 });
 

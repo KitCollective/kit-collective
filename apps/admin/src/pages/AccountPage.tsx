@@ -3,11 +3,11 @@ import { useState } from "react";
 import { apiFetch } from "../api/client.js";
 import { useApiResource } from "../api/use-api-resource.js";
 import { useAuth } from "../auth/AuthProvider.js";
-import { ConfirmSheet } from "../components/ConfirmSheet.js";
+import { Sheet } from "../components/Sheet.js";
 import { formatAuthDateTime, formatAuthEventKind } from "./auth-event-labels.js";
 
 export function AccountPage() {
-  const { token, logout } = useAuth();
+  const { token, user, logout } = useAuth();
   const events = useApiResource("/identity/auth-events", authEventsSchema, {
     failure: "Failed to load Auth events",
   });
@@ -33,21 +33,32 @@ export function AccountPage() {
 
   return (
     <div className="drill-page">
-      <div className="drill-header">
-        <h2>Account</h2>
-      </div>
+      <header className="record-header">
+        <div className="record-header-identity">
+          <h2>Account</h2>
+          {user ? (
+            <div className="identity-cell">
+              <span className="avatar-initials avatar-initials--staff" aria-hidden="true">
+                {user.handle.slice(0, 2).toUpperCase()}
+              </span>
+              <div>
+                <div className="data-table-primary">{user.handle}</div>
+                <div className="data-table-meta">{user.email}</div>
+              </div>
+              <span className="status-pill">Staff</span>
+            </div>
+          ) : null}
+        </div>
+        <div className="record-header-actions">
+          <button type="button" className="btn btn-danger-text" onClick={() => setRevokeOpen(true)}>
+            Revoke sessions
+          </button>
+        </div>
+      </header>
 
       {(revokeError ?? events.error) ? (
         <div className="banner-error">{revokeError ?? events.error}</div>
       ) : null}
-
-      <section className="section-block">
-        <div className="toolbar toolbar--actions">
-          <button type="button" className="btn btn-destructive" onClick={() => setRevokeOpen(true)}>
-            Revoke sessions
-          </button>
-        </div>
-      </section>
 
       <section className="section-block">
         <h3 className="section-title">Auth events</h3>
@@ -92,7 +103,7 @@ export function AccountPage() {
         </div>
       </section>
 
-      <ConfirmSheet
+      <Sheet
         open={revokeOpen}
         title="Revoke all sessions?"
         description="You will be signed out on every browser and device, including this one."

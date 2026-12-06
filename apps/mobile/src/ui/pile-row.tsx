@@ -16,6 +16,9 @@ export type PileRowProps = {
   seasonPending?: boolean;
   /** The club or national team; no crest is drawn without one. */
   crestName?: string | null;
+  /** The side's mark; the crest shows the side's first letter without one. */
+  crestUri?: string | null;
+  crestHeaders?: Record<string, string>;
   /** Vision is reading the jersey: a dashed crest slot and a grey title. */
   reading?: boolean;
   /** What the Collector has to choose, shown where the season would be ("Vælg hold"). */
@@ -35,6 +38,8 @@ export function PileRow({
   season,
   seasonPending = false,
   crestName,
+  crestUri,
+  crestHeaders,
   reading = false,
   asks = null,
   photoUris,
@@ -104,7 +109,7 @@ export function PileRow({
                   }
             }
           >
-            <Crest name={crestName} size="md" />
+            <Crest uri={crestUri} headers={crestHeaders} name={crestName} size="md" />
           </Animated.View>
         ) : reading ? (
           <View style={style.crestSlot} testID={testID ? `${testID}-reading` : undefined} />

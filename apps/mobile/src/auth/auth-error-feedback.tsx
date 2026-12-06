@@ -1,25 +1,28 @@
-import { IdentityAuthError, isIdentityAuthThrottleError } from "@/auth/identity-auth-error";
-import { Banner } from "@/components/catalog-ui";
-import { copy } from "@/locales";
+import {
+  IdentityAuthError,
+  isAccountSuspendedError,
+  isIdentityAuthThrottleError,
+} from "@/auth/identity-auth-error";
 
 export type AuthErrorFeedback = {
   fieldError: string | null;
   showThrottleBanner: boolean;
+  showSuspendedBanner: boolean;
 };
 
 export function resolveAuthErrorFeedback(
   error: unknown,
   fallbackMessage: string,
 ): AuthErrorFeedback {
+  const none = { fieldError: null, showThrottleBanner: false, showSuspendedBanner: false };
+  if (isAccountSuspendedError(error)) {
+    return { ...none, showSuspendedBanner: true };
+  }
   if (isIdentityAuthThrottleError(error)) {
-    return { fieldError: null, showThrottleBanner: true };
+    return { ...none, showThrottleBanner: true };
   }
   if (error instanceof IdentityAuthError) {
-    return { fieldError: error.message, showThrottleBanner: false };
+    return { ...none, fieldError: error.message };
   }
-  return { fieldError: fallbackMessage, showThrottleBanner: false };
-}
-
-export function AuthThrottleBanner() {
-  return <Banner tone="warning" message={copy.auth.throttleBanner} />;
+  return { ...none, fieldError: fallbackMessage };
 }

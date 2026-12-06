@@ -1,6 +1,7 @@
-import { ScrollView, View } from "react-native";
+import { View } from "react-native";
 import { resolvePhotoUrl } from "@/api/collection";
 import { useKitTheme } from "@/kit-theme";
+import { SwipeLockedScrollView } from "@/navigation/place-swipe-lock";
 import { Crest, Pressable, Text } from "@/ui";
 import { useLargeText } from "@/ui/use-large-text";
 import type { SearchTeam } from "./search-view-model";
@@ -34,7 +35,7 @@ export function TeamRow({
           plate
         />
         <View style={style.name}>
-          <Text variant="caption" numberOfLines={1}>
+          <Text variant="caption" align={largeText ? "left" : "center"} numberOfLines={2}>
             {team.label}
           </Text>
         </View>
@@ -48,13 +49,13 @@ export function TeamRow({
   }
 
   return (
-    <ScrollView
-      horizontal
+    // Swipe lock (Tab bar revision 2026-12-03, rule 5): the row keeps the finger until its edge.
+    <SwipeLockedScrollView
       showsHorizontalScrollIndicator={false}
       keyboardShouldPersistTaps="handled"
       contentContainerStyle={style.row}
     >
       {items}
-    </ScrollView>
+    </SwipeLockedScrollView>
   );
 }

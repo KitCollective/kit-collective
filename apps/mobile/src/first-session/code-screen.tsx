@@ -1,3 +1,4 @@
+import { SuspendedBanner } from "@/auth/suspended-banner";
 import { CODE_CELL_COUNT, type CodeStepStatus, codeStepState } from "@/first-session/code-entry";
 import { copy } from "@/locales";
 import { Banner, Button, CodeField, IconButton, Inline, Inset, Screen, Stack, Text } from "@/ui";
@@ -12,6 +13,8 @@ export type CodeScreenProps = {
   /** Seconds left before Send igen is allowed; 0 or less means it is enabled. */
   resendSeconds: number;
   showThrottleBanner: boolean;
+  /** Only the sign-in code says this; changing an e-mail does not. */
+  showSuspendedBanner?: boolean;
   /** Digits only; the host decides when to submit. */
   onChangeCode: (value: string) => void;
   /** Send igen (enabled) or Send ny kode (status "expired"). */
@@ -30,6 +33,7 @@ export function CodeScreen({
   status,
   resendSeconds,
   showThrottleBanner,
+  showSuspendedBanner = false,
   onChangeCode,
   onResend,
   onWrongEmail,
@@ -43,17 +47,28 @@ export function CodeScreen({
       <Stack fill>
         <Inset x="lg" y="xl">
           <Stack gap="lg">
-            <Stack gap="sm" align="start">
-              <Text variant="title" accessibilityRole="header" testID="code-title">
-                {copy.firstSession.code.title(CODE_CELL_COUNT, email)}
-              </Text>
-              <Button
-                label={copy.firstSession.code.wrongEmail}
-                testID="code-wrong-email"
-                variant="link"
-                onPress={onWrongEmail}
+            {/* Back and the title share the top row; the title wraps beside the button. */}
+            <Inline gap="md" align="start">
+              <IconButton
+                variant="soft"
+                icon="chevron-back"
+                label={copy.firstSession.code.back}
+                onPress={onBack}
+                testID="code-back"
               />
-            </Stack>
+              <Stack gap="sm" align="start" fill>
+                <Text variant="title" accessibilityRole="header" testID="code-title">
+                  {copy.firstSession.code.title(CODE_CELL_COUNT, email)}
+                </Text>
+                <Button
+                  label={copy.firstSession.code.wrongEmail}
+                  testID="code-wrong-email"
+                  variant="link"
+                  onPress={onWrongEmail}
+                />
+              </Stack>
+            </Inline>
+            {showSuspendedBanner ? <SuspendedBanner /> : null}
             {showThrottleBanner ? <Banner title={copy.auth.throttleBanner} /> : null}
             <Stack gap="sm">
               <CodeField
@@ -91,16 +106,6 @@ export function CodeScreen({
           </Stack>
         </Inset>
       </Stack>
-      <Inset x="lg">
-        <Inline>
-          <IconButton
-            icon="chevron-back"
-            label={copy.firstSession.code.back}
-            onPress={onBack}
-            testID="code-back"
-          />
-        </Inline>
-      </Inset>
     </Screen>
   );
 }

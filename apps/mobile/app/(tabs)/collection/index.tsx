@@ -5,17 +5,19 @@ import { AppState } from "react-native";
 import { fetchCollectionJerseys } from "@/api/collection";
 import { useAuth } from "@/auth/AuthProvider";
 import { useCaptureChooser } from "@/capture/capture-chooser";
-import { type CaptureSource, startCaptureFromSource } from "@/capture/captureSourceFlow";
-import { ActiveViewChip } from "@/collection/active-view-chip";
+import { type CollectionFilters, NO_COLLECTION_FILTERS } from "@/collection/collection-filter";
 import { CollectionGrid } from "@/collection/collection-grid";
 import { CollectionLoading } from "@/collection/collection-loading";
 import { isUnreachable, retryWhileOffline } from "@/collection/collection-offline";
+import { CollectionOfflinePill } from "@/collection/collection-offline-pill";
+import { CollectionToolRow } from "@/collection/collection-tool-row";
 import {
   buildCollectionView,
   type CollectionSort,
-  type CollectionView,
-  crestFilters,
+  collectionSummary,
+  matchesSearch,
   samlingState,
+  sideChips,
   toListRows,
 } from "@/collection/collection-view-model";
 import {
@@ -25,17 +27,18 @@ import {
   readCollectionViewPrefs,
   storeCollectionViewPrefs,
 } from "@/collection/collection-view-prefs";
-import { CrestFilterBar } from "@/collection/crest-filter-bar";
 import { DraftResumeRow } from "@/collection/draft-resume-row";
 import { FilteredEmpty } from "@/collection/filtered-empty";
 import { FirstArrivalSlot } from "@/collection/first-arrival-slot";
 import { JerseyRail } from "@/collection/jersey-rail";
-import { ViewSortSheet } from "@/collection/view-sort-sheet";
+import { useNewSinceHangUp } from "@/collection/new-since-hang-up-hook";
+import { SideChips } from "@/collection/side-chip";
+import { sidePageHref } from "@/collection/side-chip-model";
 import { CollectionHeader } from "@/components/collection-header";
 import { tabBarContentInset } from "@/components/tab-bar-metrics";
 import { copy } from "@/locales";
 import { registerPlaceHome, useIsPlaceHomeLive } from "@/navigation/place-homes";
-import { readPlaceOverview, writePlaceOverview } from "@/navigation/place-overview-cache";
+import { writePlaceOverview } from "@/navigation/place-overview-cache";
 import { PlacePagerScreen } from "@/navigation/place-pager-screen";
 import { usePlaceOverview } from "@/navigation/use-place-overview";
 import {
@@ -49,7 +52,7 @@ import {
 import { ProfilePrompt } from "@/profile-prompt/profile-prompt";
 import { securePromptStore } from "@/profile-prompt/secure-prompt-store";
 import { useStableSafeAreaInsets } from "@/theme/use-stable-safe-area-insets";
-import { Banner, EmptyState, Inset, Screen, Text } from "@/ui";
+import { EmptyState, Inset, Screen } from "@/ui";
 import { useGridColumns } from "@/ui/use-large-text";
 
 export default function CollectionScreen() {
@@ -58,12 +61,10 @@ export default function CollectionScreen() {
 
 function CollectionHome() {
   const router = useRouter();
-  const { firstSessionResult, firstSessionArrival, firstSessionSaved } = useLocalSearchParams<{
-    firstSessionResult?: string;
+  const { firstSessionArrival, firstSessionSaved } = useLocalSearchParams<{
     firstSessionSaved?: string;
     firstSessionArrival?: string;
   }>();
-  const showResultCollectionCaption = firstSessionResult === "1";
   const savedInFirstSession = Number.parseInt(firstSessionSaved ?? "0", 10) || 0;
   const isFirstArrival = firstSessionArrival === "1";
   const { accessToken, requestPremiumAccess, user } = useAuth();
@@ -81,10 +82,11 @@ function CollectionHome() {
   const [offline, setOffline] = useState(false);
   const [jerseys, setJerseys] = useState<CollectionJersey[]>(cachedCollection?.allJerseys ?? []);
   const totalJerseyCount = jerseys.length;
-  const [teamKey, setTeamKey] = useState<string | null>(null);
-  const [viewSortOpen, setViewSortOpen] = useState(false);
+  // The search is for this visit only; sort, filters and layout are remembered.
+  const [query, setQuery] = useState("");
   const [prefs, setPrefs] = useState<CollectionViewPrefs>(COLLECTION_VIEW_PREFS_DEFAULT);
   const hasInitialLoadRef = useRef(cachedCollection != null);
+  const { newIds, stepIntoSubPage } = useNewSinceHangUp(userId, isLive);
 
   useEffect(() => {
     if (!cachedCollection) {
@@ -102,12 +104,10 @@ function CollectionHome() {
 
     const response = await fetchCollectionJerseys(accessToken);
     setJerseys(response.jerseys);
-    const previous = readPlaceOverview("collection");
     writePlaceOverview("collection", {
       jerseys: response.jerseys,
       allJerseys: response.jerseys,
       totalJerseyCount: response.jerseys.length,
-      shortcuts: previous?.shortcuts ?? [],
     });
   }, [accessToken]);
 
@@ -202,14 +202,20 @@ function CollectionHome() {
       void storeCollectionViewPrefs(securePromptStore, userId, next);
     }
   };
-  const selectView = (view: CollectionView) => changePrefs({ ...prefs, view });
+  const changeFilters = (filters: CollectionFilters) => changePrefs({ ...prefs, filters });
   const selectSort = (sort: CollectionSort) => changePrefs({ ...prefs, sort });
   const selectLayout = (layout: CollectionLayout) => changePrefs({ ...prefs, layout });
 
-  const crests = useMemo(() => crestFilters(jerseys), [jerseys]);
+  const summary = useMemo(() => collectionSummary(jerseys), [jerseys]);
+  const chips = useMemo(() => sideChips(jerseys), [jerseys]);
   const collectionView = useMemo(
-    () => buildCollectionView({ jerseys, teamKey, view: prefs.view, sort: prefs.sort }),
-    [jerseys, teamKey, prefs.view, prefs.sort],
+    () => buildCollectionView({ jerseys, query, filters: prefs.filters, sort: prefs.sort, newIds }),
+    [jerseys, query, prefs.filters, prefs.sort, newIds],
+  );
+  // The rail keeps its own grouping; only the search narrows it.
+  const railJerseys = useMemo(
+    () => jerseys.filter((jersey) => matchesSearch(jersey, query)),
+    [jerseys, query],
   );
   const columns = useGridColumns();
   const listRows = useMemo(
@@ -225,6 +231,7 @@ function CollectionHome() {
   };
 
   const openJerseyDetail = (jerseyId: string) => {
+    stepIntoSubPage();
     router.push(`/(tabs)/collection/${jerseyId}`);
   };
 
@@ -235,15 +242,14 @@ function CollectionHome() {
     }
   };
 
-  const startCaptureFrom = async (source: CaptureSource) => {
-    if (await requestPremiumAccess()) {
-      startCaptureFromSource(source, { router });
-    }
+  const openSide = (sideKey: string) => {
+    stepIntoSubPage();
+    router.push(sidePageHref(sideKey));
   };
 
   const showAll = () => {
-    setTeamKey(null);
-    selectView("all");
+    setQuery("");
+    changePrefs({ ...prefs, filters: NO_COLLECTION_FILTERS });
   };
 
   const retry = () => {
@@ -252,22 +258,11 @@ function CollectionHome() {
   };
 
   const state = samlingState({ loading, loadFailed, jerseyCount: totalJerseyCount });
-  const resultCaption = showResultCollectionCaption ? (
-    <Inset x="lg" y="sm">
-      <Text variant="body" color="contentSecondary">
-        {copy.firstSession.resultCollection.budCaption}
-      </Text>
-    </Inset>
-  ) : null;
 
   if (state === "loading") {
     return (
       <Screen>
-        <CollectionHeader
-          onAddPress={() => void startCapture()}
-          layout={prefs.layout}
-          onLayoutChange={selectLayout}
-        />
+        <CollectionHeader onAddPress={() => void startCapture()} />
         <CollectionLoading />
       </Screen>
     );
@@ -299,7 +294,6 @@ function CollectionHome() {
       <Screen>
         <CollectionHeader onAddPress={isFirstArrival ? () => void startCapture() : undefined} />
         <DraftResumeRow />
-        {resultCaption}
         {isFirstArrival ? (
           <FirstArrivalSlot
             testID="collection-first-slot"
@@ -312,16 +306,10 @@ function CollectionHome() {
             <EmptyState
               testID="collection-empty"
               title={copy.collection.empty.title}
-              body={copy.collection.empty.body}
               action={{
-                label: copy.collection.empty.camera,
-                onPress: () => void startCaptureFrom("camera"),
-                testID: "collection-empty-camera",
-              }}
-              secondary={{
-                label: copy.collection.empty.gallery,
-                onPress: () => void startCaptureFrom("gallery"),
-                testID: "collection-empty-gallery",
+                label: copy.collection.empty.add,
+                onPress: () => void startCapture(),
+                testID: "collection-empty-add",
               }}
             />
           </Inset>
@@ -332,21 +320,8 @@ function CollectionHome() {
 
   return (
     <Screen>
-      <CollectionHeader
-        count={totalJerseyCount}
-        onAddPress={() => void startCapture()}
-        layout={prefs.layout}
-        onLayoutChange={selectLayout}
-      />
-      {offline ? (
-        <Banner
-          testID="collection-offline"
-          variant="offline"
-          title={copy.collection.offline.title}
-          message={copy.collection.offline.message}
-        />
-      ) : null}
-      {resultCaption}
+      <CollectionHeader onAddPress={() => void startCapture()} summary={summary} />
+      {offline ? <CollectionOfflinePill /> : null}
       {shouldShowProfilePrompt({
         jerseyCount: totalJerseyCount,
         state: profilePromptState,
@@ -356,29 +331,41 @@ function CollectionHome() {
           onDismiss={dismissPrompt}
         />
       ) : null}
-      <DraftResumeRow />
       {prefs.layout === "rail" ? (
-        <JerseyRail
-          jerseys={jerseys}
-          accessToken={accessToken}
-          bottomInset={tabBarPadding}
-          onOpen={openJerseyDetail}
-        />
-      ) : (
         <>
-          <CrestFilterBar
-            crests={crests}
-            selected={collectionView.teamKey}
-            accessToken={accessToken}
-            onSelect={setTeamKey}
-            onViewControlPress={() => setViewSortOpen(true)}
+          <CollectionToolRow
+            query={query}
+            onQueryChange={setQuery}
+            layout={prefs.layout}
+            onLayoutChange={selectLayout}
           />
-          {prefs.view === "all" ? null : (
-            <ActiveViewChip
-              label={copy.collection.views[prefs.view]}
-              onClear={() => selectView("all")}
+          <DraftResumeRow />
+          {railJerseys.length === 0 ? (
+            <FilteredEmpty title={copy.collection.noResult.title(null)} onClear={showAll} />
+          ) : (
+            <JerseyRail
+              jerseys={railJerseys}
+              accessToken={accessToken}
+              bottomInset={tabBarPadding}
+              onOpen={openJerseyDetail}
             />
           )}
+        </>
+      ) : (
+        <>
+          <CollectionToolRow
+            query={query}
+            onQueryChange={setQuery}
+            sort={prefs.sort}
+            onSortChange={selectSort}
+            layout={prefs.layout}
+            onLayoutChange={selectLayout}
+            filters={prefs.filters}
+            onFiltersChange={changeFilters}
+            filterBase={collectionView.beforeFilters}
+          />
+          <SideChips chips={chips} accessToken={accessToken} onOpenSide={openSide} />
+          <DraftResumeRow />
           {collectionView.noResult ? (
             <FilteredEmpty title={collectionView.noResult.title} onClear={showAll} />
           ) : (
@@ -390,15 +377,6 @@ function CollectionHome() {
               onOpen={openJerseyDetail}
             />
           )}
-          <ViewSortSheet
-            visible={viewSortOpen}
-            view={prefs.view}
-            sort={prefs.sort}
-            viewCounts={collectionView.viewCounts}
-            onSelectView={selectView}
-            onSelectSort={selectSort}
-            onDismiss={() => setViewSortOpen(false)}
-          />
         </>
       )}
     </Screen>

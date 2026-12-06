@@ -1,19 +1,18 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import type { FetchLike } from "@kit/ingest-core";
 import { describe, expect, it, vi } from "vitest";
 import { attributeCredits } from "../src/fetch-worker.js";
 import {
   assertBasicProxy,
   buildBatchScrapeBody,
-  type FetchLike,
   FirecrawlApiError,
   FirecrawlClient,
 } from "../src/firecrawl-client.js";
 import type { FkaKitCandidate } from "../src/fka-kit-parser.js";
 import { parseFkaKitPage } from "../src/fka-kit-parser.js";
 import { classifyKitRemainder, parseFkaUrl } from "../src/fka-url.js";
-import { canonicalRequestString, signatureHeaderValue, verifySignature } from "../src/hmac.js";
-import { canonicalSeasonLabel, identityKey, kitIdentityFrom } from "../src/kit-identity.js";
+import { identityKey, kitIdentityFrom } from "../src/kit-identity.js";
 import { type KitResolver, validateKitCandidate } from "../src/kit-validator.js";
 import { MemoryRawStore, rawObjectKeys } from "../src/raw-store.js";
 
@@ -46,14 +45,6 @@ describe("kit identity", () => {
     expect(identityKey(kitIdentityFrom("special", "Champions League"))).toContain(
       "champions-league",
     );
-  });
-
-  it("normalizes season labels", () => {
-    expect(canonicalSeasonLabel("2010-11")).toBe("2010/11");
-    expect(canonicalSeasonLabel("2010/2011")).toBe("2010/11");
-    expect(canonicalSeasonLabel("2010")).toBe("2010");
-    expect(canonicalSeasonLabel("1999-00")).toBe("1999/00");
-    expect(canonicalSeasonLabel("junk")).toBeUndefined();
   });
 });
 
@@ -94,72 +85,6 @@ describe("FKA URL classification", () => {
 
   it("rejects non-FKA URLs", () => {
     expect(parseFkaUrl("https://example.com/foo-2010-11-home-kit-1/")).toBeNull();
-  });
-});
-
-describe("HMAC", () => {
-  const secret = "test-secret";
-  const body = JSON.stringify({ hello: "world" });
-  const ts = 1_800_000_000;
-  const payload = canonicalRequestString({
-    timestamp: String(ts),
-    method: "post",
-    pathWithQuery: "/v1/ingest/jobs",
-    body,
-  });
-
-  it("accepts a valid signature within tolerance", () => {
-    const header = signatureHeaderValue(secret, payload);
-    expect(header.startsWith("v1=")).toBe(true);
-    expect(
-      verifySignature({
-        secret,
-        signature: header,
-        timestamp: String(ts),
-        payload,
-        nowSeconds: ts + 10,
-      }),
-    ).toMatchObject({ ok: true });
-  });
-
-  it("rejects tampering, stale timestamps and missing headers", () => {
-    const header = signatureHeaderValue(secret, payload);
-    expect(
-      verifySignature({
-        secret,
-        signature: header,
-        timestamp: String(ts),
-        payload: `${payload}x`,
-        nowSeconds: ts,
-      }).ok,
-    ).toBe(false);
-    expect(
-      verifySignature({
-        secret,
-        signature: header,
-        timestamp: String(ts),
-        payload,
-        nowSeconds: ts + 301,
-      }).ok,
-    ).toBe(false);
-    expect(
-      verifySignature({
-        secret,
-        signature: undefined,
-        timestamp: String(ts),
-        payload,
-        nowSeconds: ts,
-      }).ok,
-    ).toBe(false);
-    expect(
-      verifySignature({
-        secret: "other",
-        signature: header,
-        timestamp: String(ts),
-        payload,
-        nowSeconds: ts,
-      }).ok,
-    ).toBe(false);
   });
 });
 
@@ -436,6 +361,29 @@ describe("KitValidator", () => {
       existingKitId: null,
     });
     expect(result.findings.map((f) => f.code)).toEqual(["unmapped_competition"]);
+  });
+
+  it("does not warn about a competition or manufacturer Staff mapped as dropped", async () => {
+    const result = await validateKitCandidate(
+      candidate(),
+      context,
+      resolver({
+        manufacturerByFka: async () => null,
+        isDropped: async () => true,
+      }),
+    );
+    expect(result.ok).toBe(true);
+    expect(result.findings.map((f) => f.code)).toEqual([]);
+
+    const notDropped = await validateKitCandidate(
+      candidate(),
+      context,
+      resolver({ manufacturerByFka: async () => null, isDropped: async () => false }),
+    );
+    expect(notDropped.findings.map((f) => f.code).sort()).toEqual([
+      "unmapped_competition",
+      "unmapped_manufacturer",
+    ]);
   });
 
   it("blocks type mismatches against the CSV, org conflicts and missing images", async () => {

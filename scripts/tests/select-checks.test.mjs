@@ -1,3 +1,4 @@
+import "./offline-github.mjs";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
@@ -51,6 +52,11 @@ test("a change selects the packages that depend on it and no others", () => {
   assert.deepEqual(packagesOf(select("apps/admin/src/App.tsx")), ["@kit/admin"]);
   assert.deepEqual(packagesOf(select("apps/mobile/src/api/vision.ts")), ["@kit/mobile"]);
   assert.deepEqual(packagesOf(select("apps/api/src/main.ts")), ["@kit/api"]);
+  assert.deepEqual(packagesOf(select("packages/ingest-core/src/jobs.ts")), [
+    "@kit/api",
+    "@kit/ingest",
+    "@kit/ingest-core",
+  ]);
   assert.deepEqual(packagesOf(select("seed/shared/src/index.ts")), [
     "@kit/seed-apify",
     "@kit/seed-fkapi",
@@ -61,6 +67,7 @@ test("a change selects the packages that depend on it and no others", () => {
     "@kit/api",
     "@kit/db",
     "@kit/ingest",
+    "@kit/ingest-core",
     "@kit/seed-apify",
     "@kit/seed-mcp",
   ]);

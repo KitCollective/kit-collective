@@ -1,8 +1,12 @@
+import type { AuthDetectionSeverity } from "@kit/domain";
+
 export type SentinelDetection = {
   sentinelId: string;
   kind: string;
   userId: string | null;
   summary: string;
+  /** Sentinel's rating when it is one of `AUTH_DETECTION_SEVERITIES`, else null. */
+  severity: AuthDetectionSeverity | null;
   detectedAt: Date;
 };
 

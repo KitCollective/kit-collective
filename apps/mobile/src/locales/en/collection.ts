@@ -1,21 +1,30 @@
-import type { CollectionSort, CollectionView } from "@/collection/collection-view-model";
+import type { CollectionFilterType, CollectionShowOnly } from "@/collection/collection-filter";
+import type { CollectionSort } from "@/collection/collection-view-model";
 import type { CollectionLayout } from "@/collection/collection-view-prefs";
 import type { RailGrouping } from "@/collection/rail-view-model";
 import type { Copy } from "../index";
 
-const views: Record<CollectionView, string> = {
-  all: "All",
-  open: "Open for bids",
-  bids: "With bids",
-  private: "Private",
+const sorts: Record<CollectionSort, string> = {
+  newest: "Newest",
+  oldestSeason: "Oldest season",
+  sideAZ: "Team A–Z",
 };
 
-const sorts: Record<CollectionSort, string> = {
-  latest: "Recently added",
-  club: "Club A–Z",
-  seasonNewest: "Season, newest first",
-  seasonOldest: "Season, oldest first",
+const filterTypes: Record<CollectionFilterType, string> = {
+  home: "Home",
+  away: "Away",
+  third: "Third",
+  gk: "Goalkeeper",
 };
+
+const showOnly: Record<CollectionShowOnly, string> = {
+  openForBids: "Open for bids",
+  playerPrint: "With player print",
+  signed: "Signed",
+  missingData: "Missing data",
+};
+
+const decade = (shortYear: string) => `${shortYear}s`;
 
 const layouts: Record<CollectionLayout, string> = {
   grid: "Grid",
@@ -35,14 +44,10 @@ export const collection: Copy["collection"] = {
   header: {
     title: "Collection",
     add: "Add a jersey",
-    titleWithCount: (count: number) => `Collection, ${count} ${count === 1 ? "jersey" : "jerseys"}`,
-    layoutSwitch: "View the collection as",
   },
   empty: {
     title: "The rack is empty",
-    body: "Start with the jersey you love most.",
-    camera: "Take photos",
-    gallery: "Choose from photos",
+    add: "Add jersey",
   },
   error: {
     title: "We can't load your collection",
@@ -50,28 +55,61 @@ export const collection: Copy["collection"] = {
     retry: "Try again",
   },
   offline: {
-    title: "No connection",
-    message: "You're seeing the collection as it was last time.",
+    label: "Offline",
+    hint: "You're seeing the collection as it was last time.",
   },
   loading: "Loading your collection",
-  views,
+  summary: {
+    jerseys: (count: number) => `${count} ${count === 1 ? "jersey" : "jerseys"}`,
+    sides: (count: number) => `${count} ${count === 1 ? "team" : "teams"}`,
+    oldestFrom: (year: number) => `oldest from ${year}`,
+    separator: " · ",
+  },
+  search: {
+    placeholder: "Search the collection",
+    clear: "Clear search",
+  },
+  toolRow: {
+    sortTitle: "Sort",
+    sortPill: (current: string) => `Sort, ${current}`,
+    filter: "Filter",
+    showAs: (layout: string) => `View as ${layout}`,
+  },
+  sideChips: {
+    accessibilityLabel: (label: string, count: number) =>
+      `${label}, ${count} ${count === 1 ? "jersey" : "jerseys"}`,
+  },
   sorts,
+  filter: {
+    title: "Filter",
+    reset: "Reset",
+    show: (count: number) => `Show ${count} ${count === 1 ? "jersey" : "jerseys"}`,
+    groups: {
+      decade: "Decade",
+      type: "Type",
+      showOnly: "Show only",
+    },
+    decade: (start: number) => decade(String(start % 100).padStart(2, "0")),
+    types: filterTypes,
+    showOnly,
+    remove: (label: string) => `Remove filter ${label}`,
+  },
   layouts,
   railGroupings,
   rail: {
     unknownDecade: "Unknown decade",
-    decade: (shortYear: string) => `${shortYear}s`,
+    decade,
     noLeague: "No league",
   },
   tile: {
+    new: "New",
     bids: (count: number) => `${count} ${count === 1 ? "bid" : "bids"}`,
+    missingSeason: "Missing season",
+    missingSide: "Missing team",
     private: "Private",
   },
   noResult: {
-    all: (team: string | null) => `No ${jerseysOf(team)}`,
-    open: (team: string | null) => `No ${jerseysOf(team)} open for bids`,
-    bids: (team: string | null) => `No ${jerseysOf(team)} with bids`,
-    private: (team: string | null) => `No private ${jerseysOf(team)}`,
+    title: (team: string | null) => `No ${jerseysOf(team)} found`,
     showAll: "Show all jerseys",
   },
   crestFilter: {
@@ -83,6 +121,33 @@ export const collection: Copy["collection"] = {
     view: "View",
     sort: "Sort",
   },
-  clearView: (label: string) => `Clear view ${label}`,
+  /** Profil's active filter chip (`ActiveViewChip`): it takes the filter off again. */
+  clearView: (label: string) => `Remove filter ${label}`,
   favoritesMeta: (count: number) => `${count} ${count === 1 ? "jersey" : "jerseys"}`,
+  /** Samling 2.1 C: the side page (`app/(tabs)/collection/side/[sideKey].tsx`). */
+  sidePage: {
+    back: "Back to collection",
+    owned: "Your jerseys",
+    seasons: {
+      span: (from: number, to: number) =>
+        from === to ? `home jerseys from ${from}` : `home jerseys from ${from} to ${to}`,
+      progress: (owned: number, total: number) => `${owned} of ${total} home jerseys`,
+      owned: (season: string) => `The home jersey from ${season}`,
+      wish: "+ Wish",
+      wished: "Wished",
+      wishLabel: (season: string) => `Wish for the home jersey from ${season}`,
+      wishedLabel: (season: string) => `The home jersey from ${season} is on your wishlist`,
+    },
+  },
+  afterHangUp: {
+    unfinished: (count: number) => `${count} to go · finish them`,
+    unfinishedLabel: (count: number) =>
+      count === 1 ? "1 jersey to go. Finish it" : `${count} jerseys to go. Finish them`,
+    /** A parked add with jerseys ready: "4 ready to hang up · 3 to go". */
+    ready: (count: number) => `${count} ready to hang up`,
+    readyLabel: (count: number) =>
+      count === 1 ? "1 jersey is ready to hang up" : `${count} jerseys are ready to hang up`,
+    missing: (count: number) => `${count} to go`,
+    missingLabel: (count: number) => (count === 1 ? "1 jersey to go" : `${count} jerseys to go`),
+  },
 };

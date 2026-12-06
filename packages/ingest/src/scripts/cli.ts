@@ -1,5 +1,5 @@
+import { withTlsDefault } from "@kit/ingest-core";
 import { Pool } from "pg";
-import { withTlsDefault } from "../db.js";
 
 /** Shared helpers for scripts: arguments and database connection (the URL is never logged). */
 export function argValues(argv: string[], name: string): string[] {

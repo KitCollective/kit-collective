@@ -1,7 +1,8 @@
 import { View } from "react-native";
+import { useMarks } from "@/catalog/use-mark";
 import { useKitTheme } from "@/kit-theme";
 import { copy } from "@/locales";
-import { Button, Crest, IconButton, Text } from "@/ui";
+import { Crest, IconButton, Text } from "@/ui";
 import { wishRowStyle } from "./wish-row-style";
 import type { WishRowView } from "./wishlist-view-model";
 
@@ -14,11 +15,12 @@ type WishRowProps = {
 
 export function WishRow({ row, action, onMore, onDelete }: WishRowProps) {
   const style = wishRowStyle(useKitTheme());
+  const crest = useMarks()(row.crestPath);
 
   return (
     <View style={style.row}>
       <View style={style.main} accessible accessibilityLabel={row.accessibilityLabel}>
-        <Crest name={row.mark} size="md" />
+        <Crest uri={crest.uri} headers={crest.headers} name={row.mark} size="md" />
         <View style={style.text}>
           <Text variant="headingSm">{row.title}</Text>
           <Text variant="caption" color="contentSecondary">
@@ -32,9 +34,10 @@ export function WishRow({ row, action, onMore, onDelete }: WishRowProps) {
         ) : null}
       </View>
       {action === "delete" ? (
-        <Button
-          variant="text"
-          label={copy.wishlist.more.deleteLabel}
+        <IconButton
+          variant="soft"
+          icon="trash-outline"
+          label={`${copy.wishlist.more.deleteLabel}, ${row.title}`}
           testID="wishlist-lapsed-delete"
           onPress={onDelete}
         />

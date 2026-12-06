@@ -1,3 +1,4 @@
+import "./offline-github.mjs";
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
@@ -8,7 +9,7 @@ import { fileURLToPath } from "node:url";
 import {
   findDanishCodeIdentifiers,
   findDanishFileNames,
-} from "../../.cursor/hooks/lib/danish-code-identifiers.mjs";
+} from "../../.claude/hooks/lib/danish-code-identifiers.mjs";
 
 const SCRIPT = join(dirname(fileURLToPath(import.meta.url)), "..", "check-code-english.mjs");
 

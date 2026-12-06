@@ -5,6 +5,7 @@ import {
   jerseyVisibilityFromColumns,
 } from "@kit/api-contract";
 import { type DetailPhotoRole, MAX_USER_JERSEY_PHOTOS } from "@kit/domain";
+import { leagueMarkPath } from "@/catalog/side-mark";
 import { copy } from "@/locales";
 import { conditionSpoken } from "./condition";
 
@@ -80,6 +81,8 @@ export type FactView = {
   accessibilityLabel: string;
   /** Absent on a fact that cannot be changed here. */
   accessibilityHint?: string;
+  /** The mark of a `mark` fact (the league's), see `leagueMarkPath`. */
+  markPath?: string | null;
 };
 
 export type StripPhotoView = { id: string; photoUrl: string; accessibilityLabel: string };
@@ -101,6 +104,8 @@ export type VisibilityControlView = {
 };
 
 export type JerseyDetailView = {
+  /** Set when Staff hid the jersey from other Collectors (ADR-0074). */
+  hiddenNotice: { title: string; message: string } | null;
   /** Club and season, for the header that stays when the photo has scrolled away. */
   pageTitle: string;
   header: JerseyHeaderView;
@@ -245,6 +250,7 @@ function factsFor(jersey: CollectionJersey): FactView[] {
             value: league,
             caption: league,
             accessibilityLabel: copy.jerseyDetail.facts.league(league),
+            markPath: leagueMarkPath(jersey.leagueId),
           },
         ]
       : []),
@@ -312,6 +318,12 @@ export function buildJerseyDetailView(input: {
   const signature = signatureFor(jersey);
   const story = storyFor(jersey);
   return {
+    hiddenNotice: jersey.hiddenByStaff
+      ? {
+          title: copy.jerseyDetail.hiddenByStaff.title,
+          message: copy.jerseyDetail.hiddenByStaff.message,
+        }
+      : null,
     pageTitle: `${jerseyTitle(jersey)} ${jersey.seasonLabel}`,
     header: headerFor(jersey),
     bidRow: bidRowFor(jersey, formatTime),

@@ -33,7 +33,14 @@ export function OpenForBidScreen({ bottomInset }: { bottomInset: number }) {
       ) : state === "offline" || state === "error" ? (
         <SearchFailureBanner failure={state} onRetry={reload} />
       ) : state === "empty" ? (
-        <SearchNotice title={copy.search.noOpenForBidTitle} body={copy.search.noOpenForBidBody} />
+        <SearchNotice
+          title={copy.search.noOpenForBidTitle}
+          action={{
+            label: copy.search.back,
+            onPress: () => router.back(),
+            testID: "open-for-bid-empty-back",
+          }}
+        />
       ) : (
         <SearchScroll bottomInset={bottomInset}>
           <JerseyGrid

@@ -680,10 +680,9 @@ describe("First session jersey details and first Save", () => {
     expect(`${details}\n${locale}`).not.toContain("Gem senere");
     expect(details).not.toContain("Analyserer foto");
     expect(details).toContain("visionSkeleton");
-    expect(copy.firstSession.resultCollection.budCaption).toBe(
-      "Bud kan lande i Indbakke i baggrunden.",
-    );
-    expect(collection).toContain("copy.firstSession.resultCollection.budCaption");
+    // The bid caption after the first Save is gone (Revision 2026-12-03 · Opstramning).
+    expect("resultCollection" in copy.firstSession).toBe(false);
+    expect(collection).not.toContain("budCaption");
     expect(collectionHeader).not.toContain("lockup");
     expect(collectionHeader).not.toContain("kitcollective-lockup");
   });

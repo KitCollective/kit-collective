@@ -11,10 +11,11 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AuthProvider } from "../auth/AuthProvider.js";
 import { AdminShell } from "../components/AdminShell.js";
-import { CollectorsPage } from "./CollectorsPage.js";
+import { CollectorsTable } from "./CollectorsTable.js";
 import { CollectorUserDrillPage } from "./CollectorUserDrillPage.js";
 import { LeagueDrillPage } from "./LeagueDrillPage.js";
 import { MasterDataPage } from "./MasterDataPage.js";
+import { UserJerseysTable } from "./UserJerseysTable.js";
 
 const OWNER = "00000000-0000-4000-8000-000000000002";
 const COUNTRY = "00000000-0000-4000-9000-000000000001";
@@ -51,7 +52,6 @@ function page<T>(url: URL, total: number, row: (index: number) => T) {
 let total: number;
 let reads: string[];
 /** The reads that opening the page made. */
-let openingReads: string[];
 let holds: Map<string, Promise<void>>;
 let failLists: boolean;
 let host: HTMLElement;
@@ -81,7 +81,9 @@ async function answer(url: URL): Promise<Response> {
       adminCount: 2,
       createdAt: "2026-01-01T00:00:00.000Z",
       monogram: "OW",
+      handle: "owner_kits",
       entitlement: { live: false, source: null, expires: null, trialUsed: false },
+      suspended: null,
     });
   }
   if (path === `/admin/collectors/${OWNER}/auth-events`) {
@@ -97,17 +99,42 @@ async function answer(url: URL): Promise<Response> {
   }
   switch (path) {
     case "/admin/collectors":
-      return json(
-        page(url, total, (index) => ({
+      // The Collectors table's answer since ticket 43: totals across every Collector and per view.
+      return json({
+        ...page(url, total, (index) => ({
           id: index === 0 ? OWNER : id(index),
           email: `${q || "row"}-${index}@example.com`,
           role: "user",
           jerseyCount: 0,
           createdAt: "2026-01-01T00:00:00.000Z",
           monogram: "RO",
+          handle: `${q || "row"}_${index}`,
+          plan: null,
+          suspended: false,
         })),
-      );
+        totalAll: total,
+        views: { all: total, plan: 0, suspended: 0 },
+        facets: { plan: [], country: [], role: [] },
+      });
     case "/admin/collectors/jerseys":
+      // The Jerseys list's answer since ticket 46, also for one Collector's (`owner`).
+      return json({
+        ...page(url, total, (index) => ({
+          id: id(index),
+          clubLabel: `Club ${index}`,
+          seasonLabel: "2024/25",
+          type: "home",
+          userId: OWNER,
+          userEmail: "owner@example.com",
+          userHandle: "owner_kits",
+          userRole: "user",
+          visibility: "visible",
+          hiddenByStaff: false,
+          createdAt: "2026-01-01T00:00:00.000Z",
+        })),
+        totalAll: total,
+        facets: { visibility: [], state: [] },
+      });
     case `/admin/collectors/${OWNER}/jerseys`:
       return json(
         page(url, total, (index) => ({
@@ -115,33 +142,30 @@ async function answer(url: URL): Promise<Response> {
           clubLabel: `Club ${index}`,
           seasonLabel: "2024/25",
           type: "home",
-          ...(path.endsWith(`${OWNER}/jerseys`)
-            ? {}
-            : { userId: OWNER, userEmail: "owner@example.com" }),
         })),
       );
     case "/admin/auth/events":
-    case "/admin/vision/improve":
       return json({ total: 0, rows: [] });
-    case "/admin/vision/labels":
-      return json({
-        total: 0,
-        rows: [],
-        hitRateCaption: "0 / 0",
-      });
     case "/admin/auth/security":
       return json({ total: 0, rows: [] });
     case "/admin/auth/security/refresh":
       return new Response(null, { status: 204 });
     case "/admin/catalog/stamdata":
-      return json(
-        page(url, total, (index) => ({
+      // The catalog lists on the shared data table answer all and the filters too (ticket 47).
+      return json({
+        ...page(url, total, (index) => ({
           entityType: url.searchParams.get("entityType"),
           id: id(index),
           label: `${q || "Row"} ${index}`,
           monogram: "RO",
         })),
-      );
+        totalAll: total,
+        views: { club: total, national_team: total },
+        facets: {
+          country: [{ value: COUNTRY, label: "Denmark", code: "DK", count: total }],
+          league: [],
+        },
+      });
     default:
       throw new Error(`Unexpected request ${path}`);
   }
@@ -169,9 +193,10 @@ async function open(entry: string) {
   router = createMemoryRouter(
     createRoutesFromElements(
       <Route element={<AdminShell />}>
-        <Route path="/stamdata" element={<MasterDataPage />} />
+        <Route path="/clubs" element={<MasterDataPage table="club" />} />
         <Route path="/stamdata/leagues/:leagueId" element={<LeagueDrillPage />} />
-        <Route path="/collectors" element={<CollectorsPage />} />
+        <Route path="/collectors" element={<CollectorsTable />} />
+        <Route path="/jerseys" element={<UserJerseysTable />} />
         <Route path="/collectors/:userId" element={<CollectorUserDrillPage />} />
       </Route>,
     ),
@@ -187,7 +212,6 @@ async function open(entry: string) {
     );
   });
   await settle();
-  openingReads = reads;
   reads = [];
 }
 
@@ -199,7 +223,8 @@ async function refresh() {
   await open(`${pathname}${search}`);
 }
 
-const field = () => host.querySelector<HTMLInputElement>("header input[type=search]");
+/** The page's search: in the toolbar of the shared data table (ticket 43); the header has none. */
+const field = () => host.querySelector<HTMLInputElement>(".data-table-search input[type=search]");
 
 async function type(value: string) {
   const input = field();
@@ -213,7 +238,9 @@ async function type(value: string) {
 }
 
 async function press(name: string) {
-  const target = [...host.querySelectorAll<HTMLElement>("button, a")].find(
+  // The page's own controls; the rail names the same places.
+  const page = host.querySelector("main") ?? host;
+  const target = [...page.querySelectorAll<HTMLElement>("button, a")].find(
     (element) => (element.getAttribute("aria-label") ?? element.textContent?.trim()) === name,
   );
   if (!target) {
@@ -228,6 +255,12 @@ const range = () => host.querySelector(".table-pagination .record-count")?.textC
 
 async function openFirstRow() {
   await act(async () => firstRow()?.click());
+  await settle();
+}
+
+/** Another place, as from the rail: the old User Data tables behind chips are gone (ticket 53). */
+async function go(path: string) {
+  await act(async () => router.navigate(path));
   await settle();
 }
 
@@ -262,8 +295,9 @@ afterEach(async () => {
 });
 
 describe.each([
-  ["/collectors", "/admin/collectors?limit=50&offset=0&q=row"],
-  ["/stamdata", "/admin/catalog/stamdata?limit=50&offset=0&q=row&entityType=club"],
+  // The Collectors table reads 25 at a time (ticket 43), and so do the catalog lists (ticket 47).
+  ["/collectors", "/admin/collectors?limit=25&offset=0&q=row"],
+  ["/clubs", "/admin/catalog/stamdata?limit=25&offset=0&entityType=club&q=row"],
 ])("Search on %s", (entry, read) => {
   it("sends one request after a pause", async () => {
     await open(entry);
@@ -302,13 +336,13 @@ describe.each([
     await type("row");
     await pause();
     expect(reads).toEqual([read]);
-    expect(range()).toContain("1–50 of 120");
+    expect(range()).toContain("1–25 of 120");
   });
 
   it("is dropped when the place or the table is left before the pause", async () => {
     await open(entry);
     await type("row");
-    await act(async () => router.navigate(entry === "/collectors" ? "/stamdata" : "/collectors"));
+    await act(async () => router.navigate(entry === "/collectors" ? "/clubs" : "/collectors"));
     await pause();
     expect(reads.join()).not.toContain("q=row");
     expect(field()?.value).toBe("");
@@ -317,46 +351,30 @@ describe.each([
 
 describe("Search belongs to one table", () => {
   it("does not follow from Master Data to User Data, or to the next table", async () => {
-    await open("/stamdata");
+    await open("/clubs");
     await type("row");
     await pause();
     await act(async () => router.navigate("/collectors"));
     await settle();
     expect(field()?.value).toBe("");
-    expect(reads.at(-1)).toBe("/admin/collectors?limit=50&offset=0");
+    expect(reads.at(-1)).toBe("/admin/collectors?limit=25&offset=0");
 
     await type("row");
     await pause();
-    await press("Jerseys");
+    await go("/jerseys");
     expect(field()?.value).toBe("");
-    expect(reads.at(-1)).toBe("/admin/collectors/jerseys?limit=50&offset=0");
+    expect(reads.at(-1)).toBe("/admin/collectors/jerseys?limit=25&offset=0");
   });
 
-  it.each(["Auth events", "Auth security", "Vision labels", "Vision improve"])(
-    "has no field on %s",
-    async (table) => {
-      await open("/collectors?q=row");
-      expect(field()).not.toBeNull();
-      await press(table);
-      expect(field()).toBeNull();
-      expect(reads.join()).not.toContain("q=");
-    },
-  );
+  // Auth events and Auth security moved to the Security place with its own search (ticket 49), and
+  // Vision labels and improve to the Vision Matcher's two views (ticket 48).
 
-  it("sends no search to a table without one, whatever the address says", async () => {
-    await open("/collectors?table=auth-events&q=row");
-    expect(openingReads).toContain("/admin/auth/events?limit=50&offset=0");
-    expect(openingReads.join()).not.toContain("q=");
-    expect(field()).toBeNull();
-  });
-
-  it.each([
-    ["/collectors", "Jerseys"],
-    ["/stamdata", "Leagues"],
-  ])("drops what was typed on %s when the table changes to %s", async (entry, table) => {
-    await open(entry);
+  // The catalog's Club and National team are views of one list and keep the search, as the
+  // Collectors views do (ticket 47); the old Master Data tables were separate lists.
+  it("drops what was typed on /collectors when the place changes to Jerseys", async () => {
+    await open("/collectors");
     await type("row");
-    await press(table);
+    await go("/jerseys");
     await pause();
     expect(field()?.value).toBe("");
     expect(reads.join()).not.toContain("q=");
@@ -364,74 +382,63 @@ describe("Search belongs to one table", () => {
     await type("row");
     await pause();
     expect(reads.at(-1)).toContain("q=row");
-    await press(table === "Leagues" ? "Players" : "Users");
+    await go("/collectors");
     expect(field()?.value).toBe("");
     expect(reads.at(-1)).not.toContain("q=");
   });
 
-  it("empties with Clear filters", async () => {
+  it("empties with Clear search", async () => {
     total = 0;
-    await open("/stamdata?q=nobody");
-    await press("Clear filters");
+    await open("/clubs?q=nobody");
+    await press("Clear search");
     expect(field()?.value).toBe("");
     expect(reads).toHaveLength(1);
     expect(reads[0]).not.toContain("q=");
   });
 
-  it("has no field on a drill", async () => {
+  // A Collector's page has one field: their jerseys' table's, which starts empty (ticket 46).
+  it("has only the jerseys' own field on a Collector's page", async () => {
     await open(`/collectors/${OWNER}`);
-    expect(field()).toBeNull();
+    expect(host.querySelector("header input[type=search]")).toBeNull();
+    expect(field()?.closest(".record-section")?.textContent).toContain("Jerseys");
+    expect(field()?.value).toBe("");
   });
 
   it("says a search matched nothing, not that there are no users", async () => {
     total = 0;
     await open("/collectors?q=nobody");
-    expect(firstRow()?.textContent).toContain("No users match");
-    await press("Jerseys");
+    expect(firstRow()?.textContent).toContain("No collectors match “nobody”");
+    await go("/jerseys");
     expect(firstRow()?.textContent).toContain("No jerseys yet");
   });
 });
 
 describe("The address holds the view", () => {
-  it("keeps table, page and search over a refresh", async () => {
-    await open("/collectors");
-    await press("Jerseys");
+  it("keeps place, page and search over a refresh", async () => {
+    await open("/jerseys");
     await type("row");
     await pause();
     await press("Next");
     await refresh();
-    expect(range()).toBe("51–100 of 120 jerseys");
+    expect(range()).toBe("26–50 of 120");
     expect(field()?.value).toBe("row");
   });
 
-  it("keeps the Vision filters over a refresh", async () => {
-    await open("/collectors");
-    await press("Vision labels");
-    await press("Alias");
-    await press("Edited");
-    await refresh();
-    const pressed = [...host.querySelectorAll('[aria-pressed="true"]')].map(
-      (element) => element.textContent,
-    );
-    expect(pressed).toEqual(["Vision labels", "Alias", "Edited"]);
-  });
-
-  it("keeps the Master Data table, page and filters over a refresh", async () => {
-    await open("/stamdata");
-    await press("Leagues");
-    await press("Filters");
-    await press("Any country");
-    await press("Denmark");
+  it("keeps the Master Data view, page and filters over a refresh", async () => {
+    await open("/clubs");
+    await press("National team120");
+    await press("Filter");
+    await press("Country");
     reads = [];
-    await press("Apply");
+    await press("Denmark120");
     expect(reads).toHaveLength(1);
     await press("Next");
     await refresh();
-    expect(range()).toBe("51–100 of 120 leagues");
+    expect(range()).toBe("26–50 of 120");
     await press("Next");
     expect(reads.at(-1)).toContain(`countryIds=${COUNTRY}`);
-    await press("Filters on");
-    expect(host.querySelector(".filter-combobox-trigger")?.textContent).toContain("Denmark");
+    expect(reads.at(-1)).toContain("entityType=national_team");
+    expect(host.querySelector(".filter-token-values")?.textContent).toBe("CountryDenmark");
   });
 
   it("goes back from a drill to the same view, with the browser and with the Back link", async () => {
@@ -454,18 +461,18 @@ describe("The address holds the view", () => {
     await open(`/collectors/${OWNER}`);
     await press("Next");
     await refresh();
-    expect(range()).toBe("51–100 of 120 jerseys");
+    expect(range()).toBe("26–50 of 120");
   });
 
   it("goes back through pages, and to the search before", async () => {
     await open("/collectors");
     await press("Next");
     await back();
-    expect(range()).toBe("1–50 of 120 users");
+    expect(range()).toBe("1–25 of 120");
 
     await type("row");
     await pause();
-    await press("Auth events");
+    await go("/jerseys");
     await back();
     expect(field()?.value).toBe("row");
   });
@@ -474,16 +481,19 @@ describe("The address holds the view", () => {
     "reads the first page for %s",
     async (search) => {
       await open(`/collectors${search}`);
-      expect(range()).toBe("1–50 of 120 users");
+      expect(range()).toBe("1–25 of 120");
     },
   );
 });
 
 describe("A list that could not be read", () => {
-  it.each(["/collectors", "/stamdata"])("does not look empty on %s", async (entry) => {
+  it.each(["/collectors", "/clubs"])("does not look empty on %s", async (entry) => {
     failLists = true;
     await open(entry);
-    expect(host.querySelector(".banner-error")?.textContent).toBe("The list is down.");
+    // The shared data table says it in its body with Retry (ticket 43); the old tables in a banner.
+    const message =
+      host.querySelector("tbody [role=alert] span") ?? host.querySelector(".banner-error");
+    expect(message?.textContent).toBe("The list is down.");
     expect(firstRow()?.textContent).not.toMatch(/No |yet|match/);
   });
 });

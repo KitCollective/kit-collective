@@ -4,7 +4,7 @@ import { useAuth } from "@/auth/AuthProvider";
 import { reloadSqliteCaptureSession } from "@/capture/captureSessionSqliteStore";
 import { pushDevice } from "./push";
 import { forgetTappedNotification, useTappedNotification } from "./push-native";
-import { tappedTarget } from "./tapped-target";
+import { captureRoute, tappedTarget } from "./tapped-target";
 
 /**
  * Keeps this phone registered while someone is signed in, and opens what a tapped notification is
@@ -31,7 +31,7 @@ export function NotificationGate() {
     }
     const target = tappedTarget(tapped);
     // Already adding jerseys: the tap has brought the app forward, which is all it can add.
-    if (!target || (target.kind === "sorting" && inCapture)) {
+    if (!target || (target.kind !== "screens" && inCapture)) {
       forgetTappedNotification();
       return;
     }
@@ -48,7 +48,7 @@ export function NotificationGate() {
     }
     // The photos live on this phone; a session that was saved or removed since opens nothing.
     if (reloadSqliteCaptureSession(target.sessionId)) {
-      router.push({ pathname: "/(capture)/overview", params: { sessionId: target.sessionId } });
+      router.push(captureRoute(target));
     }
   }, [user, inTabs, inCapture, tapped, router]);
 

@@ -5,7 +5,7 @@ import { View } from "react-native";
 import { fetchCollectionJerseys } from "@/api/collection";
 import { fetchFavorites } from "@/api/favorites";
 import { useAuth } from "@/auth/AuthProvider";
-import { type CaptureSource, startCaptureFromSource } from "@/capture/captureSourceFlow";
+import { useCaptureChooser } from "@/capture/capture-chooser";
 import { tabBarContentInset } from "@/components/tab-bar-metrics";
 import { useKitTheme } from "@/kit-theme";
 import { copy } from "@/locales";
@@ -94,9 +94,10 @@ function ProfileHome() {
   const front = useMemo(() => profileFront(jerseys ?? []), [jerseys]);
   const state = frontState({ jerseys, loadFailed });
 
-  const startCaptureFrom = async (source: CaptureSource) => {
+  const captureChooser = useCaptureChooser();
+  const startCapture = async () => {
     if (await requestPremiumAccess()) {
-      startCaptureFromSource(source, { router });
+      captureChooser.open();
     }
   };
   const openSide = (sideKey: string | null) =>
@@ -150,14 +151,9 @@ function ProfileHome() {
             <EmptyState
               testID="profile-collection-empty"
               title={copy.collection.empty.title}
-              body={copy.collection.empty.body}
               action={{
-                label: copy.collection.empty.camera,
-                onPress: () => void startCaptureFrom("camera"),
-              }}
-              secondary={{
-                label: copy.collection.empty.gallery,
-                onPress: () => void startCaptureFrom("gallery"),
+                label: copy.collection.empty.add,
+                onPress: () => void startCapture(),
               }}
             />
           ) : null}

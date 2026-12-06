@@ -12,15 +12,28 @@ export const jerseyDetail = {
   /** Words around the 1–10 condition scale. */
   condition: {
     title: conditionTitle,
-    hint: "1 er slidt, 10 er som ny",
-    lowEnd: "Slidt",
-    highEnd: "Som ny",
+    /** Under the stars while nothing is chosen. */
+    choose: "Vælg stand",
+    /** The number under the stars. */
+    outOfTen: (condition: number) => `${condition}/10`,
+    /** One word under the stars, so the number reads as the jersey's state, not a review. */
+    words: {
+      worn: "Slidt",
+      used: "Brugt",
+      good: "God",
+      veryGood: "Meget god",
+      nearlyNew: "Næsten som ny",
+      asNew: "Som ny",
+    },
     /** Caption under the large number in a facts row. */
     ofTen: "Stand af 10",
     /** How a list or a one-line summary names it. */
     inList: (condition: number) => `stand ${condition}`,
     /** What a screen reader says for the value. */
     spoken: (condition: number) => `${condition} af 10`,
+    /** What a screen reader says for the value on the stars. */
+    spokenWithWord: (condition: number, word: string) =>
+      `${condition} af 10, ${word.toLocaleLowerCase("da")}`,
     notChosen: "Ikke valgt",
     dismissSheet: "Luk stand",
   },
@@ -35,7 +48,6 @@ export const jerseyDetail = {
   },
   loadError: {
     title: "Vi kan ikke hente trøjen",
-    body: "Den er der stadig. Prøv igen om lidt.",
     retry: "Prøv igen",
   },
   add: "Tilføj",
@@ -83,6 +95,12 @@ export const jerseyDetail = {
     `${title}, ${closeUp ? `${closeUp}, ` : ""}foto ${position} af ${total}`,
   addPhoto: "Tilføj foto",
   photoAddError: "Fotoet kunne ikke tilføjes. Prøv igen.",
+  /** On the owner's jersey when Staff hid it (ADR-0074). Proposed text: Nicklas to approve. */
+  hiddenByStaff: {
+    title: "Skjult af KitCollective",
+    message:
+      "Andre samlere kan ikke se trøjen, uanset hvad du vælger under Synlighed. Skriv til os under Hjælp og kontakt, hvis du har spørgsmål.",
+  },
   /** Jersey visibility: one choice in three steps (CONTEXT.md). */
   visibility: {
     label: "Synlighed",

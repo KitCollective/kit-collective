@@ -1,3 +1,4 @@
+import "./offline-github.mjs";
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { checkMobileAddConfirmRedirect } from "../check-mobile-add-confirm-redirect.mjs";

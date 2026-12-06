@@ -1,4 +1,4 @@
-import type { Queryable } from "./db.js";
+import type { Queryable } from "@kit/ingest-core";
 import type { KitIdentity } from "./kit-identity.js";
 import { slugify } from "./kit-identity.js";
 import type { KitResolver } from "./kit-validator.js";
@@ -65,6 +65,10 @@ export class PgKitResolver implements KitResolver {
         return byRef.rows[0].internal_id;
       }
     }
+    const byMappedName = await this.mappedByName("competition", ref.name);
+    if (byMappedName) {
+      return byMappedName;
+    }
     const byName = await this.db.query<{ id: string }>(
       "SELECT id FROM competition WHERE slug = $1 OR lower(name) = lower($2)",
       [`fka-${ref.slug ?? slugify(ref.name)}`, ref.name],
@@ -83,6 +87,10 @@ export class PgKitResolver implements KitResolver {
         return byRef.rows[0].internal_id;
       }
     }
+    const byMappedName = await this.mappedByName("manufacturer", ref.name);
+    if (byMappedName) {
+      return byMappedName;
+    }
     if (!this.manufacturerSlugs) {
       const labels = await this.db.query<{ entity_id: string; text: string }>(
         `SELECT entity_id, text FROM catalog_label WHERE entity_type = 'manufacturer'`,
@@ -97,6 +105,33 @@ export class PgKitResolver implements KitResolver {
       this.manufacturerSlugs = map;
     }
     return this.manufacturerSlugs.get(slugify(ref.name)) ?? null;
+  }
+
+  /** A mapping Staff stored by name, for a value the source gives no FKA id for (ticket 40). */
+  private async mappedByName(
+    kind: "competition" | "manufacturer",
+    name: string,
+  ): Promise<string | null> {
+    const result = await this.db.query<{ internal_id: string }>(
+      `SELECT internal_id FROM external_ref
+       WHERE source = 'fka' AND entity_kind = $1 AND external_id = $2 AND NOT dropped`,
+      [kind, mappingNameKey(name)],
+    );
+    return result.rows[0]?.internal_id ?? null;
+  }
+
+  async isDropped(
+    kind: "competition" | "manufacturer",
+    ref: { fkaId: string | null; name: string },
+  ): Promise<boolean> {
+    const keys = [mappingNameKey(ref.name), ...(ref.fkaId ? [ref.fkaId] : [])];
+    const result = await this.db.query(
+      `SELECT 1 FROM external_ref
+       WHERE source = 'fka' AND entity_kind = $1 AND external_id = ANY($2::text[]) AND dropped
+       LIMIT 1`,
+      [kind, keys],
+    );
+    return result.rows.length > 0;
   }
 
   async kitByFkaId(fkaKitId: string): Promise<string | null> {
@@ -133,4 +168,9 @@ export class PgKitResolver implements KitResolver {
     const row = result.rows[0];
     return row ? { kitId: row.id, fkaIds: row.fka_ids ?? [] } : null;
   }
+}
+
+/** The key a mapping is stored under for a value with no FKA id: `name:` and the lower-case name. */
+export function mappingNameKey(name: string): string {
+  return `name:${name.toLowerCase()}`;
 }

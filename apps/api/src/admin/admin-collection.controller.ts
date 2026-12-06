@@ -1,12 +1,16 @@
 import {
+  adminCollectorDeleteRequestSchema,
   adminCollectorJerseyParamsSchema,
   adminCollectorPhotoParamsSchema,
   adminCollectorPhotoVariantQuerySchema,
   adminCollectorQuerySchema,
   adminCollectorUserIdParamSchema,
+  adminJerseyHideRequestSchema,
   adminPageQuerySchema,
   adminRoleUpdateRequestSchema,
+  adminSuspendRequestSchema,
   adminTakeDownRequestSchema,
+  adminUserJerseyQuerySchema,
   grantCompRequestSchema,
 } from "@kit/api-contract";
 import {
@@ -30,6 +34,11 @@ import { IdentityService } from "../identity/identity.service.js";
 import { AdminAuthGuard } from "./admin-auth.guard.js";
 import { AdminCollectionService } from "./admin-collection.service.js";
 
+/** One or many values of a repeatable query parameter. */
+function listOf(value: string | string[] | undefined): string[] {
+  return value === undefined ? [] : Array.isArray(value) ? value : [value];
+}
+
 @Controller("admin/collectors")
 @UseGuards(AdminAuthGuard)
 export class AdminCollectionController {
@@ -42,6 +51,13 @@ export class AdminCollectionController {
   listCollectors(@Query() query: Record<string, string | string[] | undefined>) {
     const parsed = adminCollectorQuerySchema.safeParse({
       q: typeof query.q === "string" ? query.q : undefined,
+      view: query.view,
+      sort: query.sort,
+      direction: query.direction,
+      // A filter may be repeated: `plan=comp&plan=trial`.
+      plan: listOf(query.plan),
+      country: listOf(query.country),
+      role: listOf(query.role),
       limit: query.limit,
       offset: query.offset,
     });
@@ -53,13 +69,19 @@ export class AdminCollectionController {
 
   @Get("jerseys")
   listAllJerseys(@Query() query: Record<string, string | string[] | undefined>) {
-    const parsed = adminCollectorQuerySchema.safeParse({
+    const parsed = adminUserJerseyQuerySchema.safeParse({
       q: typeof query.q === "string" ? query.q : undefined,
+      owner: query.owner,
+      sort: query.sort,
+      direction: query.direction,
+      // A filter may be repeated: `visibility=private&visibility=visible`.
+      visibility: listOf(query.visibility),
+      state: listOf(query.state),
       limit: query.limit,
       offset: query.offset,
     });
     if (!parsed.success) {
-      throw new BadRequestException("Invalid collectors query");
+      throw new BadRequestException("Invalid jerseys query");
     }
     return this.adminCollectionService.listAllJerseys(parsed.data);
   }
@@ -95,6 +117,80 @@ export class AdminCollectionController {
     return this.identityService.revokeAllSessionsAsStaff(actor.sub, parsed.data.userId);
   }
 
+  /** A Collector's data export on their request: what they get in the app, and recorded. */
+  @Get(":userId/export")
+  exportCollector(@CurrentUser() actor: JwtPayload, @Param() params: Record<string, string>) {
+    const parsed = adminCollectorUserIdParamSchema.safeParse({ userId: params.userId });
+    if (!parsed.success) {
+      throw new BadRequestException("Invalid user id");
+    }
+    return this.identityService.exportAccountData(parsed.data.userId, { actorId: actor.sub });
+  }
+
+  /** Deletes a Collector on their request, through the same delete they run in the app. */
+  @Delete(":userId")
+  @HttpCode(204)
+  async deleteCollector(
+    @CurrentUser() actor: JwtPayload,
+    @Param() params: Record<string, string>,
+    @Body() body: unknown,
+  ) {
+    const parsed = adminCollectorUserIdParamSchema.safeParse({ userId: params.userId });
+    if (!parsed.success) {
+      throw new BadRequestException("Invalid user id");
+    }
+    const parsedBody = adminCollectorDeleteRequestSchema.safeParse(body ?? {});
+    if (!parsedBody.success) {
+      throw new BadRequestException("Give a reason for the delete, up to 500 characters.");
+    }
+    await this.identityService.deleteAccount(parsed.data.userId, {
+      actorId: actor.sub,
+      reason: parsedBody.data.reason,
+    });
+  }
+
+  @Post(":userId/suspend")
+  @HttpCode(200)
+  suspendCollector(
+    @CurrentUser() actor: JwtPayload,
+    @Param() params: Record<string, string>,
+    @Body() body: unknown,
+  ) {
+    return this.setSuspended(actor, params, body, true);
+  }
+
+  @Post(":userId/lift")
+  @HttpCode(200)
+  liftSuspension(
+    @CurrentUser() actor: JwtPayload,
+    @Param() params: Record<string, string>,
+    @Body() body: unknown,
+  ) {
+    return this.setSuspended(actor, params, body, false);
+  }
+
+  private setSuspended(
+    actor: JwtPayload,
+    params: Record<string, string>,
+    body: unknown,
+    suspended: boolean,
+  ) {
+    const parsed = adminCollectorUserIdParamSchema.safeParse({ userId: params.userId });
+    if (!parsed.success) {
+      throw new BadRequestException("Invalid user id");
+    }
+    const parsedBody = adminSuspendRequestSchema.safeParse(body ?? {});
+    if (!parsedBody.success) {
+      throw new BadRequestException("Give a reason, up to 500 characters.");
+    }
+    return this.adminCollectionService.setSuspended(
+      actor.sub,
+      parsed.data.userId,
+      suspended,
+      parsedBody.data.reason,
+    );
+  }
+
   @Get(":userId/jerseys")
   listCollectorJerseys(
     @Param() params: Record<string, string>,
@@ -121,6 +217,52 @@ export class AdminCollectionController {
       throw new BadRequestException("Invalid jersey id");
     }
     return this.adminCollectionService.getCollectorJersey(parsed.data.userId, parsed.data.jerseyId);
+  }
+
+  @Post(":userId/jerseys/:jerseyId/hide")
+  @HttpCode(200)
+  hideJersey(
+    @CurrentUser() actor: JwtPayload,
+    @Param() params: Record<string, string>,
+    @Body() body: unknown,
+  ) {
+    return this.setHidden(actor, params, body, true);
+  }
+
+  @Post(":userId/jerseys/:jerseyId/restore")
+  @HttpCode(200)
+  restoreJersey(
+    @CurrentUser() actor: JwtPayload,
+    @Param() params: Record<string, string>,
+    @Body() body: unknown,
+  ) {
+    return this.setHidden(actor, params, body, false);
+  }
+
+  private setHidden(
+    actor: JwtPayload,
+    params: Record<string, string>,
+    body: unknown,
+    hidden: boolean,
+  ) {
+    const parsed = adminCollectorJerseyParamsSchema.safeParse({
+      userId: params.userId,
+      jerseyId: params.jerseyId,
+    });
+    if (!parsed.success) {
+      throw new BadRequestException("Invalid jersey id");
+    }
+    const parsedBody = adminJerseyHideRequestSchema.safeParse(body ?? {});
+    if (!parsedBody.success) {
+      throw new BadRequestException("Give a reason, up to 500 characters.");
+    }
+    return this.adminCollectionService.setHiddenByStaff(
+      actor.sub,
+      parsed.data.userId,
+      parsed.data.jerseyId,
+      hidden,
+      parsedBody.data.reason,
+    );
   }
 
   @Get(":userId/jerseys/:jerseyId/photos/:photoId")

@@ -1,3 +1,4 @@
+import "./offline-github.mjs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { parseAuditResult, ROW_IDS } from "../lib/audit-result.mjs";

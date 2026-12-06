@@ -7,8 +7,8 @@ import {
   searchQueryForCompetition,
 } from "@kit/seed-shared";
 import {
-  catalogMarkObjectKeyFromCdnUrl,
   clubCrestCdnUrl,
+  honourMarkObjectKeyFromCdnUrl,
   leagueBadgeCdnUrl,
 } from "../catalog-mark-cdn.js";
 import { describeSeedError, safeSeedUrl, seedProgress } from "../progress.js";
@@ -316,7 +316,7 @@ async function honoursWithMarkBytes(
       result.push(honour);
       continue;
     }
-    const objectKey = catalogMarkObjectKeyFromCdnUrl(row.imageSrc);
+    const objectKey = honourMarkObjectKeyFromCdnUrl(row.imageSrc);
     if (!objectKey) {
       result.push(honour);
       continue;

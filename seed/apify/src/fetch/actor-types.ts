@@ -1,4 +1,4 @@
-/** Row from the actor `season_statistics` dataset (competition season page). */
+/** One club on a competition season page. */
 export interface ActorSeasonClubRow {
   clubId: string;
   clubName: string;
@@ -11,7 +11,7 @@ export interface ActorNationality {
   iso?: string;
 }
 
-/** Row from the actor `squads` dataset. */
+/** One row of a squad table. */
 export interface ActorSquadRow {
   playerId?: string;
   playerName: string;
@@ -51,11 +51,10 @@ export interface HonourParseRow {
 }
 
 /**
- * Row from the actor `players` dataset (profile fetch).
+ * One player profile (profile fetch).
  *
  * Every field beyond the identity triple is optional: the profile page renders a
- * label/value table whose rows vary per player, and older recorded fixtures only
- * carry the triple.
+ * label/value table whose rows vary per player.
  */
 export interface ActorPlayerProfile {
   playerId: string;
@@ -76,25 +75,4 @@ export interface ActorPlayerProfile {
   nationalities?: ActorNationality[];
   currentClubName?: string;
   currentClubExternalId?: string;
-}
-
-/** Recorded competition season page fixture. */
-export interface ActorCompetitionRecording {
-  competitionCode: string;
-  season: number;
-  clubs: ActorSeasonClubRow[];
-}
-
-/** Recorded club-season squad fixture. */
-export interface ActorSquadRecording {
-  clubId: string;
-  season: number;
-  squads: ActorSquadRow[];
-}
-
-/** Recorded player profile fixture. */
-export interface ActorProfileRecording {
-  playerId: string;
-  playerName: string;
-  shirtNumber?: number | null;
 }

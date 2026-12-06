@@ -1,6 +1,6 @@
 import type { KitType } from "@kit/domain";
+import type { IssueCode, IssueSeverity } from "@kit/ingest-core";
 import type { FkaKitCandidate } from "./fka-kit-parser.js";
-import type { IssueCode, IssueSeverity } from "./issues.js";
 import { identityKey, isKitType, type KitIdentity } from "./kit-identity.js";
 
 /** What the registry already knows about the URL (from source_url and source_url_match). */
@@ -30,6 +30,14 @@ export interface KitResolver {
     name: string;
   }): Promise<string | null>;
   manufacturerByFka(ref: { fkaId: string | null; name: string }): Promise<string | null>;
+  /**
+   * Whether Staff mapped this value as dropped: it means nothing in master data, so leaving it
+   * unmapped is not an issue (ticket 40).
+   */
+  isDropped?(
+    kind: "competition" | "manufacturer",
+    ref: { fkaId: string | null; name: string },
+  ): Promise<boolean>;
   kitByFkaId(fkaKitId: string): Promise<string | null>;
   kitByIdentity(
     organizationId: string,
@@ -227,7 +235,7 @@ export async function validateKitCandidate(
       if (!competitionIds.includes(id)) {
         competitionIds.push(id);
       }
-    } else {
+    } else if (!(await resolver.isDropped?.("competition", ref))) {
       findings.push(
         warning("unmapped_competition", `Competition ${ref.name} is not mapped`, "competition", {
           name: ref.name,
@@ -243,7 +251,13 @@ export async function validateKitCandidate(
       fkaId: candidate.fkaManufacturerId,
       name: candidate.manufacturerName,
     });
-    if (!manufacturerId) {
+    const dropped = manufacturerId
+      ? false
+      : await resolver.isDropped?.("manufacturer", {
+          fkaId: candidate.fkaManufacturerId,
+          name: candidate.manufacturerName,
+        });
+    if (!manufacturerId && !dropped) {
       findings.push(
         warning(
           "unmapped_manufacturer",

@@ -1,7 +1,6 @@
 import type { CatalogPickerItem, VisionJobResponse } from "@kit/api-contract";
 import { resolveVisionSaveAction } from "@kit/api-contract";
 import {
-  JERSEY_SIZES,
   KIT_TYPES,
   PHOTO_ROLES,
   type PhotoRole,
@@ -9,7 +8,7 @@ import {
   type UniversalPhotoRole,
 } from "@kit/domain";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Animated, Pressable, ScrollView, TextInput, View } from "react-native";
+import { ActivityIndicator, Animated, ScrollView, TextInput, View } from "react-native";
 import { fetchClubSeasons, searchCatalogClubs } from "@/api/catalog";
 import { saveUserJersey } from "@/api/collection";
 import { fetchVisionJob, logVisionAction, startVisionSuggest } from "@/api/vision";
@@ -73,7 +72,10 @@ import { useKitTheme } from "@/kit-theme";
 import { copy, getLocale } from "@/locales";
 import { markJerseySaved } from "@/session/addSession";
 import { useKitFontsEnabled } from "@/theme/brand-fonts";
-import { Text } from "@/ui";
+import { useStableSafeAreaInsets } from "@/theme/use-stable-safe-area-insets";
+// The add-flow pill; this screen's other buttons are still the legacy ones.
+import { Button as KitButton, PresentedHeader, Text } from "@/ui";
+import { SizeSegment } from "@/ui/size-segment";
 import { jerseyDetailsStyle } from "./jersey-details-style";
 
 const MIN_CLUB_SEARCH_LENGTH = 2;
@@ -96,6 +98,7 @@ export function JerseyDetailsScreen({
   onJerseySavedInDump,
 }: JerseyDetailsScreenProps) {
   const theme = useKitTheme();
+  const insets = useStableSafeAreaInsets();
   const fontsEnabled = useKitFontsEnabled();
   const style = jerseyDetailsStyle(theme, fontsEnabled);
   const reduceMotion = theme.motion.reduced;
@@ -926,9 +929,10 @@ export function JerseyDetailsScreen({
       : copy.firstSession.jerseyDetails.jersey;
 
   return (
-    <View style={style.container}>
+    <View style={[style.container, { paddingTop: insets.top }]}>
+      {/* No close: saving is this screen's one way on (session.ts), so the row holds the title. */}
+      <PresentedHeader title={copy.firstSession.jerseyDetails.title} />
       <ScrollView contentContainerStyle={style.scrollContent} keyboardShouldPersistTaps="handled">
-        <Text variant="title">{copy.firstSession.jerseyDetails.title}</Text>
         <Text variant="body" color="contentSecondary">
           {copy.firstSession.jerseyDetails.intro}
         </Text>
@@ -1098,26 +1102,18 @@ export function JerseyDetailsScreen({
 
         <View style={style.section}>
           <Text variant="label">{copy.firstSession.jerseyDetails.size}</Text>
-          <View style={style.chipRow}>
-            {JERSEY_SIZES.map((value) => (
-              <Chip
-                key={value}
-                label={copy.labels.size[value]}
-                selected={draft.sizeSelected && draft.size === value}
-                accessibilityRole="radio"
-                onPress={() => {
-                  mutate((current) => selectDraftSize(current, current.activeDraftId, value));
-                }}
-              />
-            ))}
-          </View>
+          <SizeSegment
+            label={copy.firstSession.jerseyDetails.size}
+            testIDPrefix="detail-size"
+            value={draft.sizeSelected && draft.size ? draft.size : null}
+            onChange={(size) => {
+              mutate((current) => selectDraftSize(current, current.activeDraftId, size));
+            }}
+          />
         </View>
 
         <View style={style.section}>
           <Text variant="label">{copy.jerseyDetail.condition.title}</Text>
-          <Text variant="caption" color="contentSecondary">
-            {copy.jerseyDetail.condition.hint}
-          </Text>
           <JerseyConditionScale
             testID="condition-scale"
             value={draft.conditionSelected ? draft.condition : null}
@@ -1127,29 +1123,25 @@ export function JerseyDetailsScreen({
           />
         </View>
 
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => setDetailsSheetOpen(true)}
-          style={style.detailsLink}
-        >
-          <Text variant="label" color="contentSecondary">
-            {copy.firstSession.jerseyDetails.moreDetails}
-          </Text>
-        </Pressable>
-
-        {!isBulk ? (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={copy.firstSession.jerseyDetails.moreJerseys}
-            accessibilityHint={copy.firstSession.jerseyDetails.moreJerseysHint}
-            onPress={handleMoreJerseysInUpload}
-            style={style.detailsLink}
-          >
-            <Text variant="label" color="contentSecondary">
-              {copy.firstSession.jerseyDetails.moreJerseys}
-            </Text>
-          </Pressable>
-        ) : null}
+        {/* Further choices under the fields are pills (Revision 2026-12-02, rule 3). */}
+        <View style={style.pillRow}>
+          <KitButton
+            size="compact"
+            trailingIcon="chevron-forward"
+            label={copy.firstSession.jerseyDetails.moreDetails}
+            onPress={() => setDetailsSheetOpen(true)}
+            testID="first-session-more-details"
+          />
+          {!isBulk ? (
+            <KitButton
+              size="compact"
+              icon="add"
+              label={copy.firstSession.jerseyDetails.moreJerseys}
+              onPress={handleMoreJerseysInUpload}
+              testID="first-session-more-jerseys"
+            />
+          ) : null}
+        </View>
       </ScrollView>
 
       <ButtonDock>

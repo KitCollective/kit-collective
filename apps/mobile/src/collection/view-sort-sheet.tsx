@@ -1,11 +1,7 @@
 import { Pressable, StyleSheet, View } from "react-native";
 import { CollectionChip } from "@/collection/collection-chip";
-import {
-  COLLECTION_SORTS,
-  COLLECTION_VIEWS,
-  type CollectionSort,
-  type CollectionView,
-} from "@/collection/collection-view-model";
+import type { CollectionShowOnly, ShowOnlyOption } from "@/collection/collection-filter";
+import { COLLECTION_SORTS, type CollectionSort } from "@/collection/collection-view-model";
 import { Sheet } from "@/components/sheet";
 import { useKitTheme } from "@/kit-theme";
 import { copy } from "@/locales";
@@ -13,25 +9,24 @@ import { Icon, Text } from "@/ui";
 
 type ViewSortSheetProps = {
   visible: boolean;
-  view: CollectionView;
   sort: CollectionSort;
-  /** Count of each view over the list the shortcut already narrowed. */
-  viewCounts: Record<CollectionView, number>;
-  onSelectView: (view: CollectionView) => void;
+  /** The Vis kun chips with their counts over the list the crest already narrowed. */
+  showOnly: ShowOnlyOption[];
+  onToggleShowOnly: (value: CollectionShowOnly) => void;
   onSelectSort: (sort: CollectionSort) => void;
   onDismiss: () => void;
 };
 
 /**
  * Vis og sortér (docs/design-system.md → Collection grid, Revision 2026-10-10): Sheet `form`.
- * A tap on a view or a sort applies it and closes the sheet.
+ * A tap on a Vis kun chip or a sort applies it and closes the sheet. Until Samling 2.1 slice 2
+ * replaces it with the tool row and slice 3 with the sheet "Filtrér".
  */
 export function ViewSortSheet({
   visible,
-  view,
   sort,
-  viewCounts,
-  onSelectView,
+  showOnly,
+  onToggleShowOnly,
   onSelectSort,
   onDismiss,
 }: ViewSortSheetProps) {
@@ -46,18 +41,18 @@ export function ViewSortSheet({
     >
       <View style={{ gap: theme.space.sm }}>
         <Text accessibilityRole="header" variant="label" color="contentSecondary">
-          {copy.collection.viewSort.view}
+          {copy.collection.filter.groups.showOnly}
         </Text>
-        <View accessibilityRole="radiogroup" style={[styles.chips, { gap: theme.space.sm }]}>
-          {COLLECTION_VIEWS.map((option) => (
+        <View style={[styles.chips, { gap: theme.space.sm }]}>
+          {showOnly.map((option) => (
             <CollectionChip
-              key={option}
-              label={copy.collection.views[option]}
-              count={viewCounts[option]}
-              selected={view === option}
-              testID={`collection-view-option-${option}`}
+              key={option.value}
+              label={option.label}
+              count={option.count}
+              selected={option.selected}
+              testID={`collection-show-only-option-${option.value}`}
               onPress={() => {
-                onSelectView(option);
+                onToggleShowOnly(option.value);
                 onDismiss();
               }}
             />

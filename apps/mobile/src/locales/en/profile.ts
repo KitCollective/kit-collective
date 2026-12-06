@@ -34,7 +34,6 @@ export const profile: Copy["profile"] = {
   freeCity: (query: string) => `Use “${query}”`,
   freeCityHelper: "Saved as a free tag.",
   favoritesEmptyTitle: "No favorites yet",
-  favoritesEmptyBody: "Tap the heart on a jersey and it will be here.",
   findJerseys: "Find jerseys",
   ownEmptyTitle: "No jerseys yet",
   ownEmptyBody: "This collector has no visible jerseys.",

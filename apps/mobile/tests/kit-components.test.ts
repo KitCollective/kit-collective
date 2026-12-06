@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { collectionHeaderStyle } from "@/collection/collection-header-style";
+import { collectionToolRowStyle } from "@/collection/collection-tool-row-style";
 import { buildTheme } from "@/kit-theme/theme";
 import { buttonStyle } from "@/ui/button-style";
 import { crestInitial, crestStyle } from "@/ui/crest-style";
@@ -76,7 +76,7 @@ describe("buttonStyle", () => {
 
 describe("iconButtonStyle", () => {
   it.each(both)("is a full hit target in every variant (%s)", (_name, theme) => {
-    for (const variant of ["plain", "filled", "onPhoto"] as const) {
+    for (const variant of ["plain", "soft", "filled"] as const) {
       const { container } = iconButtonStyle(theme, { variant });
       expect(container.width).toBeGreaterThanOrEqual(44);
       expect(container.height).toBeGreaterThanOrEqual(44);
@@ -85,8 +85,9 @@ describe("iconButtonStyle", () => {
       container: { backgroundColor: theme.color.fillPrimary },
       iconColor: "contentInverse",
     });
-    expect(iconButtonStyle(theme, { variant: "onPhoto" }).container.backgroundColor).toBe(
-      theme.color.surface,
+    // Back, close and the actions on a jersey photo share the soft look (Opstramning rule 1).
+    expect(iconButtonStyle(theme, { variant: "soft" }).container.backgroundColor).toBe(
+      theme.color.fillSecondary,
     );
   });
 });
@@ -198,6 +199,7 @@ describe("jersey tile", () => {
     expect(jerseyTileBadge({ isPrivate: true, pill: "2 bud" })).toEqual({
       kind: "pill",
       label: "2 bud",
+      tone: "attention",
     });
     expect(jerseyTileBadge({ isPrivate: false })).toBeNull();
   });
@@ -241,13 +243,14 @@ describe("large text", () => {
     expect(isLargeText(1.786)).toBe(true);
   });
 
-  it("puts the Samling switch and add button under the title", () => {
-    expect(collectionHeaderStyle(light).row.flexDirection).toBe("row");
-    expect(collectionHeaderStyle(light, { largeText: true }).row).toMatchObject({
-      flexDirection: "column",
-      alignItems: "stretch",
-    });
-    expect(collectionHeaderStyle(light, { largeText: true }).controls.flexWrap).toBe("wrap");
+  it("draws Samling's tool row as 40 pills in 44 targets that wrap with large text", () => {
+    const style = collectionToolRowStyle(light);
+    expect(style.row).toMatchObject({ flexDirection: "row", flexWrap: "wrap" });
+    expect(style.pill.minHeight).toBe(40);
+    expect(style.search.minHeight).toBe(40);
+    expect(style.target.minHeight).toBe(light.size.hitTarget);
+    expect(style.pill.backgroundColor).toBe(light.color.fillSecondary);
+    expect(style.search.flexGrow).toBe(1);
   });
 
   it("lets a screen title shrink inside its header instead of breaking mid-word", () => {

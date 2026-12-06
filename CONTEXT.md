@@ -1,131 +1,65 @@
 # KitCollective
 
-Nordic football-shirt collector product. Use these terms in specs, tickets, commits, and Linear titles.
+Nordic football-shirt collector product. Use these terms in specs, tickets, commits, and pull request titles.
 
-<!-- factory:generated-start -->
 ## Orchestration
 
-Generated from `factory.config.json`. Do not put product nouns here.
+Maintained by hand (ADR-0079). Do not put product nouns here.
 
 **Control plane**:
-Linear. Status + `ready-for-agent` + blockers decide what runs. Implement and factory-checker enqueue only with `ready-for-agent`.
-_Avoid_: GitHub Issues as source of truth, Linear Assignee → Agents → Cursor as dispatch
+Files in this repository: specs and tickets under `.scratch/` (`docs/agents/issue-tracker.md`).
+_Avoid_: Linear or GitHub Issues as source of truth
 
 **Runtime**:
-Desktop `/issue-session`, started by the approver for named issues. No dispatch worker runs; the PI worker was archived on 2026-09-01 (`docs/agents/pi-harness-archived.md`).
-_Avoid_: assuming a planner claims `ready-for-agent` issues by itself, Cursor Cloud Agents as dispatch
+A session Nicklas starts for named tickets (`/issue-session`). Nothing dispatches by itself.
+_Avoid_: assuming a planner or worker picks up `ready` tickets, Cursor Cloud Agents as dispatch
 
 **Product MCP**:
 Coolify MCP and `kc_seed_mcp` are Desktop or Cloud Agent wiring.
 _Avoid_: treating Coolify or Seed MCP as factory dispatch
 
+**Ticket**:
+One file, `.scratch/<effort>/issues/NN-slug.md`, referred to as `<effort>/NN`.
+_Avoid_: issue key, `KIT-n` for new work
+
+**Ticket status**:
+The ticket's `Status:` line: `triage` → `draft` → `ready` → `in-progress` → `built` (pull request open) → `merged`; also `needs-decision` and `canceled`. Only Nicklas makes a ticket `ready`.
+_Avoid_: Linear state names, inventing extra statuses
+
 **Kickoff**:
-`/to-spec` for a new Linear project + milestones. No issues yet.
+`/to-spec` for a new effort: the spec and its milestones. No tickets yet.
 _Avoid_: creating tickets during spec
 
 **Feature spec**:
-`/to-spec` against an existing project.
-_Avoid_: a second Linear project for the same effort
+`/to-spec` for a feature of a specified product.
+_Avoid_: a second effort folder for the same work
 
 **Vertical slice**:
-One issue that cuts schema → API → UI → tests and is demoable alone.
+One ticket that cuts schema → API → UI → tests and is demoable alone.
 _Avoid_: horizontal tickets (schema-only, API-only)
 
-**Dispatch**:
-`To-do` + label `ready-for-agent` + unblocked (+ Agent field empty). `Backlog` is not dispatchable. Human remains assignee. Linear Agent stays empty (Cursor in that menu starts a Cloud Agent). Planner claim order = Linear priority (`dispatch.priorityOrder`).
-_Avoid_: assigning Cursor as Agent or Assignee, treating priority as eligibility, dispatching from `Backlog`
-
-**Status chain**:
-The Linear statuses an issue moves through, named in `factory.config.json` `states` and resolved by name. `Triage` (inbox, Linear built-in) → `Backlog` (unshaped or deferred by the owner, not ready) → `To-do` (dispatch status) → `In Progress` (claimed, coding) → `In Review` (pre-review gate passed) → `Approval` (waiting for a human) → `Merging` (merge approved; PR enqueued) → `Post-Merge` (PR merged, integration lane being verified) → `Done`. `Blocked` (started work waiting for another issue) and `Approval` can be entered from any working stage. `Canceled` and `Duplicate` sit outside the chain. There is no `Parked`: a deferred issue is `Backlog`. A merge fail returns the issue to `In Progress`. Board order left to right: Triage, Backlog, To-do, Blocked, In Progress, In Review, Approval, Merging, Post-Merge, Done, Canceled, Duplicate. ADR-0057.
-_Avoid_: the old names `Implementing`, `Ready for merge` and `Parked`; inventing extra statuses
-
-**To-do**:
-The dispatch status (`dispatch.state`): shaped, approved and ready to be picked up. `/to-tickets` publishes here because its quiz step is the human's approval. A To-do issue with an unresolved `blockedBy` is simply not dispatchable. The only unstarted status. Only for issues that have never started: a started issue never returns here.
-_Avoid_: using it for unshaped or deferred work (that is `Backlog`)
-
-**In Progress**:
-The issue is claimed and being coded, including after a review or merge failure. Renamed from Implementing.
-_Avoid_: Implementing
-
-**Approval**:
-Waiting for a human, at any stage (renamed from Ready for merge, and now cross-stage). Three shapes: `needs-info` (the agent asks a question), `ready-for-human` (the agent needs a yes/no decision or permission, including a lead `plan-approval`), or neither (review is green and the approver may merge). What is asked and the stage it came from go under workpad `### Waiting`. The human answers in a Linear comment, or moves the issue to `Merging` to approve the merge. An answer **resumes the issue in its Issue thread** ahead of any new start; it never sends a started issue back to `To-do` (2026-10-18: answers through `To-do` made 17 started issues wait behind new work and start over in new threads). While it waits, the issue keeps its **Reserved write-scope**. `Approval` is never merge permission by itself; only the move to `Merging` is. With auto-land enabled the normal path does not stop here: `Approval` is the exception exit, used when a rule was exceeded or a person is genuinely needed (ADR-0061).
-_Avoid_: Ready for merge; reading an issue in `Approval` as merge permission; answering by moving the card to `To-do` or to a specific stage; `Approval` for what Max or the Lead can settle (a wider write-scope in the same area, a missing result line, a receipt, another review round)
-
-**Blocked**:
-Work that has started needs another issue done first. Requires at least one unresolved `blockedBy`; if a person is needed it is `Approval`, not `Blocked`. An agent that finds the dependency files it with `signal-up` (it lands in Triage, the owner accepts it) and then `node scripts/linear.mjs block <KIT-n> --by <KIT-m>`. At queue-build time the orchestrator moves a Blocked issue whose blockers are all Done or Canceled to `To-do`. Resumes only when its blockers are Done.
-_Avoid_: Blocked for a question or a decision (that is `Approval`); Blocked without a `blockedBy`
-
-**Waiting** *(workpad section `### Waiting`)*:
-What an `Approval` issue is waiting for: what is asked, the stage it came from, `Asked: <date>`. When the orchestrator claims the issue again it swaps `needs-info` / `ready-for-human` back to `ready-for-agent` (one atomic `label swap`, the Triage group is single-select), writes `Resumed: <date>` under it, and resumes from the workpad with `--resume`.
-_Avoid_: asking the question only in a comment; leaving the label on after the answer
-
-**Reserved write-scope**:
-The `write-scope:` of a started issue that is not running (waiting in `Approval` or `Blocked`, or between runs) still counts against every new start: nothing overlapping starts until it is done. The issue gives up its live-run slot, never its paths.
-_Avoid_: freeing an issue's paths while it waits for an answer
-
-**Resume order**:
-When a slot is free, the dispatcher takes work in this order: a landing that stopped, then an issue whose `Approval` was answered, then a stalled run, and only then a new start from `To-do`.
-_Avoid_: starting new work while an answered or nearly done issue waits
-
-**Merging**:
-The approver moved the issue here from `Approval`, or `scripts/auto-land.mjs` set it after re-checking every condition itself (ADR-0061): this is merge permission (the PRs are opened with the approver's own GitHub account, so GitHub's approving review cannot be used). The PR is enqueued and stays `Merging` until GitHub says `MERGED`.
-_Avoid_: using a GitHub review approval as merge permission; setting `Merging` from the workflow, a thread or an automation instead of a person or auto-land
-
-**Auto-land**:
-`scripts/auto-land.mjs` (ADR-0061): the only thing besides a person that sets `Merging`. `start` re-reads the PR, the issue, the risk class, the independent reviewer, the audit receipt, the review gate, the runaway ceiling and the circuit breaker itself and refuses with one verdict line if any fails; `finish` waits for the merge, sets `Post-Merge` once the PR is `MERGED`, then sets `Done` only after the land gate (`node scripts/gate.mjs land`) is open, or raises the alarm (`Approval` + `ready-for-human`). Off by default (`flow.autoLand.enabled`, the `autoLand` workflow input, the `hold` label, the file `auto-land.off` in the gitignored `.factory` folder of the main checkout). `Approval` stays the exception exit.
-_Avoid_: reading a green relayed gate result as enough; auto-land for a high-risk or oversize change, or a `surface:mobile` change with no slice flow (ADR-0064); calling it Auto-merge (the archived worker rule below)
-
-**Post-Merge**:
-The PR is merged. Set by the factory once the PR is `MERGED` (`scripts/auto-land.mjs finish` or `/land`); Linear's GitHub integration moves no issue on a merge. The integration lane is verified green here, then the worktree is reaped. `Done` is set only after `node scripts/gate.mjs land <pr> --issue KIT-n` exits 0; a gate that is not open leaves the issue in `Post-Merge`. `blockedBy` does not resolve here.
-_Avoid_: pointing Linear's GitHub automation at `Done`; calling a merged but unverified issue Done
-
-**Workpad**:
-The single workpad comment on an issue. `### Review feedback` is why a pass was sent back. Edited in place — never a second `## Agent Workpad`.
-_Avoid_: a new comment thread per agent turn
-
-**Role comment**:
-One new top-level Linear issue comment per factory role transition (planner claim, implement → In Review, checker pass/fail, Auto-merge flip/refuse, land success/fail). Separate from the workpad.
-_Avoid_: a new comment per tool call; duplicating findings that belong in `### Review feedback`
-
-**Description AC**:
-Checker pass ticks `[x]` on Acceptance criteria in the issue **description** and writes one verdict comment per criterion. Rewrites a stale line and comments why — never silently ticks unmet text.
-_Avoid_: implement ticking description AC before checker pass; checker pass without updating description when criteria are met
-
 **Signal-up**:
-Out-of-scope bug or debt, filed as a new Linear **Triage** issue. Never coded in the current PR.
-_Avoid_: expanding the PR, applying `ready-for-agent` to the finding, filing into `Backlog`
+Out-of-scope bug or debt, filed as a file with `Status: triage`. Never coded in the current pull request.
+_Avoid_: expanding the pull request, filing a finding as `ready` or `draft`
 
 **Proposal**:
-Out-of-scope feature or optimisation. Same ingress as signal-up (Triage), different label.
-_Avoid_: mixing with `signal-up` on the same issue, filing into `Backlog`
+Out-of-scope feature or optimisation. Same folder and status as signal-up, `Kind: proposal`.
+_Avoid_: more than one per run
 
 **Land**:
-Merge to `development` after Auto-merge or Nicklas moves the issue to Merging. The merged PR is Post-Merge; Done only after `gate.mjs land` is open. Land writes one role comment with the merge SHA (or merge error on return to In Progress).
-_Avoid_: landing to staging or production from an issue run
-
-**Auto-merge**:
-Worker moving Approval → Merging when the PR is MERGEABLE, required checks are green, and loop counters under workpad `### Loop counters` are under the cap. Pi delegate is not a gate. On refuse, writes one workpad note and one role comment; Nicklas can still move Merging.
-_Avoid_: force-push; treating Auto-merge as land; requiring Pi delegate for flip
+Nicklas merges the pull request into the integration lane. The ticket is `merged` once the merge commit's checks are green.
+_Avoid_: an agent merging on its own, landing to staging or production from a ticket
 
 **Promotion**:
-A Linear **milestone** complete → `staging`; release helper → `production`. Separate from land. Not the whole project at once. The `development → staging` PR merges only with a green `test`, and only by a person.
-_Avoid_: deploy, release PR as a synonym for land, treating the Linear project as one staging dump
-
-**Triage** *(Linear state)*:
-Inbox for Sentry, signal-up, and proposal. Planner never claims.
-_Avoid_: the Triage *label group*, `needs-triage`, filing leftovers into `Backlog`
-
-**Duplicate** *(Linear state)*:
-This work already exists on another issue. No agent action.
-_Avoid_: deleting the issue instead of marking duplicate
+A complete **milestone** → `staging`; release helper → `production`. Separate from land. Only a person merges it.
+_Avoid_: deploy, release PR as a synonym for land
 
 **Write scope**:
-Path globs on an implementation issue the implementer may change.
-_Avoid_: treating surface labels as write scope
-<!-- factory:generated-end -->
+Path globs on an implementation ticket that the implementer may change.
+_Avoid_: treating a surface name as write scope
 
 **Lead**:
-The read-only agent that plans one issue before the implementer builds (`.cursor/agents/lead.md`, ADR-0051). Writes `### Plan` in the workpad. Not the planner. Inside a run it also settles what the Engineer cannot: when the Engineer stops `blocked`, the run asks the Lead again (a **replan**), and only a **Human call** goes on to `Approval`.
+The read-only agent that plans one issue before the implementer builds (`.agents/specialists/lead.md`, ADR-0051). Writes `### Plan` in the workpad. Not the planner. Inside a run it also settles what the Engineer cannot: when the Engineer stops `blocked`, the run asks the Lead again (a **replan**), and only a **Human call** goes on to `Approval`.
 _Avoid_: calling the lead "planner" (the planner claims and dispatches), a lead that writes code, stopping a run for a question the Lead can settle
 
 **Human call**:
@@ -141,6 +75,8 @@ The central JSON-lines record of the issue flow, written only by the orchestrati
 _Avoid_: a log per worktree or machine, free-text reasons
 
 ## Language
+
+Factory terms below that mention Linear, the bb factory or the PI worker describe retired tooling (ADR-0079); where they conflict with **Orchestration** above, Orchestration applies.
 
 **Kit**:
 Catalog truth for a shirt design (club / season / type). Not a user’s copy.
@@ -216,7 +152,7 @@ What the review reports for a step whose screenshot differs from "before": the c
 _Avoid_: failing a PR on a model's opinion; a suggestion without the "opinion" label; a design-lock break with no rule cited
 
 **Scenario**:
-One end-to-end story of what a Collector does and gets, in plain language, belonging to one milestone. Drafted by `/to-spec`, approved by a human, and run by the Scenario judge against `development` before that milestone promotes to staging.
+One end-to-end story of what a Collector does and gets, in plain language, belonging to one milestone. Retired with the bb factory (ADR-0079): `/to-spec` no longer drafts them, and each milestone has a demo line instead.
 _Avoid_: test, user story, e2e; calling a slice's Device flow a Scenario (a Device flow is one issue's evidence, written by its implementer)
 
 **Holdout**:
@@ -388,6 +324,10 @@ _Avoid_: storing Track/Training as `special`; merging two homes that differ only
 A competition-specific NationalTeam roster (e.g. World Cup 2010 final 23) as distinct from the calendar-year NationalTeam kader on Transfermarkt. Hierarchy proof still uses the NT season grain; the WC-only cut stays open until a clean vendor page is confirmed.
 _Avoid_: treating every calendar-2010 Denmark kader row as a WC starter; inventing FIWC participants from empty HTML
 
+**Mapping**:
+What one source value means in master data: an FKA competition or manufacturer, by its FKA id or, without one, its name, mapped to a competition or a manufacturer, or marked dropped when it means nothing (a training kit's competition, say). Stored in `external_ref`; a dropped mapping has no internal id (migration 0075). Staff reads them under Ingest → Mappings in Admin: Unmapped (an open ingest issue still waits on the value), Mapped and Dropped, the value carried by most source pages first (ticket 39, built 2026-12-04). Staff maps a value, or drops it, from that list: the issues waiting on it are resolved and their archived pages parsed again with no credits, all in one transaction with the mapping and its audit record; a manufacturer value also becomes an alias of the manufacturer (ticket 40, built 2026-12-04). The ingest reads a mapping by FKA id first, then by `name:` key, and raises no issue for a dropped value.
+_Avoid_: a list of dropped values apart from the mappings; mapping a value to a thing of another kind
+
 **Human-only ingest**:
 Football Data Seed issues stay `ready-for-human` only. Not `ready-for-agent`. Planner does not claim. Humans implement so hierarchy, join, and writes are done carefully.
 _Avoid_: `ready-for-agent` on this project's slices; PI dispatch on Football Data Seed; treating this label here as a missing-info wait
@@ -413,12 +353,12 @@ An extra Transfermarkt hop for one player. Used only when the squad list row is 
 _Avoid_: a profile call for every player when the squad list already has id, name, and number
 
 **Proof run**:
-The first live accept of a Transfermarkt path: one Superliga season, every club that season, squad and jersey numbers, into the development lane. Same loop as a full Season range — smaller scope so MCP and Postgres are proven before a multi-hour job. Kader fetch’s first live accept is the same grain, through the Seed proxy on Coolify — not Opt-in Apify.
-_Avoid_: treating the proof as the product ceiling; requiring the full 1995/96–2025/26 range before any row is accepted; treating an Apify proof as proof that CX33 can GET Transfermarkt without a proxy
+The first live accept of a Transfermarkt path: one Superliga season, every club that season, squad and jersey numbers, into the development lane. Same loop as a full Season range — smaller scope so MCP and Postgres are proven before a multi-hour job. Kader fetch’s first live accept is the same grain, through the Seed proxy on Coolify.
+_Avoid_: treating the proof as the product ceiling; requiring the full 1995/96–2025/26 range before any row is accepted
 
 **Already seeded**:
 A club + season is already seeded when that pair has a squad with jersey numbers in our Postgres. The next Seed run skips fetching that pair from Transfermarkt.
-_Avoid_: skipping every later season because the club exists; still paying Apify and only skipping the database insert
+_Avoid_: skipping every later season because the club exists; still fetching the pair and only skipping the database insert
 
 **Competition season page**:
 The Transfermarkt page for that league season. The club list for a Seed run comes from there, so promotion and relegation are included.
@@ -433,16 +373,12 @@ Inclusive seasons of the named competition from a start label to an end label (e
 _Avoid_: treating a range as a single season; treating `0001` as calendar year 1991 without saying so; assuming every range is Superliga
 
 **Kader fetch**:
-The live Transfermarkt path: HTTP GET of the Competition season page and each club’s kader HTML (`plus/1`), then Cheerio parse of squad and jersey numbers into the existing mapper. Same Seed run / Seed scope as before. Not an Apify Actor run. Not felipeall as a hosted API.
+The live Transfermarkt path: HTTP GET of the Competition season page and each club’s kader HTML (`plus/1`), then Cheerio parse of squad and jersey numbers into the existing mapper. Same Seed run / Seed scope as before. It is the only live Transfermarkt fetch (ADR-0083). Not felipeall as a hosted API.
 _Avoid_: calling this a Nest scraper; treating Cheerio as anti-bot; fetching a player profile page when the kader row already has id and number
 
 **Seed proxy**:
 Outbound HTTP(S) proxy used **only for Transfermarkt**. Policy module: `resolveTransfermarktTransport` (ADR-0042, ADR-0043). Setting `SEED_PROXY_URL` makes Decodo Site Unblocker (`unblock.decodo.com`) the transport everywhere, **Desktop included** — the machine IP could not hold a bulk run and the AWS WAF only yields to the Unblocker's rendered pass. `SEED_TM_TRANSPORT=direct` is the opt-out; Coolify / server (`SEED_REQUIRE_PROXY`) still fail-closes without a URL. Portrait bytes stay on the direct connection to the image CDN. Football Kit Archive / listing HTTP must **not** use Decodo (ADR-0041).
 _Avoid_: pointing Decodo at Football Kit Archive; treating a Desktop `.env` `SEED_PROXY_URL` as mandatory for local TM; Coolify Traefik as the TM unblock; Decodo Web Scraping API (`POST /v2/scrape`); datacenter proxies; public free-proxy lists; a naked GET from CX33 “just to try”
-
-**Opt-in Apify**:
-The existing Store-actor FetchAdapter. The operator must explicitly choose it. It is not an automatic fallback when Kader fetch fails or is slow. Quota is spent only when Nicklas opts in.
-_Avoid_: retrying HTML 202s on Apify by default; treating Apify as the primary Coolify path
 
 **FK after facts**:
 Kit ingest for the same Seed scope, only after that scope already has Club or NationalTeam plus Season rows from Transfermarkt. Writes Kit identity (including Kit colours, Kit sponsor when the source has it, normalized Kit type, design, competition, release date, and the FKA description) and admin_only KitPhoto bytes onto those seasons (ExternalId join). Listing ingest takes the primary flat image plus extra-images from the kit page — not only `og:image`. Club kits join via TM club id → `kit.club_id`. NationalTeam kits join via FKA team id → `kit.national_team_id` — never a Club row. Missing side or season → refuse (no kit rows, no R2 writes). Join workflow composes the two vendors; Cross MCP wraps that later. Does not use Seed proxy / Decodo. `FKAPI_BASE_URL` is the Coolify **FK listing HTTP** origin (`seed-fk-listing`, `GET /kits` — ADR-0041). That is not sunr4y/fkapi (`/api/kits`). Staff **Fetch kits** is Nest `POST /v1/admin/catalog/clubs/:clubId/seasons/:seasonId/kits/fetch` → listing `POST /ingest` (Bearer `FK_LISTING_INGEST_TOKEN`). Nest does not import `@kit/seed-*`. Listing HTTP reads Wayback (prefix CDX ∪ archived season index) and fails closed (ADR-0041). Join without `FKAPI_BASE_URL` sets `SEED_FK_FETCH=fixture` (not a silent default).
@@ -509,8 +445,16 @@ A User in Expo. The same row can later hold Staff access. Not a separate account
 _Avoid_: a dedicated admin user table; a Better Auth user beside `User`; locking `role=admin` out of Expo
 
 **Waitlist signup**:
-An e-mail left on the public landing page (Astro) before the app is out, with where on the page it came from. Stored lower case in **`waitlist_signup`**, one row per e-mail. Not a Collector, not linked to a User, and not consent to news mail: it is used only to tell the person the app is out. `POST /v1/waitlist` is public and capped per IP; a known e-mail gets the same answer as a new one.
-_Avoid_: creating a User or Identity from a signup; reusing the list for marketing mail; telling the caller whether an e-mail was already on the list
+An e-mail left on the public landing page (Astro) before the app is out, with where on the page it came from. Stored lower case in **`waitlist_signup`**, one row per e-mail. Not a Collector and not linked to a User. A signup also asks for the newsletter, launch notice included; it is **Newsletter consent** only once confirmed from the mail. A row without a consent text version was made under the old promise and may get the launch mail only. `POST /v1/waitlist` is public and capped per IP; a known e-mail gets the same answer as a new one.
+_Avoid_: creating a User or Identity from a signup; sending anything but the launch mail to a row without confirmed consent; telling the caller whether an e-mail was already on the list
+
+**Newsletter consent**:
+Confirmed permission for marketing e-mail from KitCollective to one address, withdrawable at any time. The launch notice is part of it. Given under one **consent text version**: an immutable record of the Danish text the person was shown (`newsletter-da-1` is the first).
+_Avoid_: counting a signup as consent before it is confirmed; editing a published consent text instead of adding a version
+
+**Consent ledger**:
+The insert-only history that proves **Newsletter consent**, in **`marketing_consent_event`**. The e-mail is the subject. The state of an address is its latest `confirmed`, `withdrawn` or `suppressed` event per purpose; with none there is no consent, and `requested` and `confirmation_sent` change nothing. There is no status column. No IP address and no user agent.
+_Avoid_: updating or deleting an event (only the retention job may delete); deleting the proof together with the **Waitlist signup**
 
 **Profile** (UI: **Profil**):
 Own collector place in Expo tab slot 5 — identity card, favorites drill, and settings under one person tab. Own Auth events and “log out everywhere” live under settings. Since 2026-12-01 the identity card leads with the collection: the Collector's newest UserJerseys, how many there are, and the **Sides collected** (the distinct Clubs and NationalTeams among the Collector's own UserJerseys, private ones included, counted from the own jersey list; nothing new is stored). Not Peer profile.
@@ -605,8 +549,8 @@ Nest-owned Billing fact on a User: paid collector plan yes/no, expires, source (
 _Avoid_: stuffing the plan into `User.role`; treating `role=admin` as paid; Tier one/two/three before a second SKU; Expo or Auth session as billing truth; calling the store chrome "Premium" a schema name; Admin DKK as the charge amount
 
 **Conversation**:
-The one thread between two collectors (decided 2026-10-10; before that, one thread per UserJersey). It holds every message and every Bid between them; each Bid names its own UserJersey. Created when the first Bid or the first message is sent. A message needs no Bid: a collector can write from a foreign UserJersey detail or from Peer profile. Deleting a UserJersey does not delete the Conversation.
-_Avoid_: one thread per UserJersey; two parallel inbox tables; fake threads to avoid empty state
+The one thread between two collectors (decided 2026-10-10; before that, one thread per UserJersey). It holds every message and every Bid between them; each Bid names its own UserJersey. Created when the first Bid or the first message is sent. A message needs no Bid: a collector can write from a foreign UserJersey detail or from Peer profile. Deleting a UserJersey does not delete the Conversation. Staff sees who takes part, the UserJerseys, the Bids and the reports under Conversations in Admin, never the messages; Staff reads the messages only of a Conversation a Report names, with a reason, and each read is in the Staff audit log (ADR-0075, built 2026-12-03).
+_Avoid_: one thread per UserJersey; two parallel inbox tables; fake threads to avoid empty state; Staff reading a Conversation no Report names
 
 **Bid** (UI: **bud**):
 A collector-to-collector bid message in a Conversation about one UserJersey — an integer DKK amount, not payment or checkout. Since 2026-12-01 (decided by Nicklas) the bidder may write one optional **Bid note** with it, a short text that travels with the Bid to the owner. The Bid note is part of the Bid itself (decided by Nicklas 2026-12-01): it is stored on the Bid, sent in the same write, and is not a message of its own. It cannot be answered or reported apart from its Bid, it raises no notification of its own, and the Conversation's latest event stays the Bid. A Bid note is at most 280 characters, and one that is empty or only spaces is no note. A Bid with no note is a Bid as before. **Bid note** is the term in code (`bidNote`); do not call it a message, comment or text. Accept/decline records outcome in the thread; no money moves in this product gap.
@@ -627,23 +571,39 @@ Removing one UserJersey and its UserJerseyPhoto bytes. Its patches, Vision logs 
 _Avoid_: unpublish; soft-hide without a column; deleting the collector by default
 
 **Hidden by Staff**:
-A reversible state Staff sets on one UserJersey, with a reason. Other Collectors do not see it, wherever they would not see a Private UserJersey; the owner does, with a notice. Not the owner's Jersey visibility, and not a Take-down. Decided 2026-12-01, not built (ADR-0074, proposed).
+A reversible state Staff sets on one UserJersey, with a reason. Other Collectors do not see it, wherever they would not see a Private UserJersey; the owner does, with a notice. Not the owner's Jersey visibility, and not a Take-down. Staff hides and restores it on the Collector jersey drill in Admin (ADR-0074).
 _Avoid_: setting the owner's `private` from Staff; calling it unpublish or soft delete; using Take-down when the decision may be reversed
 
 **Suspended**:
-A reversible state Staff sets on a User, with a reason. The Collector cannot sign in, their Auth sessions are revoked and their mail and push stop. For other Collectors it works as a block does. Not a deletion. Decided 2026-12-01, not built (ADR-0074, proposed).
+A reversible state Staff sets on a User, with a reason. The Collector cannot sign in, their Auth sessions are revoked and their mail and push stop, all but the sign-in code, which is how they learn that sign-in is refused. For other Collectors it works as a block does. Not a deletion. Nobody suspends themselves or the last Staff account that is not suspended. Staff suspends and lifts it on the Collector drill and the report drill in Admin (ADR-0074). Suspending also declines every pending Bid in their Conversations, and a lift reopens none. Built 2026-12-02.
 _Avoid_: ban, disable or deactivate as terms; deleting the Collector; a separate visibility rule beside the block
 
 **Report** (UI: **Rapportér**):
-One Collector telling Staff about another, stored in **`moderation_report`** with a reason and, when filed from a thread, the Conversation. It is not a block and changes nothing the Collectors see. Staff has no page for it yet; naming the UserJersey it was filed from is decided 2026-12-01 and not built.
+One Collector telling Staff about another, stored in **`moderation_report`** with a reason and, when filed from a thread, the Conversation. It is not a block and changes nothing the Collectors see. A report stays when either Collector deletes their account, with the deleted account's id and nothing behind it. A report is **open** until Staff closes it as **actioned** or **dismissed**, with a note; Staff reads and closes them under Reports in Admin. Naming the UserJersey it was filed from is decided 2026-12-01 and not built.
 _Avoid_: hiding anything because a Report exists; telling the reported Collector who filed it; a Report as a Linear or Notion item
 
 **Staff audit log**:
-The append-only record of Staff actions: who, what, on whom or what, before, after, why and when. Opening a reported Conversation is an action. Not the Auth events, which record what the User did. Decided 2026-12-01, not built.
+The append-only record of Staff actions: who, what, on whom or what, before, after, why and when. Opening a reported Conversation is an action. Not the Auth events, which record what the User did. Built 2026-12-02 for every Staff action in Admin; Staff reads it under Audit in Admin.
 _Avoid_: editing or deleting a record; message text or photo bytes in a record; calling Auth events the audit log
 
+**Product event**:
+One thing a Collector did in the app, sent to PostHog only while their Analyse consent is on: a business event from Nest (`jersey_saved`, `bid_sent`) or a UI event from the app (a screen, a step left). Named `object_action` in the past tense; its properties are ids, numbers and closed values (ADR-0078).
+_Avoid_: tracking without consent; free text, e-mail, handle, message text or photo URLs as properties; counting from PostHog what the database already counts
+
+**Event catalogue**:
+The list in code of every Product event and its properties, each tied to the product question it answers. An event not in it is not sent.
+_Avoid_: tracking every tap; an event added straight into a screen
+
+**Error report**:
+What Sentry receives when the app or the API fails: the error, the release and the user id, never personal data or a session replay. Sent without consent, since it is needed to run the app (ADR-0078).
+_Avoid_: e-mail, handle, IP, message text or photos in a report; reporting from Admin or the web
+
+**Product health**:
+A System place in Admin that shows a fixed set of numbers Nest reads from Sentry and PostHog: top errors, drop-off per step of adding a jersey and searches that found nothing, each linking out. Not an embedded dashboard (ADR-0078).
+_Avoid_: PostHog or Sentry keys in Admin; a second count of what the database counts
+
 **Signal**:
-One dated piece of raw evidence about collectors or the market (a quote, a review, a metric shift, a Vision eval result). Lives in Notion, owned by Nicklas. Not `signal-up`, which is an agent filing an out-of-scope finding as a Linear Triage issue. A `signal-up` issue may be the source of a Signal, never the reverse.
+One dated piece of raw evidence about collectors or the market (a quote, a review, a metric shift, a Vision eval result). Lives in `product/signals/` in the private repository, owned by Nicklas and kept by the Product specialist. Not `signal-up`, which is an agent filing an out-of-scope finding as a triage ticket. A `signal-up` issue may be the source of a Signal, never the reverse.
 _Avoid_: calling a `signal-up` issue a Signal; a Signal as a ticket or a spec; rewriting the quote into an opinion; names or profiles of private persons on a Signal
 
 **Role subagent**:
@@ -651,7 +611,7 @@ Implement-phase craft owner spawned by the implement lead when the slice needs t
 _Avoid_: Expo, Nest, or design-system as agent ids; spawning all three roles on every slice; a fourth Data role
 
 **Area skill**:
-Stack niche loaded on demand by a Role subagent. v1: Expo (`.cursor/skills/area-expo`), Nest (`.cursor/skills/area-nest`), design-system (`.cursor/skills/area-design-system`). Not Linear agents and not helper filenames.
+Stack niche loaded on demand by a Role subagent. v1: Expo (`.agents/skills/area-expo`), Nest (`.agents/skills/area-nest`), design-system (`.agents/skills/area-design-system`). Not Linear agents and not helper filenames.
 _Avoid_: treating Area skills as spawnable agents; loading every Area skill on every Role
 
 **Frontend**:

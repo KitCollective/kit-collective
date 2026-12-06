@@ -8,6 +8,7 @@ import { copy } from "@/locales";
 import { sendBidHrefReturningTo } from "@/search/send-bid-return";
 import { Icon, JerseyPhoto, Pressable, Text } from "@/ui";
 import { type ButtonVariant, buttonStyle } from "@/ui/button-style";
+import { useLargeText } from "@/ui/use-large-text";
 
 type BidCardProps = {
   card: BidCardState;
@@ -65,7 +66,12 @@ export function BidCard({
   onNavigate,
 }: BidCardProps) {
   const pathname = usePathname();
-  const style = bidCardStyle(useKitTheme(), { align: card.align, waiting: incomingPending });
+  const { largeText } = useLargeText();
+  const style = bidCardStyle(useKitTheme(), {
+    align: card.align,
+    waiting: incomingPending,
+    largeText,
+  });
   const jersey = card.jersey;
   const jerseyHref = jersey?.href ?? null;
   const sendNewBidHref = card.sendNewBidHref;
@@ -83,7 +89,7 @@ export function BidCard({
         </View>
       ) : null}
       <View style={style.jersey}>
-        <Text variant="heading" numberOfLines={1}>
+        <Text variant="heading" numberOfLines={2}>
           {jersey.title}
         </Text>
         <Text variant="caption" color="contentSecondary" numberOfLines={1}>

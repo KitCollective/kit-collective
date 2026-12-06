@@ -1,5 +1,5 @@
 import type { CollectionJersey } from "@kit/api-contract";
-import { JERSEY_SIZES, KIT_TYPES } from "@kit/domain";
+import { KIT_TYPES } from "@kit/domain";
 import { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
@@ -27,6 +27,7 @@ import {
 import { useKitTheme } from "@/kit-theme";
 import { copy } from "@/locales";
 import { Icon, Text } from "@/ui";
+import { SizeSegment } from "@/ui/size-segment";
 
 type Option = { key: string; label: string; selected: boolean; edit: JerseyEdit };
 
@@ -43,12 +44,12 @@ type FactSheetProps = {
 
 type PatchOption = { id: string; label: string };
 
-/** The facts picked from chips; Stand has its own sheet with the scale. */
+/** The facts picked in this sheet; Stand has its own sheet with the scale. */
 type ChipFactKey = Exclude<JerseyFactKey, "condition">;
 
 /**
- * Type, Størrelse and Badge: one Sheet `form` with Chip `single-select` for that fact
- * only. A tap saves and closes. Badge options are the current season's patches plus Ingen.
+ * Type, Størrelse and Badge: one Sheet `form` for that fact only, Chip `single-select` for Type
+ * and Badge and the `SizeSegment` for Størrelse. A tap saves and closes. Badge options are the current season's patches plus Ingen.
  */
 export function JerseyFactSheet({
   visible,
@@ -118,25 +119,39 @@ export function JerseyFactSheet({
       onDismiss={onDismiss}
       onModalHide={onModalHide}
     >
-      <View
-        accessibilityRole="radiogroup"
-        testID={`jersey-detail-sheet-${key}`}
-        style={[styles.chips, { gap: theme.space.sm }]}
-      >
-        {options.map((option) => (
-          <Chip
-            key={option.key}
-            label={option.label}
-            selected={option.selected}
-            accessibilityRole="radio"
-            testID={`jersey-detail-option-${key}-${option.key}`}
-            onPress={() => {
-              onSelect(option.edit);
+      {key === "size" ? (
+        <View testID="jersey-detail-sheet-size">
+          <SizeSegment
+            label={sheet.title}
+            testIDPrefix="jersey-detail-option-size"
+            value={jersey.size ?? null}
+            onChange={(value) => {
+              onSelect({ kind: "size", value });
               onDismiss();
             }}
           />
-        ))}
-      </View>
+        </View>
+      ) : (
+        <View
+          accessibilityRole="radiogroup"
+          testID={`jersey-detail-sheet-${key}`}
+          style={[styles.chips, { gap: theme.space.sm }]}
+        >
+          {options.map((option) => (
+            <Chip
+              key={option.key}
+              label={option.label}
+              selected={option.selected}
+              accessibilityRole="radio"
+              testID={`jersey-detail-option-${key}-${option.key}`}
+              onPress={() => {
+                onSelect(option.edit);
+                onDismiss();
+              }}
+            />
+          ))}
+        </View>
+      )}
       {key === "badge" && patchesLoading ? (
         <ActivityIndicator color={theme.color.fillPrimary} />
       ) : null}
@@ -168,12 +183,8 @@ function optionsFor(
         edit: { kind: "type", value },
       }));
     case "size":
-      return JERSEY_SIZES.map((value) => ({
-        key: value,
-        label: copy.labels.size[value],
-        selected: jersey.size === value,
-        edit: { kind: "size", value },
-      }));
+      // Størrelse is the SizeSegment, not chips.
+      return [];
     case "badge": {
       const currentId = jersey.patches?.[0]?.id ?? null;
       return [

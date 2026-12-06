@@ -132,7 +132,14 @@ export default function PeerProfileScreen() {
           title={copy.search.peer.failedTitle}
         />
       ) : !profile ? (
-        <SearchNotice title={copy.search.notFoundTitle} body={copy.search.peer.notFoundBody} />
+        <SearchNotice
+          title={copy.search.peer.notFound}
+          action={{
+            label: copy.search.back,
+            onPress: () => router.back(),
+            testID: "peer-profile-not-found-back",
+          }}
+        />
       ) : (
         <SearchScroll bottomInset={Math.max(insets.bottom, theme.space.lg)}>
           {profile.aboutMe ? (
@@ -190,6 +197,7 @@ export default function PeerProfileScreen() {
           accessToken={accessToken}
           peerId={profile.id}
           handle={profile.handle}
+          userJerseyId={null}
         />
       ) : null}
     </Screen>

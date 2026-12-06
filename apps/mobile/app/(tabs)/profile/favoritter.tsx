@@ -41,7 +41,6 @@ export default function FavoritesScreen() {
       {state.status === "ready" && state.value.length === 0 ? (
         <EmptyState
           title={copy.profile.favoritesEmptyTitle}
-          body={copy.profile.favoritesEmptyBody}
           action={{
             label: copy.profile.findJerseys,
             onPress: () => router.push("/(tabs)/search"),

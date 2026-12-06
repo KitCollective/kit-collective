@@ -3,11 +3,12 @@ import {
   catalogClubSeasonsResponseSchema,
   catalogFacetSearchResponseSchema,
 } from "@kit/api-contract";
+import { apiFetch } from "@/api/api-fetch";
 import { copy, getLocale } from "@/locales";
 import { getApiBaseUrl } from "./config";
 
 async function authGet(path: string, accessToken: string): Promise<Response> {
-  return fetch(`${getApiBaseUrl()}${path}`, {
+  return apiFetch(`${getApiBaseUrl()}${path}`, {
     headers: {
       Authorization: `Bearer ${accessToken}`,
     },

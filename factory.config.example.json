@@ -7,6 +7,30 @@
   "github": {
     "ownerRepo": "org/repo"
   },
+  "private": {
+    "repo": "org/repo-private",
+    "branch": "main",
+    "folder": "~/repo-private",
+    "note": "Read and write it only through scripts/private-home.mjs; the folder lies outside every checkout."
+  },
+  "tracker": {
+    "kind": "local",
+    "specs": ".scratch/<effort>/spec.md",
+    "tickets": ".scratch/<effort>/issues",
+    "triage": ".scratch/triage/issues",
+    "statuses": [
+      "triage",
+      "draft",
+      "ready",
+      "in-progress",
+      "built",
+      "merged",
+      "needs-decision",
+      "canceled"
+    ],
+    "startStatus": "ready",
+    "note": "ADR-0079. The linear, states, dispatch and labels keys are read only by archived scripts."
+  },
   "linear": {
     "teamKey": "ABC",
     "teamName": "Your Product",
@@ -103,7 +127,7 @@
     }
   },
   "paths": {
-    "helpers": ".cursor/agents",
+    "helpers": ".agents/specialists",
     "setupFile": "linear.setup.json",
     "specs": ".scratch"
   },

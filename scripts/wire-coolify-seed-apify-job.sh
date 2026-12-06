@@ -83,7 +83,6 @@ COMPOSE_BODY="$(jq -n \
         DATABASE_URL: "${DATABASE_URL}",
         SEED_PROXY_URL: "${SEED_PROXY_URL}",
         SEED_REQUIRE_PROXY: "true",
-        APIFY_TOKEN: "${APIFY_TOKEN:-}",
         SEED_COMPETITION: $competition,
         SEED_FROM_SEASON: $from_season,
         SEED_TO_SEASON: $to_season
@@ -140,7 +139,6 @@ fi
 BULK_ENVS="$(jq -n \
   --arg database_url "$DATABASE_URL" \
   --arg proxy_url "$SEED_PROXY_URL" \
-  --arg apify_token "${APIFY_TOKEN:-}" \
   --arg seed_lane "$LANE" \
   --arg competition "$COMPETITION" \
   --arg from_season "$FROM_SEASON" \
@@ -150,7 +148,6 @@ BULK_ENVS="$(jq -n \
       {key: "DATABASE_URL", value: $database_url, is_literal: true, is_preview: false},
       {key: "SEED_PROXY_URL", value: $proxy_url, is_literal: true, is_preview: false},
       {key: "SEED_REQUIRE_PROXY", value: "true", is_literal: true, is_preview: false},
-      {key: "APIFY_TOKEN", value: $apify_token, is_literal: true, is_preview: false},
       {key: "SEED_LANE", value: $seed_lane, is_literal: true, is_preview: false},
       {key: "SEED_COMPETITION", value: $competition, is_literal: true, is_preview: false},
       {key: "SEED_FROM_SEASON", value: $from_season, is_literal: true, is_preview: false},

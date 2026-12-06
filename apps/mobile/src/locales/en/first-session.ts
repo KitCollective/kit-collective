@@ -124,7 +124,6 @@ export const firstSession: Copy["firstSession"] = {
     size: "Size",
     moreDetails: "More details",
     moreJerseys: "More jerseys in this upload",
-    moreJerseysHint: "Lets you add more jerseys without choosing photos again",
     searchClub: "Search for a club or national team",
     searchFailed: "Couldn't search the catalog. Try again.",
     retry: "Try again",
@@ -136,9 +135,5 @@ export const firstSession: Copy["firstSession"] = {
   firstArrival: {
     slot: "Add your first jersey",
     note: "The example wasn't saved.",
-  },
-  /** Collection after the first Save. */
-  resultCollection: {
-    budCaption: "Bids can land in the Inbox in the background.",
   },
 };

@@ -1,5 +1,7 @@
 # Factory runtime
 
+> **Archived (ADR-0079, 2026-12-04).** Linear is not used. This file describes the earlier Linear-driven factory and is kept for reference; do not follow its steps. The current contract is `docs/agents/issue-tracker.md`.
+
 > **Archived runtime (2026-09-01).** The PI worker described below was removed from this repo and its host was decommissioned; see `pi-harness-archived.md`. Nothing dispatches issues automatically today. The live path is Desktop `/issue-session`. This file is kept as the contract a future worker must meet and as a cookbook for the role prompts.
 
 > **Auto-merge below is the archived worker's rule.** The live equivalent is `scripts/auto-land.mjs` (ADR-0061): off by default, enforced inside the script instead of by a relayed result, `Approval` kept as the exception exit. See `docs/agents/bb-harness.md`.
@@ -80,7 +82,7 @@ Redact secrets. Never attach `.env`, cookies, or `Authorization` headers.
 
 | Setting | Value |
 | --- | --- |
-| Environment / checkout | `KitCollective/kit-collective`, branch **`development`** (`lanes.integration`). Never `production`. The agent must read `factory.config.json`, `WORKFLOW.md`, and `.cursor/agents/planner.md` from that branch. |
+| Environment / checkout | `KitCollective/kit-collective`, branch **`development`** (`lanes.integration`). Never `production`. The agent must read `factory.config.json`, `WORKFLOW.md`, and `.agents/specialists/planner.md` from that branch. |
 | Trigger | Custom schedule `*/5 * * * *` |
 | Model | A cheap/fast model is fine (dispatcher, not coder) |
 | Tools | **Linear** connected to workspace KitCollective. Remove **Open Pull Request**. Remove **Memories**. Do not add Slack/Teams. |
@@ -90,9 +92,9 @@ Redact secrets. Never attach `.env`, cookies, or `Authorization` headers.
 `MEMORIES.md` is a second source of truth the planner would write outside review. Recurring mistakes go on the Linear issue (comment) and into a ratchet in the **implement PR**. Wrong lessons are reverted with git.
 
 ```text
-You are the planner. Read factory.config.json then WORKFLOW.md. Follow .cursor/agents/planner.md.
+You are the planner. Read factory.config.json then WORKFLOW.md. Follow .agents/specialists/planner.md.
 
-Linear only. No product code. No PRs. No .cursor/hooks or .cursor/rules edits.
+Linear only. No product code. No PRs. No .claude/hooks or .cursor/rules edits.
 
 Every run:
 1. List KIT issues in dispatch.state with label ready-for-agent, unblocked, not signal-up. Unresolved blockedBy = blocker is not Done or Canceled. Skip any issue whose Linear Agent field is set (native Cursor execute); comment and leave it.
@@ -124,7 +126,7 @@ Never claim Triage or Duplicate. Intake (hourly, planner mutex) may shape Triage
 | Tools | Linear CLI + `gh` (PR + checks). Browser if the slice is UI. Not Linear MCP on kit-harness. |
 | Eligibility (start) | Status `In Progress`, **no** branch/PR yet (planner just claimed) |
 | Eligibility (resume) | Status `In Progress` **with** an existing branch/PR (checker or land sent it back) |
-| Action | Follow `/implement`. Same issue, same branch, same PR. Never claim from To-do. |
+| Action | Follow `/build`. Same issue, same branch, same PR. Never claim from To-do. |
 | Instruction | See prompt below. |
 
 ### Cursor UI checklist
@@ -138,13 +140,13 @@ Never claim Triage or Duplicate. Intake (hourly, planner mutex) may shape Triage
 | Do not add | Memories. Slack/Teams. Request Reviewers (approver reads the PR; that is not a GitHub review request). |
 | Memories | Off. Empty. Same reason as planner. |
 | Instruction | Paste the block below. Keep `{{ issue.identifier }}` — Linear-triggeren fylder den. |
-| Status | Inactive until planner + checker exist, and `development` has `/implement` + `WORKFLOW.md`. If the Instruction was pasted before the KIT-23/KIT-24 pre-review gate, **re-paste** the implement block below. |
+| Status | Inactive until planner + checker exist, and `development` has `/build` + `WORKFLOW.md`. If the Instruction was pasted before the KIT-23/KIT-24 pre-review gate, **re-paste** the implement block below. |
 
 The Linear trigger is what makes checker-fail → `In Progress` wake **this** automation on the **same issue**. A new VM each time; same branch/PR because the workpad and the attached PR say so. On kit-harness the resume poller (boot + planner interval) re-enqueues implement when the issue is already In Progress and the coding slot is empty — Compose rebuild does not wait for another status change.
 
 ```text
 You are the implement runtime for Linear issue {{ issue.identifier }}.
-Read factory.config.json then WORKFLOW.md. Follow /implement.
+Read factory.config.json then WORKFLOW.md. Follow /build.
 
 You do not claim from To-do. Planner already moved this issue to In Progress.
 If status is not In Progress, stop with no writes.
@@ -158,7 +160,7 @@ Required context fetch every run:
 Start: In Progress, no branch/PR → branch from origin/<lanes.integration>, implement, open PR into that lane, attach the PR URL on the Linear issue.
 Resume: In Progress, branch/PR exists → same branch. Fix ### Review feedback first — the class, not only the cited file. Do not open a second PR.
 
-Spawn every matching domain helper. Read docs/design-system.md before UI and the architecture lock before Nest/auth. Do not call /code-review as the pass verdict.
+Spawn every matching domain helper. Read docs/design-system.md before UI and the architecture lock before Nest/auth. Do not call /review as the pass verdict.
 
 Screenshots or recordings from this VM: upload to this Linear issue (prepare_attachment_upload → PUT → create_attachment_from_upload), then save_comment and link under workpad ### Evidence.
 
@@ -166,7 +168,7 @@ Pre-review gate before In Review (do not skip): rebase until gh pr view --json m
 If ### Review feedback asked for a ratchet, land it in this PR (docs/agents/error-ratcheting.md). Tighten only. Ratchet paths are in-scope (docs/agents/write-scope.md).
 
 Out of scope → /signal-up (cap applies).
-Mobile/EAS slices: follow /implement — load .cursor/skills/expo/expo-overview then the matching leaf. Product docs win on conflict.
+Mobile/EAS slices: follow /build — load .agents/skills/expo/expo-overview then the matching leaf. Product docs win on conflict.
 ```
 
 ---
@@ -177,7 +179,7 @@ Mobile/EAS slices: follow /implement — load .cursor/skills/expo/expo-overview 
 | --- | --- |
 | Trigger | Linear status changed **to** `In Review` |
 | Tools | `gh` + Linear CLI. Not Linear MCP on kit-harness. |
-| Action | Judge-only `/code-review` **and** GitHub CI/CD checks on the attached PR. Complete review each pass (no drip-feed). Pending checks → wait. Pass + required checks green + mergeable → `Approval`. Fail → `In Progress` + full `### Review feedback`. Do not start implement. |
+| Action | Judge-only `/review` **and** GitHub CI/CD checks on the attached PR. Complete review each pass (no drip-feed). Pending checks → wait. Pass + required checks green + mergeable → `Approval`. Fail → `In Progress` + full `### Review feedback`. Do not start implement. |
 | Instruction | See prompt below. |
 
 ### Cursor UI checklist
@@ -197,10 +199,10 @@ Checker is **judge-only**. Fail → `In Progress` wakes implement on the same is
 
 ```text
 You are the checker for Linear issue {{ issue.identifier }}.
-Read factory.config.json then WORKFLOW.md. Follow /code-review (Standards + Spec). Follow .cursor/agents/checker.md.
-Mobile/EAS diffs: Standards includes .cursor/skills/expo/ (expo-overview then matching leaf). Product docs win on conflict.
+Read factory.config.json then WORKFLOW.md. Follow /review (Standards + Spec). Follow .agents/specialists/checker.md.
+Mobile/EAS diffs: Standards includes .agents/skills/expo/ (expo-overview then matching leaf). Product docs win on conflict.
 
-No feature coding. Do not start /implement. Do not merge.
+No feature coding. Do not start /build. Do not merge.
 
 Fetch Linear get_issue and list_comments. Update the existing workpad. Attach the PR if it is missing on the issue.
 
@@ -278,4 +280,4 @@ The promotion path for one milestone. Ruleset `lane-staging` requires `test`; `S
 | --- | --- |
 | Trigger | Linear issue created with label `release`, or manual |
 | Tools | Linear CLI + `gh`. Not Linear MCP on kit-harness. Staging/production promotion is not an issue land run. |
-| Action | Diff staging vs production. Draft Linear release notes. Open PR staging → production. **Do not merge.** The `approver` merges production. Follow `.cursor/agents/release.md`. |
+| Action | Diff staging vs production. Draft Linear release notes. Open PR staging → production. **Do not merge.** The `approver` merges production. Follow `.agents/specialists/release.md`. |

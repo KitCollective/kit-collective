@@ -12,6 +12,7 @@
       "!**/migrations/meta",
       "!**/fixtures",
       "!.cursor",
+      "!.agents",
       "!.scratch",
       "!onboard-register",
       "!pnpm-lock.yaml",

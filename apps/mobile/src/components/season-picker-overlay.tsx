@@ -4,6 +4,7 @@ import { ScrollView } from "react-native";
 import { groupSeasonsByDecade, initialDecade } from "@/capture/seasonDecades";
 import type { CatalogPickerRow } from "@/catalog/catalogPickerRow";
 import { resolveSeasonPickerRows } from "@/catalog/liveCatalogPicker";
+import { useMarks } from "@/catalog/use-mark";
 import { CatalogPickerModal } from "@/components/catalog-picker-modal";
 import { copy } from "@/locales";
 import { ChoiceRow, Crest, Inline, TextTabs } from "@/ui";
@@ -11,7 +12,8 @@ import { ChoiceRow, Crest, Inline, TextTabs } from "@/ui";
 type SeasonPickerOverlayProps = {
   visible: boolean;
   seasons?: CatalogPickerItem[];
-  clubId?: string | null;
+  /** Where the side's mark is served (`markPath`); the title crest keeps its letter without one. */
+  markPath?: string | null;
   /** The club or national team the seasons belong to, beside the title. */
   sideName?: string | null;
   selectedId: string | null;
@@ -26,6 +28,7 @@ export function SeasonPickerOverlay({
   visible,
   seasons,
   sideName = null,
+  markPath = null,
   selectedId,
   loading = false,
   errorMessage = null,
@@ -34,6 +37,7 @@ export function SeasonPickerOverlay({
 }: SeasonPickerOverlayProps) {
   // Null until a tab is pressed, so the decade of the chosen season leads.
   const [tab, setTab] = useState<string | null>(null);
+  const mark = useMarks()(markPath);
   const decades = useMemo(
     () => groupSeasonsByDecade(resolveSeasonPickerRows({ liveSeasons: seasons })),
     [seasons],
@@ -59,7 +63,11 @@ export function SeasonPickerOverlay({
       loading={loading}
       errorMessage={errorMessage}
       emptyMessage={copy.catalog.season.empty}
-      titleMark={sideName ? <Crest name={sideName} size="lg" /> : undefined}
+      titleMark={
+        sideName ? (
+          <Crest uri={mark.uri} headers={mark.headers} name={sideName} size="lg" />
+        ) : undefined
+      }
       titleCaption={sideName}
       header={
         decades.length > 1 && activeDecade ? (

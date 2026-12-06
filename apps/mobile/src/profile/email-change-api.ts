@@ -1,10 +1,11 @@
 import { type IdentityMe, identityCodeAcceptedSchema, identityMeSchema } from "@kit/api-contract";
+import { apiFetch } from "@/api/api-fetch";
 import { getApiBaseUrl } from "@/api/config";
 import { identityAuthErrorFromResponse } from "@/auth/identity-auth-error";
 import { copy } from "@/locales";
 
 async function postJson(path: string, accessToken: string, body: unknown): Promise<Response> {
-  return fetch(`${getApiBaseUrl()}${path}`, {
+  return apiFetch(`${getApiBaseUrl()}${path}`, {
     method: "POST",
     headers: {
       Authorization: `Bearer ${accessToken}`,

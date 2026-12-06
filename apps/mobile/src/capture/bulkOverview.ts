@@ -3,6 +3,7 @@
  * need an answer, and one size and condition for all of them. Pure.
  */
 import type { JerseyCondition, JerseySize } from "@kit/domain";
+import { markPath } from "@/catalog/side-mark";
 import { copy } from "@/locales";
 import { shortSeason } from "@/profile/profile-view-model";
 import { canSave, hasCatalogSide } from "./captureSession";
@@ -24,6 +25,14 @@ export function jerseyQuestion(draft: CaptureJerseyDraft): JerseyQuestion | null
   return draft.kitTypeSelected ? null : "type";
 }
 
+/**
+ * A jersey "Hæng N trøjer op" would hang now: named, nothing left to ask, and savable. Samling's
+ * "N klar til at hænge op" counts the same.
+ */
+export function readyToHang(draft: CaptureJerseyDraft): boolean {
+  return hasCatalogSide(draft) && jerseyQuestion(draft) === null && canSave(draft);
+}
+
 export type BulkTile = {
   draftId: string;
   photoUri: string;
@@ -31,6 +40,8 @@ export type BulkTile = {
   caption: string;
   /** The club or national team, once the jersey has one. */
   crestName: string | null;
+  /** Where the side's mark is served; null without a side. */
+  crestPath: string | null;
   question: JerseyQuestion | null;
   pill: string | null;
   /** Vision has not finished with this jersey. */
@@ -71,6 +82,7 @@ function tile(draft: CaptureJerseyDraft, position: number, reading: boolean): Bu
     photoUri: front(draft),
     caption,
     crestName,
+    crestPath: markPath(draft),
     question,
     pill,
     reading,

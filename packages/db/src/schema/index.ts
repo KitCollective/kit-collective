@@ -1,14 +1,25 @@
 import {
   APPEARANCE_MODES,
+  AUTH_DETECTION_SEVERITIES,
   AUTH_EVENT_KINDS,
   AUTHENTICITY_VALUES,
   CALENDAR_KINDS,
   CATALOG_ENTITY_TYPES,
   CATALOG_MARK_ENTITY_TYPES,
   CLUB_KINDS,
+  CONSENT_CHANNELS,
+  CONSENT_EVENTS,
+  CONSENT_PURPOSES,
+  CONSENT_SURFACES,
+  CONSENT_TEXT_VERSION_IDS,
   ENTITLEMENT_SOURCES,
   EXTERNAL_ID_ENTITY_TYPES,
   HONOUR_SUBJECT_TYPES,
+  INGEST_ISSUE_STAGES,
+  INGEST_ITEM_STATUSES,
+  INGEST_JOB_MODES,
+  INGEST_JOB_SCOPES,
+  INGEST_JOB_STATUSES,
   JERSEY_CONDITION_MAX,
   JERSEY_CONDITION_MIN,
   JERSEY_SIZES,
@@ -23,6 +34,7 @@ import {
   OCR_STATUSES,
   PHOTO_SOURCES,
   PREFERRED_FOOT,
+  REPORT_STATUSES,
   STAFF_AUDIT_ACTIONS,
   STAFF_AUDIT_TARGET_TYPES,
   type StaffAuditFields,
@@ -512,6 +524,11 @@ export const user = pgTable(
     cookieAnalysis: boolean("cookie_analysis").notNull().default(false),
     cookieMarketing: boolean("cookie_marketing").notNull().default(false),
     role: userRoleEnum("role").notNull().default("user"),
+    /** Suspended (ADR-0074): set with `suspendedBy` and `suspendedReason`, or none of them. */
+    suspendedAt: timestamp("suspended_at", { withTimezone: true }),
+    /** The Staff who suspended the User. No foreign key, as in the Staff audit log. */
+    suspendedBy: uuid("suspended_by"),
+    suspendedReason: text("suspended_reason"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
@@ -602,7 +619,37 @@ export const waitlistSignup = pgTable("waitlist_signup", {
   email: text("email").primaryKey(),
   source: text("source").notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  /** The consent text shown at the first signup. Null: made under the launch-only promise. */
+  consentTextVersion: text("consent_text_version", { enum: CONSENT_TEXT_VERSION_IDS }),
 });
+
+/**
+ * The Consent ledger (migration 0077). Insert only: a trigger refuses UPDATE, DELETE and TRUNCATE.
+ * The state of an address is its latest `confirmed`, `withdrawn` or `suppressed` event per
+ * purpose; `requested` and `confirmation_sent` change nothing.
+ */
+export const marketingConsentEvent = pgTable(
+  "marketing_consent_event",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    occurredAt: timestamp("occurred_at", { withTimezone: true })
+      .notNull()
+      .default(sql`clock_timestamp()`),
+    // The subject, lower case. No foreign key: deleting the waitlist row keeps the proof.
+    email: text("email").notNull(),
+    userId: uuid("user_id"),
+    purpose: text("purpose", { enum: CONSENT_PURPOSES }).notNull(),
+    channel: text("channel", { enum: CONSENT_CHANNELS }).notNull(),
+    event: text("event", { enum: CONSENT_EVENTS }).notNull(),
+    requestId: uuid("request_id").notNull(),
+    surface: text("surface", { enum: CONSENT_SURFACES }).notNull(),
+    textVersion: text("text_version", { enum: CONSENT_TEXT_VERSION_IDS }),
+  },
+  (table) => [
+    index("marketing_consent_event_subject_idx").on(table.email, table.purpose, table.occurredAt),
+    index("marketing_consent_event_request_idx").on(table.requestId),
+  ],
+);
 
 export const identityProvider = pgTable(
   "identity_provider",
@@ -700,7 +747,13 @@ export const authSecurityDetection = pgTable(
     kind: text("kind").notNull(),
     userId: uuid("user_id").references(() => user.id, { onDelete: "set null" }),
     summary: text("summary").notNull(),
+    /** Sentinel's rating when it gives one of `AUTH_DETECTION_SEVERITIES`, else null. */
+    severity: text("severity", { enum: AUTH_DETECTION_SEVERITIES }),
     detectedAt: timestamp("detected_at", { withTimezone: true }).notNull(),
+    /** Set when Staff marks the detection reviewed; the reason is in the Staff audit log. */
+    reviewedAt: timestamp("reviewed_at", { withTimezone: true }),
+    // No foreign key, as in the Staff audit log: deleting a Staff member keeps the trail.
+    reviewedBy: uuid("reviewed_by"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
@@ -741,6 +794,10 @@ export const userJersey = pgTable(
     draftId: uuid("draft_id"),
     biddingEnabled: boolean("bidding_enabled").notNull().default(false),
     private: boolean("private").notNull().default(false),
+    /** Hidden by Staff (ADR-0074): set with `hiddenBy`, separate from the owner's visibility. */
+    hiddenAt: timestamp("hidden_at", { withTimezone: true }),
+    /** The Staff who hid it. No foreign key, as in the Staff audit log. */
+    hiddenBy: uuid("hidden_by"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
@@ -826,18 +883,31 @@ export const moderationBlock = pgTable(
   (table) => [uniqueIndex("moderation_block_pair_unique").on(table.blockerId, table.blockedId)],
 );
 
-export const moderationReport = pgTable("moderation_report", {
-  id: uuid("id").primaryKey().defaultRandom(),
-  reporterId: uuid("reporter_id")
-    .notNull()
-    .references(() => user.id),
-  peerId: uuid("peer_id")
-    .notNull()
-    .references(() => user.id),
-  conversationId: uuid("conversation_id").references(() => conversation.id),
-  reason: text("reason"),
-  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-});
+export const reportStatusEnum = pgEnum("report_status", REPORT_STATUSES);
+
+export const moderationReport = pgTable(
+  "moderation_report",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    /** No foreign key: a report outlives the account that filed it (migration 0070). */
+    reporterId: uuid("reporter_id").notNull(),
+    /** No foreign key: a report outlives the account it is about (migration 0070). */
+    peerId: uuid("peer_id").notNull(),
+    conversationId: uuid("conversation_id").references(() => conversation.id),
+    /** The jersey it was filed from. No foreign key: the report outlives the jersey (0072). */
+    userJerseyId: uuid("user_jersey_id"),
+    reason: text("reason"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    status: reportStatusEnum("status").notNull().default("open"),
+    /** The Staff who closed it. No foreign key, as in the Staff audit log. */
+    closedBy: uuid("closed_by"),
+    closedAt: timestamp("closed_at", { withTimezone: true }),
+    note: text("note"),
+  },
+  (table) => [
+    index("moderation_report_status_created_idx").on(table.status, table.createdAt.desc()),
+  ],
+);
 
 export const conversationMessage = pgTable(
   "conversation_message",
@@ -1576,10 +1646,13 @@ export const externalRef = pgTable(
     source: text("source").notNull(),
     entityKind: text("entity_kind", { enum: EXTERNAL_REF_ENTITY_KINDS }).notNull(),
     externalId: text("external_id").notNull(),
-    internalId: uuid("internal_id").notNull(),
+    /** Null exactly when the value is dropped: it means nothing in master data (0075). */
+    internalId: uuid("internal_id"),
+    dropped: boolean("dropped").notNull().default(false),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [
+    check("external_ref_dropped_check", sql`${table.dropped} = (${table.internalId} IS NULL)`),
     uniqueIndex("external_ref_source_kind_value_unique").on(
       table.source,
       table.entityKind,
@@ -1733,28 +1806,7 @@ export const SOURCE_FETCH_METHODS = [
   "manual_save",
   "internet_archive",
 ] as const;
-export const INGEST_JOB_SCOPES = ["url", "urls", "clubs", "season_range"] as const;
-export const INGEST_JOB_MODES = ["fetch", "reparse", "revalidate"] as const;
-export const INGEST_JOB_STATUSES = [
-  "queued",
-  "running",
-  "paused",
-  "paused_blocked",
-  "completed",
-  "failed",
-  "cancelled",
-] as const;
-export const INGEST_ITEM_STATUSES = [
-  "pending",
-  "fetching",
-  "fetched",
-  "parsing",
-  "validated",
-  "quarantined",
-  "failed",
-  "skipped",
-  "cancelled",
-] as const;
+export { INGEST_ITEM_STATUSES, INGEST_JOB_MODES, INGEST_JOB_SCOPES, INGEST_JOB_STATUSES };
 
 export const ingestSourceEnum = pgEnum("ingest_source", INGEST_SOURCES);
 export const sourceItemKindEnum = pgEnum("source_item_kind", SOURCE_ITEM_KINDS);
@@ -1996,14 +2048,7 @@ export const parseResult = pgTable(
   ],
 );
 
-export const INGEST_ISSUE_STAGES = [
-  "import",
-  "legacy_migration",
-  "fetch",
-  "parse",
-  "validate",
-  "promote",
-] as const;
+export { INGEST_ISSUE_STAGES };
 
 /** The error list. Open errors are unique on fingerprint, so reruns do not duplicate them. */
 export const ingestIssue = pgTable(

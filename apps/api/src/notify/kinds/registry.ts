@@ -12,6 +12,7 @@ import { emailChangedMail } from "./email-changed.js";
 import { jerseyTakenDownMail } from "./jersey-taken-down.js";
 import { resetMail, verifyMail } from "./legacy.js";
 import { messageNewMail } from "./message-new.js";
+import { reportFiledMail } from "./report-filed.js";
 import { wishMatchMail } from "./wish-match.js";
 
 /**
@@ -51,6 +52,8 @@ export function composeMail(event: MailEvent): RenderedMail {
       return renderMail(messageNewMail, event.data);
     case "wish-match":
       return renderMail(wishMatchMail, event.data);
+    case "report-filed":
+      return reportFiledMail(event.data);
     case "verify":
       return verifyMail(event.data);
     case "reset":

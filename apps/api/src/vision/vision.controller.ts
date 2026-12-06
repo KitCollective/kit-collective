@@ -1,8 +1,13 @@
 import {
+  type VisionGroupingAppendResponse,
   type VisionGroupingSuggestRequest,
   type VisionJobResponse,
   type VisionLogResponse,
   type VisionSuggestResponse,
+  visionGroupingAppendRequestSchema,
+  visionGroupingAppendResponseSchema,
+  visionGroupingFinishRequestSchema,
+  visionGroupingOpenRequestSchema,
   visionGroupingSuggestRequestSchema,
   visionJobResponseSchema,
   visionLogRequestSchema,
@@ -12,7 +17,9 @@ import {
 } from "@kit/api-contract";
 import type { LabelLocale } from "@kit/domain";
 import {
+  BadRequestException,
   Body,
+  ConflictException,
   Controller,
   Get,
   Headers,
@@ -22,6 +29,7 @@ import {
   Logger,
   NotFoundException,
   Param,
+  PayloadTooLargeException,
   Post,
   Req,
   UseGuards,
@@ -37,8 +45,22 @@ import {
   identityPhotosFromSuggestRequest,
 } from "./identity-photos-from-suggest.js";
 import { UnsignedVisionThrottleService } from "./unsigned-vision-throttle.service.js";
-import { VisionService } from "./vision.service.js";
+import { GroupingFeedRefusal, VisionService } from "./vision.service.js";
 import { VisionQueueService } from "./vision-queue.service.js";
+
+/** The HTTP answer for an append or finish the job refused. */
+function feedRefusal(error: unknown): unknown {
+  if (!(error instanceof GroupingFeedRefusal)) {
+    return error;
+  }
+  if (error.reason === "not-found") {
+    return new NotFoundException("Vision job not found");
+  }
+  if (error.reason === "too-many") {
+    return new PayloadTooLargeException("Too many photos on one grouping job");
+  }
+  return new ConflictException("Grouping job takes no more photos");
+}
 
 function resolveLocale(headerValue: string | undefined): LabelLocale {
   if (
@@ -186,6 +208,74 @@ export class VisionController {
     });
 
     return visionSuggestResponseSchema.parse({ jobId });
+  }
+
+  /** Opens a grouping job that receives its photos in batches (append, then finish). */
+  @Post("collection/vision/grouping/jobs")
+  @HttpCode(202)
+  @UseGuards(JwtAuthGuard)
+  async openGrouping(
+    @CurrentUser() user: JwtPayload,
+    @Body() rawBody: unknown,
+  ): Promise<VisionSuggestResponse> {
+    const parsed = visionGroupingOpenRequestSchema.safeParse(rawBody ?? {});
+    if (!parsed.success) {
+      throw new BadRequestException("Invalid grouping job");
+    }
+    const body = parsed.data;
+    const jobId = await this.visionService.openGroupingFeed(user.sub, body);
+    return visionSuggestResponseSchema.parse({ jobId });
+  }
+
+  /** One batch of photos; a chunk is sorted as soon as it is full. */
+  @Post("collection/vision/grouping/jobs/:jobId/photos")
+  @HttpCode(202)
+  @UseGuards(JwtAuthGuard)
+  async appendGrouping(
+    @CurrentUser() user: JwtPayload,
+    @Param("jobId") jobId: string,
+    @Body() rawBody: unknown,
+  ): Promise<VisionGroupingAppendResponse> {
+    const parsed = visionGroupingAppendRequestSchema.safeParse(rawBody);
+    if (!parsed.success) {
+      throw new BadRequestException("Invalid photo batch");
+    }
+    const photos = parsed.data.photos.map((photo) => ({
+      photoId: photo.photoId,
+      bytes: decodeBase64Photo(photo.contentBase64),
+    }));
+    try {
+      const uploaded = await this.visionService.appendGroupingPhotos(user.sub, jobId, photos);
+      this.enqueueGroupingStep(jobId, user.sub);
+      return visionGroupingAppendResponseSchema.parse({ uploaded });
+    } catch (error) {
+      throw feedRefusal(error);
+    }
+  }
+
+  /** No more photos come: the rest is sorted, then the job is ready. */
+  @Post("collection/vision/grouping/jobs/:jobId/finish")
+  @HttpCode(202)
+  @UseGuards(JwtAuthGuard)
+  async finishGrouping(
+    @CurrentUser() user: JwtPayload,
+    @Param("jobId") jobId: string,
+    @Body() rawBody: unknown,
+  ): Promise<VisionSuggestResponse> {
+    if (!visionGroupingFinishRequestSchema.safeParse(rawBody ?? {}).success) {
+      throw new BadRequestException("Invalid finish");
+    }
+    try {
+      await this.visionService.finishGroupingFeed(user.sub, jobId);
+    } catch (error) {
+      throw feedRefusal(error);
+    }
+    this.enqueueGroupingStep(jobId, user.sub);
+    return visionSuggestResponseSchema.parse({ jobId });
+  }
+
+  private enqueueGroupingStep(jobId: string, userId: string): void {
+    this.visionQueueService.enqueue({ jobId, userId, kind: "grouping", groupingFeed: true });
   }
 
   @Get("collection/vision/jobs/:jobId")

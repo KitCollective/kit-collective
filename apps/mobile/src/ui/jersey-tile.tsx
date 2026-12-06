@@ -3,7 +3,12 @@ import { useKitTheme } from "@/kit-theme";
 import { Crest } from "./crest";
 import { Icon } from "./icon";
 import { JerseyPhoto } from "./jersey-photo";
-import { jerseyTileBadge, jerseyTileLabel, jerseyTileStyle } from "./jersey-tile-style";
+import {
+  type JerseyTilePillTone,
+  jerseyTileBadge,
+  jerseyTileLabel,
+  jerseyTileStyle,
+} from "./jersey-tile-style";
 import { isLargeText } from "./large-text";
 import { Pressable } from "./pressable";
 import { StatusPill } from "./status-pill";
@@ -19,6 +24,8 @@ export type JerseyTileProps = {
   detail?: string;
   /** Only something that waits for the Collector. */
   pill?: string;
+  /** "Ny" is `primary`; every other pill is `attention`. */
+  pillTone?: JerseyTilePillTone;
   /** A private jersey shows a lock, so the Collector knows others cannot see it. */
   isPrivate?: boolean;
   onPress: () => void;
@@ -33,6 +40,7 @@ export function JerseyTile({
   season,
   detail,
   pill,
+  pillTone,
   isPrivate,
   onPress,
   testID,
@@ -40,7 +48,7 @@ export function JerseyTile({
   const theme = useKitTheme();
   const { fontScale } = useWindowDimensions();
   const style = jerseyTileStyle(theme, { largeText: isLargeText(fontScale) });
-  const badge = jerseyTileBadge({ isPrivate, pill });
+  const badge = jerseyTileBadge({ isPrivate, pill, pillTone });
 
   return (
     <Pressable
@@ -53,7 +61,15 @@ export function JerseyTile({
         <JerseyPhoto source={photo}>
           {badge?.kind === "pill" ? (
             <View style={style.pill}>
-              <StatusPill label={badge.label} testID="jersey-tile-pill" />
+              {badge.tone === "primary" ? (
+                <View style={style.primaryPill} testID="jersey-tile-pill">
+                  <Text variant="caption" color="contentInverse">
+                    {badge.label}
+                  </Text>
+                </View>
+              ) : (
+                <StatusPill label={badge.label} testID="jersey-tile-pill" />
+              )}
             </View>
           ) : null}
           {badge?.kind === "lock" ? (
