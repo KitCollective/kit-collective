@@ -26,10 +26,29 @@ process.stdin.on("end", () => {
 
 [ -z "${COMMAND}" ] && allow
 
+# The one force-push that is allowed: the rebase push of an agent's own claude/ branch, leased on
+# the exact commit it was last seen at. The command must be exactly
+#   git push --force-with-lease=<branch>:<40-char sha> origin HEAD:<branch>
+# with the same <branch> twice, starting with `claude/`. Anything else (bare --force, -f, a lease
+# without a ref or a sha, a +refspec, another branch, another remote, a second command) falls
+# through to the patterns below and is denied. main, development and release branches cannot start
+# with `claude/`, so they stay blocked. Nothing here loosens another pattern: it only skips the
+# force-push ones for this exact shape.
+LEASED_PUSH='^git push --force-with-lease=(claude/[A-Za-z0-9._/-]+):([0-9a-f]{40}) origin HEAD:(claude/[A-Za-z0-9._/-]+)$'
+if [[ "${COMMAND}" =~ $LEASED_PUSH ]] \
+  && [ "${BASH_REMATCH[1]}" = "${BASH_REMATCH[3]}" ] \
+  && [[ "${BASH_REMATCH[1]}" != *..* ]] \
+  && [[ "${BASH_REMATCH[1]}" != */ ]]; then
+  allow
+fi
+
 PATTERNS=(
   'git[[:space:]]+push[[:space:]]+.*--force'
   'git[[:space:]]+push[[:space:]]+-f\b'
   'push[[:space:]]+--force'
+  # -f in any place or bundled (-fu), and a +refspec: both force a push without the word --force
+  'git[[:space:]]+push[[:space:]]+([^;&|]*[[:space:]])?-[a-zA-Z]*f[a-zA-Z]*([[:space:]]|$)'
+  'git[[:space:]]+push[[:space:]]+([^;&|]*[[:space:]])?\+[^[:space:]]'
   'git[[:space:]]+reset[[:space:]]+--hard'
   'reset[[:space:]]+--hard'
   'git[[:space:]]+clean[[:space:]]+-fd'
