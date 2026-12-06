@@ -1,7 +1,15 @@
 import "./offline-github.mjs";
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  statSync,
+  utimesSync,
+  writeFileSync,
+} from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { test } from "node:test";
@@ -253,4 +261,233 @@ test("a folder held by another session past the wait is reported as busy", () =>
   assert.equal(result.code, 1);
   assert.match(result.err, /busy/);
   assert.equal(remoteFile(bare, "notes/t.md"), "");
+});
+
+/** Runs the same-lines conflict one after the other: `one` lands, `two` is told why. */
+function conflictInTwo() {
+  const { root, bare, seed } = bareRepo();
+  const one = join(root, "one");
+  const two = join(root, "two");
+  assert.equal(cli(homeEnv(bare, one), "fetch").code, 0);
+  assert.equal(cli(homeEnv(bare, two), "fetch").code, 0);
+  writeFileSync(join(one, "notes", "a.md"), "one\nTWO BY ONE\nthree\n");
+  writeFileSync(join(two, "notes", "a.md"), "one\nTWO BY TWO\nthree\n");
+  assert.equal(cli(homeEnv(bare, one), "commit", "-m", "one", "notes/a.md").code, 0);
+  const lost = cli(homeEnv(bare, two), "commit", "-m", "two", "notes/a.md");
+  assert.equal(lost.code, 1);
+  assert.match(lost.err, /conflict/);
+  return { root, bare, seed, one, two };
+}
+
+const MARKERS = /^(<<<<<<<|>>>>>>>) /m;
+
+test("after a conflict the next fetch says the folder is conflicted, and a commit never pushes conflict markers", () => {
+  const { bare, two } = conflictInTwo();
+  const env = homeEnv(bare, two);
+  for (let round = 0; round < 2; round++) {
+    const fetched = cli(env, "fetch");
+    assert.equal(fetched.code, 1, fetched.out);
+    assert.doesNotMatch(fetched.out, /up to date/);
+    assert.match(fetched.err, /^conflicted: .*notes\/a\.md/);
+  }
+  const committed = cli(env, "commit", "-m", "two again", "notes/a.md");
+  assert.equal(committed.code, 1, committed.out);
+  assert.match(committed.err, /^conflicted: .*notes\/a\.md/);
+  assert.doesNotMatch(remoteFile(bare, "notes/a.md"), MARKERS);
+  assert.match(remoteFile(bare, "notes/a.md"), /TWO BY ONE/);
+  writeFileSync(join(two, "notes", "b.md"), "other\n");
+  const other = cli(env, "commit", "-m", "other", "notes/b.md");
+  assert.equal(other.code, 1, other.out);
+  assert.match(other.err, /^conflicted: .*notes\/a\.md/);
+  assert.equal(remoteFile(bare, "notes/b.md").trim(), "first");
+});
+
+test("a conflict resolved in the file lands with the next commit", () => {
+  const { bare, two } = conflictInTwo();
+  const env = homeEnv(bare, two);
+  assert.equal(cli(env, "fetch").code, 1);
+  assert.match(readFileSync(join(two, "notes", "a.md"), "utf8"), /TWO BY TWO/);
+  writeFileSync(join(two, "notes", "a.md"), "one\nTWO BY BOTH\nthree\n");
+  const committed = cli(env, "commit", "-m", "both", "notes/a.md");
+  assert.equal(committed.code, 0, committed.err);
+  assert.equal(remoteFile(bare, "notes/a.md"), "one\nTWO BY BOTH\nthree\n");
+  const fetched = cli(env, "fetch");
+  assert.equal(fetched.code, 0, fetched.err);
+  assert.match(fetched.out, /up to date/);
+});
+
+/** Puts the folder in a state git left half done; each must be refused, never read as success. */
+const UNFINISHED = {
+  "a rebase in progress": (dir, seed) => {
+    writeFileSync(join(seed, "notes", "a.md"), "one\nSEED\nthree\n");
+    git(seed, "commit", "-q", "-am", "seed side");
+    git(seed, "push", "-q", "origin", "HEAD:main");
+    writeFileSync(join(dir, "notes", "a.md"), "one\nLOCAL\nthree\n");
+    git(dir, "commit", "-q", "-am", "local side");
+    git(dir, "fetch", "-q");
+    spawnSync("git", ["rebase", "origin/main"], { cwd: dir, env: { ...process.env, ...IDENTITY } });
+    assert.ok(
+      existsSync(join(dir, ".git", "rebase-merge")) ||
+        existsSync(join(dir, ".git", "rebase-apply")),
+    );
+  },
+  "a merge in progress": (dir, seed) => {
+    writeFileSync(join(seed, "notes", "a.md"), "one\nSEED\nthree\n");
+    git(seed, "commit", "-q", "-am", "seed side");
+    git(seed, "push", "-q", "origin", "HEAD:main");
+    writeFileSync(join(dir, "notes", "a.md"), "one\nLOCAL\nthree\n");
+    git(dir, "commit", "-q", "-am", "local side");
+    git(dir, "fetch", "-q");
+    spawnSync("git", ["merge", "origin/main"], { cwd: dir, env: { ...process.env, ...IDENTITY } });
+    assert.ok(existsSync(join(dir, ".git", "MERGE_HEAD")));
+  },
+  "a detached HEAD": (dir) => git(dir, "checkout", "-q", "--detach"),
+  "another branch checked out": (dir) => git(dir, "checkout", "-q", "-b", "side"),
+  "a stale index lock": (dir) => writeFileSync(join(dir, ".git", "index.lock"), ""),
+};
+
+for (const [state, enter] of Object.entries(UNFINISHED)) {
+  test(`a folder with ${state} is refused by fetch, read, write and commit`, () => {
+    const { root, bare, seed } = bareRepo();
+    const dir = join(root, "home");
+    const env = homeEnv(bare, dir);
+    assert.equal(cli(env, "fetch").code, 0);
+    enter(dir, seed);
+    const pushed = git(root, "--git-dir", bare, "rev-parse", "main");
+    const source = join(root, "t.md");
+    writeFileSync(source, "t\n");
+    writeFileSync(join(dir, "notes", "b.md"), "edited\n");
+    for (const args of [
+      ["fetch"],
+      ["read", "notes/b.md"],
+      ["write", "notes/t.md", "--from", source, "-m", "t"],
+      ["commit", "-m", "b", "notes/b.md"],
+    ]) {
+      const result = cli(env, ...args);
+      assert.equal(result.code, 1, `${args[0]}: ${result.out}`);
+      assert.doesNotMatch(result.out, /up to date|pushed/);
+      assert.match(result.err, /^unfinished: /, `${args[0]}: ${result.err}`);
+    }
+    assert.equal(git(root, "--git-dir", bare, "rev-parse", "main"), pushed);
+  });
+}
+
+test("a lock left behind by a session that stopped is taken over", () => {
+  const { root, bare } = bareRepo();
+  const dir = join(root, "home");
+  assert.equal(cli(homeEnv(bare, dir), "fetch").code, 0);
+  const lock = join(dir, ".git", "private-home.lock");
+  writeFileSync(lock, "99999\n");
+  const old = new Date(Date.now() - 10 * 60_000);
+  utimesSync(lock, old, old);
+  const source = join(root, "t.md");
+  writeFileSync(source, "t\n");
+  const env = { ...homeEnv(bare, dir), KC_PRIVATE_LOCK_WAIT_MS: "300" };
+  const result = cli(env, "write", "notes/t.md", "--from", source, "-m", "t");
+  assert.equal(result.code, 0, result.err);
+  assert.equal(remoteFile(bare, "notes/t.md").trim(), "t");
+});
+
+test("an uncommitted edit to another file survives fetch and commit while origin moves on", () => {
+  const { root, bare, seed } = bareRepo();
+  const dir = join(root, "home");
+  const env = homeEnv(bare, dir);
+  assert.equal(cli(env, "fetch").code, 0);
+  writeFileSync(join(dir, "notes", "b.md"), "draft\n");
+  const advance = (name) => {
+    writeFileSync(join(seed, "notes", name), `${name}\n`);
+    git(seed, "add", ".");
+    git(seed, "commit", "-q", "-m", name);
+    git(seed, "push", "-q", "origin", "HEAD:main");
+  };
+  advance("c.md");
+  const fetched = cli(env, "fetch");
+  assert.equal(fetched.code, 0, fetched.err);
+  assert.equal(readFileSync(join(dir, "notes", "c.md"), "utf8").trim(), "c.md");
+  advance("d.md");
+  writeFileSync(join(dir, "notes", "a.md"), "edited\n");
+  const committed = cli(env, "commit", "-m", "edit a", "notes/a.md");
+  assert.equal(committed.code, 0, committed.err);
+  assert.equal(remoteFile(bare, "notes/a.md").trim(), "edited");
+  assert.equal(remoteFile(bare, "notes/d.md").trim(), "d.md");
+  assert.equal(readFileSync(join(dir, "notes", "b.md"), "utf8").replace(/\r/g, ""), "draft\n");
+  assert.equal(remoteFile(bare, "notes/b.md").trim(), "first");
+});
+
+/** Every spelling of `name` in `parent` that the file system opens as the same entry. */
+function spellingsOfSameEntry(parent, name) {
+  const id = (path) => {
+    const stat = statSync(path, { bigint: true });
+    return `${stat.dev}:${stat.ino}`;
+  };
+  const target = id(join(parent, name));
+  const toggled = [...name].map((c) => (c === c.toLowerCase() ? c.toUpperCase() : c.toLowerCase()));
+  const candidates = new Set([name, toggled.join(""), name.toUpperCase(), `${name}.`, `${name} `]);
+  for (let i = 0; i < name.length; i++) {
+    candidates.add(name.slice(0, i) + toggled[i] + name.slice(i + 1));
+  }
+  return [...candidates].filter((spelling) => {
+    try {
+      return id(join(parent, spelling)) === target;
+    } catch {
+      return false;
+    }
+  });
+}
+
+test("read and write refuse the folder's own git directory, in every spelling the file system takes", () => {
+  const { root, bare } = bareRepo();
+  const dir = join(root, "home");
+  const env = homeEnv(bare, dir);
+  assert.equal(cli(env, "fetch").code, 0);
+  const spellings = spellingsOfSameEntry(dir, ".git");
+  assert.ok(spellings.includes(".git"));
+  const source = join(root, "t.md");
+  writeFileSync(source, "t\n");
+  for (const spelling of spellings) {
+    const read = cli(env, "read", `${spelling}/config`);
+    assert.equal(read.code, 2, `${spelling}: ${read.out}`);
+    assert.match(read.err, /outside/);
+    const written = cli(env, "write", `${spelling}/hooks/note`, "--from", source, "-m", "x");
+    assert.equal(written.code, 2, `${spelling}: ${written.out}`);
+    assert.ok(!existsSync(join(dir, ".git", "hooks", "note")));
+    const nested = cli(env, "read", `notes/../${spelling}/config`);
+    assert.equal(nested.code, 2, `${spelling}: ${nested.out}`);
+  }
+});
+
+test("a remote that cannot be reached is reported as unreachable, not as a conflict", () => {
+  const { root, bare } = bareRepo();
+  const dir = join(root, "home");
+  assert.equal(cli(homeEnv(bare, dir), "fetch").code, 0);
+  writeFileSync(join(dir, "notes", "a.md"), "offline\n");
+  const env = { ...homeEnv(join(root, "missing.git"), dir) };
+  const result = cli(env, "commit", "-m", "offline", "notes/a.md");
+  assert.equal(result.code, 1);
+  assert.match(result.err, /^unreachable: /);
+  assert.doesNotMatch(result.err, /conflict/);
+  assert.equal(git(dir, "status", "--porcelain", "--", "notes/a.md"), "M notes/a.md");
+  assert.equal(git(dir, "log", "-1", "--format=%s"), "seed");
+  const fetched = cli(env, "fetch");
+  assert.equal(fetched.code, 1);
+  assert.match(fetched.err, /^unreachable: /);
+});
+
+test("a commit that lands while another uncommitted file meets the same lines on origin says conflicted", () => {
+  const { root, bare, seed } = bareRepo();
+  const dir = join(root, "home");
+  const env = homeEnv(bare, dir);
+  assert.equal(cli(env, "fetch").code, 0);
+  writeFileSync(join(seed, "notes", "b.md"), "first by seed\n");
+  git(seed, "commit", "-q", "-am", "seed b");
+  git(seed, "push", "-q", "origin", "HEAD:main");
+  writeFileSync(join(dir, "notes", "b.md"), "first by home\n");
+  writeFileSync(join(dir, "notes", "a.md"), "edited\n");
+  const result = cli(env, "commit", "-m", "edit a", "notes/a.md");
+  assert.equal(result.code, 1, result.out);
+  assert.match(result.err, /^conflicted: .*notes\/b\.md/);
+  assert.match(result.err, /pushed notes\/a\.md/);
+  assert.equal(remoteFile(bare, "notes/a.md").trim(), "edited");
+  assert.equal(remoteFile(bare, "notes/b.md").trim(), "first by seed");
+  assert.equal(cli(env, "fetch").code, 1);
 });

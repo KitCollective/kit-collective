@@ -38,12 +38,16 @@ function bareRepo() {
   return { root, bare, seed };
 }
 
-function runHook(env) {
+function runHook(env, { timeout } = {}) {
+  const full = { ...process.env, ...IDENTITY, CLAUDE_PROJECT_DIR: ROOT, ...env };
+  delete full.KC_PRIVATE_LOCK_WAIT_MS;
   const result = spawnSync(process.execPath, [HOOK], {
     encoding: "utf8",
+    timeout,
     input: JSON.stringify({ hook_event_name: "SessionStart" }),
-    env: { ...process.env, ...IDENTITY, CLAUDE_PROJECT_DIR: ROOT, ...env },
+    env: full,
   });
+  assert.equal(result.error, undefined, `hook: ${result.error?.message}`);
   const message = JSON.parse(result.stdout);
   return { code: result.status, message };
 }
@@ -96,4 +100,35 @@ test("the settings run the hook at session start, after the link check", () => {
   assert.equal(commands.length, 2);
   assert.match(commands[0], /agent-links\.mjs/);
   assert.match(commands[1], /\.claude\/hooks\/private-home\.mjs/);
+});
+
+test("a folder held by another session: the hook gives up within seconds, says busy and does not block", () => {
+  const { root, bare } = bareRepo();
+  const dir = join(root, "home");
+  git(root, "clone", "-q", bare, dir);
+  writeFileSync(join(dir, ".git", "private-home.lock"), `${process.pid}\n`);
+  const started = Date.now();
+  const { code, message } = runHook(
+    { KC_PRIVATE_REMOTE: bare, KC_PRIVATE_DIR: dir },
+    { timeout: 30_000 },
+  );
+  const seconds = (Date.now() - started) / 1000;
+  assert.equal(code, 0);
+  assert.ok(seconds < 15, `the hook took ${seconds} s`);
+  assert.match(message.systemMessage, /not up to date: busy/);
+  assert.match(message.systemMessage, /work that does not need it can go on/i);
+});
+
+test("a conflicted folder: the hook says conflicted, never up to date", () => {
+  const { root, bare, seed } = bareRepo();
+  const dir = join(root, "home");
+  git(root, "clone", "-q", bare, dir);
+  writeFileSync(join(seed, "README.md"), "by seed\n");
+  git(seed, "commit", "-q", "-am", "seed side");
+  git(seed, "push", "-q", "origin", "HEAD:main");
+  writeFileSync(join(dir, "README.md"), "by home\n");
+  const { code, message } = runHook({ KC_PRIVATE_REMOTE: bare, KC_PRIVATE_DIR: dir });
+  assert.equal(code, 0);
+  assert.match(message.systemMessage, /not up to date: conflicted: .*README\.md/);
+  assert.doesNotMatch(message.systemMessage, /, up to date at/);
 });
