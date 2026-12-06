@@ -41,12 +41,22 @@ describe("links that do not exist yet", () => {
 });
 
 describe("Hjælp og kontakt", () => {
-  it("answers the four short questions, naming the store the subscription is held in", () => {
+  it("answers the five short questions, naming the store the subscription is held in", () => {
     const questions = helpQuestions("android");
 
-    expect(questions).toHaveLength(4);
+    expect(questions).toHaveLength(5);
     expect(questions.at(-1)?.answer).toContain("Google Play");
     expect(helpQuestions("ios").at(-1)?.answer).toContain("App Store");
+  });
+
+  it("says Staff reads only a reported conversation, with a reason that is recorded (ADR-0075)", () => {
+    const messages = helpQuestions("ios").find((question) => question.id === "messages");
+
+    expect(messages?.question).toBe("Kan KitCollective læse mine beskeder?");
+    expect(messages?.answer).toMatch(/^Kun hvis en samler anmelder/);
+    expect(messages?.answer).toContain("begrundelse");
+    expect(messages?.answer).toContain("registreret");
+    expect(messages?.answer).toContain("ingen har anmeldt, læser vi aldrig");
   });
 });
 
