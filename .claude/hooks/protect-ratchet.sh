@@ -189,19 +189,22 @@ GUARD_PATTERNS=(
 
 # The patterns read one line: continued lines are joined, any other line break separates two
 # commands, and `||` is a separator rather than a pipe. Node joins them: bash's own substitution
-# takes minutes on a long Markdown table.
-LINE=$(printf '%s' "$COMMAND" | node -e '
+# takes minutes on a long Markdown table. Two lines are read: the command as written, and the same
+# with the `&`, `;` and `|` that do not end a command hidden (MASKED). Either one can deny.
+LINE=$(printf '%s\0%s' "$COMMAND" "$MASKED" | node -e '
 let d = "";
 process.stdin.setEncoding("utf8");
 process.stdin.on("data", (c) => { d += c; });
 process.stdin.on("end", () => {
-  process.stdout.write(
-    d.replace(/\r/g, "")
+  const join = (text) =>
+    text.replace(/\r/g, "")
       .replace(/\\\n/g, " ")
       .replace(/\|(&?)[ \t]*\n/g, "|$1 ")
       .replace(/\n/g, " ; ")
-      .replace(/\|\|/g, " ; "),
-  );
+      .replace(/\|\|/g, " ; ");
+  const [written, masked] = d.split("\0");
+  if (masked === undefined) process.exit(1);
+  process.stdout.write(`${join(written)}\n${join(masked)}`);
 });
 ') || deny "$BLOCKED"
 

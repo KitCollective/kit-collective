@@ -184,6 +184,26 @@ describe("an & ; or | that does not end the command does not hide the target", {
     "rm -f 2>&1 \\\n.claude/hooks/ratchets.json",
     'rm -f "$(printf "%s" "a;b")" .claude/settings.json',
   ]);
+  // Overwrite, the same way.
+  expect(
+    "deny",
+    targets.flatMap((target) => [
+      `cp x.json 2>&1 ${target}`,
+      `cp 'R&D.json' ${target}`,
+      `cp "a;b.json" ${target}`,
+      `tee 2>&1 ${target}`,
+      `tee 'R&D.txt' ${target}`,
+      `sed -i 2>&1 s/a/b/ ${target}`,
+    ]),
+  );
+  expect(
+    "deny",
+    [
+      "Copy-Item 'R&D.json' .claude\\settings.json -Force",
+      "Set-Content 'a;b.txt', .claude\\hooks\\ratchets.json x",
+    ],
+    normalizeShellCommand,
+  );
   // A real separator still ends the command, and a verb is a word of its own.
   expect("allow", [
     "rm -f out.log; git diff .claude/hooks",
