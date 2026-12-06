@@ -47,6 +47,7 @@ Ask in one AskUserQuestion round with your recommendation first, or set the tick
 | Change only files inside the ticket's `write-scope:` | `scripts/check-pr-write-scope.mjs` in CI |
 | No production code before a test fails on its assertion | `build` step 3; the Reviewer breaks each test |
 | Stop only processes you started, by their id; never by name (`taskkill /IM`, `Stop-Process -Name`, `pkill`, `killall`): other sessions share this machine | nothing yet |
+| Wait for a long run in the foreground, never on `t3_background_wait` (it returns at once); one runner per job, and before you start another, check the first is gone by its process id and its log | `scripts/break-it.mjs` refuses a second run in the same checkout; `build` Hard rules for the rest |
 | A hook's deny is an answer: never reach the denied effect with another tool or a script file unless the deny message names that way; a deny you think is wrong goes in the pull request | review |
 | Code and identifiers in English, product copy in Danish and quoted from the ticket | `pnpm check:review-gate` |
 | Never merge, never post a verdict on your own work | nothing yet; harness-v2/38 adds a deny hook for merge |

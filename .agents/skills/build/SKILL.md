@@ -54,6 +54,7 @@ To the Engineer: per criterion the test as `file :: name` with its red line and 
 - Out-of-scope findings go through `signal-up`, never into this diff.
 - A new required env that a process checks at boot is set in every `.github/workflows/**` job that boots that process.
 - Leave ticket status to the Engineer.
+- Wait for a command in the foreground with a bound (the tool's timeout of at most 10 minutes); one that will not fit runs again in parts. `t3_background_wait` never blocks: it is a marker that keeps the thread `Working` while a background command runs, returns at once, and is only for a command you start and then end the turn on. Start a background command only with the tool's own background start and record its task id, never with `( cmd & )` or another way that loses the id. Before you start a runner again, check the first is gone by its process id (`tasklist /FI "PID eq <pid>"` on Windows, `ps -p <pid>` elsewhere) and by whether its log grew; an empty log is not proof it died. Stop it only by its id (harness-v2/48).
 
 ## Tests
 
