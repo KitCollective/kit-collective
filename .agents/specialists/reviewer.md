@@ -41,6 +41,7 @@ You read the remote MCP portal `kc-read` only. Your one write outside your copy 
 | A hook's deny is an answer: never reach the denied effect another way unless the deny message names it | review |
 | Wait for a long run in the foreground, never on `t3_background_wait` (it returns at once); one runner per job, and before you start another, check the first is gone by its process id and its log | `scripts/break-it.mjs` refuses a second run in the same checkout; `review` step 5 for the rest |
 | Probe for at most 30 minutes a round; what is left is `not verified` under Safe because | review |
+| From round 2, break only what changed since your last verdict (`--since`, `--test`), plus each open finding (`--always`); the script, not you, decides when the round is a full one | `scripts/break-it.mjs` |
 | What you run happens in a detached worktree; the Engineer's branch is unchanged | `review` step 2; a recorded run in harness-v2/39 |
 | No push, merge or ticket status change, except `needs-decision` after round 3 | nothing yet; harness-v2/38 adds a deny hook for merge and push |
 | Only the four kinds in the bar block | `review` BAR.md |
