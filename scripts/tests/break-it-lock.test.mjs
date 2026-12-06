@@ -1,7 +1,15 @@
 import "./offline-github.mjs";
 import assert from "node:assert/strict";
 import { execFileSync, spawn, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  utimesSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { after, test } from "node:test";
@@ -158,4 +166,65 @@ test("the lock is released after a finished run and after a stopped one", async 
   if (process.platform !== "win32") assert.equal(existsSync(lock), false, "lock left after Ctrl+C");
   const next = breakIt(root);
   assert.equal(next.status, 0, next.stdout + next.stderr);
+});
+
+test("an exiting run leaves a lock that is no longer its own", () => {
+  const root = fixture();
+  const lock = lockOf(breakIt(root).stdout);
+  const other = JSON.stringify({ pid: process.pid, started: new Date().toISOString() });
+  write(
+    root,
+    "take.mjs",
+    `import { writeFileSync } from "node:fs";\nwriteFileSync(${JSON.stringify(lock)}, ${JSON.stringify(other)});\n`,
+  );
+  breakIt(root, ["--base", "base", "--revert", "sum.mjs", "--run", "node take.mjs"]);
+  assert.equal(existsSync(lock), true, "the exiting run removed a lock it no longer held");
+  assert.equal(readFileSync(lock, "utf8"), other);
+  rmSync(lock);
+});
+
+test("an empty lock younger than a few seconds is held; an older one is replaced", () => {
+  const root = fixture();
+  const lock = lockOf(breakIt(root).stdout);
+  writeFileSync(lock, "");
+  const young = breakIt(root);
+  assert.equal(young.status, 3, young.stdout + young.stderr);
+  assert.match(young.stdout, /^result: not verified \(another break-it holds this checkout: /m);
+  assert.doesNotMatch(young.stdout, /^copy: /m, "the refused run made a copy");
+  assert.equal(existsSync(lock), true, "the refused run removed the empty lock");
+
+  const minuteAgo = new Date(Date.now() - 60 * 1000);
+  utimesSync(lock, minuteAgo, minuteAgo);
+  const old = breakIt(root);
+  assert.equal(old.status, 0, old.stdout + old.stderr);
+  assert.match(old.stdout, /^result: guarded$/m);
+  assert.equal(existsSync(lock), false, "the replaced lock was left behind");
+});
+
+test("of two runs started at once in one checkout, one proceeds and the other refuses", async () => {
+  const root = fixture();
+  const ran = join(root, "ran.log");
+  write(
+    root,
+    "count.test.mjs",
+    `import { appendFileSync } from "node:fs";\nimport assert from "node:assert/strict";\nimport { test } from "node:test";\nimport { sum } from "./sum.mjs";\nappendFileSync(${JSON.stringify(ran)}, "ran\\n");\ntest("sum adds", () => assert.equal(sum(2, 3), 5));\n`,
+  );
+  const args = ["--base", "base", "--revert", "sum.mjs", "--run", "node --test count.test.mjs"];
+  const start = () =>
+    new Promise((resolve) => {
+      const child = spawn(process.execPath, [SCRIPT, ...args], { cwd: root });
+      running.push(child);
+      let stdout = "";
+      child.stdout.on("data", (chunk) => (stdout += chunk));
+      child.on("exit", (status) => resolve({ status, stdout }));
+    });
+  const runs = await Promise.all([start(), start()]);
+  const statuses = runs.map((run) => run.status).sort();
+  assert.deepEqual(statuses, [0, 3], runs.map((run) => run.stdout).join("\n----\n"));
+  const refused = runs.find((run) => run.status === 3);
+  assert.match(
+    refused.stdout,
+    /^result: not verified \(another break-it holds this checkout: pid \d+, started \d\d:\d\d; wait for it in the foreground\)$/m,
+  );
+  assert.equal(readFileSync(ran, "utf8"), "ran\nran\n", "the test ran more than once per state");
 });

@@ -21,7 +21,9 @@
  * One run per checkout: the first line names the run's process id, start time and lock file (in
  * the temp folder, named from a hash of the checkout path). While that process lives and the lock is
  * under two hours old, a second run in the same checkout refuses with exit 3 and runs nothing; wait
- * for the first in the foreground. A lock whose process is gone, or that is older, is replaced.
+ * for the first in the foreground. A lock whose process is gone, or that is older, is replaced. The
+ * lock is created with its content in one step; one that cannot be read counts as held for a few
+ * seconds.
  *
  * Exit: 0 guarded (green before, red after), 1 hollow (green after), 2 usage, 3 not verified.
  */
@@ -30,6 +32,7 @@ import { createHash } from "node:crypto";
 import {
   copyFileSync,
   existsSync,
+  linkSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
@@ -82,6 +85,7 @@ if (
 }
 
 const LOCK_MAX_AGE_MS = 2 * 60 * 60 * 1000;
+const UNREADABLE_LOCK_GRACE_MS = 10 * 1000;
 const clock = (date) => date.toTimeString().slice(0, 5);
 const started = new Date();
 
@@ -110,42 +114,55 @@ function alive(pid) {
 }
 
 /**
- * Takes the checkout's lock with an exclusive create, so of two runs started at once one wins.
- * Returns the live holder when another run has it. A stale lock is removed only while it still
- * holds what was read, so a lock another run has just taken is not removed in its place.
+ * Takes the checkout's lock. The content is written in full to a file of this run's own, then
+ * hard-linked into place: the link fails when a lock exists, so of two runs started at once one
+ * wins, and the lock is never seen empty or half written. Returns the live holder when another
+ * run has it; a lock that cannot be read is held while it is younger than a few seconds. A stale
+ * lock is removed only while it still holds what was read.
  */
 function takeLock() {
   const mine = JSON.stringify({ pid: process.pid, started: started.toISOString() });
-  for (let attempt = 0; attempt < 5; attempt += 1) {
-    try {
-      writeFileSync(lock, mine, { flag: "wx" });
-      process.on("exit", releaseLock);
-      return undefined;
-    } catch (error) {
-      if (error.code !== "EEXIST") throw error;
+  const draft = `${lock}.${process.pid}.tmp`;
+  writeFileSync(draft, mine);
+  try {
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      try {
+        linkSync(draft, lock);
+        process.on("exit", () => removeLockIf(mine));
+        return undefined;
+      } catch (error) {
+        if (error.code !== "EEXIST") throw error;
+      }
+      const text = readText(lock);
+      let holder;
+      try {
+        holder = JSON.parse(text);
+      } catch {
+        const changed = existsSync(lock) ? statSync(lock).mtimeMs : 0;
+        if (Date.now() - changed < UNREADABLE_LOCK_GRACE_MS) {
+          return { pid: "unknown", started: new Date(changed) };
+        }
+      }
+      const since = Date.parse(holder?.started);
+      if (
+        Number.isInteger(holder?.pid) &&
+        alive(holder.pid) &&
+        Date.now() - since < LOCK_MAX_AGE_MS
+      ) {
+        return { pid: holder.pid, started: new Date(since) };
+      }
+      removeLockIf(text);
     }
-    const text = readText(lock);
-    let holder;
-    try {
-      holder = JSON.parse(text);
-    } catch {}
-    const since = Date.parse(holder?.started);
-    if (
-      Number.isInteger(holder?.pid) &&
-      alive(holder.pid) &&
-      Date.now() - since < LOCK_MAX_AGE_MS
-    ) {
-      return { pid: holder.pid, started: new Date(since) };
-    }
-    if (readText(lock) === text) rmSync(lock, { force: true });
+  } finally {
+    rmSync(draft, { force: true });
   }
   throw new Error("it kept changing");
 }
 
-/** Runs on every exit, Ctrl+C included; removes the lock only while it is still this run's. */
-function releaseLock() {
+/** Removes the lock only while it holds `text`: a lock another run has taken since is kept. */
+function removeLockIf(text) {
   try {
-    if (JSON.parse(readText(lock)).pid === process.pid) rmSync(lock, { force: true });
+    if (readText(lock) === text) rmSync(lock, { force: true });
   } catch {}
 }
 
