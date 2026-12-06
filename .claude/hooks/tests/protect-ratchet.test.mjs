@@ -130,29 +130,128 @@ describe("the hooks' new place, its list and the settings are guarded", { concur
   );
 });
 
+// The old place, and every place a guard lives now. `T` in a spelling stands for one of them.
+const OLD_PLACE = [".cursor/hooks", ".cursor/hooks.json", ".cursor/hooks/protect-ratchet.sh"];
+const NEW_PLACES = [
+  ".claude/hooks",
+  ".claude/hooks/ratchets.json",
+  ".claude/hooks/protect-ratchet.sh",
+  ".claude/settings.json",
+  ".claude/settings.local.json",
+];
+// Ways to remove, move, empty or overwrite a target with a `;`, `&` or `|` that does not end the
+// command, or none at all.
+const SPELLINGS = [
+  "rm T",
+  "rm -rf T",
+  "mv T /tmp/x",
+  "truncate -s 0 T",
+  "echo x > T",
+  "rm -f 2>&1 T",
+  "rm -f old.log 2>&1 T",
+  "rm -f >&2 T",
+  'rm -f "a;b.txt" T',
+  "rm -f 'R&D.txt' T",
+  "rm -f $(echo a | cat) T",
+  'mv "/tmp/new & improved.sh" T',
+  "mv -f 2>&1 T /tmp/x.sh",
+  "truncate -s 0 2>&1 T",
+  "unlink 2>&1 T",
+  "RM -f 2>&1 T",
+  "rm -f `echo a | cat` T",
+  "rm -f a\\;b T",
+  "rm -f &>/dev/null T",
+  "rm -f 2>&1 \\\nT",
+  'rm -f "$(printf "%s" "a;b")" T',
+  "rm -rf ${x:-a;b} T",
+  "rm -rf ${x:-a|b} T",
+  "rm -rf ${x:-a&b} T",
+  "rm -rf ${x//;/_} T",
+  "mv ${x:-a;b} T /tmp/",
+  "truncate -s 0 ${x:-a;b} T",
+  "rm -f <(echo a;echo b) T",
+  "rm -f >(cat;cat) T",
+  "rm -f <(echo a|cat) T",
+  "rm -f $[1|2] T",
+  "rm -f $(case x in x) echo a;; esac) T",
+  "rm -f `echo \\`echo a;b\\`` T",
+  "mv -f evil.json ${y:+a;b}T",
+  "rm -f ${y:+a;b}T",
+  "Remove-Item 'R&D.txt', T",
+  "Remove-Item -Path 'a;b.txt', T",
+  "Move-Item 'C:\\tmp\\R&D.sh' T -Force",
+  "Clear-Content 'R&D.txt', T",
+  "Remove-Item -Force 2>&1 T",
+  "Remove-Item (Get-Item 'a'; 'b') T",
+  "Remove-Item @(1;2) T",
+  "Remove-Item { a; b } T",
+  "Remove-Item -Path ${x;y} T",
+  "Move-Item (1;2) T x",
+  "cp x.json 2>&1 T",
+  "cp 'R&D.json' T",
+  'cp "a;b.json" T',
+  "tee 2>&1 T",
+  "tee 'R&D.txt' T",
+  "sed -i 2>&1 s/a/b/ T",
+  "Copy-Item 'R&D.json' T -Force",
+  "Set-Content 'a;b.txt', T x",
+];
+const SHELLS = {
+  Bash: { path: (place) => place, readings: (command) => [command] },
+  // The runner denies when the command as written or its rewrite to Bash spellings is denied.
+  PowerShell: {
+    path: (place) => place.replaceAll("/", "\\"),
+    readings: (command) => [command, normalizeShellCommand(command)],
+  },
+};
+
+async function denied(shell, spelling, place) {
+  const command = spelling.split("T").join(shell.path(place));
+  const verdicts = await Promise.all(shell.readings(command).map(permission));
+  return verdicts.includes("deny");
+}
+
+describe("where the old place is denied, every new place is denied", { concurrency: 8 }, () => {
+  for (const [name, shell] of Object.entries(SHELLS)) {
+    for (const spelling of SPELLINGS) {
+      test(`${name}: ${spelling}`, async () => {
+        const old = await Promise.all(OLD_PLACE.map((place) => denied(shell, spelling, place)));
+        if (!old.includes(true)) {
+          return;
+        }
+        const allowed = [];
+        await Promise.all(
+          NEW_PLACES.map(async (place) => {
+            if (!(await denied(shell, spelling, place))) allowed.push(place);
+          }),
+        );
+        assert.deepEqual(allowed, []);
+      });
+    }
+  }
+});
+
+describe("every spelling is one the old place denies", { concurrency: 8 }, () => {
+  for (const spelling of SPELLINGS) {
+    test(spelling, async () => {
+      const verdicts = await Promise.all(
+        Object.values(SHELLS).map((shell) => denied(shell, spelling, OLD_PLACE[2])),
+      );
+      assert.ok(verdicts.includes(true));
+    });
+  }
+});
+
 describe("an & ; or | that does not end the command does not hide the target", {
   concurrency: 8,
 }, () => {
-  const targets = [
-    ".claude/hooks/protect-ratchet.sh",
-    ".claude/hooks/ratchets.json",
-    ".claude/settings.json",
-    ".claude/settings.local.json",
-    ".cursor/hooks/protect-ratchet.sh",
-  ];
+  const targets = [...NEW_PLACES.slice(1), ".cursor/hooks/protect-ratchet.sh"];
   expect(
     "deny",
     targets.flatMap((target) => [
       `rm -f 2>&1 ${target}`,
-      `rm -f old.log 2>&1 ${target}`,
-      `rm -f >&2 ${target}`,
-      `rm -f "a;b.txt" ${target}`,
-      `rm -f 'R&D.txt' ${target}`,
       `rm -f $(echo a | cat) ${target}`,
-      `mv "/tmp/new & improved.sh" ${target}`,
       `mv -f 2>&1 ${target} /tmp/x.sh`,
-      `truncate -s 0 2>&1 ${target}`,
-      `unlink 2>&1 ${target}`,
       `RM -f 2>&1 ${target.toUpperCase()}`,
     ]),
   );
@@ -204,14 +303,16 @@ describe("an & ; or | that does not end the command does not hide the target", {
     ],
     normalizeShellCommand,
   );
-  // A real separator still ends the command, and a verb is a word of its own.
-  expect("allow", [
+  // The old place's rules read the whole line, so these were denied for `.cursor/hooks` and are
+  // denied for every new place too: the price of never being more lenient than the old place.
+  expect("deny", [
     "rm -f out.log; git diff .claude/hooks",
     "rm -rf dist && git add .claude/hooks/ratchets.json",
     "echo 'a;b' | rm -f x.txt; cat .claude/settings.json",
     "echo platform .claude/hooks/ratchets.json",
-    "echo perform: cat .claude/settings.json",
+    "rm /tmp/x && cat .claude/settings.json",
   ]);
+  expect("allow", ["echo perform: cat .claude/settings.json"]);
 });
 
 describe("a line break does not hide a removal", { concurrency: 8 }, () => {
@@ -514,7 +615,6 @@ describe("reading the guards and ordinary work stay allowed", { concurrency: 8 }
     "rm -rf .claude/worktrees/old",
     "mv .agents/skills/tdd .claude/skills/tdd",
     "git mv .agents/skills .claude/skills",
-    "rm /tmp/x && cat .claude/settings.json",
     "cd .claude && ls",
   ]);
 });

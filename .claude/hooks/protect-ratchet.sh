@@ -101,6 +101,14 @@ process.stdin.on("end", () => {
 # PowerShell's own: PowerShell keeps quotes that its rewrite to Bash spellings drops.
 REMOVE_VERBS="(rm|rmdir|unlink|shred|mv|truncate|remove-item|ri|del|erase|rd|move-item|mi|move|rename-item|ren|rni|clear-content|clc|clear-item|cli)"
 PATTERNS+=("${VERB}${REMOVE_VERBS}[[:space:]][^;&|]*${ANY}")
+# The old rules above, for every place a guard lives: what denies for the old place denies for each
+# of them, whatever stands between the verb and the path.
+PATTERNS+=(
+  "rm[[:space:]]+.*${ANY}"
+  "truncate[[:space:]].*${ANY}"
+  "mv[[:space:]]+.*${ANY}"
+  ">[[:space:]]*${ANY}"
+)
 # One grep for all, in any letter case. Anything but "no match" denies.
 LOOSE=()
 for pattern in "${PATTERNS[@]}"; do
