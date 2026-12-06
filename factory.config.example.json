@@ -7,6 +7,12 @@
   "github": {
     "ownerRepo": "org/repo"
   },
+  "private": {
+    "repo": "org/repo-private",
+    "branch": "main",
+    "folder": "~/repo-private",
+    "note": "Read and write it only through scripts/private-home.mjs; the folder lies outside every checkout."
+  },
   "tracker": {
     "kind": "local",
     "specs": ".scratch/<effort>/spec.md",

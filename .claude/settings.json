@@ -8,6 +8,14 @@
             "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/agent-links.mjs\""
           }
         ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/private-home.mjs\""
+          }
+        ]
       }
     ],
     "PreToolUse": [

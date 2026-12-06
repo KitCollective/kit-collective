@@ -7,6 +7,12 @@
   "github": {
     "ownerRepo": "KitCollective/kit-collective"
   },
+  "private": {
+    "repo": "KitCollective/kit-collective-private",
+    "branch": "main",
+    "folder": "~/kit-collective-private",
+    "note": "repo-boundary/01. Read and write it only through scripts/private-home.mjs; the folder lies outside every checkout."
+  },
   "tracker": {
     "kind": "local",
     "specs": ".scratch/<effort>/spec.md",
