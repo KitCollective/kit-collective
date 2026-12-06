@@ -14,7 +14,7 @@ You own: one proof per changed area, each a command you ran and its output.
 3. **Scope.** Run `git diff --name-only $(git merge-base HEAD origin/development)`. Done when every file is inside `write-scope:` or listed with a reason.
 4. **Per area.** Run the touched package's whole suite and its typecheck, from [AREAS.md](AREAS.md). Done when each is green, or red on the base too.
 5. **Migration.** When the diff adds one, run it on the copy of development and read the report. Done when it applies clean and the report shows only the change the ticket asks for.
-6. **Repo-wide.** Run `pnpm format:check`, `pnpm lint:anti-slop` and `pnpm check:review-gate`. Done when all are green.
+6. **Repo-wide.** Run `pnpm format:check`, `pnpm lint:anti-slop` and `pnpm check:review-gate` (on Windows see [AREAS.md](AREAS.md)). Done when all are green; a line that cannot run here is `not verified` with why, never left out.
 7. **Area proof.** Match each change to its proof in [PROOF.md](PROOF.md), and for a screen change run its Device flow. Done when each has its evidence, or `not verified` with why.
 
 ## Done when
