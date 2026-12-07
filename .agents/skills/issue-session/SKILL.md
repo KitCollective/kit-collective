@@ -20,6 +20,14 @@ This skill is Desktop / Cloud Agent. Nothing dispatches by itself: this session 
 - Statuses are the ones in `docs/agents/issue-tracker.md`. Do not invent others. Only Nicklas moves `draft` to `ready`.
 - `/tdd`, `/signal-up`, `/diagnosing-bugs`, `/codebase-design` may run from inside the build follow-through (model-invoked).
 
+## Issue-root thread
+
+In T3 Code this skill runs in the ticket's **issue-root thread**, one ticket per root: titled `Issue #<NNN> · <Project>`, in auto mode, never full-access. [docs/agents/issue-root-threads.md](../../../docs/agents/issue-root-threads.md) holds the model. In short:
+
+- Step 2's claim on a `ready` ticket is the Engineer subagent's (`/engineer` step 5), so its start check still sees `ready`. Step 4 runs in that subagent, step 5 in a new Reviewer subagent per round with a fresh context, its own checkout, and a model the root names that is not the Engineer's.
+- The root links the issue and the pull request and watches the pull request; it runs `/compact` between rounds.
+- The root sends the orchestrator one line when the status changes: `built`, `review pass`, `review fail`, `To merge` or `blocked`.
+
 ## Inputs
 
 From the human message, collect:
@@ -74,7 +82,7 @@ Follow [build/SKILL.md](../build/SKILL.md), which **reads** `### Plan` instead o
 
 The combined gates (`node scripts/gate.mjs pre-review <pr> --issue <KIT-n>` and, after the reviewer, `node scripts/gate.mjs review <pr> --issue <KIT-n>`) read Linear and are **not run** for a local ticket (ADR-0079). The commands above and the matrix validation below stand in for them.
 
-Spawn one Task (`subagent_type` `generalPurpose`, or `bugbot` only if the human asked for Bugbot). Prompt: read `.agents/skills/review/SKILL.md` and run it on this ticket's PR / merge-base diff, with the previous verdict comment and `lastReviewSha` when there is one. Return every hard finding; do not stop at three. Write the verdict comment body to a file outside the repo. The parent runs `node scripts/review-matrix.mjs validate <file>`, posts the file unchanged as a PR comment, and takes no verdict from an incomplete matrix or from a sub-agent that returned none.
+Spawn one Task (`subagent_type` `generalPurpose`, or `bugbot` only if the human asked for Bugbot). Prompt: read `.agents/skills/review/SKILL.md` and run it on this ticket's PR / merge-base diff, with the previous verdict comment and `lastReviewSha` when there is one. Return every hard finding; do not stop at three. When the change is high risk (ADR-0084 point 4), the prompt states the budget in `.agents/skills/review/BUDGET.md`: about 45 minutes from the reviewer's first message, sweeps one at a time, and `incomplete` for a criterion left unverified, after which the next reviewer gets the same head and only the criteria that verdict lists. Write the verdict comment body to a file outside the repo. The parent runs `node scripts/review-matrix.mjs validate <file>`, posts the file unchanged as a PR comment, and takes no verdict from an incomplete matrix or from a sub-agent that returned none.
 
 Parent aggregates:
 

@@ -22,7 +22,7 @@ Paths are relative to the private folder; a path outside it is refused (exit 2).
 
 Two sessions may write at the same time. On one machine a lock in the folder's `.git` lets one write at a time; a lock older than two minutes is taken over. Across machines, a push that loses the race is rebased onto the remote and pushed again, up to five times. When two sessions changed the same lines, the second is told `conflict: <paths> changed on origin`, its commit is undone and its change stays uncommitted in the folder. The next `fetch` (or session start) merges it with origin's text and leaves conflict markers in the file; from then on every command says `conflicted` and names the file. Edit the file to the text you want and `commit` it: a file that still holds markers is never committed. Nothing is resolved for you.
 
-A folder git left half done (a rebase or merge in progress, a detached HEAD or another branch, an `index.lock` left behind) is refused as `unfinished`, never synced. Paths are checked where they resolve on disk, comparing names the way the file system does; the folder's own `.git` is outside.
+`fetch`, `read`, `write` and `commit` refuse a folder git left half done as `unfinished` and push nothing. Each of these states has its own test: `rebase-merge` or `rebase-apply` in its `.git` (a stopped rebase, or a stopped `git am`), `MERGE_HEAD`, `CHERRY_PICK_HEAD`, `REVERT_HEAD`, a detached HEAD, another branch checked out, and an `index.lock` left behind. Paths are checked where they resolve on disk, comparing names the way the file system does; the folder's own `.git` is outside.
 
 Exit: 0 done, 1 not done (the reason on stderr, labelled `busy`, `unreachable`, `conflict`, `conflicted` or `unfinished`), 2 usage.
 

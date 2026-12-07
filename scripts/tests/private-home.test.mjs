@@ -346,7 +346,59 @@ const UNFINISHED = {
   "a detached HEAD": (dir) => git(dir, "checkout", "-q", "--detach"),
   "another branch checked out": (dir) => git(dir, "checkout", "-q", "-b", "side"),
   "a stale index lock": (dir) => writeFileSync(join(dir, ".git", "index.lock"), ""),
+  // The four below keep HEAD on main, so the refusal can only come from the state's own entry.
+  "rebase-merge and HEAD back on main": (dir, seed) => {
+    conflictingSides(dir, seed);
+    run(dir, "rebase", "--merge", "origin/main");
+    git(dir, "symbolic-ref", "HEAD", "refs/heads/main");
+    assertOnlyState(dir, "rebase-merge");
+  },
+  "rebase-apply from a stopped git am": (dir, seed) => {
+    conflictingSides(dir, seed);
+    writeFileSync(join(dir, "seed.patch"), git(seed, "format-patch", "-1", "--stdout") + "\n");
+    run(dir, "am", "seed.patch");
+    assertOnlyState(dir, "rebase-apply");
+  },
+  CHERRY_PICK_HEAD: (dir, seed) => {
+    conflictingSides(dir, seed);
+    run(dir, "cherry-pick", "origin/main");
+    assertOnlyState(dir, "CHERRY_PICK_HEAD");
+  },
+  REVERT_HEAD: (dir) => {
+    writeFileSync(join(dir, "notes", "a.md"), "one\nFIRST\nthree\n");
+    git(dir, "commit", "-q", "-am", "first");
+    writeFileSync(join(dir, "notes", "a.md"), "one\nSECOND\nthree\n");
+    git(dir, "commit", "-q", "-am", "second");
+    run(dir, "revert", "--no-edit", "HEAD~1");
+    assertOnlyState(dir, "REVERT_HEAD");
+  },
 };
+
+/** Origin and the folder each commit a different second line of notes/a.md; the folder has fetched. */
+function conflictingSides(dir, seed) {
+  writeFileSync(join(seed, "notes", "a.md"), "one\nSEED\nthree\n");
+  git(seed, "commit", "-q", "-am", "seed side");
+  git(seed, "push", "-q", "origin", "HEAD:main");
+  writeFileSync(join(dir, "notes", "a.md"), "one\nLOCAL\nthree\n");
+  git(dir, "commit", "-q", "-am", "local side");
+  git(dir, "fetch", "-q");
+}
+
+/** Runs a git command that is expected to stop half done, so its exit is not checked. */
+function run(dir, ...args) {
+  spawnSync("git", args, { cwd: dir, env: { ...process.env, ...IDENTITY } });
+}
+
+/** `entry` is in the folder's .git, HEAD is on main, and no other half-done state is there. */
+function assertOnlyState(dir, entry) {
+  const states = ["rebase-merge", "rebase-apply", "MERGE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD"];
+  assert.deepEqual(
+    states.filter((name) => existsSync(join(dir, ".git", name))),
+    [entry],
+  );
+  assert.equal(git(dir, "symbolic-ref", "HEAD"), "refs/heads/main");
+  assert.ok(!existsSync(join(dir, ".git", "index.lock")));
+}
 
 for (const [state, enter] of Object.entries(UNFINISHED)) {
   test(`a folder with ${state} is refused by fetch, read, write and commit`, () => {
