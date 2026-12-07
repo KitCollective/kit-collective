@@ -1,0 +1,53 @@
+name: Non-Claude review
+
+# Runs from the BASE branch (pull_request_target) and never checks out PR code, so a PR cannot
+# change the script that judges it. The merge_group job re-checks the same proof at the queue.
+on:
+  pull_request_target:
+    branches: [development, staging, production]
+    types: [opened, synchronize, reopened, ready_for_review]
+  merge_group:
+
+permissions:
+  contents: read
+  pull-requests: read
+  checks: write
+
+concurrency:
+  group: non-claude-review-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request_target' }}
+
+jobs:
+  review:
+    if: github.event_name == 'pull_request_target' && !github.event.pull_request.draft
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4 # base branch only; no PR ref
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Review the PR head with a non-Claude model
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+        run: node scripts/non-claude-review.mjs review "${{ github.event.pull_request.number }}"
+
+  # Required status check name. On a PR it only reports the review job's result through the check
+  # run the script writes; in the queue it verifies that proof for every PR in the group.
+  non-claude-review:
+    if: github.event_name == 'merge_group'
+    runs-on: ubuntu-latest
+    steps:
+      # The queue's BASE commit, not the merge group head: a PR cannot swap the script.
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.merge_group.base_sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Verify non-Claude review for every PR in the group
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MERGE_GROUP_BASE_SHA: ${{ github.event.merge_group.base_sha }}
+          MERGE_GROUP_HEAD_SHA: ${{ github.event.merge_group.head_sha }}
+        run: node scripts/non-claude-review.mjs queue

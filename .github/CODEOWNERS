@@ -1,0 +1,29 @@
+# Attention items: a pull request touching these needs Nicklas's approval in GitHub. The ruleset
+# `require_code_owner_review` enforces it, so it does not depend on an agent following the rule.
+# Keep in step with scripts/lib/review-risk.mjs (it picks the second non-Claude reviewer).
+/.claude/                         @eskobar95
+/.agents/                         @eskobar95
+/.github/                         @eskobar95
+/AGENTS.md                        @eskobar95
+/WORKFLOW.md                      @eskobar95
+/CONTEXT.md                       @eskobar95
+/docs/adr/                        @eskobar95
+/factory.config.json              @eskobar95
+/Dockerfile                       @eskobar95
+/scripts/gate.mjs                 @eskobar95
+/scripts/land-approved.mjs        @eskobar95
+/scripts/auto-land.mjs            @eskobar95
+/scripts/merge-lock.mjs           @eskobar95
+/scripts/check-agent-files.mjs    @eskobar95
+/scripts/check-pr-write-scope.mjs @eskobar95
+/scripts/check-workflow-secrets.mjs @eskobar95
+/scripts/non-claude-review.mjs    @eskobar95
+/scripts/lib/gate*.mjs            @eskobar95
+/scripts/lib/land-*.mjs           @eskobar95
+/scripts/lib/auto-land.mjs        @eskobar95
+/scripts/lib/review-risk.mjs      @eskobar95
+/packages/db/migrations/          @eskobar95
+/apps/admin/src/auth/             @eskobar95
+/apps/mobile/src/auth/            @eskobar95
+/apps/api/src/auth/               @eskobar95
+/apps/api/src/iap/                @eskobar95
