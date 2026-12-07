@@ -34,7 +34,7 @@ harness-v2/54 (one issue-root thread per issue, with the Engineer and the Review
 
 ## Relation to ADR-0084 and ADR-0079
 
-ADR-0084's auto-merge stands: agents carry a pull request to the end when no attention trigger applies, and the stack points (7 to 10) are untouched. Its list of what Nicklas is asked for (approving `ready`, merging high risk, `needs-decision`, promotion) becomes the triggers in point 5, which are wider. ADR-0084 point 1 still holds: the parts it names (the agents' own GitHub identity, the merge gate, the stack script) are built and proven before an unattended merge happens. This record is the text that says when a merge then waits for Nicklas.
+ADR-0084's auto-merge stands. This record does not suspend or delay it. When no attention trigger applies, an agent carries a pull request to the end through the merge queue. The attention triggers in point 5 are the only wait: an unattended merge does not wait for the agents' own GitHub identity, the merge gate or the stack script, and this record replaces the wait in ADR-0084 point 1 with those triggers. The stack points (7 to 10) are untouched. ADR-0084's list of what Nicklas is asked for (approving `ready`, merging high risk, `needs-decision`, promotion) becomes the triggers in point 5, which are wider.
 
 ## Consequences
 

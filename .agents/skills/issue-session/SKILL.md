@@ -1,6 +1,6 @@
 ---
 name: issue-session
-description: Desktop pipeline for one named ticket or a batch — build, isolated review with a fix loop, then hand the pull request to Nicklas. Sequential or parallel.
+description: Desktop pipeline for one named ticket or a batch — build, then a fix loop on the verdict of a Reviewer thread the Tech Lead starts, then report the pull request to the Tech Lead. Sequential or parallel.
 disable-model-invocation: true
 ---
 
@@ -8,14 +8,14 @@ disable-model-invocation: true
 
 Load `factory.config.json` then `WORKFLOW.md`. Resolve names from [../_shared/factory.md](../_shared/factory.md). The tracker contract is `docs/agents/issue-tracker.md`.
 
-Run the **pipeline** on the tickets the human named: build until `build` ends in pass, **fresh review** in an isolated sub-agent, **fix the class** when review returns work, then hand the pull request to Nicklas, who merges into `lanes.integration`. A **batch** is several tickets in one invocation — sequential or parallel.
+Run the **pipeline** on the tickets the human named: build until `build` ends in pass, then the **fresh review**, which the Tech Lead starts as a Reviewer thread of its own (this session does not spawn it), **fix the class** when the verdict returns work, and when the verdict is pass tell the Tech Lead. The merge into `lanes.integration` follows `WORKFLOW.md` `## Run, review and merge`: through the queue when no attention trigger applies, otherwise on Nicklas's exact "merge <n>". A **batch** is several tickets in one invocation — sequential or parallel.
 
 This skill is Desktop / Cloud Agent. Nothing dispatches by itself: the Tech Lead starts the thread this skill runs in, and only for the tickets named (`WORKFLOW.md`, `## Run, review and merge`).
 
 ## Factory twist
 
 - Follow [build/SKILL.md](../build/SKILL.md) by reading it. Do not slash-invoke `/build` (user-invoked skills cannot fire each other).
-- Invoke `/review` only inside a **fresh** Task sub-agent (empty conversation, judge only). The parent never treats its own reading of the diff as the pass verdict.
+- Never run `/review` in this session or in a sub-agent of it: it runs only in a fresh Reviewer thread the Tech Lead starts (empty conversation, judge only). This session never posts the verdict and never treats its own reading of the diff as the pass verdict.
 - Invoking this skill is **not** merge permission. A merge follows `WORKFLOW.md` `## Run, review and merge` and is done by an enqueue thread; this session never merges, never enqueues and never enables auto-merge itself. Follow [land/SKILL.md](../land/SKILL.md) only to verify a merge that happened.
 - Statuses are the ones in `docs/agents/issue-tracker.md`. Do not invent others. Only Nicklas moves `draft` to `ready`.
 - `/tdd`, `/signal-up`, `/diagnosing-bugs`, `/codebase-design` may run from inside the build follow-through (model-invoked).
@@ -82,9 +82,9 @@ Follow [build/SKILL.md](../build/SKILL.md), which **reads** `### Plan` instead o
 
 The combined gates (`node scripts/gate.mjs pre-review <pr> --issue <KIT-n>` and, after the reviewer, `node scripts/gate.mjs review <pr> --issue <KIT-n>`) read Linear and are **not run** for a local ticket (ADR-0079). The commands above and the matrix validation below stand in for them.
 
-The Reviewer is a thread the Tech Lead starts for each round (`WORKFLOW.md`, `## Run, review and merge`); where no Tech Lead thread exists, spawn one Task (`subagent_type` `generalPurpose`, or `bugbot` only if the human asked for Bugbot). Its prompt: read `.agents/skills/review/SKILL.md` and run it on this ticket's PR / merge-base diff, with the previous verdict comment and `lastReviewSha` when there is one. Return every hard finding; do not stop at three. When the change is high risk (ADR-0084 point 4), the prompt states the budget in `.agents/skills/review/BUDGET.md`: about 45 minutes from the reviewer's first message, sweeps one at a time, and `incomplete` for a criterion left unverified, after which the next reviewer gets the same head and only the criteria that verdict lists. Write the verdict comment body to a file outside the repo. The parent runs `node scripts/review-matrix.mjs validate <file>`, posts the file unchanged as a PR comment, and takes no verdict from an incomplete matrix or from a sub-agent that returned none.
+The Reviewer is a thread the Tech Lead starts for each round (`WORKFLOW.md`, `## Run, review and merge`). This session does not spawn it and does not post the verdict. The Tech Lead's brief tells it to read `.agents/skills/review/SKILL.md` and run it on this ticket's PR / merge-base diff, with the previous verdict comment and `lastReviewSha` when there is one, to return every hard finding (not the first three), and, when the change is high risk (ADR-0084 point 4), to keep the budget in `.agents/skills/review/BUDGET.md`: about 45 minutes from its first message, sweeps one at a time, and `incomplete` for a criterion left unverified, after which the next reviewer gets the same head and only the criteria that verdict lists. The Reviewer validates its matrix with `node scripts/review-matrix.mjs validate <file>` and posts the verdict comment unchanged. This session takes no verdict from an incomplete matrix or from a Reviewer that posted none.
 
-Parent aggregates:
+This session reads the verdict the Reviewer posted:
 
 - Hard findings, red required checks, or `CONFLICTING` → **fail**.
 - All axes clean, `MERGEABLE`, required checks green → **pass**.
@@ -103,7 +103,7 @@ Max three review rounds: a third fail sets `needs-decision` with the reason unde
 
 ### 7. Pass, merge and close
 
-Tick the Acceptance criteria `[x]` in the ticket file and push that as a ticket-file-only commit: `git diff <reviewed-sha>..HEAD --name-only` must show nothing else, and the required checks must be green again. Then give Nicklas the PR link and stop for this ticket. The merge is automatic when no attention trigger applies, otherwise it waits for his "merge <n>" (`WORKFLOW.md`).
+Tick the Acceptance criteria `[x]` in the ticket file and push that as a ticket-file-only commit: `git diff <reviewed-sha>..HEAD --name-only` must show nothing else, and the required checks must be green again. Then report the PR link to the Tech Lead and stop for this ticket. The merge is automatic when no attention trigger applies, otherwise it waits for his "merge <n>" (`WORKFLOW.md`).
 
 When the pull request is merged: follow [land/SKILL.md](../land/SKILL.md) (verify with `gh`, set `merged`), then [reap-worktree/SKILL.md](../reap-worktree/SKILL.md). Never rebase after the PR is open, and never rewrite a pushed branch.
 
