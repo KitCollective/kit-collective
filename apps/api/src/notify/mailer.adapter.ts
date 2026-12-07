@@ -10,5 +10,7 @@ export type OutboundMail = {
 };
 
 export interface MailerAdapter {
+  /** Set by an adapter that keeps the mail and delivers it to nobody. */
+  readonly recordsOnly?: boolean;
   send(mail: OutboundMail): Promise<void>;
 }

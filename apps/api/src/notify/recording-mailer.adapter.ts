@@ -8,6 +8,9 @@ export function resetRecordedMails(): void {
 }
 
 export class RecordingMailerAdapter implements MailerAdapter {
+  /** Every lane without `MAILER_ADAPTER=ses` gets this adapter. A test may stand it in for SES. */
+  recordsOnly = true;
+
   async send(mail: OutboundMail): Promise<void> {
     const replyTo = mailReplyTo();
     recordedMails.push(replyTo ? { ...mail, replyTo } : mail);

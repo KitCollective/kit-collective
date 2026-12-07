@@ -11,8 +11,10 @@ import { FastifyAdapter, type NestFastifyApplication } from "@nestjs/platform-fa
 import { Test } from "@nestjs/testing";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { AppModule } from "../dist/app.module.js";
+import { createMailerAdapter } from "../dist/notify/create-mailer.adapter.js";
 import type { OutboundMail } from "../dist/notify/mailer.adapter.js";
 import {
+  RecordingMailerAdapter,
   recordedMails,
   recordingMailer,
   resetRecordedMails,
@@ -159,6 +161,8 @@ beforeAll(async () => {
 
 beforeEach(() => {
   Object.assign(process.env, ENV);
+  // The recorder stands in for SES here; the not-sent test turns this back on.
+  recordingMailer.recordsOnly = false;
   resetRecordedMails();
   logged.length = 0;
   Logger.overrideLogger(captureLogger);
@@ -170,6 +174,7 @@ afterEach(() => {
 });
 
 afterAll(async () => {
+  recordingMailer.recordsOnly = true;
   await app.close();
   await handle.pool.end();
   for (const [key, value] of savedEnv) {
@@ -321,6 +326,55 @@ describe("the confirmation mail", () => {
     expect(await tokenRowsFor("nobase@example.com")).toEqual([]);
     expect(logged.filter((line) => line.includes("WEB_BASE_URL"))).toHaveLength(1);
     expect(logged.join("\n")).not.toContain("nobase@example.com");
+  });
+
+  it.each([
+    ["unset", undefined],
+    ["blank", "   "],
+  ])("sends nothing while EMAIL_LEGAL_LINE is %s", async (label, value) => {
+    const email = `nolegal-${label}@example.com`;
+    if (value === undefined) {
+      delete process.env.EMAIL_LEGAL_LINE;
+    } else {
+      process.env.EMAIL_LEGAL_LINE = value;
+    }
+
+    const response = await signUpAndSettle(email);
+
+    expect([response.statusCode, response.body]).toEqual([204, ""]);
+    expect(recordedMails).toEqual([]);
+    expect(await eventNames(email)).toEqual(["requested"]);
+    expect(await tokenRowsFor(email)).toEqual([]);
+    expect(logged.join("\n")).toContain("newsletter-confirm NOT SENT: EMAIL_LEGAL_LINE");
+    expect(logged.join("\n")).not.toContain(email);
+
+    // The mail that never left does not use up the limit.
+    process.env.EMAIL_LEGAL_LINE = LEGAL;
+    await signUpAndSettle(email);
+    expect(mailsTo(email)).toHaveLength(1);
+  });
+
+  it("records no sent mail without MAILER_ADAPTER=ses and says it was not sent", async () => {
+    vi.stubEnv("MAILER_ADAPTER", "");
+    // Without ses the API gets the recorder, and a recorder as built delivers to nobody.
+    expect(createMailerAdapter()).toBe(recordingMailer);
+    expect(new RecordingMailerAdapter().recordsOnly).toBe(true);
+    recordingMailer.recordsOnly = true;
+
+    const response = await signUpAndSettle("noses@example.com");
+
+    expect([response.statusCode, response.body]).toEqual([204, ""]);
+    expect(recordedMails).toEqual([]);
+    expect(await eventNames("noses@example.com")).toEqual(["requested"]);
+    expect(await tokenRowsFor("noses@example.com")).toEqual([]);
+    expect(logged.join("\n")).toContain("newsletter-confirm NOT SENT: MAILER_ADAPTER");
+    expect(logged.join("\n")).not.toContain("noses@example.com");
+
+    // The mail that never left does not use up the limit.
+    recordingMailer.recordsOnly = false;
+    await signUpAndSettle("noses@example.com");
+    expect(mailsTo("noses@example.com")).toHaveLength(1);
+    expect(await countOf("noses@example.com", "confirmation_sent")).toBe(1);
   });
 
   it("sends nothing to a Suspended User", async () => {

@@ -68,6 +68,12 @@ export class ConfirmationMailService implements OnModuleDestroy {
     if (!site) {
       return;
     }
+    const blocker = this.notifyService.consentMailBlocker();
+    if (blocker) {
+      // No link and no `confirmation_sent`: the ledger shows a request that was never mailed.
+      this.logger.warn(`Mail of kind newsletter-confirm NOT SENT: ${blocker}.`);
+      return;
+    }
     const token = newConfirmationToken();
     if (!(await this.reserve(email, requestId, token))) {
       return;

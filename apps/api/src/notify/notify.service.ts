@@ -5,6 +5,7 @@ import { eq } from "drizzle-orm";
 import { DB } from "../db/db.module.js";
 import { isSuspended } from "../moderation/blocked-peers.js";
 import { ModerationService } from "../moderation/moderation.service.js";
+import { hasLegalLine } from "./email-config.js";
 import { composeMail } from "./kinds/registry.js";
 import type { CollectorMailEvent, MailEvent } from "./mail-event.js";
 import { type ClassifiedMailKind, MAIL_PREFERENCE } from "./mail-preference.js";
@@ -29,6 +30,17 @@ export class NotifyService {
    */
   private async withheld(event: MailEvent): Promise<boolean> {
     return event.kind !== "code" && (await isSuspended(this.db, { email: event.to }));
+  }
+
+  /**
+   * Why a consent mail cannot go out on this lane, or undefined when it can. It must reach a real
+   * inbox and name its legal sender; a caller asks before it records anything about the mail.
+   */
+  consentMailBlocker(): string | undefined {
+    if (this.mailer.recordsOnly) {
+      return "MAILER_ADAPTER is not ses";
+    }
+    return hasLegalLine() ? undefined : "EMAIL_LEGAL_LINE is not set";
   }
 
   /** True when the mailer accepted the mail; false when it was withheld. Throws when it refuses. */
