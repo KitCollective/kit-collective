@@ -116,6 +116,48 @@ test("denies anything added around the one allowed command", () => {
   denied(`git push --force-with-lease=claude/x:${SHA} origin HEAD:claude/x $(rm -rf .)`);
 });
 
+test("denies a forced push however the command is spelled (git -C, quotes, git.exe, flag last)", () => {
+  denied("git -C . push -f origin main");
+  denied("git -C . push -f origin claude/x");
+  denied("git -C . push origin +HEAD:main");
+  denied("git -C . push origin +HEAD:claude/x");
+  denied('git push origin "+HEAD:claude/x"');
+  denied("git push origin '+HEAD:claude/x'");
+  denied("git.exe push -f origin claude/x");
+  denied("git.exe push origin +HEAD:claude/x");
+  denied("git -c user.name=x push origin claude/x --force");
+  denied("git -C . push origin claude/x --force-with-lease");
+  denied(`git -C . push --force-with-lease=claude/x:${SHA} origin HEAD:claude/x`);
+  denied("git push origin claude/x -f");
+  denied("git -C . push origin claude/x -fu");
+});
+
+test("denies a push to main, development, a release branch or a mirror, forced or not", () => {
+  denied("git push origin main");
+  denied("git push origin HEAD:main");
+  denied("git push origin HEAD:refs/heads/main");
+  denied("git push origin development");
+  denied("git push origin HEAD:development");
+  denied("git push origin :development");
+  denied('git push origin "HEAD:main"');
+  denied("git push origin release/1.0");
+  denied("git push origin HEAD:release/1.0");
+  denied("git push origin staging");
+  denied("git push origin production");
+  denied("git -C . push origin main");
+  denied("git push --mirror origin");
+});
+
+test("does not deny ordinary pushes whose names only look like those", () => {
+  allowed("git push -u origin claude/x");
+  allowed("git push origin HEAD:claude/release-notes");
+  allowed("git push origin claude/main-menu");
+  allowed("git push origin HEAD:claude/my-fix");
+  allowed("git push origin claude/a+b");
+  allowed("git push origin --delete claude/old-branch");
+  allowed("git -C ../other push origin claude/x");
+});
+
 test("keeps denying the other destructive commands", () => {
   denied("git reset --hard origin/development");
   denied("git clean -fd");

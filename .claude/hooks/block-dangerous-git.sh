@@ -42,13 +42,27 @@ if [[ "${COMMAND}" =~ $LEASED_PUSH ]] \
   allow
 fi
 
+# A push, wherever `push` stands after `git` (`git -C . push`, `git -c k=v push`, `git.exe push`),
+# within one command: `[^;&|]*` does not cross a separator. What follows is read inside it.
+PUSH='git(\.exe)?[[:space:]]+([^;&|]*[[:space:]])?push([[:space:]]|$)'
+# An argument of that push, after any others.
+ARG="${PUSH}([^;&|]*[[:space:]])?"
+
 PATTERNS=(
   'git[[:space:]]+push[[:space:]]+.*--force'
   'git[[:space:]]+push[[:space:]]+-f\b'
   'push[[:space:]]+--force'
-  # -f in any place or bundled (-fu), and a +refspec: both force a push without the word --force
-  'git[[:space:]]+push[[:space:]]+([^;&|]*[[:space:]])?-[a-zA-Z]*f[a-zA-Z]*([[:space:]]|$)'
-  'git[[:space:]]+push[[:space:]]+([^;&|]*[[:space:]])?\+[^[:space:]]'
+  # The force flags in any place after `push`: --force, --force-with-lease, --force-if-includes,
+  # -f and bundled short flags (-fu), and a +refspec (also quoted), which forces without a flag.
+  "${PUSH}[^;&|]*--force"
+  "${ARG}-[a-zA-Z]*f[a-zA-Z]*([[:space:]]|\$)"
+  "${ARG}[\"']?\\+[^[:space:]]"
+  # Whatever the flags, a push to main, master, development, staging, production or a release/
+  # branch, and a mirror push. The branch must stand alone or after a colon or refs/heads/, so
+  # claude/release-notes is not one.
+  "${ARG}[^[:space:]]*(:|refs/heads/)(main|master|development|staging|production|release/[^[:space:]\"']*)([[:space:]\"']|\$)"
+  "${ARG}[\"']?(main|master|development|staging|production|release/[^[:space:]\"']*)([[:space:]\"']|\$)"
+  "${PUSH}[^;&|]*--mirror"
   'git[[:space:]]+reset[[:space:]]+--hard'
   'reset[[:space:]]+--hard'
   'git[[:space:]]+clean[[:space:]]+-fd'
