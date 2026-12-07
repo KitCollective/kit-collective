@@ -8,6 +8,8 @@ import { resolveBash } from "../shell-command.mjs";
 
 const HOOK = join(dirname(fileURLToPath(import.meta.url)), "..", "block-dangerous-git.sh");
 const SHA = "0123456789abcdef0123456789abcdef01234567";
+const lease = (leaseRef, sha, dest) =>
+  `git push --force-with-lease=${leaseRef}:${sha} origin HEAD:${dest}`;
 
 const bash = resolveBash({
   platform: process.platform,
@@ -377,4 +379,271 @@ test("the runner allows, as Bash and as PowerShell, a commit whose message menti
       assert.equal(result.status, 0, `${tool}: ${command}\n${result.stderr}`);
     }
   }
+});
+
+// Review round 3. Finding 1: something other than the command's words decides what git runs (an
+// alias from a config file that a variable, `-c` or `git config` chose). Finding 2: a character
+// the reader does not model ends or splits a push. Each class is closed from the deny side: only
+// known shapes pass.
+const FAIL_CLOSED = {
+  "a git subcommand that is not one of git's own commands": {
+    denied: [
+      "git up -f origin main",
+      "git st",
+      "git Push origin main",
+      "git psuh origin main",
+      "Start-Process git -ArgumentList 'push -f origin main'",
+      "& git up origin main",
+      "git ,push -f origin main",
+      "git send-pack origin main",
+      "git http-push https://x/repo.git main",
+      "git subtree push --prefix=x origin main",
+      "pnpm exec git subtree push --prefix=x origin main",
+      "npx git send-pack origin main",
+      "git-send-pack origin claude/x",
+      "git for-each-repo --config=maintenance.repo push -f origin main",
+      "git --exec-path=/tmp/x push origin claude/x",
+      "git --unknown-option status",
+    ],
+    runner: ["git up -f origin main", "Start-Process git -ArgumentList 'push -f origin main'"],
+  },
+  "a variable that moves where git reads its config or finds its programs": {
+    denied: [
+      "GIT_CONFIG_GLOBAL=/tmp/x git up origin main",
+      "GIT_CONFIG_SYSTEM=/tmp/x git status",
+      "HOME=/tmp/x git status",
+      "env XDG_CONFIG_HOME=/tmp/x git status",
+      "export GIT_CONFIG_GLOBAL=/tmp/x; git status",
+      "export HOME=/tmp/x && git log",
+      "$env:GIT_CONFIG_GLOBAL = 'C:\\x'; git status",
+      "${env:HOME}='C:\\x'; git status",
+      "Set-Item env:USERPROFILE C:\\x; git status",
+      "Set-Item -Path Env:\\HOMEPATH -Value x; git status",
+      'cmd /c "set HOMEDRIVE=X:&& git status"',
+      "set GIT_DIR=x& git status",
+      "GIT_COMMON_DIR=x git status",
+      "GIT_EXEC_PATH=/tmp git status",
+      "read -r HOME <<< /tmp; git status",
+      "for HOME in /tmp; do git status; done",
+      ": ${GIT_CONFIG_GLOBAL:=/tmp/x}; git status",
+      "[Environment]::SetEnvironmentVariable('HOME','C:\\x'); git status",
+    ],
+    runner: ["GIT_CONFIG_GLOBAL=/tmp/x git up origin main", "$env:HOME = 'C:\\x'; git status"],
+  },
+  "a -c key that is not on the short list of harmless keys": {
+    denied: [
+      "git -c core.pager=x log",
+      "git -c credential.helper=x fetch",
+      "git -c core.sshCommand=x fetch",
+      "git -c include.path=/tmp/x status",
+      'git -c "alias.up=push" up',
+      "git -calias.up=push up",
+      "git --config-env=core.pager=X log",
+      "git clone -c alias.up=push https://x/repo.git y",
+      "git clone --config=remote.origin.push=+HEAD:main https://x/repo.git",
+    ],
+    runner: ["git -c core.pager=x log", "git -c include.path=/tmp/x status"],
+  },
+  "a git config that writes an alias, a push setting or an include": {
+    denied: [
+      "git config alias.up push",
+      'git config --global alias.up "push -f"',
+      "git config set alias.up push",
+      "git config remote.origin.push +HEAD:refs/heads/main",
+      "git config remote.origin.mirror true",
+      "git config push.default matching",
+      "git config include.path /tmp/x",
+      "git config --global includeIf.gitdir:/x/.path /tmp/y",
+      "git config --rename-section alias x",
+      "git config -e",
+      "git config help.autocorrect 1",
+    ],
+    runner: ["git config alias.up push", "git config push.default matching"],
+  },
+  "syntax the reader does not model touching a push": {
+    denied: [
+      "git push origin claude/x ('main')",
+      'git push origin claude/x ("HEAD:main")',
+      'git push origin claude/x @("main")',
+      "git push origin claude/x @a",
+      "git push origin claude/x,main",
+      "git push -o x,main origin claude/x",
+      "git push --push-option x,main origin claude/x",
+      "echo 'git up' | python3 x.py",
+      "git push origin claude/x {main}",
+      "git push origin claude/x [main]",
+      "git push origin claude/x --% -f",
+      "git push origin claude/x ma^in",
+      "git push origin claude/x %BR%",
+      "git push origin claude/x <# x #> main",
+      "<# x #> git push origin main",
+      "git ('push') -f origin main",
+      "git push ('origin') main",
+      '&"git"push origin main',
+      "git push origin claude/x \u2018main\u2019",
+      "git push origin claude/x\u00a0main",
+      "git push origin claude/x \u2013f",
+      "git push origin claude/x <<< main",
+      "(git push origin claude/x)",
+      "$(git push origin claude/x)",
+      'pwsh -c "git push origin claude/x" main',
+      'ssh host "git push origin claude/x" main',
+      "saps git 'push -f origin main'",
+      "printf '%s main' 'git push origin claude/x' | sh",
+      'echo main | xargs pwsh -c "git push origin claude/x"',
+      '$(echo "git push origin claude/x" main)',
+      "(echo 'git up') | sh",
+      "{ echo 'git up'; } | sh",
+      ". <(echo 'git up')",
+      "echo main | xargs git push origin claude/x",
+      "timeout 60 git push origin claude/x",
+      "git push origin ~+",
+      "iex ('gi'+'t push -f origin main')",
+      "$g = 'git'; & $g up -f origin main",
+      "pwsh -EncodedCommand ZwBpAHQAIABwAHUAcwBoAA==",
+    ],
+    runner: ["git push origin claude/x ('main')", "git ('push') -f origin main"],
+  },
+};
+
+for (const [group, { denied: spellings, runner }] of Object.entries(FAIL_CLOSED)) {
+  test(`denies ${group}`, () => {
+    const results = spellings.map((command) => ({ command, ...runHook(command) }));
+    const passed = results.filter((r) => r.permission !== "deny" || r.status !== 2);
+    assert.deepEqual(
+      passed.map((r) => r.command),
+      [],
+    );
+    const denials = results.length - passed.length;
+    assert.ok(denials > 0);
+    assert.equal(denials, spellings.length);
+  });
+
+  test(`the runner denies, as Bash and as PowerShell, ${group}`, () => {
+    const results = runner.flatMap((command) =>
+      TOOLS.map((tool) => ({ tool, command, ...runRunner(tool, command) })),
+    );
+    const passed = results.filter(
+      (r) => r.status !== 2 || !r.stderr.includes("BLOCKED: destructive git"),
+    );
+    assert.deepEqual(
+      passed.map((r) => `${r.tool}: ${r.command}`),
+      [],
+    );
+    const denials = results.length - passed.length;
+    assert.ok(denials > 0);
+    assert.equal(denials, runner.length * TOOLS.length);
+  });
+}
+
+const HEREDOC_COMMIT =
+  "git commit -m \"$(cat <<'EOF'\nhooks: deny a push wrapped in (parentheses)\n\nA push to main stays blocked; a push (forced or not) is read word by word.\nEOF\n)\"";
+
+const EVERYDAY = [
+  HEREDOC_COMMIT,
+  'echo "$(git rev-parse HEAD)"',
+  "(cd x && git status)",
+  "git status",
+  "git diff --stat origin/development...HEAD",
+  "git log --oneline -5",
+  "git add -A",
+  'git commit -m "fix: x"',
+  "git fetch origin",
+  "git pull --ff-only",
+  "git merge origin/development --no-edit",
+  "git rebase origin/development",
+  "git worktree add ../x -b claude/x",
+  "git worktree remove ../x",
+  "git rev-parse HEAD",
+  "git rev-list --count HEAD..origin/development",
+  "git show HEAD --stat",
+  "git branch -a",
+  "git switch -c claude/x",
+  "git checkout claude/x",
+  "git restore --staged x.md",
+  'git stash push -u -m "wip"',
+  "git stash list --format='%H %gs'",
+  "git stash apply stash@{0}",
+  "git tag v1.0",
+  "git remote -v",
+  "git config --get remote.origin.url",
+  "git config --get-regexp alias",
+  "git config user.email x@y",
+  "git ls-files",
+  "git check-ref-format --branch claude/x",
+  "git cherry-pick abc123",
+  "git revert --no-edit abc123",
+  "git blame x.md",
+  "git describe --tags",
+  "git init",
+  "git clone https://github.com/x/y.git",
+  "git submodule update --init",
+  "git -c core.autocrlf=false status",
+  "git -c color.ui=always log",
+  "git --version",
+  "git log @{u}..HEAD",
+  "git push origin claude/x 2>&1 | tail -3",
+  'git -C "$HOME/repo" status',
+  "cd $env:USERPROFILE; git status",
+  "Set-Location $HOME; git status",
+  'grep -E "^\\s+[+-] +\'|expected|Error" out.txt | head -30',
+  'grep -rn "git push" docs',
+  'Write-Output "git push is blocked"',
+  'bash -c "git push origin claude/x"',
+  'git commit -m "git hooks: deny more"',
+  "git commit -F - <<'EOF'\nhooks: fail closed\n\ngit hooks and git up are words in prose here.\nEOF",
+];
+
+test("allows the everyday git commands, a heredoc commit and git inside $(...) or (...)", () => {
+  const results = EVERYDAY.map((command) => ({ command, ...runHook(command) }));
+  assert.deepEqual(
+    results.filter((r) => r.permission !== "allow" || r.status !== 0).map((r) => r.command),
+    [],
+  );
+});
+
+test("the runner allows, as Bash and as PowerShell, a heredoc commit and git inside (...)", () => {
+  for (const command of [HEREDOC_COMMIT, "(cd x && git status)", 'echo "$(git rev-parse HEAD)"']) {
+    for (const tool of TOOLS) {
+      const result = runRunner(tool, command);
+      assert.equal(result.status, 0, `${tool}: ${command}\n${result.stderr}`);
+    }
+  }
+});
+
+// Each condition of the leased exception on its own: every other condition holds.
+test("leased push: denies a lease whose branch is not the destination", () => {
+  denied(lease("claude/x", SHA, "claude/y"));
+  denied(lease("engineer/x", SHA, "claude/x"));
+});
+
+test("leased push: denies a destination outside claude/", () => {
+  denied(lease("main", SHA, "main"));
+  denied(lease("claudex/y", SHA, "claudex/y"));
+  denied(lease("x/claude/y", SHA, "x/claude/y"));
+});
+
+test("leased push: denies a branch with .. in it", () => {
+  denied(lease("claude/a..b", SHA, "claude/a..b"));
+});
+
+test("leased push: denies a branch with a trailing slash", () => {
+  denied(lease("claude/x/", SHA, "claude/x/"));
+});
+
+test("leased push: denies a branch with a character outside A-Za-z0-9._/-", () => {
+  denied(lease("claude/x~1", SHA, "claude/x~1"));
+});
+
+test("leased push: denies a sha of 39 or 41 characters", () => {
+  denied(lease("claude/x", SHA.slice(0, 39), "claude/x"));
+  denied(lease("claude/x", `${SHA}0`, "claude/x"));
+});
+
+test("leased push: denies an upper-case sha", () => {
+  denied(lease("claude/x", SHA.toUpperCase(), "claude/x"));
+});
+
+test("leased push: denies a sha with a character that is not hex", () => {
+  denied(lease("claude/x", `${SHA.slice(0, 39)}g`, "claude/x"));
 });
