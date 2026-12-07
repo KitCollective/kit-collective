@@ -4,6 +4,7 @@ import type { CollectionJersey } from "@kit/api-contract";
 import { describe, expect, it } from "vitest";
 import { legalRows } from "../src/links/legal-links";
 import { copy } from "../src/locales";
+import { settings as settingsEn } from "../src/locales/en/settings";
 import { exportPreview } from "../src/profile/export-view-model";
 import { helpContact, helpQuestions } from "../src/profile/help-view-model";
 
@@ -41,12 +42,32 @@ describe("links that do not exist yet", () => {
 });
 
 describe("Hjælp og kontakt", () => {
-  it("answers the four short questions, naming the store the subscription is held in", () => {
+  it("answers the five short questions, naming the store the subscription is held in", () => {
     const questions = helpQuestions("android");
 
-    expect(questions).toHaveLength(4);
+    expect(questions.map((question) => question.id)).toEqual([
+      "visible",
+      "bids",
+      "block",
+      "messages",
+      "subscription",
+    ]);
     expect(questions.at(-1)?.answer).toContain("Google Play");
     expect(helpQuestions("ios").at(-1)?.answer).toContain("App Store");
+  });
+
+  it("says Staff reads only a reported conversation, with a reason, and records every read (ADR-0075)", () => {
+    const messages = helpQuestions("ios").find((question) => question.id === "messages");
+
+    expect(messages?.question).toBe("Kan KitCollective læse mine beskeder?");
+    expect(messages?.answer).toBe(
+      "Kun hvis en samler anmelder jeres samtale. Så kan en medarbejder hos KitCollective læse netop den samtale for at behandle anmeldelsen. Det kræver en begrundelse, og hver læsning bliver registreret med medarbejderens navn. En samtale, som ingen har anmeldt, læser vi aldrig.",
+    );
+    expect(settingsEn.help.questions.messages).toEqual({
+      question: "Can KitCollective read my messages?",
+      answer:
+        "Only if a collector reports your conversation. Then someone at KitCollective can read that one conversation to handle the report. It takes a reason, and every read is recorded with their name. We never read a conversation nobody has reported.",
+    });
   });
 });
 
