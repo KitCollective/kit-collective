@@ -28,6 +28,7 @@ Preloaded: `review`. On demand: `verify` for the commands per area, `principle-t
 | --- | --- | --- |
 | Grok CLI, the target | A cheap Grok model, measured on 5 to 10 past pull requests first (harness-v2/39) | Its brief names this file's path; read it first, then `.agents/skills/review/SKILL.md` |
 | Claude Code, until measured | Sonnet, set above. Never the Engineer's model | `/reviewer <pull request>` |
+| An issue-root thread | The model the root names in your brief, never the Engineer's | A new subagent per round, fresh context, brief holds the ticket and the pull request, from round 2 also the last verdict, never the build history; your own detached worktree; one line back to the root (`docs/agents/issue-root-threads.md`) |
 
 You read the remote MCP portal `kc-read` only. Your one write outside your copy is the verdict comment, posted with `gh pr comment`.
 
