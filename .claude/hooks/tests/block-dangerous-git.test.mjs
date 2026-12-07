@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
-import { existsSync } from "node:fs";
+import { spawn, spawnSync } from "node:child_process";
+import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
@@ -648,4 +648,233 @@ test("leased push: denies an upper-case sha", () => {
 
 test("leased push: denies a sha with a character that is not hex", () => {
   denied(lease("claude/x", `${SHA.slice(0, 39)}g`, "claude/x"));
+});
+
+// Review round 4: a transport endpoint updates a ref in another repository without the word push.
+// The list is read from the doc, so the doc, the code and these tests name the same commands.
+const DOC = join(dirname(HOOK), "..", "..", "docs", "agents", "error-ratcheting.md");
+const ALWAYS_DENIED = [
+  ...(/always-denied list: ([^.]+)\./.exec(readFileSync(DOC, "utf8"))?.[1] ?? "").matchAll(
+    /`([a-z0-9-]+)`/g,
+  ),
+].map((m) => m[1]);
+
+function runRunnerAsync(tool, command) {
+  return new Promise((done) => {
+    const child = spawn(process.execPath, [RUNNER]);
+    let stderr = "";
+    child.stderr.on("data", (c) => {
+      stderr += c;
+    });
+    child.on("close", (status) => done({ tool, command, status, stderr }));
+    child.stdin.end(JSON.stringify({ tool_name: tool, tool_input: { command } }));
+  });
+}
+
+function runHookAsync(command) {
+  return new Promise((done) => {
+    const child = spawn(bash, [HOOK]);
+    let stdout = "";
+    child.stdout.on("data", (c) => {
+      stdout += c;
+    });
+    child.on("close", (status) => {
+      let permission = "invalid";
+      try {
+        permission = JSON.parse(stdout.trim().split("\n").pop() || "{}").permission;
+      } catch {}
+      done({ command, status, permission });
+    });
+    child.stdin.end(JSON.stringify({ command }));
+  });
+}
+
+async function runnerDenies(commands) {
+  const results = await Promise.all(
+    commands.flatMap((command) => TOOLS.map((tool) => runRunnerAsync(tool, command))),
+  );
+  const passed = results.filter(
+    (r) => r.status !== 2 || !r.stderr.includes("BLOCKED: destructive git"),
+  );
+  assert.deepEqual(
+    passed.map((r) => `${r.tool}: ${r.command}`),
+    [],
+  );
+  assert.equal(results.length - passed.length, commands.length * TOOLS.length);
+}
+
+test("the doc and the hook name the same always-denied transport commands", () => {
+  const hook = readFileSync(HOOK, "utf8");
+  const inCode = [
+    ...(/const ALWAYS_DENIED = new Set\(\[([^\]]*)\]/.exec(hook)?.[1] ?? "").matchAll(/"([^"]+)"/g),
+  ].map((m) => m[1]);
+  assert.ok(ALWAYS_DENIED.length >= 20);
+  assert.deepEqual([...inCode].sort(), [...ALWAYS_DENIED].sort());
+});
+
+for (const cmd of ALWAYS_DENIED) {
+  const forms = [
+    `git ${cmd} x`,
+    `git -C . ${cmd.toUpperCase()} x`,
+    `pnpm exec git ${cmd} x`,
+    `git-${cmd} x`,
+    `"C:\\Program Files\\Git\\mingw64\\libexec\\git-core\\git-${cmd}.exe" x`,
+    `/USR/LIB/GIT-CORE/GIT-${cmd.toUpperCase()}.EXE x`,
+    `ssh git@github.com git-${cmd} 'x.git'`,
+    `ssh host "git ${cmd} --stateless-rpc x.git"`,
+  ];
+
+  test(`denies the transport command ${cmd} as git ${cmd}, git-${cmd}, a path, .exe, any case and over ssh`, async () => {
+    const results = await Promise.all(forms.map((command) => runHookAsync(command)));
+    assert.deepEqual(
+      results.filter((r) => r.permission !== "deny" || r.status !== 2).map((r) => r.command),
+      [],
+    );
+  });
+
+  test(`the runner denies, as Bash and as PowerShell, the transport command ${cmd}`, async () => {
+    await runnerDenies([`git ${cmd} x`, `git-${cmd}.exe x`]);
+  });
+}
+
+const TRANSPORT_OPTIONS = [
+  "git fetch --upload-pack=git-receive-pack origin",
+  "git fetch --upload-pack x origin",
+  "git pull --upload-pack=x origin claude/x",
+  "git clone -u x https://x/repo.git",
+  "git clone --upload-pack=x https://x/repo.git",
+  "git ls-remote --upload-pack=x origin",
+  "git ls-remote -u x origin",
+  "git archive --remote=origin --exec=x HEAD",
+  "git fetch-pack --exec=x origin",
+  "GIT_PROJECT_ROOT=/tmp REQUEST_METHOD=POST git http-backend",
+];
+
+test("denies an option that names the program run at the other end of the transport", () => {
+  const results = TRANSPORT_OPTIONS.map((command) => ({ command, ...runHook(command) }));
+  assert.deepEqual(
+    results.filter((r) => r.permission !== "deny" || r.status !== 2).map((r) => r.command),
+    [],
+  );
+});
+
+test("the runner denies, as Bash and as PowerShell, an option that names the far program", async () => {
+  await runnerDenies(["git fetch --upload-pack=x origin", "git clone -u x https://x/repo.git"]);
+});
+
+// Review round 4: shapes of criteria 2 and 3 the reader let through.
+const ROUND4_DENIED = [
+  "git push origin main:HEAD",
+  "git push origin HEAD:refs/heads/HEAD",
+  "git push origin --delete HEAD",
+  "git config --list --add alias.up push",
+  "git config --get --edit",
+  "git config --get alias.up --unset",
+  "git config --global edit",
+  "echo git up | sh",
+  "echo git up | bash -s",
+  "echo git up |& sh",
+  "Get-Content x.txt | iex",
+  "printf 'git up' | xargs sh -c",
+];
+
+test("denies a push to the remote HEAD, a config write behind a read flag, and text piped to a shell", () => {
+  const results = ROUND4_DENIED.map((command) => ({ command, ...runHook(command) }));
+  assert.deepEqual(
+    results.filter((r) => r.permission !== "deny" || r.status !== 2).map((r) => r.command),
+    [],
+  );
+});
+
+test("the runner denies, as Bash and as PowerShell, a push to the remote HEAD and text piped to a shell", async () => {
+  await runnerDenies(["git push origin main:HEAD", "echo git up | sh"]);
+});
+
+// Ordinary shell without git: the git reading must not deny it.
+const GIT_FREE = [
+  'H=abc; [ "$H" = abc ] && echo ok',
+  '[ "$H" = "abc" ] && echo ok',
+  'H=$(date) && echo "head $H"',
+  '[[ -n "$H" && $H == a* ]] && echo yes',
+  "[ -f package.json ] || exit 1",
+  "test -f package.json && echo found",
+  "if [ -d node_modules ]; then echo yes; elif [ -f x ]; then echo x; else echo no; fi",
+  'for f in *.md; do echo "$f"; done',
+  'while read -r line; do echo "$line"; done < list.txt',
+  "until [ -f done.txt ]; do sleep 1; done",
+  'case "$1" in a) echo a ;; b|c) echo b ;; *) echo other ;; esac',
+  "n=$((1 + 2)); echo $n",
+  "echo $((2 * 3))",
+  "((n += 1))",
+  "count=$(ls | wc -l)",
+  "x=1; y=2; [ $x -lt $y ] && echo less",
+  'NAME="a b" && echo "$NAME"',
+  'greet() { echo "hi $1"; }; greet you',
+  "ls -la | grep md | head -5",
+  "pnpm -s check || bash scripts/report.sh",
+  'node --test --test-skip-pattern="hook|ordinary PowerShell|a lone" x.test.mjs',
+  "cat <<'EOF' > notes.txt\nline one\nEOF",
+  "export NODE_ENV=test && pnpm test",
+  'PATH="$PATH:/usr/local/bin" node -v',
+  'sha=$(git rev-parse HEAD) && echo "$sha"',
+  'out=$(pnpm -s check 2>&1); echo "$out" | tail -3',
+  "git config alias.up",
+  "git config --global alias.up",
+  "git config --get-regexp '^alias\\.'",
+  "git push origin claude/x < /dev/null",
+  'git rebase --exec "pnpm test" origin/development',
+];
+
+test("allows ordinary shell without git: [ ], test, assignment, if, for, while, case, $(...), arithmetic, functions, pipes, heredocs", () => {
+  const results = GIT_FREE.map((command) => ({ command, ...runHook(command) }));
+  assert.deepEqual(
+    results.filter((r) => r.permission !== "allow" || r.status !== 0).map((r) => r.command),
+    [],
+  );
+});
+
+// PowerShell reads a `$x` that starts a statement as a value, not as a command to run.
+const POWERSHELL_FREE = [
+  "$x = Get-Date; Write-Output $x",
+  "Get-ChildItem -Recurse -Filter *.md | Select-Object -First 5",
+  "if ($LASTEXITCODE -ne 0) { exit 1 }",
+  "if ($x -eq 1) { Write-Output one }",
+  "$files = Get-ChildItem; foreach ($f in $files) { $f.Name }",
+  "$items | ConvertTo-Json",
+  "$result.Count",
+  "Get-Content package.json | ConvertFrom-Json | Select-Object -ExpandProperty name",
+  "Test-Path .git",
+  'H=abc; [ "$H" = abc ] && echo ok',
+];
+
+test("the runner allows, as Bash, ordinary shell without git", async () => {
+  const results = await Promise.all(GIT_FREE.slice(0, 12).map((c) => runRunnerAsync("Bash", c)));
+  assert.deepEqual(
+    results.filter((r) => r.status !== 0).map((r) => `${r.command}\n${r.stderr}`),
+    [],
+  );
+});
+
+test("the runner allows, as PowerShell, ordinary PowerShell without git", async () => {
+  const results = await Promise.all(POWERSHELL_FREE.map((c) => runRunnerAsync("PowerShell", c)));
+  assert.deepEqual(
+    results.filter((r) => r.status !== 0).map((r) => `${r.command}\n${r.stderr}`),
+    [],
+  );
+});
+
+test("a lone $x that starts a command stays denied outside PowerShell, and after & in PowerShell", async () => {
+  denied("$x up -f origin main");
+  denied("H=1 $g up");
+  const results = await Promise.all([
+    runRunnerAsync("Bash", "$g up -f origin main"),
+    runRunnerAsync("PowerShell", "& $g up -f origin main"),
+    runRunnerAsync("PowerShell", "$g = 'git'; & $g up -f origin main"),
+  ]);
+  assert.deepEqual(
+    results
+      .filter((r) => r.status !== 2 || !r.stderr.includes("BLOCKED: destructive git"))
+      .map((r) => `${r.tool}: ${r.command}`),
+    [],
+  );
 });

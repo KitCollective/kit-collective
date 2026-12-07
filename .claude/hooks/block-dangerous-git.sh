@@ -21,32 +21,38 @@ INPUT=$(cat || true)
 # seen.
 OUTPUT=$(printf '%s' "$INPUT" | node -e '
 const PROTECTED = /^(main|master|development|staging|production|release\/.*)$/;
-// git --list-cmds=main on Git 2.5x, without push (read below) and the commands that update a
-// remote ref or run git again under another word (send-pack, http-push, subtree, for-each-repo,
-// remote-ext, remote-fd). Any other subcommand may be an alias, and an alias may be a push.
+// The PowerShell tool: a statement that starts with `$x` is a value there, not a command.
+let POWERSHELL = false;
+// git --list-cmds=main on Git 2.5x, without push (read below) and without ALWAYS_DENIED. Any other
+// subcommand may be an alias, and an alias may be a push.
 const GIT_COMMANDS = new Set(
   ("add am annotate apply archive backfill bisect blame branch bugreport bundle cat-file check-attr " +
     "check-ignore check-mailmap check-ref-format checkout checkout--worker checkout-index cherry " +
     "cherry-pick citool clean clone column commit commit-graph commit-tree config count-objects " +
-    "credential credential-cache credential-cache--daemon credential-store credential-wincred daemon " +
+    "credential credential-cache credential-cache--daemon credential-store credential-wincred " +
     "describe diagnose diff diff-files diff-index diff-pairs diff-tree difftool difftool--helper " +
     "fast-export fast-import fetch fetch-pack filter-branch fmt-merge-msg for-each-ref format-patch " +
     "format-rev fsck fsck-objects fsmonitor--daemon gc get-tar-commit-id grep gui gui--askpass " +
-    "gui--askyesno gui.tcl hash-object help history hook http-backend http-fetch imap-send " +
+    "gui--askyesno gui.tcl hash-object help history hook http-fetch imap-send " +
     "index-pack init init-db interpret-trailers last-modified log ls-files ls-remote ls-tree mailinfo " +
     "mailsplit maintenance merge merge-base merge-file merge-index merge-octopus merge-one-file " +
     "merge-ours merge-recursive merge-recursive-ours merge-recursive-theirs merge-resolve " +
     "merge-subtree merge-tree mergetool mktag mktree multi-pack-index mv name-rev notes pack-objects " +
     "pack-redundant pack-refs patch-id pickaxe prune prune-packed pull quiltimport range-diff " +
-    "read-tree rebase receive-pack reflog refs remote remote-ftp remote-ftps remote-http " +
-    "remote-https repack replace replay repo request-pull rerere reset restore rev-list rev-parse " +
+    "read-tree rebase reflog refs remote " +
+    "repack replace replay repo request-pull rerere reset restore rev-list rev-parse " +
     "revert rm send-email sh-i18n--envsubst shortlog show show-branch show-index show-ref " +
     "sparse-checkout stage stash status stripspace submodule submodule--helper survey switch " +
     "symbolic-ref tag unpack-file unpack-objects update update-index update-ref update-server-info " +
-    "upload-archive upload-archive--writer upload-pack url-parse var verify-commit verify-pack " +
+    "url-parse var verify-commit verify-pack " +
     "verify-tag version web--browse whatchanged worktree write-tree").split(" "),
 );
-const PUSHERS = new Set(["send-pack", "http-push", "subtree", "for-each-repo", "remote-ext", "remote-fd"]);
+// Ends and servers of the push transport, and commands that run git again under another word:
+// each updates a ref in another repository without the word push. The list in
+// docs/agents/error-ratcheting.md item 1 is this one; a test compares them.
+const ALWAYS_DENIED = new Set(["cvsserver", "daemon", "for-each-repo", "http-backend", "http-push", "p4", "receive-pack", "remote-ext", "remote-fd", "remote-ftp", "remote-ftps", "remote-http", "remote-https", "send-pack", "shell", "subtree", "svn", "upload-archive", "upload-archive--writer", "upload-pack"]);
+// Options that name the program run at the other end of the transport.
+const FAR_PROGRAM = /^--(upload-pack|receive-pack)(=|$)/;
 const GIT_FLAGS = new Set(["--no-pager", "-p", "--paginate", "-P", "--no-replace-objects", "--bare", "--literal-pathspecs", "--glob-pathspecs", "--noglob-pathspecs", "--icase-pathspecs", "--no-optional-locks", "--no-advice", "--no-lazy-fetch", "--version", "-v", "--help", "-h", "--exec-path", "--html-path", "--man-path", "--info-path"]);
 const GIT_ARG_FLAGS = new Set(["-C", "-c", "--git-dir", "--work-tree", "--namespace", "--list-cmds", "--attr-source"]);
 // The only keys a -c (or clone --config) may set.
@@ -54,6 +60,7 @@ const SAFE_CONFIG = /^(user\.(name|email)|core\.(autocrlf|symlinks|quotepath|lon
 // Keys a git config write may not touch; reading them stays allowed.
 const CONFIG_WRITE_BAD = /^(alias|push|include|includeif|branch|remote)(\.|$)|^help\.autocorrect$/i;
 const CONFIG_READ = new Set(["--get", "--get-all", "--get-regexp", "--get-urlmatch", "-l", "--list", "get", "list"]);
+const CONFIG_WRITE = new Set(["--add", "--unset", "--unset-all", "--replace-all", "--rename-section", "--remove-section", "set", "unset", "rename-section", "remove-section"]);
 // Words that may stand before git in a push: shell keywords, a PowerShell assignment, `env`.
 const PUSH_PREFIX = new Set(["{", "!", "then", "do", "else", "elif", "if", "while", "until", "time", "nohup", "command", "exec", "sudo", "env", ".", "="]);
 // Words before git that are not prose: then git is a command and its subcommand must be git'\''s own.
@@ -82,6 +89,8 @@ const DATA = new Set(["cat", "echo", "printf", "grep", "egrep", "fgrep", "rg", "
 const GIT_DATA = new Set(["commit", "tag", "log", "show", "grep", "notes", "stash", "merge", "shortlog"]);
 // Commands that add words to the command they run.
 const APPENDERS = new Set(["xargs", "parallel", "find"]);
+// Words that may stand before a `[[` that starts a command.
+const TEST_LEAD = new Set(["if", "elif", "while", "until", "!", "then", "do", "else", "{"]);
 const shellish = (t) => /[\s;&|()<>`$]/.test(t);
 /** A command whose words are only printed or searched: not piped on, and nothing adds words. */
 const dataCommand = (words, close) => {
@@ -104,14 +113,21 @@ function commands(text, depth, wrapped, trust) {
   let drop = false;
   let open = "";
   let input = false;
+  let test = false;
   const heredocs = [];
   const nested = (inner, wrap) => { if (depth < 4) out.push(...commands(inner, depth + 1, wrapped || wrap, trust)); };
   const start = (i) => { word ??= { text: "", raw: "", odd: false, at: i }; };
   const end = (i) => {
     if (word) {
       word.raw = text.slice(word.at, i);
-      if (!drop) words.push(word);
-      else if (shellish(word.text)) nested(word.text, true);
+      // `[` and `[[` alone are the test command, not a pattern. Between a `[[` that starts a
+      // command and its `]]`, `&&`, `||`, `<`, `>` and parentheses are operators of the test.
+      if (word.raw === "[" || word.raw === "[[") word.odd = false;
+      if (!drop) {
+        if (word.raw === "[[" && words.every((w) => TEST_LEAD.has(w.raw))) test = true;
+        if (word.raw === "]]") test = false;
+        words.push(word);
+      } else if (shellish(word.text)) nested(word.text, true);
       drop = false;
     }
     word = null;
@@ -135,6 +151,7 @@ function commands(text, depth, wrapped, trust) {
     open = close;
     input = false;
     drop = false;
+    test = false;
   };
   const single = (i, c) => { end(i); words.push({ text: c, raw: c, odd: false }); };
   for (let i = 0; i < text.length; i += 1) {
@@ -180,10 +197,13 @@ function commands(text, depth, wrapped, trust) {
       else single(i, c);
     } else if (c === "#" && !word) {
       while (i + 1 < text.length && text[i + 1] !== "\n") i += 1;
+    } else if (test && "&|()<>".includes(c)) {
+      end(i);
     } else if (c === ">" || c === "<" || (c === "&" && text[i + 1] === ">")) {
       if (word && /^\d+$/.test(word.text)) word = null; else end(i);
       const op = /^(&>>?|<<<|<<-?|<>|[<>][&|>]?)/.exec(text.slice(i))[0];
-      if (op.startsWith("<")) input = true;
+      const empty = op === "<" && /^[ \t]*\/dev\/null(?![^\s;&|)])/.test(text.slice(i + 1));
+      if (op.startsWith("<") && !empty) input = true;
       i += op.length - 1;
       if (op === "<<" || op === "<<-") {
         // A here-document: its delimiter is the next word, its body the lines after this one.
@@ -193,6 +213,18 @@ function commands(text, depth, wrapped, trust) {
       } else {
         drop = true;
       }
+    } else if (c === "|" && text[i + 1] === "|") {
+      // `||` runs the next command after this one ends, as `;` does; nothing is piped.
+      split(i, ";");
+      i += 1;
+    } else if (c === "|" && text[i + 1] === "&") {
+      // `|&` pipes output and errors on.
+      split(i, "|");
+      i += 1;
+    } else if (c === ";" && text[i + 1] === ";") {
+      // `;;` ends a case arm: what follows up to `)` is a pattern, not a command.
+      split(i, ";;");
+      i += 1;
     } else if (c === "\n" || c === ";" || c === "&" || c === "|" || c === "(" || c === ")") {
       split(i, c);
       if (c === "\n" && heredocs.length) {
@@ -277,6 +309,8 @@ function refusePush(args) {
     if (!/^[A-Za-z0-9._\/~^@{}+-]*$/.test(parts[0]) || !/^[A-Za-z0-9._\/+-]+$/.test(dst)) return "refspec";
     const branch = dst.replace(/\/+/g, "/").replace(/^\//, "").replace(/^(refs\/)?heads\//, "").toLowerCase();
     if (PROTECTED.test(branch)) return "protected";
+    // A named destination HEAD is HEAD on the remote, which points at its default branch.
+    if (branch === "head" && (del || parts.length === 2)) return "protected";
   }
   return "";
 }
@@ -294,8 +328,11 @@ function refusePushCommand(cmd, g, s) {
 function refuseConfig(args) {
   if (args.some((w) => w.odd)) return true;
   const texts = args.map((w) => w.text);
-  if (texts.some((t) => CONFIG_READ.has(t))) return false;
-  return texts.some((t) => t === "-e" || t === "--edit" || CONFIG_WRITE_BAD.test(t.replace(/^--[\w-]+=/, "")));
+  const positional = texts.filter((t) => !t.startsWith("-"));
+  if (texts.some((t) => t === "-e" || t === "--edit") || positional[0] === "edit") return true;
+  // A read flag, or one key and nothing else, is a read unless a write flag stands beside it.
+  if (!texts.some((t) => CONFIG_WRITE.has(t)) && (texts.some((t) => CONFIG_READ.has(t)) || positional.length === 1)) return false;
+  return texts.some((t) => CONFIG_WRITE_BAD.test(t.replace(/^--[\w-]+=/, "")));
 }
 
 function refuseCloneConfig(args) {
@@ -313,10 +350,17 @@ function refuseCloneConfig(args) {
 /** Why a command is refused, or "". */
 function refuse(cmd) {
   const { words } = cmd;
-  // A command word built while it runs: `$g up`, or `$(...)` whose output is the command.
-  if (cmd.depth === 0 && words[0].odd && words[1]?.text !== "=" && !/^\$(LASTEXITCODE|\?)$/i.test(words[0].raw)) return "unreadable";
+  // A command word built while it runs: `$g up`, or `$(...)` whose output is the command. Leading
+  // `NAME=value` words are assignments, not the command word. PowerShell reads a `$x` that starts
+  // a statement as a value, unless `&` calls it. A pattern between `;;` and `)` is a case pattern.
+  const at = words.findIndex((w) => !/^[A-Za-z_]\w*\+?=/.test(w.raw));
+  const head = words[at];
+  const value = (POWERSHELL && cmd.open !== "&" && /^\$[A-Za-z_]/.test(head?.raw ?? "")) || (cmd.open === ";;" && cmd.close === ")");
+  if (cmd.depth === 0 && head?.odd && !value && !(at === 0 && words[1]?.text === "=") && !/^\$(LASTEXITCODE|\?)$/i.test(head.raw)) return "unreadable";
   for (let k = 0; k < words.length; k += 1) {
-    if (evaluates(words, k) && (cmd.close === "(" || words.slice(k + 1).some((w) => w.odd))) return "unreadable";
+    // A shell that a pipe feeds, as the command or after a runner, runs text the reader never sees.
+    const piped = cmd.open === "|" && words.slice(0, k).every((w) => RUNNERS.has(base(w)));
+    if (evaluates(words, k) && (cmd.close === "(" || piped || words.slice(k + 1).some((w) => w.odd))) return "unreadable";
   }
   for (let i = 0; i < words.length; i += 1) {
     const w = words[i];
@@ -325,8 +369,8 @@ function refuse(cmd) {
     const quoted = new RegExp(`^(["${QUOTE}])([^"${QUOTE}]*)\\1.`).exec(w.raw);
     if (quoted && base({ text: quoted[2] }) === "git") return "unreadable";
     const dashed = /^git-(.+)$/.exec(base(w));
-    if (dashed && (dashed[1] === "push" || PUSHERS.has(dashed[1]))) {
-      if (PUSHERS.has(dashed[1])) return "pusher";
+    if (dashed && (dashed[1] === "push" || ALWAYS_DENIED.has(dashed[1]))) {
+      if (ALWAYS_DENIED.has(dashed[1])) return "transport";
       const why = refusePushCommand(cmd, i, i);
       if (why) return why;
       continue;
@@ -346,13 +390,16 @@ function refuse(cmd) {
     const sub = words[j];
     if (!sub) continue;
     if (sub.odd || /\s/.test(sub.text)) return "unreadable";
-    if (PUSHERS.has(sub.text)) return "pusher";
+    if (ALWAYS_DENIED.has(sub.text.toLowerCase())) return "transport";
     if (sub.text === "push") {
       const why = refusePushCommand(cmd, i, j);
       if (why) return why;
       continue;
     }
     const rest = words.slice(j + 1);
+    const far = (t) => FAR_PROGRAM.test(t) || (/^--exec(=|$)/.test(t) && sub.text !== "rebase") ||
+      (/^-[A-Za-z]*u/.test(t) && (sub.text === "clone" || sub.text === "ls-remote"));
+    if (rest.some((a) => far(a.text))) return "transport";
     if (sub.text === "config" && refuseConfig(rest)) return "config";
     if (sub.text === "clone" && refuseCloneConfig(rest)) return "config";
     if (!GIT_COMMANDS.has(sub.text) && !words.slice(0, i).some(isProse)) return "alias";
@@ -381,6 +428,7 @@ process.stdin.on("end", () => {
   try {
     const j = JSON.parse(d);
     command = String(j.command ?? j.tool_input?.command ?? "");
+    POWERSHELL = j.tool_name === "PowerShell";
   } catch {
     process.stdout.write("allow\n");
     return;
