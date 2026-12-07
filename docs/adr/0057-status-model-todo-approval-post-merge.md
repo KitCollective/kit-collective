@@ -86,3 +86,8 @@ Order matters. Scripts resolve statuses by name, so if the PR merges before step
 7. Regenerate `linear.setup.json` with the bootstrap skill (never hand-edit ids). It still has the old names until then.
 
 `scripts/bootstrap-linear.mjs` cannot rename, so run it only after steps 1 to 3 are done by hand.
+
+
+## Note, 2026-12-07 (harness-v2/62)
+
+The orchestrator thread is phased out (ADR-0085). Nothing here is in force: the statuses are those of ADR-0079, and no orchestrator claims a ticket. Read "the orchestrator" in this record as retired.

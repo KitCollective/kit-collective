@@ -61,5 +61,5 @@ Your whole answer is one line; the plan is in the ticket:
 `LEAD-RESULT <effort>/NN <plan|plan-approval|stop> <one sentence>`
 
 - `plan`: `### Plan` is written (or was already there) and needs no person.
-- `plan-approval`: written, and a person must approve the plan (the ticket asks for it and you were not told it is approved). Write what is asked and the date under `## Notes`; the orchestrator sets `needs-decision`.
+- `plan-approval`: written, and a person must approve the plan (the ticket asks for it and you were not told it is approved). Write what is asked and the date under `## Notes`; the session that spawned you sets `needs-decision`.
 - `stop`: you cannot plan (ticket unreadable or not writable). The sentence says why; a question you need answered starts `needs-human:` and also goes under `## Notes`.

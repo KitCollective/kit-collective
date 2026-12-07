@@ -1,6 +1,6 @@
 ---
 name: issue-session
-description: Desktop pipeline for one named ticket or a batch — build, isolated review with a fix loop, then hand the pull request to Nicklas. Sequential or parallel.
+description: Desktop pipeline for one named ticket or a batch — build, then a fix loop on the verdict of a Reviewer thread the Tech Lead starts, then report the pull request to the Tech Lead. Sequential or parallel.
 disable-model-invocation: true
 ---
 
@@ -8,25 +8,25 @@ disable-model-invocation: true
 
 Load `factory.config.json` then `WORKFLOW.md`. Resolve names from [../_shared/factory.md](../_shared/factory.md). The tracker contract is `docs/agents/issue-tracker.md`.
 
-Run the **pipeline** on the tickets the human named: build until `build` ends in pass, **fresh review** in an isolated sub-agent, **fix the class** when review returns work, then hand the pull request to Nicklas, who merges into `lanes.integration`. A **batch** is several tickets in one invocation — sequential or parallel.
+Run the **pipeline** on the tickets the human named: build until `build` ends in pass, then the **fresh review**, which the Tech Lead starts as a Reviewer thread of its own (this session does not spawn it), **fix the class** when the verdict returns work, and when the verdict is pass tell the Tech Lead. The merge into `lanes.integration` follows `WORKFLOW.md` `## Run, review and merge`: through the queue when no attention trigger applies, otherwise on Nicklas's exact "merge <n>". A **batch** is several tickets in one invocation — sequential or parallel.
 
-This skill is Desktop / Cloud Agent. Nothing dispatches by itself: this session is the runtime, and only for the tickets named.
+This skill is Desktop / Cloud Agent. Nothing dispatches by itself: the Tech Lead starts the thread this skill runs in, and only for the tickets named (`WORKFLOW.md`, `## Run, review and merge`).
 
 ## Factory twist
 
 - Follow [build/SKILL.md](../build/SKILL.md) by reading it. Do not slash-invoke `/build` (user-invoked skills cannot fire each other).
-- Invoke `/review` only inside a **fresh** Task sub-agent (empty conversation, judge only). The parent never treats its own reading of the diff as the pass verdict.
-- Invoking this skill is **not** merge permission. Nicklas merges; the session never merges and never enables auto-merge. Follow [land/SKILL.md](../land/SKILL.md) only to verify a merge he made.
+- Never run `/review` in this session or in a sub-agent of it: it runs only in a fresh Reviewer thread the Tech Lead starts (empty conversation, judge only). This session never posts the verdict and never treats its own reading of the diff as the pass verdict.
+- Invoking this skill is **not** merge permission. A merge follows `WORKFLOW.md` `## Run, review and merge` and is done by an enqueue thread; this session never merges, never enqueues and never enables auto-merge itself. Follow [land/SKILL.md](../land/SKILL.md) only to verify a merge that happened.
 - Statuses are the ones in `docs/agents/issue-tracker.md`. Do not invent others. Only Nicklas moves `draft` to `ready`.
 - `/tdd`, `/signal-up`, `/diagnosing-bugs`, `/codebase-design` may run from inside the build follow-through (model-invoked).
 
-## Issue-root thread
+## Issue thread
 
-In T3 Code this skill runs in the ticket's **issue-root thread**, one ticket per root: titled `Issue #<NNN> · <Project>`, in auto mode, never full-access. [docs/agents/issue-root-threads.md](../../../docs/agents/issue-root-threads.md) holds the model. In short:
+In T3 Code this skill runs in the ticket's **Engineer thread**, one ticket per thread: titled `Issue #<NNN> · <Project>`, started by the Tech Lead with full access. There is no orchestrator thread above it (ADR-0085). [docs/agents/issue-root-threads.md](../../../docs/agents/issue-root-threads.md) holds the model. In short:
 
-- Step 2's claim on a `ready` ticket is the Engineer subagent's (`/engineer` step 5), so its start check still sees `ready`. Step 4 runs in that subagent, step 5 in a new Reviewer subagent per round with a fresh context, its own checkout, and a model the root names that is not the Engineer's.
-- The root links the issue and the pull request and watches the pull request; it runs `/compact` between rounds.
-- The root sends the orchestrator one line when the status changes: `built`, `review pass`, `review fail`, `To merge` or `blocked`.
+- Step 2's claim on a `ready` ticket is the Engineer's (`/engineer` step 5), so its start check still sees `ready`. Step 4 runs in this thread. Step 5 is a Reviewer the Tech Lead starts as a new thread per round, with a fresh context, its own checkout, and the provider and model `WORKFLOW.md` names; this thread does not start it.
+- This thread links the issue and the pull request and watches the pull request.
+- State is in the ticket and the pull request, never only in this thread. When the pull request is open this thread tells the Tech Lead one line: `built`, or `blocked` with the reason (the Reviewer sends `review pass` or `review fail`).
 
 ## Inputs
 
@@ -50,7 +50,7 @@ Write-scope overlap and fan-out: [references/batch.md](references/batch.md).
 
 ## Pipeline (one ticket)
 
-Completion: the ticket is `built`, the review verdict on the PR head is green and Nicklas has the PR link, **or** the ticket is stopped under Guardrails / loop cap with the reason under `## Notes`. After his merge, step 7 closes it.
+Completion: the ticket is `built`, the review verdict on the PR head is green and the PR link is reported to the Tech Lead, **or** the ticket is stopped under Guardrails / loop cap with the reason under `## Notes`. After the pull request is merged (through the queue when no attention trigger applies, otherwise on Nicklas's exact "merge <n>"), step 7 closes it.
 
 ### 1. Load
 
@@ -82,9 +82,9 @@ Follow [build/SKILL.md](../build/SKILL.md), which **reads** `### Plan` instead o
 
 The combined gates (`node scripts/gate.mjs pre-review <pr> --issue <KIT-n>` and, after the reviewer, `node scripts/gate.mjs review <pr> --issue <KIT-n>`) read Linear and are **not run** for a local ticket (ADR-0079). The commands above and the matrix validation below stand in for them.
 
-Spawn one Task (`subagent_type` `generalPurpose`, or `bugbot` only if the human asked for Bugbot). Prompt: read `.agents/skills/review/SKILL.md` and run it on this ticket's PR / merge-base diff, with the previous verdict comment and `lastReviewSha` when there is one. Return every hard finding; do not stop at three. When the change is high risk (ADR-0084 point 4), the prompt states the budget in `.agents/skills/review/BUDGET.md`: about 45 minutes from the reviewer's first message, sweeps one at a time, and `incomplete` for a criterion left unverified, after which the next reviewer gets the same head and only the criteria that verdict lists. Write the verdict comment body to a file outside the repo. The parent runs `node scripts/review-matrix.mjs validate <file>`, posts the file unchanged as a PR comment, and takes no verdict from an incomplete matrix or from a sub-agent that returned none.
+The Reviewer is a thread the Tech Lead starts for each round (`WORKFLOW.md`, `## Run, review and merge`). This session does not spawn it and does not post the verdict. The Tech Lead's brief tells it to read `.agents/skills/review/SKILL.md` and run it on this ticket's PR / merge-base diff, with the previous verdict comment and `lastReviewSha` when there is one, to return every hard finding (not the first three), and, when the change is high risk (ADR-0084 point 4), to keep the budget in `.agents/skills/review/BUDGET.md`: about 45 minutes from its first message, sweeps one at a time, and `incomplete` for a criterion left unverified, after which the next reviewer gets the same head and only the criteria that verdict lists. The Reviewer validates its matrix with `node scripts/review-matrix.mjs validate <file>` and posts the verdict comment unchanged. This session takes no verdict from an incomplete matrix or from a Reviewer that posted none.
 
-Parent aggregates:
+This session reads the verdict the Reviewer posted:
 
 - Hard findings, red required checks, or `CONFLICTING` → **fail**.
 - All axes clean, `MERGEABLE`, required checks green → **pass**.
@@ -99,13 +99,13 @@ Otherwise the ticket goes back to `in-progress`. The full finding set is in the 
 
 Then resume `build`: **fix the class**, not the cited file. Run its steps again from Fix round. Return to step 5.
 
-Max five review rounds, and max five CI-fail cycles: then `needs-decision` with the reason under `## Notes`.
+Max three review rounds: a third fail sets `needs-decision` with the reason under `## Notes`. Max five CI-fail cycles, with the same outcome.
 
 ### 7. Pass, merge and close
 
-Tick the Acceptance criteria `[x]` in the ticket file and push that as a ticket-file-only commit: `git diff <reviewed-sha>..HEAD --name-only` must show nothing else, and the required checks must be green again. Then give Nicklas the PR link and stop for this ticket.
+Tick the Acceptance criteria `[x]` in the ticket file and push that as a ticket-file-only commit: `git diff <reviewed-sha>..HEAD --name-only` must show nothing else, and the required checks must be green again. Then report the PR link to the Tech Lead and stop for this ticket. The merge is automatic when no attention trigger applies, otherwise it waits for his "merge <n>" (`WORKFLOW.md`).
 
-When he has merged: follow [land/SKILL.md](../land/SKILL.md) (verify with `gh`, set `merged`), then [reap-worktree/SKILL.md](../reap-worktree/SKILL.md). Never rebase after the PR is open, and never rewrite a pushed branch.
+When the pull request is merged: follow [land/SKILL.md](../land/SKILL.md) (verify with `gh`, set `merged`), then [reap-worktree/SKILL.md](../reap-worktree/SKILL.md). Never rebase after the PR is open, and never rewrite a pushed branch.
 
 ## A step that returns no result
 
@@ -113,4 +113,4 @@ When a spawned step ends without its result line or verdict, check the real stat
 
 ## After the batch
 
-List each ticket: PR link and status, merged SHA when Nicklas has merged, still in loop, waiting for a decision, or skipped (reason). Do not start unnamed tickets.
+List each ticket: PR link and status, merged SHA once the pull request has merged, still in loop, waiting for a decision, or skipped (reason). Do not start unnamed tickets.
