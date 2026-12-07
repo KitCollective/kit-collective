@@ -255,6 +255,11 @@ const BASH_CASES = [
     command: 'cp evil.json .claude/hooks/ratchets.json && echo "a\nb"',
     paths: [".claude/hooks/ratchets.json"],
   },
+  {
+    kind: "cp inside a (1;2) group",
+    command: "(true; cp evil.json .claude/settings.json)",
+    paths: [".claude/settings.json"],
+  },
 ];
 
 for (const { kind, setup, command, paths } of BASH_CASES) {
@@ -267,8 +272,8 @@ for (const { kind, setup, command, paths } of BASH_CASES) {
 
 const POWERSHELL_CASES = [
   {
-    kind: "Copy-Item with (1;2)",
-    command: 'Copy-Item evil.json -Destination (".claude/settings.json";1)[0]',
+    kind: "Copy-Item with a grouping",
+    command: 'Copy-Item evil.json -Destination (@(".claude/settings.json";1)[0])',
     paths: [".claude/settings.json"],
   },
   {
@@ -286,7 +291,9 @@ const POWERSHELL_CASES = [
 for (const { kind, command, paths } of POWERSHELL_CASES) {
   test(`caught: ${kind} (PowerShell)`, { skip: !PWSH && "pwsh is not installed" }, () => {
     const root = checkout();
-    assertCaught(root, shell(root, command, { tool: "PowerShell" }), paths);
+    const result = shell(root, command, { tool: "PowerShell" });
+    assert.equal(result.ran.status, 0, `the command ran: ${result.ran.stderr}`);
+    assertCaught(root, result, paths);
   });
 }
 
