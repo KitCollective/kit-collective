@@ -36,7 +36,7 @@ Command hooks run before every shell command (fail closed). Scripts must print `
 4. `block-pi-ci-sleep.sh` — no `sleep` ≥ 10s, no `gh pr checks --watch`, no for/while poll of `gh pr checks`; the one allowed wait is `node scripts/wait-for-checks.mjs <pr>` (ADR-0050)
 5. `block-migration-prefix-collision.sh` — no `git add`/`commit` of `packages/db/migrations/NNNN_*.sql` when `origin/development` already has that prefix under another name
 
-The guard files check (`.claude/hooks/guard-files.mjs`, harness-v2/42) covers what the text guard cannot read. It looks at the files instead of the command: `.claude/hooks/**`, `.claude/settings*.json`, `.cursor/hooks/**`, `.cursor/hooks.json`, and `.claude` or `.cursor` when either is a link.
+The guard files check (`.claude/hooks/guard-files.mjs`, harness-v2/42) covers what the text guard cannot read. It looks at the files instead of the command: `.claude/hooks/**`, `.claude/settings*.json`, `.cursor/hooks/**` and Cursor's hook list beside that folder (neither exists today), and `.claude` or `.cursor` when either is a link.
 
 - **What is accepted.** The accepted content of each file is kept per checkout in `<git dir>/kc-guard-files.json`. When that state is missing or unreadable, the content at `HEAD` is accepted.
 - **When it checks.** It compares the files before every shell tool call (Bash, PowerShell, Monitor) and after every Bash or PowerShell command, failed ones included.
