@@ -27,7 +27,13 @@ process.stdin.on("end", () => {
 
 [ -z "${COMMAND}" ] && allow
 
-if ! printf '%s' "$COMMAND" | grep -qE 'gh[[:space:]]+pr[[:space:]]+create\b'; then
+# repository-boundary/14: also read the text without quotes, backticks, backslashes, cmd carets,
+# PowerShell block comments and line breaks, in any case and with a Windows suffix, so every
+# spelling the runner's PowerShell rewrite turns into `gh pr create` is judged as written too.
+SQUASHED=$(printf '%s' "$COMMAND" | tr '\r\n' '  ' | sed -E 's/<#([^#]|#[^>])*#>/ /g' \
+  | tr -d "\"'\`^\\\\")
+if ! printf '%s' "$COMMAND" | grep -qE 'gh[[:space:]]+pr[[:space:]]+create\b' \
+  && ! printf '%s' "$SQUASHED" | grep -qiE 'gh(\.(exe|cmd|bat|com|ps1))?[[:space:]]+pr[[:space:]]+create'; then
   allow
 fi
 

@@ -287,6 +287,21 @@ const DENY_CASES = [
     `gh pr create --repo '${P}' --base main --title 'x" -R ${PRODUCT} "'`,
   ],
   [
+    "a cmd caret inside gh",
+    `cmd /c g^h pr create --repo ${P} --base release`,
+    `cmd /c g^h.exe pr create --repo ${P} --base release`,
+  ],
+  [
+    "a block comment between gh and pr",
+    `gh <#x#> pr create --repo ${P} --base release`,
+    `gh.exe <# x #> pr create --repo '${P}' --base release`,
+  ],
+  [
+    "an empty quoted value, which Windows PowerShell drops",
+    `gh pr create --title '' --repo ${P} --base main`,
+    `gh.exe pr create --title "" --repo '${P}' --base main`,
+  ],
+  [
     "a quoted flag name",
     `gh pr create "-R" ${P} --base main`,
     `gh pr create '--repo' '${P}' --base main`,
@@ -342,6 +357,90 @@ describe("everything else is judged as before", { concurrency: 8 }, () => {
   for (const [name, bash, powershell] of DENY_CASES) {
     test(`${name} (Bash)`, () => assertDenied(bash, "Bash"));
     test(`${name} (PowerShell)`, () => assertDenied(powershell, "PowerShell"));
+  }
+});
+
+// The runner reads a PowerShell command as written and rewritten (shell-command.mjs), and the
+// rewrite drops backticks, quotes, paths, suffixes and wrappers. The allow needs both readings, so
+// each spelling below must deny with every program spelling, as a Bash and a PowerShell call.
+const PROGRAMS = [
+  "gh",
+  "gh.exe",
+  "GH.EXE",
+  "C:\\tools\\gh.exe",
+  '"C:\\Program Files\\GitHub CLI\\gh.exe"',
+  '& "C:\\Program Files\\GitHub CLI\\gh.exe"',
+];
+const DIVERGING = [
+  ["a backtick inside a single-quoted base", (g) => `${g} pr create --repo '${P}' --base 'mai\`n'`],
+  ["a backtick inside a double-quoted base", (g) => `${g} pr create --repo '${P}' --base "mai\`n"`],
+  ["a backtick inside a plain base", (g) => `${g} pr create --repo '${P}' --base mai\`n`],
+  [
+    "a backtick inside the repository",
+    (g) => `${g} pr create --repo 'KitCollective/kit-collective\`-private' --base main`,
+  ],
+  ["a backtick-newline continuation", (g) => `${g} pr create --repo '${P}' \`\n--base main`],
+  ["a continuation before pr", (g) => `${g} \`\npr create --repo '${P}' --base main`],
+  [
+    "a quote inside the repository word",
+    (g) => `${g} pr create --repo Kit"Collective/kit-collective-private" --base main`,
+  ],
+  ["a quote inside the base word", (g) => `${g} pr create --repo '${P}' --base 'ma'in`],
+  ["quoted subcommand words", (g) => `${g} 'pr' "create" --repo '${P}' --base main`],
+  ["a backtick inside pr", (g) => `${g} p\`r create --repo '${P}' --base main`],
+  [
+    "a backslash in the repository",
+    (g) => `${g} pr create --repo KitCollective\\kit-collective-private --base main`,
+  ],
+  ["a base from the environment", (g) => `${g} pr create --repo '${P}' --base $env:BASE`],
+  ["an assignment in front", (g) => `$url = ${g} pr create --repo '${P}' --base main`],
+  ["cmd /c in front", (g) => `cmd /c ${g} pr create --repo ${P} --base main`],
+  ["pwsh -c in front", (g) => `pwsh -c '${g} pr create --repo ${P} --base main'`],
+  ["a trailing separator", (g) => `${g} pr create --repo '${P}' --base main;`],
+  ["a leading separator", (g) => `; ${g} pr create --repo '${P}' --base main`],
+];
+
+describe("a spelling the two readings see differently is denied", { concurrency: 8 }, () => {
+  for (const [name, spell] of DIVERGING) {
+    for (const program of PROGRAMS) {
+      for (const tool of ["Bash", "PowerShell"]) {
+        test(`${name}: ${program} (${tool})`, async () => {
+          const command = spell(program);
+          const result = await runner(command, tool);
+          assert.equal(result.status, 2, `${tool}: ${command}\n${result.stderr}`);
+          assert.match(result.stderr, DENIED, `${tool}: ${command}`);
+        });
+      }
+    }
+  }
+});
+
+describe("the plain forms are allowed with gh and gh.exe in any case", { concurrency: 8 }, () => {
+  for (const program of ["gh", "gh.exe", "GH.EXE"]) {
+    for (const form of [`--repo '${P}' --base main`, `-R ${P} --base main --title x`]) {
+      for (const tool of ["Bash", "PowerShell"]) {
+        test(`${program} pr create ${form} (${tool})`, async () => {
+          const command = `${program} pr create ${form}`;
+          const result = await runner(command, tool);
+          assert.equal(result.status, 0, `${tool}: ${command}\n${result.stderr}`);
+        });
+      }
+    }
+  }
+});
+
+describe("a gh.exe pull request the old rules allow is still allowed", { concurrency: 8 }, () => {
+  for (const command of [
+    "gh.exe pr create --base development --title x",
+    "GH.EXE pr create --base staging --head development --title promote",
+    "gh.exe pr create --base production --head staging --title release",
+  ]) {
+    for (const tool of ["Bash", "PowerShell"]) {
+      test(`${command} (${tool})`, async () => {
+        const result = await runner(command, tool);
+        assert.equal(result.status, 0, `${tool}: ${command}\n${result.stderr}`);
+      });
+    }
   }
 });
 

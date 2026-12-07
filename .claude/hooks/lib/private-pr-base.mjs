@@ -78,7 +78,8 @@ function tokenize(command) {
         return null;
       }
       const inner = text.slice(i + 1, end);
-      if (quote === "'" ? inner.includes('"') : /[$`]/.test(inner)) {
+      // Windows PowerShell drops an empty argument, which shifts every value after it.
+      if (inner === "" || (quote === "'" ? inner.includes('"') : /[$`]/.test(inner))) {
         return null;
       }
       token = { text: inner, quoted: true };
@@ -109,7 +110,11 @@ function isPrivatePullRequest(command, repos) {
   if (!tokens || tokens.length < 3) {
     return false;
   }
-  if (tokens.slice(0, 3).some((t, n) => t.quoted || t.text !== ["gh", "pr", "create"][n])) {
+  const [program, pr, create] = tokens;
+  if (program.quoted || !/^gh(\.exe)?$/i.test(program.text)) {
+    return false;
+  }
+  if (pr.quoted || pr.text !== "pr" || create.quoted || create.text !== "create") {
     return false;
   }
   const values = { repo: [], base: [] };
