@@ -34,3 +34,8 @@ Known limit: the claim race. Two orchestrators started together can both get OPE
 Gives up: the gates read GitHub and Linear on every call (rate and latency), and the session check is advisory between two orchestrators started in the same second.
 
 Status: accepted.
+
+
+## Note, 2026-12-07 (harness-v2/62)
+
+The orchestrator thread is phased out (ADR-0085). What holds: a gate is a script with one verdict line, and no gate rests on a thread's memory. Historical: the orchestrator that runs the gates and the gates that read Linear (ADR-0079). The gate scripts are covered by harness-v2/41.

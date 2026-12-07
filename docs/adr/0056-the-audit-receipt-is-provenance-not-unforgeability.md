@@ -22,3 +22,8 @@ Gives up: a repo token with `statuses: write` on the machine that runs the orche
 Status: accepted; revisit if bb gains a stop hook.
 
 Consequence (2026-10-19): besides the exact line, the receipt accepts the input of the Reviewer thread's own final `bb_workflow_result` call from that thread's event log (verdict, full head sha, rows); when both are present they must agree. See ADR-0058, consequence of 2026-10-19.
+
+
+## Note, 2026-12-07 (harness-v2/62)
+
+The orchestrator thread is phased out (ADR-0085). What holds: the stance, provenance and not unforgeability. Historical: the orchestrator that runs `audit-receipt.mjs`. The script is covered by harness-v2/41.

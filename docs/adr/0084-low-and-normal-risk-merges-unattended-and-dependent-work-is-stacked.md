@@ -35,3 +35,8 @@ ADR-0079 point 4, "Nicklas merges", for low and normal risk. In its point 3, for
 - *Stacks while Nicklas rebases and merges*: keeps the wait the change is meant to remove.
 - *Starting the next layer only after the layer below passed review*: less rework, but once a pass merges by itself there is little left to gain from stacking.
 - *Squash merging*: the reviewed commits leave the history, and the land and reap steps rely on the branch tip being on the integration lane.
+
+
+## Note, 2026-12-07 (harness-v2/62)
+
+This decision stands, and ADR-0085 does not suspend or delay it: agents carry low and normal risk to the end through the merge queue. The attention triggers in ADR-0085 are the only wait. They make a pull request wait for Nicklas's exact "merge <n>", and the list is wider than the high-risk list in point 4. An unattended merge no longer waits for the parts named in point 1 (the agents' own GitHub identity, the merge gate, the stack script). The stack points (7 to 10) are untouched.

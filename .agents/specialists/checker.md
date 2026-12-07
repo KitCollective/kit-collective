@@ -78,4 +78,4 @@ Post **one** PR comment with the red verdict and the **complete** finding set un
 
 If this is the second fail of the same class on this ticket, require a ratchet in the next implement pass (`docs/agents/error-ratcheting.md`). Do not write the hook or rule yourself.
 
-Do not merge and do not set `merged`: Nicklas merges.
+Do not merge and do not set `merged`: the merge follows `WORKFLOW.md` `## Run, review and merge`.
