@@ -6,8 +6,8 @@ There are no labels. The `Status:` line of a ticket file says who acts (`docs/ag
 | --- | --- |
 | `triage` | Nicklas decides: shape it into a `draft` in an effort, or `canceled` |
 | `draft` | Nicklas approves it to `ready`, or asks for changes |
-| `ready` | A session Nicklas starts |
-| `in-progress`, `built` | The session; `built` waits for Nicklas's merge |
+| `ready` | A thread the Tech Lead starts for a ticket Nicklas named |
+| `in-progress`, `built` | The session; `built` waits for review and the merge (`WORKFLOW.md`, `## Run, review and merge`) |
 | `needs-decision` | Nicklas answers under Notes |
 | `merged`, `canceled` | Nobody |
 

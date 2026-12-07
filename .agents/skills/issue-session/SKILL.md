@@ -50,7 +50,7 @@ Write-scope overlap and fan-out: [references/batch.md](references/batch.md).
 
 ## Pipeline (one ticket)
 
-Completion: the ticket is `built`, the review verdict on the PR head is green and Nicklas has the PR link, **or** the ticket is stopped under Guardrails / loop cap with the reason under `## Notes`. After his merge, step 7 closes it.
+Completion: the ticket is `built`, the review verdict on the PR head is green and the PR link is reported to the Tech Lead, **or** the ticket is stopped under Guardrails / loop cap with the reason under `## Notes`. After the pull request is merged (through the queue when no attention trigger applies, otherwise on Nicklas's exact "merge <n>"), step 7 closes it.
 
 ### 1. Load
 
@@ -113,4 +113,4 @@ When a spawned step ends without its result line or verdict, check the real stat
 
 ## After the batch
 
-List each ticket: PR link and status, merged SHA when Nicklas has merged, still in loop, waiting for a decision, or skipped (reason). Do not start unnamed tickets.
+List each ticket: PR link and status, merged SHA once the pull request has merged, still in loop, waiting for a decision, or skipped (reason). Do not start unnamed tickets.
