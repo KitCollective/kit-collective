@@ -6,9 +6,7 @@
   "conditions": {
     "ref_name": {
       "exclude": [],
-      "include": [
-        "refs/heads/development"
-      ]
+      "include": ["refs/heads/development"]
     }
   },
   "rules": [
@@ -32,11 +30,7 @@
         "require_last_push_approval": false,
         "required_review_thread_resolution": false,
         "require_extra_approval_for_unattributed_changes": true,
-        "allowed_merge_methods": [
-          "merge",
-          "squash",
-          "rebase"
-        ]
+        "allowed_merge_methods": ["merge", "squash", "rebase"]
       }
     },
     {
