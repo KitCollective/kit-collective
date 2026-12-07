@@ -51,7 +51,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard-files.mjs\" || { [ $? = 2 ] || printf '%s\\n' 'BLOCKED: the guard files check could not start. Shell commands are denied until it runs again. Restore .claude/hooks/guard-files.mjs with the editing tools, or Nicklas restores it in his own terminal:' \"  \\$ git -C \\\"$CLAUDE_PROJECT_DIR\\\" checkout HEAD -- .claude/hooks/guard-files.mjs\" >&2; exit 2; }"
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard-files.mjs\" || { [ $? = 2 ] || printf '%s\\n' 'BLOCKED: the guard files check could not start. Shell commands are denied until it runs again. Put .claude/hooks/guard-files.mjs back with the editing tools, which this does not block, or stop and ask Nicklas.' >&2; exit 2; }"
           }
         ]
       },
@@ -71,7 +71,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard-files.mjs\" || { [ $? = 2 ] || printf '%s\\n' 'BLOCKED: the guard files check could not start. Shell commands are denied until it runs again. Restore .claude/hooks/guard-files.mjs with the editing tools, or Nicklas restores it in his own terminal:' \"  \\$ git -C \\\"$CLAUDE_PROJECT_DIR\\\" checkout HEAD -- .claude/hooks/guard-files.mjs\" >&2; exit 2; }"
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard-files.mjs\" || { [ $? = 2 ] || printf '%s\\n' 'BLOCKED: the guard files check could not start. Shell commands are denied until it runs again. Put .claude/hooks/guard-files.mjs back with the editing tools, which this does not block, or stop and ask Nicklas.' >&2; exit 2; }"
           }
         ]
       },
@@ -91,7 +91,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard-files.mjs\" || { [ $? = 2 ] || printf '%s\\n' 'BLOCKED: the guard files check could not start. Shell commands are denied until it runs again. Restore .claude/hooks/guard-files.mjs with the editing tools, or Nicklas restores it in his own terminal:' \"  \\$ git -C \\\"$CLAUDE_PROJECT_DIR\\\" checkout HEAD -- .claude/hooks/guard-files.mjs\" >&2; exit 2; }"
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard-files.mjs\" || { [ $? = 2 ] || printf '%s\\n' 'BLOCKED: the guard files check could not start. Shell commands are denied until it runs again. Put .claude/hooks/guard-files.mjs back with the editing tools, which this does not block, or stop and ask Nicklas.' >&2; exit 2; }"
           }
         ]
       }
