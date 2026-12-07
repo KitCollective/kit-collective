@@ -18,6 +18,7 @@
 /scripts/check-pr-write-scope.mjs @eskobar95
 /scripts/check-workflow-secrets.mjs @eskobar95
 /scripts/non-claude-review.mjs    @eskobar95
+/scripts/github-app-token.mjs   @eskobar95
 /scripts/lib/gate*.mjs            @eskobar95
 /scripts/lib/land-*.mjs           @eskobar95
 /scripts/lib/auto-land.mjs        @eskobar95

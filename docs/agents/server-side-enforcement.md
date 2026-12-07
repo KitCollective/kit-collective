@@ -20,23 +20,25 @@ What this does not cover: attention categories that are not paths (user-facing c
 1. Add the Actions secret `OPENROUTER_API_KEY` (repo Settings, Secrets and variables, Actions). Use a key with a spend cap. The workflow asks OpenRouter not to use providers that log or train on prompts.
 2. Merge the PR that adds this file. Let `non-claude-review` run once on a PR so the check exists.
 3. Apply the ruleset: `gh api -X PUT repos/KitCollective/kit-collective/rulesets/21607982 --input .github/rulesets/lane-development.json`. If the check is required before the workflow exists, every PR blocks, so do step 2 first.
-4. Replace the T3 machines' GitHub login with the token below, then check that `gh api repos/KitCollective/kit-collective/rulesets` answers 403 from a machine.
+4. Replace the T3 machines' GitHub login with the app token below, then check that `gh api repos/KitCollective/kit-collective/rulesets` answers 403 from a machine.
 
 `lane-staging` and `lane-production` stay as they are: promotion PRs are too large for an automated review, and production already needs an approval.
 
-## Tokens for the T3 machines
+## GitHub App for the T3 machines
 
-One fine-grained token per machine (t3-kc, PC), or better one machine account `kc-agent` with write role. A token owned by Nicklas makes him the author of every agent PR, and GitHub does not let an author approve their own PR, so a code-owner approval would deadlock.
+Agents act through a GitHub App `kc-agent` in the KitCollective organization, not through Nicklas's login. Everything they do shows as the app's bot account, tokens last one hour, and Nicklas can approve the bot's PRs. A token owned by Nicklas would make him the author of every agent PR, and GitHub does not let an author approve their own PR.
 
-| Env variable | Holds | Permissions |
-| --- | --- | --- |
-| `GH_TOKEN` | the machine's fine-grained token, repo `KitCollective/kit-collective` only | Contents RW, Pull requests RW, Issues RW, Actions R, Metadata R |
-| `OPENROUTER_API_KEY` (machines, Pi) | already in Pi's `auth.json`; t3-kc still lacks it | n/a |
-| `OPENROUTER_API_KEY` (GitHub Actions secret) | the key for the CI review | n/a |
+App setup (Nicklas): webhook off; repository permissions Contents RW, Pull requests RW, Issues RW, Actions R, Metadata R; installed on `KitCollective/kit-collective` only. Never grant Administration, Workflows, Secrets, Variables, Environments, Commit statuses write or Checks write. Without Workflows the app cannot push a change to `.github/workflows`. Generate a private key, and put the file on t3-kc and the PC yourself (mode 600). Never in chat or git.
 
-Never grant: Administration, Workflows, Secrets, Variables, Environments, Commit statuses write, Checks write. Without Workflows the token cannot even push a change to `.github/workflows`. No classic token, and no `gh auth login` session of Nicklas's account on these machines: that one is admin. The private repo gets no token on t3-kc or the PC (Mac only).
+| Env variable | Holds |
+| --- | --- |
+| `KC_APP_ID`, `KC_APP_INSTALLATION_ID` | the app and installation ids (not secret) |
+| `KC_APP_PRIVATE_KEY_FILE` | path to the private key file on the machine |
+| `GH_TOKEN` | set per session: `export GH_TOKEN="$(node scripts/github-app-token.mjs)"` |
+| `OPENROUTER_API_KEY` (Pi, per machine) | in Pi's `auth.json`; t3-kc still lacks it |
+| `OPENROUTER_API_KEY` (GitHub Actions secret) | the key for the CI review |
 
-Nicklas creates the tokens and enters the values himself. Never in chat or git.
+The key file is still a secret a full-access agent can read; the damage is limited to what the app may do. Remove Nicklas's own `gh auth` login (admin) from t3-kc and the PC. The private repo gets no app installation on t3-kc or the PC (Mac only).
 
 ## T3 runtime
 

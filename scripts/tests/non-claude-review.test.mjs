@@ -29,3 +29,13 @@ test("normal PR needs one approval, high risk needs both, any CHANGES blocks", (
   assert.equal(decide([a, c], false).conclusion, "failure");
   assert.equal(decide([n], false).conclusion, "failure");
 });
+
+test("app JWT has three parts and the app id as issuer", async () => {
+  const { generateKeyPairSync } = await import("node:crypto");
+  const { appJwt } = await import("../github-app-token.mjs");
+  const { privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
+  const jwt = appJwt("123", privateKey.export({ type: "pkcs8", format: "pem" }), 1_000_000);
+  const [, body] = jwt.split(".");
+  assert.equal(jwt.split(".").length, 3);
+  assert.equal(JSON.parse(Buffer.from(body, "base64url")).iss, "123");
+});

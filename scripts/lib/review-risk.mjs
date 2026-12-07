@@ -13,7 +13,7 @@ export const HIGH_RISK_PATTERNS = [
   /^docs\/adr\//,
   /^factory\.config\.json$/,
   /^Dockerfile$/,
-  /^scripts\/(gate|land-approved|auto-land|merge-lock|check-agent-files|check-pr-write-scope|check-workflow-secrets|non-claude-review)\.mjs$/,
+  /^scripts\/(gate|land-approved|auto-land|merge-lock|check-agent-files|check-pr-write-scope|check-workflow-secrets|non-claude-review|github-app-token)\.mjs$/,
   /^scripts\/lib\/(gate|gates|gate-io|land-policy|land-approved|auto-land|review-risk)\.mjs$/,
   /^packages\/db\/migrations\//,
   /^apps\/(admin|mobile)\/src\/auth\//,
