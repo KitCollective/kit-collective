@@ -6,7 +6,7 @@ Exactly four kinds of finding block a merge. Everything else is a base problem o
 | --- | --- |
 | A required check or a test fails at the head | The check run, or the command and its output |
 | A bug a user would hit | Steps or a test that shows the wrong result |
-| An acceptance criterion or a clause of What to build is unmet | The criterion, and the missing or hollow evidence (a test that stays green when the behaviour breaks) |
+| An acceptance criterion or a clause of What to build is unmet | The criterion, and the missing or hollow evidence (a test that stays green when the behaviour breaks); a moved guarded path with no parity test that was red before the move |
 | A trust rule is broken | The rule's source and the line: a file outside `write-scope:` without a reason that holds, a secret, a trust-root path changed without Nicklas, private material in the public repository |
 
 ## Not blocking
