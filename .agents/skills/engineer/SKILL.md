@@ -29,7 +29,7 @@ Only the stops in the agent file. Enforced by the start check and CI; the rest b
 
 ## Reply
 
-Danish. The pull request link, one line per criterion (met, with its test), and what was not proven.
+Danish. The pull request link, one line per criterion (met, with its test), and what was not proven. As the subagent of an issue-root thread, the root gets one short result: `built` with the pull request link, or `blocked` and why (`docs/agents/issue-root-threads.md`).
 
 ## Tests
 
