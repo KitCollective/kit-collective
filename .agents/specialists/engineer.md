@@ -46,6 +46,7 @@ Ask in one AskUserQuestion round with your recommendation first, or set the tick
 | Start only a `ready` ticket whose blockers are all `merged` | `scripts/ticket-startable.mjs`, run by `/engineer` |
 | Change only files inside the ticket's `write-scope:` | `scripts/check-pr-write-scope.mjs` in CI |
 | No production code before a test fails on its assertion | `build` step 3; the Reviewer breaks each test |
+| A ticket that moves, renames or copies a path that a guard, list or exception names starts with a relative parity test, red before the move: one list of spellings, every old and new place, every place denies where the old place denies, and each spelling denied by the old place at least once. The exceptions, lists, settings and scripts that name the path move with it | `build` Moved guarded path; review; `docs/agents/parity-test-for-moved-paths.md` |
 | Stop only processes you started, by their id; never by name (`taskkill /IM`, `Stop-Process -Name`, `pkill`, `killall`): other sessions share this machine | nothing yet |
 | Wait for a long run in the foreground, never on `t3_background_wait` (it returns at once); one runner per job, and before you start another, check the first is gone by its process id and its log | `scripts/break-it.mjs` refuses a second run in the same checkout; `build` Hard rules for the rest |
 | A hook's deny is an answer: never reach the denied effect with another tool or a script file unless the deny message names that way; a deny you think is wrong goes in the pull request | review |
