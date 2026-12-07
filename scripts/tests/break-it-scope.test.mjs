@@ -156,7 +156,14 @@ test("15 unrelated files changed is still a scoped round", () => {
 });
 
 test("a change to test infrastructure since the last round makes the round a full one", () => {
-  for (const path of ["package.json", "apps/api/vitest.config.ts", ".github/workflows/ci.yml"]) {
+  for (const path of [
+    "package.json",
+    "pnpm-lock.yaml",
+    "apps/api/vitest.config.ts",
+    ".github/workflows/ci.yml",
+    ".claude/settings.json",
+    "scripts/break-it.mjs",
+  ]) {
     const root = fixture();
     write(root, path, "{}\n");
     git(root, "add", "-A");
@@ -186,6 +193,13 @@ test("the usage names exit 4 as a skip", () => {
   assert.match(run.stderr, /4 skipped: nothing changed since the last round/);
   assert.match(run.stderr, /--since <sha>/);
   assert.match(run.stderr, /--timeout <seconds>/);
+});
+
+test("a --timeout beyond the 32-bit timer range is a usage error, not a 1 ms timer", () => {
+  const run = breakIt(fixture(), [...BREAK_SUM, "--timeout", "2147484"]);
+  assert.equal(run.status, 2, run.out);
+  assert.match(run.stderr, /--timeout must be at most 2147483 seconds/);
+  assert.doesNotMatch(run.stdout, /^before: /m);
 });
 
 const alive = (pid) => {
@@ -256,6 +270,7 @@ test("--log appends one JSON line per invocation", () => {
   for (const line of lines) {
     assert.equal(line.head, head);
     assert.deepEqual(line.targets, ["sum.mjs"]);
+    assert.deepEqual(line.tests, ["sum.test.mjs"]);
     assert.equal(line.command, "node --test --test-reporter=tap sum.test.mjs");
     assert.ok(!Number.isNaN(Date.parse(line.time)), line.time);
     assert.equal(typeof line.seconds, "number");
@@ -277,5 +292,11 @@ test("review says when a later round scopes its breaks, and the Reviewer rule na
   }
   assert.match(review, /^\d+\. Breaks: .*skipped.*scope: full/m);
   const reviewer = readFileSync(join(ROOT, ".agents/specialists/reviewer.md"), "utf8");
-  assert.match(reviewer, /^\| [^|]*round[^|]*\| [^|]*`scripts\/break-it\.mjs`[^|]*\|$/m);
+  const rows = [...reviewer.matchAll(/^\| (From round 2, [^|]*)\| ([^|]*)\|$/gm)];
+  assert.equal(rows.length, 1, "the Reviewer rules need one row that starts From round 2");
+  const [, rule, enforcedBy] = rows[0];
+  for (const text of ["`--since`", "`--test`", "`--always`"]) {
+    assert.ok(rule.includes(text), `the round scope rule lacks ${text}`);
+  }
+  assert.equal(enforcedBy.trim(), "`scripts/break-it.mjs`");
 });

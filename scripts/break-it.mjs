@@ -114,6 +114,12 @@ if (
   console.error(USAGE);
   process.exit(EXIT.usage);
 }
+/** Node runs a longer timer after 1 ms; the largest delay it keeps is 2 ** 31 - 1 ms. */
+const MAX_TIMEOUT_SECONDS = Math.floor((2 ** 31 - 1) / 1000);
+if (timeoutSeconds > MAX_TIMEOUT_SECONDS) {
+  console.error(`--timeout must be at most ${MAX_TIMEOUT_SECONDS} seconds\n${USAGE}`);
+  process.exit(EXIT.usage);
+}
 
 const LOCK_MAX_AGE_MS = 2 * 60 * 60 * 1000;
 const UNREADABLE_LOCK_GRACE_MS = 10 * 1000;
