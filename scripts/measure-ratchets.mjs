@@ -7,7 +7,9 @@
  * Usage: node scripts/measure-ratchets.mjs [--runs 10] [--extra-hooks N] [--runner <ratchets.mjs>]
  *   Times the ratchet runner on a harmless Bash command (read once) and a harmless PowerShell
  *   command with a backslash path (read twice), then each other PreToolUse command hook of
- *   .claude/settings.json on the Bash command.
+ *   .claude/settings.json on the Bash command, then each PostToolUse and PostToolUseFailure
+ *   command hook that sees Bash: they run after the command, the first on success and the
+ *   second on a non-zero exit.
  *   --extra-hooks N  also times a copy of the runner's folder with and without N hooks that only
  *                    read their input and allow, and prints the growth of each median.
  * Exit 1 when the runner does not allow a harmless command: that is no measurement.
@@ -75,8 +77,8 @@ async function series(runs, once) {
 const line = ({ median, worst, runs }) =>
   `median ${median.toFixed(2)} s, worst ${worst.toFixed(2)} s, ${runs} runs`;
 
-const payload = (tool, command) =>
-  JSON.stringify({ tool_name: tool, cwd: ROOT, tool_input: { command } });
+const payload = (tool, command, event = "PreToolUse") =>
+  JSON.stringify({ hook_event_name: event, tool_name: tool, cwd: ROOT, tool_input: { command } });
 
 async function measureRunner(runner, runs) {
   const medians = [];
@@ -90,10 +92,11 @@ async function measureRunner(runner, runs) {
   return medians;
 }
 
-/** The PreToolUse command hooks of the settings, other than the ratchet runner, that see Bash. */
-function otherHooks() {
+/** The command hooks of the settings on `event`, other than the ratchet runner, that see Bash. */
+function otherHooks(event = "PreToolUse") {
   const settings = JSON.parse(readFileSync(join(ROOT, ".claude/settings.json"), "utf8"));
-  return settings.hooks.PreToolUse.filter((entry) => entry.matcher.split("|").includes("Bash"))
+  return (settings.hooks[event] ?? [])
+    .filter((entry) => entry.matcher.split("|").includes("Bash"))
     .flatMap((entry) => entry.hooks)
     .filter((hook) => hook.type === "command" && !hook.command.includes("ratchets.mjs"))
     .map((hook) => hook.command);
@@ -117,14 +120,23 @@ async function main(argv) {
     exists: existsSync,
     gitExecPath: () => spawnSync("git", ["--exec-path"], { encoding: "utf8" }).stdout?.trim() ?? "",
   });
-  const bash = payload("Bash", READINGS[0][2]);
-  for (const command of otherHooks()) {
-    // Run as Claude Code does: the settings' command line, through the shell.
+  // Run as Claude Code does: the settings' command line, through the shell.
+  const timeHook = async (command, event, label) => {
     const name = basename(/[\w.-]+\.mjs/.exec(command)?.[0] ?? command);
+    const input = payload("Bash", READINGS[0][2], event);
     const result = await series(runs, () =>
-      timed(shell, ["-c", command, name], bash, { ...process.env, CLAUDE_PROJECT_DIR: ROOT }),
+      timed(shell, ["-c", command, name], input, { ...process.env, CLAUDE_PROJECT_DIR: ROOT }),
     );
-    console.log(`  ${name}: ${line(result)}`);
+    console.log(`  ${name}${label}: ${line(result)}`);
+  };
+  for (const command of otherHooks()) {
+    await timeHook(command, "PreToolUse", "");
+  }
+  console.log("after-command hooks:");
+  for (const event of ["PostToolUse", "PostToolUseFailure"]) {
+    for (const command of otherHooks(event)) {
+      await timeHook(command, event, ` (${event})`);
+    }
   }
 
   if (extra > 0) {

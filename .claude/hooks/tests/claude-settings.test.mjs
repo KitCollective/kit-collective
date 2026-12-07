@@ -45,3 +45,39 @@ test("the holdout guard runs for every shell tool, Read and Grep", () => {
 test("the automatic approval stays on Bash alone", () => {
   assert.deepEqual(toolsFor("auto-land-allow.mjs"), ["Bash"]);
 });
+
+/** The tools and command lines that run guard-files.mjs on `event`. */
+function guardFiles(event) {
+  return (settings.hooks[event] ?? []).flatMap((entry) =>
+    entry.hooks
+      .filter((hook) => hook.command.includes("guard-files.mjs"))
+      .map((hook) => ({ tools: entry.matcher.split("|").sort(), command: hook.command })),
+  );
+}
+
+const EDIT_TOOLS = ["Edit", "MultiEdit", "NotebookEdit", "Write"];
+const FAILS_CLOSED = / \|\| exit 2$/;
+
+test("the guard files check runs before every shell tool and fails closed", () => {
+  const shell = guardFiles("PreToolUse").filter(({ tools }) => tools.includes("Bash"));
+  assert.equal(shell.length, 1);
+  assert.deepEqual(shell[0].tools, [...SHELL_TOOLS].sort());
+  assert.match(shell[0].command, FAILS_CLOSED);
+});
+
+test("the guard files check runs after every shell command, also a failed one", () => {
+  for (const event of ["PostToolUse", "PostToolUseFailure"]) {
+    const after = guardFiles(event).filter(({ tools }) => tools.includes("Bash"));
+    assert.equal(after.length, 1, event);
+    assert.deepEqual(after[0].tools, ["Bash", "PowerShell"], event);
+    assert.match(after[0].command, FAILS_CLOSED, event);
+  }
+});
+
+test("the guard files check sees the editing tools before and after", () => {
+  for (const event of ["PreToolUse", "PostToolUse"]) {
+    const edits = guardFiles(event).filter(({ tools }) => tools.includes("Write"));
+    assert.equal(edits.length, 1, event);
+    assert.deepEqual(edits[0].tools, EDIT_TOOLS, event);
+  }
+});

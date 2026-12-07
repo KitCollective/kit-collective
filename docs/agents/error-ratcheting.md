@@ -36,6 +36,16 @@ Command hooks run before every shell command (fail closed). Scripts must print `
 4. `block-pi-ci-sleep.sh` — no `sleep` ≥ 10s, no `gh pr checks --watch`, no for/while poll of `gh pr checks`; the one allowed wait is `node scripts/wait-for-checks.mjs <pr>` (ADR-0050)
 5. `block-migration-prefix-collision.sh` — no `git add`/`commit` of `packages/db/migrations/NNNN_*.sql` when `origin/development` already has that prefix under another name
 
+The guard files check (`.claude/hooks/guard-files.mjs`, harness-v2/42) covers what the text guard cannot read. It looks at the files instead of the command: `.claude/hooks/**`, `.claude/settings*.json`, `.cursor/hooks/**`, `.cursor/hooks.json`, and `.claude` or `.cursor` when either is a link.
+
+- **What is accepted.** The accepted content of each file is kept per checkout in `<git dir>/kc-guard-files.json`. When that state is missing or unreadable, the content at `HEAD` is accepted.
+- **When it checks.** It compares the files before every shell tool call (Bash, PowerShell, Monitor) and after every Bash or PowerShell command, failed ones included.
+- **What a catch does.** On any difference it names the files. Every later shell command in the checkout is then denied, in every session, until the files are as before or Nicklas allows the change. Nothing is restored or removed.
+- **Editing tools.** A Write or Edit change to a guard file is accepted only when that file was as accepted just before the edit. So an editing tool cannot accept a shell change by writing the same content again.
+- **Branch switch, merge or pull.** One that brings other guard files is caught like any other change and stops the session once.
+- **How Nicklas allows a change.** He runs `node .claude/hooks/guard-files.mjs allow` in his own terminal: it lists the change and its code, and `allow <code>` accepts exactly that change. The command refuses inside a Claude Code shell (`CLAUDECODE` set).
+- **Not caught.** A command written to defeat the check: one that rewrites the state consistently, unsets `CLAUDECODE` from a process left running in the background, replaces `guard-files.mjs` with a script that allows, or edits the hook registration in `.claude/settings.json`. Claude Code reloads settings while a session runs.
+
 Do **not** put factory learning in `sessionStart` context injection or in Cursor Automations **Memories** (`MEMORIES.md`). Cloud Agents may never see sessionStart; Memories is an unreviewed second source of truth. Prefer shell-command hook denials and always-applied rules / `AGENTS.md`. It does not keep a memory file of ratchets.
 
 ## When to propose a new ratchet
