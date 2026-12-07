@@ -11,7 +11,8 @@
     "repo": "org/repo-private",
     "branch": "main",
     "folder": "~/repo-private",
-    "note": "Read and write it only through scripts/private-home.mjs; the folder lies outside every checkout."
+    "pullRequestRepos": ["org/repo-private"],
+    "note": "Read and write it only through scripts/private-home.mjs; the folder lies outside every checkout. pullRequestRepos: the repositories block-pr-lane.sh lets a pull request into main; never the product repository."
   },
   "tracker": {
     "kind": "local",

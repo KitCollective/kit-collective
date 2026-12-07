@@ -45,4 +45,9 @@ if printf '%s' "$COMMAND" | grep -qE -- '--base(=|[[:space:]]+)production([[:spa
   allow
 fi
 
-deny "BLOCKED: gh pr create requires --base development. Promotion is --base staging --head development or --base production --head staging only."
+# repository-boundary/14: a private repository's main, only in the one form the module can read.
+if printf '%s' "$COMMAND" | node "$(dirname "${BASH_SOURCE[0]}")/lib/private-pr-base.mjs" >/dev/null 2>&1; then
+  allow
+fi
+
+deny "BLOCKED: gh pr create requires --base development. Promotion is --base staging --head development or --base production --head staging only. A pull request into a private repository's main is allowed only as one single-line gh pr create --repo <repo from private.pullRequestRepos in factory.config.json> --base main command."
