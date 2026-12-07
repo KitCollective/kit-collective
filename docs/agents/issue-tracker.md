@@ -2,6 +2,14 @@
 
 Specs and tickets are files in this repository (ADR-0079). Linear is not used: never create, read or update anything there. GitHub holds pull requests, CI and Environments; GitHub Issues are not used.
 
+## Run, review and merge
+
+The Tech Lead starts Engineer and Reviewer threads directly, with full access through T3. State lives in the tracker files (later GitHub Issues), never in a thread. No thread routes work for other threads (ADR-0085).
+
+Reviews run as Grok Build threads on t3-kc, started through T3: provider `cursor`, model `grok-4.7`, `reasoning_effort` high. Never in Grok Build's managed cloud. A high-risk pull request (hooks, auth, data, privacy) also gets a Claude Opus reviewer.
+
+A pull request is merged only after Nicklas writes "merge <n>", through a short dedicated thread whose only job is to put that one pull request in GitHub's merge queue. #676 and any pull request he flags stay his own decision. Vague approvals such as "pft" or "ok" do not count.
+
 ## Layout
 
 | What | Where |
@@ -51,7 +59,7 @@ Stories: 1, 2
 
 ## Starting a ticket
 
-Nothing dispatches by itself. Nicklas starts a session for named tickets. A ticket may start when it is `ready` and every ticket in `Blocked by` is `merged`. Tickets whose `write-scope` overlaps run one at a time.
+Nothing dispatches by itself. Nicklas names tickets and the Tech Lead starts the threads (`## Run, review and merge`). A ticket may start when it is `ready` and every ticket in `Blocked by` is `merged`. Tickets whose `write-scope` overlaps run one at a time.
 
 ## When a skill says "publish to the issue tracker"
 
@@ -68,4 +76,4 @@ Read the ticket file, the effort's `spec.md`, the milestone README and, if a pul
 
 ## Pull requests
 
-One ticket, one branch, one pull request into `lanes.integration`. The title starts with the reference: `<effort>/NN: …`. The description carries the `write-scope:` line, the Acceptance criteria with a verdict, and the evidence. Review findings are pull request comments. Nicklas merges.
+One ticket, one branch, one pull request into `lanes.integration`. The title starts with the reference: `<effort>/NN: …`. The description carries the `write-scope:` line, the Acceptance criteria with a verdict, and the evidence. Review findings are pull request comments. The merge follows Nicklas's "merge <n>" (`## Run, review and merge`).

@@ -7,13 +7,21 @@
 
 Specs and tickets are files in this repository, and they are the control plane (ADR-0079). The tracker contract (layout, ticket format, statuses) is `docs/agents/issue-tracker.md`. Linear is not used.
 
-The runtime is a session Nicklas starts for named tickets (`/issue-session`). Nothing dispatches, claims or merges by itself.
+The runtime is a thread the Tech Lead starts for a ticket Nicklas named (`/issue-session`). Nothing dispatches, claims or merges by itself.
 
 Load `factory.config.json` (product, lanes, approver, tracker paths, helper dir). Working skills are `.agents/skills/`.
 
+## Run, review and merge
+
+The Tech Lead starts Engineer and Reviewer threads directly, with full access through T3. State lives in the tracker files (later GitHub Issues), never in a thread. No thread routes work for other threads (ADR-0085).
+
+Reviews run as Grok Build threads on t3-kc, started through T3: provider `cursor`, model `grok-4.7`, `reasoning_effort` high. Never in Grok Build's managed cloud. A high-risk pull request (hooks, auth, data, privacy) also gets a Claude Opus reviewer.
+
+A pull request is merged only after Nicklas writes "merge <n>", through a short dedicated thread whose only job is to put that one pull request in GitHub's merge queue. #676 and any pull request he flags stay his own decision. Vague approvals such as "pft" or "ok" do not count.
+
 ## May this ticket start?
 
-1. Nicklas named it for this session.
+1. Nicklas named it for the thread the Tech Lead started.
 2. Its `Status` is `ready`.
 3. Every ticket in `Blocked by` is `merged`.
 4. No ticket that is `in-progress` or `built` has an overlapping `write-scope`.
@@ -32,7 +40,7 @@ If a check fails, change nothing and say which one. Never start a ticket with `S
 
 ## Review
 
-Judge only, in a context that did not write the code. The first pass is complete: every hard finding, not the first three.
+Judge only, in a context that did not write the code: a new Reviewer thread per round, as `## Run, review and merge` says. The first pass is complete: every hard finding, not the first three.
 
 1. `/review`: every acceptance criterion and What to build clause against its evidence, each new test broken to see it go red, findings sorted by `.agents/skills/review/BAR.md`. The spec source is the whole ticket (What to build and Acceptance criteria) plus the effort's spec.
 2. All required checks on the pull request are green and it is mergeable. Pending checks → wait.
@@ -41,7 +49,7 @@ Judge only, in a context that did not write the code. The first pass is complete
 
 ## Landing
 
-Nicklas reads the pull request and merges. After the merge, a session confirms with `gh` that the merge commit is on `lanes.integration` and its checks are green, sets `Status: merged` (in the next commit that touches the ticket if the lane is protected) and reaps the worktree (`/reap-worktree`). A red lane is reported, not marked merged.
+Nicklas reads the pull request and writes "merge <n>" (`## Run, review and merge`). After the queue has merged it, a session confirms with `gh` that the merge commit is on `lanes.integration` and its checks are green, sets `Status: merged` (in the next commit that touches the ticket if the lane is protected) and reaps the worktree (`/reap-worktree`). A red lane is reported, not marked merged.
 
 ## When a human is needed
 
@@ -56,5 +64,6 @@ A **milestone** is a handful of vertical slices and the unit that promotes to st
 - Never push directly to staging or production lanes.
 - Never create, read or change anything in Linear.
 - Never set a `triage` or `draft` ticket to `ready`.
+- Never merge, enqueue or enable auto-merge without Nicklas's "merge <n>" for that pull request.
 - The session that wrote the code does not give the review verdict.
 - Secrets stay in env / GitHub Environments.

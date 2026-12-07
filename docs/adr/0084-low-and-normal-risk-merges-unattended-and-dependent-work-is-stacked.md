@@ -35,3 +35,8 @@ ADR-0079 point 4, "Nicklas merges", for low and normal risk. In its point 3, for
 - *Stacks while Nicklas rebases and merges*: keeps the wait the change is meant to remove.
 - *Starting the next layer only after the layer below passed review*: less rework, but once a pass merges by itself there is little left to gain from stacking.
 - *Squash merging*: the reviewed commits leave the history, and the land and reap steps rely on the branch tip being on the integration lane.
+
+
+## Note, 2026-12-07 (harness-v2/62)
+
+The merge rule in ADR-0085 stands: a pull request is merged only after Nicklas writes "merge <n>". Points 2, 3 and 5 above (agents carry low and normal risk to the end, and the merge gate is the only way an agent merges) are not in effect while it does, and their parts are not built. Points 7 to 10 (stacked work) are untouched. Nicklas supersedes ADR-0085 point 4 in an ADR of its own if he builds them.

@@ -10,23 +10,23 @@ Load `factory.config.json` then `WORKFLOW.md`. Resolve names from [../_shared/fa
 
 Run the **pipeline** on the tickets the human named: build until `build` ends in pass, **fresh review** in an isolated sub-agent, **fix the class** when review returns work, then hand the pull request to Nicklas, who merges into `lanes.integration`. A **batch** is several tickets in one invocation — sequential or parallel.
 
-This skill is Desktop / Cloud Agent. Nothing dispatches by itself: this session is the runtime, and only for the tickets named.
+This skill is Desktop / Cloud Agent. Nothing dispatches by itself: the Tech Lead starts the thread this skill runs in, and only for the tickets named (`WORKFLOW.md`, `## Run, review and merge`).
 
 ## Factory twist
 
 - Follow [build/SKILL.md](../build/SKILL.md) by reading it. Do not slash-invoke `/build` (user-invoked skills cannot fire each other).
 - Invoke `/review` only inside a **fresh** Task sub-agent (empty conversation, judge only). The parent never treats its own reading of the diff as the pass verdict.
-- Invoking this skill is **not** merge permission. Nicklas merges; the session never merges and never enables auto-merge. Follow [land/SKILL.md](../land/SKILL.md) only to verify a merge he made.
+- Invoking this skill is **not** merge permission. A merge follows Nicklas's "merge <n>", done by a merge thread; this session never merges and never enables auto-merge. Follow [land/SKILL.md](../land/SKILL.md) only to verify a merge that happened.
 - Statuses are the ones in `docs/agents/issue-tracker.md`. Do not invent others. Only Nicklas moves `draft` to `ready`.
 - `/tdd`, `/signal-up`, `/diagnosing-bugs`, `/codebase-design` may run from inside the build follow-through (model-invoked).
 
-## Issue-root thread
+## Issue thread
 
-In T3 Code this skill runs in the ticket's **issue-root thread**, one ticket per root: titled `Issue #<NNN> · <Project>`, in auto mode, never full-access. [docs/agents/issue-root-threads.md](../../../docs/agents/issue-root-threads.md) holds the model. In short:
+In T3 Code this skill runs in the ticket's **Engineer thread**, one ticket per thread: titled `Issue #<NNN> · <Project>`, started by the Tech Lead with full access. There is no orchestrator thread above it (ADR-0085). [docs/agents/issue-root-threads.md](../../../docs/agents/issue-root-threads.md) holds the model. In short:
 
-- Step 2's claim on a `ready` ticket is the Engineer subagent's (`/engineer` step 5), so its start check still sees `ready`. Step 4 runs in that subagent, step 5 in a new Reviewer subagent per round with a fresh context, its own checkout, and a model the root names that is not the Engineer's.
-- The root links the issue and the pull request and watches the pull request; it runs `/compact` between rounds.
-- The root sends the orchestrator one line when the status changes: `built`, `review pass`, `review fail`, `To merge` or `blocked`.
+- Step 2's claim on a `ready` ticket is the Engineer's (`/engineer` step 5), so its start check still sees `ready`. Step 4 runs in this thread. Step 5 is a Reviewer the Tech Lead starts as a new thread per round, with a fresh context, its own checkout, and the provider and model `WORKFLOW.md` names; this thread does not start it.
+- This thread links the issue and the pull request and watches the pull request.
+- State is in the ticket and the pull request, never only in this thread. When the pull request is open this thread tells the Tech Lead one line: `built`, or `blocked` with the reason (the Reviewer sends `review pass` or `review fail`).
 
 ## Inputs
 
@@ -82,7 +82,7 @@ Follow [build/SKILL.md](../build/SKILL.md), which **reads** `### Plan` instead o
 
 The combined gates (`node scripts/gate.mjs pre-review <pr> --issue <KIT-n>` and, after the reviewer, `node scripts/gate.mjs review <pr> --issue <KIT-n>`) read Linear and are **not run** for a local ticket (ADR-0079). The commands above and the matrix validation below stand in for them.
 
-Spawn one Task (`subagent_type` `generalPurpose`, or `bugbot` only if the human asked for Bugbot). Prompt: read `.agents/skills/review/SKILL.md` and run it on this ticket's PR / merge-base diff, with the previous verdict comment and `lastReviewSha` when there is one. Return every hard finding; do not stop at three. When the change is high risk (ADR-0084 point 4), the prompt states the budget in `.agents/skills/review/BUDGET.md`: about 45 minutes from the reviewer's first message, sweeps one at a time, and `incomplete` for a criterion left unverified, after which the next reviewer gets the same head and only the criteria that verdict lists. Write the verdict comment body to a file outside the repo. The parent runs `node scripts/review-matrix.mjs validate <file>`, posts the file unchanged as a PR comment, and takes no verdict from an incomplete matrix or from a sub-agent that returned none.
+The Reviewer is a thread the Tech Lead starts for each round (`WORKFLOW.md`, `## Run, review and merge`); where no Tech Lead thread exists, spawn one Task (`subagent_type` `generalPurpose`, or `bugbot` only if the human asked for Bugbot). Its prompt: read `.agents/skills/review/SKILL.md` and run it on this ticket's PR / merge-base diff, with the previous verdict comment and `lastReviewSha` when there is one. Return every hard finding; do not stop at three. When the change is high risk (ADR-0084 point 4), the prompt states the budget in `.agents/skills/review/BUDGET.md`: about 45 minutes from the reviewer's first message, sweeps one at a time, and `incomplete` for a criterion left unverified, after which the next reviewer gets the same head and only the criteria that verdict lists. Write the verdict comment body to a file outside the repo. The parent runs `node scripts/review-matrix.mjs validate <file>`, posts the file unchanged as a PR comment, and takes no verdict from an incomplete matrix or from a sub-agent that returned none.
 
 Parent aggregates:
 
@@ -99,13 +99,13 @@ Otherwise the ticket goes back to `in-progress`. The full finding set is in the 
 
 Then resume `build`: **fix the class**, not the cited file. Run its steps again from Fix round. Return to step 5.
 
-Max five review rounds, and max five CI-fail cycles: then `needs-decision` with the reason under `## Notes`.
+Max three review rounds: a third fail sets `needs-decision` with the reason under `## Notes`. Max five CI-fail cycles, with the same outcome.
 
 ### 7. Pass, merge and close
 
-Tick the Acceptance criteria `[x]` in the ticket file and push that as a ticket-file-only commit: `git diff <reviewed-sha>..HEAD --name-only` must show nothing else, and the required checks must be green again. Then give Nicklas the PR link and stop for this ticket.
+Tick the Acceptance criteria `[x]` in the ticket file and push that as a ticket-file-only commit: `git diff <reviewed-sha>..HEAD --name-only` must show nothing else, and the required checks must be green again. Then give Nicklas the PR link and stop for this ticket. The merge starts only when he writes "merge <n>".
 
-When he has merged: follow [land/SKILL.md](../land/SKILL.md) (verify with `gh`, set `merged`), then [reap-worktree/SKILL.md](../reap-worktree/SKILL.md). Never rebase after the PR is open, and never rewrite a pushed branch.
+When the pull request is merged: follow [land/SKILL.md](../land/SKILL.md) (verify with `gh`, set `merged`), then [reap-worktree/SKILL.md](../reap-worktree/SKILL.md). Never rebase after the PR is open, and never rewrite a pushed branch.
 
 ## A step that returns no result
 

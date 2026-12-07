@@ -15,3 +15,8 @@ Requirements and limits: `git merge-tree --write-tree` needs git 2.38 or newer (
 Gives up: the lock is only as honest as its holder (a crashed orchestrator blocks the queue until the stale timeout); the merge queue on the lane remains the final authority.
 
 Status: accepted.
+
+
+## Note, 2026-12-07 (harness-v2/62)
+
+The orchestrator thread is phased out (ADR-0085). What holds: the merge queue on the lane is the final authority. Historical: the orchestrators that take the lock. A merge now starts only from Nicklas's "merge <n>" (ADR-0085), through a thread that puts one pull request in the merge queue.

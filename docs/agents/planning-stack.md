@@ -7,10 +7,10 @@ Operator path from idea to landed work. Matt's engineering loop, with local file
 ```text
 /grill-with-docs → /to-design (when UI needs shared rules) → /to-spec → /to-tickets
   → Nicklas approves tickets (draft → ready)
-  → Nicklas starts a session for named tickets
+  → Nicklas names tickets; the Tech Lead starts the Engineer thread
   → /build (/tdd + domain helpers) → pull request with evidence (built)
   → review (/review) with findings on the pull request
-  → Nicklas merges into lanes.integration → merged
+  → Nicklas writes "merge <n>" → merge queue into lanes.integration → merged
   → milestone complete → staging → production
 ```
 
@@ -34,7 +34,7 @@ Keep `/to-tickets` (Matt's name). It slices vertical tickets into a **milestone*
 | `/to-tickets` | Ticket files per milestone, with `Blocked by` and `write-scope` |
 | `/build` | One ticket: branch, pull request, evidence → `built`. Mobile/EAS slices load `.agents/skills/expo/` |
 | Review | Judge-only `/review` and GitHub CI. Findings on the pull request |
-| Nicklas | Reads the pull request and merges |
+| Nicklas | Reads the pull request and writes "merge <n>" (`WORKFLOW.md`, `## Run, review and merge`) |
 | Staging | When a milestone's tickets are all `merged` or `canceled`; a person merges the promotion pull request |
 
 ## Router
