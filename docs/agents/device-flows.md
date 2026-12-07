@@ -193,11 +193,12 @@ node scripts/publish-evidence.mjs --stamp <folder>   # first, for files made by 
 
 | Rule | What |
 | --- | --- |
-| Where | `--surface web` with no `--real-data`: the public pull request. Every other surface (`app`, `admin`, anything unknown or spelled another way) and anything with `--real-data`: the private issue named by `--private-repo` and `--private-issue` (or `EVIDENCE_PRIVATE_REPO`, `EVIDENCE_PRIVATE_ISSUE`), until the test photos are cleared for publication (repo-boundary/06). The command refuses a "private" repo that is the public one or that GitHub does not say is private. A public attachment cannot be taken back |
+| Where | `--surface web` with no `--real-data`: the public pull request. Every other surface (`app`, `admin`, anything unknown or spelled another way) and anything with `--real-data`: the private issue named as under Settings below, until the test photos are cleared for publication (repo-boundary/06). The command refuses a "private" repo that is the public one or that GitHub does not say is private. A public attachment cannot be taken back |
 | Head | Every file carries the head it was made from (`evidence-head` in its folder or a folder above). The command refuses a file of another head, a file with no stamp, and a `--head` that is not the pull request's current head |
 | Size | Images at most 1000 wide, recordings H.264 at most 720 wide without sound, before and after sizes printed. A file over 10 MB after compression, or of an unsupported type, fails the command by name; nothing is left out silently |
-| Read back | After posting, each attachment is fetched signed in; its size and type must match the upload, and the comment must show an image inline and a recording as a player. Otherwise the command removes its comment, exits 5 and reports nothing |
-| Twice | A hidden marker names the pull request and the head; a second run for the same head posts nothing and exits 0 |
+| Read back | After posting, each attachment is fetched signed in; its size and type must match the upload, and the comment must show an image inline and a recording as a player. Otherwise the command removes its comment, exits 5 and reports nothing. The comment is posted as `unverified` and edited to published only after the read-back passed (or the edit itself failed: then it is removed); one that cannot be removed stays `unverified`, and the next run exits 5 naming it to delete by hand instead of posting or pointing to it |
+| Twice | The hidden first line of a published comment names the pull request and the head; a second run for the same head posts nothing and exits 0. Only a verified comment counts, and only when the marker is its first line (a quote of it in another comment does not) |
+| Output | Whatever the private route prints that names the private issue, its comment link or a file is prefixed `PRIVATE (do not paste on a public pull request):`. One line, `Safe for the public pull request: ...`, is what may be pasted there: the public pointer (private route) or the public comment (website route). Paste nothing else the command printed |
 | Tools | `gh` 2.99.0 or newer (`--attach`), signed in, and `ffmpeg` when a file needs compressing. A missing one is named with how to fix it (exit 3) |
 
 Exit codes: 0 published or already there, 2 usage, 3 a tool is missing, 4 refused, 5 posting or the read-back failed. The routing rule is `scripts/lib/evidence-route.mjs` and is a table test.
@@ -210,7 +211,7 @@ The status belongs to one commit. `development` requires the branch to be up to 
 
 ## Settings
 
-`run-evidence.sh` reads the shell, then the main checkout's `.env` (or `E2E_ENV_FILE`) if there is one. Never in git:
+`scripts/publish-evidence.mjs` reads the private issue, and `run-evidence.sh` (through `publish-run.sh`) passes none of it on itself. Order: the flag (`--private-repo`, `--private-issue`), then the shell (`E2E_PRIVATE_*` before `EVIDENCE_PRIVATE_*`), then the same names in the env file: `E2E_ENV_FILE`, else the main checkout's `.env`. An empty value counts as absent at every step. The names and the order are in `scripts/lib/evidence-settings.mjs`. Never in git:
 
 | Variable | Value |
 | --- | --- |

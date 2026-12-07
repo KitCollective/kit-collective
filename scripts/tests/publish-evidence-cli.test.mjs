@@ -5,7 +5,7 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { after, test } from "node:test";
+import { after, describe, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { encodePng } from "../e2e/png.mjs";
 import { STAMP_FILE } from "../lib/publish-evidence.mjs";
@@ -109,14 +109,100 @@ test("no --surface is an unknown surface, and an unknown surface is private", ()
   assert.match(result.stderr, /private issue/);
 });
 
-test("the private issue is given as options or as environment, and either gets past usage", () => {
-  const options = cli(
-    ...base(stampedFolder(), "--surface", "app", "--private-repo", "o/p", "--private-issue", "5"),
-  );
-  assert.equal(options.status, 3, options.stderr);
-  const fromEnv = spawnSync(process.execPath, [CLI, ...base(stampedFolder(), "--surface", "app")], {
-    encoding: "utf8",
-    env: { ...process.env, EVIDENCE_PRIVATE_REPO: "o/p", EVIDENCE_PRIVATE_ISSUE: "5" },
+/** A shell with none of the private-issue settings, and no env file unless one is given. */
+const PRIVATE_NAMES = [
+  "E2E_PRIVATE_REPO",
+  "E2E_PRIVATE_ISSUE",
+  "EVIDENCE_PRIVATE_REPO",
+  "EVIDENCE_PRIVATE_ISSUE",
+  "E2E_ENV_FILE",
+];
+const cleanEnv = (extra = {}) => {
+  const env = { ...process.env };
+  for (const name of PRIVATE_NAMES) {
+    delete env[name];
+  }
+  return { ...env, E2E_ENV_FILE: join(scratch(), "no.env"), ...extra };
+};
+const cliWith = (env, ...args) =>
+  spawnSync(process.execPath, [CLI, ...args], { encoding: "utf8", env });
+const PUBLIC_REPO = JSON.parse(readFileSync(join(ROOT, "factory.config.json"), "utf8")).github
+  .ownerRepo;
+const envFile = (text) => {
+  const path = join(scratch(), ".env");
+  writeFileSync(path, text);
+  return path;
+};
+
+describe("the private issue reaches the command from wherever it is set", () => {
+  const app = () => base(stampedFolder(), "--surface", "app");
+  // Past usage, gh is not signed in (the offline guard): exit 3.
+  const PAST_USAGE = 3;
+
+  test("both flags, nothing in the shell", () => {
+    const result = cliWith(cleanEnv(), ...app(), "--private-repo", "o/p", "--private-issue", "5");
+    assert.equal(result.status, PAST_USAGE, result.stderr);
   });
-  assert.equal(fromEnv.status, 3, fromEnv.stderr);
+
+  test("only E2E_PRIVATE_* in the shell", () => {
+    const result = cliWith(cleanEnv({ E2E_PRIVATE_REPO: "o/p", E2E_PRIVATE_ISSUE: "5" }), ...app());
+    assert.equal(result.status, PAST_USAGE, result.stderr);
+  });
+
+  test("only EVIDENCE_PRIVATE_* in the shell", () => {
+    const result = cliWith(
+      cleanEnv({ EVIDENCE_PRIVATE_REPO: "o/p", EVIDENCE_PRIVATE_ISSUE: "5" }),
+      ...app(),
+    );
+    assert.equal(result.status, PAST_USAGE, result.stderr);
+  });
+
+  test("empty flags, as a caller that expands an unset variable passes them, fall back to the shell", () => {
+    const result = cliWith(
+      cleanEnv({ E2E_PRIVATE_REPO: "o/p", E2E_PRIVATE_ISSUE: "5" }),
+      ...app(),
+      "--private-repo",
+      "",
+      "--private-issue",
+      "",
+    );
+    assert.equal(result.status, PAST_USAGE, result.stderr);
+  });
+
+  test("values only in the env file", () => {
+    const file = envFile(["E2E_PRIVATE_REPO=o/p", "E2E_PRIVATE_ISSUE=5", ""].join("\n"));
+    const result = cliWith(cleanEnv({ E2E_ENV_FILE: file }), ...app());
+    assert.equal(result.status, PAST_USAGE, result.stderr);
+  });
+
+  test("a flag wins over the shell; an empty flag lets the shell win", () => {
+    const env = cleanEnv({ E2E_PRIVATE_REPO: PUBLIC_REPO, E2E_PRIVATE_ISSUE: "5" });
+    const flagged = cliWith(env, ...app(), "--private-repo", "o/p");
+    assert.equal(flagged.status, PAST_USAGE, flagged.stderr);
+    const empty = cliWith(env, ...app(), "--private-repo", "");
+    assert.equal(empty.status, 4, empty.stderr);
+    assert.match(empty.stderr, /is the public repository/);
+  });
+
+  test("the shell wins over the env file", () => {
+    const file = envFile([`E2E_PRIVATE_REPO=${PUBLIC_REPO}`, "E2E_PRIVATE_ISSUE=5", ""].join("\n"));
+    const env = cleanEnv({ E2E_ENV_FILE: file, E2E_PRIVATE_REPO: "o/p" });
+    assert.equal(cliWith(env, ...app()).status, PAST_USAGE);
+    const fileOnly = cliWith(cleanEnv({ E2E_ENV_FILE: file }), ...app());
+    assert.equal(fileOnly.status, 4, fileOnly.stderr);
+  });
+
+  test("with nothing set it exits 2 and says how to set it", () => {
+    const result = cliWith(cleanEnv(), ...app());
+    assert.equal(result.status, 2);
+    for (const how of [
+      "--private-repo",
+      "--private-issue",
+      "E2E_PRIVATE_REPO",
+      "E2E_PRIVATE_ISSUE",
+    ]) {
+      assert.ok(result.stderr.includes(how), `${how} is not named: ${result.stderr}`);
+    }
+    assert.match(result.stderr, /\.env|E2E_ENV_FILE/);
+  });
 });

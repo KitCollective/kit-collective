@@ -22,6 +22,7 @@ import {
   planFile,
 } from "./evidence-files.mjs";
 import { ROUTES, routeEvidence } from "./evidence-route.mjs";
+import { PRIVATE_SETTINGS } from "./evidence-settings.mjs";
 
 export const MIN_GH_VERSION = "2.99.0";
 /** The file that says which commit a folder of evidence was made from. */
@@ -77,18 +78,34 @@ const INSTALL_FFMPEG = {
   darwin: "`brew install ffmpeg`",
 };
 
-/** @param {{ kind: "evidence" | "pointer", pr: number, head: string }} key */
+/**
+ * The hidden first line of a comment this command posted. A comment is born `unverified`; only
+ * after its attachments were read back does the command edit the line to `evidence`, and only
+ * `evidence` (or the pointer) means published.
+ * @param {{ kind: "evidence" | "unverified" | "pointer", pr: number, head: string }} key
+ */
 export const evidenceMarker = ({ kind, pr, head }) =>
   `<!-- kit-evidence ${kind} pr=${pr} head=${head} -->`;
 
 /**
+ * The first comment that starts with the marker: one that only quotes it further down is not ours.
  * @param {{ body?: string | null }[]} comments
- * @param {{ kind: "evidence" | "pointer", pr: number, head: string }} key
+ * @param {{ kind: "evidence" | "unverified" | "pointer", pr: number, head: string }} key
  */
-export const hasMarker = (comments, key) => {
+export const findMarked = (comments, key) => {
   const marker = evidenceMarker(key);
-  return comments.some((comment) => (comment.body ?? "").includes(marker));
+  return comments.find((comment) => (comment.body ?? "").split("\n", 1)[0].trim() === marker);
 };
+export const hasMarker = (comments, key) => findMarked(comments, key) !== undefined;
+
+/** What the public pull request is told when the evidence is on the private issue. */
+const pointerText = (head, issue) =>
+  `Visual evidence for head \`${head.slice(0, 7)}\` is on private issue ${issue}.`;
+
+/** Output that names the private issue, its files or its links: for the session, never for a public pull request. */
+export const PRIVATE_MARK = "PRIVATE (do not paste on a public pull request): ";
+/** The one line of output that may be pasted on a public pull request. */
+export const SAFE_MARK = "Safe for the public pull request: ";
 
 /**
  * Every GitHub attachment URL in a comment, in order, with how it is shown.
@@ -216,9 +233,11 @@ export async function publishEvidence(input, deps) {
   }
   const route = routeEvidence(input);
   const isPrivate = route === ROUTES.privateIssue;
+  // On the private route, whatever names the issue, its files or its links is marked.
+  const mark = (line) => (isPrivate ? `${PRIVATE_MARK}${line}` : line);
   if (isPrivate && (!REPO.test(input.privateRepo ?? "") || !Number.isInteger(input.privateIssue))) {
     usage.push(
-      `evidence for surface "${input.surface}" goes to a private issue: give --private-repo owner/name and --private-issue <number> (or EVIDENCE_PRIVATE_REPO and EVIDENCE_PRIVATE_ISSUE)`,
+      `evidence for surface "${input.surface}" goes to a private issue: give --private-repo owner/name and --private-issue <number>, or set ${PRIVATE_SETTINGS.repo[0]} and ${PRIVATE_SETTINGS.issue[0]} (${PRIVATE_SETTINGS.repo[1]} and ${PRIVATE_SETTINGS.issue[1]} work too) in the shell or in the env file (E2E_ENV_FILE, or the .env of the main checkout)`,
     );
   }
   if (usage.length > 0) {
@@ -237,7 +256,7 @@ export async function publishEvidence(input, deps) {
     return stop(
       4,
       "refused",
-      `two files are named ${twice}: rename one, the comment would be ambiguous`,
+      mark(`two files are named ${twice}: rename one, the comment would be ambiguous`),
     );
   }
 
@@ -249,7 +268,7 @@ export async function publishEvidence(input, deps) {
   });
   const refused = plans.filter((entry) => entry.plan.action === "refuse");
   if (refused.length > 0) {
-    return stop(4, "refused", ...refused.map((entry) => entry.plan.reason));
+    return stop(4, "refused", ...refused.map((entry) => mark(entry.plan.reason)));
   }
   const wrongHead = input.files.filter((file) => findStamp(file) !== head);
   if (wrongHead.length > 0) {
@@ -258,9 +277,11 @@ export async function publishEvidence(input, deps) {
       "refused",
       ...wrongHead.map((file) => {
         const stamp = findStamp(file);
-        return stamp
-          ? `${basename(file)} was made from head ${stamp.slice(0, 7)}, not ${head.slice(0, 7)}: make it again from this head`
-          : `${basename(file)} has no ${STAMP_FILE} stamp, so its head is unknown: run the device flow (it stamps its output), or from the checkout at ${head.slice(0, 7)} run \`node scripts/publish-evidence.mjs --stamp <folder>\``;
+        return mark(
+          stamp
+            ? `${basename(file)} was made from head ${stamp.slice(0, 7)}, not ${head.slice(0, 7)}: make it again from this head`
+            : `${basename(file)} has no ${STAMP_FILE} stamp, so its head is unknown: run the device flow (it stamps its output), or from the checkout at ${head.slice(0, 7)} run \`node scripts/publish-evidence.mjs --stamp <folder>\``,
+        );
       }),
     );
   }
@@ -332,7 +353,9 @@ export async function publishEvidence(input, deps) {
       return stop(
         4,
         "refused",
-        `${input.privateRepo} is not private, or GitHub did not say so (${firstLine(privacy.stderr) || `answered "${text(privacy)}"`}): app and admin evidence is never posted anywhere else`,
+        mark(
+          `${input.privateRepo} is not private, or GitHub did not say so (${firstLine(privacy.stderr) || `answered "${text(privacy)}"`}): app and admin evidence is never posted anywhere else`,
+        ),
       );
     }
   }
@@ -353,24 +376,43 @@ export async function publishEvidence(input, deps) {
     return JSON.parse(text(result)).flat();
   };
   const evidenceKey = { kind: "evidence", pr, head };
+  const unverifiedKey = { kind: "unverified", pr, head };
   const pointerKey = { kind: "pointer", pr, head };
-  let evidenceDone;
-  let pointerDone = true;
+  let targetComments;
+  let pointerComment;
   try {
-    evidenceDone = hasMarker(await listComments(target), evidenceKey);
+    targetComments = await listComments(target);
     if (isPrivate) {
-      pointerDone = hasMarker(await listComments({ repo, number: pr }), pointerKey);
+      pointerComment = findMarked(await listComments({ repo, number: pr }), pointerKey);
     }
   } catch (cause) {
-    return stop(5, "failed", cause.message);
+    return stop(5, "failed", mark(cause.message));
   }
-  if (evidenceDone && pointerDone) {
+  // A comment of an earlier run that was never verified (the read-back failed and it could not be
+  // removed, or the run died in between) is not evidence. It is never counted and never built on.
+  const leftovers = targetComments.filter((comment) => hasMarker([comment], unverifiedKey));
+  if (leftovers.length > 0) {
+    return stop(
+      5,
+      "unverified",
+      mark(
+        `an earlier run posted evidence for head ${head.slice(0, 7)} that was never verified, and it is still there: delete ${leftovers.map((comment) => comment.html_url ?? `comment ${comment.id}`).join(", ")} by hand, then run the command again`,
+      ),
+    );
+  }
+  const evidenceComment = findMarked(targetComments, evidenceKey);
+  const pointerDone = !isPrivate || pointerComment !== undefined;
+  if (evidenceComment && pointerDone) {
     log(`Evidence for head ${head.slice(0, 7)} is already published: nothing was posted.`);
+    const publicComment = isPrivate ? pointerComment : evidenceComment;
+    if (publicComment?.html_url) {
+      log(safeLine(publicComment.html_url, isPrivate, head, input.privateIssue));
+    }
     return { exit: 0, status: "already-published" };
   }
 
-  const links = [];
-  if (!evidenceDone) {
+  let publicLink = pointerComment?.html_url;
+  if (!evidenceComment) {
     const scratch = mkdtempSync(join(tmpdir(), "publish-evidence-"));
     try {
       const uploads = [];
@@ -384,15 +426,15 @@ export async function publishEvidence(input, deps) {
             return stop(
               5,
               "failed",
-              `ffmpeg could not compress ${entry.name}: ${firstLine(result.stderr)}`,
+              mark(`ffmpeg could not compress ${entry.name}: ${firstLine(result.stderr)}`),
             );
           }
         }
         const after = statSync(path).size;
-        log(formatSizeLine({ name: entry.plan.outName, before: entry.before, after }));
+        log(mark(formatSizeLine({ name: entry.plan.outName, before: entry.before, after })));
         const size = checkUploadSize({ name: entry.plan.outName, bytes: after });
         if (!size.ok) {
-          tooBig.push(size.reason);
+          tooBig.push(mark(size.reason));
         }
         uploads.push({ path, name: entry.plan.outName, bytes: after });
       }
@@ -405,21 +447,25 @@ export async function publishEvidence(input, deps) {
         );
       }
 
-      const posted = await postAndVerify({ run, log, error, uploads, target, input });
+      const posted = await postAndVerify({
+        run,
+        log: (line) => log(mark(line)),
+        error: (line) => error(mark(line)),
+        uploads,
+        target,
+        input,
+      });
       if (!posted.ok) {
         return { exit: 5, status: "failed" };
       }
-      links.push(posted.url);
+      publicLink = isPrivate ? publicLink : posted.url;
     } finally {
       rmSync(scratch, { recursive: true, force: true });
     }
   }
 
   if (isPrivate && !pointerDone) {
-    const body = [
-      evidenceMarker(pointerKey),
-      `Visual evidence for head \`${head.slice(0, 7)}\` is on private issue ${input.privateIssue}.`,
-    ].join("\n");
+    const body = [evidenceMarker(pointerKey), pointerText(head, input.privateIssue)].join("\n");
     const result = await run("gh", ["pr", "comment", String(pr), "--repo", repo, "--body", body]);
     if (result.code !== 0) {
       return stop(
@@ -429,26 +475,40 @@ export async function publishEvidence(input, deps) {
         "run the same command again: it posts only the pointer",
       );
     }
-    links.push(text(result));
+    publicLink = text(result);
   }
-  log(`Published evidence for head ${head.slice(0, 7)}:`);
-  for (const link of links) {
-    log(`  ${link}`);
+  log(
+    isPrivate
+      ? `Published evidence for head ${head.slice(0, 7)} on the private issue; its links are in the PRIVATE lines above.`
+      : `Published evidence for head ${head.slice(0, 7)}:`,
+  );
+  if (!isPrivate) {
+    log(`  ${publicLink}`);
   }
-  return { exit: 0, status: "published", links };
+  log(safeLine(publicLink, isPrivate, head, input.privateIssue));
+  return { exit: 0, status: "published", publicLink };
 }
 
-/** Posts one comment with the attachments, reads it back, and removes it when it does not hold. */
+/** The one line for the public pull request: what the pointer says, or the public comment itself. */
+function safeLine(link, isPrivate, head, issue) {
+  return `${SAFE_MARK}${isPrivate ? `${pointerText(head, issue)} ${link}` : link}`;
+}
+
+/**
+ * Posts one comment with the attachments, reads it back, and only then marks it verified. A
+ * comment that does not hold is removed; one that cannot be removed stays `unverified`.
+ */
 async function postAndVerify({ run, log, error, uploads, target, input }) {
   const { head, pr, repo } = input;
-  const body = [
-    evidenceMarker({ kind: "evidence", pr, head }),
-    `**Visual evidence** for head \`${head}\``,
-    "",
-    `Ticket ${input.ticket}, pull request ${repo}#${pr}, surface ${input.surface}.`,
-    "",
-    ...uploads.map((upload) => `- ${upload.name}`),
-  ].join("\n");
+  const bodyWith = (kind) =>
+    [
+      evidenceMarker({ kind, pr, head }),
+      `**Visual evidence** for head \`${head}\``,
+      "",
+      `Ticket ${input.ticket}, pull request ${repo}#${pr}, surface ${input.surface}.`,
+      "",
+      ...uploads.map((upload) => `- ${upload.name}`),
+    ].join("\n");
   const args = [
     target.command,
     "comment",
@@ -456,7 +516,7 @@ async function postAndVerify({ run, log, error, uploads, target, input }) {
     "--repo",
     target.repo,
     "--body",
-    body,
+    bodyWith("unverified"),
   ];
   for (const upload of uploads) {
     args.push("--attach", upload.path);
@@ -470,13 +530,25 @@ async function postAndVerify({ run, log, error, uploads, target, input }) {
   const id = /issuecomment-(\d+)/.exec(url)?.[1];
   if (!id) {
     error(
-      `gh posted the comment but did not say which one (${url}): check it by hand, it was not verified`,
+      `gh posted the comment but did not say which one (${url}): check it by hand, it was not verified, and the next run will not post until it is gone`,
     );
     return { ok: false };
   }
   log(`Posted ${url}`);
 
-  const problems = await readBack({ run, uploads, target, id });
+  const commentPath = `repos/${target.repo}/issues/comments/${id}`;
+  const { problems, body } = await readBack({ run, uploads, target, id });
+  if (problems.length === 0) {
+    // The attachments are in the comment's text, so editing the first line keeps them.
+    const verified = body.replace(
+      evidenceMarker({ kind: "unverified", pr, head }),
+      evidenceMarker({ kind: "evidence", pr, head }),
+    );
+    const marked = await run("gh", ["api", "-X", "PATCH", commentPath, "-f", `body=${verified}`]);
+    if (marked.code !== 0) {
+      problems.push(`the comment could not be marked as verified: ${firstLine(marked.stderr)}`);
+    }
+  }
   if (problems.length === 0) {
     log(
       `Read back ${uploads.length} attachment(s) signed in: size and type match, each shown as an image or a player.`,
@@ -486,16 +558,11 @@ async function postAndVerify({ run, log, error, uploads, target, input }) {
   for (const problem of problems) {
     error(problem);
   }
-  const removed = await run("gh", [
-    "api",
-    "-X",
-    "DELETE",
-    `repos/${target.repo}/issues/comments/${id}`,
-  ]);
+  const removed = await run("gh", ["api", "-X", "DELETE", commentPath]);
   error(
     removed.code === 0
       ? "the comment was removed and the evidence is not reported: run the command again"
-      : `the comment could not be removed: delete ${url} by hand`,
+      : `the comment could not be removed: delete ${url} by hand; until it is gone the next run will not post again`,
   );
   return { ok: false };
 }
@@ -503,11 +570,20 @@ async function postAndVerify({ run, log, error, uploads, target, input }) {
 async function readBack({ run, uploads, target, id }) {
   const comment = await run("gh", ["api", `repos/${target.repo}/issues/comments/${id}`]);
   if (comment.code !== 0) {
-    return [`could not read the posted comment back: ${firstLine(comment.stderr)}`];
+    return {
+      problems: [`could not read the posted comment back: ${firstLine(comment.stderr)}`],
+      body: "",
+    };
   }
-  const found = extractAttachments(JSON.parse(text(comment)).body ?? "");
+  const body = JSON.parse(text(comment)).body ?? "";
+  const found = extractAttachments(body);
   if (found.length !== uploads.length) {
-    return [`the comment holds ${found.length} attachment(s), but ${uploads.length} were uploaded`];
+    return {
+      problems: [
+        `the comment holds ${found.length} attachment(s), but ${uploads.length} were uploaded`,
+      ],
+      body,
+    };
   }
   const problems = [];
   for (const [at, upload] of uploads.entries()) {
@@ -538,5 +614,5 @@ async function readBack({ run, uploads, target, id }) {
       );
     }
   }
-  return problems;
+  return { problems, body };
 }

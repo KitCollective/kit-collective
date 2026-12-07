@@ -46,6 +46,8 @@ function makeWorld(options = {}) {
     tamper: undefined,
     render: undefined,
     postFails: false,
+    deleteFails: false,
+    patchFails: false,
     ...options,
   };
   const out = (text) => ({ code: 0, stdout: Buffer.from(text), stderr: "" });
@@ -112,9 +114,13 @@ function makeWorld(options = {}) {
     if (a === "api" && list) {
       return out(JSON.stringify([listOf(list[1], list[2])]));
     }
-    const one = /^repos\/([^/]+\/[^/]+)\/issues\/comments\/(\d+)$/.exec(args.at(-1) ?? "");
+    const path = args.find((arg) => /^repos\//.test(arg)) ?? "";
+    const one = /^repos\/([^/]+\/[^/]+)\/issues\/comments\/(\d+)$/.exec(path);
     if (a === "api" && one) {
       if (args.includes("DELETE")) {
+        if (world.deleteFails) {
+          return fail("HTTP 403: Must have admin rights to Repository.");
+        }
         world.deleted.push(Number(one[2]));
         for (const [key, items] of world.comments) {
           world.comments.set(
@@ -125,6 +131,17 @@ function makeWorld(options = {}) {
         return out("");
       }
       const found = [...world.comments.values()].flat().find((c) => String(c.id) === one[2]);
+      if (args.includes("PATCH")) {
+        if (world.patchFails) {
+          return fail("HTTP 500");
+        }
+        const body = args.find((arg) => arg.startsWith("body="))?.slice("body=".length);
+        if (!found || body === undefined) {
+          return fail("Not Found (HTTP 404)");
+        }
+        found.body = body;
+        return out(JSON.stringify(found));
+      }
       return found ? out(JSON.stringify(found)) : fail("Not Found (HTTP 404)");
     }
     if (a === "api" && args.includes("--include")) {
@@ -167,9 +184,10 @@ function makeWorld(options = {}) {
         );
       }
       const id = world.nextId++;
-      listOf(repo, number).push({ id, body: parts.join("\n\n") });
       const place = a === "pr" ? "pull" : "issues";
-      return out(`https://github.com/${repo}/${place}/${number}#issuecomment-${id}\n`);
+      const html_url = `https://github.com/${repo}/${place}/${number}#issuecomment-${id}`;
+      listOf(repo, number).push({ id, html_url, body: parts.join("\n\n") });
+      return out(`${html_url}\n`);
     }
     return fail(`unexpected gh call: ${args.join(" ")}`);
   };
@@ -250,12 +268,18 @@ describe("markers and attachments in text", () => {
     const marker = evidenceMarker({ kind: "evidence", pr: 7, head: HEAD });
     assert.match(marker, /^<!--.*-->$/);
     assert.ok(marker.includes(HEAD));
-    const found = hasMarker([{ body: `text\n${marker}\nmore` }], {
+    const found = hasMarker([{ body: `${marker}\nmore` }], {
       kind: "evidence",
       pr: 7,
       head: HEAD,
     });
     assert.equal(found, true);
+  });
+
+  test("a marker that is not the first line of a comment is a quote, not our comment", () => {
+    const key = { kind: "evidence", pr: 7, head: HEAD };
+    const quoted = [{ body: `someone wrote:\n${evidenceMarker(key)}\nmore` }];
+    assert.equal(hasMarker(quoted, key), false);
   });
 
   test("a marker of another kind, pull request or head does not match", () => {
@@ -778,5 +802,190 @@ describe("running twice", () => {
     const again = await publishEvidence(t.input(paths), t.deps);
     assert.equal(again.exit, 0, t.text());
     assert.equal(t.world.commentsOn(PUBLIC_REPO, 7).length, 1);
+  });
+});
+
+describe("a comment that was not verified is never counted as published", () => {
+  const KEY = { kind: "evidence", pr: 7, head: HEAD };
+  const failedRun = async (t, paths, over = { surface: "app" }) => {
+    t.world.tamper = (found) => ({ ...found, data: found.data.subarray(0, found.data.length - 1) });
+    t.world.deleteFails = true;
+    const first = await publishEvidence(t.input(paths, over), t.deps);
+    t.world.tamper = undefined;
+    return first;
+  };
+
+  test("failed read-back and a delete that is refused: the next run neither reports success nor posts the pointer", async () => {
+    const t = setup();
+    const { paths } = makeFiles({ "a.png": png(600) });
+    const first = await failedRun(t, paths);
+    assert.equal(first.exit, 5);
+    assert.equal(t.world.commentsOn(PRIVATE_REPO, 9).length, 1, "the comment is still there");
+    t.logs.length = 0;
+    t.errors.length = 0;
+    const second = await publishEvidence(t.input(paths, { surface: "app" }), t.deps);
+    assert.notEqual(second.exit, 0, t.text());
+    assert.ok(!["published", "already-published"].includes(second.status), second.status);
+    assert.equal(t.world.commentsOn(PUBLIC_REPO, 7).length, 0, "no pointer to unverified evidence");
+    assert.equal(t.world.commentsOn(PRIVATE_REPO, 9).length, 1, "nothing more was posted");
+    assert.match(t.errors.join("\n"), /issuecomment-100/);
+    assert.match(t.errors.join("\n"), /delete/i);
+    assert.ok(!/published/i.test(t.logs.join("\n")), t.logs.join("\n"));
+  });
+
+  test("the same on the public route: the second run exits non-zero and posts nothing more", async () => {
+    const t = setup();
+    const { paths } = makeFiles({ "a.png": png(600) });
+    assert.equal((await failedRun(t, paths, {})).exit, 5);
+    const second = await publishEvidence(t.input(paths), t.deps);
+    assert.notEqual(second.exit, 0, t.text());
+    assert.equal(t.world.commentsOn(PUBLIC_REPO, 7).length, 1);
+  });
+
+  test("the leftover comment carries no published marker, only an unverified one", async () => {
+    const t = setup();
+    const { paths } = makeFiles({ "a.png": png(600) });
+    await failedRun(t, paths);
+    const [left] = t.world.commentsOn(PRIVATE_REPO, 9);
+    assert.equal(hasMarker([left], KEY), false);
+    assert.equal(hasMarker([left], { ...KEY, kind: "unverified" }), true);
+  });
+
+  test("a verified comment carries the published marker and no unverified one", async () => {
+    const t = setup();
+    const { paths } = makeFiles({ "a.png": png(600) });
+    assert.equal((await publishEvidence(t.input(paths), t.deps)).exit, 0, t.text());
+    const [comment] = t.world.commentsOn(PUBLIC_REPO, 7);
+    assert.equal(hasMarker([comment], KEY), true);
+    assert.equal(hasMarker([comment], { ...KEY, kind: "unverified" }), false);
+    assert.equal(extractAttachments(comment.body).length, 1, "the edit kept the attachment");
+  });
+
+  test("a comment that quotes the marker in the middle is not a published one: the evidence is posted", async () => {
+    const t = setup();
+    const { paths } = makeFiles({ "a.png": png(600) });
+    t.world.commentsOn(PUBLIC_REPO, 7).push({
+      id: 1,
+      body: `I saw this:\n${evidenceMarker({ kind: "evidence", pr: 7, head: HEAD })}`,
+    });
+    const result = await publishEvidence(t.input(paths), t.deps);
+    assert.equal(result.exit, 0, t.text());
+    assert.equal(result.status, "published");
+    assert.equal(t.world.commentsOn(PUBLIC_REPO, 7).length, 2);
+  });
+
+  test("when the comment cannot be marked as verified it is treated as not verified: removed, not reported", async () => {
+    const t = setup({ patchFails: true });
+    const { paths } = makeFiles({ "a.png": png(600) });
+    const result = await publishEvidence(t.input(paths), t.deps);
+    assert.equal(result.exit, 5);
+    assert.notEqual(result.status, "published");
+    assert.deepEqual(t.world.deleted, [100]);
+    assert.equal(t.world.commentsOn(PUBLIC_REPO, 7).length, 0);
+  });
+});
+
+describe("what is printed for the session and what may go on the public pull request", () => {
+  const SECRET = "SecretOrg/secret-repo";
+  const PRIVATE_MARK = "PRIVATE (do not paste on a public pull request): ";
+  const SAFE_MARK = "Safe for the public pull request: ";
+  const secretish = /SecretOrg|secret-repo|user-attachments|kc__|\.png|\.mp4|issues\/9/;
+  const privateSetup = (options) => {
+    const t = setup({ privateRepos: new Set([SECRET]), ...options });
+    const files = makeFiles({
+      "kc__flow__01-screen.png": png(600),
+      "rec.mp4": Buffer.alloc(5000, 1),
+    });
+    const input = (over) => t.input(files.paths, { surface: "app", privateRepo: SECRET, ...over });
+    return { t, input };
+  };
+  const lines = (t) => [...t.logs, ...t.errors];
+
+  test("the private route: every line with private detail is marked, and one safe line is exactly the public pointer", async () => {
+    const { t, input } = privateSetup();
+    const result = await publishEvidence(input(), t.deps);
+    assert.equal(result.exit, 0, t.text());
+    const safe = lines(t).filter((line) => line.startsWith(SAFE_MARK));
+    assert.equal(safe.length, 1, t.text());
+    const pointer = t.world.commentsOn(PUBLIC_REPO, 7)[0];
+    assert.ok(
+      safe[0].includes(`Visual evidence for head \`${HEAD.slice(0, 7)}\` is on private issue 9.`),
+    );
+    assert.ok(
+      safe[0].includes(`https://github.com/${PUBLIC_REPO}/pull/7#issuecomment-${pointer.id}`),
+    );
+    assert.ok(!secretish.test(safe[0]), `the safe line leaks: ${safe[0]}`);
+    const unmarked = lines(t).filter(
+      (line) => secretish.test(line) && !line.startsWith(PRIVATE_MARK),
+    );
+    assert.deepEqual(unmarked, []);
+    assert.ok(
+      lines(t).some((line) => line.startsWith(PRIVATE_MARK) && /issuecomment-100/.test(line)),
+      "the private link is still shown to the session, marked",
+    );
+  });
+
+  test("a failure that names the private comment is marked as private too", async () => {
+    const { t, input } = privateSetup({
+      tamper: (found) => ({ ...found, data: found.data.subarray(0, found.data.length - 1) }),
+      deleteFails: true,
+    });
+    const result = await publishEvidence(input(), t.deps);
+    assert.equal(result.exit, 5);
+    assert.ok(lines(t).some((line) => /issuecomment-100/.test(line)));
+    assert.deepEqual(
+      lines(t).filter((line) => secretish.test(line) && !line.startsWith(PRIVATE_MARK)),
+      [],
+    );
+    assert.ok(
+      !lines(t).some((line) => line.startsWith(SAFE_MARK)),
+      "no safe line when nothing was published",
+    );
+  });
+
+  test("a refusal that names the private repository is marked as private", async () => {
+    const { t, input } = privateSetup({ privateRepos: new Set() });
+    const result = await publishEvidence(input(), t.deps);
+    assert.equal(result.exit, 4);
+    assert.ok(lines(t).some((line) => line.includes(SECRET)));
+    assert.deepEqual(
+      lines(t).filter((line) => line.includes(SECRET) && !line.startsWith(PRIVATE_MARK)),
+      [],
+    );
+  });
+
+  test("a second run says the safe line again, on both routes, and nothing private", async () => {
+    const { t, input } = privateSetup();
+    await publishEvidence(input(), t.deps);
+    t.logs.length = 0;
+    const second = await publishEvidence(input(), t.deps);
+    assert.equal(second.status, "already-published");
+    const safe = lines(t).filter((line) => line.startsWith(SAFE_MARK));
+    assert.equal(safe.length, 1, t.text());
+    assert.ok(safe[0].includes("is on private issue 9."));
+    assert.ok(!secretish.test(safe[0]), safe[0]);
+    const open = setup();
+    const { paths } = makeFiles({ "home.png": png(600) });
+    await publishEvidence(open.input(paths), open.deps);
+    open.logs.length = 0;
+    await publishEvidence(open.input(paths), open.deps);
+    assert.ok(
+      open.logs.some((line) => line.startsWith(SAFE_MARK) && line.includes("issuecomment-")),
+    );
+  });
+
+  test("the public route prints its public links normally, and the same safe line", async () => {
+    const t = setup();
+    const { paths } = makeFiles({ "home.png": png(600) });
+    const result = await publishEvidence(t.input(paths), t.deps);
+    assert.equal(result.exit, 0, t.text());
+    const url = `https://github.com/${PUBLIC_REPO}/pull/7#issuecomment-100`;
+    assert.ok(t.logs.some((line) => line.includes("Published evidence")));
+    assert.ok(t.logs.some((line) => line.includes(url) && !line.startsWith(PRIVATE_MARK)));
+    assert.ok(t.logs.some((line) => line.startsWith(SAFE_MARK) && line.includes(url)));
+    assert.ok(
+      !lines(t).some((line) => line.startsWith(PRIVATE_MARK)),
+      "nothing on the public route is private",
+    );
   });
 });

@@ -14,7 +14,7 @@
 
 ## Where screen evidence is seen
 
-Screenshots and recordings are seen on the pull request, or on the ticket's private issue for App and Admin, compressed and naming the head. Nobody downloads a run artifact to see them, and nothing goes to a public bucket. One command does it: `node scripts/publish-evidence.mjs --ticket <id> --pr <number> --head <sha> --surface app|admin|web <files>` (rules and exit codes: `docs/agents/device-flows.md`, Publishing evidence). It compresses, attaches, reads each attachment back signed in, and posts once per head; put the links it prints in the pull request. The Mac device run calls it itself. A change that could not be screenshotted or filmed is `not verified`, with the reason.
+Screenshots and recordings are seen on the pull request, or on the ticket's private issue for App and Admin, compressed and naming the head. Nobody downloads a run artifact to see them, and nothing goes to a public bucket. One command does it: `node scripts/publish-evidence.mjs --ticket <id> --pr <number> --head <sha> --surface app|admin|web <files>` (rules and exit codes: `docs/agents/device-flows.md`, Publishing evidence). It compresses, attaches, reads each attachment back signed in, and posts once per head. It posts on the pull request itself; of what it prints, paste only the line that starts `Safe for the public pull request:`. Every line marked `PRIVATE` names the private issue, its link or a file, and stays out of any public text. The Mac device run calls it itself. A change that could not be screenshotted or filmed is `not verified`, with the reason.
 
 ## Traps
 

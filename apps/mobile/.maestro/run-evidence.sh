@@ -15,18 +15,13 @@
 #   apps/mobile/.maestro/run-evidence.sh  (terminal 2)
 #
 # Publishing needs gh 2.99.0 or newer signed in, ffmpeg, and the private issue:
-# E2E_PRIVATE_REPO=owner/name and E2E_PRIVATE_ISSUE=<number> (set in the shell, or in the main
-# checkout's .env or E2E_ENV_FILE). E2E_TICKET names the ticket when the PR title does not
-# start with it.
+# E2E_PRIVATE_REPO=owner/name and E2E_PRIVATE_ISSUE=<number>, set in the shell or in the main
+# checkout's .env (or E2E_ENV_FILE); publish-run.sh passes them on to scripts/publish-evidence.mjs,
+# which reads them. E2E_TICKET names the ticket when the PR title does not start with it.
 set -euo pipefail
 
 here="$(cd "$(dirname "$0")" && pwd)"
 root="$(git -C "$here" rev-parse --show-toplevel)"
-# The main checkout holds .env; a worktree gets no copy. The path is asked for as
-# absolute: in a main checkout git otherwise answers relative to $here, not to the caller.
-env_file="${E2E_ENV_FILE:-$(cd "$(git -C "$here" rev-parse --path-format=absolute --git-common-dir)/.." && pwd)/.env}"
-env_args=()
-[[ ! -f "$env_file" ]] || env_args=(--env-file="$env_file")
 lane="$(node -p "require(process.argv[1]).lanes.integration" "$root/factory.config.json")"
 repository="$(node -p "require(process.argv[1]).github.ownerRepo" "$root/factory.config.json")"
 sha="$(git -C "$root" rev-parse HEAD)"
@@ -86,14 +81,7 @@ else
     echo "The PR title does not start with the ticket (<effort>/NN): set E2E_TICKET." >&2
     exit 2
   fi
-  # Each file must say which head it was made from; the publish command refuses any other.
-  node "$root/scripts/publish-evidence.mjs" --stamp "$here/out"
-  # macOS bash 3.2 fails on an empty array under `set -u`, so the array is expanded with `+`.
-  node ${env_args[@]+"${env_args[@]}"} "$root/scripts/publish-evidence.mjs" \
-    --ticket "$ticket" --pr "$pr_number" --head "$sha" --surface app \
-    --private-repo "${E2E_PRIVATE_REPO:-${EVIDENCE_PRIVATE_REPO:-}}" \
-    --private-issue "${E2E_PRIVATE_ISSUE:-${EVIDENCE_PRIVATE_ISSUE:-}}" \
-    --from "$here/out"
+  "$here/publish-run.sh" "$here/out" "$ticket" "$pr_number" "$sha"
 fi
 
 if [[ "$flows_status" == success ]]; then

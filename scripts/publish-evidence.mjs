@@ -10,8 +10,12 @@
  *
  * Where it goes is decided by the surface (none given means unknown, which is private): only `web`, with no real people's data, posts on the
  * public pull request; every other surface goes to the private issue, named by --private-repo and
- * --private-issue (or EVIDENCE_PRIVATE_REPO and EVIDENCE_PRIVATE_ISSUE), and the pull request gets
- * a line that names the issue by number only. Files are compressed first (images at most 1000 wide,
+ * --private-issue, else E2E_PRIVATE_REPO and E2E_PRIVATE_ISSUE (or EVIDENCE_PRIVATE_*) in the shell,
+ * else the same names in the env file (E2E_ENV_FILE, or the main checkout's .env); an empty value
+ * counts as absent (scripts/lib/evidence-settings.mjs). The pull request gets a line that names
+ * the issue by number only. What it prints for the session is marked PRIVATE when it names the
+ * private issue, its files or links; only the line `Safe for the public pull request:` may be
+ * pasted on a public pull request. Files are compressed first (images at most 1000 wide,
  * recordings H.264 at most 720 wide without sound), then attached with `gh` (2.99.0 or newer),
  * read back signed in, and reported only when size and type match and they are shown.
  *
@@ -27,6 +31,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { findArtifacts } from "./e2e/artifacts.mjs";
+import { envFilePath, readEnvFile, resolvePrivateTarget } from "./lib/evidence-settings.mjs";
 import { publishEvidence, STAMP_FILE, systemRun } from "./lib/publish-evidence.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -65,7 +70,11 @@ if (values.stamp) {
 
 const config = JSON.parse(readFileSync(join(ROOT, "factory.config.json"), "utf8"));
 const number = (value) => (/^\d+$/.test(value ?? "") ? Number(value) : undefined);
-const privateIssue = values["private-issue"] ?? process.env.EVIDENCE_PRIVATE_ISSUE;
+const target = resolvePrivateTarget({
+  flags: { repo: values["private-repo"], issue: values["private-issue"] },
+  env: process.env,
+  fileEnv: readEnvFile(envFilePath(process.env)),
+});
 const files = [...positionals, ...findArtifacts(values.from ?? []).map((found) => found.path)];
 
 if (!values.pr || !values.head || !values.ticket) {
@@ -82,8 +91,8 @@ const result = await publishEvidence(
     holdsRealPeopleData: values["real-data"],
     files,
     repo: values.repo ?? config.github.ownerRepo,
-    privateRepo: values["private-repo"] ?? process.env.EVIDENCE_PRIVATE_REPO,
-    privateIssue: number(privateIssue),
+    privateRepo: target.repo,
+    privateIssue: number(target.issue),
   },
   {
     run: systemRun,
