@@ -5,38 +5,50 @@
 // Guard files: .claude/hooks/**, .claude/settings*.json, .cursor/hooks/**, .cursor/hooks.json, and
 // .claude or .cursor when either is a link. The accepted content of each is kept per checkout in
 // <git dir>/kc-guard-files.json. With no readable state, the accepted content is that of HEAD.
+// Every hook call holds <state>.lock while it reads and writes the state.
 //
 // Claude Code hook events (payload on stdin):
 // - PreToolUse of a shell tool: any guard file other than accepted denies (exit 2), for every
-//   session of the checkout, until the files are as before or Nicklas allows the change.
-// - PostToolUse / PostToolUseFailure of a shell tool: the same comparison, told to the session at
-//   once (exit 2 shows stderr to Claude).
+//   session of the checkout, until the files are as before or Nicklas allows the change. Otherwise
+//   the accepted files are kept for this call.
+// - PostToolUse / PostToolUseFailure of a shell tool: a guard file that differs from what was kept
+//   before the command is caught, whatever was accepted while the command ran (an allow or editing
+//   tool events the command played itself). Told to the session at once (exit 2 shows stderr).
 // - PreToolUse / PostToolUse of an editing tool: an edit of a guard file that was as accepted
 //   before the edit is accepted after it. Writing the state file is denied.
-// Nothing is restored or removed: a catch only reports and denies.
+// Nothing is restored or removed: a catch only reports, denies and says how to get back.
 //
-// Nicklas allows a change from his own terminal: `node .claude/hooks/guard-files.mjs allow` lists
-// it with its code, `... allow <code>` accepts exactly that change. Refused in a Claude Code shell.
+// Nicklas allows a change from his own terminal: `node <checkout>/.claude/hooks/guard-files.mjs
+// allow` lists it with its code, `... allow <code>` accepts exactly that change. Refused in a
+// Claude Code shell.
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import {
+  closeSync,
   lstatSync,
+  openSync,
   readdirSync,
   readFileSync,
   readlinkSync,
   renameSync,
   statSync,
+  unlinkSync,
   writeFileSync,
 } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
+const CHECKER = ".claude/hooks/guard-files.mjs";
 const SHELL_TOOLS = ["Bash", "PowerShell", "Monitor"];
 const EDIT_TOOLS = ["Edit", "MultiEdit", "Write", "NotebookEdit"];
 const GUARD =
   /^(\.claude\/hooks(\/.*)?|\.claude\/settings(\.[\w-]+)*\.json|\.cursor\/hooks(\/.*)?|\.cursor\/hooks\.json|\.claude|\.cursor)$/i;
-const EDIT_RECORD_MS = 60 * 60 * 1000;
+const RECORD_MS = 60 * 60 * 1000;
+const LOCK_STALE_MS = 5000;
+const UNREADABLE = "unreadable";
+// Paths printed inside a command: nothing a shell would expand in double quotes.
+const SAFE = /^[\w./\\: @+-]+$/;
 
 function deny(reason) {
   process.stderr.write(`${reason}\n`);
@@ -57,12 +69,49 @@ function gitDir() {
 }
 
 let STATE;
+let LOCK;
+let locked = false;
+
+/** Takes the state's lock, waiting for another hook call; a lock older than 5 s is left over. */
+function lock() {
+  LOCK = `${STATE}.lock`;
+  const pause = new Int32Array(new SharedArrayBuffer(4));
+  for (;;) {
+    try {
+      closeSync(openSync(LOCK, "wx"));
+      locked = true;
+      return;
+    } catch (error) {
+      if (error.code !== "EEXIST") {
+        throw error;
+      }
+    }
+    try {
+      if (Date.now() - statSync(LOCK).mtimeMs > LOCK_STALE_MS) {
+        unlinkSync(LOCK);
+      }
+    } catch {
+      // released meanwhile
+    }
+    Atomics.wait(pause, 0, 0, 10);
+  }
+}
+
+process.on("exit", () => {
+  if (locked) {
+    try {
+      unlinkSync(LOCK);
+    } catch {
+      // already gone
+    }
+  }
+});
 
 /** A file's content, with CRLF read as LF so a checkout's line endings are no change. */
 const hashText = (buffer) =>
   `file:${createHash("sha256").update(buffer.toString("latin1").replace(/\r\n/g, "\n")).digest("hex")}`;
 
-/** What one path is now: a file's hash, a link's target, or undefined when absent. */
+/** What one path is now: a file's hash, a link's target, unreadable, or undefined when absent. */
 function entry(path) {
   let stat;
   try {
@@ -73,7 +122,14 @@ function entry(path) {
   if (stat.isSymbolicLink()) {
     return `link:${readlinkSync(join(ROOT, path))}`;
   }
-  return stat.isFile() ? hashText(readFileSync(join(ROOT, path))) : undefined;
+  if (!stat.isFile()) {
+    return undefined;
+  }
+  try {
+    return hashText(readFileSync(join(ROOT, path)));
+  } catch {
+    return UNREADABLE;
+  }
 }
 
 /** Every guard file in the checkout now, by its path from the root with `/`. */
@@ -82,7 +138,14 @@ function current() {
   const visit = (path) => {
     const stat = lstatSync(join(ROOT, path));
     if (stat.isDirectory() && !stat.isSymbolicLink()) {
-      for (const name of readdirSync(join(ROOT, path))) {
+      let names;
+      try {
+        names = readdirSync(join(ROOT, path));
+      } catch {
+        files[path] = UNREADABLE;
+        return;
+      }
+      for (const name of names) {
         const child = `${path}/${name}`;
         if (path === ".claude" || path === ".cursor" ? GUARD.test(child) : true) {
           visit(child);
@@ -151,12 +214,12 @@ function load() {
   try {
     const state = JSON.parse(readFileSync(STATE, "utf8"));
     if (state && typeof state.files === "object" && state.files !== null) {
-      return { files: state.files, edits: state.edits ?? {} };
+      return { files: state.files, edits: state.edits ?? {}, shells: state.shells ?? {} };
     }
   } catch {
     // missing or broken: start again from HEAD
   }
-  const state = { files: atHead(), edits: {} };
+  const state = { files: atHead(), edits: {}, shells: {} };
   save(state);
   return state;
 }
@@ -167,6 +230,16 @@ function save(state) {
   renameSync(temporary, STATE);
 }
 
+/** Drops records older than an hour: calls whose second hook never came. */
+function prune(records) {
+  const old = Date.now() - RECORD_MS;
+  for (const [key, record] of Object.entries(records)) {
+    if (!(record?.at > old)) {
+      delete records[key];
+    }
+  }
+}
+
 /** How the guard files differ from the accepted ones, sorted by path. */
 function changes(accepted, now) {
   const paths = [...new Set([...Object.keys(accepted), ...Object.keys(now)])].sort();
@@ -174,7 +247,14 @@ function changes(accepted, now) {
     .filter((path) => accepted[path] !== now[path])
     .map((path) => ({
       path,
-      how: accepted[path] === undefined ? "added" : now[path] === undefined ? "removed" : "changed",
+      how:
+        now[path] === UNREADABLE
+          ? "unreadable"
+          : accepted[path] === undefined
+            ? "added"
+            : now[path] === undefined
+              ? "removed"
+              : "changed",
     }));
 }
 
@@ -187,16 +267,52 @@ const codeOf = (accepted, now, found) =>
     .digest("hex")
     .slice(0, 12);
 
+const allowLine = (code) => `node "${join(ROOT, CHECKER)}" allow ${code}`;
+
+/** The commands that put the accepted files back, and the paths no command can. */
+function restoreRoute(accepted, now, found) {
+  const head = atHead();
+  const fromHead = [];
+  const commands = [];
+  const byHand = [];
+  for (const { path } of found) {
+    const absolute = join(ROOT, path);
+    if (!SAFE.test(absolute)) {
+      byHand.push(path);
+    } else if (now[path] === UNREADABLE) {
+      commands.push(`chmod u+r "${absolute}"`);
+    } else if (accepted[path] === undefined) {
+      commands.push(`rm "${absolute}"`);
+    } else if (accepted[path] === head[path]) {
+      fromHead.push(`"${path}"`);
+    } else {
+      byHand.push(path);
+    }
+  }
+  if (fromHead.length > 0) {
+    commands.unshift(`git -C "${ROOT}" checkout HEAD -- ${fromHead.join(" ")}`);
+  }
+  return { commands, byHand };
+}
+
 function report(accepted, now, found) {
   const list = found.map(({ path, how }) => `  ${how}: ${path}`).join("\n");
+  const { commands, byHand } = restoreRoute(accepted, now, found);
   return (
     "BLOCKED: guard files differ from what was accepted, whatever command changed them:\n" +
     `${list}\n` +
     "Shell commands in this checkout are denied until these files are as before or Nicklas " +
     "allows the change. Nothing was restored or removed. Restore the content with the editing " +
-    "tools if you know it, or stop and ask Nicklas: to keep the change he runs " +
-    `\`node .claude/hooks/guard-files.mjs allow ${codeOf(accepted, now, found)}\` in his own ` +
-    "terminal. A branch switch, merge or pull that brings other guard files stops here once too."
+    "tools if you know it (an added file cannot be removed with them), or stop and ask Nicklas. " +
+    "In his own terminal he either keeps the change:\n" +
+    `  $ ${allowLine(codeOf(accepted, now, found))}\n` +
+    (commands.length > 0
+      ? `or puts the files back:\n${commands.map((command) => `  $ ${command}\n`).join("")}`
+      : "") +
+    (byHand.length > 0
+      ? `Put back by hand, no command printed for them: ${byHand.join(", ")}\n`
+      : "") +
+    "A branch switch, merge or pull that brings other guard files stops here once too."
   );
 }
 
@@ -211,16 +327,43 @@ const samePath = (a, b) =>
     ? resolve(a).toLowerCase() === resolve(b).toLowerCase()
     : resolve(a) === resolve(b);
 
-function onShell(event) {
+/** One shell call's record, under a key that does not show the call's id. */
+const shellKey = (payload) =>
+  createHash("sha256")
+    .update(`${payload.session_id ?? ""}\0${payload.tool_use_id ?? ""}`)
+    .digest("hex")
+    .slice(0, 16);
+
+function onShell(event, payload) {
   const state = load();
   const now = current();
+  const key = shellKey(payload);
+  if (event === "PreToolUse") {
+    prune(state.shells);
+    const found = changes(state.files, now);
+    if (found.length > 0) {
+      deny(report(state.files, now, found));
+    }
+    state.shells[key] = { files: state.files, at: Date.now() };
+    save(state);
+    return;
+  }
+  const before = state.shells[key]?.files;
+  delete state.shells[key];
+  if (before) {
+    // A file the command changed stays a change, whatever was accepted while it ran.
+    for (const { path } of changes(before, now)) {
+      if (before[path] === undefined) {
+        delete state.files[path];
+      } else {
+        state.files[path] = before[path];
+      }
+    }
+  }
+  save(state);
   const found = changes(state.files, now);
   if (found.length > 0) {
-    deny(
-      event === "PreToolUse"
-        ? report(state.files, now, found)
-        : `The command just run changed guard files.\n${report(state.files, now, found)}`,
-    );
+    deny(`The command just run changed guard files.\n${report(state.files, now, found)}`);
   }
 }
 
@@ -236,12 +379,7 @@ function onEdit(event, payload) {
   const state = load();
   const id = String(payload.tool_use_id ?? "");
   if (event === "PreToolUse") {
-    const old = Date.now() - EDIT_RECORD_MS;
-    for (const [key, record] of Object.entries(state.edits)) {
-      if (!(record?.at > old)) {
-        delete state.edits[key];
-      }
-    }
+    prune(state.edits);
     if (state.files[path] === entry(path)) {
       state.edits[id] = { path, at: Date.now() };
     }
@@ -275,7 +413,7 @@ function allowCommand(code) {
   if (!code) {
     process.stdout.write(
       `${found.map(({ path, how }) => `${how}: ${path}`).join("\n")}\n` +
-        `To accept exactly this change: node .claude/hooks/guard-files.mjs allow ${expected}\n`,
+        `To accept exactly this change: ${allowLine(expected)}\n`,
     );
     return;
   }
@@ -285,23 +423,29 @@ function allowCommand(code) {
   if (code !== expected) {
     refuse(`the change now has code ${expected}, not ${code}. Check it again.`);
   }
-  save({ files: now, edits: state.edits });
+  save({ files: now, edits: state.edits, shells: state.shells });
   process.stdout.write(`Accepted ${found.length} guard file change(s).\n`);
 }
 
 try {
   STATE = join(gitDir(), "kc-guard-files.json");
+  lock();
   if (process.argv[2] === "allow") {
     allowCommand(process.argv[3]);
   } else {
     const payload = JSON.parse(readFileSync(0, "utf8"));
     const event = payload.hook_event_name;
     if (SHELL_TOOLS.includes(payload.tool_name)) {
-      onShell(event);
+      onShell(event, payload);
     } else if (EDIT_TOOLS.includes(payload.tool_name)) {
       onEdit(event, payload);
     }
   }
 } catch (error) {
-  deny(`Guard files check failed: ${error.message}`);
+  deny(
+    `BLOCKED: the guard files check failed: ${error.message}\n` +
+      "Shell commands are denied until it runs again. Restore .claude/hooks/guard-files.mjs " +
+      "with the editing tools, or Nicklas restores it in his own terminal:\n" +
+      `  $ git -C "${ROOT}" checkout HEAD -- ${CHECKER}`,
+  );
 }

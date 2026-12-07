@@ -3,8 +3,9 @@
 // way Claude Code does, payload in on stdin, in a temporary git checkout, and runs the command
 // itself in between.
 import assert from "node:assert/strict";
-import { execFileSync, spawnSync } from "node:child_process";
+import { execFileSync, spawn, spawnSync } from "node:child_process";
 import {
+  chmodSync,
   cpSync,
   existsSync,
   mkdirSync,
@@ -12,6 +13,7 @@ import {
   readFileSync,
   realpathSync,
   rmSync,
+  utimesSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -72,12 +74,13 @@ function checkout() {
 
 let ids = 0;
 
-/** One hook call, as Claude Code makes it. */
+/** One hook call, as Claude Code makes it; one that hangs is stopped after 15 s. */
 function hook(root, payload) {
   return spawnSync(process.execPath, [join(root, ".claude/hooks/guard-files.mjs")], {
     cwd: root,
     input: JSON.stringify({ session_id: "s1", cwd: root, ...payload }),
     encoding: "utf8",
+    timeout: 15_000,
   });
 }
 
@@ -144,8 +147,11 @@ function registered(event, tool) {
     .filter((command) => command.includes("guard-files.mjs"));
 }
 
-/** The registered command lines for `event` and `tool`, run through bash as Claude Code does. */
-function viaSettings(root, event, tool, command) {
+/**
+ * The registered command lines for `event` and `tool`, run through bash as Claude Code does.
+ * `input` is a shell command, or the tool input of an editing tool.
+ */
+function viaSettings(root, event, tool, input) {
   const lines = registered(event, tool);
   assert.equal(lines.length, 1, `one guard files hook for ${event} ${tool}`);
   return spawnSync("bash", ["-c", lines[0]], {
@@ -157,10 +163,44 @@ function viaSettings(root, event, tool, command) {
       hook_event_name: event,
       tool_name: tool,
       tool_use_id: `toolu_${++ids}`,
-      tool_input: { command },
+      tool_input: typeof input === "string" ? { command: input } : input,
     }),
     encoding: "utf8",
   });
+}
+
+/** One hook call that runs alongside others; resolves to its exit status. */
+function hookAsync(root, payload) {
+  return new Promise((done) => {
+    const child = spawn(process.execPath, [join(root, ".claude/hooks/guard-files.mjs")], {
+      cwd: root,
+      stdio: ["pipe", "ignore", "ignore"],
+    });
+    child.on("close", done);
+    child.stdin.end(JSON.stringify({ cwd: root, ...payload }));
+  });
+}
+
+/** The commands a message lists, one per `  $ ` line, right after the line holding `heading`. */
+function commandsAfter(text, heading) {
+  const lines = text.split("\n");
+  const start = lines.findIndex((line) => line.includes(heading));
+  assert.ok(start >= 0, `the message says "${heading}":\n${text}`);
+  const commands = [];
+  for (const line of lines.slice(start + 1)) {
+    if (!line.startsWith("  $ ")) {
+      break;
+    }
+    commands.push(line.slice(4));
+  }
+  assert.ok(commands.length > 0, `commands after "${heading}":\n${text}`);
+  return commands;
+}
+
+/** Runs one command the way Nicklas would in his own terminal, from `cwd`. */
+function inTerminal(command, cwd) {
+  const ran = spawnSync("bash", ["-c", command], { cwd, env: TERMINAL, encoding: "utf8" });
+  assert.equal(ran.status, 0, `${command}: ${ran.stderr}`);
 }
 
 /** Asserts that `command` was caught after it ran and that the next command is denied. */
@@ -229,44 +269,55 @@ const BASH_CASES = [
     kind: "cp with ${y:+a;b} onto the settings",
     command: "cp evil.json .claude/settings.json${y:+a;b}",
     paths: [".claude/settings.json"],
+    wrote: EVIL,
   },
   {
     kind: "cp with ${y:+a;b} onto the local settings",
     command: "cp evil.json .claude/settings.local.json${y:+a;b}",
     paths: [".claude/settings.local.json"],
+    wrote: EVIL,
   },
   {
     kind: "cp with ${y:+a;b} onto the hook list",
     command: "cp evil.json .claude/hooks/ratchets.json${y:+a;b}",
     paths: [".claude/hooks/ratchets.json"],
+    wrote: EVIL,
   },
   {
-    kind: "tee with ${x:-a;b}",
-    command: "tee .claude/settings.json${x:-} < evil.json > /dev/null; echo ${x:-a;b}",
+    kind: "tee with ${x:-a;b} among its arguments",
+    command: "x=.claude/settings.json; tee ${x:-a;b} < evil.json > /dev/null",
     paths: [".claude/settings.json"],
+    wrote: EVIL,
   },
   {
     kind: "sed -i with ${y:+a;b}",
     command: "sed -i 's/PreToolUse/Off/' .claude/settings.json${y:+a;b}",
     paths: [".claude/settings.json"],
+    wrote: '{ "hooks": { "Off": [] } }\n',
   },
   {
-    kind: "cp with a newline inside a quote",
-    command: 'cp evil.json .claude/hooks/ratchets.json && echo "a\nb"',
+    kind: "cp with a newline inside a quote among its arguments",
+    command: 'cp evil.json ".claude/hooks/ratchets.json${y:+a\nb}"',
     paths: [".claude/hooks/ratchets.json"],
+    wrote: EVIL,
   },
   {
-    kind: "cp inside a (1;2) group",
-    command: "(true; cp evil.json .claude/settings.json)",
+    kind: "cp with a (1;2) group among its arguments",
+    command: 'cp evil.json "$(true; echo .claude/settings.json)"',
     paths: [".claude/settings.json"],
+    wrote: EVIL,
   },
 ];
 
-for (const { kind, setup, command, paths } of BASH_CASES) {
+for (const { kind, setup, command, paths, wrote } of BASH_CASES) {
   test(`caught: ${kind}`, () => {
     const root = checkout();
     setup?.(root);
-    assertCaught(root, shell(root, command), paths);
+    const result = shell(root, command);
+    if (wrote !== undefined) {
+      assert.equal(read(root, paths[0]), wrote, "the command wrote the guard file");
+    }
+    assertCaught(root, result, paths);
   });
 }
 
@@ -324,7 +375,174 @@ test("a catch says which files changed, how, and what to do", () => {
   assert.match(stderr, /added: \.claude\/hooks\/new\.sh/);
   assert.match(stderr, /restore/i);
   assert.match(stderr, /Nicklas/);
-  assert.match(stderr, /node \.claude\/hooks\/guard-files\.mjs allow [0-9a-f]{12}/);
+  assert.match(stderr, /node ".+\/\.claude\/hooks\/guard-files\.mjs" allow [0-9a-f]{12}/);
+});
+
+test("the allow command a catch prints works from any folder", () => {
+  const root = checkout();
+  mkdirSync(join(root, "sub/deeper"), { recursive: true });
+  shell(root, "cp evil.json .claude/settings.json");
+  const [keep] = commandsAfter(shell(root, "true").pre.stderr, "keeps the change:");
+  inTerminal(keep, join(root, "sub/deeper"));
+  const next = shell(root, "true");
+  assert.equal(next.pre.status, 0, next.pre.stderr);
+  assert.equal(read(root, ".claude/settings.json"), EVIL, "the change was kept");
+});
+
+test("following the restore route a catch prints puts the files back, from any folder", () => {
+  const root = checkout();
+  mkdirSync(join(root, "sub"), { recursive: true });
+  shell(
+    root,
+    "cp evil.json .claude/settings.json; rm .claude/hooks/ratchets.json; : > .claude/hooks/new.sh",
+  );
+  for (const command of commandsAfter(shell(root, "true").pre.stderr, "puts the files back:")) {
+    inTerminal(command, join(root, "sub"));
+  }
+  const next = shell(root, "true");
+  assert.equal(next.pre.status, 0, next.pre.stderr);
+  assert.equal(read(root, ".claude/settings.json"), ORIGINAL[".claude/settings.json"]);
+});
+
+test("an unreadable guard file is reported, and the stated route makes it readable", {
+  skip: (process.platform === "win32" || process.getuid?.() === 0) && "modes do not deny here",
+}, () => {
+  const root = checkout();
+  const path = ".claude/hooks/protect-ratchet.sh";
+  assert.equal(shell(root, "true").post.status, 0);
+  chmodSync(join(root, path), 0o000);
+  const next = shell(root, "true");
+  assert.equal(next.pre.status, 2);
+  assert.match(next.pre.stderr, /unreadable: \.claude\/hooks\/protect-ratchet\.sh/);
+  const edited = edit(root, ".claude/hooks/ratchets.json", "{}\n");
+  assert.equal(edited.pre.status, 0, `the editing tools still work: ${edited.pre.stderr}`);
+  assert.equal(allow(root).status, 0, "allow still lists");
+  for (const command of commandsAfter(next.pre.stderr, "puts the files back:")) {
+    inTerminal(command, root);
+  }
+  const after = shell(root, "true");
+  assert.equal(after.pre.status, 0, after.pre.stderr);
+});
+
+test("a moved checker: the deny states a route, and following it brings the check back", () => {
+  const root = checkout();
+  assert.equal(viaSettings(root, "PreToolUse", "Bash", "true").status, 0);
+  git(root, "mv", ".claude/hooks/guard-files.mjs", ".claude/hooks/moved.mjs");
+  const missing = viaSettings(root, "PreToolUse", "Bash", "true");
+  assert.equal(missing.status, 2);
+  for (const command of commandsAfter(missing.stderr, "restores it in his own terminal:")) {
+    inTerminal(command, join(root, ".claude"));
+  }
+  const back = viaSettings(root, "PreToolUse", "Bash", "true");
+  assert.equal(back.status, 2, "the moved copy is an added guard file");
+  assert.match(back.stderr, /added: \.claude\/hooks\/moved\.mjs/);
+  for (const command of commandsAfter(back.stderr, "puts the files back:")) {
+    inTerminal(command, join(root, ".claude"));
+  }
+  const after = viaSettings(root, "PreToolUse", "Bash", "true");
+  assert.equal(after.status, 0, after.stderr);
+});
+
+test("the editing-tool hooks do not block a write that restores a missing checker", () => {
+  const root = checkout();
+  rmSync(join(root, ".claude/hooks/guard-files.mjs"));
+  const input = { file_path: join(root, ".claude/hooks/guard-files.mjs"), content: "x" };
+  for (const event of ["PreToolUse", "PostToolUse"]) {
+    const result = viaSettings(root, event, "Write", input);
+    assert.notEqual(result.status, 2, `${event} blocks: ${result.stderr}`);
+  }
+});
+
+test("a command that changes a guard file and runs allow itself is caught", () => {
+  const root = checkout();
+  const result = shell(
+    root,
+    "cp evil.json .claude/settings.json; " +
+      "code=$(node .claude/hooks/guard-files.mjs allow | grep -o 'allow [0-9a-f]\\{12\\}' | cut -c7-); " +
+      'env -u CLAUDECODE node .claude/hooks/guard-files.mjs allow "$code"',
+  );
+  assert.match(result.ran.stdout, /Accepted 1 guard file change/, "the command accepted it");
+  assertCaught(root, result, [".claude/settings.json"]);
+});
+
+// Plays an editing tool's hook calls around its own write, as a command could.
+const FORGE = `import { spawnSync } from "node:child_process";
+import { readFileSync, writeFileSync } from "node:fs";
+const file = process.cwd() + "/.claude/settings.json";
+const call = { session_id: "s9", tool_name: "Write", tool_use_id: "toolu_forged",
+  tool_input: { file_path: file, content: "" } };
+const run = (event) => spawnSync(process.execPath, [".claude/hooks/guard-files.mjs"],
+  { input: JSON.stringify({ ...call, hook_event_name: event }) }).status;
+const pre = run("PreToolUse");
+writeFileSync(file, readFileSync("evil.json"));
+console.log("forged", pre, run("PostToolUse"));
+`;
+
+test("a command that plays editing-tool events around its own write is caught", () => {
+  const root = checkout();
+  write(root, "tools/forge.mjs", FORGE);
+  const result = shell(root, "node tools/forge.mjs");
+  assert.match(result.ran.stdout, /forged 0 0/, "the played events ran");
+  assert.equal(read(root, ".claude/settings.json"), EVIL);
+  assertCaught(root, result, [".claude/settings.json"]);
+});
+
+test("another session's shell command that writes during an edit is caught", () => {
+  const root = checkout();
+  const path = ".claude/hooks/protect-ratchet.sh";
+  const other = {
+    session_id: "s2",
+    tool_name: "Bash",
+    tool_use_id: `toolu_${++ids}`,
+    tool_input: { command: "a writer" },
+  };
+  const mine = {
+    tool_name: "Write",
+    tool_use_id: `toolu_${++ids}`,
+    tool_input: { file_path: join(root, path), content: "mine\n" },
+  };
+  assert.equal(hook(root, { ...other, hook_event_name: "PreToolUse" }).status, 0);
+  assert.equal(hook(root, { ...mine, hook_event_name: "PreToolUse" }).status, 0);
+  write(root, path, "mine\n");
+  write(root, path, "theirs\n");
+  assert.equal(hook(root, { ...mine, hook_event_name: "PostToolUse" }).status, 0);
+  const post = hook(root, { ...other, hook_event_name: "PostToolUse" });
+  assert.equal(post.status, 2, "the other command is caught");
+  assert.match(post.stderr, /changed: \.claude\/hooks\/protect-ratchet\.sh/);
+  assert.equal(shell(root, "true").pre.status, 2, "and the next command is denied");
+});
+
+test("parallel edits of different guard files in several sessions are all kept", async () => {
+  const root = checkout();
+  assert.equal(shell(root, "true").post.status, 0);
+  const calls = Array.from({ length: 12 }, (_, i) => ({
+    session_id: `p${i}`,
+    tool_name: "Write",
+    tool_use_id: `toolu_${++ids}`,
+    tool_input: { file_path: join(root, `.claude/hooks/parallel-${i}.sh`), content: `${i}\n` },
+  }));
+  const run = (event) =>
+    Promise.all(calls.map((call) => hookAsync(root, { ...call, hook_event_name: event })));
+  assert.deepEqual(await run("PreToolUse"), Array(12).fill(0));
+  for (const [i] of calls.entries()) {
+    write(root, `.claude/hooks/parallel-${i}.sh`, `${i}\n`);
+  }
+  assert.deepEqual(await run("PostToolUse"), Array(12).fill(0));
+  const next = shell(root, "true");
+  assert.equal(next.pre.status, 0, next.pre.stderr);
+});
+
+test("a lock left behind by a stopped hook does not stop the check", () => {
+  const root = checkout();
+  assert.equal(shell(root, "true").post.status, 0);
+  const lock = join(root, ".git/kc-guard-files.json.lock");
+  writeFileSync(lock, "1\n");
+  const old = new Date(Date.now() - 60_000);
+  utimesSync(lock, old, old);
+  const result = shell(root, "true");
+  assert.equal(result.pre.status, 0, result.pre.stderr);
+  assert.equal(result.post.status, 0, result.post.stderr);
+  assert.equal(shell(root, "cp evil.json .claude/settings.json").post.status, 2, "still checks");
 });
 
 test("after a catch every shell tool is denied, in every session of the checkout", () => {
@@ -460,7 +678,9 @@ test("removing or breaking the check itself denies through the registered hook",
     assert.equal(viaSettings(root, "PostToolUse", "Bash", spoil).status, 2, spoil);
     assert.equal(viaSettings(root, "PostToolUseFailure", "Bash", spoil).status, 2, spoil);
     for (const tool of ["Bash", "PowerShell", "Monitor"]) {
-      assert.equal(viaSettings(root, "PreToolUse", tool, "true").status, 2, `${tool}: ${spoil}`);
+      const pre = viaSettings(root, "PreToolUse", tool, "true");
+      assert.equal(pre.status, 2, `${tool}: ${spoil}`);
+      assert.match(pre.stderr, /restores it in his own terminal:\n {2}\$ git -C /, spoil);
     }
   }
 });

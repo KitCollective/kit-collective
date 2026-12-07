@@ -56,7 +56,8 @@ function guardFiles(event) {
 }
 
 const EDIT_TOOLS = ["Edit", "MultiEdit", "NotebookEdit", "Write"];
-const FAILS_CLOSED = / \|\| exit 2$/;
+// Any failure denies: the check's own exit 2, or a checker that cannot start, with a stated route.
+const FAILS_CLOSED = / \|\| \{ \[ \$\? = 2 \] \|\| printf .+ >&2; exit 2; \}$/;
 
 test("the guard files check runs before every shell tool and fails closed", () => {
   const shell = guardFiles("PreToolUse").filter(({ tools }) => tools.includes("Bash"));
