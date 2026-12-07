@@ -112,7 +112,7 @@ export const settings = {
       messages: {
         question: "Kan KitCollective læse mine beskeder?",
         answer:
-          "Kun hvis en samler anmelder jeres samtale. Så kan en medarbejder hos KitCollective læse netop den samtale for at behandle anmeldelsen. Det kræver en begrundelse, og hver læsning bliver registreret med medarbejderens navn. En samtale, som ingen har anmeldt, læser vi ikke, medmindre loven kræver det.",
+          "Kun hvis en samler anmelder jeres samtale. Så kan en medarbejder hos KitCollective læse netop den samtale for at behandle anmeldelsen. Det kræver en begrundelse, og hver læsning bliver registreret med medarbejderens navn. En samtale, som ingen har anmeldt, læser vi aldrig.",
       },
       subscription: {
         question: "Stopper abonnementet, hvis jeg sletter?",

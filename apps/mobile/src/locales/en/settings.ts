@@ -116,7 +116,7 @@ export const settings: Copy["settings"] = {
       messages: {
         question: "Can KitCollective read my messages?",
         answer:
-          "Only if a collector reports your conversation. Then someone at KitCollective can read that one conversation to handle the report. It takes a reason, and every read is recorded with their name. We do not read a conversation nobody has reported, unless the law requires it.",
+          "Only if a collector reports your conversation. Then someone at KitCollective can read that one conversation to handle the report. It takes a reason, and every read is recorded with their name. We never read a conversation nobody has reported.",
       },
       subscription: {
         question: "Does the subscription stop if I delete my account?",
