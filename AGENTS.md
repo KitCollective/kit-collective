@@ -65,6 +65,10 @@ Declare path globs on implementation tickets (`write-scope:`) so parallel runs d
 
 Single-context layout: root `CONTEXT.md` + `docs/adr/`. See `docs/agents/domain.md`.
 
+### Local model offload
+
+The Engineer MAY offload up to 2 small, self-contained subtasks per ticket (tests, fixtures, docstrings, small pure helpers) to the local Bonsai model through Pi, at most 2 jobs at a time harness-wide (busy or timed out: do it yourself), and verifies every result itself. Never for attention triggers, reviews or planning. The pull request carries a `Local model:` line. See `.agents/specialists/engineer.md`, "Local model offload".
+
 ### Design system
 
 Human `/to-design` writes `docs/design-system.md`. Implementing agents and the UI helper follow it and flag gaps instead of inventing taste. See `.agents/skills/to-design/SKILL.md`.

@@ -9,6 +9,7 @@ export function helpQuestions(platform: string): HelpQuestion[] {
     { id: "visible", ...questions.visible },
     { id: "bids", ...questions.bids },
     { id: "block", ...questions.block },
+    { id: "messages", ...questions.messages },
     {
       id: "subscription",
       question: questions.subscription.question,
