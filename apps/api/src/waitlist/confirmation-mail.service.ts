@@ -64,14 +64,14 @@ export class ConfirmationMailService implements OnModuleDestroy {
   }
 
   private async deliver({ email, requestId, surface, textVersion }: ConfirmationRequest) {
-    const site = webBaseUrl();
-    if (!site) {
-      return;
-    }
     const blocker = this.notifyService.consentMailBlocker();
     if (blocker) {
       // No link and no `confirmation_sent`: the ledger shows a request that was never mailed.
       this.logger.warn(`Mail of kind newsletter-confirm NOT SENT: ${blocker}.`);
+      return;
+    }
+    const site = webBaseUrl();
+    if (!site) {
       return;
     }
     const token = newConfirmationToken();

@@ -37,6 +37,7 @@ const CONSENT_TEXT = CONSENT_TEXT_VERSIONS["newsletter-da-1"].consentText;
 const LINK = /https:\/\/site\.test\/nyhedsbrev\/bekraeft#([A-Za-z0-9_-]+)/;
 
 const ENV: Record<string, string> = {
+  CONSENT_MAIL_ENABLED: "true",
   WEB_BASE_URL: SITE,
   EMAIL_ASSET_BASE_URL: ASSETS,
   EMAIL_LEGAL_LINE: LEGAL,
@@ -331,6 +332,7 @@ describe("the confirmation mail", () => {
   it.each([
     ["unset", undefined],
     ["blank", "   "],
+    ["placeholder", "[MANGLER: juridisk afsenderlinje]"],
   ])("sends nothing while EMAIL_LEGAL_LINE is %s", async (label, value) => {
     const email = `nolegal-${label}@example.com`;
     if (value === undefined) {
@@ -352,6 +354,45 @@ describe("the confirmation mail", () => {
     process.env.EMAIL_LEGAL_LINE = LEGAL;
     await signUpAndSettle(email);
     expect(mailsTo(email)).toHaveLength(1);
+  });
+
+  it.each([
+    ["unset", undefined],
+    ["blank", ""],
+    ["false", "false"],
+    ["uppercase", "TRUE"],
+    ["padded", " true "],
+  ])("sends nothing while CONSENT_MAIL_ENABLED is %s", async (label, value) => {
+    const email = `flag-${label}@example.com`;
+    if (value === undefined) {
+      delete process.env.CONSENT_MAIL_ENABLED;
+    } else {
+      process.env.CONSENT_MAIL_ENABLED = value;
+    }
+
+    const response = await signUpAndSettle(email);
+
+    expect([response.statusCode, response.body]).toEqual([204, ""]);
+    expect(recordedMails).toEqual([]);
+    expect(await eventNames(email)).toEqual(["requested"]);
+    expect(await tokenRowsFor(email)).toEqual([]);
+    expect(logged.join("\n")).toContain("newsletter-confirm NOT SENT: CONSENT_MAIL_ENABLED");
+    expect(logged.join("\n")).not.toContain(email);
+
+    // Only the exact value sends, and the mail that never left used up no limit.
+    process.env.CONSENT_MAIL_ENABLED = "true";
+    await signUpAndSettle(email);
+    expect(mailsTo(email)).toHaveLength(1);
+    expect(await countOf(email, "confirmation_sent")).toBe(1);
+  });
+
+  it("names CONSENT_MAIL_ENABLED also when the lane has no WEB_BASE_URL", async () => {
+    delete process.env.CONSENT_MAIL_ENABLED;
+    delete process.env.WEB_BASE_URL;
+
+    await signUpAndSettle("flag-first@example.com");
+
+    expect(logged.join("\n")).toContain("newsletter-confirm NOT SENT: CONSENT_MAIL_ENABLED");
   });
 
   it("records no sent mail without MAILER_ADAPTER=ses and says it was not sent", async () => {

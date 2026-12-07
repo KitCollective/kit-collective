@@ -33,10 +33,15 @@ export class NotifyService {
   }
 
   /**
-   * Why a consent mail cannot go out on this lane, or undefined when it can. It must reach a real
-   * inbox and name its legal sender; a caller asks before it records anything about the mail.
+   * Why a consent mail cannot go out on this lane, or undefined when it can. The lane must have
+   * switched it on, and the mail must reach a real inbox and name its legal sender; a caller asks
+   * before it records anything about the mail.
    */
   consentMailBlocker(): string | undefined {
+    // Off unless the value is exactly "true": the mail links to a privacy page that must exist.
+    if (process.env.CONSENT_MAIL_ENABLED !== "true") {
+      return "CONSENT_MAIL_ENABLED is not true";
+    }
     if (this.mailer.recordsOnly) {
       return "MAILER_ADAPTER is not ses";
     }
