@@ -6,9 +6,11 @@ Specs and tickets are files in this repository (ADR-0079). Linear is not used: n
 
 The Tech Lead starts Engineer and Reviewer threads directly, with full access through T3. State lives in the tracker files (later GitHub Issues), never in a thread. No thread routes work for other threads (ADR-0085).
 
-Reviews run as Grok Build threads on t3-kc, started through T3: provider `cursor`, model `grok-4.7`, `reasoning_effort` high. Never in Grok Build's managed cloud. A high-risk pull request (hooks, auth, data, privacy) also gets a Claude Opus reviewer.
+Reviews run as Grok Build threads on t3-kc, started through T3: provider `cursor`, model `grok-4.7`, `reasoning_effort` high. Never in Grok Build's managed cloud. A high-risk pull request (hooks, auth, data, privacy) also gets a second reviewer on a non-Claude model through provider `cursor`, for example GPT-6.2. It is never Opus and never the Engineer's model.
 
-A pull request is merged only after Nicklas writes "merge <n>", through a short dedicated thread whose only job is to put that one pull request in GitHub's merge queue. #676 and any pull request he flags stay his own decision. Vague approvals such as "pft" or "ok" do not count.
+Agents auto-merge through GitHub's merge queue when all of these hold on the current head: a reviewer passed that head, the required checks are green, the pull request is mergeable and clean, no blocking review comment is open, and no attention trigger applies. A short dedicated enqueue thread does it, and its only job is to put that one pull request in the merge queue. No Engineer or Reviewer thread merges or pushes to the integration lane.
+
+An attention trigger makes the pull request wait for Nicklas's exact "merge <n>", given to the same enqueue thread. Vague approvals such as "pft" or "ok" do not count. The triggers: hooks and guards; reviewer or merge gates; branch protection; CI workflows; deploy and infrastructure; auth, secrets and env; data, migrations, deletion, privacy and legal; money; user-facing copy and design; ADRs and agent files that change Nicklas's decisions or trust roots; a ticket in `needs-decision`; more than three review rounds; #676 and anything Nicklas flags. When unsure, ask Nicklas; do not auto-merge.
 
 ## Layout
 
@@ -76,4 +78,4 @@ Read the ticket file, the effort's `spec.md`, the milestone README and, if a pul
 
 ## Pull requests
 
-One ticket, one branch, one pull request into `lanes.integration`. The title starts with the reference: `<effort>/NN: …`. The description carries the `write-scope:` line, the Acceptance criteria with a verdict, and the evidence. Review findings are pull request comments. The merge follows Nicklas's "merge <n>" (`## Run, review and merge`).
+One ticket, one branch, one pull request into `lanes.integration`. The title starts with the reference: `<effort>/NN: …`. The description carries the `write-scope:` line, the Acceptance criteria with a verdict, and the evidence. Review findings are pull request comments. The merge follows `## Run, review and merge`.

@@ -19,4 +19,4 @@ Status: accepted.
 
 ## Note, 2026-12-07 (harness-v2/62)
 
-The orchestrator thread is phased out (ADR-0085). What holds: the merge queue on the lane is the final authority. Historical: the orchestrators that take the lock. A merge now starts only from Nicklas's "merge <n>" (ADR-0085), through a thread that puts one pull request in the merge queue.
+The orchestrator thread is phased out (ADR-0085). What holds: the merge queue on the lane is the final authority. Historical: the orchestrators that take the lock. A merge now starts only through a short enqueue thread that puts one pull request in the merge queue, automatically or after Nicklas's "merge <n>" (ADR-0085).

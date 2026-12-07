@@ -16,7 +16,7 @@ This skill is Desktop / Cloud Agent. Nothing dispatches by itself: the Tech Lead
 
 - Follow [build/SKILL.md](../build/SKILL.md) by reading it. Do not slash-invoke `/build` (user-invoked skills cannot fire each other).
 - Invoke `/review` only inside a **fresh** Task sub-agent (empty conversation, judge only). The parent never treats its own reading of the diff as the pass verdict.
-- Invoking this skill is **not** merge permission. A merge follows Nicklas's "merge <n>", done by a merge thread; this session never merges and never enables auto-merge. Follow [land/SKILL.md](../land/SKILL.md) only to verify a merge that happened.
+- Invoking this skill is **not** merge permission. A merge follows `WORKFLOW.md` `## Run, review and merge` and is done by an enqueue thread; this session never merges, never enqueues and never enables auto-merge itself. Follow [land/SKILL.md](../land/SKILL.md) only to verify a merge that happened.
 - Statuses are the ones in `docs/agents/issue-tracker.md`. Do not invent others. Only Nicklas moves `draft` to `ready`.
 - `/tdd`, `/signal-up`, `/diagnosing-bugs`, `/codebase-design` may run from inside the build follow-through (model-invoked).
 
@@ -103,7 +103,7 @@ Max three review rounds: a third fail sets `needs-decision` with the reason unde
 
 ### 7. Pass, merge and close
 
-Tick the Acceptance criteria `[x]` in the ticket file and push that as a ticket-file-only commit: `git diff <reviewed-sha>..HEAD --name-only` must show nothing else, and the required checks must be green again. Then give Nicklas the PR link and stop for this ticket. The merge starts only when he writes "merge <n>".
+Tick the Acceptance criteria `[x]` in the ticket file and push that as a ticket-file-only commit: `git diff <reviewed-sha>..HEAD --name-only` must show nothing else, and the required checks must be green again. Then give Nicklas the PR link and stop for this ticket. The merge is automatic when no attention trigger applies, otherwise it waits for his "merge <n>" (`WORKFLOW.md`).
 
 When the pull request is merged: follow [land/SKILL.md](../land/SKILL.md) (verify with `gh`, set `merged`), then [reap-worktree/SKILL.md](../reap-worktree/SKILL.md). Never rebase after the PR is open, and never rewrite a pushed branch.
 

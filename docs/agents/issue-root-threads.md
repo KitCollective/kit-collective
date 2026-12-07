@@ -26,15 +26,15 @@ The Engineer, not the Tech Lead, sets the ticket `in-progress` (`/engineer` step
 | What | Rule |
 | --- | --- |
 | Start | The Tech Lead starts a new thread per round and per reviewer. The same Reviewer never judges twice |
-| Provider and model | As `WORKFLOW.md` `## Run, review and merge` says, which also says when a Claude Opus reviewer joins. Each reviewer is its own thread and posts its own verdict |
+| Provider and model | As `WORKFLOW.md` `## Run, review and merge` says, which also says when a second, non-Claude reviewer joins. Each reviewer is its own thread and posts its own verdict |
 | Context | Fresh. Its brief holds the ticket and the pull request (number and head), and from round 2 the last verdict; never the build history or the Engineer's conversation |
 | Model | Another model than the Engineer's. The Tech Lead names both models in the brief, for example `Engineer: Claude Opus 5.5 · Reviewer: grok-4.7`. Same model: the round does not start |
 | Checkout | Its own: the detached worktree from `review` step 2, never the Engineer's worktree |
 | Verdict | Posted on the pull request by the Reviewer, as `review` Reply says. To the Tech Lead it returns one line: verdict, round, head |
 
-## The merge thread
+## The enqueue thread
 
-The Tech Lead starts it only after Nicklas writes "merge <n>". Its one job is to put that one pull request in GitHub's merge queue. It reviews nothing, fixes nothing, rebases nothing and sets no ticket status. Once the queue has merged the pull request, a session confirms it with `gh`, sets `merged` and reaps the worktree (`WORKFLOW.md` Landing).
+The Tech Lead starts it when the pull request may merge as `WORKFLOW.md` `## Run, review and merge` says: when no attention trigger applies, or after Nicklas writes "merge <n>". Its one job is to put that one pull request in GitHub's merge queue. It reviews nothing, fixes nothing, rebases nothing and sets no ticket status. Once the queue has merged the pull request, a session confirms it with `gh`, sets `merged` and reaps the worktree (`WORKFLOW.md` Landing).
 
 ## One-line status messages
 
@@ -45,7 +45,7 @@ An Engineer thread or a Reviewer thread tells the Tech Lead one line, and only w
 | `built` | Engineer | The Engineer returned `built`; the pull request is open with its evidence |
 | `review pass` | Reviewer | The verdict is pass |
 | `review fail` | Reviewer | The verdict is fail; a fix round follows |
-| `To merge` | Tech Lead, from the files | Pass on the head and the required checks green: waiting for Nicklas's "merge <n>" |
+| `To merge` | Tech Lead, from the files | Pass on the head and the required checks green, and an attention trigger applies: waiting for Nicklas's "merge <n>" |
 | `blocked` | Either | Only a person can settle it, or a round cap is reached; the ticket says why |
 
 Shape: `<title>: <status> · <pull request link>`, and for `blocked` a short reason. Everything else is in the ticket and the pull request.
@@ -58,7 +58,7 @@ The Tech Lead handles three things:
 2. **Merge order.** Which pull request Nicklas is asked to merge first when several touch the same files, and which Engineer rebases after a merge.
 3. **Escalation.** A `blocked` line goes to Nicklas with the thread's link.
 
-It does not do the Engineer's or the Reviewer's work, does not read a run's transcript to judge it, and does not merge: only a merge thread does, on "merge <n>".
+It does not do the Engineer's or the Reviewer's work, does not read a run's transcript to judge it, and does not merge: only an enqueue thread does.
 
 ## Rules that do not change
 
@@ -69,4 +69,4 @@ The thread model changes where work runs, not the rules of the work. These stay 
 - An `incomplete` verdict is not a round, and a ticket gets at most two.
 - Only Nicklas makes a ticket `ready`.
 - The session that wrote the code does not give the verdict.
-- A merge follows Nicklas's "merge <n>". No Engineer, Reviewer or Tech Lead thread merges.
+- When an attention trigger applies, only Nicklas's "merge <n>" starts the merge. No Engineer, Reviewer or Tech Lead thread merges.

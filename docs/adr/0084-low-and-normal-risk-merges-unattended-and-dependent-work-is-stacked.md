@@ -39,4 +39,4 @@ ADR-0079 point 4, "Nicklas merges", for low and normal risk. In its point 3, for
 
 ## Note, 2026-12-07 (harness-v2/62)
 
-The merge rule in ADR-0085 stands: a pull request is merged only after Nicklas writes "merge <n>". Points 2, 3 and 5 above (agents carry low and normal risk to the end, and the merge gate is the only way an agent merges) are not in effect while it does, and their parts are not built. Points 7 to 10 (stacked work) are untouched. Nicklas supersedes ADR-0085 point 4 in an ADR of its own if he builds them.
+This decision stands: agents carry low and normal risk to the end through the merge queue. ADR-0085 names when Nicklas's attention is required: its attention triggers make a pull request wait for his exact "merge <n>", and its list of triggers is wider than the high-risk list in point 4. Point 1 still holds, as do the stack points (7 to 10).

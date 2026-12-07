@@ -7,7 +7,7 @@
 
 Specs and tickets are files in this repository, and they are the control plane (ADR-0079). The tracker contract (layout, ticket format, statuses) is `docs/agents/issue-tracker.md`. Linear is not used.
 
-The runtime is a thread the Tech Lead starts for a ticket Nicklas named (`/issue-session`). Nothing dispatches, claims or merges by itself.
+The runtime is a thread the Tech Lead starts for a ticket Nicklas named (`/issue-session`). Nothing dispatches or claims by itself, and a merge starts only through the enqueue thread below.
 
 Load `factory.config.json` (product, lanes, approver, tracker paths, helper dir). Working skills are `.agents/skills/`.
 
@@ -15,9 +15,11 @@ Load `factory.config.json` (product, lanes, approver, tracker paths, helper dir)
 
 The Tech Lead starts Engineer and Reviewer threads directly, with full access through T3. State lives in the tracker files (later GitHub Issues), never in a thread. No thread routes work for other threads (ADR-0085).
 
-Reviews run as Grok Build threads on t3-kc, started through T3: provider `cursor`, model `grok-4.7`, `reasoning_effort` high. Never in Grok Build's managed cloud. A high-risk pull request (hooks, auth, data, privacy) also gets a Claude Opus reviewer.
+Reviews run as Grok Build threads on t3-kc, started through T3: provider `cursor`, model `grok-4.7`, `reasoning_effort` high. Never in Grok Build's managed cloud. A high-risk pull request (hooks, auth, data, privacy) also gets a second reviewer on a non-Claude model through provider `cursor`, for example GPT-6.2. It is never Opus and never the Engineer's model.
 
-A pull request is merged only after Nicklas writes "merge <n>", through a short dedicated thread whose only job is to put that one pull request in GitHub's merge queue. #676 and any pull request he flags stay his own decision. Vague approvals such as "pft" or "ok" do not count.
+Agents auto-merge through GitHub's merge queue when all of these hold on the current head: a reviewer passed that head, the required checks are green, the pull request is mergeable and clean, no blocking review comment is open, and no attention trigger applies. A short dedicated enqueue thread does it, and its only job is to put that one pull request in the merge queue. No Engineer or Reviewer thread merges or pushes to the integration lane.
+
+An attention trigger makes the pull request wait for Nicklas's exact "merge <n>", given to the same enqueue thread. Vague approvals such as "pft" or "ok" do not count. The triggers: hooks and guards; reviewer or merge gates; branch protection; CI workflows; deploy and infrastructure; auth, secrets and env; data, migrations, deletion, privacy and legal; money; user-facing copy and design; ADRs and agent files that change Nicklas's decisions or trust roots; a ticket in `needs-decision`; more than three review rounds; #676 and anything Nicklas flags. When unsure, ask Nicklas; do not auto-merge.
 
 ## May this ticket start?
 
@@ -49,7 +51,7 @@ Judge only, in a context that did not write the code: a new Reviewer thread per 
 
 ## Landing
 
-Nicklas reads the pull request and writes "merge <n>" (`## Run, review and merge`). After the queue has merged it, a session confirms with `gh` that the merge commit is on `lanes.integration` and its checks are green, sets `Status: merged` (in the next commit that touches the ticket if the lane is protected) and reaps the worktree (`/reap-worktree`). A red lane is reported, not marked merged.
+The merge follows `## Run, review and merge`: automatic when no attention trigger applies, otherwise after Nicklas's "merge <n>". After the queue has merged it, a session confirms with `gh` that the merge commit is on `lanes.integration` and its checks are green, sets `Status: merged` (in the next commit that touches the ticket if the lane is protected) and reaps the worktree (`/reap-worktree`). A red lane is reported, not marked merged.
 
 ## When a human is needed
 
@@ -64,6 +66,6 @@ A **milestone** is a handful of vertical slices and the unit that promotes to st
 - Never push directly to staging or production lanes.
 - Never create, read or change anything in Linear.
 - Never set a `triage` or `draft` ticket to `ready`.
-- Never merge, enqueue or enable auto-merge without Nicklas's "merge <n>" for that pull request.
+- Never merge or enqueue outside the rule in `## Run, review and merge`; when an attention trigger applies, only Nicklas's "merge <n>" for that pull request starts the enqueue.
 - The session that wrote the code does not give the review verdict.
 - Secrets stay in env / GitHub Environments.
