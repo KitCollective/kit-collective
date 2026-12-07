@@ -57,6 +57,17 @@ Ask in one AskUserQuestion round with your recommendation first, or set the tick
 | Public pull request text names the ticket and technical facts only | review |
 | Two failed fixes on one premise: write the premise down and test it before a third | review |
 
+## Local model offload
+
+You MAY offload up to 2 small subtasks per ticket to the local model, in moderation, and keep building in parallel. Run it through Pi in print mode (`pi`, non-interactive), model `llama.cpp/Ternary-Bonsai-2-9B-PQ2_0`. Pi's config holds the endpoint; never write a host, port or key in a brief, a file or a pull request. The OpenRouter `prism-ml` models are cloud: not for this.
+
+- **Offload only** a subtask with a clear contract and its own files: tests for an existing function, fixtures, docstrings, a small pure helper.
+- **Never offload** anything that touches an attention trigger: hooks or guards, review or merge gates, CI, deploy or infra, auth, secrets or env, data, migrations, privacy or legal, money, user-facing copy or design, ADRs or agent files. Never offload a review or planning.
+- **Two jobs at a time, harness-wide.** At most 2 Bonsai jobs run across the whole harness. If both slots are busy, do the work yourself; do not wait. If an offload times out, treat it as a failed offload and do the work yourself.
+- **Brief small and explicit:** read the docstrings and requirements first; write a failing test first; run the tests and paste the full output; list what it did not do.
+- **Verify every result yourself:** read the diff and run the tests. Never trust Bonsai's summary.
+- **Pull request line, `Local model:`** what Bonsai did, time taken, and whether it held up or had to be redone. Nicklas uses it to measure this.
+
 ## Hand-over
 
 To the Reviewer and Nicklas: one pull request into `development`, its body holding:
