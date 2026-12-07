@@ -77,7 +77,8 @@ Not covered: Android, physical devices, the camera branch of Tilføj trøje, sho
 | `apps/mobile/.maestro/*.sh` | local API, build, run, publish evidence |
 | `apps/api/src/e2e/` | test data, its guard, the reset route |
 | `apps/api/src/vision/fixed-vision.adapter.ts` | fixed Vision for the Test Collector; the answer is the case the last reset set |
-| `scripts/e2e/` | upload, "before" selection, comparison, review, PR comment, workpad evidence |
+| `scripts/publish-evidence.mjs` | compress, attach, read back and point to the evidence (harness-v2/43); the device run calls it |
+| `scripts/e2e/` | the bucket upload, "before" selection, comparison, review, PR comment and workpad evidence of the earlier run: no longer called by `run-evidence.sh`, kept for now; `artifacts.mjs` still finds the run's files and `visual-review.mjs` still builds the hosted run's artifact |
 
 ## A flow needs a `testID`
 
@@ -102,7 +103,7 @@ node scripts/request-device-flows.mjs <pr> --issue KIT-<n>
 
 It puts the `run-device-flows` label on the PR, which starts `.github/workflows/device-flows.yml` on a macOS runner: the same `local-api.sh`, `build-local.sh` and `run-local.sh` as below, on a fresh machine. The run sets the `Device flows` commit status on the PR head (pending, then success, failure or error) with a link to itself, and uploads `apps/mobile/.maestro/out` as the artifact `device-flows-<sha>`. The script asks for nothing when the PR has no slice flow for the issue or the head already has a pending, green or red status (an `error` status, a run that stopped before the flow finished, is asked for again); a new commit is a new head and needs a new request. The AFK developer workflow (`afk-developer`) makes the request itself in front of the pre-review gate, so the run starts as soon as the head exists and goes on while the Reviewer reviews; the pre-review gate does not wait for it. The full review gate (`scripts/gate.mjs review`, after the Reviewer) waits for the status with the checks whenever the PR head holds the slice flow, and the workflow repeats the request in front of every slice of it (ADR-0059, amendment of 2026-10-18). A head whose run ended `error` twice (the one re-request failed too), or whose status is still missing or pending when the wait runs out, has no verdict: the gate closes with `device-flows-no-verdict` (or tags the wait `device-flows-pending`) and the workflow ends `blocked needs-human: run device-run.sh on the Mac on <sha>` in `Approval`, with no fix round (KIT-343). A red flow (`failure`) closes the review gate and is the Engineer's next fix round; the new head is reviewed again.
 
-A slice run on a PR then runs the **visual review** (below). What the hosted run does not do: the upload to the evidence bucket, the R2 before/after comparison, the Claude review, the PR comment and the workpad links. Those need the bucket keys and the approver's logins, and no Actions secret holds them. A hosted run takes about 45 minutes when the native binary has to be built and far less on a cache hit; macOS minutes are billed at ten times the Linux rate.
+A slice run on a PR then runs the **visual review** (below). What the hosted run does not do: publish its screenshots and recordings on the ticket's private issue (`scripts/publish-evidence.mjs`, below). That needs a `gh` login that can attach files, and the Actions token is not known to; the session that asked for the run posts the evidence, or runs `device-run.sh` on the Mac. A hosted run takes about 45 minutes when the native binary has to be built and far less on a cache hit; macOS minutes are billed at ten times the Linux rate.
 
 ### The visual review
 
@@ -146,7 +147,7 @@ Unlike a slice run, an artifact run leaves no flow text in `kit-collective` (KIT
 
 ### On the approver's Mac
 
-The rest of this section runs on the approver's Mac, for the full evidence or while iterating on a flow. Needs Xcode with an iOS Simulator, CocoaPods, a Java runtime and the Maestro CLI (`brew install mobile-dev-inc/tap/maestro openjdk@17 cocoapods`), a local Postgres with a database whose name contains `test`, and `gh` signed in.
+The rest of this section runs on the approver's Mac, for the full evidence or while iterating on a flow. Needs Xcode with an iOS Simulator, CocoaPods, a Java runtime and the Maestro CLI (`brew install mobile-dev-inc/tap/maestro openjdk@17 cocoapods`), a local Postgres with a database whose name contains `test`, `gh` 2.99.0 or newer signed in (`brew upgrade gh`, `gh auth login`) and `ffmpeg` (`brew install ffmpeg`), which the evidence is compressed with.
 
 ```bash
 # What an issue session runs: queue, API, app, flow, evidence. One command.
@@ -175,28 +176,49 @@ The flows own a simulator, "KitCollective Device Flows", created on first use wi
 `run-evidence.sh` refuses uncommitted changes under the app, API and package sources, the flows (`apps/mobile/.maestro`) and the evidence scripts (`scripts/e2e`), refuses a branch with no slice flow (unless `E2E_FLOWS=regression`), and refuses when the installed app or the running API was not built from this commit's sources. Evidence is keyed by commit. Then:
 
 1. sets the `Device flows` commit status to pending and runs the flow;
-2. uploads `kc__*.png` and `kc__*.mp4` to the evidence bucket under `e2e/<sha>/`, pass or fail;
-3. on a commit that is on `origin/development` (a regression run recorded there is a "before" for later runs): records the run;
-4. otherwise, on a branch with a PR: finds a "before" for the flows it ran (a slice flow has none, so its steps are `new`), reviews the steps that differ or are new against the issue and the design sections the flow names, writes the PR comment and the workpad's `### Evidence`;
-5. sets the status to success or failure. Only a failed flow makes it red; a run that stops before its verdict sets `error`, never leaves `pending`.
+2. on a commit that is on `origin/development` there is nothing to publish: evidence belongs to a pull request;
+3. otherwise, on a branch with a PR: stamps `out/` with the head (`publish-evidence.mjs --stamp`) and publishes `kc__*.png` and `kc__*.mp4` through `scripts/publish-evidence.mjs`, pass or fail. The files are compressed (images at most 1000 wide, recordings H.264 at most 720 wide without sound, sizes printed, a file still over 10 MB fails the run), attached to a comment on the ticket's private issue, read back signed in, and the PR gets one line that names that issue by number and nothing of its content. Nothing is written to a storage bucket;
+4. sets the status to success or failure. Only a failed flow makes it red; a run that stops before its verdict, publishing included, sets `error`, never leaves `pending`.
+
+The ticket is the start of the PR title (`<effort>/NN`) or `E2E_TICKET`. Run twice on one head, it posts once.
+
+### Publishing evidence
+
+`node scripts/publish-evidence.mjs` is the one command for screen evidence, from the device run or by hand (a website change, a screenshot of Admin):
+
+```bash
+node scripts/publish-evidence.mjs --ticket harness-v2/43 --pr 723 --head "$(git rev-parse HEAD)" --surface web shot-1.png shot-2.png
+node scripts/publish-evidence.mjs --stamp <folder>   # first, for files made by hand from this checkout's HEAD
+```
+
+| Rule | What |
+| --- | --- |
+| Where | `--surface web` with no `--real-data`: the public pull request. Every other surface (`app`, `admin`, anything unknown or spelled another way) and anything with `--real-data`: the private issue named by `--private-repo` and `--private-issue` (or `EVIDENCE_PRIVATE_REPO`, `EVIDENCE_PRIVATE_ISSUE`), until the test photos are cleared for publication (repo-boundary/06). The command refuses a "private" repo that is the public one or that GitHub does not say is private. A public attachment cannot be taken back |
+| Head | Every file carries the head it was made from (`evidence-head` in its folder or a folder above). The command refuses a file of another head, a file with no stamp, and a `--head` that is not the pull request's current head |
+| Size | Images at most 1000 wide, recordings H.264 at most 720 wide without sound, before and after sizes printed. A file over 10 MB after compression, or of an unsupported type, fails the command by name; nothing is left out silently |
+| Read back | After posting, each attachment is fetched signed in; its size and type must match the upload, and the comment must show an image inline and a recording as a player. Otherwise the command removes its comment, exits 5 and reports nothing |
+| Twice | A hidden marker names the pull request and the head; a second run for the same head posts nothing and exits 0 |
+| Tools | `gh` 2.99.0 or newer (`--attach`), signed in, and `ffmpeg` when a file needs compressing. A missing one is named with how to fix it (exit 3) |
+
+Exit codes: 0 published or already there, 2 usage, 3 a tool is missing, 4 refused, 5 posting or the read-back failed. The routing rule is `scripts/lib/evidence-route.mjs` and is a table test.
+
+A change that could not be filmed or screenshotted is reported `not verified` with the reason; it is never left out of the report.
+
+What the earlier run did and this one does not: it compared the run with a "before" run in the bucket, had a Claude review of the steps that differ write an advisory PR comment, and linked the evidence in the Linear workpad. The bucket upload, the comparison and that review are gone from the device run. A before/after pair still comes from the hosted run's `visual-review-<head sha>` artifact.
 
 The status belongs to one commit. `development` requires the branch to be up to date, so merging `development` into a PR branch moves the head: run `device-run.sh` again on the new head before landing. The native binary is cached, so that costs a JavaScript bundle, not an Xcode build.
 
 ## Settings
 
-`run-evidence.sh` reads the main checkout's `.env` (or `E2E_ENV_FILE`). Never in git:
+`run-evidence.sh` reads the shell, then the main checkout's `.env` (or `E2E_ENV_FILE`) if there is one. Never in git:
 
 | Variable | Value |
 | --- | --- |
-| `R2_ENDPOINT`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | the R2 account, as the API names them; the key must have read and write on the evidence bucket |
-| `E2E_R2_BUCKET` | `kc-e2e-evidence`. Required: evidence never goes to a lane bucket (`R2_BUCKET` is not used) |
-| `E2E_EVIDENCE_BASE_URL` | the bucket's public address plus `/e2e`, e.g. `https://pub-….r2.dev/e2e` |
-| `E2E_LINEAR_API_KEY` | reads the issue body, writes the workpad's `### Evidence` |
-| `E2E_REVIEW_MODEL` | optional: Claude Code model alias for the review (default `sonnet`) |
+| `E2E_PRIVATE_REPO` | the private repository that holds the ticket's evidence issue, `owner/name` (`EVIDENCE_PRIVATE_REPO` is read too) |
+| `E2E_PRIVATE_ISSUE` | that issue's number, per ticket (`EVIDENCE_PRIVATE_ISSUE` is read too) |
+| `E2E_TICKET` | optional: the ticket, when the PR title does not start with `<effort>/NN` |
 
-GitHub access is the `gh` login on the Mac. The review is a headless Claude Code run (`claude -p`) on the Mac's Claude subscription, with the Read tool only and no settings or MCP servers; it needs the `claude` CLI signed in, and no API key.
-
-R2 (Cloudflare dashboard, `kc-e2e-evidence`): public access through the r2.dev address, and one lifecycle rule that deletes objects after 30 days. The bucket holds test Collectors and drawn shirts only.
+GitHub access is the `gh` login on the Mac (2.99.0 or newer). The R2 keys, `E2E_R2_BUCKET`, `E2E_EVIDENCE_BASE_URL`, `E2E_LINEAR_API_KEY` and `E2E_REVIEW_MODEL` that this section used to list are no longer read by the device run, and the run writes nothing to the evidence bucket. The bucket and its keys can be retired by whoever owns the Cloudflare account; `scripts/e2e/` still holds the unused upload and review scripts.
 
 GitHub: `development` has the `lane-development` ruleset (pull request required, `test` required). `Device flows` is not added to it, because a required status cannot be limited to PRs that touch `apps/mobile/**` and would block every other PR. It blocks through the review gate, which waits for the status when the PR head holds the issue's slice flow, and through the checker, which fails a mobile PR whose head has no green `Device flows` status (`.agents/specialists/checker.md`).
 

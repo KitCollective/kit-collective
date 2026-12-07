@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Runs the device flow for the current commit on this Mac and publishes the
-# evidence (KIT-267, ADR-0048, ADR-0049): screenshots and recordings to the
-# evidence bucket and the `Device flows` commit status on every run, and for a
-# PR also the review, the PR comment and the Linear workpad links.
+# evidence (KIT-267, ADR-0048, ADR-0049, harness-v2/43): the `Device flows` commit status on
+# every run, and for a PR its screenshots and recordings, compressed, on the ticket's private
+# issue (App evidence is private until the test photos are cleared), with a pointer on the PR.
+# Nothing is written to a storage bucket.
 #
 # What runs: the issue's own flow, `slices/<KEY>.yaml`; with `E2E_FLOWS=regression`
 # the ten regression flows instead.
@@ -13,8 +14,10 @@
 #   apps/mobile/.maestro/build-local.sh   (cached native binary, fresh JavaScript)
 #   apps/mobile/.maestro/run-evidence.sh  (terminal 2)
 #
-# Settings (R2 account keys, E2E_R2_BUCKET, E2E_EVIDENCE_BASE_URL,
-# E2E_LINEAR_API_KEY) are read from the main checkout's .env, or from E2E_ENV_FILE.
+# Publishing needs gh 2.99.0 or newer signed in, ffmpeg, and the private issue:
+# E2E_PRIVATE_REPO=owner/name and E2E_PRIVATE_ISSUE=<number> (set in the shell, or in the main
+# checkout's .env or E2E_ENV_FILE). E2E_TICKET names the ticket when the PR title does not
+# start with it.
 set -euo pipefail
 
 here="$(cd "$(dirname "$0")" && pwd)"
@@ -22,6 +25,8 @@ root="$(git -C "$here" rev-parse --show-toplevel)"
 # The main checkout holds .env; a worktree gets no copy. The path is asked for as
 # absolute: in a main checkout git otherwise answers relative to $here, not to the caller.
 env_file="${E2E_ENV_FILE:-$(cd "$(git -C "$here" rev-parse --path-format=absolute --git-common-dir)/.." && pwd)/.env}"
+env_args=()
+[[ ! -f "$env_file" ]] || env_args=(--env-file="$env_file")
 lane="$(node -p "require(process.argv[1]).lanes.integration" "$root/factory.config.json")"
 repository="$(node -p "require(process.argv[1]).github.ownerRepo" "$root/factory.config.json")"
 sha="$(git -C "$root" rev-parse HEAD)"
@@ -60,31 +65,35 @@ trap '[[ $verdict_written == yes ]] || status error "Evidence run stopped before
 flows_status=success
 "$here/run-local.sh" || flows_status=failure
 
-node --env-file="$env_file" "$root/scripts/e2e/upload-run.mjs" "$sha" "$here/out"
-
-export E2E_SHA="$sha" E2E_FLOWS_STATUS="$flows_status" E2E_REPOSITORY="$repository"
-# The integration lane is decided first: an open promotion PR has that lane as
-# its head, and its runs are the "before" for later PRs, not PR runs.
+# The integration lane is decided first: an open promotion PR has that lane as its head, and
+# its runs are not PR evidence.
 branch="$(git -C "$root" branch --show-current)"
 if [[ "$branch" == "$lane" ]] || git -C "$root" merge-base --is-ancestor "$sha" "origin/$lane"; then
-  export E2E_RUN_ORIGIN=integration
+  echo "$sha is on origin/$lane: evidence belongs to a pull request, nothing to publish."
 else
   # `gh pr view --repo` needs the branch named; without it gh finds no PR.
   pr_number="$(gh pr view "$branch" --repo "$repository" --json number --jq .number 2>/dev/null || true)"
   if [[ -z "$pr_number" ]]; then
-    echo "No PR for $branch and $sha is not on origin/$lane: nothing to compare or record." >&2
+    echo "No PR for $branch and $sha is not on origin/$lane: nothing to publish." >&2
     exit 2
   fi
-  export E2E_RUN_ORIGIN=pr E2E_PR_NUMBER="$pr_number"
-  E2E_PR_TITLE="$(gh pr view "$pr_number" --repo "$repository" --json title --jq .title)"
-  E2E_GITHUB_TOKEN="$(gh auth token)"
-  export E2E_PR_TITLE E2E_GITHUB_TOKEN
-fi
-# A run of picked flows is no "before" for later PRs: they would compare against missing screens.
-if [[ -n "${E2E_FLOW_LIST:-}" && "$E2E_RUN_ORIGIN" == integration ]]; then
-  echo "Only some flows ran: not recorded as a baseline."
-else
-  node --env-file="$env_file" "$root/scripts/e2e/review-run.mjs"
+  ticket="${E2E_TICKET:-}"
+  if [[ -z "$ticket" ]]; then
+    pr_title="$(gh pr view "$pr_number" --repo "$repository" --json title --jq .title)"
+    [[ "$pr_title" =~ ^([A-Za-z0-9._-]+/[0-9]+|[A-Z][A-Z0-9]*-[0-9]+) ]] && ticket="${BASH_REMATCH[1]}"
+  fi
+  if [[ -z "$ticket" ]]; then
+    echo "The PR title does not start with the ticket (<effort>/NN): set E2E_TICKET." >&2
+    exit 2
+  fi
+  # Each file must say which head it was made from; the publish command refuses any other.
+  node "$root/scripts/publish-evidence.mjs" --stamp "$here/out"
+  # macOS bash 3.2 fails on an empty array under `set -u`, so the array is expanded with `+`.
+  node ${env_args[@]+"${env_args[@]}"} "$root/scripts/publish-evidence.mjs" \
+    --ticket "$ticket" --pr "$pr_number" --head "$sha" --surface app \
+    --private-repo "${E2E_PRIVATE_REPO:-${EVIDENCE_PRIVATE_REPO:-}}" \
+    --private-issue "${E2E_PRIVATE_ISSUE:-${EVIDENCE_PRIVATE_ISSUE:-}}" \
+    --from "$here/out"
 fi
 
 if [[ "$flows_status" == success ]]; then
