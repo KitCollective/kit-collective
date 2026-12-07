@@ -119,7 +119,7 @@ async function main() {
       const fetcher = resolved.jerseyNumbers;
       if (!fetcher) {
         throw new Error(
-          "jersey-numbers needs the Transfermarkt HTML transport. Unset SEED_FETCH=apify and SEED_APIFY_FIXTURE.",
+          "jersey-numbers needs the Transfermarkt HTML transport. Unset SEED_APIFY_FIXTURE.",
         );
       }
       const result = await runJerseyNumbersFromCli({
@@ -135,7 +135,7 @@ async function main() {
       const fetcher = resolved.catalogMarks;
       if (!fetcher) {
         throw new Error(
-          "catalog-marks needs the Transfermarkt HTML transport. Unset SEED_FETCH=apify and SEED_APIFY_FIXTURE.",
+          "catalog-marks needs the Transfermarkt HTML transport. Unset SEED_APIFY_FIXTURE.",
         );
       }
       const result = await runCatalogMarksFromCli({

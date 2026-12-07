@@ -1,22 +1,24 @@
 #!/usr/bin/env node
 /**
- * KIT-88: leftover create-contract files must file into Linear Triage, not
- * Backlog. Independent oracle: spec "Intake and auto-merge" + ADR-0024.
+ * KIT-88: leftovers must be filed for triage, never as work that can start.
+ * Since ADR-0079 a leftover is a file under `.scratch/triage/issues/` with
+ * `Status: triage`, never `ready` or `draft`. Independent oracle:
+ * docs/agents/signal-up.md and ADR-0079 (earlier: ADR-0024).
  */
-import { readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 export const CREATE_CONTRACT_PATHS = {
-  signalUpSkill: ".cursor/skills/signal-up/SKILL.md",
-  signalUpRules: ".cursor/skills/signal-up/references/rules.md",
-  signalUpYaml: ".cursor/skills/signal-up/agents/openai.yaml",
+  signalUpSkill: ".agents/skills/signal-up/SKILL.md",
+  signalUpRules: ".agents/skills/signal-up/references/rules.md",
+  signalUpYaml: ".agents/skills/signal-up/agents/openai.yaml",
   scopeRule: ".cursor/rules/scope-signal-up.mdc",
-  askMe: ".cursor/skills/ask-me/SKILL.md",
+  askMe: ".agents/skills/ask-me/SKILL.md",
   signalUpDocs: "docs/agents/signal-up.md",
   proposalDocs: "docs/agents/qualified-proposals.md",
   issueTracker: "docs/agents/issue-tracker.md",
-  harnessDocs: ".cursor/skills/bootstrap-linear/scripts/generate-harness-docs.mjs",
+  harnessDocs: ".agents/skills/bootstrap-linear/scripts/generate-harness-docs.mjs",
   agentsMd: "AGENTS.md",
   contextMd: "CONTEXT.md",
   readme: "README.md",
@@ -24,6 +26,8 @@ export const CREATE_CONTRACT_PATHS = {
   orchestration: ".cursor/rules/orchestration.mdc",
   ciWorkflow: ".github/workflows/ci.yml",
 };
+
+export const TRIAGE_DIR = ".scratch/triage/issues";
 
 /** Phrases that mean new leftovers are filed into Backlog / dispatch.state. */
 export const BACKLOG_CREATE_PATTERNS = [
@@ -39,6 +43,11 @@ export const BACKLOG_CREATE_PATTERNS = [
   [/new Linear issue, `\$\{dispatch\}`/, "generator interpolates dispatch.state as create status"],
   [/New issue in the dispatch state/, "issue-tracker files into the dispatch state"],
   [/File out-of-scope work as a new Backlog issue/, "signal-up yaml files into Backlog"],
+  [
+    /(?:file[sd]?|create[sd]?)\b[^.\n]*\b(?:as|with) `?Status: (?:ready|draft)/i,
+    "files a leftover as `ready` or `draft`",
+  ],
+  [/new [^.\n]*(?:file|ticket)[^.\n]*`Status: (?:ready|draft)`/i, "creates a startable leftover"],
 ];
 
 /** Leftover-create files only — `/to-tickets` may still use dispatch.state. */
@@ -66,6 +75,25 @@ const TRIAGE_CREATE_NEEDLES = [
   [CREATE_CONTRACT_PATHS.issueTracker, "Triage"],
   [CREATE_CONTRACT_PATHS.harnessDocs, "**Triage**"],
   [CREATE_CONTRACT_PATHS.agentsMd, "**Triage**"],
+];
+
+/** Every live place that tells an agent how to file a leftover names the status. */
+const STATUS_NEEDLE_PATHS = [
+  CREATE_CONTRACT_PATHS.signalUpSkill,
+  CREATE_CONTRACT_PATHS.signalUpRules,
+  CREATE_CONTRACT_PATHS.signalUpYaml,
+  CREATE_CONTRACT_PATHS.scopeRule,
+  CREATE_CONTRACT_PATHS.askMe,
+  CREATE_CONTRACT_PATHS.signalUpDocs,
+  CREATE_CONTRACT_PATHS.proposalDocs,
+  CREATE_CONTRACT_PATHS.issueTracker,
+  CREATE_CONTRACT_PATHS.agentsMd,
+];
+
+/** Create contracts that must list `ready` and `draft` as forbidden, and require neither. */
+const CREATE_CONTRACT_DOCS = [
+  CREATE_CONTRACT_PATHS.signalUpDocs,
+  CREATE_CONTRACT_PATHS.proposalDocs,
 ];
 
 const SIGNAL_UP_ONLY_PATHS = [CREATE_CONTRACT_PATHS.scopeRule, CREATE_CONTRACT_PATHS.askMe];
@@ -98,7 +126,7 @@ export function leftoverCreateViolations(files) {
         `${CREATE_CONTRACT_PATHS.issueTracker}: /signal-up create contract missing Triage`,
       );
     }
-    if (/dispatch state|in Backlog|into Backlog/.test(target)) {
+    if (/dispatch state|in Backlog|into Backlog|Status: (?:ready|draft)/.test(target)) {
       violations.push(
         `${CREATE_CONTRACT_PATHS.issueTracker}: /signal-up files into Backlog/dispatch`,
       );
@@ -112,6 +140,45 @@ export function leftoverCreateViolations(files) {
     }
     if (!source.includes(needle)) {
       violations.push(`${path}: missing create-status needle ${needle}`);
+    }
+  }
+
+  for (const path of STATUS_NEEDLE_PATHS) {
+    const source = files[path];
+    if (typeof source === "string" && !/Status: triage/.test(source)) {
+      violations.push(`${path}: missing leftover status \`Status: triage\``);
+    }
+  }
+
+  for (const path of CREATE_CONTRACT_DOCS) {
+    const source = files[path];
+    if (typeof source !== "string") {
+      continue;
+    }
+    const required = source.match(
+      /\*\*Required\*\*([\s\S]*?)\*\*(?:Allowed optional|Forbidden)\*\*/,
+    );
+    const forbidden = source.match(/\*\*Forbidden\*\*([\s\S]*?)(?:\n## |$)/);
+    if (!required || !/Status: triage/.test(required[1])) {
+      violations.push(`${path}: create contract does not require \`Status: triage\``);
+    }
+    if (required && /Status: (?:ready|draft)/.test(required[1])) {
+      violations.push(`${path}: create contract requires a startable status`);
+    }
+    if (!forbidden || !/Status: ready/.test(forbidden[1]) || !/Status: draft/.test(forbidden[1])) {
+      violations.push(`${path}: create contract does not forbid \`ready\` and \`draft\``);
+    }
+  }
+
+  for (const [path, source] of Object.entries(files)) {
+    if (!path.startsWith(`${TRIAGE_DIR}/`)) {
+      continue;
+    }
+    const status = source.match(/^Status:[ \t]*(.*)$/m)?.[1].trim();
+    if (status !== "triage" && status !== "canceled") {
+      violations.push(
+        `${path}: a leftover must be \`triage\` or \`canceled\`, not ${status ?? "unset"}`,
+      );
     }
   }
 
@@ -130,21 +197,21 @@ export function leftoverCreateViolations(files) {
     if (/Cursor Cloud Agents execute/.test(readme)) {
       violations.push("README.md: treats Cursor Cloud Agents as execute/dispatch");
     }
-    if (!readme.includes("PI worker")) {
-      violations.push("README.md: missing PI worker");
+    if (!/Nothing dispatches by itself/.test(readme)) {
+      violations.push("README.md: missing nothing-dispatches-by-itself");
     }
-    if (!readme.includes("Compose") || !readme.includes("`gh`") || !readme.includes("Linear CLI")) {
-      violations.push("README.md: missing Compose + gh + Linear CLI");
+    if (!readme.includes("Status: triage")) {
+      violations.push("README.md: missing leftover status");
     }
   }
 
   const workflow = files[CREATE_CONTRACT_PATHS.workflow];
   if (typeof workflow === "string") {
-    if (!/Never claim from Linear \*\*Triage\*\*/.test(workflow)) {
-      violations.push("WORKFLOW.md: missing never-claim-Triage");
+    if (!/Never start a ticket with `Status: triage` or `draft`/.test(workflow)) {
+      violations.push("WORKFLOW.md: missing never-start-Triage");
     }
-    if (!/not labelled `signal-up`/.test(workflow)) {
-      violations.push("WORKFLOW.md: missing never-claim signal-up");
+    if (!/Never set a `triage` or `draft` ticket to `ready`/.test(workflow)) {
+      violations.push("WORKFLOW.md: missing never-promote leftovers");
     }
   }
 
@@ -178,6 +245,13 @@ export function readCreateContractFiles(root = ".") {
   for (const path of Object.values(CREATE_CONTRACT_PATHS)) {
     files[path] = readFileSync(join(root, path), "utf8");
   }
+  if (existsSync(join(root, TRIAGE_DIR))) {
+    for (const name of readdirSync(join(root, TRIAGE_DIR))) {
+      if (name.endsWith(".md")) {
+        files[`${TRIAGE_DIR}/${name}`] = readFileSync(join(root, TRIAGE_DIR, name), "utf8");
+      }
+    }
+  }
   return files;
 }
 
@@ -193,7 +267,9 @@ if (isCli()) {
   const root = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
   const violations = leftoverCreateViolations(readCreateContractFiles(root));
   if (violations.length > 0) {
-    console.error("check-signal-up-create-contract: leftovers must file into Triage, not Backlog:");
+    console.error(
+      "check-signal-up-create-contract: leftovers must be filed for triage, never as startable work:",
+    );
     for (const item of violations) {
       console.error(`  - ${item}`);
     }

@@ -1,23 +1,35 @@
 {
-  "permissions": {
-    "allow": [
-      "Bash(node scripts/linear.mjs comment-update:*)",
-      "Bash(node scripts/linear.mjs comment:*)"
-    ]
-  },
   "hooks": {
-    "PreToolUse": [
+    "SessionStart": [
       {
-        "matcher": "Bash",
         "hooks": [
           {
             "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/cursor-ratchet.mjs\""
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/agent-links.mjs\""
           }
         ]
       },
       {
-        "matcher": "Read|Grep|Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/private-home.mjs\""
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Bash|PowerShell|Monitor",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/ratchets.mjs\""
+          }
+        ]
+      },
+      {
+        "matcher": "Read|Grep|Bash|PowerShell|Monitor",
         "hooks": [
           {
             "type": "command",

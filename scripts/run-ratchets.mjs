@@ -5,7 +5,7 @@
  *
  * Usage: node scripts/run-ratchets.mjs [--factory]
  *   Always: scripts/check-*.mjs, the workflow lint, the ratchet tests
- *   (scripts/tests/check-*.test.mjs) and the hook tests (.cursor/hooks/tests).
+ *   (scripts/tests/check-*.test.mjs) and the hook tests (.claude/hooks/tests).
  *   --factory  also every other scripts/tests/*.test.mjs.
  * Runs everything before it fails, so one run names every red check.
  */
@@ -31,7 +31,7 @@ export function discover(root) {
     checks: list(root, "scripts", /^check-.*\.mjs$/),
     ratchetTests: [
       ...tests.filter(isRatchetTest),
-      ...list(root, ".cursor/hooks/tests", /\.test\.mjs$/),
+      ...list(root, ".claude/hooks/tests", /\.test\.mjs$/),
     ],
     factoryTests: tests.filter((file) => !isRatchetTest(file)),
   };

@@ -7,7 +7,7 @@ import {
   identitySessionSchema,
 } from "@kit/api-contract";
 import { createDb, resetDatabase, user } from "@kit/db";
-import { recordIssue } from "@kit/ingest";
+import { recordIssue } from "@kit/ingest-core";
 import { FastifyAdapter, type NestFastifyApplication } from "@nestjs/platform-fastify";
 import { Test } from "@nestjs/testing";
 import { eq } from "drizzle-orm";

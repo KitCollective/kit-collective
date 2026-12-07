@@ -1,6 +1,8 @@
 import {
+  ADMIN_USER_JERSEY_STATES,
   type AdminCollectorJerseyDrill,
   type AdminCollectorJerseyIndex,
+  type AdminCollectorJerseyIndexRow,
   type AdminCollectorJerseyList,
   type AdminCollectorList,
   type AdminCollectorPhotoVariantQuery,
@@ -15,6 +17,7 @@ import {
   type AdminReportRow,
   type AdminRoleUpdateRequest,
   type AdminSuspension,
+  type AdminUserJerseyQuery,
   adminCollectorJerseyDrillSchema,
   adminCollectorJerseyIndexSchema,
   adminCollectorJerseyListSchema,
@@ -28,6 +31,8 @@ import {
   type GrantCompRequest,
   type IdentityRoleErrorCode,
   identityRoleErrorSchema,
+  JERSEY_VISIBILITIES,
+  type JerseyVisibility,
 } from "@kit/api-contract";
 import type { Db } from "@kit/db";
 import {
@@ -51,20 +56,7 @@ import {
   Injectable,
   NotFoundException,
 } from "@nestjs/common";
-import {
-  and,
-  asc,
-  count,
-  desc,
-  eq,
-  exists,
-  ilike,
-  inArray,
-  isNotNull,
-  isNull,
-  or,
-  sql,
-} from "drizzle-orm";
+import { and, asc, count, desc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { recordStaffAction } from "../audit/staff-audit.js";
 import { BillingService } from "../billing/billing.service.js";
@@ -263,13 +255,14 @@ export class AdminCollectionService {
         id: user.id,
         email: user.email,
         role: user.role,
+        handle: user.handle,
         createdAt: user.createdAt,
         jerseyCount: count(userJersey.id),
       })
       .from(user)
       .leftJoin(userJersey, eq(userJersey.userId, user.id))
       .where(eq(user.id, userId))
-      .groupBy(user.id, user.email, user.role, user.createdAt)
+      .groupBy(user.id, user.email, user.role, user.handle, user.createdAt)
       .limit(1);
 
     if (!row) {
@@ -287,6 +280,7 @@ export class AdminCollectionService {
       adminCount,
       createdAt: row.createdAt.toISOString(),
       monogram: monogramFromEmail(row.email),
+      handle: row.handle,
       entitlement,
       suspended: await this.getSuspension(userId),
     });
@@ -343,78 +337,116 @@ export class AdminCollectionService {
     });
   }
 
-  async listAllJerseys(query: AdminCollectorQuery): Promise<AdminCollectorJerseyIndex> {
-    const searchPattern = query.q ? containsPattern(query.q) : null;
-    const where = searchPattern
-      ? or(
-          ilike(user.email, searchPattern),
-          ilike(season.label, searchPattern),
-          exists(
-            this.db
-              .select({ id: catalogLabel.id })
-              .from(catalogLabel)
-              .where(
-                and(
-                  eq(catalogLabel.entityType, "club"),
-                  eq(catalogLabel.entityId, userJersey.clubId),
-                  ilike(catalogLabel.text, searchPattern),
-                ),
-              ),
+  /**
+   * The Jerseys list as the shared data table reads it (ticket 46): every UserJersey, or one
+   * owner's, searched by club or national team, season, handle and e-mail, filtered by Jersey
+   * visibility and by Hidden by Staff, sorted by added, club or owner, with a count per filter value.
+   */
+  async listAllJerseys(query: AdminUserJerseyQuery): Promise<AdminCollectorJerseyIndex> {
+    const search = query.q ? containsPattern(query.q) : null;
+    const owner = sql`(${query.owner ?? null}::uuid IS NULL OR j.user_id = ${query.owner ?? null}::uuid)`;
+    // The side's name as Admin shows it: English, then the default, then Danish.
+    const sideLabel = sql`(SELECT l.text FROM catalog_label l
+      WHERE l.kind = 'label' AND l.locale IN ('en', 'mul', 'da')
+        AND ((l.entity_type = 'club' AND l.entity_id = j.club_id)
+          OR (l.entity_type = 'national_team' AND l.entity_id = j.national_team_id))
+      ORDER BY CASE l.locale WHEN 'en' THEN 0 WHEN 'mul' THEN 1 ELSE 2 END
+      LIMIT 1)`;
+    const visibilityOf = sql`CASE WHEN j.private THEN 'private'
+      WHEN j.bidding_enabled THEN 'open_for_bids' ELSE 'visible' END`;
+    const stateOf = sql`CASE WHEN j.hidden_at IS NULL THEN 'shown' ELSE 'hidden' END`;
+    const filters = { visibility: query.visibility, state: query.state };
+    const filterOn = { visibility: visibilityOf, state: stateOf };
+    type Filter = keyof typeof filters;
+    const FILTER_NAMES: readonly Filter[] = ["visibility", "state"];
+    /** The owner, the search and every filter but `except`, ANDed; values within one are ORed. */
+    const matching = (except?: Filter) =>
+      sql.join(
+        [
+          owner,
+          sql`(${search}::text IS NULL OR u.email ILIKE ${search} OR u.handle ILIKE ${search}
+            OR s.label ILIKE ${search}
+            OR EXISTS (SELECT 1 FROM catalog_label l
+              WHERE ((l.entity_type = 'club' AND l.entity_id = j.club_id)
+                OR (l.entity_type = 'national_team' AND l.entity_id = j.national_team_id))
+                AND l.text ILIKE ${search}))`,
+          ...FILTER_NAMES.filter((name) => name !== except && filters[name].length > 0).map(
+            (name) =>
+              sql`${filterOn[name]} IN (${sql.join(
+                filters[name].map((value) => sql`${value}`),
+                sql`, `,
+              )})`,
           ),
-          exists(
-            this.db
-              .select({ id: catalogLabel.id })
-              .from(catalogLabel)
-              .where(
-                and(
-                  eq(catalogLabel.entityType, "national_team"),
-                  eq(catalogLabel.entityId, userJersey.nationalTeamId),
-                  ilike(catalogLabel.text, searchPattern),
-                ),
-              ),
-          ),
-        )
-      : undefined;
+        ],
+        sql` AND `,
+      );
+    const from = sql`FROM user_jersey j
+      JOIN "user" u ON u.id = j.user_id
+      JOIN season s ON s.id = j.season_id`;
+    const orderBy = {
+      added: sql`j.created_at`,
+      club: sql`side_label`,
+      owner: sql`u.handle`,
+    }[query.sort];
+    const direction = query.direction === "asc" ? sql`ASC` : sql`DESC`;
 
-    const [counted] = await this.db
-      .select({ total: count() })
-      .from(userJersey)
-      .innerJoin(user, eq(userJersey.userId, user.id))
-      .innerJoin(season, eq(userJersey.seasonId, season.id))
-      .where(where);
-    const rows = await this.db
-      .select({
-        id: userJersey.id,
-        userId: userJersey.userId,
-        userEmail: user.email,
-        clubId: userJersey.clubId,
-        nationalTeamId: userJersey.nationalTeamId,
-        seasonLabel: season.label,
-        type: userJersey.type,
-      })
-      .from(userJersey)
-      .innerJoin(user, eq(userJersey.userId, user.id))
-      .innerJoin(season, eq(userJersey.seasonId, season.id))
-      .where(where)
-      .orderBy(desc(userJersey.createdAt), desc(userJersey.id))
-      .limit(query.limit)
-      .offset(query.offset);
-
-    const sideLabels = await this.resolveJerseySideLabels(rows);
+    const rows = await this.db.execute<{
+      id: string;
+      user_id: string;
+      email: string;
+      handle: string;
+      role: "user" | "admin";
+      side_label: string | null;
+      season_label: string;
+      type: AdminCollectorJerseyIndexRow["type"];
+      visibility: JerseyVisibility;
+      hidden: boolean;
+      created_at: string;
+    }>(sql`SELECT j.id, j.user_id, u.email, u.handle, u.role, ${sideLabel} AS side_label,
+              s.label AS season_label, j.type, ${visibilityOf} AS visibility,
+              j.hidden_at IS NOT NULL AS hidden, j.created_at
+       ${from} WHERE ${matching()}
+       ORDER BY ${orderBy} ${direction} NULLS LAST, j.id ${direction}
+       LIMIT ${query.limit} OFFSET ${query.offset}`);
+    const totals = await this.db.execute<{ total: number; total_all: number }>(
+      sql`SELECT (count(*) FILTER (WHERE ${matching()}))::int AS total,
+                 count(*)::int AS total_all
+          ${from} WHERE ${owner}`,
+    );
+    const facet = async <Value extends string>(name: Filter, order: readonly Value[]) => {
+      const counted = await this.db.execute<{ value: Value; count: number }>(
+        sql`SELECT ${filterOn[name]} AS value, count(*)::int AS count
+            ${from} WHERE ${matching(name)} GROUP BY 1`,
+      );
+      return [...counted.rows].sort(
+        (left, right) => order.indexOf(left.value) - order.indexOf(right.value),
+      );
+    };
+    const [visibility, state] = await Promise.all([
+      facet("visibility", JERSEY_VISIBILITIES),
+      facet("state", ADMIN_USER_JERSEY_STATES),
+    ]);
     const photoPaths = await this.firstPhotoPathByJersey(
-      rows.map((row) => ({ jerseyId: row.id, userId: row.userId })),
+      rows.rows.map((row) => ({ jerseyId: row.id, userId: row.user_id })),
     );
 
     return adminCollectorJerseyIndexSchema.parse({
-      total: counted?.total ?? 0,
-      rows: rows.map((row) => ({
+      total: totals.rows[0]?.total ?? 0,
+      totalAll: totals.rows[0]?.total_all ?? 0,
+      facets: { visibility, state },
+      rows: rows.rows.map((row) => ({
         id: row.id,
-        userId: row.userId,
-        userEmail: row.userEmail,
-        clubLabel: sideLabels.get(row.id) ?? "",
-        seasonLabel: row.seasonLabel,
+        userId: row.user_id,
+        userEmail: row.email,
+        userHandle: row.handle,
+        userRole: row.role,
+        clubLabel: row.side_label ?? "",
+        seasonLabel: row.season_label,
         type: row.type,
         photoPath: photoPaths.get(row.id),
+        visibility: row.visibility,
+        hiddenByStaff: row.hidden,
+        createdAt: new Date(row.created_at).toISOString(),
       })),
     });
   }
@@ -662,6 +694,7 @@ export class AdminCollectionService {
           id: user.id,
           email: user.email,
           role: user.role,
+          handle: user.handle,
           createdAt: user.createdAt,
         });
       const before = targetIsAdmin ? "admin" : "user";
@@ -697,6 +730,7 @@ export class AdminCollectionService {
       adminCount,
       createdAt: updated.createdAt.toISOString(),
       monogram: monogramFromEmail(updated.email),
+      handle: updated.handle,
       entitlement,
       suspended: await this.getSuspension(targetUserId),
     });
@@ -833,7 +867,7 @@ export class AdminCollectionService {
       list.rows.flatMap((row) => [row.userJersey, row.latestBid?.userJersey ?? null]),
     );
     return adminConversationListSchema.parse({
-      total: list.total,
+      ...list,
       rows: list.rows.map((row) => ({
         ...row,
         userJersey: row.userJersey ? name(row.userJersey) : null,
@@ -902,12 +936,22 @@ export class AdminCollectionService {
         nationalTeamId: jersey.nationalTeamId,
       }));
     const labels = await this.resolveJerseySideLabels(sides);
+    const owned = new Map<string, string>();
+    for (const jersey of jerseys) {
+      if (jersey?.id && jersey.ownerId) {
+        owned.set(jersey.id, jersey.ownerId);
+      }
+    }
+    const photos = await this.firstPhotoPathByJersey(
+      [...owned].map(([jerseyId, userId]) => ({ jerseyId, userId })),
+    );
     return (jersey) => ({
       id: jersey.id,
       ownerId: jersey.ownerId,
       clubLabel: labels.get(sideKey(jersey)) ?? "",
       seasonLabel: jersey.seasonLabel,
       type: jersey.type,
+      photoPath: jersey.id ? (photos.get(jersey.id) ?? null) : null,
     });
   }
 

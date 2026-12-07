@@ -7,6 +7,31 @@
   "github": {
     "ownerRepo": "KitCollective/kit-collective"
   },
+  "private": {
+    "repo": "KitCollective/kit-collective-private",
+    "branch": "main",
+    "folder": "~/kit-collective-private",
+    "pullRequestRepos": ["KitCollective/kit-collective-private"],
+    "note": "repo-boundary/01. Read and write it only through scripts/private-home.mjs; the folder lies outside every checkout. pullRequestRepos (repository-boundary/14): the repositories block-pr-lane.sh lets a pull request into main; never the product repository."
+  },
+  "tracker": {
+    "kind": "local",
+    "specs": ".scratch/<effort>/spec.md",
+    "tickets": ".scratch/<effort>/issues",
+    "triage": ".scratch/triage/issues",
+    "statuses": [
+      "triage",
+      "draft",
+      "ready",
+      "in-progress",
+      "built",
+      "merged",
+      "needs-decision",
+      "canceled"
+    ],
+    "startStatus": "ready",
+    "note": "ADR-0079. The linear, states, dispatch and labels keys are read only by archived scripts."
+  },
   "linear": {
     "teamKey": "KIT",
     "teamName": "Engineering",
@@ -107,7 +132,7 @@
     }
   },
   "paths": {
-    "helpers": ".cursor/agents",
+    "helpers": ".agents/specialists",
     "setupFile": "linear.setup.json",
     "specs": ".scratch"
   },
@@ -168,13 +193,15 @@
         "paths": [
           "scripts/**",
           ".cursor/**",
+          ".agents/**",
           ".claude/**",
+          ".grok/**",
           ".bb/**",
           ".github/**",
           "apps/mobile/.maestro/**",
           "docs/adr/**"
         ],
-        "command": "node --test scripts/tests/*.test.mjs .cursor/hooks/tests/*.test.mjs",
+        "command": "node --test scripts/tests/*.test.mjs .claude/hooks/tests/*.test.mjs",
         "timeoutSeconds": 600
       },
       {
@@ -186,7 +213,8 @@
           "scripts/**",
           "docs/**",
           "*.md",
-          ".cursor/**"
+          ".cursor/**",
+          ".agents/**"
         ],
         "command": "pnpm check:review-gate",
         "timeoutSeconds": 300
@@ -247,10 +275,25 @@
         ]
       },
       {
+        "id": "ingest-core",
+        "package": "@kit/ingest-core",
+        "paths": [
+          "packages/ingest-core/**",
+          "packages/db/**",
+          "packages/domain/**"
+        ],
+        "command": "pnpm --filter ./packages/ingest-core test",
+        "timeoutSeconds": 600,
+        "needs": [
+          "postgres"
+        ]
+      },
+      {
         "id": "ingest",
         "package": "@kit/ingest",
         "paths": [
           "packages/ingest/**",
+          "packages/ingest-core/**",
           "packages/db/**",
           "packages/domain/**"
         ],

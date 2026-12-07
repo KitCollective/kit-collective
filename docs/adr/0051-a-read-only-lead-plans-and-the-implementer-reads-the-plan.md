@@ -13,3 +13,8 @@ Optio's open question, which they never measured: does a Lead cost more tokens t
 Gives up: one more handoff per planned issue, and a plan that goes stale while the implementer works (the replan rule covers it, at a cost).
 
 Status: accepted. Changes `.cursor/skills/implement` (plan step) and `.cursor/skills/issue-session` (lead step, replan).
+
+
+## Note, 2026-12-07 (harness-v2/62)
+
+The orchestrator thread is phased out (ADR-0085). The decision holds: a read-only Lead writes `### Plan` and the implementer reads it. Where this record says the orchestrator replans, read the session that runs `/issue-session`: it starts the Lead again. The `.cursor/skills` paths above are earlier locations; skills now live in `.agents/skills/` (ADR-0082).

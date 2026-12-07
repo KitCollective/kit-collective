@@ -1,0 +1,75 @@
+# Writing rules for documents an agent reads: skills, specialists, AGENTS.md, references.
+# Ids are stable. A removed rule leaves a gap; ids are never reused.
+# check: names what enforces the rule, or "review" when only a reader can.
+# Sources: Matt Pocock writing-for-agents, pstack unslop and no-prose.
+
+rules:
+  - id: W1
+    rule: Keep a sentence only if it changes what the agent does compared with its default.
+    why: A no-op costs tokens and attention on every run.
+    check: review
+
+  - id: W2
+    rule: Write the target behaviour. Phrase a ban only for a hard guardrail, and pair it with what to do instead.
+    why: Naming the forbidden thing makes it more likely.
+    check: review
+
+  - id: W3
+    rule: End every step on a result the agent can check.
+    why: A vague finish invites stopping early.
+    check: review
+
+  - id: W4
+    rule: Each meaning lives in one place. Point to it; do not restate it.
+    why: Copies drift, and a repeated rule looks more important than it is.
+    check: review
+
+  - id: W5
+    rule: A description names one trigger per case and the neighbouring skill to use instead.
+    why: Descriptions are always loaded and decide which skill fires.
+    check: review
+
+  - id: W6
+    rule: Inline what every branch needs; move what only some branches need to a reference file behind a pointer.
+    why: Keeps the steps visible and loads the rest only when used.
+    check: review
+
+  - id: W7
+    rule: Prefer one known word to a sentence that describes it (tight loop, red test, frontier, tracer bullet).
+    why: A word the model knows carries its whole meaning for one token.
+    check: review
+
+  - id: W8
+    rule: Leave out the environment. What a file, script or --help already says is looked up, not copied.
+    why: A copy goes stale; the source does not.
+    check: review
+
+  - id: W9
+    rule: No incident history. State the rule as it holds now.
+    why: Stories cost tokens and do not change the next decision.
+    check: review
+
+  - id: W10
+    rule: A rule a check can enforce becomes the check, and the text goes.
+    why: Nothing fails when an agent skips a sentence.
+    check: review
+
+  - id: W11
+    rule: SKILL.md is at most 80 lines; a specialist file at most 120.
+    why: Attention thins over long files.
+    check: scripts/check-agent-files.mjs
+
+  - id: W12
+    rule: No em dashes. Rewrite the sentence instead.
+    why: House style shared with the sources; it keeps sentences short.
+    check: scripts/check-agent-files.mjs
+
+  - id: W13
+    rule: Sentences of at most 20 words in steps and 25 elsewhere. One instruction per sentence.
+    why: Short imperative sentences are followed more reliably.
+    check: review
+
+  - id: W14
+    rule: Code, identifiers and agent-facing prose are English. Product copy is Danish and quoted exactly.
+    why: ADR-0070.
+    check: review

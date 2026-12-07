@@ -27,7 +27,6 @@ import {
 } from "@/capture/preparePhotos";
 import { useKitTheme } from "@/kit-theme";
 import { copy } from "@/locales";
-import { SwipeLockedScrollView } from "@/navigation/place-swipe-lock";
 import {
   Banner,
   Button,
@@ -40,11 +39,8 @@ import {
   Text,
   TextTabs,
 } from "@/ui";
-import { useLargeText } from "@/ui/use-large-text";
 
 const COLUMNS = 4;
-/** The sideways tab row keeps its content's height in the screen's column. */
-const tabRowStyle = { flexGrow: 0 };
 const PAGE = 120;
 
 type PickPhotosScreenProps = {
@@ -87,7 +83,6 @@ export function PickPhotosScreen({
   const grid = pickGridStyle(theme);
   const scroll = captureScrollStyle(theme);
   const footer = pickFooterStyle(theme, useSafeAreaInsets().bottom);
-  const { largeText } = useLargeText();
   const tabs = [
     { value: "today", label: copy.capture.pick.tabToday, testID: "pick-tab-today" },
     { value: "recent", label: copy.capture.pick.tabRecent, testID: "pick-tab-recent" },
@@ -228,20 +223,6 @@ export function PickPhotosScreen({
   }
 
   const showAlbumList = tab === "albums" && album === null;
-  const sourceTabs = (
-    <TextTabs
-      tabs={tabs}
-      value={tab}
-      onChange={(next) => {
-        if (tab === "today" && next !== "today") {
-          setPicked((current) => pickedAfterLeavingToday(current, { touched: touched.current }));
-          touched.current = true;
-        }
-        setTab(next);
-        setAlbum(null);
-      }}
-    />
-  );
   const photos = tab === "today" ? (today ?? []) : tab === "recent" ? recent : albumPhotos;
 
   return (
@@ -258,14 +239,19 @@ export function PickPhotosScreen({
           onPress: onCamera,
         }}
       />
-      {largeText ? (
-        // At large text the three tabs are wider than the screen: they scroll sideways, none is cut.
-        <SwipeLockedScrollView showsHorizontalScrollIndicator={false} style={tabRowStyle}>
-          {sourceTabs}
-        </SwipeLockedScrollView>
-      ) : (
-        sourceTabs
-      )}
+      {/* At large text the three tabs wrap onto a second line; none runs off the screen. */}
+      <TextTabs
+        tabs={tabs}
+        value={tab}
+        onChange={(next) => {
+          if (tab === "today" && next !== "today") {
+            setPicked((current) => pickedAfterLeavingToday(current, { touched: touched.current }));
+            touched.current = true;
+          }
+          setTab(next);
+          setAlbum(null);
+        }}
+      />
       {!showAlbumList && (tab !== "recent" || album !== null) && photos.length > 0 ? (
         <Inset x="lg" y="md">
           {/* The dock says how many are picked, so the row holds no count. Both actions are the

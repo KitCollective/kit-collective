@@ -53,7 +53,7 @@ export async function runRepairLeagueMarksCli(argv: string[]): Promise<void> {
   if (!fetcher) {
     await resolved.close?.();
     throw new Error(
-      "repair-league-marks needs the Transfermarkt HTML transport. Unset SEED_FETCH=apify and SEED_APIFY_FIXTURE.",
+      "repair-league-marks needs the Transfermarkt HTML transport. Unset SEED_APIFY_FIXTURE.",
     );
   }
   const database = new URL(args.databaseUrl).pathname.replace(/^\//, "");

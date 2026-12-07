@@ -7,7 +7,7 @@ import {
 } from "@kit/api-contract";
 import { useState } from "react";
 import { useApiResource } from "../api/use-api-resource.js";
-import { DataTable, type DataTableColumn } from "../components/DataTable.js";
+import { DataTable, type DataTableColumn, facetValues } from "../components/DataTable.js";
 import { oneOf, onlyPicked, useListAddress } from "../components/list-address.js";
 import { MapValueSheet } from "../components/MapValueSheet.js";
 import { Segmented } from "../components/Segmented.js";
@@ -165,11 +165,9 @@ export function IngestMappingsTable({ onSaved }: { onSaved?: () => void } = {}) 
           {
             key: "kind",
             label: "Kind",
-            values: (data?.facets.kind ?? []).map((facet) => ({
-              value: facet.value,
-              label: formatMappingKind(facet.value),
-              count: facet.count,
-            })),
+            values: facetValues(data?.facets.kind, kind ? [kind] : [], (value) =>
+              formatMappingKind(value),
+            ),
             selected: kind ? [kind] : [],
             onChange: (next) => change({ set: { kind: onlyPicked(kind ?? null, next) } }),
           },

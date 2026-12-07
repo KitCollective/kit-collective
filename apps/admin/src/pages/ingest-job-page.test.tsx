@@ -176,17 +176,22 @@ async function click(element: HTMLElement | undefined) {
   await settle();
 }
 
-async function choose(label: string, value: string) {
-  const select = [...host.querySelectorAll<HTMLSelectElement>("select")].find(
+/** Picks an option of the shared Select by its words (ticket 53: no native select is left). */
+async function choose(label: string, option: string) {
+  const trigger = [...host.querySelectorAll<HTMLButtonElement>(".select-trigger")].find(
     (element) => host.querySelector(`label[for="${element.id}"]`)?.textContent === label,
   );
-  if (!select) {
+  if (!trigger) {
     throw new Error(`No select ${label}`);
   }
-  await act(async () => {
-    Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")?.set?.call(select, value);
-    select.dispatchEvent(new Event("change", { bubbles: true }));
-  });
+  await act(async () => trigger.click());
+  const item = [...document.querySelectorAll<HTMLElement>('[role="option"]')].find(
+    (element) => element.textContent === option,
+  );
+  if (!item) {
+    throw new Error(`No option ${option}`);
+  }
+  await act(async () => item.click());
   await settle();
 }
 

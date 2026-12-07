@@ -19,6 +19,7 @@ import {
   DataTable,
   type DataTableColumn,
   type DataTableFilter,
+  facetValues,
   type SortState,
 } from "../components/DataTable.js";
 import { oneOf, useListAddress } from "../components/list-address.js";
@@ -123,11 +124,7 @@ function filterOf<T extends string>(
   return {
     key,
     label,
-    values: (facets ?? []).map((facet) => ({
-      value: facet.value,
-      label: labelOf(facet.value),
-      count: facet.count,
-    })),
+    values: facetValues(facets, selected, labelOf),
     selected,
     onChange,
   };

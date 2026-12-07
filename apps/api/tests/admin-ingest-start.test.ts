@@ -10,12 +10,12 @@ import {
   identitySessionSchema,
 } from "@kit/api-contract";
 import { createDb, resetDatabase, user } from "@kit/db";
-import { parseFkaUrl, upsertSourceUrl, upsertSourceUrlMatch } from "@kit/ingest";
 import { FastifyAdapter, type NestFastifyApplication } from "@nestjs/platform-fastify";
 import { Test } from "@nestjs/testing";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { AppModule } from "../dist/app.module.js";
+import { matchPageToSeason, registerPage } from "./helpers/source-registry.js";
 
 const migrationsFolder = path.join(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -105,22 +105,12 @@ describe("Admin starts an ingest job", () => {
       "INSERT INTO organization_season (organization_id, season_id) VALUES ($1, $2) RETURNING id",
       [inverness, season.rows[0]?.id],
     );
-    for (const [index, url] of URLS.entries()) {
-      const facts = parseFkaUrl(url);
-      if (!facts) throw new Error("fixture url");
-      const sourceUrlId = await upsertSourceUrl(pool, facts);
-      await upsertSourceUrlMatch(pool, {
+    for (const url of URLS) {
+      const sourceUrlId = await registerPage(pool, url);
+      await matchPageToSeason(pool, {
         sourceUrlId,
         organizationId: inverness,
         organizationSeasonId: orgSeason.rows[0]?.id ?? "",
-        kitId: null,
-        matchStatus: "season_matched",
-        matchMethod: "csv_import",
-        expectedSeasonLabel: "2010/11",
-        expectedType: index === 0 ? "away" : "home",
-        expectedGkSlot: 0,
-        expectedVariantSlug: "",
-        expectedOrdinal: 1,
       });
     }
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();

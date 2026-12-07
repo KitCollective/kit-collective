@@ -2,16 +2,12 @@ import "reflect-metadata";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { createDb, resetDatabase } from "@kit/db";
-import {
-  canonicalRequestString,
-  parseFkaUrl,
-  signatureHeaderValue,
-  upsertSourceUrl,
-} from "@kit/ingest";
+import { canonicalRequestString, signatureHeaderValue } from "@kit/ingest-core";
 import { FastifyAdapter, type NestFastifyApplication } from "@nestjs/platform-fastify";
 import { Test } from "@nestjs/testing";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { AppModule } from "../dist/app.module.js";
+import { registerPage } from "./helpers/source-registry.js";
 
 const migrationsFolder = path.join(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -66,9 +62,7 @@ describe("/v1/ingest", () => {
     await resetDatabase(DATABASE_URL, migrationsFolder);
     pool = createDb(DATABASE_URL).pool;
     for (const url of [URL_A, URL_B]) {
-      const facts = parseFkaUrl(url);
-      if (!facts) throw new Error("fixture url");
-      await upsertSourceUrl(pool, facts);
+      await registerPage(pool, url);
     }
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
     app = moduleRef.createNestApplication<NestFastifyApplication>(new FastifyAdapter(), {

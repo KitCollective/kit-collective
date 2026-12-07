@@ -5,7 +5,7 @@ export type SelectOption<T extends string> = { value: T; label: string };
 /**
  * The Admin 2.0 Select (docs/design-system.md, Revision 2026-12-04; ticket 42): one choice from a
  * closed list in a form. A labelled trigger opens a list as wide as the field with radio marks;
- * the arrow keys move, Enter picks, Esc closes back to the trigger. It replaces native `<select>`.
+ * the arrow keys move, Enter picks, Esc closes back to the trigger. It replaces every native select element.
  */
 export function Select<T extends string>({
   id,

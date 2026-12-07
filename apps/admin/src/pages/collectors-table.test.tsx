@@ -418,6 +418,14 @@ describe("The Collectors table (ticket 43)", () => {
       expect(tokens()).toEqual(["PlanNo plan"]);
     });
 
+    it("names a chosen value that no row has, and lists it with no rows", async () => {
+      await open("/collectors?plan=trial");
+      expect(tokens()).toEqual(["PlanTrial"]);
+      await click(filterButton());
+      await click(item("Plan"));
+      expect(items()).toEqual(["Comp1", "No plan2", "Trial0"]);
+    });
+
     it("ANDs filters, reopens a token's list, removes one, and clears all with two or more", async () => {
       await open("/collectors?plan=comp");
       expect(button("Clear all")).toBeUndefined();

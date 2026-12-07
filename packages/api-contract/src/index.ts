@@ -103,10 +103,20 @@ export {
   adminStamdataRowSchema,
 } from "./admin/catalog.js";
 export {
+  type AdminCatalogAlias,
+  type AdminCatalogAliasList,
+  type AdminCatalogAliasRemove,
+  adminCatalogAliasListSchema,
+  adminCatalogAliasRemoveSchema,
+  adminCatalogAliasSchema,
+} from "./admin/catalog-aliases.js";
+export {
   ADMIN_COLLECTOR_PLAN_VALUES,
   ADMIN_COLLECTOR_ROLE_VALUES,
   ADMIN_COLLECTOR_SORTS,
   ADMIN_COLLECTOR_VIEWS,
+  ADMIN_USER_JERSEY_SORTS,
+  ADMIN_USER_JERSEY_STATES,
   type AdminCollectorJerseyDrill,
   type AdminCollectorJerseyIndex,
   type AdminCollectorJerseyIndexRow,
@@ -122,6 +132,7 @@ export {
   type AdminCollectorUserIdParam,
   type AdminPageQuery,
   type AdminSuspension,
+  type AdminUserJerseyQuery,
   adminCollectorDeleteRequestSchema,
   adminCollectorJerseyDrillSchema,
   adminCollectorJerseyIndexRowSchema,
@@ -141,9 +152,11 @@ export {
   adminSuspendRequestSchema,
   adminSuspensionSchema,
   adminTakeDownRequestSchema,
+  adminUserJerseyQuerySchema,
   SORT_DIRECTIONS,
 } from "./admin/collectors.js";
 export {
+  ADMIN_CONVERSATION_SORTS,
   type AdminConversationBid,
   type AdminConversationDrill,
   type AdminConversationJersey,
@@ -163,6 +176,20 @@ export {
   adminConversationQuerySchema,
   adminConversationRowSchema,
 } from "./admin/conversations.js";
+export {
+  ADMIN_FIND_GROUP_SIZE,
+  ADMIN_FIND_MIN_LENGTH,
+  type AdminFindCollector,
+  type AdminFindJersey,
+  type AdminFindKit,
+  type AdminFindPlayer,
+  type AdminFindQuery,
+  type AdminFindReport,
+  type AdminFindResult,
+  type AdminFindTeam,
+  adminFindQuerySchema,
+  adminFindResultSchema,
+} from "./admin/find.js";
 export {
   type AdminIngestBudget,
   type AdminIngestCoverageDrill,
@@ -241,17 +268,22 @@ export {
   adminOfferSchema,
 } from "./admin/offer.js";
 export {
+  ADMIN_REPORT_ORIGINS,
+  ADMIN_REPORT_REASON_VALUES,
+  ADMIN_REPORT_SORTS,
   type AdminReportCloseRequest,
   type AdminReportDrill,
   type AdminReportList,
   type AdminReportQuery,
   type AdminReportRow,
+  type AdminReportTable,
   adminReportCloseRequestSchema,
   adminReportDrillSchema,
   adminReportIdParamSchema,
   adminReportListSchema,
   adminReportQuerySchema,
   adminReportRowSchema,
+  adminReportTableSchema,
   REPORT_OUTCOMES,
   REPORT_STATUSES,
   type ReportOutcome,
@@ -261,6 +293,7 @@ export {
 } from "./admin/reports.js";
 export {
   type AdminVisionImproveApplyResponse,
+  type AdminVisionImproveDecision,
   type AdminVisionImproveDismissResponse,
   type AdminVisionImproveIdParam,
   type AdminVisionImproveList,
@@ -268,6 +301,7 @@ export {
   type AdminVisionImproveRow,
   type AdminVisionImproves,
   adminVisionImproveApplyResponseSchema,
+  adminVisionImproveDecisionSchema,
   adminVisionImproveDismissResponseSchema,
   adminVisionImproveIdParamSchema,
   adminVisionImproveListSchema,
@@ -299,6 +333,7 @@ export {
   adminVisionLabelQuerySchema,
   adminVisionLabelRowSchema,
   adminVisionLabelsSchema,
+  adminVisionViewsSchema,
   visionEvalClassSchema,
   visionEvalFieldHitsSchema,
 } from "./admin/vision-labels.js";
@@ -583,6 +618,7 @@ export {
   type VisionGroupingGroup,
   type VisionGroupingOpenRequest,
   type VisionGroupingPhoto,
+  type VisionGroupingStackRead,
   type VisionGroupingSuggestions,
   type VisionGroupingSuggestRequest,
   visionGroupingAppendRequestSchema,
@@ -592,6 +628,7 @@ export {
   visionGroupingOpenRequestSchema,
   visionGroupingPhotoSchema,
   visionGroupingPriorGroupSchema,
+  visionGroupingStackReadSchema,
   visionGroupingSuggestionsSchema,
   visionGroupingSuggestRequestSchema,
 } from "./collection/vision-grouping.js";

@@ -1,5 +1,5 @@
 import type { KitType } from "@kit/domain";
-import type { Queryable } from "./db.js";
+import type { Queryable } from "@kit/ingest-core";
 
 export type MatchStatus =
   | "unmatched"

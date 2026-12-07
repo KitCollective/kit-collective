@@ -1,5 +1,5 @@
 import { VISION_GROUPING_UPLOAD_BATCH_SIZE, type VisionJobResponse } from "@kit/api-contract";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AppState } from "react-native";
 import {
   appendVisionGroupingPhotos,
@@ -35,6 +35,15 @@ import {
 import { parkSessionById, unparkSessionById } from "@/capture/parkedSession";
 import { readPreparedPhotoBase64 } from "@/capture/photoBytes";
 import { type PrepareProgress, photoReady, startPrepare } from "@/capture/preparePhotos";
+import {
+  draftStackReads,
+  type PolledStack,
+  type ReadsWait,
+  readsQuietMs,
+  type StackRead,
+  serverReadsStacks,
+  stackReadsSettled,
+} from "@/capture/use-confirm-grouping-reads";
 import { useKitTheme } from "@/kit-theme";
 import { stickySize } from "@/prefs/stickySizeStore";
 
@@ -164,6 +173,14 @@ export function useConfirmGrouping({
   const appliedJobId = useRef<string | null>(null);
   const snapshotRef = useRef<CaptureSessionState | null>(state);
   snapshotRef.current = state;
+  /** The stacks of the latest poll, with the server's read of each (slice 3). */
+  const [polledGroups, setPolledGroups] = useState<readonly PolledStack[]>([]);
+  /**
+   * A grouping job that is done while the server still reads its stacks: polled on until every
+   * read has an answer. Kept in the session (`groupingJob`), so a Collector who left comes back
+   * to it.
+   */
+  const [readsJobId, setReadsJobId] = useState<string | null>(null);
 
   // No token (Vision off, or signed out) means no grouping job, so nothing waits on one.
   const jobKey = accessToken && state ? groupingJobFingerprint(state) : null;
@@ -180,6 +197,8 @@ export function useConfirmGrouping({
     setFollowUpJobId(null);
     setPrepare(null);
     setUploading(false);
+    setPolledGroups([]);
+    setReadsJobId(null);
     retryingUploadRef.current = false;
   }, [sessionId]);
 
@@ -238,8 +257,20 @@ export function useConfirmGrouping({
         return false;
       }
 
-      await placeGroups(job.grouping?.groups ?? []);
-      mutate((current) => markGroupingSettled(current));
+      const groups = job.grouping?.groups ?? [];
+      setPolledGroups(groups);
+      await placeGroups(groups);
+      // Grouped, but the server may still read stacks: keep the job until every read answered.
+      const readsLeft = serverReadsStacks(groups) && !stackReadsSettled(groups);
+      mutate((current) => {
+        const settled = markGroupingSettled(current);
+        return readsLeft
+          ? rememberGroupingJob(settled, { id: job.jobId, key: current.groupingJob?.key ?? "" })
+          : settled;
+      });
+      if (readsLeft) {
+        setReadsJobId(job.jobId);
+      }
       return true;
     },
     [mutate, placeGroups],
@@ -387,6 +418,7 @@ export function useConfirmGrouping({
           return;
         }
         if (job.status === "pending") {
+          setPolledGroups(job.grouping?.groups ?? []);
           await placeSoFar(job);
           return;
         }
@@ -421,6 +453,78 @@ export function useConfirmGrouping({
       clearInterval(interval);
     };
   }, [accessToken, applyGroupingClose, applyJob, analyzing, jobId, mutate, placeSoFar, sessionId]);
+
+  // A job grouped earlier whose reads were still running when the Collector left: poll on.
+  const leftReadsJobId = !jobKey && !analyzing && state?.groupingJob ? state.groupingJob.id : null;
+  useEffect(() => {
+    if (leftReadsJobId) {
+      setReadsJobId((current) => current ?? leftReadsJobId);
+    }
+  }, [leftReadsJobId]);
+
+  useEffect(() => {
+    if (!accessToken || !readsJobId || analyzing) {
+      return;
+    }
+
+    let cancelled = false;
+    // The timeout counts only time in which no read got an answer: a moving server is waited for.
+    let wait: ReadsWait = { answered: 0, quietMs: 0 };
+    const timeoutMs = groupingTimeoutMs(snapshotRef.current?.orderedUris.length ?? 0);
+    const close = () => {
+      mutate(forgetGroupingJob);
+      setReadsJobId(null);
+    };
+
+    const poll = async () => {
+      // Hidden, the app reads nothing: that is what lets the server send "Dine trøjer er klar".
+      const tick = groupingPollTick({
+        appState: AppState.currentState ?? null,
+        onScreenMs: wait.quietMs,
+        timeoutMs,
+      });
+      if (tick === "wait") {
+        return;
+      }
+      if (tick === "timeout") {
+        // Reads that stood still for a whole timeout are left to the app, which reads the rest.
+        if (!cancelled) {
+          close();
+        }
+        return;
+      }
+      try {
+        const job = await fetchVisionGroupingJob(accessToken, readsJobId);
+        if (cancelled) {
+          return;
+        }
+        const groups = job.grouping?.groups ?? [];
+        wait = readsQuietMs(wait, groups, GROUPING_POLL_INTERVAL_MS);
+        setPolledGroups(groups);
+        if (job.status !== "ready" || stackReadsSettled(groups)) {
+          close();
+        }
+      } catch {
+        // A poll that fails is tried again; the timeout ends a server that never answers.
+        wait = { ...wait, quietMs: wait.quietMs + GROUPING_POLL_INTERVAL_MS };
+      }
+    };
+
+    const interval = setInterval(() => void poll(), GROUPING_POLL_INTERVAL_MS);
+    void poll();
+
+    return () => {
+      cancelled = true;
+      clearInterval(interval);
+    };
+  }, [accessToken, analyzing, mutate, readsJobId]);
+
+  const stackReads = useMemo<ReadonlyMap<string, StackRead>>(
+    () => (state ? draftStackReads(state, polledGroups) : new Map()),
+    [polledGroups, state],
+  );
+  /** The server still groups or reads: a jersey it reads waits for its answer. */
+  const readsOpen = analyzing || readsJobId !== null;
 
   /** Sortér selv i stedet: stop waiting for Vision. The photos stay without a jersey. */
   const stop = useCallback(() => {
@@ -518,5 +622,16 @@ export function useConfirmGrouping({
   // Vision has every photo, so closing the app no longer stops the sorting.
   const accepted = analyzing && jobId !== null && !uploading;
 
-  return { analyzing, accepted, failed, stop, retry, uploadFailed, retryUpload, prepare };
+  return {
+    analyzing,
+    accepted,
+    failed,
+    stop,
+    retry,
+    uploadFailed,
+    retryUpload,
+    prepare,
+    stackReads,
+    readsOpen,
+  };
 }

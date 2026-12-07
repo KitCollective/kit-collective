@@ -1,3 +1,4 @@
+import "./offline-github.mjs";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync } from "node:fs";
@@ -92,17 +93,19 @@ test("a tool the guard does not watch is allowed", () => {
   allowed(guard({ tool_name: "Glob", tool_input: { pattern: "*.md" } }), "Glob");
 });
 
-test(".claude/settings.json registers the guard for Read, Grep and Bash next to the ratchet", () => {
+test(".claude/settings.json registers the guard for Read, Grep and every shell next to the ratchet", () => {
   const settings = JSON.parse(readFileSync(join(ROOT, ".claude", "settings.json"), "utf8"));
   const entries = settings.hooks.PreToolUse;
   const commandsOf = (entry) => entry.hooks.map((h) => h.command);
-  const ratchet = entries.find((e) => commandsOf(e).some((c) => c.includes("cursor-ratchet.mjs")));
-  assert.ok(ratchet, "cursor-ratchet entry is still registered");
-  assert.equal(ratchet.matcher, "Bash");
+  const ratchet = entries.find((e) =>
+    commandsOf(e).some((c) => c.includes(".claude/hooks/ratchets.mjs")),
+  );
+  assert.ok(ratchet, "ratchets entry is still registered");
+  assert.equal(ratchet.matcher, "Bash|PowerShell|Monitor");
   const entry = entries.find((e) => commandsOf(e).some((c) => c.includes("holdout-guard.mjs")));
   assert.ok(entry, "holdout-guard entry is registered");
   const matcher = new RegExp(`^(?:${entry.matcher})$`);
-  for (const tool of ["Read", "Grep", "Bash"]) {
+  for (const tool of ["Read", "Grep", "Bash", "PowerShell", "Monitor"]) {
     assert.ok(matcher.test(tool), `matcher covers ${tool}`);
   }
 });
@@ -149,4 +152,74 @@ test("the Holdout name is compared case-insensitively", () => {
   denied(grep("/tmp/x/KIT-SCENARIOS"), "grep");
   denied(bash("cat /tmp/x/Kit-Scenarios/a.md"), "bash path");
   denied(bash("gh repo view KitCollective/Kit-Scenarios"), "gh");
+});
+
+const powershell = (command, extra) =>
+  guard({ tool_name: "PowerShell", tool_input: { command }, ...extra });
+
+test("Windows paths: Read, Grep and Bash into a Holdout clone are denied", () => {
+  denied(read("C:\\x\\kit-scenarios\\a.md"), "read");
+  denied(read("..\\kit-scenarios\\a.md", { cwd: "C:\\x\\work" }), "relative read");
+  denied(read("a.md", { cwd: "C:\\x\\kit-scenarios" }), "read from inside a clone");
+  denied(grep("C:\\x\\kit-scenarios"), "grep path");
+  denied(
+    guard({ tool_name: "Grep", tool_input: { pattern: "x", glob: "**/kit-scenarios/**" } }),
+    "grep glob",
+  );
+  denied(bash("cat 'C:\\x\\kit-scenarios\\a.md'"), "bash, quoted Windows path");
+  allowed(read("C:\\x\\kit-scenarios-notes.md"), "a file that only shares a prefix");
+});
+
+test("PowerShell: commands that reach the Holdout are denied", () => {
+  denied(powershell("Get-Content C:\\x\\kit-scenarios\\a.md"), "Get-Content");
+  denied(powershell("gc ..\\kit-scenarios\\a.md"), "alias");
+  denied(powershell("GH.EXE repo view KitCollective/kit-scenarios"), "gh");
+  denied(powershell("& git.exe clone https://github.com/KitCollective/kit-scenarios.git"), "git");
+  denied(powershell("Get-ChildItem", { cwd: "C:\\x\\kit-scenarios" }), "cwd inside a clone");
+  const cwd = cloneParent();
+  denied(powershell("Set-Location kit-scenarios", { cwd }), "Set-Location");
+  denied(powershell("Get-ChildItem -Path:kit-scenarios", { cwd }), "colon parameter");
+  denied(powershell("Get-ChildItem docs,kit-scenarios", { cwd }), "comma list");
+  denied(powershell("1 | % { gc kit-scenarios }", { cwd }), "script block");
+});
+
+test("PowerShell: a named Set-Location into the Holdout is denied", () => {
+  denied(
+    powershell("Set-Location ..; Set-Location -Path kit-scenarios; Get-Content a.md"),
+    "-Path",
+  );
+  denied(powershell("Push-Location -LiteralPath kit-scenarios; Get-Content a.md"), "-LiteralPath");
+  denied(powershell("Set-Location ..; sl -Path:kit-scenarios"), "-Path:");
+  denied(powershell("Get-Content ..\\kit-scenarios.\\a.md"), "a trailing dot Windows drops");
+});
+
+test("PowerShell: the Scenario CLI may be written with backslashes", () => {
+  const cli = "node scripts\\scenarios.mjs read --project a --milestone b";
+  allowed(powershell(`${cli} --dir C:\\temp\\kit-scenarios`), "backslashes");
+  denied(powershell(`${cli}; gc C:\\temp\\kit-scenarios\\a.md`), "chained");
+});
+
+test("PowerShell: the Scenario CLI exception does not carry an expression", () => {
+  const cli = "node scripts/scenarios.mjs titles --project a --milestone";
+  const file = "C:\\x\\kit-scenarios\\a.md";
+  denied(powershell(`${cli} (gc ${file})`), "parentheses");
+  denied(powershell(`${cli} $(gc ${file})`), "subexpression");
+  denied(powershell(`${cli} @(gc ${file})`), "array");
+  denied(powershell(`${cli} b\rgc ${file}`), "carriage return");
+  denied(powershell(`${cli} b; gc ${file}`), "second statement");
+  allowed(powershell(CLI), "the CLI alone");
+  allowed(powershell(`${CLI} --dir C:\\temp\\kit-scenarios`), "--dir at a clone");
+});
+
+test("PowerShell and Monitor: ordinary calls are allowed", () => {
+  allowed(powershell("Get-ChildItem -Force"), "listing");
+  allowed(powershell("rg kit-scenarios docs/"), "the bare word");
+  allowed(
+    guard({ tool_name: "Monitor", tool_input: { ws: { url: "wss://example.test" } } }),
+    "no command",
+  );
+  denied(
+    guard({ tool_name: "Monitor", tool_input: { command: "tail -f ../kit-scenarios/a.md" } }),
+    "Monitor",
+  );
 });

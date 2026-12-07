@@ -63,7 +63,6 @@ One-shot Docker Compose definitions for the same CLIs that Seed MCP wraps. They 
 | `SEED_TRANSFERMARKT_RETRY_MAX_ATTEMPTS` | optional (default `3`) | optional (default `3`) | — |
 | `SEED_TRANSFERMARKT_RETRY_BASE_DELAY_MS` | optional (default `1000`) | optional (default `1000`) | — |
 | `SEED_TRANSFERMARKT_RATE_LIMIT_STOP_AFTER` | optional (default `3`) | optional (default `3`) | — |
-| `APIFY_TOKEN` | only when `SEED_FETCH=apify` | only when `SEED_FETCH=apify` | — |
 | `FKAPI_BASE_URL` | live listings; else fixture | — | yes (live listings; not fixture JSON) |
 | `FKAPI_TOKEN` | when FK origin requires auth | — | when FK origin requires auth |
 | `R2_*` | yes (lane bucket; Join writes photos) | — | yes (lane bucket only) |

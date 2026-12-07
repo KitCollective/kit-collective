@@ -1,5 +1,7 @@
 # Device flows
 
+> **With local tickets (ADR-0079):** the hosted run finds a slice flow by a `kit-<n>` branch name, so it does not pick up a ticket's flow. Write the flow under `apps/mobile/.maestro/slices/`, run it on the Mac with `apps/mobile/.maestro/device-run.sh`, and put the evidence on the pull request. Where this file says issue, `KIT-n`, workpad or Linear, it describes the hosted run and the earlier tracker.
+
 A slice that touches `apps/mobile/**` proves itself with **its own Device flow**, `apps/mobile/.maestro/slices/<KEY>.yaml`, written in the same PR and run against an iOS Simulator build: by the hosted run on a GitHub macOS runner (what an issue session asks for, ADR-0059), or on the approver's Mac. The five flows that used to be the gate, three more for the states of the identity block (KIT-284), one for the paywall and one for the Club page, are the **regression set** under `regression/`: ten flows, run only on request. Decisions: `docs/adr/0048-device-flows-as-pr-evidence.md`, changed by `docs/adr/0049-slice-flows-queue-and-native-cache.md`. Terms (**Device flow**, **Test Collector**, **Evidence run**, **Design finding**): `CONTEXT.md`.
 
 ## Write the slice flow
@@ -196,7 +198,7 @@ GitHub access is the `gh` login on the Mac. The review is a headless Claude Code
 
 R2 (Cloudflare dashboard, `kc-e2e-evidence`): public access through the r2.dev address, and one lifecycle rule that deletes objects after 30 days. The bucket holds test Collectors and drawn shirts only.
 
-GitHub: `development` has the `lane-development` ruleset (pull request required, `test` required). `Device flows` is not added to it, because a required status cannot be limited to PRs that touch `apps/mobile/**` and would block every other PR. It blocks through the review gate, which waits for the status when the PR head holds the issue's slice flow, and through the checker, which fails a mobile PR whose head has no green `Device flows` status (`.cursor/agents/checker.md`).
+GitHub: `development` has the `lane-development` ruleset (pull request required, `test` required). `Device flows` is not added to it, because a required status cannot be limited to PRs that touch `apps/mobile/**` and would block every other PR. It blocks through the review gate, which waits for the status when the PR head holds the issue's slice flow, and through the checker, which fails a mobile PR whose head has no green `Device flows` status (`.agents/specialists/checker.md`).
 
 ## Outside the local API
 

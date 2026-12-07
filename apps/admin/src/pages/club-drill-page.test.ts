@@ -38,7 +38,9 @@ describe("Admin club drill honours", () => {
 
     expect(page).toContain("Fetch kits");
     expect(page).toContain("/kits/fetch");
-    expect(page).toContain("chip-group toolbar-chips drill-tabs");
+    // Players, Jerseys and Honours are views of the club: the Segmented control (Admin 2.0).
+    expect(page).toContain('<Segmented\n          label="Club records"');
+    expect(page).not.toContain("chip-group");
     expect(page).not.toContain("top-tab");
     expect(page).not.toContain('className="btn btn-secondary"');
     expect(page).toContain("prefetchAuthenticatedBlobs");

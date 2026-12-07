@@ -1,0 +1,5 @@
+interface:
+  display_name: "Issue Session Start"
+  short_description: "Implement and review-fix named tickets up to a merge-ready PR"
+policy:
+  allow_implicit_invocation: false

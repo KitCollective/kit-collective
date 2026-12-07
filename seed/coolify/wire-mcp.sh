@@ -173,7 +173,6 @@ BULK_ENVS="$(jq -n \
   --arg staging_url "${SEED_STAGING_DATABASE_URL:-}" \
   --arg proxy_url "${SEED_PROXY_URL:-}" \
   --arg require_proxy "${SEED_REQUIRE_PROXY:-true}" \
-  --arg apify_token "${APIFY_TOKEN:-}" \
   --arg fkapi_base "${FKAPI_BASE_URL:-}" \
   --arg fkapi_token "${FKAPI_TOKEN:-}" \
   --arg fk_fetch "${SEED_FK_FETCH:-fixture}" \
@@ -193,7 +192,6 @@ BULK_ENVS="$(jq -n \
       {key: "SEED_STAGING_DATABASE_URL", value: $staging_url, is_literal: true, is_preview: false, is_runtime: true, is_buildtime: false},
       {key: "SEED_PROXY_URL", value: $proxy_url, is_literal: true, is_preview: false, is_runtime: true, is_buildtime: false},
       {key: "SEED_REQUIRE_PROXY", value: $require_proxy, is_literal: true, is_preview: false, is_runtime: true, is_buildtime: false},
-      {key: "APIFY_TOKEN", value: $apify_token, is_literal: true, is_preview: false, is_runtime: true, is_buildtime: false},
       {key: "FKAPI_BASE_URL", value: $fkapi_base, is_literal: true, is_preview: false, is_runtime: true, is_buildtime: false},
       {key: "FKAPI_TOKEN", value: $fkapi_token, is_literal: true, is_preview: false, is_runtime: true, is_buildtime: false},
       {key: "R2_ACCOUNT_ID", value: $r2_account, is_literal: true, is_preview: false, is_runtime: true, is_buildtime: false},

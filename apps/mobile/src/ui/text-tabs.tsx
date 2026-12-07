@@ -3,7 +3,7 @@ import { type LayoutChangeEvent, Pressable as NativePressable, View } from "reac
 import Animated, { cubicBezier } from "react-native-reanimated";
 import { useKitTheme } from "@/kit-theme";
 import { Text } from "./text";
-import { type TabLayout, textTabsStyle, underlineFor } from "./text-tabs-style";
+import { type TabLayout, textTabsStyle, underlineFor, underlineTop } from "./text-tabs-style";
 
 export type TextTabsProps<T extends string> = {
   tabs: readonly { value: T; label: string; testID?: string }[];
@@ -16,10 +16,11 @@ export function TextTabs<T extends string>({ tabs, value, onChange }: TextTabsPr
   const style = textTabsStyle(theme);
   const [layouts, setLayouts] = useState<Record<string, TabLayout>>({});
   const underline = underlineFor(layouts, value);
+  const top = underline ? underlineTop(underline, theme.size.rail) : null;
 
   const measure = (tab: string) => (event: LayoutChangeEvent) => {
-    const { x, width } = event.nativeEvent.layout;
-    setLayouts((current) => ({ ...current, [tab]: { x, width } }));
+    const layout = event.nativeEvent.layout;
+    setLayouts((current) => ({ ...current, [tab]: layout }));
   };
 
   return (
@@ -43,13 +44,13 @@ export function TextTabs<T extends string>({ tabs, value, onChange }: TextTabsPr
           </NativePressable>
         );
       })}
-      {underline ? (
+      {underline && top !== null ? (
         <Animated.View
           pointerEvents="none"
           style={{
             ...style.underline,
             width: underline.width,
-            transform: [{ translateX: underline.x }],
+            transform: [{ translateX: underline.x }, { translateY: top }],
             transitionProperty: ["transform", "width"],
             transitionDuration: style.duration,
             transitionTimingFunction: cubicBezier(...theme.motion.easing.out),

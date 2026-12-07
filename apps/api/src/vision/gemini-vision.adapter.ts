@@ -50,6 +50,7 @@ import { VisionCatalogMapper } from "./vision-catalog-mapper.js";
 import { encodeVisionEvalRaw } from "./vision-confidence.js";
 import { type GroupingChunkGroup, groupInChunks } from "./vision-grouping-chunks.js";
 import { type CatalogSideKind, scoreLabelMatch } from "./vision-kit-lock.js";
+import { isTransientVisionStatus, VisionTransientError } from "./vision-read-retry.js";
 import {
   catalogCoversFirstLook,
   firmSeasonHint,
@@ -69,6 +70,26 @@ const GROUPING_CHUNK_TIMEOUT_MS = 45_000;
 
 /** A model reply: the text, or the HTTP status that refused it. */
 type ModelReply = { ok: true; text: string | null } | { ok: false; status: number };
+
+/** A call that never reached the model, or ran out of time, may work when asked again. */
+async function fetchModel(url: string, init: RequestInit & { signal: AbortSignal }) {
+  try {
+    return await fetch(url, init);
+  } catch (error) {
+    throw new VisionTransientError(init.signal.aborted ? "timeout" : "network", { cause: error });
+  }
+}
+
+/** The first look's text. A refusal that may pass throws; any other refusal reads nothing. */
+function firstLookText(reply: ModelReply): string | null {
+  if (reply.ok) {
+    return reply.text;
+  }
+  if (isTransientVisionStatus(reply.status)) {
+    throw new VisionTransientError(`HTTP ${reply.status}`);
+  }
+  return null;
+}
 
 type GeminiPart = { text?: string; inline_data?: { mime_type: string; data: string } };
 
@@ -154,6 +175,10 @@ export class GeminiVisionAdapter implements VisionAdapter {
     this.groupingChunkTimeoutMs = options.groupingChunkTimeoutMs ?? GROUPING_CHUNK_TIMEOUT_MS;
   }
 
+  /**
+   * Reads one jersey. Throws `VisionTransientError` when the first look failed for a reason that
+   * may pass (see `vision-read-retry`); every other failure reads nothing (`null`).
+   */
   async infer(photos: VisionIdentityPhotoInput[]): Promise<VisionInferenceResult | null> {
     const transport = resolveVisionTransport();
     const usable = photos.filter((photo) => photo.bytes.byteLength >= 32);
@@ -171,10 +196,11 @@ export class GeminiVisionAdapter implements VisionAdapter {
     };
 
     try {
-      const text =
+      const text = firstLookText(
         transport === "openrouter"
-          ? await this.completeOpenRouter(buildOpenRouterIdentityBody(usable), controller.signal)
-          : await this.completeGeminiDirect(usable, controller.signal);
+          ? await this.postOpenRouter(buildOpenRouterIdentityBody(usable), controller.signal)
+          : await this.postGeminiGenerateContent(identityGeminiParts(usable), controller.signal),
+      );
 
       const structured = decodeIdentityVisionHints(text);
       if (!structured) {
@@ -255,7 +281,10 @@ export class GeminiVisionAdapter implements VisionAdapter {
         latencyMs: Date.now() - started,
         model: transport === "openrouter" ? OPENROUTER_VISION_MODEL : GEMINI_MODEL,
       };
-    } catch {
+    } catch (error) {
+      if (error instanceof VisionTransientError) {
+        throw error;
+      }
       return null;
     } finally {
       clearTimeout(timeout);
@@ -492,7 +521,7 @@ export class GeminiVisionAdapter implements VisionAdapter {
       return { ok: true, text: null };
     }
 
-    const response = await fetch(OPENROUTER_CHAT_URL, {
+    const response = await fetchModel(OPENROUTER_CHAT_URL, {
       method: "POST",
       headers: openRouterVisionHeaders(apiKey),
       signal,
@@ -504,35 +533,6 @@ export class GeminiVisionAdapter implements VisionAdapter {
     }
 
     return { ok: true, text: extractOpenRouterMessageText(await response.json()) };
-  }
-
-  private async completeGeminiDirect(
-    photos: VisionIdentityPhotoInput[],
-    signal: AbortSignal,
-  ): Promise<string | null> {
-    const parts: Array<{ text?: string; inline_data?: { mime_type: string; data: string } }> = [
-      {
-        text: identityVisionPrompt(
-          photos.length,
-          identityPhotoFingerprint(photos),
-          identityVisionPhotoRoles(photos),
-        ),
-      },
-    ];
-
-    for (const photo of photos) {
-      if (photo.role) {
-        parts.push({ text: `role: ${photo.role}` });
-      }
-      parts.push({
-        inline_data: {
-          mime_type: "image/jpeg",
-          data: Buffer.from(photo.bytes).toString("base64"),
-        },
-      });
-    }
-
-    return this.fetchGeminiGenerateContent(parts, signal);
   }
 
   private async refineSquadSeason(
@@ -642,7 +642,7 @@ export class GeminiVisionAdapter implements VisionAdapter {
     parts: GeminiPart[],
     signal: AbortSignal,
   ): Promise<ModelReply> {
-    const response = await fetch(
+    const response = await fetchModel(
       `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${process.env.GEMINI_API_KEY}`,
       {
         method: "POST",
@@ -664,6 +664,30 @@ export class GeminiVisionAdapter implements VisionAdapter {
 
     return { ok: true, text: extractGeminiText(await response.json()) };
   }
+}
+
+function identityGeminiParts(photos: VisionIdentityPhotoInput[]): GeminiPart[] {
+  const parts: GeminiPart[] = [
+    {
+      text: identityVisionPrompt(
+        photos.length,
+        identityPhotoFingerprint(photos),
+        identityVisionPhotoRoles(photos),
+      ),
+    },
+  ];
+  for (const photo of photos) {
+    if (photo.role) {
+      parts.push({ text: `role: ${photo.role}` });
+    }
+    parts.push({
+      inline_data: {
+        mime_type: "image/jpeg",
+        data: Buffer.from(photo.bytes).toString("base64"),
+      },
+    });
+  }
+  return parts;
 }
 
 function groupingGeminiParts(

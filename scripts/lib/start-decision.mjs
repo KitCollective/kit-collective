@@ -2,7 +2,7 @@
  * Start decision: rules in code, no external service. Decides whether an issue gets a Lead plan,
  * which Role helpers the issue probably needs, and which model the Engineer runs on.
  * Pattern from Optio's decide/start.mjs and engineer-model.mjs, rewritten as pure rules
- * (see .cursor/skills/NOTICE.md). Used by the orchestrator in /issue-session; ADR-0051.
+ * (see .agents/skills/NOTICE.md). Used by the orchestrator in /issue-session; ADR-0051.
  */
 /** Model aliases the orchestrator maps to a bb provider and model id. */
 export const MODELS = { strong: "opus", standard: "sonnet" };

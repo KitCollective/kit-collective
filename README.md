@@ -6,33 +6,18 @@ Product truth: `.scratch/Business/PRD.md`
 Stack lock: `.scratch/Architecture/tech-stack.md`  
 Control plane: [`WORKFLOW.md`](./WORKFLOW.md) + [`factory.config.json`](./factory.config.json)
 
-## Factory (Linear + Cursor)
+## Factory
 
-Linear is the board. The PI worker (Compose + `gh` + Linear CLI) is the runtime. Cursor Cloud Agents are not factory dispatch. Config is `factory.config.json` (copy `factory.config.example.json` on a new repo). See `docs/agents/template.md`.
+Specs and tickets are files under `.scratch/`; Linear is not used (ADR-0079, `docs/agents/issue-tracker.md`). Config is `factory.config.json` (copy `factory.config.example.json` on a new repo). See `docs/agents/template.md`.
 
-1. Create a Linear workspace named in `product.name` (API cannot do this).
-2. Connect Cursor’s Linear integration to that workspace.
-3. Connect Cursor’s Linear integration (Automations status triggers). Do **not** dispatch by setting Assignee → Agents → Cursor.
-4. Put an admin Linear API key in `.env` as `LINEAR_API_KEY` (see `.env.example`).
-5. Run bootstrap:
+`/grill-with-docs` → `/to-spec` → `/to-tickets` → Nicklas approves tickets and starts a session → pull request → review → Nicklas merges. `/signal-up` files a leftover with `Status: triage` under `.scratch/triage/issues/`.
 
-```bash
-set -a && source .env && set +a
-node scripts/bootstrap-linear.mjs --dry-run
-node scripts/bootstrap-linear.mjs
-node scripts/generate-harness-docs.mjs
-```
+Working skills: `.agents/skills/` (Expo/EAS vendor pack: `.agents/skills/expo/`). Domain helpers: `.agents/specialists/`.
 
-6. Wire Cursor Automations from `docs/agents/automations.md`. Re-paste planner, implement, and checker Instruction after contract changes.
+## Starting work
 
-Then: `/grill-with-docs` → `/to-spec` → `/to-tickets` → planner claims (`To-do` + `ready-for-agent` + unblocked). `/signal-up` files into Linear **Triage**.
-
-Working skills: `.cursor/skills/` (Expo/EAS vendor pack: `.cursor/skills/expo/`). Domain helpers: `.cursor/agents/`.
-
-## Dispatch
-
-An issue runs only when it is in `dispatch.state`, labelled **`ready-for-agent`**, and not blocked. Linear Agent stays empty. Among those, planner claims in Linear priority order (`dispatch.priorityOrder`).
+Nothing dispatches by itself. A ticket may start when Nicklas names it, it is `ready` and every ticket blocking it is `merged`.
 
 ## Lanes
 
-`lanes.integration` → `lanes.staging` → `lanes.production`. Issue land merges to the integration lane only, after the approver moves the issue to `Merging`.
+`lanes.integration` → `lanes.staging` → `lanes.production`. A ticket's pull request merges into the integration lane only, and Nicklas merges it.

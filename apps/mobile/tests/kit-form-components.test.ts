@@ -10,7 +10,7 @@ import {
 } from "@/ui/segmented-control-style";
 import { switchStyle } from "@/ui/switch-style";
 import { textFieldStyle } from "@/ui/text-field-style";
-import { textTabsStyle, underlineFor } from "@/ui/text-tabs-style";
+import { textTabsStyle, underlineFor, underlineTop } from "@/ui/text-tabs-style";
 
 const light = buildTheme({ scheme: "light", reduceMotion: false });
 const dark = buildTheme({ scheme: "dark", reduceMotion: false });
@@ -131,6 +131,21 @@ describe("text tabs", () => {
     const layouts = { team: { x: 16, width: 40 }, decade: { x: 80, width: 48 } };
     expect(underlineFor(layouts, "decade")).toEqual({ x: 80, width: 48 });
     expect(underlineFor(layouts, "league")).toBeNull();
+  });
+
+  it("wraps the tabs onto a second line instead of running off the screen (Large text 6)", () => {
+    expect(textTabsStyle(light).row).toMatchObject({
+      flexWrap: "wrap",
+      columnGap: light.space.xl,
+      rowGap: 0,
+    });
+  });
+
+  it("puts the underline under a tab on the second line too", () => {
+    const rail = light.size.rail;
+    expect(underlineTop({ x: 16, width: 40 }, rail)).toBeNull();
+    expect(underlineTop({ x: 16, y: 0, width: 40, height: 44 }, rail)).toBe(44 - rail);
+    expect(underlineTop({ x: 16, y: 44, width: 40, height: 44 }, rail)).toBe(88 - rail);
   });
 });
 

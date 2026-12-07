@@ -10,16 +10,15 @@ import { createDb, resetDatabase, user } from "@kit/db";
 import {
   canonicalRequestString,
   ISSUE_CODES,
-  parseFkaUrl,
   recordIssue,
   signatureHeaderValue,
-  upsertSourceUrl,
-} from "@kit/ingest";
+} from "@kit/ingest-core";
 import { FastifyAdapter, type NestFastifyApplication } from "@nestjs/platform-fastify";
 import { Test } from "@nestjs/testing";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { AppModule } from "../dist/app.module.js";
+import { registerPage } from "./helpers/source-registry.js";
 
 const migrationsFolder = path.join(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -101,9 +100,7 @@ describe("Admin ingest issues", () => {
     );
     club = created.rows[0]?.id ?? "";
 
-    const facts = parseFkaUrl(URLS[0] ?? "");
-    if (!facts) throw new Error("fixture url");
-    const sourceUrlId = await upsertSourceUrl(pool, facts);
+    const sourceUrlId = await registerPage(pool, URLS[0] ?? "");
     await recordIssue(pool, {
       code: "http_403",
       severity: "error",

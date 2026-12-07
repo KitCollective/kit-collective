@@ -22,6 +22,24 @@ export type DataTableFilter = {
   onChange: (selected: string[]) => void;
 };
 
+/**
+ * A filter's values from its facet, with every chosen value kept: the API leaves a value with
+ * no rows out of its facet, and a chosen one must still show by its name, with 0 rows.
+ */
+export function facetValues<T extends string>(
+  facets: readonly { value: T; count: number }[] | undefined,
+  selected: readonly T[],
+  label: (value: T) => string,
+): DataTableFilter["values"] {
+  const counted = facets ?? [];
+  return [
+    ...counted,
+    ...selected
+      .filter((value) => !counted.some((facet) => facet.value === value))
+      .map((value) => ({ value, count: 0 })),
+  ].map((facet) => ({ value: facet.value, label: label(facet.value), count: facet.count }));
+}
+
 export type DataTableColumn<Row> = {
   key: string;
   header: string;
@@ -35,6 +53,11 @@ export type DataTableColumn<Row> = {
 };
 
 const SEARCH_PAUSE_MS = 300;
+
+/** A row's menu; a row with no actions has none (ticket 48: a closed proposal). */
+function RowMenu({ label, items }: { label: string; items: readonly MenuItem[] }) {
+  return items.length > 0 ? <Menu label={label} items={items} /> : null;
+}
 
 /** Highlights each case-insensitive occurrence of `term` in `text`. */
 export function markMatches(text: string, term: string): ReactNode {
@@ -331,7 +354,7 @@ export function DataTable<Row>({
         ))}
         {menu ? (
           <td className="data-table-row-actions">
-            <Menu label={`Actions for ${rowLabel(row)}`} items={menu(row)} />
+            <RowMenu label={`Actions for ${rowLabel(row)}`} items={menu(row)} />
           </td>
         ) : null}
       </tr>
@@ -521,7 +544,7 @@ export function DataTable<Row>({
 
       <div className="data-table-wrap">
         <table
-          className={`data-table data-table--v2${loading ? " data-table--loading" : ""}`}
+          className={`data-table${loading ? " data-table--loading" : ""}`}
           data-density={compact ? "compact" : "regular"}
           aria-label={label}
           aria-busy={loading}

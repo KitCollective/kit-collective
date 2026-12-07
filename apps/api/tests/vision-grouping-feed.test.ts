@@ -9,7 +9,11 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { createMemoryObjectStore } from "../dist/collection/object-store.js";
 import type { PushGate } from "../dist/notify/push/push-gate.service.js";
 import { SortingNoticeService } from "../dist/notify/push/sorting-notice.service.js";
-import { GroupingFeedRefusal, VisionService } from "../dist/vision/vision.service.js";
+import {
+  GroupingFeedRefusal,
+  type VisionJobPayload,
+  VisionService,
+} from "../dist/vision/vision.service.js";
 import { nextGroupingChunk } from "../dist/vision/vision-grouping-chunks.js";
 import { GeminiVisionAdapter } from "../src/vision/gemini-vision.adapter.js";
 
@@ -135,7 +139,16 @@ describe("a grouping job fed in batches", () => {
     const store = createMemoryObjectStore();
     // SAFETY: a job without a session never sends a push, so the gate is never asked.
     const notice = new SortingNoticeService(db, {} as PushGate);
-    return { store, vision: new VisionService(db, new GeminiVisionAdapter(db), notice, store) };
+    const vision = new VisionService(db, new GeminiVisionAdapter(db), notice, store);
+    // Stack reads wait here, so the stand-in model sees only grouping calls until `readStacks`.
+    const reads: VisionJobPayload[] = [];
+    vision.useQueue((payload) => reads.push(payload));
+    const readStacks = async () => {
+      for (const payload of reads.splice(0)) {
+        await vision.processJob(payload);
+      }
+    };
+    return { store, vision, readStacks };
   }
 
   /** What the queue runs after an append or a finish. */
@@ -143,7 +156,7 @@ describe("a grouping job fed in batches", () => {
     vision.processJob({ jobId, userId: COLLECTOR_ID, kind: "grouping", groupingFeed: true });
 
   it("sorts each full chunk as it arrives, never re-sorts it, and the rest at the end", async () => {
-    const { store, vision } = service();
+    const { store, vision, readStacks } = service();
     const calls = stubModel();
     const input = photos(VISION_GROUPING_CHUNK_SIZE + 5);
     const jobId = await vision.openGroupingFeed(COLLECTOR_ID, {});
@@ -179,7 +192,8 @@ describe("a grouping job fed in batches", () => {
       expect(finalPiles).toContainEqual(pile);
     }
     expect(finalPiles.flat().sort()).toEqual(input.map((photo) => photo.photoId).sort());
-    // The photos were kept only for grouping.
+    await readStacks();
+    // The photos were kept only for grouping and reading the stacks.
     for (const photo of input) {
       expect(await store.objectExists(`vision-grouping/${jobId}/${photo.photoId}.jpg`)).toBe(false);
     }

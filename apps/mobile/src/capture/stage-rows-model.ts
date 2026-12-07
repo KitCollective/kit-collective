@@ -9,7 +9,7 @@ import { markPath } from "@/catalog/side-mark";
 import type { HapticToken } from "@/kit-theme/theme";
 import { copy } from "@/locales";
 import { shortSeason } from "@/profile/profile-view-model";
-import { jerseyQuestion } from "./bulkOverview";
+import { jerseyQuestion, readyToHang } from "./bulkOverview";
 import { uploadFailureRow } from "./captureOverview";
 import { canSave, catalogSideId, hasCatalogSide } from "./captureSession";
 import type { CaptureJerseyDraft, CaptureSessionState } from "./captureSessionTypes";
@@ -270,13 +270,7 @@ export function stageRowsView(
 
   // Every landed jersey that can be saved hangs; the unfinished ones stay as drafts (spec story
   // 11), so one jersey missing its size never holds back the rest.
-  const ready = drafts.filter(
-    (draft) =>
-      byKey.has(draft.id) &&
-      hasCatalogSide(draft) &&
-      jerseyQuestion(draft) === null &&
-      canSave(draft),
-  );
+  const ready = drafts.filter((draft) => byKey.has(draft.id) && readyToHang(draft));
   const failed = uploadFailureRow(failedUris.length, [...failedUris]);
   const text = copy.capture.rows;
 

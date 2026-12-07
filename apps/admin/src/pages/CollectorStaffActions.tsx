@@ -26,8 +26,8 @@ export function CollectorStaffActions({ userId, revision }: CollectorStaffAction
   });
 
   return (
-    <section className="section-block">
-      <h3 className="section-title">Staff actions</h3>
+    <section className="record-section">
+      <h3 className="record-section-title">Staff actions</h3>
       <div className="data-table-wrap">
         <table className="data-table">
           <thead>

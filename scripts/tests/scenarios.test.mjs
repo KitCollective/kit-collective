@@ -1,3 +1,4 @@
+import "./offline-github.mjs";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import {
@@ -18,6 +19,7 @@ import { GATE_EXIT } from "../lib/gates.mjs";
 import { assertCreateGuardrails, SCENARIO_FAILURE_FOOTER } from "../lib/linear-issues.mjs";
 import { parseWriteScopeGlobs } from "../lib/pr-write-scope.mjs";
 import { FAILURE_WRITE_SCOPE, failureIssueBody, slug } from "../lib/scenarios.mjs";
+import { writeNodeBin } from "./offline-github.mjs";
 
 const ROOT = join(fileURLToPath(new URL("..", import.meta.url)), "..");
 const CLI = join(ROOT, "scripts", "scenarios.mjs");
@@ -654,10 +656,10 @@ const HOLDOUT_TOKEN = "holdout-test-token-366";
 function scriptedGh(rules) {
   const dir = mkdtempSync(join(tmpdir(), "scripted-gh-"));
   writeFileSync(join(dir, "rules.json"), JSON.stringify(rules));
-  writeFileSync(
-    join(dir, "gh"),
-    `#!${process.execPath}
-const fs = require("node:fs");
+  writeNodeBin(
+    dir,
+    "gh",
+    `const fs = require("node:fs");
 const path = require("node:path");
 const dir = ${JSON.stringify(dir)};
 const argv = process.argv.slice(2);
@@ -689,7 +691,6 @@ if (answer.stderr) process.stderr.write(answer.stderr);
 process.exit(answer.code ?? 0);
 `,
   );
-  chmodSync(join(dir, "gh"), 0o755);
   return {
     env: { PATH: `${dir}${delimiter}${process.env.PATH}` },
     calls: () =>

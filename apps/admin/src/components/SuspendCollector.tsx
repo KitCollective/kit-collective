@@ -22,10 +22,16 @@ export function SuspendCollector({
   userId,
   suspended,
   onChanged,
+  inHeader = false,
 }: {
   userId: string;
   suspended: AdminSuspension | null;
   onChanged: (collector: AdminCollectorUser) => void;
+  /**
+   * A record page's header (ticket 45): only the button, plain because a suspension can be lifted
+   * (Admin 2.0 · 2, reversible first). The page shows the suspension itself.
+   */
+  inHeader?: boolean;
 }) {
   const { token, user: currentUser } = useAuth();
   const toast = useToast();
@@ -65,29 +71,43 @@ export function SuspendCollector({
     }
   }
 
+  const button = (
+    <button
+      type="button"
+      className={lifting || inHeader ? "btn btn-secondary" : "btn btn-destructive"}
+      disabled={!lifting && isSelf}
+      title={!lifting && isSelf ? SELF_HINT : undefined}
+      onClick={() => {
+        setReason("");
+        setError(null);
+        setOpen(true);
+      }}
+    >
+      {lifting ? "Lift suspension" : "Suspend"}
+    </button>
+  );
+
   return (
     <>
-      {suspended ? (
-        <p className="type-body">
-          {`Suspended by ${suspended.by.email ?? "Deleted Staff"}, ${formatAuthDateTime(suspended.at)}: ${suspended.reason}`}
-        </p>
-      ) : null}
-      <div className="toolbar toolbar--actions">
-        <button
-          type="button"
-          className={lifting ? "btn btn-secondary" : "btn btn-destructive"}
-          disabled={!lifting && isSelf}
-          title={!lifting && isSelf ? SELF_HINT : undefined}
-          onClick={() => {
-            setReason("");
-            setError(null);
-            setOpen(true);
-          }}
-        >
-          {lifting ? "Lift suspension" : "Suspend"}
-        </button>
-        {!lifting && isSelf ? <p className="type-caption toolbar-hint">{SELF_HINT}</p> : null}
-      </div>
+      {inHeader ? (
+        <>
+          {button}
+          {/* A disabled action says why (ticket 46). */}
+          {!lifting && isSelf ? <p className="type-caption toolbar-hint">{SELF_HINT}</p> : null}
+        </>
+      ) : (
+        <>
+          {suspended ? (
+            <p className="type-body">
+              {`Suspended by ${suspended.by.email ?? "Deleted Staff"}, ${formatAuthDateTime(suspended.at)}: ${suspended.reason}`}
+            </p>
+          ) : null}
+          <div className="toolbar toolbar--actions">
+            {button}
+            {!lifting && isSelf ? <p className="type-caption toolbar-hint">{SELF_HINT}</p> : null}
+          </div>
+        </>
+      )}
 
       <Sheet
         open={open}

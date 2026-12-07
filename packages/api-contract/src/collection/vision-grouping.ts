@@ -3,6 +3,10 @@ import { z } from "zod";
 export const VISION_JOB_KINDS = ["identity", "grouping"] as const;
 export type VisionJobKind = (typeof VISION_JOB_KINDS)[number];
 
+/** Vision job lifecycle on VisionLog.status. */
+export const VISION_JOB_STATUSES = ["pending", "ready", "failed", "noop"] as const;
+export type VisionJobStatus = (typeof VISION_JOB_STATUSES)[number];
+
 /**
  * New photos per grouping model call. One call for a whole bulk add outran the model's
  * time limit (89 photos took 18.5 s, 20 photos 3.5-4 s on `gemini-3.5-flash-lite`), so the
@@ -77,10 +81,27 @@ export const visionGroupingAppendResponseSchema = z
 /** `POST /v1/collection/vision/grouping/jobs/:jobId/finish`: no more photos come. */
 export const visionGroupingFinishRequestSchema = z.object({}).strict();
 
+/**
+ * The identity read of one stack of a grouping job fed in batches. The server starts it as soon
+ * as the stack is grouped; `jobId` is an identity job (`GET /v1/collection/vision/jobs/:jobId`)
+ * with the suggestions once `status` is `ready`. `failed` and `noop` are final too.
+ */
+export const visionGroupingStackReadSchema = z
+  .object({
+    jobId: z.string().uuid(),
+    status: z.enum(VISION_JOB_STATUSES),
+  })
+  .strict();
+
 export const visionGroupingGroupSchema = z
   .object({
     photoIds: z.array(z.string().uuid()).min(1),
     confidence: z.number().min(0).max(100).optional(),
+    /**
+     * Only on a job fed in batches, and only once the stack is read or being read. A stack that
+     * may still grow, or one of the Collector's earlier shirts, has none.
+     */
+    read: visionGroupingStackReadSchema.optional(),
   })
   .strict();
 
@@ -92,6 +113,7 @@ export const visionGroupingSuggestionsSchema = z
 
 export type VisionGroupingPhoto = z.infer<typeof visionGroupingPhotoSchema>;
 export type VisionGroupingSuggestRequest = z.infer<typeof visionGroupingSuggestRequestSchema>;
+export type VisionGroupingStackRead = z.infer<typeof visionGroupingStackReadSchema>;
 export type VisionGroupingGroup = z.infer<typeof visionGroupingGroupSchema>;
 export type VisionGroupingSuggestions = z.infer<typeof visionGroupingSuggestionsSchema>;
 export type VisionGroupingOpenRequest = z.infer<typeof visionGroupingOpenRequestSchema>;

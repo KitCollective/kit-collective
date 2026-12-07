@@ -1,6 +1,6 @@
 import { hostname } from "node:os";
+import { deliverPendingWebhooks, releaseStaleLocks, withTlsDefault } from "@kit/ingest-core";
 import { Pool } from "pg";
-import { withTlsDefault } from "./db.js";
 import { type FetchBatchOutcome, processFetchBatch } from "./fetch-worker.js";
 import { FsImageStore, FsRawStore } from "./file-store.js";
 import { FirecrawlClient } from "./firecrawl-client.js";
@@ -8,10 +8,8 @@ import { ImageFetcher } from "./image-fetcher.js";
 import { type ImageStore, R2ImageStore } from "./image-store.js";
 import { processImageBatch } from "./image-worker.js";
 import { finalizeJobs, processParseBatch } from "./parse-worker.js";
-import { releaseStaleLocks } from "./queue.js";
 import { applyR2EnvFile, r2StoreConfigured } from "./r2-env.js";
 import { R2RawStore, type RawStore } from "./raw-store.js";
-import { deliverPendingWebhooks } from "./webhooks.js";
 
 /**
  * ingest-worker — one process that takes turns running the fetch queue, the parse queue, job

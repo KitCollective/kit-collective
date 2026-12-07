@@ -245,6 +245,20 @@ describe("parked session row", () => {
     expect(row!.missingCount).toBe(2);
   });
 
+  it("counts the jerseys ready to hang up, as 'Hæng N trøjer op' would", () => {
+    let state = groupedSession();
+    expect(parkedRow(parkSession(state, now), now)!.readyCount).toBe(0);
+    const [first, second] = state.drafts.filter((draft) => draft.photos.length > 0);
+    for (const draft of [first!, second!]) {
+      state = fillIdentity(state, draft.id, `club-${draft.id}`);
+      state = selectDraftSize(state, draft.id, "m");
+    }
+    // Only the first has a condition too: the second cannot be saved yet.
+    state = selectDraftCondition(state, first!.id, 7);
+
+    expect(parkedRow(parkSession(state, now), now)!.readyCount).toBe(1);
+  });
+
   it("is gone once the collector reopens the overview", () => {
     const parked = parkSession(groupedSession(), yesterday);
     expect(parkedRow(unparkSession(parked), now)).toBeNull();

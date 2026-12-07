@@ -11,7 +11,7 @@ import { execFileSync } from "node:child_process";
 import {
   findDanishCodeIdentifiers,
   findDanishFileNames,
-} from "../.cursor/hooks/lib/danish-code-identifiers.mjs";
+} from "../.claude/hooks/lib/danish-code-identifiers.mjs";
 import { assertRef, changedFiles } from "./lib/git-files.mjs";
 
 const baseRef = process.env.BASE_REF ?? "origin/development";

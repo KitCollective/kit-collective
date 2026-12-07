@@ -13,3 +13,8 @@ Decisions:
 Gives up: no history across machines or after the checkout is deleted; a crashed orchestrator loses the events it had not yet written.
 
 Status: accepted.
+
+
+## Note, 2026-12-07 (harness-v2/62)
+
+Superseded by ADR-0085. There is no orchestrator thread, so there is no orchestrator-only writer of a run log. The log belonged to the Linear and bb flow archived by ADR-0079; the scripts that write it are covered by harness-v2/41. State now lives in the tracker files, not in a thread. Nothing in this decision is in force.

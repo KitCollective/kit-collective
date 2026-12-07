@@ -212,6 +212,37 @@ export function stageText({ beat, total, count, stacks }: StageCounts): {
   }
 }
 
+/**
+ * The rows' order: the order already shown, then stacks found later in the order they were found
+ * (design lock, rule 4: "rows never reorder"). A row whose stack left the session keeps its place
+ * (the view leaves it out), so nothing below it jumps. Unchanged, it returns `shown` itself.
+ */
+export function growOrder(shown: readonly string[], formed: readonly string[]): readonly string[] {
+  const known = new Set(shown);
+  const late = formed.filter((key, index) => !known.has(key) && formed.indexOf(key) === index);
+  return late.length === 0 ? shown : [...shown, ...late];
+}
+
+/**
+ * Beat 4's counter: while jerseys are still being found or read it says what is arriving
+ * ("12 af 34 trøjer læst"); once everything is read, the jerseys and sides it came to.
+ */
+export function rowsCounter({
+  read,
+  total,
+  sides,
+  arriving,
+}: {
+  read: number;
+  total: number;
+  sides: number;
+  arriving: boolean;
+}): string {
+  return arriving
+    ? copy.capture.rows.readArriving(read, total)
+    : copy.capture.rows.readCounter(read, total, sides);
+}
+
 /** Where beats 1–3 sit on the header's one bar. Beat 1 needs no data, so it starts at 0. */
 export function stageFlowStep({
   beat,

@@ -17,7 +17,7 @@ Registered in [`../../../oxlint.config.ts`](../../../oxlint.config.ts):
 | `no-widen-then-assert` | Widening a known value and asserting it back discards type evidence for no reason. |
 | `require-safety-comment-for-type-assertion` | Every remaining assertion must state the invariant that makes it safe. |
 | `no-object-parameters` | `object` as an input type accepts anything with a prototype. |
-| `no-module-mocking` | Tests belong at real dependency seams (see `.cursor/skills/tdd/SKILL.md`). |
+| `no-module-mocking` | Tests belong at real dependency seams (see `.agents/skills/tdd/SKILL.md`). |
 
 `no-unsafe-dictionary-type` is registered at `warn`, not `error`. Its remaining sites are
 the raw vendor payloads that `seed/fkapi/src/normalize.ts` and `seed/apify/src/normalize/`

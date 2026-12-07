@@ -30,9 +30,6 @@ beforeEach(() => {
   for (const name of [
     "SEED_APIFY_FIXTURE",
     "SEED_KADER_HTML",
-    "SEED_APIFY_RECORDINGS",
-    "APIFY_TOKEN",
-    "SEED_FETCH",
     "SEED_TM_TRANSPORT",
     "SEED_PROXY_URL",
     "SEED_REQUIRE_PROXY",
