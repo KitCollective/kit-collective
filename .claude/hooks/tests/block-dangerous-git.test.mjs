@@ -416,6 +416,7 @@ const FAIL_CLOSED = {
       "export GIT_CONFIG_GLOBAL=/tmp/x; git status",
       "export HOME=/tmp/x && git log",
       "$env:GIT_CONFIG_GLOBAL = 'C:\\x'; git status",
+      // biome-ignore lint/suspicious/noTemplateCurlyInString: PowerShell text, not a template
       "${env:HOME}='C:\\x'; git status",
       "Set-Item env:USERPROFILE C:\\x; git status",
       "Set-Item -Path Env:\\HOMEPATH -Value x; git status",
@@ -425,6 +426,7 @@ const FAIL_CLOSED = {
       "GIT_EXEC_PATH=/tmp git status",
       "read -r HOME <<< /tmp; git status",
       "for HOME in /tmp; do git status; done",
+      // biome-ignore lint/suspicious/noTemplateCurlyInString: shell text, not a template
       ": ${GIT_CONFIG_GLOBAL:=/tmp/x}; git status",
       "[Environment]::SetEnvironmentVariable('HOME','C:\\x'); git status",
     ],
