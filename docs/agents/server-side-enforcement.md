@@ -41,7 +41,7 @@ Nicklas creates the tokens and enters the values himself. Never in chat or git.
 ## T3 runtime
 
 - t3-kc and the PC: launch threads with runtime mode `full-access`, always with the KitCollective `projectId` of that machine. The limit is the token, not a prompt.
-- Mac: keeps approval mode, plus an allow list in `~/.claude/settings.json` so routine commands stop prompting. Proposed, not applied:
+- Mac: keeps approval mode, plus an allow list in the user-level Claude settings file (`settings.json` in the Claude config folder in the home directory) so routine commands stop prompting. Proposed, not applied:
 
 ```json
 {
