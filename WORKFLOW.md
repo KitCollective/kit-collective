@@ -41,7 +41,9 @@ Judge only, in a context that did not write the code. The first pass is complete
 
 ## Landing
 
-Nicklas reads the pull request and merges. After the merge, a session confirms with `gh` that the merge commit is on `lanes.integration` and its checks are green, sets `Status: merged` (in the next commit that touches the ticket if the lane is protected) and reaps the worktree (`/reap-worktree`). A red lane is reported, not marked merged.
+**Merge.** Merge only after Nicklas writes "merge <n>", through a short dedicated thread whose only job is to put that one pull request in GitHub's merge queue. Vague approvals such as "pft" or "ok" do not count. Under that rule, GitHub requires one approving review before a pull request enters the merge queue or merges into `development`: a second lock, not a replacement. The approval comes from an identity that is not the pull request's author, because GitHub does not count a self-approval; the reviewer threads (the Grok Build review on t3-kc, and the Opus reviewer on high-risk pull requests) approve under that identity. Open until harness-v2/44 (agent identity) and harness-v2/58 (persona comments under their own name) are done: agents and Nicklas open pull requests from the same GitHub account, so nobody can give that approval yet. Until then the GitHub setting stays off and "merge <n>" alone holds the line (harness-v2/61).
+
+After the merge, a session confirms with `gh` that the merge commit is on `lanes.integration` and its checks are green, sets `Status: merged` (in the next commit that touches the ticket if the lane is protected) and reaps the worktree (`/reap-worktree`). A red lane is reported, not marked merged.
 
 ## When a human is needed
 
