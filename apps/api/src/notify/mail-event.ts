@@ -1,3 +1,5 @@
+import type { ConsentTextVersionId } from "@kit/domain";
+
 /**
  * A typed thing that happened which should reach someone by mail. Callers pass the event and its
  * facts; they never build subject, copy or markup.
@@ -79,6 +81,12 @@ export type MailEvent =
       kind: "report-filed";
       to: string;
       data: { reportUrl: string; reason: string | null; filedAt: Date };
+    }
+  /** Asks an address that signed up on the waitlist to confirm. Never marketing, never tracked. */
+  | {
+      kind: "newsletter-confirm";
+      to: string;
+      data: { textVersion: ConsentTextVersionId; confirmUrl: string; privacyUrl: string };
     }
   /** @deprecated Password-era mail, kept only while the admin app signs in through the API. */
   | { kind: "verify"; to: string; data: { url: string } }

@@ -651,6 +651,21 @@ export const marketingConsentEvent = pgTable(
   ],
 );
 
+/**
+ * The confirmation link of one consent request (migration 0078). Only the hash of the token is
+ * stored. Mutable, unlike the Consent ledger, and no proof of anything by itself.
+ */
+export const marketingConsentToken = pgTable(
+  "marketing_consent_token",
+  {
+    requestId: uuid("request_id").primaryKey(),
+    tokenHash: text("token_hash").notNull(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    usedAt: timestamp("used_at", { withTimezone: true }),
+  },
+  (table) => [uniqueIndex("marketing_consent_token_hash_unique").on(table.tokenHash)],
+);
+
 export const identityProvider = pgTable(
   "identity_provider",
   {

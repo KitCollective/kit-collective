@@ -9,6 +9,7 @@ import type { ConsentSurface } from "@kit/domain";
 import { BadRequestException, HttpException, HttpStatus, Inject, Injectable } from "@nestjs/common";
 import { DB, type DbToken } from "../db/db.module.js";
 import { InMemoryIpThrottle } from "../vision/in-memory-ip-throttle.js";
+import { ConfirmationMailService } from "./confirmation-mail.service.js";
 
 /** The forms that show a consent text, by the signup `source` they send. */
 const CONSENT_FORM_SURFACES: ReadonlyMap<string, ConsentSurface> = new Map([
@@ -28,12 +29,16 @@ export class WaitlistService {
     waitlistSignupCap(process.env.WAITLIST_SIGNUP_CAP),
   );
 
-  constructor(@Inject(DB) private readonly db: DbToken) {}
+  constructor(
+    @Inject(DB) private readonly db: DbToken,
+    private readonly confirmationMail: ConfirmationMailService,
+  ) {}
 
   /**
    * Adds an e-mail to the waitlist. A known e-mail keeps its row and is answered the same way, so
    * the endpoint does not tell anyone which addresses are on the list. A signup under a consent
-   * text also appends `requested` to the Consent ledger, which is not yet consent.
+   * text also appends `requested` to the Consent ledger, which is not yet consent, and queues the
+   * confirmation mail without waiting for it.
    */
   async signUp(rawBody: unknown, ip: string | undefined): Promise<void> {
     if (!this.throttle.tryConsume(ip?.trim() || "unknown")) {
@@ -41,6 +46,7 @@ export class WaitlistService {
     }
     const { email, source, textVersion } = this.parse(rawBody);
     const surface = textVersion ? this.consentSurface(source) : undefined;
+    const requestId = randomUUID();
     await this.db.transaction(async (tx) => {
       await tx
         .insert(waitlistSignup)
@@ -52,12 +58,15 @@ export class WaitlistService {
           purpose: "newsletter",
           channel: "email",
           event: "requested",
-          requestId: randomUUID(),
+          requestId,
           surface,
           textVersion,
         });
       }
     });
+    if (textVersion && surface) {
+      this.confirmationMail.queue({ email, requestId, surface, textVersion });
+    }
   }
 
   private consentSurface(source: string): ConsentSurface {

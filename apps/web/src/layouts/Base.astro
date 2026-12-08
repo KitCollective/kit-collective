@@ -5,14 +5,17 @@ import "@fontsource/ibm-plex-sans/400.css";
 import "@fontsource/ibm-plex-sans/600.css";
 import "../styles/global.css";
 
-type Props = { title: string; description: string };
-const { title, description } = Astro.props;
+/** `unlisted`: a page reached from a mail link. Search engines skip it and it sends no referrer. */
+type Props = { title: string; description: string; unlisted?: boolean };
+const { title, description, unlisted = false } = Astro.props;
 ---
 
 <!doctype html>
 <html lang="da">
   <head>
     <meta charset="utf-8" />
+    {unlisted && <meta name="robots" content="noindex, nofollow" />}
+    {unlisted && <meta name="referrer" content="no-referrer" />}
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#121315" />
     <title>{title}</title>

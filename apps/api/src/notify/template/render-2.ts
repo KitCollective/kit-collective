@@ -208,9 +208,9 @@ function jerseyRowBlock(row: JerseyRow): PartOutput {
 }
 
 /** Full width, 58 high. A table cell button, so a client without `border-radius` still paints it. */
-function buttonBlock(label: string, url: string): PartOutput {
+function buttonBlock(label: string, url: string, linkAttribute = ""): PartOutput {
   return {
-    html: `<table ${TABLE} width="100%"><tr><td class="btn" align="center" bgcolor="${LIGHT_2.buttonFill}" height="${BUTTON.height}" style="height:${BUTTON.height}px;background:${LIGHT_2.buttonFill};border-radius:${BUTTON.radius}px;"><a class="btn-link" href="${esc(url)}" style="display:block;line-height:${BUTTON.height}px;font-family:${FONT_COPY};font-size:${BUTTON.fontSize}px;font-weight:${BUTTON.weight};color:${LIGHT_2.buttonLabel};text-decoration:none;">${esc(label)}</a></td></tr></table>`,
+    html: `<table ${TABLE} width="100%"><tr><td class="btn" align="center" bgcolor="${LIGHT_2.buttonFill}" height="${BUTTON.height}" style="height:${BUTTON.height}px;background:${LIGHT_2.buttonFill};border-radius:${BUTTON.radius}px;"><a class="btn-link"${linkAttribute} href="${esc(url)}" style="display:block;line-height:${BUTTON.height}px;font-family:${FONT_COPY};font-size:${BUTTON.fontSize}px;font-weight:${BUTTON.weight};color:${LIGHT_2.buttonLabel};text-decoration:none;">${esc(label)}</a></td></tr></table>`,
     text: `${label}: ${url}`,
   };
 }
@@ -220,6 +220,25 @@ function mutedBlock(line: string): PartOutput {
     html: `<div class="c-secondary muted" style="font-family:${FONT_COPY};${sized(MUTED)}${WRAP}color:${LIGHT_2.secondary};">${esc(line)}</div>`,
     text: line,
   };
+}
+
+function railRow(): string {
+  return `<tr><td class="rail" bgcolor="${LIGHT_2.rail}" height="${RAIL_HEIGHT}" style="height:${RAIL_HEIGHT}px;font-size:0;line-height:0;background:${LIGHT_2.rail};">&nbsp;</td></tr>`;
+}
+
+function bodyRow(blocks: PartOutput[]): string {
+  const rows = blocks
+    .map(
+      (block, index) =>
+        `<tr><td${index > 0 ? ` style="padding-top:${BODY.gap}px;"` : ""}>${block.html}</td></tr>`,
+    )
+    .join("");
+  return `<tr><td class="body" style="padding:${BODY.wide.top}px ${SIDE.wide}px ${BODY.wide.bottom}px ${SIDE.wide}px;"><table ${TABLE} width="100%">${rows}</table></td></tr>`;
+}
+
+function documentShell(base: string, subject: string, preheader: string, rows: string): string {
+  return `<!doctype html>
+<html lang="da"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>${esc(subject)}</title>${stylesheet(base)}</head><body class="bg-ground" style="margin:0;padding:0;background:${LIGHT_2.ground};"><div style="display:none;max-height:0;overflow:hidden;mso-hide:all;font-size:1px;line-height:1px;opacity:0;">${esc(preheader)}${"&nbsp;&zwnj;".repeat(40)}</div><table class="bg-ground" ${TABLE} width="100%" bgcolor="${LIGHT_2.ground}" style="background:${LIGHT_2.ground};"><tr><td align="center"><table ${TABLE} width="${WIDTH_2}" style="${COLUMN}">${rows}</table></td></tr></table></body></html>`;
 }
 
 /** The legal sender line is this one word: no company name, address or CVR (decided 2026-12-01). */
@@ -259,18 +278,8 @@ export function renderMail2<D>(
   }
 
   const head = `<tr><td class="head" style="padding:${HEAD.wide.top}px ${SIDE.wide}px ${HEAD.wide.bottom}px ${SIDE.wide}px;">${lockup(base)}<div class="hl-gap" style="padding-top:${HEAD.gapAfterLockup - HEADLINE_BLEED_TOP}px;">${headline(base, definition.headline)}</div><div class="c-secondary supporting" style="padding-top:${HEAD.gapAfterHeadline}px;font-family:${FONT_COPY};${sized(SUPPORTING.wide)}${WRAP}color:${LIGHT_2.secondary};">${esc(supporting)}</div></td></tr>`;
-  const rail = `<tr><td class="rail" bgcolor="${LIGHT_2.rail}" height="${RAIL_HEIGHT}" style="height:${RAIL_HEIGHT}px;font-size:0;line-height:0;background:${LIGHT_2.rail};">&nbsp;</td></tr>`;
   const under = underRail ? `<tr>${underRail.html}</tr>` : "";
-  const bodyRows = blocks
-    .map(
-      (block, index) =>
-        `<tr><td${index > 0 ? ` style="padding-top:${BODY.gap}px;"` : ""}>${block.html}</td></tr>`,
-    )
-    .join("");
-  const body =
-    blocks.length > 0
-      ? `<tr><td class="body" style="padding:${BODY.wide.top}px ${SIDE.wide}px ${BODY.wide.bottom}px ${SIDE.wide}px;"><table ${TABLE} width="100%">${bodyRows}</table></td></tr>`
-      : "";
+  const body = blocks.length > 0 ? bodyRow(blocks) : "";
   const footerLine = `font-family:${FONT_COPY};${sized(FOOTER)}color:${LIGHT_2.secondary};`;
   // The support address, only when `MAIL_REPLY_TO` is set. A plain mailto link that takes its
   // colour from the scheme class, so the dark block recolours it with the rest of the footer.
@@ -279,8 +288,12 @@ export function renderMail2<D>(
     : "";
   const footer = `<tr><td class="footer hairline" style="border-top:1px solid ${LIGHT_2.hairline};padding:${FOOTER.top}px ${SIDE.wide}px ${FOOTER.bottom}px ${SIDE.wide}px;"><div class="c-secondary" style="${footerLine}">${esc(reason)}</div><div class="c-secondary" style="padding-top:${FOOTER.gap}px;${footerLine}">${esc(LEGAL_SENDER_LINE)}</div>${supportLine}</td></tr>`;
 
-  const html = `<!doctype html>
-<html lang="da"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>${esc(subject)}</title>${stylesheet(base)}</head><body class="bg-ground" style="margin:0;padding:0;background:${LIGHT_2.ground};"><div style="display:none;max-height:0;overflow:hidden;mso-hide:all;font-size:1px;line-height:1px;opacity:0;">${esc(preheader)}${"&nbsp;&zwnj;".repeat(40)}</div><table class="bg-ground" ${TABLE} width="100%" bgcolor="${LIGHT_2.ground}" style="background:${LIGHT_2.ground};"><tr><td align="center"><table ${TABLE} width="${WIDTH_2}" style="${COLUMN}">${head}${rail}${under}${body}${footer}</table></td></tr></table></body></html>`;
+  const html = documentShell(
+    base,
+    subject,
+    preheader,
+    `${head}${railRow()}${under}${body}${footer}`,
+  );
 
   const text = [
     headlineText(definition.headline),
@@ -293,4 +306,56 @@ export function renderMail2<D>(
     .join("\n\n");
 
   return { subject, preheader, html, text };
+}
+
+/** A mail made of running text and one button: no headline, no jersey, no Collector. */
+export type PlainMail = {
+  subject: string;
+  preheader: string;
+  paragraphs: readonly string[];
+  button: { label: string; url: string };
+  mutedLine: string;
+  /** Follows the configured legal line in the footer. */
+  footerLink: { label: string; url: string };
+};
+
+/** Tells SES to leave a link as written, also where a configuration set would track clicks. */
+const NO_CLICK_TRACKING = " ses:no-track";
+
+/**
+ * The 2.0 lockup, rail, button and colours around running text, for a mail to someone who is not
+ * a Collector. The footer is the configured legal line (`EMAIL_LEGAL_LINE`) and one link. The only
+ * images are the lockup files, the same for every recipient.
+ */
+export function renderPlainMail(
+  mail: PlainMail,
+  config: EmailConfig = readEmailConfig(),
+): RenderedMail {
+  const base = config.assetBaseUrl;
+  const paragraph = (line: string): PartOutput => ({
+    html: `<div class="c-primary" style="font-family:${FONT_COPY};${sized(SUPPORTING.wide)}${WRAP}color:${LIGHT_2.ink};">${esc(line)}</div>`,
+    text: line,
+  });
+  const blocks = [
+    ...mail.paragraphs.map(paragraph),
+    buttonBlock(mail.button.label, mail.button.url, NO_CLICK_TRACKING),
+    mutedBlock(mail.mutedLine),
+  ];
+  const { footerLink } = mail;
+  const head = `<tr><td class="head" style="padding:${HEAD.wide.top}px ${SIDE.wide}px ${HEAD.wide.bottom}px ${SIDE.wide}px;">${lockup(base)}</td></tr>`;
+  const footer = `<tr><td class="footer hairline" style="border-top:1px solid ${LIGHT_2.hairline};padding:${FOOTER.top}px ${SIDE.wide}px ${FOOTER.bottom}px ${SIDE.wide}px;"><div class="c-secondary" style="font-family:${FONT_COPY};${sized(FOOTER)}${WRAP}color:${LIGHT_2.secondary};">${esc(config.legalLine)} · <a class="c-secondary"${NO_CLICK_TRACKING} href="${esc(footerLink.url)}" style="color:${LIGHT_2.secondary};text-decoration:underline;">${esc(footerLink.label)}</a></div></td></tr>`;
+  return {
+    subject: mail.subject,
+    preheader: mail.preheader,
+    html: documentShell(
+      base,
+      mail.subject,
+      mail.preheader,
+      `${head}${railRow()}${bodyRow(blocks)}${footer}`,
+    ),
+    text: [
+      ...blocks.map((block) => block.text),
+      `${config.legalLine} · ${footerLink.label}: ${footerLink.url}`,
+    ].join("\n\n"),
+  };
 }
