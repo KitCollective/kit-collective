@@ -6,11 +6,11 @@
 //   guard-files.mjs. Read, grep, edit and write: holdout-guard.mjs.
 // - Edit and write of a guard file are denied: Pi asks nobody before an edit.
 //
-// Active when the session folder is inside this checkout, a registered worktree of it or another
-// folder that has .claude/hooks/ratchets.mjs. The first two run their own guards, and this
-// checkout's where an older branch lacks one. Any other folder is judged by this checkout's
-// guards, so its own code is never run. A write to a guard file in
-// such a folder is denied from anywhere.
+// Active in a guarded folder: this checkout, a registered worktree of it, or another folder that
+// has .claude/hooks/ratchets.mjs. The first two run their own guards, and this checkout's where an
+// older branch lacks one. The third is judged by this checkout's guards, so its own code is never
+// run. A write to a guard file in a guarded folder is denied from any session. Every other folder
+// is left alone.
 // A guard that fails, cannot start or does not answer blocks the call, and so does a failure here.
 //
 // Not caught: `pi --no-extensions`, MCP tools, Pi's other tools (`find`, `ls`), a shell command or
@@ -214,6 +214,20 @@ function guardScript(checkout: string, guard: string): string {
   return lacked.has(script) ? join(HOME_CHECKOUT, HOOKS, guard) : script;
 }
 
+/** Per guarded folder, the checkout whose guards judge it. */
+const judges = new Map<string, string>();
+
+/**
+ * The folder itself when it is one of `own`, else this checkout. The first answer stands for the
+ * session, so registering a folder as a worktree later does not make its code the judge.
+ */
+function judgingCheckout(folder: string, own: Set<string>): string {
+  const here = comparable(folder);
+  const checkout = judges.get(here) ?? (own.has(here) ? folder : HOME_CHECKOUT);
+  judges.set(here, checkout);
+  return checkout;
+}
+
 /** Why Pi must not run the call, or nothing when it may. */
 async function check(toolName: string, input: ToolInput, cwd: string) {
   const own = ownFolders();
@@ -235,7 +249,7 @@ async function check(toolName: string, input: ToolInput, cwd: string) {
   }
 
   if (!folder) return;
-  const checkout = own.has(comparable(folder)) ? folder : HOME_CHECKOUT;
+  const checkout = judgingCheckout(folder, own);
   const call = route(toolName, input, checkout, cwd);
   if (!call) return;
 

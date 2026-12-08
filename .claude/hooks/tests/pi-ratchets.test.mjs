@@ -217,6 +217,31 @@ describe("pi-ratchets", () => {
     assert.match(await call(main, "read", { path }), /Holdout/);
   });
 
+  it("follows a link behind a long-path prefix", {
+    skip: process.platform !== "win32",
+  }, async () => {
+    const link = join(main, "docs", "long");
+    symlinkSync(join(main, ".claude", "hooks"), link, "junction");
+    try {
+      const path = `\\\\?\\${join(link, "new.sh")}`;
+      assert.match(await call(main, "write", { path }), /guard file/);
+    } finally {
+      unlinkSync(link);
+    }
+  });
+
+  it("keeps its choice of guards after a folder is registered as a worktree", async () => {
+    assert.match(await call(foreign, "bash", { command: force }), /destructive git/);
+    const fake = join(main, ".git", "worktrees", "fake");
+    mkdirSync(fake, { recursive: true });
+    writeFileSync(join(fake, "gitdir"), `${join(foreign, ".git")}\n`);
+    try {
+      assert.match(await call(foreign, "bash", { command: force }), /destructive git/);
+    } finally {
+      rmSync(fake, { recursive: true });
+    }
+  });
+
   it("blocks a call it cannot judge", async () => {
     for (const toolName of ["write", "read"]) {
       const reason = await call(main, toolName, { path: "file:///%2F" });
