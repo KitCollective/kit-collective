@@ -1,6 +1,7 @@
 import "./offline-github.mjs";
 import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
+import { REVIEWERS } from "../lib/review-risk.mjs";
 import { ask } from "../non-claude-review.mjs";
 
 const realFetch = globalThis.fetch;
@@ -30,4 +31,9 @@ test("an empty answer is an error that says why", async () => {
     answerWith({ finish_reason: "length", message: { content } });
     await assert.rejects(ask("m", "text"), /^Error: m: empty answer \(finish_reason: length\)$/);
   }
+});
+
+// Nicklas allows these two reviewer models only, DeepSeek by its dated id.
+test("the reviewers are GLM and the dated DeepSeek", () => {
+  assert.deepEqual(REVIEWERS, ["z-ai/glm-5.3-flash", "deepseek/deepseek-v4.1-flash-1017"]);
 });
