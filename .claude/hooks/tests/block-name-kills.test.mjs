@@ -343,8 +343,136 @@ describe("Bash: trap and find -exec run their command", { concurrency: 8 }, () =
 });
 
 describe("Bash: kill -0 only asks whether a process lives", { concurrency: 8 }, () => {
-  expect("allow", "Bash", ["kill -0 $(pgrep -f server)", "pgrep node | xargs kill -0"]);
-  expect("deny", "Bash", ["kill -9 $(pgrep -f server)", "pgrep node | xargs kill -TERM"]);
+  expect("allow", "Bash", [
+    "kill -0 $(pgrep -f server)",
+    "pgrep node | xargs kill -0",
+    "kill -s 0 $(pgrep -f server)",
+    "kill -n 0 $(pgrep -f server)",
+    "kill --signal 0 $(pgrep -f server)",
+    "pgrep node | xargs kill -s 0",
+  ]);
+  expect("deny", "Bash", [
+    "kill -9 $(pgrep -f server)",
+    "pgrep node | xargs kill -TERM",
+    "kill -s 9 $(pgrep -f server)",
+    "kill -n 15 $(pgrep -f server)",
+  ]);
+});
+
+describe("a plain name where a kill takes an id is denied", { concurrency: 8 }, () => {
+  expect("deny", "PowerShell", [
+    "Stop-Process node",
+    "stop-process NODE",
+    "spps node",
+    "kill node",
+    "Stop-Process -Force node",
+    "Stop-Process -ErrorAction SilentlyContinue node",
+    "Stop-Process 'node'",
+    'Stop-Process "node.exe"',
+    "Microsoft.PowerShell.Management\\Stop-Process node",
+    "git status; spps node",
+    "git status | kill node",
+    "$x = Stop-Process node",
+    "pwsh -Command 'Stop-Process -Force node'",
+  ]);
+  expect("deny", "Bash", [
+    "kill node",
+    "kill -9 node",
+    "kill -TERM node",
+    "kill -s TERM node",
+    "kill 'node'",
+    "/usr/bin/kill node",
+    "sudo kill -9 node",
+    "git status; kill node",
+    "echo x | kill node",
+    'bash -c "kill node"',
+  ]);
+  expect("allow", "PowerShell", [
+    "Stop-Process 1234",
+    "Stop-Process 1234,5678",
+    "Stop-Process $x",
+    "Stop-Process $x.Id",
+    "Stop-Process $($p.Id)",
+    "Stop-Process ($p.Id)",
+    "Stop-Process @(1234, 5678)",
+    "Stop-Process -ErrorAction SilentlyContinue 1234",
+    "Stop-Process -ea 0 1234",
+    "Stop-Process -Confirm:$false 1234",
+    "Stop-Process -InputObject $p",
+    "Stop-Process -Id $serverPid -Force",
+    "kill $pid 2>$null",
+    "spps `$x",
+    "Write-Output kill",
+  ]);
+  expect("allow", "Bash", [
+    "kill 1234 5678",
+    "kill $x",
+    "kill $!",
+    'kill "$' + '{pids[@]}"',
+    "kill %1",
+    "kill %%",
+    "kill %vim",
+    "kill -- -1234",
+    "kill -9 -1234",
+    "kill $(cat server.pid)",
+    "kill `cat server.pid`",
+    "find . -name '*.pid' -exec kill {} \\;",
+    "xargs kill {} < pids.txt",
+    "kill -s TERM 1234",
+    "kill -n 9 1234",
+    "kill --signal TERM 1234",
+    "kill -l",
+    "kill -l 15",
+    "kill -l TERM",
+    "kill -L",
+    "kill --help",
+    "kill 1234 2>/dev/null",
+    "echo kill node",
+    "man kill",
+  ]);
+});
+
+describe("env -S, watch, ssh and fish -c run their command", { concurrency: 8 }, () => {
+  expect("deny", "Bash", [
+    "env -S 'pkill node'",
+    "env -S'pkill node'",
+    "env --split-string='pkill node'",
+    "env --split-string 'pkill node'",
+    "env -S 'FOO=1 killall node'",
+    "watch pkill node",
+    'watch "pkill node"',
+    "watch -n 5 pkill node",
+    "ssh host pkill node",
+    'ssh -i key host "pkill -f metro"',
+    "ssh -p 22 -l me host 'killall node'",
+    "fish -c 'pkill node'",
+  ]);
+  expect("allow", "Bash", [
+    "env -S 'echo pkill node'",
+    "env -S 'kill 1234'",
+    "watch -n 5 git status",
+    "watch 'ps aux | grep node'",
+    "ssh host",
+    "ssh -i key host 'kill 1234'",
+    "ssh host echo 'pkill node'",
+    "fish -c 'echo pkill node'",
+  ]);
+});
+
+describe("PowerShell: ForEach-Object calling Kill is a kill", { concurrency: 8 }, () => {
+  expect("deny", "PowerShell", [
+    "Get-Process node | % Kill",
+    "Get-Process node | % kill",
+    "Get-Process node | ForEach-Object Kill",
+    "Get-Process node | ForEach-Object -MemberName Kill",
+    "gps node | foreach Kill",
+    "Get-Process -Name node | % -MemberName Kill",
+  ]);
+  expect("allow", "PowerShell", [
+    "$p | % Kill",
+    "Get-Process node | % Name",
+    "Get-Process | ForEach-Object -MemberName Name",
+  ]);
 });
 
 describe("Monitor and payloads without a tool are read in both shells", { concurrency: 8 }, () => {
@@ -386,8 +514,8 @@ test("a long Markdown body is read quickly", async () => {
 
 // harness-v2/04's relative parity method: one list of spellings, each run through the ratchet
 // runner as a Bash and as a PowerShell command (the second also read rewritten). A spelling one
-// shell denies must be denied by every shell. `kill` and `ps` are left out: they are other
-// commands in each shell.
+// shell denies must be denied by every shell. `ps` is left out: it is another command in each
+// shell.
 const SHELLS = ["Bash", "PowerShell"];
 const DENIED = [
   "pkill node",
@@ -409,6 +537,15 @@ const DENIED = [
   "Write-Output $(pkill node)",
   "Get-Process node |\nStop-Process",
   "Get-Process node\n| Stop-Process",
+  "(Get-Process node).Kill()",
+  "Get-Process node | % Kill",
+  "Stop-Process node",
+  "spps -Force node",
+  "kill node",
+  "ssh host pkill node",
+  "watch pkill node",
+  "env -S 'pkill node'",
+  "sudo pkill node",
 ];
 const ALLOWED = [
   "taskkill /PID 1234 /F",
@@ -417,6 +554,9 @@ const ALLOWED = [
   'git commit -m "deny pkill and taskkill /IM"',
   "grep -rn pkill .claude/hooks",
   "Write-Output 'Stop-Process -Name node'",
+  "kill 1234",
+  "Stop-Process $p.Id",
+  "ssh host 'kill 1234'",
 ];
 
 describe("through the runner, every shell judges a spelling alike", () => {

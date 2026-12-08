@@ -11,30 +11,40 @@
 // `;` `&&` `||` `|` `&` and newlines, in `( )`, `{ }`, `$( )` and backticks (also inside double
 // quotes, a `case` pattern or an array), a `case` arm's body, a function's body, behind wrappers
 // (sudo, env, VAR=x, nohup, timeout, time, command, exec, xargs, wsl) and reserved words, in
-// `bash -c`, `cmd /c`, `pwsh -Command` and `-EncodedCommand`, `eval`, `Invoke-Expression`,
-// `trap`, `find -exec` (-execdir, -ok, -okdir), and a heredoc fed to a shell. A pipeline goes on
-// over blank lines and comments after a `|`, and onto a next line that starts with `|`. A Bash
-// tool command is read as Bash, a PowerShell one as PowerShell, anything else as both.
+// `bash -c`, `fish -c`, `cmd /c`, `pwsh -Command` and `-EncodedCommand`, `env -S`, `eval`,
+// `Invoke-Expression`, `trap`, `find -exec` (-execdir, -ok, -okdir), `watch`, `ssh host ...`,
+// and a heredoc fed to a shell. A pipeline goes on over blank lines and comments after a `|`, and
+// onto a next line that starts with `|`. A Bash tool command is read as Bash, a PowerShell one as
+// PowerShell, anything else as both.
 //
 // Denied: pkill, killall, taskkill /IM or /FI other than PID, tskill <name>, wmic process ...
-// delete|terminate, Stop-Process (spps, PowerShell's kill) -Name or -ProcessName, and a kill by id
-// fed by a lookup by name in the same pipeline or argument: `kill $(pgrep x)`,
+// delete|terminate, Stop-Process (spps, PowerShell's kill) -Name or -ProcessName, Stop-Process or
+// kill (either shell) whose target is a plain name (`Stop-Process node`, `kill -9 node`), and a
+// kill by id fed by a lookup by name in the same pipeline or argument: `kill $(pgrep x)`,
 // `pgrep x | xargs kill`, `Get-Process x | Stop-Process`, `(Get-Process x).Kill()`,
-// `Get-CimInstance Win32_Process ... | Invoke-CimMethod -MethodName Terminate`. `kill -0`, which
-// only asks whether a process lives, is not a kill.
+// `Get-Process x | % Kill`, `Get-CimInstance Win32_Process ... | Invoke-CimMethod -MethodName
+// Terminate`. PowerShell binds no bare word to -Name (it fails on -InputObject), so
+// `Stop-Process node` is denied as an attempt, not as a kill that would happen. A plain name is a
+// word of letters, digits, `_`, `.` and `-` that starts with a letter; ids, `$x`, `$( )`, `( )`,
+// job specs and `{}` are not. `kill -0`, `-s 0` and `-n 0` only ask whether a process lives, and
+// `kill -l` lists signals; neither is a kill.
 //
 // Not caught: a name or command built at runtime (`$c = 'pkill'; & $c`, `node -e`, a script
 // file), splatting (`Stop-Process @args`), a lookup kept in a variable and killed in a later
 // statement (`$p = Get-Process x; $p.Kill()`, `for p in $(pgrep x); do kill $p; done`), ids
 // parsed from `ps aux | grep` or `tasklist`, text piped into a shell (`echo ... | bash`),
-// Start-Process launching a killer, `start` and `^` escapes in a command word under cmd, and
-// `--%`. This stops the ordinary mistake; it is not a sandbox.
+// `start` and `^` escapes in a command word under cmd, and `--%`. The launchers above are a
+// closed list: any other program that runs a command for you is not read (`su -c`, `runuser`,
+// `script -c`, `parallel`, `tmux`, `screen`, `docker exec`, `kubectl exec`, `make`, package
+// scripts, `Start-Process`, `Start-Job`, `Invoke-Command`). This stops the ordinary mistake; it
+// is not a sandbox.
 //
 // Known false denies: the ratchet runner also reads a PowerShell command rewritten, and the
 // rewrite drops the quotes around one word, so `$tool = "pkill"` and `"pkill" | Set-Content x`
 // are denied there. A Monitor command is read as both shells, so Bash-only text such as a `case`
 // pattern or `[[ =~ (a|b) ]]` naming a killer is denied by the PowerShell reading. A Bash word
-// followed by `{` is read as a function's name, so `echo { pkill` is denied.
+// followed by `{` is read as a function's name, so `echo { pkill` is denied. `watch`, `ssh` and
+// `env -S` text is read with its words joined, so quoting inside it is lost.
 //
 // Stdin: hook JSON. Stdout: {"permission":"allow"|"deny"}. Exit 2 = deny. A payload it cannot
 // read is a deny; a crash prints no verdict, which the runner denies.
@@ -47,6 +57,7 @@ const SHELL_GRAMMAR = {
   dash: "bash",
   ksh: "bash",
   ash: "bash",
+  fish: "bash",
   cmd: "cmd",
   powershell: "pwsh",
   pwsh: "pwsh",
@@ -66,7 +77,7 @@ const RESERVED = {
 const WRAPPERS = {
   sudo: ["-u", "-g", "-C", "-h", "-p", "-U", "-r", "-t", "-D", "-T"],
   doas: ["-u", "-C"],
-  env: ["-u", "-C", "-S"],
+  env: ["-u", "-C"],
   nohup: [],
   timeout: ["-s", "-k"],
   time: [],
@@ -80,6 +91,35 @@ const WRAPPERS = {
   busybox: [],
   wsl: ["-d", "-u", "--distribution", "--user", "--cd"],
 };
+
+// Programs that run their other words as a shell command: the options that take a value, and
+// how many words (the host) stand before the command.
+const LAUNCHERS = {
+  watch: { values: ["-n", "--interval", "-q", "--equexit"], before: 0 },
+  ssh: { values: [..."BbcDEeFIiJLlmOoPpQRSWw"].map((letter) => `-${letter}`), before: 1 },
+};
+
+// Bash kill's options that take a value, and how many.
+const KILL_VALUES = { "-s": 1, "-n": 1, "--signal": 1, "-q": 1, "--queue": 1, "--timeout": 2 };
+// Stop-Process's and the common parameters that take a value.
+const STOP_VALUES = [
+  "id",
+  "inputobject",
+  "erroraction",
+  "warningaction",
+  "informationaction",
+  "progressaction",
+  "errorvariable",
+  "warningvariable",
+  "informationvariable",
+  "outvariable",
+  "outbuffer",
+  "pipelinevariable",
+];
+const STOP_VALUE_ALIASES = ["ea", "wa", "infa", "proga", "ev", "wv", "iv", "ov", "ob", "pv"];
+
+/** A word that can only be a process name, not an id, a variable, a job or a substitution. */
+const isPlainName = (word) => /^[A-Za-z_][\w.-]*$/.test(word ?? "");
 
 const STOP_PROCESS = new Set(["stop-process", "spps"]);
 const GET_PROCESS = new Set(["get-process", "gps"]);
@@ -100,8 +140,11 @@ const base = (word) =>
     .toLowerCase()
     .replace(/\.(exe|com)$/, "");
 
-/** The words from the command name on: reserved words, assignments and wrappers dropped. */
-function strip(words, grammar) {
+/**
+ * The words from the command name on: reserved words, assignments and wrappers dropped. `env -S`
+ * text goes to `nested` as Bash, with the words after it.
+ */
+function strip(words, grammar, nested = []) {
   const rest = [...words];
   while (rest.length > 0) {
     const name = base(rest[0]);
@@ -114,7 +157,7 @@ function strip(words, grammar) {
       rest.shift();
     } else if (grammar === "pwsh" && rest[0].startsWith("$") && /^[-+*/]?=$/.test(rest[1] ?? "")) {
       rest.splice(0, 2);
-    } else if (grammar !== "pwsh" && Object.hasOwn(WRAPPERS, name)) {
+    } else if (Object.hasOwn(WRAPPERS, name)) {
       if (name === "command" && /^-[vV]$/.test(rest[1] ?? "")) {
         return [];
       }
@@ -123,6 +166,12 @@ function strip(words, grammar) {
         const option = rest.shift();
         if (option === "--") {
           break;
+        }
+        const split = /^(?:-S|--split-string=?)(.*)$/s.exec(name === "env" ? option : "");
+        if (split) {
+          const text = split[1] || rest.shift() || "";
+          nested.push([[text, ...rest].join(" "), "bash"]);
+          return [];
         }
         if (WRAPPERS[name].includes(option)) {
           rest.shift();
@@ -153,6 +202,11 @@ const prefixOf = (word, full, shortest = 1) => {
   return given.length >= shortest && full.startsWith(given);
 };
 
+/** `-Id`, `-ea` and the like: the next word is the parameter's value, not a process. */
+const stopTakesValue = (word) =>
+  STOP_VALUE_ALIASES.includes(word.slice(1).toLowerCase()) ||
+  STOP_VALUES.some((full) => prefixOf(word, full));
+
 /** What a shell's arguments run: [text, grammar] or null. */
 function nestedShell(grammar, args) {
   if (grammar === "bash") {
@@ -179,7 +233,7 @@ function nestedShell(grammar, args) {
  */
 function analyse(words, grammar) {
   const found = { name: null, killer: null, lookup: false, nested: [] };
-  const rest = strip(words, grammar);
+  const rest = strip(words, grammar, found.nested);
   if (rest.length === 0) {
     return found;
   }
@@ -192,6 +246,13 @@ function analyse(words, grammar) {
     if (nested) {
       found.nested.push(nested);
     }
+  } else if (Object.hasOwn(LAUNCHERS, name)) {
+    const { values, before } = LAUNCHERS[name];
+    let at = 0;
+    while (args[at]?.startsWith("-")) {
+      at += values.includes(args[at]) ? 2 : 1;
+    }
+    found.nested.push([args.slice(at + before).join(" "), "bash"]);
   } else if (name === "eval" && grammar === "bash") {
     found.nested.push([args.join(" "), "bash"]);
   } else if (name === "invoke-expression" || name === "iex") {
@@ -234,10 +295,38 @@ function analyse(words, grammar) {
       found.name = "wmic process delete";
     }
   } else if (STOP_PROCESS.has(name) || (name === "kill" && grammar === "pwsh")) {
-    found.name = args.some(isNameParameter) ? "Stop-Process -Name" : null;
+    const positional = args.filter(
+      (arg, at) => !arg.startsWith("-") && !stopTakesValue(args[at - 1] ?? ""),
+    );
+    if (args.some(isNameParameter)) {
+      found.name = "Stop-Process -Name";
+    } else if (isPlainName(positional[0])) {
+      found.name = "Stop-Process <name>";
+    }
     found.killer = "Stop-Process";
   } else if (name === "kill") {
-    found.killer = args[0] === "-0" ? null : "kill";
+    let probe = false;
+    const targets = [];
+    for (let at = 0; at < args.length; at += 1) {
+      const arg = args[at];
+      if (/^(-[lLV]|--(list|table|help|version))$/.test(arg)) {
+        return found;
+      }
+      probe ||= arg === "-0" || (Object.hasOwn(KILL_VALUES, arg) && args[at + 1] === "0");
+      if (Object.hasOwn(KILL_VALUES, arg)) {
+        at += KILL_VALUES[arg];
+      } else if (!arg.startsWith("-")) {
+        targets.push(arg);
+      }
+    }
+    if (!probe) {
+      found.name = targets.some(isPlainName) ? "kill <name>" : null;
+      found.killer = "kill";
+    }
+  } else if (name === "%" || name === "foreach-object") {
+    found.killer = lower.some((arg) => arg === "kill" || arg === "terminate")
+      ? `${name} Kill`
+      : null;
   } else if (["invoke-cimmethod", "icim", "invoke-wmimethod"].includes(name)) {
     found.killer = lower.some((arg) => arg.includes("terminate")) ? name : null;
   } else if (["remove-ciminstance", "rcie", "remove-wmiobject", "rwmi"].includes(name)) {
@@ -249,7 +338,7 @@ function analyse(words, grammar) {
   } else if (["get-ciminstance", "gcim", "get-wmiobject", "gwmi"].includes(name)) {
     found.lookup = lower.some((arg) => arg.includes("win32_process"));
   }
-  if (!found.killer && rest.some((word) => /^(\$\S*)?\.(kill|terminate)$/i.test(word))) {
+  if (!found.killer && rest.some((word) => /^(\$\S*)?\.(kill|terminate)(\(\))?$/i.test(word))) {
     found.killer = ".Kill()";
   }
   return found;
