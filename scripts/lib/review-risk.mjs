@@ -27,7 +27,7 @@ export function highRiskFiles(files) {
 }
 
 /** Reviewer models, in order. High risk runs both; otherwise the first that answers. */
-export const REVIEWERS = ["z-ai/glm-5.3-flash", "deepseek/deepseek-v4.1-flash"];
+export const REVIEWERS = ["z-ai/glm-5.3-flash", "deepseek/deepseek-v4.1-flash-1017"];
 
 /**
  * Last line of the model's answer must be exactly `VERDICT: APPROVE` or `VERDICT: CHANGES`.
