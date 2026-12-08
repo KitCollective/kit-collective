@@ -16,6 +16,7 @@
  * MERGE_GROUP_BASE_SHA / MERGE_GROUP_HEAD_SHA (queue). Names only; values live in Actions secrets.
  */
 import { execFileSync } from "node:child_process";
+import { pathToFileURL } from "node:url";
 import { decide, highRiskFiles, parseVerdict, REVIEWERS } from "./lib/review-risk.mjs";
 
 export const CHECK_NAME = "non-claude-review";
@@ -37,7 +38,10 @@ function prompt(pr, diff, highRisk) {
   ].join("\n");
 }
 
-async function ask(model, text) {
+// Counts the model's thinking too. At 4000 both reviewers used it all and wrote nothing.
+const MAX_ANSWER_TOKENS = 64_000;
+
+export async function ask(model, text) {
   const res = await fetch("https://openrouter.ai/api/v1/chat/completions", {
     method: "POST",
     headers: {
@@ -46,7 +50,7 @@ async function ask(model, text) {
     },
     body: JSON.stringify({
       model,
-      max_tokens: 4000,
+      max_tokens: MAX_ANSWER_TOKENS,
       messages: [{ role: "user", content: text }],
       // Public repo, but still: no provider that trains on or logs prompts.
       provider: { data_collection: "deny" },
@@ -54,7 +58,12 @@ async function ask(model, text) {
   });
   if (!res.ok) throw new Error(`${model}: HTTP ${res.status}`);
   const json = await res.json();
-  return json.choices?.[0]?.message?.content ?? "";
+  const choice = json.choices?.[0];
+  const answer = choice?.message?.content ?? "";
+  if (!answer.trim()) {
+    throw new Error(`${model}: empty answer (finish_reason: ${choice?.finish_reason})`);
+  }
+  return answer;
 }
 
 function writeCheck(sha, conclusion, summary, text) {
@@ -141,7 +150,7 @@ function queue() {
   console.log(`queue: ${CHECK_NAME} ok for ${numbers.map((n) => `#${n}`).join(", ")}`);
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   const [mode, number] = process.argv.slice(2);
   if (mode === "review" && number) await review(number);
   else if (mode === "queue") queue();
