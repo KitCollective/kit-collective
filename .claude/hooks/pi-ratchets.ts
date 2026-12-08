@@ -53,9 +53,12 @@ function isOwnWorktree(folder: string): boolean {
   }
 }
 
-/** `path` as Pi's file tools read it, with the links of the part that exists resolved. */
-function target(cwd: string, path: string): string {
-  const absolute = resolve(cwd, path.replace(/^@/, "").replace(/^~(?=$|[\\/])/, homedir()));
+/** `path` as Pi's file tools read it. */
+const spelled = (cwd: string, path: string) =>
+  resolve(cwd, path.replace(/^@/, "").replace(/^~(?=$|[\\/])/, homedir()));
+
+/** `absolute` with the links of the part that exists resolved. */
+function linked(absolute: string): string {
   let rest = "";
   for (let dir = absolute; ; dir = dirname(dir)) {
     try {
@@ -130,8 +133,12 @@ export default function piRatchets(pi: ExtensionAPI) {
     const input: ToolInput = event.input;
 
     if (event.toolName === "edit" || event.toolName === "write") {
-      const path = target(ctx.cwd, String(input.path ?? "")).replace(/\\/g, "/");
-      if (!GUARD_FILE.test(path)) return;
+      // Both names: a link can lead into a guard folder, and a guard file can be a link out of it.
+      const named = spelled(ctx.cwd, String(input.path ?? ""));
+      const path = [named, linked(named)]
+        .map((candidate) => candidate.replace(/\\/g, "/"))
+        .find((candidate) => GUARD_FILE.test(candidate));
+      if (!path) return;
       return {
         block: true,
         reason: `BLOCKED: ${path} is a guard file. Pi does not edit guard files; ask Nicklas.`,

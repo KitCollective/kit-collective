@@ -2,7 +2,16 @@
 // scratch checkout, so no test touches this checkout's guard-file records.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { cpSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import {
+  cpSync,
+  mkdirSync,
+  mkdtempSync,
+  realpathSync,
+  rmSync,
+  symlinkSync,
+  unlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { after, before, describe, it } from "node:test";
@@ -94,6 +103,22 @@ describe("pi-ratchets", () => {
       for (const toolName of ["edit", "write"]) {
         assert.match(await call(main, toolName, { path }), /guard file/, `${toolName} ${path}`);
       }
+    }
+  });
+
+  it("blocks writing a guard file that is a link to a file elsewhere", async (t) => {
+    const link = join(main, ".claude", "hooks", "linked.sh");
+    writeFileSync(join(outside, "target.sh"), "exit 0\n");
+    try {
+      symlinkSync(join(outside, "target.sh"), link, "file");
+    } catch (error) {
+      if (error.code === "EPERM") return t.skip("this machine cannot create links");
+      throw error;
+    }
+    try {
+      assert.match(await call(main, "write", { path: ".claude/hooks/linked.sh" }), /guard file/);
+    } finally {
+      unlinkSync(link);
     }
   });
 
