@@ -17,16 +17,20 @@
 // onto a next line that starts with `|`. A Bash tool command is read as Bash, a PowerShell one as
 // PowerShell, anything else as both.
 //
-// Denied: pkill, killall, taskkill /IM or /FI other than PID, tskill <name>, wmic process ...
-// delete|terminate, Stop-Process (spps, PowerShell's kill) -Name or -ProcessName, Stop-Process or
-// kill (either shell) whose target is a plain name (`Stop-Process node`, `kill -9 node`), and a
-// kill by id fed by a lookup by name in the same pipeline or argument: `kill $(pgrep x)`,
-// `pgrep x | xargs kill`, `Get-Process x | Stop-Process`, `(Get-Process x).Kill()`,
+// Denied: pkill, killall, taskkill /IM, taskkill /FI unless the filter is exactly `PID eq <one
+// number>` (any case, extra spaces; `PID ne 1234`, a list, a variable or a `/FI` with no value
+// is denied), tskill <name>, wmic process ... delete|terminate, Stop-Process (spps, PowerShell's
+// kill) -Name or -ProcessName, Stop-Process or kill (either shell) whose target is a plain name
+// (`Stop-Process node`, `kill -9 node`), Bash kill with `-1` as a target (after a signal, `--` or
+// an id: `kill -9 -1`, `kill -- -1`), which signals every process you own; a first `-1` is SIGHUP
+// (`kill -1 1234`), and a kill by id fed by a lookup by name in the same pipeline or argument:
+// `kill $(pgrep x)`, `pgrep x | xargs kill`, `Get-Process x | Stop-Process`, `(Get-Process x).Kill()`,
 // `Get-Process x | % Kill`, `Get-CimInstance Win32_Process ... | Invoke-CimMethod -MethodName
 // Terminate`. PowerShell binds no bare word to -Name (it fails on -InputObject), so
 // `Stop-Process node` is denied as an attempt, not as a kill that would happen. A plain name is a
 // word of letters, digits, `_`, `.` and `-` that starts with a letter; ids, `$x`, `$( )`, `( )`,
-// job specs and `{}` are not. `kill -0`, `-s 0` and `-n 0` only ask whether a process lives, and
+// job specs and `{}` are not. `kill -0`, `-s 0`, `-n 0`, `--signal 0` and `--signal=0` only ask
+// whether a process lives, and
 // `kill -l` lists signals; neither is a kill.
 //
 // Not caught: a name or command built at runtime (`$c = 'pkill'; & $c`, `node -e`, a script
@@ -45,6 +49,10 @@
 // pattern or `[[ =~ (a|b) ]]` naming a killer is denied by the PowerShell reading. A Bash word
 // followed by `{` is read as a function's name, so `echo { pkill` is denied. `env -S` text is
 // read as Bash, though env only splits it into words, so `env -S 'echo a; pkill x'` is denied.
+// A variable in a PID filter is denied (`taskkill /FI "PID eq $pid"`); `taskkill /PID $pid` is the
+// way. Under `cmd /c` the words after it are joined without their quotes, so a filter given as
+// its own shell word (`cmd /c taskkill /FI "PID eq 1234"`) reads as `PID` alone and is denied;
+// quote the whole cmd text (`cmd /c 'taskkill /FI "PID eq 1234"'`) or use /PID.
 //
 // Stdin: hook JSON. Stdout: {"permission":"allow"|"deny"}. Exit 2 = deny. A payload it cannot
 // read is a deny; a crash prints no verdict, which the runner denies.
@@ -282,7 +290,7 @@ function analyse(words, grammar) {
       const option = /^(?:\/{1,2}|-)(im|fi)(?::(.*))?$/i.exec(args[i]);
       if (option?.[1].toLowerCase() === "im") {
         found.name = "taskkill /IM";
-      } else if (option && !/^\s*pid\s/i.test(option[2] ?? args[i + 1] ?? "")) {
+      } else if (option && !/^\s*pid\s+eq\s+\d+\s*$/i.test(option[2] ?? args[i + 1] ?? "")) {
         found.name = "taskkill /FI";
       }
     }
@@ -306,21 +314,32 @@ function analyse(words, grammar) {
     found.killer = "Stop-Process";
   } else if (name === "kill") {
     let probe = false;
+    let everyone = false;
     const targets = [];
     for (let at = 0; at < args.length; at += 1) {
       const arg = args[at];
       if (/^(-[lLV]|--(list|table|help|version))$/.test(arg)) {
         return found;
       }
-      probe ||= arg === "-0" || (Object.hasOwn(KILL_VALUES, arg) && args[at + 1] === "0");
+      probe ||=
+        arg === "-0" ||
+        arg === "--signal=0" ||
+        (Object.hasOwn(KILL_VALUES, arg) && args[at + 1] === "0");
       if (Object.hasOwn(KILL_VALUES, arg)) {
         at += KILL_VALUES[arg];
+      } else if (at > 0 && /^-0*1$/.test(arg)) {
+        // only a first `-1` is a signal (SIGHUP); after a signal, `--` or an id it is every process
+        everyone = true;
       } else if (!arg.startsWith("-")) {
         targets.push(arg);
       }
     }
     if (!probe) {
-      found.name = targets.some(isPlainName) ? "kill <name>" : null;
+      found.name = everyone
+        ? "kill -1 (every process you own)"
+        : targets.some(isPlainName)
+          ? "kill <name>"
+          : null;
       found.killer = "kill";
     }
   } else if (name === "%" || name === "foreach-object") {

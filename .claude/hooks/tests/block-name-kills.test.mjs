@@ -475,6 +475,81 @@ describe("PowerShell: ForEach-Object calling Kill is a kill", { concurrency: 8 }
   ]);
 });
 
+describe("taskkill /FI is allowed only as PID eq one number", { concurrency: 8 }, () => {
+  expect("deny", "Bash", [
+    'taskkill /F /FI "PID ne 1234"',
+    'taskkill //F //FI "PID ne 1234"',
+    'taskkill -F -FI "PID ne 1234"',
+    'taskkill //F //FI "PID gt 1234"',
+    'taskkill //F //FI "PID lt 1234"',
+    'taskkill //F //FI "PID ge 1"',
+    'taskkill //F //FI "PID le 99999"',
+    'taskkill //F //FI "PID eq $pid"',
+    'taskkill //F //FI "PID eq 1234,5678"',
+    'taskkill //F //FI "PID eq 1234 5678"',
+    'taskkill //F //FI "PID eq 1234" //FI "PID ne 1"',
+    "taskkill //F //FI",
+    'cmd /c taskkill /F /FI "PID ne 1234"',
+    "cmd //c 'taskkill //F //FI \"PID ne 1234\"'",
+    'cmd //c "taskkill //F //FI \\"PID gt 0\\""',
+  ]);
+  expect("deny", "PowerShell", [
+    'taskkill /F /FI "PID ne 1234"',
+    "taskkill.exe /F /FI 'PID gt 0'",
+    'taskkill -F -FI "PID le 99999"',
+    'taskkill /F /FI "PID eq $pid"',
+    "taskkill /F /FI",
+    "cmd /c 'taskkill /F /FI \"PID ne 1234\"'",
+  ]);
+  expect("allow", "Bash", [
+    'taskkill //F //FI "PID eq 1234"',
+    'taskkill /F /FI "pid EQ 1234"',
+    'taskkill -F -FI "  PID   eq   1234 "',
+    "cmd //c 'taskkill //F //FI \"PID eq 1234\"'",
+  ]);
+  expect("allow", "PowerShell", [
+    'taskkill /F /FI "PID eq 1234"',
+    "taskkill.exe /FI 'pid eq 1234' /T",
+    "cmd /c 'taskkill /F /FI \"PID eq 1234\"'",
+  ]);
+});
+
+describe("Bash: kill --signal=0 is a probe", { concurrency: 8 }, () => {
+  expect("allow", "Bash", [
+    "kill --signal=0 $(pgrep -f server)",
+    "pgrep node | xargs kill --signal=0",
+  ]);
+  expect("deny", "Bash", [
+    "kill --signal=9 $(pgrep -f server)",
+    "kill --signal=TERM $(pgrep -f server)",
+  ]);
+});
+
+describe("Bash: kill with -1 as a target signals every process", { concurrency: 8 }, () => {
+  expect("deny", "Bash", [
+    "kill -9 -1",
+    "kill -- -1",
+    "kill -s KILL -1",
+    "kill -TERM -1",
+    "kill -1 -1",
+    "kill -n 9 -1",
+    "kill --signal KILL -1",
+    "kill --signal=KILL -1",
+    "kill -9 -- -1",
+    "kill 1234 -1",
+    "sudo kill -9 -1",
+    "bash -c 'kill -9 -1'",
+  ]);
+  expect("allow", "Bash", [
+    "kill -1 1234",
+    "kill -1",
+    "kill -- -1234",
+    "kill -9 -1234",
+    "kill -0 -1",
+    "kill -HUP 1234",
+  ]);
+});
+
 describe("Monitor and payloads without a tool are read in both shells", { concurrency: 8 }, () => {
   expect("deny", "Monitor", ["pkill node", "Stop-Process -Name node", "ps node | kill"]);
   expect("deny", undefined, ["taskkill //IM node.exe", "Get-Process node | Stop-Process"]);
@@ -524,6 +599,8 @@ const DENIED = [
   "taskkill /F /im node.exe",
   "TASKKILL.EXE -IM node.exe",
   'taskkill /FI "IMAGENAME eq node.exe"',
+  'taskkill /F /FI "PID ne 1234"',
+  "taskkill /F /FI 'PID gt 0'",
   "Stop-Process -Name node",
   "spps -Name node",
   "Get-Process node | Stop-Process",
@@ -549,6 +626,7 @@ const DENIED = [
 ];
 const ALLOWED = [
   "taskkill /PID 1234 /F",
+  'taskkill /F /FI "PID eq 1234"',
   "Stop-Process -Id 1234",
   "echo 'pkill node'",
   'git commit -m "deny pkill and taskkill /IM"',
