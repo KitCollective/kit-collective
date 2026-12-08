@@ -6,9 +6,11 @@
 // .claude or .cursor when either is a link. The accepted content of each is one record in
 // <git dir>/kc-guard-files/, replaced by an atomic rename, so calls running at once need no lock.
 // The first call of a checkout accepts the files as they are, byte for byte, unless one is
-// unreadable: that is reported, and the first call after it is readable accepts them. A link is
-// followed: its target and what is behind it are compared. Only regular files are read, and none is
-// waited on: anything else where a file is expected, or a folder reached twice, is reported.
+// not read: that is reported, and the first call after it is read accepts them. A link is compared
+// by its target and, for a link to a file, that file's content; a link to a folder is not entered.
+// Only regular files are read, and none is waited on: anything else where a file is expected is
+// reported. Each call lists at most MAX_NAMES names and reads at most MAX_BYTES: a folder or file
+// past that is reported as not read, and the changed guard files are still named.
 //
 // Claude Code hook events (payload on stdin):
 // - PreToolUse, PostToolUse and PostToolUseFailure of a shell tool: a guard file other than
@@ -22,7 +24,9 @@
 // Not caught: the session runs as the OS user that owns these records and this file, so a command
 // that acts on the check's own records or entry points can mark its own change accepted. A command
 // that writes a guard file while an editing tool edits it, between the tool's write and its
-// after-hook, has its change accepted with the edit.
+// after-hook, has its change accepted with the edit. A change behind a link to a folder. A guard
+// path on a file system that does not answer stalls the call in the system; the hook's timeout then
+// ends it.
 //
 // Nicklas allows a change from his own terminal: `node <checkout>/.claude/hooks/guard-files.mjs
 // allow` lists it with its code, `... allow <code>` accepts exactly that change. Refused in a
@@ -34,10 +38,11 @@ import {
   fstatSync,
   lstatSync,
   mkdirSync,
+  opendirSync,
   openSync,
-  readdirSync,
   readFileSync,
   readlinkSync,
+  readSync,
   realpathSync,
   renameSync,
   rmSync,
@@ -54,6 +59,12 @@ const EDIT_TOOLS = ["Edit", "MultiEdit", "Write", "NotebookEdit"];
 const GUARD =
   /^(\.claude\/hooks(\/.*)?|\.claude\/settings(\.[\w-]+)*\.json|\.cursor\/hooks(\/.*)?|\.cursor\/hooks\.json|\.claude|\.cursor)$/i;
 const UNREADABLE = "unreadable";
+const TOO_LARGE = "too large to read";
+const TOO_MANY = "too many files to read";
+const NOT_READ = [UNREADABLE, TOO_LARGE, TOO_MANY];
+const MAX_NAMES = 2000;
+const MAX_BYTES = 16 * 2 ** 20;
+const SHOWN = 40;
 // A path printed inside a command: nothing a shell expands in double quotes.
 const SAFE = /^[\w./\\: @+-]+$/;
 const { O_RDONLY, O_NONBLOCK = 0, O_NOFOLLOW = 0 } = constants;
@@ -61,6 +72,7 @@ const { O_RDONLY, O_NONBLOCK = 0, O_NOFOLLOW = 0 } = constants;
 let GIT;
 let RECORDS;
 let EDITS;
+let bytesLeft = MAX_BYTES;
 
 function deny(reason) {
   process.stderr.write(`${reason}\n`);
@@ -69,17 +81,50 @@ function deny(reason) {
 
 const sha = (data) => createHash("sha256").update(data).digest("hex");
 
-/** A regular file's bytes. Anything else (pipe, device, folder, unfollowed link) fails at once. */
+const fail = (message, code) => Object.assign(new Error(message), { code });
+
+/**
+ * A regular file's bytes, charged to what this call may read. Anything else (pipe, device, folder,
+ * unfollowed link) fails at once.
+ */
 function readRegular(path, follow = false) {
   const fd = openSync(path, O_RDONLY | O_NONBLOCK | (follow ? 0 : O_NOFOLLOW));
   try {
     const stat = fstatSync(fd);
     if (!stat.isFile()) {
-      throw new Error(`${path} is not a regular file`);
+      throw fail(`${path} is not a regular file`, stat.isDirectory() ? "EISDIR" : "EINVAL");
     }
-    return readFileSync(fd);
+    const chunks = [];
+    let total = 0;
+    for (let n = 1; n > 0; total += n) {
+      if (stat.size > bytesLeft || total > bytesLeft) {
+        throw fail(`${path} is more than the check reads`, "TOO_LARGE");
+      }
+      const chunk = Buffer.alloc(Math.min(2 ** 16, bytesLeft - total + 1));
+      n = readSync(fd, chunk);
+      chunks.push(chunk.subarray(0, n));
+    }
+    bytesLeft -= total;
+    return Buffer.concat(chunks);
   } finally {
     closeSync(fd);
+  }
+}
+
+/** The names in `dir`, sorted, or undefined when there are more than `limit`. */
+function list(dir, limit) {
+  const handle = opendirSync(dir);
+  try {
+    const names = [];
+    for (let found = handle.readSync(); found !== null; found = handle.readSync()) {
+      if (names.length === limit) {
+        return undefined;
+      }
+      names.push(found.name);
+    }
+    return names.sort();
+  } finally {
+    handle.closeSync();
   }
 }
 
@@ -109,7 +154,7 @@ const linkOf = (absolute) =>
 
 /**
  * What one path that is not a folder is now: a file's hash, a link's target and the hash of the
- * file behind it, a link to nothing, or unreadable.
+ * file behind it, a link to a folder or to nothing, or not read.
  */
 function entry(path) {
   const absolute = join(ROOT, path);
@@ -119,61 +164,77 @@ function entry(path) {
     try {
       data = readRegular(absolute, link !== "");
     } catch (error) {
-      if (link !== "" && error.code === "ENOENT") {
+      if (link !== "" && (error.code === "ENOENT" || error.code === "EISDIR")) {
         return link;
       }
       throw error;
     }
     return `${link && `${link} `}file:${sha(data.toString("latin1"))}`;
   } catch (error) {
-    return error.code === "ENOENT" ? undefined : UNREADABLE;
+    return error.code === "ENOENT"
+      ? undefined
+      : error.code === "TOO_LARGE"
+        ? TOO_LARGE
+        : UNREADABLE;
   }
 }
 
-/** Every guard file in the checkout now, by its path from the root with `/`. */
-function current() {
+/**
+ * Every guard file in the checkout now, by its path from the root with `/`. `.claude` and `.cursor`
+ * are entered also when they are links; no other link is. A path of `known` inside a folder with
+ * too many files to read is read on its own, so its change is still named.
+ */
+function current(known = {}) {
   const files = {};
-  const folders = new Set();
-  const visit = (path) => {
+  const unlisted = [];
+  let namesLeft = MAX_NAMES;
+  const read = (path) => {
+    const value = entry(path);
+    if (value !== undefined) {
+      files[path] = value;
+    }
+  };
+  const visit = (path, top) => {
     const absolute = join(ROOT, path);
     let names;
     try {
       const link = linkOf(absolute);
-      const stat = statSync(absolute);
-      if (!stat.isDirectory()) {
-        files[path] = entry(path);
+      if ((link !== "" && !top) || !statSync(absolute).isDirectory()) {
+        read(path);
         return;
       }
-      const folder = `${stat.dev}:${stat.ino}`;
-      if (folders.has(folder)) {
-        files[path] = UNREADABLE; // a folder reached twice, as through a loop
-        return;
-      }
-      folders.add(folder);
       if (link !== "") {
         files[path] = link;
       }
-      names = readdirSync(absolute).sort();
+      names = list(absolute, namesLeft);
     } catch (error) {
-      if (error.code !== "ENOENT") {
-        files[path] = UNREADABLE;
+      if (error.code === "ENOENT") {
+        read(path); // a link to nothing, or nothing
       } else {
-        const value = entry(path); // a link to nothing, or nothing
-        if (value !== undefined) {
-          files[path] = value;
-        }
+        files[path] = UNREADABLE;
       }
       return;
     }
+    if (names === undefined) {
+      files[path] = TOO_MANY;
+      unlisted.push(`${path}/`);
+      return;
+    }
+    namesLeft -= names.length;
     for (const name of names) {
       const child = `${path}/${name}`;
-      if ((path !== ".claude" && path !== ".cursor") || GUARD.test(child)) {
-        visit(child);
+      if (!top || GUARD.test(child)) {
+        visit(child, false);
       }
     }
   };
-  visit(".claude");
-  visit(".cursor");
+  visit(".claude", true);
+  visit(".cursor", true);
+  for (const path of Object.keys(known)) {
+    if (!(path in files) && unlisted.some((folder) => path.startsWith(folder))) {
+      read(path);
+    }
+  }
   return files;
 }
 
@@ -221,19 +282,23 @@ function start(files) {
 
 /**
  * The accepted guard files, from their records. Before the first acceptance, the files as they
- * are, without the unreadable ones: those are reported and nothing is accepted.
+ * are, without those not read: they are reported and nothing is accepted.
  */
 function accepted() {
   if (!started()) {
     const now = current();
-    const readable = Object.entries(now).filter(([, value]) => value !== UNREADABLE);
+    const readable = Object.entries(now).filter(([, value]) => !NOT_READ.includes(value));
     if (readable.length < Object.keys(now).length) {
       return Object.fromEntries(readable);
     }
     start(now);
   }
   const files = {};
-  for (const name of readdirSync(RECORDS)) {
+  const names = list(RECORDS, MAX_NAMES);
+  if (names === undefined) {
+    throw new Error(`${RECORDS} holds more records than the check reads`);
+  }
+  for (const name of names) {
     let record;
     try {
       record = JSON.parse(readRegular(join(RECORDS, name)).toString("utf8"));
@@ -258,14 +323,13 @@ function changes(before, now) {
     .filter((path) => before[path] !== now[path])
     .map((path) => ({
       path,
-      how:
-        now[path] === UNREADABLE
-          ? "unreadable"
-          : before[path] === undefined
-            ? "added"
-            : now[path] === undefined
-              ? "removed"
-              : "changed",
+      how: NOT_READ.includes(now[path])
+        ? now[path]
+        : before[path] === undefined
+          ? "added"
+          : now[path] === undefined
+            ? "removed"
+            : "changed",
     }));
 }
 
@@ -281,24 +345,41 @@ const allowRoute = (code) =>
     ? `in his own terminal:\n  $ node "${CHECKER}" allow ${code}\n`
     : `${CHECKER} with node and the arguments "allow ${code}", in his own terminal.\n`;
 
+/** Whether a change holds a path that was not read, which cannot be accepted. */
+const unread = (found) => found.some(({ how }) => NOT_READ.includes(how));
+
+const NOT_READ_WAY_OUT =
+  "What was not read cannot be allowed: Nicklas makes it readable, or moves what is too large or " +
+  "has too many files out of the guard folders";
+
 function report(before, now, found) {
+  // Changed and removed files first, then what was not read, then what was added.
+  const rank = ({ how }) => (how === "added" ? 2 : NOT_READ.includes(how) ? 1 : 0);
+  const lines = found
+    .toSorted((a, b) => rank(a) - rank(b))
+    .map(({ path, how }) => `  ${how}: ${path}\n`);
+  const shown =
+    lines.length > SHOWN
+      ? [...lines.slice(0, SHOWN - 1), `  and ${lines.length - SHOWN + 1} more\n`]
+      : lines;
   return (
     "BLOCKED: guard files differ from what was accepted, whatever command changed them:\n" +
-    found.map(({ path, how }) => `  ${how}: ${path}\n`).join("") +
+    shown.join("") +
     "Shell commands in this checkout are denied, in every session, until these files are as " +
     "accepted or Nicklas allows the change. Nothing was restored or removed.\n" +
     "To go back, write each file to its accepted content with the editing tools if you know it; " +
-    "otherwise stop and ask Nicklas. An added file he removes, an unreadable one he makes " +
-    "readable. No command is printed for that: the accepted content is not always the committed " +
-    "one.\n" +
-    `To keep the change, Nicklas runs ${allowRoute(codeOf(before, now, found))}` +
+    "otherwise stop and ask Nicklas. An added file he removes. No command is printed for that: " +
+    "the accepted content is not always the committed one.\n" +
+    (unread(found)
+      ? `${NOT_READ_WAY_OUT}; the next shell command then names what is left.\n`
+      : `To keep the change, Nicklas runs ${allowRoute(codeOf(before, now, found))}`) +
     "A branch switch, merge or pull that brings other guard files stops here once too."
   );
 }
 
 function onShell(event) {
   const before = accepted();
-  const now = current();
+  const now = current(before);
   const found = changes(before, now);
   if (found.length > 0) {
     const lead = event === "PreToolUse" ? "" : "The command just run left guard files changed.\n";
@@ -374,8 +455,9 @@ function onEdit(event, payload) {
       return;
     }
     rmSync(pending, { force: true });
-    if (marked === path) {
-      keep(path, entry(path));
+    const value = entry(path);
+    if (marked === path && !NOT_READ.includes(value)) {
+      keep(path, value);
     }
   }
 }
@@ -387,16 +469,17 @@ function refuse(reason) {
 
 function allowCommand(code) {
   const before = accepted();
-  const now = current();
+  const now = current(before);
   const found = changes(before, now);
   if (found.length === 0) {
     process.stdout.write("The guard files are as accepted: nothing to allow.\n");
     return;
   }
-  if (!started()) {
+  if (unread(found)) {
+    const lines = found.filter(({ how }) => NOT_READ.includes(how));
     refuse(
-      "a guard file was unreadable at the first look, so nothing is accepted yet. Make it " +
-        "readable; the next call then accepts the guard files as they are.",
+      `${lines.map(({ path, how }) => `${how}: ${path}\n`).join("")}${NOT_READ_WAY_OUT}. Then ` +
+        "run this again.",
     );
   }
   const expected = codeOf(before, now, found);

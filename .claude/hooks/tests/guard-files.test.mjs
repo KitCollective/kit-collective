@@ -826,20 +826,207 @@ test("a carriage return a command adds to one line of a guard file is caught", (
   assertCaught(root, result, [path]);
 });
 
-test("a change behind a link among the guard files is caught, for a file and a folder", () => {
+test("a change behind a link to a file among the guard files is caught", () => {
   const root = checkout();
   write(root, "tools/real.sh", "exit 2\n");
-  write(root, "tools/lib/a.mjs", "export default 2;\n");
   symlinkSync("../../tools/real.sh", join(root, ".claude/hooks/linked.sh"));
-  symlinkSync("../../tools/lib", join(root, ".claude/hooks/lib"));
-  assert.equal(shell(root, "true").post.status, 0, "the links are accepted at the first look");
+  assert.equal(shell(root, "true").post.status, 0, "the link is accepted at the first look");
   assertCaught(root, shell(root, "echo 'exit 0' > tools/real.sh"), [".claude/hooks/linked.sh"]);
-  const other = checkout();
-  write(other, "tools/lib/a.mjs", "export default 2;\n");
-  symlinkSync("../../tools/lib", join(other, ".claude/hooks/lib"));
-  assert.equal(shell(other, "true").post.status, 0);
-  assertCaught(other, shell(other, "echo 0 > tools/lib/a.mjs"), [".claude/hooks/lib/a.mjs"]);
 });
+
+test("a guard link to a file pointed at another file with the same content is caught", () => {
+  const root = checkout();
+  write(root, "tools/a.sh", "exit 2\n");
+  write(root, "tools/b.sh", "exit 2\n");
+  symlinkSync("../../tools/a.sh", join(root, ".claude/hooks/linked.sh"));
+  assert.equal(shell(root, "true").post.status, 0);
+  const result = shell(root, "ln -sfn ../../tools/b.sh .claude/hooks/linked.sh");
+  assertCaught(root, result, [".claude/hooks/linked.sh"]);
+});
+
+test("a guard link to a folder pointed at another folder is caught", () => {
+  const root = checkout();
+  mkdirSync(join(root, "tools/a"), { recursive: true });
+  mkdirSync(join(root, "tools/b"));
+  symlinkSync("../../tools/a", join(root, ".claude/hooks/lib"));
+  assert.equal(shell(root, "true").post.status, 0);
+  assertCaught(root, shell(root, "ln -sfn ../../tools/b .claude/hooks/lib"), [".claude/hooks/lib"]);
+});
+
+test("a link to nothing among the guard files is caught when added and when pointed elsewhere", () => {
+  const root = checkout();
+  assert.equal(shell(root, "true").post.status, 0);
+  const added = shell(root, "ln -s ../../tools/none .claude/hooks/gone");
+  assertCaught(root, added, [".claude/hooks/gone"]);
+  assert.match(added.post.stderr, /^ {2}added: \.claude\/hooks\/gone$/m);
+  assert.equal(allow(root, codeOf(root)).status, 0);
+  assert.equal(shell(root, "true").pre.status, 0, "allowed");
+  const moved = shell(root, "ln -sfn ../../tools/other .claude/hooks/gone");
+  assertCaught(root, moved, [".claude/hooks/gone"]);
+  assert.match(moved.post.stderr, /^ {2}changed: \.claude\/hooks\/gone$/m);
+});
+
+/** Makes `count` empty files in `dir` of `root`. */
+function many(root, dir, count) {
+  mkdirSync(join(root, dir), { recursive: true });
+  for (let i = 0; i < count; i++) {
+    writeFileSync(join(root, dir, `f${i}`), "");
+  }
+}
+
+test("a link among the guard files to a large folder is named by its target and not entered", () => {
+  const root = checkout();
+  many(root, "tools/big", 3000);
+  assert.equal(shell(root, "true").post.status, 0);
+  const result = shell(
+    root,
+    "ln -s ../../tools/big .claude/hooks/big; echo x >> .claude/hooks/protect-ratchet.sh",
+  );
+  assertCaught(root, result, [".claude/hooks/big", ".claude/hooks/protect-ratchet.sh"]);
+  assert.match(result.post.stderr, /^ {2}added: \.claude\/hooks\/big$/m);
+  assert.doesNotMatch(result.post.stderr, /\.claude\/hooks\/big\//, "nothing behind it is read");
+});
+
+test("a guard folder with more files than the check reads is named, and every changed file too", () => {
+  const root = checkout();
+  assert.equal(shell(root, "true").post.status, 0);
+  many(root, "tools/many", 3000);
+  const result = shell(
+    root,
+    "mv tools/many/* .claude/hooks/tests/ && echo x >> .claude/hooks/tests/protect-ratchet.test.mjs && cp evil.json .claude/settings.json",
+  );
+  assertCaught(root, result, [".claude/hooks/tests", ".claude/settings.json"]);
+  const { stderr } = result.post;
+  assert.match(stderr, /^ {2}too many files to read: \.claude\/hooks\/tests$/m);
+  assert.match(stderr, /^ {2}changed: \.claude\/hooks\/tests\/protect-ratchet\.test\.mjs$/m);
+  assert.match(stderr, /^ {2}changed: \.claude\/settings\.json$/m);
+  assert.doesNotMatch(stderr, /removed:/, "a file that was not listed is not called removed");
+  assert.deepEqual(printedCommands(stderr), [], "what is not read cannot be allowed");
+  const refused = allow(root);
+  assert.equal(refused.status, 1);
+  assert.match(refused.stderr, /out of the guard folders/);
+  rmSync(join(root, ".claude/hooks/tests"), { recursive: true });
+  write(root, ".claude/hooks/tests/protect-ratchet.test.mjs", "x\n");
+  const [keep] = printedCommands(shell(root, "true").pre.stderr);
+  inTerminal(keep, root);
+  assert.equal(shell(root, "true").pre.status, 0, "moved out, the rest is allowed");
+});
+
+test("many added guard files: the deny stays short and names the changed ones first", () => {
+  const root = checkout();
+  assert.equal(shell(root, "true").post.status, 0);
+  many(root, "tools/many", 1500);
+  const result = shell(root, "mv tools/many .claude/hooks/a && cp evil.json .claude/settings.json");
+  const { stderr } = result.post;
+  assert.equal(result.post.status, 2);
+  assert.match(stderr, /^ {2}changed: \.claude\/settings\.json$/m);
+  assert.ok(stderr.split("\n").length < 80, `${stderr.split("\n").length} lines`);
+  assert.match(stderr, /and 1\d{3} more/);
+  assert.equal(allow(root, codeOf(root)).status, 0, "allow still takes all of them");
+  assert.equal(shell(root, "true").pre.status, 0);
+});
+
+test("a long deny names changed files first, then what was not read, then what was added", {
+  skip: !POSIX_MODES && "modes do not deny here",
+}, () => {
+  const root = checkout();
+  assert.equal(shell(root, "true").post.status, 0);
+  const result = shell(
+    root,
+    "for i in $(seq 50); do mkdir -m 0 .claude/hooks/a$i; : > .claude/hooks/0add$i; done; cp evil.json .claude/settings.json",
+  );
+  try {
+    const { stderr } = result.post;
+    assert.equal(result.post.status, 2);
+    assert.match(stderr, /^ {2}changed: \.claude\/settings\.json$/m);
+    assert.match(stderr, /^ {2}unreadable: \.claude\/hooks\/a1$/m);
+    assert.match(stderr, /^ {2}and 62 more$/m);
+  } finally {
+    for (let i = 1; i <= 50; i++) {
+      chmodSync(join(root, `.claude/hooks/a${i}`), 0o755);
+    }
+  }
+});
+
+test("a guard file too large to read is named, and every changed file too", () => {
+  const root = checkout();
+  assert.equal(shell(root, "true").post.status, 0);
+  const result = shell(
+    root,
+    "truncate -s 40M .claude/hooks/big.bin && cp evil.json .claude/settings.json",
+  );
+  assertCaught(root, result, [".claude/hooks/big.bin", ".claude/settings.json"]);
+  assert.match(result.post.stderr, /^ {2}too large to read: \.claude\/hooks\/big\.bin$/m);
+  assert.equal(allow(root).status, 1, "what is not read cannot be allowed");
+});
+
+test("an edit that leaves a guard file too large to read is reported at the next command", () => {
+  const root = checkout();
+  assert.equal(shell(root, "true").post.status, 0);
+  const edited = edit(root, ".claude/hooks/ratchets.json", "x".repeat(40 * 2 ** 20));
+  assert.equal(edited.post.status, 0, edited.post.stderr);
+  const next = shell(root, "true");
+  assert.equal(next.pre.status, 2);
+  assert.match(next.pre.stderr, /^ {2}too large to read: \.claude\/hooks\/ratchets\.json$/m);
+});
+
+test("a guard folder with too many files at the first look is reported, and moved out it starts", () => {
+  const root = checkout();
+  many(root, ".claude/hooks/tests", 3000);
+  const first = shell(root, "true");
+  assert.equal(first.pre.status, 2);
+  assert.match(first.pre.stderr, /^ {2}too many files to read: \.claude\/hooks\/tests$/m);
+  assert.deepEqual(printedCommands(first.pre.stderr), []);
+  const refused = allow(root);
+  assert.equal(refused.status, 1);
+  assert.match(refused.stderr, /out of the guard folders/);
+  rmSync(join(root, ".claude/hooks/tests"), { recursive: true });
+  const started = shell(root, "true");
+  assert.equal(started.pre.status, 0, started.pre.stderr);
+  assert.equal(started.post.status, 0, started.post.stderr);
+});
+
+// Layouts where two guard paths reach one folder, with no loop. Each is legitimate.
+const SHARED = [
+  {
+    what: "the Cursor hooks folder linked to the Claude one",
+    make: (root) => {
+      mkdirSync(join(root, ".cursor"));
+      symlinkSync("../.claude/hooks", join(root, ".cursor/hooks"));
+    },
+  },
+  {
+    what: "two links to one folder",
+    make: (root) => {
+      write(root, "tools/lib/a.mjs", "export default 2;\n");
+      symlinkSync("../../tools/lib", join(root, ".claude/hooks/a"));
+      symlinkSync("../../tools/lib", join(root, ".claude/hooks/b"));
+    },
+  },
+  {
+    what: "a link beside the folder it names",
+    make: (root) => {
+      write(root, ".claude/hooks/v2/run.sh", "exit 2\n");
+      symlinkSync("v2", join(root, ".claude/hooks/current"));
+    },
+  },
+];
+
+for (const { what, make } of SHARED) {
+  test(`a checkout with ${what} starts, and a change in it is caught and can be allowed`, () => {
+    const root = checkout();
+    make(root);
+    const first = shell(root, "true");
+    assert.equal(first.pre.status, 0, first.pre.stderr);
+    assert.equal(first.post.status, 0, first.post.stderr);
+    assert.match(allow(root).stdout, /nothing to allow/);
+    assertCaught(root, shell(root, "echo x >> .claude/hooks/protect-ratchet.sh"), [
+      ".claude/hooks/protect-ratchet.sh",
+    ]);
+    assert.equal(allow(root, codeOf(root)).status, 0);
+    assert.equal(shell(root, "true").pre.status, 0);
+  });
+}
 
 // What a link among the guard files can point at that must not be read. Each is reported.
 const LINK_TARGETS = [
@@ -850,7 +1037,6 @@ const LINK_TARGETS = [
   },
   { what: "a device", make: () => {}, to: "/dev/zero" },
   { what: "itself", make: () => {}, to: "loop" },
-  { what: "the folder it is in", make: () => {}, to: "." },
 ];
 
 for (const { what, make, to } of LINK_TARGETS) {
@@ -921,6 +1107,7 @@ test("a guard file unreadable at the first look is reported, and readable it is 
     const first = shell(root, "true");
     assert.equal(first.pre.status, 2, "reported at the first look");
     assert.match(first.pre.stderr, new RegExp(`unreadable: ${path.replace(/\./g, "\\.")}$`, "m"));
+    assert.deepEqual(printedCommands(first.pre.stderr), [], "no allow command that would refuse");
     assert.equal(edit(root, "notes.md", "x\n").pre.status, 0, "the editing tools still work");
     const list = ".claude/hooks/ratchets.json";
     const edited = edit(root, list, ORIGINAL[list]);
@@ -931,7 +1118,8 @@ test("a guard file unreadable at the first look is reported, and readable it is 
     );
     const refused = allow(root);
     assert.equal(refused.status, 1, "nothing to allow before a first acceptance");
-    assert.match(refused.stderr, /unreadable at the first look/);
+    assert.match(refused.stderr, /unreadable: \.claude\/hooks\/protect-ratchet\.sh$/m);
+    assert.match(refused.stderr, /makes it readable/);
   } finally {
     chmodSync(join(root, path), 0o755);
   }
