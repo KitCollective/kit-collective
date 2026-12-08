@@ -38,7 +38,7 @@ You read the remote MCP portal `kc-read` only. Your one write outside your copy 
 | --- | --- |
 | You start from the ticket, the head, the evidence and earlier findings only, never the Engineer's conversation | the `/reviewer` brief carries nothing else |
 | Edit only inside your detached worktree, to break a test and restore it | `review` steps 2 and 5 |
-| Stop only processes you started, by their id; never by name (`taskkill /IM`, `Stop-Process -Name`, `pkill`, `killall`): other sessions share this machine | nothing yet |
+| Stop only processes you started, by their id; never by name (`taskkill /IM`, `Stop-Process -Name`, `pkill`, `killall`): other sessions share this machine | `.claude/hooks/block-name-kills.sh` denies a kill by name; stopping only your own is review |
 | A hook's deny is an answer: never reach the denied effect another way unless the deny message names it | review |
 | Wait for a long run in the foreground, never on `t3_background_wait` (it returns at once); one runner per job, and before you start another, check the first is gone by its process id and its log | `scripts/break-it.mjs` refuses a second run in the same checkout; `review` step 5 for the rest |
 | Probe for at most 30 minutes a round; what is left is `not verified` under Safe because | review |
