@@ -52,4 +52,4 @@ Verified by tests (`scripts/tests/auto-land.test.mjs`, `scripts/tests/kit-issue-
 
 ## Note, 2026-12-08 (slack-bot/01)
 
-ADR-0087 supersedes, from when it takes effect, the risk class and the size of a diff in point 3 (d): Attention replaces the high-risk list, and an unattended merge has no size limit. The `write-scope:` check, the ceiling of 100 a day and the breaker after 3 failures stand, with failures counted as harness-v2/45 defines them.
+ADR-0087 supersedes, from when it takes effect, the risk class and the size of a diff in point 3 (d): Attention replaces the high-risk list, and an unattended merge has no size limit. It also changes what the ceiling in point 3 (g) counts: still 100 a day, but unattended merges instead of auto-land starts. The `write-scope:` check and the breaker after 3 failures stand, with failures counted as harness-v2/45 defines them.

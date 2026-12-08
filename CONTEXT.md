@@ -19,7 +19,7 @@ Sam: the one service in `#max-code` that watches the factory, starts Ready ticke
 _Avoid_: a coordinator or orchestrator thread; a model choosing what starts
 
 **Attention**:
-What makes a pull request wait for Nicklas's `merge <n>`. The categories and their paths are in ADR-0087, which takes effect with the milestone 2 gate change of the slack-bot effort; until then the attention triggers in `WORKFLOW.md` apply.
+What makes a pull request wait for Nicklas's `merge <n>`. The categories and their paths are in ADR-0087, which takes effect when the milestone 2 gate change of the slack-bot effort merges; until then the attention triggers in `WORKFLOW.md` apply.
 _Avoid_: a second list of what waits beside the one in force
 
 **Product MCP**:

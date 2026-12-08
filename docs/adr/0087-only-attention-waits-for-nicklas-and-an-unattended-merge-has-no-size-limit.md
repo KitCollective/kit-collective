@@ -2,24 +2,24 @@
 
 Nicklas, 2026-12-08; written down in slack-bot/01. Status: accepted. Supersedes ADR-0085 point 5, ADR-0084 points 3 to 5 in part, ADR-0064 point 2 and the size and risk class of ADR-0061 point 3 (d).
 
-**Takes effect** when the milestone 2 gate change of the slack-bot effort merges, after one week of waiting time has been measured. Until then today's rules apply: the attention triggers in `WORKFLOW.md`. From then the switch of ADR-0086 governs starts and unattended merges.
+**Takes effect** when the milestone 2 gate change of the slack-bot effort merges. That is the one condition; the change is made only after one week of waiting time has been measured. Until then today's rules apply: the attention triggers in `WORKFLOW.md`. From then the switch of ADR-0086 governs starts and unattended merges.
 
 Too much waits for Nicklas. Only what is dangerous should.
 
 ## Decision
 
 1. **Attention** is what makes a pull request wait for Nicklas's `merge <n>`: auth; secrets and environment variables; data, migrations, deletion and privacy; money; legal text; decision records; the merge gate; hooks; CI; a ticket with Risk `high`; a ticket in Needs decision (`needs-decision` before the move to GitHub Issues); more than three review rounds; and anything Nicklas flags.
-2. **The merge gate** is: the review check and its script, code owners, the Attention definition, branch rules, the workflow contract document, the review skill and the reviewer specialist file, the `kc-issue` workflow and the Coordinator.
+2. **The merge gate** is: the review check and its script, code owners, the Attention definition, branch rules, the workflow contract document, the review skill and the reviewer specialist file, the `kc-issue` workflow and the Coordinator. The scripts that land a pull request today count as part of it.
 3. **Merges by itself:** user-facing copy and design, infrastructure, and other agent files. A file that is both one of these and Attention is Attention. Risk `high` is kept for what really matters.
 4. **The stricter answer wins** between the ticket's Risk and what the changed files say. Code may raise a ticket's risk from the files, never lower it. A ticket without Risk, or a change the gate cannot judge, is Attention.
 5. **The flag** is the label `needs-nicklas`, on the pull request or the ticket.
 6. **The run reads Risk, flags and head again** just before it enqueues.
-7. **No size limit** on an unattended merge. At most 100 unattended merges a day, and a stop after 3 failures in a row, counted as harness-v2/45 defines them: a merge whose merge commit goes red is a failure.
+7. **No size limit** on an unattended merge. At most 100 unattended merges a day, and a stop after 3 failures in a row, counted as harness-v2/45 defines them: a merge whose merge commit goes red is a failure. The ceiling counts merges, not attempts; the breaker is what stops repeated failed attempts.
 8. **One definition**, used by the run's gate and shown on the card that asks Nicklas.
 
 ## Paths per category
 
-A pull request is Attention when it changes a file that matches a path below, or when a signal below applies. `**` spans folders and `*` stays inside one, as in `write-scope:`.
+A pull request is Attention when it changes a file that matches a path in either table below, or when a signal below applies. `**` spans folders and `*` stays inside one, as in `write-scope:`.
 
 | Category | Paths | Signal when no path can mark it |
 | --- | --- | --- |
@@ -57,7 +57,7 @@ The merge gate, part by part:
 | ADR-0085 | Point 5, the attention triggers, and "When unsure, ask Nicklas" | Points 1 to 6 above. Deploy and infrastructure, user-facing copy and design, and other agent files no longer wait. |
 | ADR-0084 | Point 3, "merging high risk"; point 4, what high risk is; point 5, "over the size limit" | Attention replaces the high-risk list, infrastructure no longer counts, and there is no size limit. The rest of point 5 stands. |
 | ADR-0064 | Point 2, the diff cap of 4,000 lines | No cap. |
-| ADR-0061 | Point 3 (d), the risk class and the size of a diff | Attention replaces them. The `write-scope:` check stands. |
+| ADR-0061 | Point 3 (d), the risk class and the size of a diff; point 3 (g), what the ceiling counts | Attention replaces the first two. The ceiling stays 100 a day and counts unattended merges instead of auto-land starts. The `write-scope:` check stands. |
 
 ADR-0085 points 4, 6 and 7 stand.
 
