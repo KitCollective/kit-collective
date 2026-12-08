@@ -238,6 +238,16 @@ describe("pi-ratchets", () => {
     }
   });
 
+  it("judges a worktree on an older branch with the guards it lacks", async () => {
+    const older = join(base, "older");
+    git(main, "worktree", "add", "-b", "claude/older", older);
+    for (const name of ["ratchets.mjs", "guard-files.mjs"]) {
+      rmSync(join(older, ".claude", "hooks", name));
+    }
+    assert.equal(await call(older, "bash", { command: "git status --short" }), null);
+    assert.match(await call(older, "bash", { command: force }), /destructive git/);
+  });
+
   it("judges a registered worktree with that worktree's guards", async () => {
     writeFileSync(
       join(worktree, ".claude", "hooks", "holdout-guard.mjs"),

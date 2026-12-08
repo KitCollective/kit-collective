@@ -7,8 +7,9 @@
 // - Edit and write of a guard file are denied: Pi asks nobody before an edit.
 //
 // Active when the session folder is inside this checkout, a registered worktree of it or another
-// folder that has .claude/hooks/ratchets.mjs. The first two run their own guards. Any other folder
-// is judged by this checkout's guards, so its own code is never run. A write to a guard file in
+// folder that has .claude/hooks/ratchets.mjs. The first two run their own guards, and this
+// checkout's where an older branch lacks one. Any other folder is judged by this checkout's
+// guards, so its own code is never run. A write to a guard file in
 // such a folder is denied from anywhere.
 // A guard that fails, cannot start or does not answer blocks the call, and so does a failure here.
 //
@@ -188,6 +189,16 @@ function route(toolName: string, input: ToolInput, checkout: string, cwd: string
   return null;
 }
 
+/**
+ * The checkout's copy of a guard, or this checkout's when an older branch lacks it. Not for
+ * guard-files.mjs, which compares the files of the checkout it is in.
+ */
+function guardScript(checkout: string, guard: string): string {
+  const script = join(checkout, HOOKS, guard);
+  if (guard === "guard-files.mjs" || existsSync(script)) return script;
+  return join(HOME_CHECKOUT, HOOKS, guard);
+}
+
 /** Why Pi must not run the call, or nothing when it may. */
 async function check(toolName: string, input: ToolInput, cwd: string) {
   const own = ownFolders();
@@ -219,7 +230,7 @@ async function check(toolName: string, input: ToolInput, cwd: string) {
     cwd,
   });
   for (const guard of call.guards) {
-    const reason = await judge(join(checkout, HOOKS, guard), payload);
+    const reason = await judge(guardScript(checkout, guard), payload);
     if (reason !== null) return { block: true, reason };
   }
 }
