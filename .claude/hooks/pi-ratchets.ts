@@ -99,9 +99,10 @@ function linkTarget(path: string): string | null {
 /** `absolute` with its links resolved, also a link to something that is not there yet. */
 function linked(absolute: string, hops = 0): string {
   let rest = "";
-  for (let dir = absolute; ; dir = dirname(dir)) {
+  // A link's target can name a stream too, so each round starts without one.
+  for (let dir = streamless(absolute); ; dir = dirname(dir)) {
     try {
-      return join(realpathSync(dir), rest);
+      return streamless(join(realpathSync(dir), rest));
     } catch {
       // Writing through such a link creates its target. The count ends a loop of links.
       const to = linkTarget(dir);
@@ -157,24 +158,25 @@ function gitDir(checkout: string): string {
   }
 }
 
-/** The checkouts seen with the guard files check, so removing it mid-session does not end it. */
-const checked = new Set<string>();
+/** Per checkout, whether its first shell call found the guard files check. */
+const checked = new Map<string, boolean>();
 
 /**
- * Whether to run the guard files check. This checkout always has it. A worktree counts once its
- * script or records are seen, since an older branch has neither. settings.json is not asked: a
- * command can change it.
+ * Whether to run the guard files check. This checkout always has it. A worktree has it when its
+ * script or records are there, since an older branch has neither. The first answer stands for the
+ * session, so a command can neither remove the check nor bring in a script to be run as one.
+ * settings.json is not asked: a command can change it.
  */
 function checksGuardFiles(checkout: string): boolean {
   const here = comparable(checkout);
-  if (
+  const known = checked.get(here);
+  if (known !== undefined) return known;
+  const found =
     here === comparable(HOME_CHECKOUT) ||
     existsSync(join(checkout, HOOKS, "guard-files.mjs")) ||
-    existsSync(join(gitDir(checkout), "kc-guard-files"))
-  ) {
-    checked.add(here);
-  }
-  return checked.has(here);
+    existsSync(join(gitDir(checkout), "kc-guard-files"));
+  checked.set(here, found);
+  return found;
 }
 
 /** The call as Claude Code describes it and the guards that judge it. */

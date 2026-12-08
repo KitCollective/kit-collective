@@ -254,6 +254,32 @@ describe("pi-ratchets", () => {
     assert.match(reason, /destructive git/);
   });
 
+  it("does not run a guard files check that turns up in an older worktree", async () => {
+    writeFileSync(join(base, "older", ".claude", "hooks", "guard-files.mjs"), "process.exit(2);\n");
+    assert.equal(await call(join(base, "older"), "bash", { command: "git status --short" }), null);
+  });
+
+  it("sees through a link to a Windows stream name", {
+    skip: process.platform !== "win32",
+  }, async (t) => {
+    const link = join(main, "docs", "stream.md");
+    try {
+      symlinkSync(`${join(main, ".claude", "settings.local.json")}::$DATA`, link, "file");
+    } catch (error) {
+      if (error.code === "EPERM") return t.skip("this machine cannot create links");
+      throw error;
+    }
+    try {
+      // Dangling first, then with the file there: the two are resolved in different ways.
+      assert.match(await call(main, "write", { path: "docs/stream.md" }), /guard file/);
+      writeFileSync(join(main, ".claude", "settings.local.json"), "{}");
+      assert.match(await call(main, "write", { path: "docs/stream.md" }), /guard file/);
+    } finally {
+      unlinkSync(link);
+      rmSync(join(main, ".claude", "settings.local.json"), { force: true });
+    }
+  });
+
   it("guards a session that reaches a worktree through a link", async (t) => {
     const link = join(base, "older-link");
     rmSync(join(base, "older", ".claude", "hooks", "ratchets.mjs"));
