@@ -865,7 +865,7 @@ for (const { what, make, to } of LINK_TARGETS) {
     const next = shell(root, "true");
     assert.notEqual(next.pre.status, null, "the check ended");
     assert.equal(next.pre.status, 2, next.pre.stderr);
-    assert.match(next.pre.stderr, /\.claude\/hooks\/loop/);
+    assert.match(next.pre.stderr, /^ {2}unreadable: \.claude\/hooks\/loop$/m);
   });
 }
 
@@ -922,6 +922,16 @@ test("a guard file unreadable at the first look is reported, and readable it is 
     assert.equal(first.pre.status, 2, "reported at the first look");
     assert.match(first.pre.stderr, new RegExp(`unreadable: ${path.replace(/\./g, "\\.")}$`, "m"));
     assert.equal(edit(root, "notes.md", "x\n").pre.status, 0, "the editing tools still work");
+    const list = ".claude/hooks/ratchets.json";
+    const edited = edit(root, list, ORIGINAL[list]);
+    assert.equal(
+      edited.post.status,
+      0,
+      `an edit of a guard file ends cleanly: ${edited.post.stderr}`,
+    );
+    const refused = allow(root);
+    assert.equal(refused.status, 1, "nothing to allow before a first acceptance");
+    assert.match(refused.stderr, /unreadable at the first look/);
   } finally {
     chmodSync(join(root, path), 0o755);
   }
