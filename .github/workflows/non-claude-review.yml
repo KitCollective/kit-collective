@@ -21,6 +21,8 @@ jobs:
   review:
     if: github.event_name == 'pull_request_target' && !github.event.pull_request.draft
     runs-on: ubuntu-latest
+    # Two reviewers of up to 10 minutes each, plus one retry each, with room to spare.
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4 # base branch only; no PR ref
       - uses: actions/setup-node@v4
@@ -37,6 +39,7 @@ jobs:
   non-claude-review:
     if: github.event_name == 'merge_group'
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       # The queue's BASE commit, not the merge group head: a PR cannot swap the script.
       - uses: actions/checkout@v4
