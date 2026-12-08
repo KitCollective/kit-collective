@@ -38,7 +38,11 @@ function prompt(pr, diff, highRisk) {
   ].join("\n");
 }
 
-async function ask(model, text) {
+// Counts the model's thinking too. At 4000 both reviewers used it all and wrote nothing.
+const MAX_ANSWER_TOKENS = 64_000;
+
+/** One OpenRouter call. `reasoning` is merged into the body when given. */
+async function call(model, text, reasoning) {
   const res = await fetch("https://openrouter.ai/api/v1/chat/completions", {
     method: "POST",
     headers: {
@@ -47,15 +51,44 @@ async function ask(model, text) {
     },
     body: JSON.stringify({
       model,
-      max_tokens: 4000,
+      max_tokens: MAX_ANSWER_TOKENS,
       messages: [{ role: "user", content: text }],
       // Public repo, but still: no provider that trains on or logs prompts.
       provider: { data_collection: "deny" },
+      ...(reasoning ? { reasoning } : {}),
     }),
   });
   if (!res.ok) throw new Error(`${model}: HTTP ${res.status}`);
-  const json = await res.json();
-  return json.choices?.[0]?.message?.content ?? "";
+  return res.json();
+}
+
+/** What an empty answer looked like, without any answer text. */
+function emptyAnswerDetail(json) {
+  const choice = json.choices?.[0];
+  const usage = json.usage ?? {};
+  return [
+    `finish_reason: ${choice?.finish_reason}`,
+    `native: ${choice?.native_finish_reason}`,
+    `provider: ${json.provider}`,
+    `completion_tokens: ${usage.completion_tokens}`,
+    `reasoning_tokens: ${usage.completion_tokens_details?.reasoning_tokens}`,
+    `reasoning_chars: ${String(choice?.message?.reasoning ?? "").length}`,
+  ].join(", ");
+}
+
+export async function ask(model, text) {
+  const first = await call(model, text);
+  const answer = first.choices?.[0]?.message?.content ?? "";
+  if (answer.trim()) return answer;
+  // An empty answer was seen from DeepSeek in CI and not reproduced elsewhere. Ask once more with
+  // thinking off: the verdict still has to come in the answer, and the detail of both tries is
+  // kept in the check text so the cause can be read there.
+  const retry = await call(model, text, { enabled: false });
+  const second = retry.choices?.[0]?.message?.content ?? "";
+  if (second.trim()) return second;
+  throw new Error(
+    `${model}: empty answer twice (${emptyAnswerDetail(first)}; retry ${emptyAnswerDetail(retry)})`,
+  );
 }
 
 function writeCheck(sha, conclusion, summary, text) {
