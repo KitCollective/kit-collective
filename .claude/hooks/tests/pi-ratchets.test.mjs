@@ -6,7 +6,9 @@ import {
   cpSync,
   mkdirSync,
   mkdtempSync,
+  readFileSync,
   realpathSync,
+  renameSync,
   rmSync,
   symlinkSync,
   unlinkSync,
@@ -119,6 +121,61 @@ describe("pi-ratchets", () => {
       assert.match(await call(main, "write", { path: ".claude/hooks/linked.sh" }), /guard file/);
     } finally {
       unlinkSync(link);
+    }
+  });
+
+  it("blocks writing through a link that leads into the guard folder", async (t) => {
+    const link = join(main, "docs", "shortcut");
+    try {
+      symlinkSync(join(main, ".claude", "hooks"), link, "junction");
+    } catch (error) {
+      if (error.code === "EPERM") return t.skip("this machine cannot create links");
+      throw error;
+    }
+    try {
+      assert.match(await call(main, "write", { path: "docs/shortcut/new.sh" }), /guard file/);
+    } finally {
+      unlinkSync(link);
+    }
+  });
+
+  it("reads a path the way Pi does before judging it", async () => {
+    const url = `${pathToFileURL(main).href}/%2Eclaude/hooks/new.sh`;
+    assert.match(await call(main, "write", { path: url }), /guard file/);
+    const holdout = ["kit", "scenarios"].join("-");
+    assert.match(await call(main, "read", { path: `@${holdout}/x.md` }), /Holdout/);
+    assert.match(await call(main, "grep", { pattern: "a", path: `@${holdout}` }), /Holdout/);
+  });
+
+  it("blocks writing a guard file from a session outside the checkout", async () => {
+    const path = join(main, ".claude", "hooks", "ratchets.mjs");
+    assert.match(await call(outside, "write", { path }), /guard file/);
+    assert.equal(await call(outside, "write", { path: join(outside, "note.md") }), null);
+  });
+
+  it("stays on in its own checkout when the ratchet runner is gone", async () => {
+    const runner = join(main, ".claude", "hooks", "ratchets.mjs");
+    renameSync(runner, join(outside, "ratchets.mjs"));
+    try {
+      assert.notEqual(await call(main, "bash", { command: force }), null);
+    } finally {
+      renameSync(join(outside, "ratchets.mjs"), runner);
+    }
+  });
+
+  it("keeps checking guard files after a command drops the check", async () => {
+    const saved = ["settings.json", join("hooks", "guard-files.mjs")].map((name) => {
+      const file = join(main, ".claude", name);
+      return [file, readFileSync(file)];
+    });
+    const status = { command: "git status --short" };
+    assert.equal(await call(main, "bash", status), null);
+    writeFileSync(saved[0][0], "{}");
+    rmSync(saved[1][0]);
+    try {
+      assert.notEqual(await call(main, "bash", status), null);
+    } finally {
+      for (const [file, content] of saved) writeFileSync(file, content);
     }
   });
 

@@ -2,16 +2,18 @@
 // A machine loads it from the `extensions` list in Pi's user settings, which Pi reads in
 // every run, also headless ones. It lives here and not in `.pi/` (docs/agents/pi-harness-archived.md).
 //
-// - Shell tools: ratchets.mjs, holdout-guard.mjs and, where the checkout registers it,
+// - Shell tools: ratchets.mjs, holdout-guard.mjs and, where the checkout has it,
 //   guard-files.mjs. Read and grep: holdout-guard.mjs.
 // - Edit and write of a guard file are denied: Pi asks nobody before an edit.
 //
-// Active when the session folder is inside a folder that has .claude/hooks/ratchets.mjs. That
-// folder's guards run only if it is this checkout or a registered worktree of it. Any other folder
-// is judged by this checkout's guards, so its own code is never run.
+// Active when the session folder is inside this checkout, a registered worktree of it or another
+// folder that has .claude/hooks/ratchets.mjs. The first two run their own guards. Any other folder
+// is judged by this checkout's guards, so its own code is never run. A write to a guard file in
+// such a folder is denied from anywhere.
 // A guard that fails, cannot start or does not answer blocks the call.
 //
-// Not caught: `pi --no-extensions`, MCP tools, and what the guards themselves do not see.
+// Not caught: `pi --no-extensions`, MCP tools, a shell command or read from a session outside the
+// folders above, and what the guards themselves do not see.
 import { spawn } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, realpathSync } from "node:fs";
 import { homedir } from "node:os";
@@ -32,30 +34,41 @@ const GUARD_FILE =
 const comparable = (path: string) =>
   process.platform === "win32" ? resolve(path).toLowerCase() : resolve(path);
 
-/** The closest folder at or above `cwd` that has the ratchet runner. */
-function guardedFolder(cwd: string): string | null {
-  for (let dir = resolve(cwd); ; dir = dirname(dir)) {
-    if (existsSync(join(dir, HOOKS, "ratchets.mjs"))) return dir;
+/** This checkout and the worktrees its own git data lists, as comparable paths. */
+function ownFolders(): Set<string> {
+  const folders = new Set([comparable(HOME_CHECKOUT)]);
+  const worktrees = join(HOME_CHECKOUT, ".git", "worktrees");
+  try {
+    for (const name of readdirSync(worktrees)) {
+      const pointer = readFileSync(join(worktrees, name, "gitdir"), "utf8").trim();
+      folders.add(comparable(dirname(resolve(worktrees, name, pointer))));
+    }
+  } catch {
+    // no worktrees, or this checkout is one itself
+  }
+  return folders;
+}
+
+/**
+ * The closest folder at or above `path` that is one of `own` or has the ratchet runner. An own
+ * folder counts without the runner, so removing the runner does not switch the guards off.
+ */
+function guardedFolder(path: string, own: Set<string>): string | null {
+  for (let dir = resolve(path); ; dir = dirname(dir)) {
+    if (own.has(comparable(dir)) || existsSync(join(dir, HOOKS, "ratchets.mjs"))) return dir;
     if (dirname(dir) === dir) return null;
   }
 }
 
-/** True when this checkout's own git data lists `folder` as one of its worktrees. */
-function isOwnWorktree(folder: string): boolean {
-  const worktrees = join(HOME_CHECKOUT, ".git", "worktrees");
-  try {
-    return readdirSync(worktrees).some((name) => {
-      const pointer = readFileSync(join(worktrees, name, "gitdir"), "utf8").trim();
-      return comparable(dirname(resolve(worktrees, name, pointer))) === comparable(folder);
-    });
-  } catch {
-    return false;
+/** `path` as Pi's file tools resolve it (`utils/paths.js` in Pi). */
+function spelled(cwd: string, path: string): string {
+  let name = path.replace(/[  -   　]/g, " ").replace(/^@/, "");
+  if (process.platform === "win32" && !name.includes("\\")) {
+    name = name.replace(/^\/(?:mnt\/|cygdrive\/)?([a-z])(?:\/|$)/i, "$1:/");
   }
+  name = name.replace(/^~(?=$|[\\/])/, homedir());
+  return resolve(cwd, name.startsWith("file://") ? fileURLToPath(name) : name);
 }
-
-/** `path` as Pi's file tools read it. */
-const spelled = (cwd: string, path: string) =>
-  resolve(cwd, path.replace(/^@/, "").replace(/^~(?=$|[\\/])/, homedir()));
 
 /** `absolute` with the links of the part that exists resolved. */
 function linked(absolute: string): string {
@@ -97,19 +110,27 @@ function judge(script: string, payload: string): Promise<string | null> {
   });
 }
 
-/** Whether the checkout's Claude Code settings run the guard files check. */
-function checksGuardFiles(checkout: string): boolean {
+/** The checkout's git directory: `.git` itself, or where a worktree's `.git` file points. */
+function gitDir(checkout: string): string {
+  const dotGit = join(checkout, ".git");
   try {
-    return readFileSync(join(checkout, ".claude", "settings.json"), "utf8").includes(
-      "guard-files.mjs",
-    );
+    const pointer = readFileSync(dotGit, "utf8");
+    return resolve(checkout, pointer.replace(/^gitdir:/, "").trim());
   } catch {
-    return true;
+    return dotGit;
   }
 }
 
+/**
+ * Whether the checkout has the guard files check. Its records count too, so a command that removes
+ * the script does not switch the check off. settings.json is not asked: a command can change it.
+ */
+const checksGuardFiles = (checkout: string) =>
+  existsSync(join(checkout, HOOKS, "guard-files.mjs")) ||
+  existsSync(join(gitDir(checkout), "kc-guard-files"));
+
 /** The call as Claude Code describes it and the guards that judge it. */
-function route(toolName: string, input: ToolInput, checkout: string) {
+function route(toolName: string, input: ToolInput, checkout: string, cwd: string) {
   const shell = SHELLS[toolName];
   if (shell) {
     const guards = ["ratchets.mjs", "holdout-guard.mjs"];
@@ -117,19 +138,20 @@ function route(toolName: string, input: ToolInput, checkout: string) {
     return { tool_name: shell, tool_input: { command: input.command }, guards };
   }
   const guards = ["holdout-guard.mjs"];
+  const path = input.path ? spelled(cwd, String(input.path)) : undefined;
   if (toolName === "read") {
-    return { tool_name: "Read", tool_input: { file_path: input.path }, guards };
+    return { tool_name: "Read", tool_input: { file_path: path }, guards };
   }
   if (toolName === "grep") {
-    return { tool_name: "Grep", tool_input: { path: input.path, glob: input.glob }, guards };
+    return { tool_name: "Grep", tool_input: { path, glob: input.glob }, guards };
   }
   return null;
 }
 
 export default function piRatchets(pi: ExtensionAPI) {
   pi.on("tool_call", async (event, ctx) => {
-    const folder = guardedFolder(ctx.cwd);
-    if (!folder) return;
+    const own = ownFolders();
+    const folder = guardedFolder(ctx.cwd, own);
     const input: ToolInput = event.input;
 
     if (event.toolName === "edit" || event.toolName === "write") {
@@ -137,7 +159,7 @@ export default function piRatchets(pi: ExtensionAPI) {
       const named = spelled(ctx.cwd, String(input.path ?? ""));
       const path = [named, linked(named)]
         .map((candidate) => candidate.replace(/\\/g, "/"))
-        .find((candidate) => GUARD_FILE.test(candidate));
+        .find((it) => GUARD_FILE.test(it) && (folder !== null || guardedFolder(it, own) !== null));
       if (!path) return;
       return {
         block: true,
@@ -145,9 +167,9 @@ export default function piRatchets(pi: ExtensionAPI) {
       };
     }
 
-    const own = comparable(folder) === comparable(HOME_CHECKOUT) || isOwnWorktree(folder);
-    const checkout = own ? folder : HOME_CHECKOUT;
-    const call = route(event.toolName, input, checkout);
+    if (!folder) return;
+    const checkout = own.has(comparable(folder)) ? folder : HOME_CHECKOUT;
+    const call = route(event.toolName, input, checkout, ctx.cwd);
     if (!call) return;
 
     const payload = JSON.stringify({
