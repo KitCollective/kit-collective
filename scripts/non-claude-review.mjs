@@ -16,6 +16,7 @@
  * MERGE_GROUP_BASE_SHA / MERGE_GROUP_HEAD_SHA (queue). Names only; values live in Actions secrets.
  */
 import { execFileSync } from "node:child_process";
+import { pathToFileURL } from "node:url";
 import { decide, highRiskFiles, parseVerdict, REVIEWERS } from "./lib/review-risk.mjs";
 
 export const CHECK_NAME = "non-claude-review";
@@ -141,7 +142,7 @@ function queue() {
   console.log(`queue: ${CHECK_NAME} ok for ${numbers.map((n) => `#${n}`).join(", ")}`);
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   const [mode, number] = process.argv.slice(2);
   if (mode === "review" && number) await review(number);
   else if (mode === "queue") queue();
