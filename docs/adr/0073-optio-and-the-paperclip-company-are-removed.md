@@ -26,3 +26,7 @@ The rules those ADRs share with other work stand: the gate scripts, write scope 
 ## Not covered
 
 The retired Charter and scripts under `staff/`, the bb workflows under `.bb/` and the pages and scripts that only serve them are still in the repository. Removing them is a separate decision.
+
+## Note, 2026-12-08 (slack-bot/01)
+
+Point 4, "A new factory is a new decision", is answered for starting work by ADR-0086: the Coordinator starts Ready tickets by fixed rules, from when that record takes effect. Nothing removed here comes back.

@@ -49,3 +49,7 @@ Verified by tests (`scripts/tests/auto-land.test.mjs`, `scripts/tests/kit-issue-
 3. **The ceiling of 100 starts per day** (`flow.autoLand.maxPerDay`) and **the breaker after 3 consecutive failures** (`flow.autoLand.breakerAfter`). Both are the owner's to tune.
 4. **Strictness beyond the brief**: `needs-info` and `ready-for-human` also stop auto-land; a diff touching `.bb/**`, `.github/**`, `factory.config.json` or the enforcement scripts is `needs-human`; an issue with no `write-scope:` is refused.
 5. **The first live trial**: one small, single-area, non-mobile issue (docs or a script test), started with `autoLand: true` after `--dry-run` on its PR, with a person watching the Linear board and ready to `touch .factory/auto-land.off`.
+
+## Note, 2026-12-08 (slack-bot/01)
+
+ADR-0087 supersedes, from when it takes effect, the risk class and the size of a diff in point 3 (d): Attention replaces the high-risk list, and an unattended merge has no size limit. The `write-scope:` check, the ceiling of 100 a day and the breaker after 3 failures stand, with failures counted as harness-v2/45 defines them.
