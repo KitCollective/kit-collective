@@ -39,3 +39,27 @@ test("app JWT has three parts and the app id as issuer", async () => {
   assert.equal(jwt.split(".").length, 3);
   assert.equal(JSON.parse(Buffer.from(body, "base64url")).iss, "123");
 });
+
+test("an empty answer is asked again with thinking off, then reported with detail", async () => {
+  const { ask } = await import("../non-claude-review.mjs");
+  const bodies = [];
+  const answers = [
+    { choices: [{ message: { content: "" }, finish_reason: "stop" }], provider: "P1", usage: {} },
+    { choices: [{ message: { content: "fine\nVERDICT: APPROVE" } }] },
+  ];
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async (_url, init) => {
+    bodies.push(JSON.parse(init.body));
+    return { ok: true, json: async () => answers[bodies.length - 1] };
+  };
+  try {
+    assert.match(await ask("m", "x"), /VERDICT: APPROVE/);
+    assert.equal(bodies[0].reasoning, undefined);
+    assert.deepEqual(bodies[1].reasoning, { enabled: false });
+    bodies.length = 0;
+    answers[1] = { choices: [{ message: { content: "" }, finish_reason: "stop" }], provider: "P2" };
+    await assert.rejects(ask("m", "x"), /empty answer twice.*provider: P1.*retry.*provider: P2/);
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});
