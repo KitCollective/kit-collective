@@ -5,18 +5,23 @@
 //
 // The command is read as its shell reads it (Bash, PowerShell, and cmd behind `cmd /c`), so a
 // name in command position is denied and the same name as text is not: quoted arguments,
-// comments, quoted heredoc bodies and PowerShell here-strings stay text. Read as commands: after
+// comments, quoted heredoc bodies, PowerShell here-strings, a quoted string that starts a
+// PowerShell statement (unless `&` or `.` calls it), and in Bash a `case` pattern, an array
+// `x=( )`, a group inside `[[ ]]` and a `(` inside a word stay text. Read as commands: after
 // `;` `&&` `||` `|` `&` and newlines, in `( )`, `{ }`, `$( )` and backticks (also inside double
-// quotes), behind wrappers (sudo, env, VAR=x, nohup, timeout, time, command, exec, xargs, wsl) and
-// reserved words, in `bash -c`, `cmd /c`, `pwsh -Command` and `-EncodedCommand`, `eval`,
-// `Invoke-Expression`, and a heredoc fed to a shell. A Bash tool command is read as Bash, a
-// PowerShell one as PowerShell, anything else as both.
+// quotes, a `case` pattern or an array), a `case` arm's body, a function's body, behind wrappers
+// (sudo, env, VAR=x, nohup, timeout, time, command, exec, xargs, wsl) and reserved words, in
+// `bash -c`, `cmd /c`, `pwsh -Command` and `-EncodedCommand`, `eval`, `Invoke-Expression`,
+// `trap`, `find -exec` (-execdir, -ok, -okdir), and a heredoc fed to a shell. A pipeline goes on
+// over blank lines and comments after a `|`, and onto a next line that starts with `|`. A Bash
+// tool command is read as Bash, a PowerShell one as PowerShell, anything else as both.
 //
 // Denied: pkill, killall, taskkill /IM or /FI other than PID, tskill <name>, wmic process ...
 // delete|terminate, Stop-Process (spps, PowerShell's kill) -Name or -ProcessName, and a kill by id
 // fed by a lookup by name in the same pipeline or argument: `kill $(pgrep x)`,
 // `pgrep x | xargs kill`, `Get-Process x | Stop-Process`, `(Get-Process x).Kill()`,
-// `Get-CimInstance Win32_Process ... | Invoke-CimMethod -MethodName Terminate`.
+// `Get-CimInstance Win32_Process ... | Invoke-CimMethod -MethodName Terminate`. `kill -0`, which
+// only asks whether a process lives, is not a kill.
 //
 // Not caught: a name or command built at runtime (`$c = 'pkill'; & $c`, `node -e`, a script
 // file), splatting (`Stop-Process @args`), a lookup kept in a variable and killed in a later
@@ -24,6 +29,12 @@
 // parsed from `ps aux | grep` or `tasklist`, text piped into a shell (`echo ... | bash`),
 // Start-Process launching a killer, `start` and `^` escapes in a command word under cmd, and
 // `--%`. This stops the ordinary mistake; it is not a sandbox.
+//
+// Known false denies: the ratchet runner also reads a PowerShell command rewritten, and the
+// rewrite drops the quotes around one word, so `$tool = "pkill"` and `"pkill" | Set-Content x`
+// are denied there. A Monitor command is read as both shells, so Bash-only text such as a `case`
+// pattern or `[[ =~ (a|b) ]]` naming a killer is denied by the PowerShell reading. A Bash word
+// followed by `{` is read as a function's name, so `echo { pkill` is denied.
 //
 // Stdin: hook JSON. Stdout: {"permission":"allow"|"deny"}. Exit 2 = deny. A payload it cannot
 // read is a deny; a crash prints no verdict, which the runner denies.
@@ -76,6 +87,12 @@ const GET_PROCESS = new Set(["get-process", "gps"]);
 // The characters that end a heredoc's delimiter word.
 const DELIMITER_END = " \t\r\n;&|()<>";
 
+// A newline whose next line starts with `|` (PowerShell 7) goes on with the pipeline.
+const LEADING_PIPE = /\s*\|(?!\|)/y;
+// What may stand before a `case` pattern, and the word that ends the `case`.
+const BLANKS = /(?:\s|#[^\n]*)*/y;
+const ESAC = /esac(?![^\s;&|()<>])/y;
+
 const base = (word) =>
   word
     .split(/[\\/]/)
@@ -88,7 +105,10 @@ function strip(words, grammar) {
   const rest = [...words];
   while (rest.length > 0) {
     const name = base(rest[0]);
-    if (RESERVED[grammar].has(rest[0].toLowerCase())) {
+    if ((grammar === "bash" && rest[1] === "{") || (grammar === "pwsh" && rest[0] === ".")) {
+      // a function's name before its body, PowerShell's `.` call
+      rest.shift();
+    } else if (RESERVED[grammar].has(rest[0].toLowerCase())) {
       rest.shift();
     } else if (grammar !== "pwsh" && /^[A-Za-z_]\w*=/.test(rest[0])) {
       rest.shift();
@@ -176,6 +196,22 @@ function analyse(words, grammar) {
     found.nested.push([args.join(" "), "bash"]);
   } else if (name === "invoke-expression" || name === "iex") {
     found.nested.push([args.filter((arg) => !prefixOf(arg, "command")).join(" "), "pwsh"]);
+  } else if (name === "trap" && grammar === "bash") {
+    const action = args.find((arg) => arg !== "--");
+    if (action && !action.startsWith("-")) {
+      found.nested.push([action, "bash"]);
+    }
+  } else if (name === "find") {
+    for (let at = 0; at < args.length; at += 1) {
+      if (/^-(exec|execdir|ok|okdir)$/.test(args[at])) {
+        const end = args.findIndex((arg, j) => j > at && (arg === ";" || arg === "+"));
+        const inner = analyse(args.slice(at + 1, end === -1 ? args.length : end), grammar);
+        found.name ||= inner.name;
+        found.killer ||= inner.killer;
+        found.nested.push(...inner.nested);
+        at = end === -1 ? args.length : end;
+      }
+    }
   }
 
   if (name === "pkill" || name === "killall" || name === "killall5") {
@@ -201,7 +237,7 @@ function analyse(words, grammar) {
     found.name = args.some(isNameParameter) ? "Stop-Process -Name" : null;
     found.killer = "Stop-Process";
   } else if (name === "kill") {
-    found.killer = "kill";
+    found.killer = args[0] === "-0" ? null : "kill";
   } else if (["invoke-cimmethod", "icim", "invoke-wmimethod"].includes(name)) {
     found.killer = lower.some((arg) => arg.includes("terminate")) ? name : null;
   } else if (["remove-ciminstance", "rcie", "remove-wmiobject", "rwmi"].includes(name)) {
@@ -213,7 +249,7 @@ function analyse(words, grammar) {
   } else if (["get-ciminstance", "gcim", "get-wmiobject", "gwmi"].includes(name)) {
     found.lookup = lower.some((arg) => arg.includes("win32_process"));
   }
-  if (!found.killer && rest.some((word) => /\.(kill|terminate)$/i.test(word))) {
+  if (!found.killer && rest.some((word) => /^(\$\S*)?\.(kill|terminate)$/i.test(word))) {
     found.killer = ".Kill()";
   }
   return found;
@@ -227,6 +263,7 @@ class Reader {
     this.g = grammar;
     this.sink = sink;
     this.heredocs = [];
+    this.cases = 0;
   }
 
   /** Reads all of the text; true when it finds processes by name. */
@@ -248,6 +285,14 @@ class Reader {
     let found = false;
     const endCommand = (pipe) => {
       endWord(ctx.cmd);
+      if (ctx.cmd.words.length === 0 && !ctx.cmd.lookup) {
+        // a blank line or a comment: a pipeline goes on after it
+        ctx.cmd = fresh();
+        return;
+      }
+      if (this.cases > 0 && ctx.cmd.words[0] === "esac") {
+        this.cases -= 1;
+      }
       const output = this.judge(ctx.cmd, ctx.upstream);
       found ||= output;
       ctx.upstream = pipe ? ctx.upstream || output : inherited;
@@ -261,13 +306,27 @@ class Reader {
         endCommand(false);
         return found;
       }
+      if (this.g === "bash" && ctx.cmd.word === "in" && " \t\r\n".includes(c)) {
+        const { words } = ctx.cmd;
+        if (words.at(-2) === "case" && strip(words.slice(0, -2), "bash").length === 0) {
+          ctx.cmd = fresh();
+          this.cases += 1;
+          this.pattern();
+          continue;
+        }
+      }
       if (c === " " || c === "\t" || c === "\r") {
         endWord(ctx.cmd);
         this.i += 1;
       } else if (c === "\n") {
-        endCommand(false);
+        LEADING_PIPE.lastIndex = this.i + 1;
+        endCommand(this.heredocs.length === 0 && LEADING_PIPE.test(s));
         this.i += 1;
         this.heredocBodies();
+      } else if (c === ";" && this.cases > 0 && (next === ";" || next === "&")) {
+        endCommand(false);
+        this.i += next === ";" && s[this.i + 2] === "&" ? 3 : 2;
+        this.pattern();
       } else if (c === ";") {
         endCommand(false);
         this.i += 1;
@@ -281,6 +340,14 @@ class Reader {
       } else if (c === "&") {
         endCommand(false);
         this.i += next === "&" ? 2 : 1;
+        ctx.cmd.called = this.g === "pwsh" && next !== "&";
+      } else if (
+        c === "(" &&
+        this.g === "bash" &&
+        ((ctx.cmd.word !== null && !RESERVED.bash.has(ctx.cmd.word) && ctx.cmd.word !== "time") ||
+          (strip(ctx.cmd.words, "bash")[0] === "[[" && !ctx.cmd.words.includes("]]")))
+      ) {
+        this.group(ctx);
       } else if (c === "(" || (c === "{" && this.g === "pwsh")) {
         endWord(ctx.cmd);
         this.sub(ctx, c === "(" ? ")" : "}", 1);
@@ -314,8 +381,48 @@ class Reader {
     }
   }
 
+  /** Bash `x(...)` and `[[ ... (...) ]]`: a pattern, an array or a function's name, as text. */
+  group(ctx) {
+    let depth = 0;
+    while (this.i < this.s.length) {
+      const c = this.s[this.i];
+      if (c === "(" || c === ")") {
+        depth += c === "(" ? 1 : -1;
+        ctx.cmd.word = (ctx.cmd.word ?? "") + c;
+        this.i += 1;
+        if (depth === 0) {
+          return;
+        }
+      } else {
+        this.wordPart(ctx);
+      }
+    }
+  }
+
+  /** A `case` pattern up to its `)`; `esac` is left to be read as a command. */
+  pattern() {
+    const { s } = this;
+    BLANKS.lastIndex = this.i;
+    BLANKS.test(s);
+    this.i = BLANKS.lastIndex;
+    ESAC.lastIndex = this.i;
+    if (ESAC.test(s)) {
+      return;
+    }
+    this.i += s[this.i] === "(" ? 1 : 0;
+    const ctx = { cmd: fresh(), upstream: false };
+    while (this.i < s.length && s[this.i] !== ")") {
+      this.wordPart(ctx);
+    }
+    this.i += 1;
+  }
+
   judge(cmd, fed) {
-    const found = analyse(cmd.words, this.g);
+    // PowerShell: a quoted string that starts a statement is a value, unless `&` or `.` calls it.
+    const at = cmd.words.length - strip(cmd.words, this.g).length;
+    const value =
+      this.g === "pwsh" && !cmd.called && cmd.literal.has(at) && cmd.words[at - 1] !== ".";
+    const found = analyse(value ? [] : cmd.words, this.g);
     const feeds = fed || cmd.lookup;
     if (found.name) {
       this.sink.hits.push(found.name);
@@ -440,8 +547,10 @@ class Reader {
       }
       this.i += after;
     } else if (c === "'") {
+      ctx.cmd.quoted ||= ctx.cmd.word === null;
       this.single(append);
     } else if (c === '"') {
+      ctx.cmd.quoted ||= ctx.cmd.word === null;
       this.i += 1;
       append("");
       this.quoted(ctx, '"');
@@ -546,8 +655,20 @@ class Reader {
   }
 }
 
+/**
+ * One command being read: `literal` holds the indexes of words that start with a quote, `called`
+ * says PowerShell's `&` runs it.
+ */
 function fresh() {
-  return { words: [], word: null, skip: false, lookup: false };
+  return {
+    words: [],
+    word: null,
+    skip: false,
+    lookup: false,
+    quoted: false,
+    literal: new Set(),
+    called: false,
+  };
 }
 
 function endWord(cmd) {
@@ -555,9 +676,13 @@ function endWord(cmd) {
     if (cmd.skip) {
       cmd.skip = false;
     } else {
+      if (cmd.quoted) {
+        cmd.literal.add(cmd.words.length);
+      }
       cmd.words.push(cmd.word);
     }
     cmd.word = null;
+    cmd.quoted = false;
   }
 }
 

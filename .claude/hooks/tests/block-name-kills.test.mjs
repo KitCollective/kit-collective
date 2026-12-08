@@ -257,6 +257,96 @@ describe("PowerShell: a kill by id, and a name as text, are allowed", { concurre
   ]);
 });
 
+describe("Bash: a name in a pattern, a test or an array is text", { concurrency: 8 }, () => {
+  expect("allow", "Bash", [
+    '[[ "$cmd" =~ ^(pkill|killall)$ ]] && echo deny',
+    '[[ "$cmd" =~ (pkill|killall) ]] && echo deny',
+    'case "$x" in (pkill|killall) echo deny ;; esac',
+    'case "$x" in\npkill) echo deny ;;\nesac',
+    'case "$x" in\n  pkill|killall) echo no ;;\n  *) echo yes ;;\nesac',
+    'words=(pkill killall); echo "$words"',
+    "words=(\n  pkill\n  killall\n)",
+    "case $x in a) echo a ;; esac; echo pkill",
+    "f() { echo pkill; }",
+  ]);
+  expect("deny", "Bash", [
+    'case "$x" in\n  stop) pkill node ;;\nesac',
+    "case $x in (a) pkill node;; esac",
+    "case $x in a) echo a ;; b) killall node ;; esac",
+    "case $x in a) echo a\n  pkill node\nesac",
+    "case $x in a) echo a ;; esac; pkill node",
+    "case $x in $(pkill node)) echo ;; esac",
+    "case $(pkill node) in a) echo ;; esac",
+    "[[ -n $(pkill node) ]]",
+    '[[ "$x" =~ ^($(pkill node))$ ]]',
+    "words=($(pkill node))",
+    "if true; then case $x in a) pkill node ;; esac; fi",
+    "f() { pkill node; }",
+    "function f { pkill node; }",
+    "f () { pkill node; }",
+    "function f() {\n  pkill node\n}",
+    "if(pkill node); then :; fi",
+    "!(pkill node)",
+    "time(pkill node)",
+  ]);
+});
+
+describe("a pipeline that goes on after a newline still feeds its kill", { concurrency: 8 }, () => {
+  expect("deny", "Bash", [
+    "pgrep node |\nxargs kill",
+    "pgrep node | # comment\nxargs kill",
+    "pgrep node |\n\n  # comment\n  xargs kill",
+  ]);
+  expect("deny", "PowerShell", [
+    "Get-Process node |\nStop-Process",
+    "Get-Process node |\n  # comment\n  Stop-Process",
+    "Get-Process node\n| Stop-Process",
+    "Get-Process node\n\n  | Stop-Process -Force",
+  ]);
+  expect("allow", "Bash", ["pgrep node\nkill 1234", "pgrep node ||\nkill 1234"]);
+  expect("allow", "PowerShell", ["Get-Process node\nStop-Process -Id 1234"]);
+});
+
+describe("PowerShell: a quoted string starting a statement is a value", { concurrency: 8 }, () => {
+  expect("allow", "PowerShell", [
+    '"pkill" | Set-Content notes.txt',
+    "'taskkill /IM node.exe' | Out-File notes.txt",
+    '$msg = "see docs/pkill"',
+    '$tool = "pkill"',
+    "Get-Process node | Out-File log.terminate",
+  ]);
+  expect("deny", "PowerShell", [
+    '& "C:\\Windows\\System32\\taskkill.exe" /IM node.exe',
+    '$out = & "taskkill.exe" /IM node.exe',
+    '. "C:\\Windows\\System32\\taskkill.exe" /IM node.exe',
+    "'x'; Stop-Process -Name node",
+  ]);
+});
+
+describe("Bash: trap and find -exec run their command", { concurrency: 8 }, () => {
+  expect("deny", "Bash", [
+    'trap "pkill -f server" EXIT',
+    "trap -- 'killall node' INT TERM",
+    "find . -exec pkill node \\;",
+    "find . -name x -execdir pkill {} +",
+    "find . -ok killall node \\;",
+    "find . -okdir sh -c 'pkill node' \\;",
+  ]);
+  expect("allow", "Bash", [
+    "trap - EXIT",
+    "trap -p",
+    'trap "kill $SERVER_PID" EXIT',
+    "find . -name pkill",
+    "find /tmp -name '*.log' -exec rm {} \\;",
+    "find . -exec grep -l 'pkill node' {} +",
+  ]);
+});
+
+describe("Bash: kill -0 only asks whether a process lives", { concurrency: 8 }, () => {
+  expect("allow", "Bash", ["kill -0 $(pgrep -f server)", "pgrep node | xargs kill -0"]);
+  expect("deny", "Bash", ["kill -9 $(pgrep -f server)", "pgrep node | xargs kill -TERM"]);
+});
+
 describe("Monitor and payloads without a tool are read in both shells", { concurrency: 8 }, () => {
   expect("deny", "Monitor", ["pkill node", "Stop-Process -Name node", "ps node | kill"]);
   expect("deny", undefined, ["taskkill //IM node.exe", "Get-Process node | Stop-Process"]);
@@ -317,6 +407,8 @@ const DENIED = [
   "bash -c 'pkill node'",
   "pwsh -c 'Stop-Process -Name node'",
   "Write-Output $(pkill node)",
+  "Get-Process node |\nStop-Process",
+  "Get-Process node\n| Stop-Process",
 ];
 const ALLOWED = [
   "taskkill /PID 1234 /F",
