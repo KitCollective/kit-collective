@@ -41,10 +41,16 @@ function prompt(pr, diff, highRisk) {
 // Counts the model's thinking too. At 4000 both reviewers used it all and wrote nothing.
 const MAX_ANSWER_TOKENS = 64_000;
 
+// A reviewer that thinks for longer than this is treated as having no answer. The longest real
+// answer so far took about 7 minutes (a 1,200-line diff); a hung connection would otherwise hold
+// the job for the runner's 6 hour default.
+export const REQUEST_TIMEOUT_MS = 10 * 60 * 1000;
+
 /** One OpenRouter call. `reasoning` is merged into the body when given. */
 async function call(model, text, reasoning) {
   const res = await fetch("https://openrouter.ai/api/v1/chat/completions", {
     method: "POST",
+    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     headers: {
       Authorization: `Bearer ${process.env.OPENROUTER_API_KEY}`,
       "Content-Type": "application/json",
@@ -62,6 +68,18 @@ async function call(model, text, reasoning) {
   return res.json();
 }
 
+/** `call`, with a timeout reported in words instead of as an abort. */
+async function callWithTimeout(model, text, reasoning) {
+  try {
+    return await call(model, text, reasoning);
+  } catch (error) {
+    if (error?.name === "TimeoutError") {
+      throw new Error(`${model}: no answer within ${REQUEST_TIMEOUT_MS / 60_000} minutes`);
+    }
+    throw error;
+  }
+}
+
 /** What an empty answer looked like, without any answer text. */
 function emptyAnswerDetail(json) {
   const choice = json.choices?.[0];
@@ -77,13 +95,13 @@ function emptyAnswerDetail(json) {
 }
 
 export async function ask(model, text) {
-  const first = await call(model, text);
+  const first = await callWithTimeout(model, text);
   const answer = first.choices?.[0]?.message?.content ?? "";
   if (answer.trim()) return answer;
   // An empty answer was seen from DeepSeek in CI and not reproduced elsewhere. Ask once more with
   // thinking off: the verdict still has to come in the answer, and the detail of both tries is
   // kept in the check text so the cause can be read there.
-  const retry = await call(model, text, { enabled: false });
+  const retry = await callWithTimeout(model, text, { enabled: false });
   const second = retry.choices?.[0]?.message?.content ?? "";
   if (second.trim()) return second;
   throw new Error(
