@@ -17,7 +17,7 @@
 import { spawn } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, readlinkSync, realpathSync } from "node:fs";
 import { homedir } from "node:os";
-import { basename, dirname, join, resolve } from "node:path";
+import { basename, dirname, join, parse, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 
@@ -60,7 +60,14 @@ function guardedFolder(path: string, own: Set<string>): string | null {
   }
 }
 
-/** `path` as Pi's file tools resolve it (`utils/paths.js` in Pi). */
+/** The file an NTFS path reaches: `name::$DATA` is `name`. The drive keeps its colon. */
+function streamless(path: string): string {
+  if (process.platform !== "win32") return path;
+  const { root } = parse(path);
+  return root + path.slice(root.length).replace(/:[^\\/]*/g, "");
+}
+
+/** The file `path` names to Pi's file tools (`utils/paths.js` in Pi). */
 function spelled(cwd: string, path: string): string {
   // Every Unicode space but the plain one reads as a plain one.
   let name = path.replace(/(?! )\p{Zs}/gu, " ").replace(/^@/, "");
@@ -68,7 +75,7 @@ function spelled(cwd: string, path: string): string {
     name = name.replace(/^\/(?:mnt\/|cygdrive\/)?([a-z])(?:\/|$)/i, "$1:/");
   }
   name = name.replace(/^~(?=$|[\\/])/, homedir());
-  return resolve(cwd, name.startsWith("file://") ? fileURLToPath(name) : name);
+  return streamless(resolve(cwd, name.startsWith("file://") ? fileURLToPath(name) : name));
 }
 
 /** Where `path` links to, or null when it is not a link. */

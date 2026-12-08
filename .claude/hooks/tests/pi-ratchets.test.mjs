@@ -209,6 +209,14 @@ describe("pi-ratchets", () => {
     }
   });
 
+  it("sees through a Windows stream name", { skip: process.platform !== "win32" }, async () => {
+    for (const path of [".claude/settings.json::$DATA", ".claude/hooks::$INDEX_ALLOCATION/a.sh"]) {
+      assert.match(await call(main, "write", { path }), /guard file/, path);
+    }
+    const path = `../${["kit", "scenarios"].join("-")}::$INDEX_ALLOCATION/x.md`;
+    assert.match(await call(main, "read", { path }), /Holdout/);
+  });
+
   it("blocks a call it cannot judge", async () => {
     for (const toolName of ["write", "read"]) {
       const reason = await call(main, toolName, { path: "file:///%2F" });
