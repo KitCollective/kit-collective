@@ -187,6 +187,49 @@ describe("pi-ratchets", () => {
     assert.match(await call(foreign, "bash", { command: force }), /destructive git/);
   });
 
+  it("blocks writing through a link to a guard file that is not there yet", async (t) => {
+    const link = join(main, "docs", "dangling.md");
+    try {
+      symlinkSync(join(main, ".claude", "hooks", "later.sh"), link, "file");
+    } catch (error) {
+      if (error.code === "EPERM") return t.skip("this machine cannot create links");
+      throw error;
+    }
+    try {
+      assert.match(await call(main, "write", { path: "docs/dangling.md" }), /guard file/);
+    } finally {
+      unlinkSync(link);
+    }
+  });
+
+  it("blocks editing and writing in the Holdout", async () => {
+    const path = join("..", ["kit", "scenarios"].join("-"), "x.md");
+    for (const toolName of ["edit", "write"]) {
+      assert.match(await call(main, toolName, { path }), /Holdout/, toolName);
+    }
+  });
+
+  it("blocks a call it cannot judge", async () => {
+    for (const toolName of ["write", "read"]) {
+      const reason = await call(main, toolName, { path: "file:///%2F" });
+      assert.match(reason, /could not judge/, toolName);
+    }
+  });
+
+  it("keeps checking a worktree after a command removes the check and its records", async () => {
+    const status = { command: "git status --short" };
+    assert.equal(await call(worktree, "bash", status), null);
+    const script = join(worktree, ".claude", "hooks", "guard-files.mjs");
+    const saved = readFileSync(script);
+    rmSync(script);
+    rmSync(join(main, ".git", "worktrees", "worktree", "kc-guard-files"), { recursive: true });
+    try {
+      assert.notEqual(await call(worktree, "bash", status), null);
+    } finally {
+      writeFileSync(script, saved);
+    }
+  });
+
   it("judges a registered worktree with that worktree's guards", async () => {
     writeFileSync(
       join(worktree, ".claude", "hooks", "holdout-guard.mjs"),
