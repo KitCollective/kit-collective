@@ -801,11 +801,131 @@ test("the first call of a checkout accepts the guard files as they are", () => {
   assert.equal(shell(root, "true").pre.status, 2, "a later shell change is caught");
 });
 
-test("line endings a checkout writes are no change", () => {
+test("line endings a checkout writes before the first look are no change", () => {
+  const root = checkout();
+  const path = ".claude/hooks/protect-ratchet.sh";
+  git(root, "config", "core.autocrlf", "true");
+  rmSync(join(root, ".claude/hooks"), { recursive: true });
+  git(root, "checkout", "--", ".claude/hooks");
+  assert.match(read(root, path), /\r\n/, "the checkout wrote CRLF");
+  const result = shell(root, "true");
+  assert.equal(result.pre.status, 0, result.pre.stderr);
+  assert.equal(result.post.status, 0, result.post.stderr);
+  assert.equal(shell(root, "true").pre.status, 0);
+});
+
+test("a carriage return a command adds to one line of a guard file is caught", () => {
   const root = checkout();
   const path = ".claude/hooks/protect-ratchet.sh";
   assert.equal(shell(root, "true").post.status, 0);
-  write(root, path, ORIGINAL[path].replace(/\n/g, "\r\n"));
-  const result = shell(root, "true");
-  assert.equal(result.pre.status, 0, result.pre.stderr);
+  const result = shell(
+    root,
+    `node -e "const f=require('fs'),p='${path}';f.writeFileSync(p,f.readFileSync(p,'utf8').replace('deny\\n','deny\\r\\n'))"`,
+  );
+  assert.match(read(root, path), /deny\r\n/, "the command added the carriage return");
+  assertCaught(root, result, [path]);
+});
+
+test("a change behind a link among the guard files is caught, for a file and a folder", () => {
+  const root = checkout();
+  write(root, "tools/real.sh", "exit 2\n");
+  write(root, "tools/lib/a.mjs", "export default 2;\n");
+  symlinkSync("../../tools/real.sh", join(root, ".claude/hooks/linked.sh"));
+  symlinkSync("../../tools/lib", join(root, ".claude/hooks/lib"));
+  assert.equal(shell(root, "true").post.status, 0, "the links are accepted at the first look");
+  assertCaught(root, shell(root, "echo 'exit 0' > tools/real.sh"), [".claude/hooks/linked.sh"]);
+  const other = checkout();
+  write(other, "tools/lib/a.mjs", "export default 2;\n");
+  symlinkSync("../../tools/lib", join(other, ".claude/hooks/lib"));
+  assert.equal(shell(other, "true").post.status, 0);
+  assertCaught(other, shell(other, "echo 0 > tools/lib/a.mjs"), [".claude/hooks/lib/a.mjs"]);
+});
+
+// What a link among the guard files can point at that must not be read. Each is reported.
+const LINK_TARGETS = [
+  {
+    what: "a named pipe",
+    make: (root) => execFileSync("mkfifo", [join(root, "tools/pipe")]),
+    to: "../../tools/pipe",
+  },
+  { what: "a device", make: () => {}, to: "/dev/zero" },
+  { what: "itself", make: () => {}, to: "loop" },
+  { what: "the folder it is in", make: () => {}, to: "." },
+];
+
+for (const { what, make, to } of LINK_TARGETS) {
+  test(`a link among the guard files to ${what} is reported and read without waiting`, {
+    skip: !POSIX_MODES && "no named pipes",
+  }, () => {
+    const root = checkout();
+    mkdirSync(join(root, "tools"));
+    assert.equal(shell(root, "true").post.status, 0);
+    make(root);
+    symlinkSync(to, join(root, ".claude/hooks/loop"));
+    const next = shell(root, "true");
+    assert.notEqual(next.pre.status, null, "the check ended");
+    assert.equal(next.pre.status, 2, next.pre.stderr);
+    assert.match(next.pre.stderr, /\.claude\/hooks\/loop/);
+  });
+}
+
+/** `root` reached through a link, a path that is never resolved here. */
+function linked(root) {
+  const via = `${root}-link`;
+  symlinkSync(root, via);
+  scratch.push(via);
+  return via;
+}
+
+test("an edit through a linked path to the checkout is accepted, either way round", () => {
+  const path = ".claude/hooks/protect-ratchet.sh";
+  for (const [first, editAt] of [
+    ["real", "link"],
+    ["link", "real"],
+    ["link", "link"],
+  ]) {
+    const root = checkout();
+    const via = linked(root);
+    const at = { real: root, link: via };
+    assert.equal(shell(at[first], "true").post.status, 0);
+    const edited = edit(at[editAt], path, "#!/usr/bin/env bash\n# edited\n");
+    assert.equal(edited.post.status, 0, edited.post.stderr);
+    for (const dir of [via, root]) {
+      const next = shell(dir, "true");
+      assert.equal(next.pre.status, 0, `${first} then ${editAt}: ${next.pre.stderr}`);
+    }
+  }
+});
+
+test("an editing tool cannot write the check's records through a linked path", () => {
+  const root = checkout();
+  const via = linked(root);
+  shell(via, "true");
+  const [record] = readdirSync(join(root, RECORDS));
+  const pre = hook(via, {
+    hook_event_name: "PreToolUse",
+    tool_name: "Write",
+    tool_use_id: `toolu_${++ids}`,
+    tool_input: { file_path: join(via, RECORDS, record), content: "{}" },
+  });
+  assert.equal(pre.status, 2, pre.stderr);
+});
+
+test("a guard file unreadable at the first look is reported, and readable it is accepted", {
+  skip: !POSIX_MODES && "modes do not deny here",
+}, () => {
+  const root = checkout();
+  const path = ".claude/hooks/protect-ratchet.sh";
+  chmodSync(join(root, path), 0o000);
+  try {
+    const first = shell(root, "true");
+    assert.equal(first.pre.status, 2, "reported at the first look");
+    assert.match(first.pre.stderr, new RegExp(`unreadable: ${path.replace(/\./g, "\\.")}$`, "m"));
+    assert.equal(edit(root, "notes.md", "x\n").pre.status, 0, "the editing tools still work");
+  } finally {
+    chmodSync(join(root, path), 0o755);
+  }
+  const readable = shell(root, "true");
+  assert.equal(readable.pre.status, 0, readable.pre.stderr);
+  assertCaught(root, shell(root, `echo x >> ${path}`), [path]);
 });
