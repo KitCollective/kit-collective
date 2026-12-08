@@ -26,7 +26,7 @@ What this does not cover: attention categories that are not paths (user-facing c
 
 ## GitHub App for the T3 machines
 
-Agents act through a GitHub App `kc-agent` in the KitCollective organization, not through Nicklas's login. Everything they do shows as the app's bot account, tokens last one hour, and Nicklas can approve the bot's PRs. A token owned by Nicklas would make him the author of every agent PR, and GitHub does not let an author approve their own PR.
+Agents act through a GitHub App `t3-kc` in the KitCollective organization, not through Nicklas's login. Everything they do shows as the app's bot account, tokens last one hour, and Nicklas can approve the bot's PRs. A token owned by Nicklas would make him the author of every agent PR, and GitHub does not let an author approve their own PR.
 
 App setup (Nicklas): webhook off; repository permissions Contents RW, Pull requests RW, Issues RW, Actions R, Metadata R; installed on `KitCollective/kit-collective` only. Never grant Administration, Workflows, Secrets, Variables, Environments, Commit statuses write or Checks write. Without Workflows the app cannot push a change to `.github/workflows`. Generate a private key, and put the file on t3-kc and the PC yourself (mode 600). Never in chat or git.
 
