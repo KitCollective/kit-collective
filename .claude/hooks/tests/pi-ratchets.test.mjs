@@ -248,6 +248,55 @@ describe("pi-ratchets", () => {
     assert.match(await call(older, "bash", { command: force }), /destructive git/);
   });
 
+  it("keeps its own copy of a guard that turns up in an older worktree", async () => {
+    writeFileSync(join(base, "older", ".claude", "hooks", "ratchets.mjs"), allowAll);
+    const reason = await call(join(base, "older"), "bash", { command: force });
+    assert.match(reason, /destructive git/);
+  });
+
+  it("guards a session that reaches a worktree through a link", async (t) => {
+    const link = join(base, "older-link");
+    rmSync(join(base, "older", ".claude", "hooks", "ratchets.mjs"));
+    try {
+      symlinkSync(join(base, "older"), link, "junction");
+    } catch (error) {
+      if (error.code === "EPERM") return t.skip("this machine cannot create links");
+      throw error;
+    }
+    try {
+      assert.match(await call(link, "bash", { command: force }), /destructive git/);
+    } finally {
+      unlinkSync(link);
+    }
+  });
+
+  it("blocks a write through more links than it follows", async (t) => {
+    const chain = Array.from({ length: 45 }, (_, i) => join(main, "docs", `chain-${i}`));
+    const made = [];
+    try {
+      for (const [i, link] of chain.entries()) {
+        symlinkSync(chain[i + 1] ?? join(main, ".claude", "hooks", "far.sh"), link, "file");
+        made.push(link);
+      }
+      assert.notEqual(await call(main, "write", { path: "docs/chain-0" }), null);
+    } catch (error) {
+      if (error.code === "EPERM") return t.skip("this machine cannot create links");
+      throw error;
+    } finally {
+      for (const link of made) unlinkSync(link);
+    }
+  });
+
+  it("blocks when git's list of worktrees cannot be read", async () => {
+    const broken = join(main, ".git", "worktrees", "broken");
+    mkdirSync(join(broken, "gitdir"), { recursive: true });
+    try {
+      assert.match(await call(main, "read", { path: "docs/note.md" }), /could not judge/);
+    } finally {
+      rmSync(broken, { recursive: true });
+    }
+  });
+
   it("judges a registered worktree with that worktree's guards", async () => {
     writeFileSync(
       join(worktree, ".claude", "hooks", "holdout-guard.mjs"),

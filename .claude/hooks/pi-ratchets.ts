@@ -35,17 +35,25 @@ const GUARD_FILE =
 const comparable = (path: string) =>
   process.platform === "win32" ? resolve(path).toLowerCase() : resolve(path);
 
+/** What `read` returns, or `missing` when nothing is there. Any other failure blocks the call. */
+function ifThere<T>(read: () => T, missing: T): T {
+  try {
+    return read();
+  } catch (error) {
+    const code = error instanceof Error && "code" in error ? error.code : undefined;
+    if (code === "ENOENT" || code === "ENOTDIR") return missing;
+    throw error;
+  }
+}
+
 /** This checkout and the worktrees its own git data lists, as comparable paths. */
 function ownFolders(): Set<string> {
   const folders = new Set([comparable(HOME_CHECKOUT)]);
+  // Not there without worktrees, or when this checkout is one and its `.git` is a file.
   const worktrees = join(HOME_CHECKOUT, ".git", "worktrees");
-  try {
-    for (const name of readdirSync(worktrees)) {
-      const pointer = readFileSync(join(worktrees, name, "gitdir"), "utf8").trim();
-      folders.add(comparable(dirname(resolve(worktrees, name, pointer))));
-    }
-  } catch {
-    // no worktrees, or this checkout is one itself
+  for (const name of ifThere(() => readdirSync(worktrees), [])) {
+    const pointer = ifThere(() => readFileSync(join(worktrees, name, "gitdir"), "utf8"), "");
+    if (pointer) folders.add(comparable(dirname(resolve(worktrees, name, pointer.trim()))));
   }
   return folders;
 }
@@ -97,7 +105,8 @@ function linked(absolute: string, hops = 0): string {
     } catch {
       // Writing through such a link creates its target. The count ends a loop of links.
       const to = linkTarget(dir);
-      if (to !== null && hops < 40) {
+      if (to !== null) {
+        if (hops >= 40) throw new Error(`too many links at ${dir}`);
         const from = linked(dirname(dir), hops + 1);
         return linked(join(resolve(from, to), rest), hops + 1);
       }
@@ -189,20 +198,25 @@ function route(toolName: string, input: ToolInput, checkout: string, cwd: string
   return null;
 }
 
+/** The guards seen missing in a checkout, so one that turns up mid-session is not run. */
+const lacked = new Set<string>();
+
 /**
  * The checkout's copy of a guard, or this checkout's when an older branch lacks it. Not for
  * guard-files.mjs, which compares the files of the checkout it is in.
  */
 function guardScript(checkout: string, guard: string): string {
   const script = join(checkout, HOOKS, guard);
-  if (guard === "guard-files.mjs" || existsSync(script)) return script;
-  return join(HOME_CHECKOUT, HOOKS, guard);
+  if (guard === "guard-files.mjs") return script;
+  if (!existsSync(script)) lacked.add(script);
+  return lacked.has(script) ? join(HOME_CHECKOUT, HOOKS, guard) : script;
 }
 
 /** Why Pi must not run the call, or nothing when it may. */
 async function check(toolName: string, input: ToolInput, cwd: string) {
   const own = ownFolders();
-  const folder = guardedFolder(cwd, own);
+  // By the resolved path too: a session can reach a worktree through a link.
+  const folder = guardedFolder(cwd, own) ?? guardedFolder(linked(cwd), own);
 
   if (toolName === "edit" || toolName === "write") {
     // Both names: a link can lead into a guard folder, and a guard file can be a link out of it.
