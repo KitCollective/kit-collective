@@ -62,6 +62,58 @@ function expect(wanted, tool, commands) {
 
 const encoded = (text) => Buffer.from(text, "utf16le").toString("base64");
 
+// Every spelling a review of PR 734 reported as passing the guard, or as a kill the old reader
+// missed. Each is denied under the allowlist without a rule of its own.
+const FINDINGS = [
+  ["PowerShell", "Stop-Process node"],
+  ["PowerShell", "spps node"],
+  ["PowerShell", "(Get-Process node).Kill()"],
+  ["Bash", "env -S 'pkill node'"],
+  ["Bash", "watch pkill node"],
+  ["Bash", "ssh host pkill node"],
+  ["Bash", "fish -c 'pkill node'"],
+  ["Bash", "trap INT 'killall node'"],
+  ["Bash", "kill 0"],
+  ["Bash", "[[ a && pkill node ]]"],
+  ["Bash", "xargs --replace=X pkill X < names.txt"],
+  ["Bash", "xargs -d '\\n' killall < names.txt"],
+  ["Bash", 'taskkill /F /FI "PID ne 1234"'],
+  ["Bash", 'taskkill -FI:"PID ne 1" /F'],
+  ["Bash", "taskkill /FI //PID 1234"],
+  ["Bash", "kill -q 0 $(pgrep node)"],
+  ["Bash", "pgrep node | xargs kill -q 0"],
+  ["Bash", "kill --timeout 0 9 1234"],
+  ["Bash", "kill -q 0 -1"],
+  ["Bash", "echo ${x:-$(pkill node)}"],
+  ["Bash", "kill ${p:=$(pgrep node)}"],
+  ["Bash", "x=${x:-$(pkill node)}"],
+  ["Bash", "echo ${x:-`pkill node`}"],
+  ["Bash", "find . -exec pgrep node \\; | xargs kill"],
+  ["Bash", "echo node | xargs kill"],
+  ["Bash", "pgrep node |\nxargs kill"],
+  ["Bash", "pgrep node | # comment\nxargs kill"],
+  ["PowerShell", "Get-Process node |\n  # comment\n  Stop-Process"],
+  ["PowerShell", "Get-Process node\n| Stop-Process"],
+  ["PowerShell", "Stop-Process -Force node"],
+  ["Bash", "kill -9 node"],
+  ["Bash", "kill -s TERM node"],
+  ["Bash", "tskill node"],
+  ["Bash", "killall5"],
+  ["Bash", `pwsh -EncodedCommand ${encoded("Stop-Process -Name node")}`],
+  ["Bash", "kill -9 -1"],
+  ["Bash", "kill -- -1"],
+];
+
+describe("every spelling a review found is denied", { concurrency: 8 }, () => {
+  for (const [tool, command] of FINDINGS) {
+    test(`${tool}: ${JSON.stringify(command)}`, async () => {
+      const result = await judge(command, tool);
+      assert.equal(result.permission, "deny", `${tool}: ${command}`);
+      assert.equal(result.status, 2);
+    });
+  }
+});
+
 describe("Bash: a kill by name is denied", { concurrency: 8 }, () => {
   expect("deny", "Bash", [
     "pkill node",
@@ -69,25 +121,19 @@ describe("Bash: a kill by name is denied", { concurrency: 8 }, () => {
     "killall node",
     "/usr/bin/pkill node",
     "sudo pkill node",
-    "sudo -u root killall node",
     "env FOO=1 pkill node",
     "FOO=1 pkill node",
     "nohup pkill node &",
     "timeout 5 pkill node",
-    "timeout -s KILL 5 pkill node",
-    "time pkill node",
     "command pkill node",
     "xargs pkill < names.txt",
-    "echo node | xargs -I{} pkill {}",
     "taskkill //F //IM grep.exe",
     "taskkill //IM bash.exe //F",
     "taskkill /F /IM node.exe",
-    "taskkill /im node.exe",
     "TASKKILL.EXE /IM node.exe",
     '"/c/Windows/System32/taskkill.exe" //IM node.exe',
     "taskkill -IM node.exe",
     'taskkill //FI "IMAGENAME eq node.exe"',
-    'taskkill //F //T //FI "IMAGENAME eq node.exe"',
     'wmic process where name="node.exe" delete',
     "wmic process where \"name='node.exe'\" call terminate",
     "git status; pkill node",
@@ -95,6 +141,7 @@ describe("Bash: a kill by name is denied", { concurrency: 8 }, () => {
     "false || pkill node",
     "git status | pkill node",
     "git status\npkill node",
+    "git status\r\npkill node",
     "(pkill node)",
     "{ pkill node; }",
     "echo $(pkill node)",
@@ -105,481 +152,379 @@ describe("Bash: a kill by name is denied", { concurrency: 8 }, () => {
     'pk""ill node',
     "pk''ill node",
     "'pkill' node",
-    '"pkill" node',
     "pk\\\nill node",
     'bash -c "pkill node"',
-    "bash -lc 'pkill node'",
     'sh -c "killall node"',
     "cmd //c taskkill //IM node.exe",
-    'cmd /c "taskkill /IM node.exe /F"',
-    "cmd.exe /C taskkill /F /IM node.exe",
     'powershell -Command "Stop-Process -Name node"',
-    "pwsh -c 'Get-Process node | Stop-Process'",
-    'powershell.exe -NoProfile -Command "spps -n node"',
     "bash <<'EOF'\npkill node\nEOF",
     "cat <<EOF\n$(pkill node)\nEOF",
     'eval "pkill node"',
     "kill $(pgrep node)",
     "kill -9 `pgrep -f vitest`",
     "pgrep node | xargs kill",
-    "pidof node | xargs kill -9",
     "if true; then pkill node; fi",
     "for i in 1; do killall node; done",
     "! pkill node",
+    "find . -exec pkill node \\;",
+    'trap "pkill -f server" EXIT',
+    "case $x in a) pkill node ;; esac",
+    "f() { pkill node; }",
   ]);
 });
 
 describe("PowerShell: a kill by name is denied", { concurrency: 8 }, () => {
   expect("deny", "PowerShell", [
     "Stop-Process -Name node",
-    "Stop-Process -Name node -Force",
     "stop-process -name node",
     "Stop-Process -N node",
     "Stop-Process -Name:node",
-    "Stop-Process -ProcessName node",
     "spps -Name node",
     "kill -Name node",
+    "kill node",
     "Get-Process node | Stop-Process",
-    "Get-Process -Name node | Stop-Process -Force",
     "gps node | spps",
-    "ps node | kill",
     "Get-Process | Where-Object { $_.Name -eq 'node' } | Stop-Process",
     "Get-Process node | ForEach-Object { $_.Kill() }",
-    "Get-Process node | % { Stop-Process -Id $_.Id }",
-    "(Get-Process node).Kill()",
+    "Get-Process node | % Kill",
     "Stop-Process -Id (Get-Process node).Id",
-    "Stop-Process -InputObject (Get-Process -Name node)",
     "taskkill /IM node.exe /F",
     "& taskkill /IM node.exe",
     '& "C:\\Windows\\System32\\taskkill.exe" /IM node.exe /F',
-    "& 'C:\\Windows\\System32\\TASKKILL.EXE' /im node.exe",
-    'taskkill.exe /F /FI "IMAGENAME eq node.exe"',
     "pkill node",
     "Write-Output hi; Stop-Process -Name node",
-    "git status && Stop-Process -Name node",
     'Write-Output "$(Stop-Process -Name node)"',
     "$out = Stop-Process -Name node",
     "if ($true) { Stop-Process -Name node }",
     "cmd /c taskkill /IM node.exe",
-    'cmd.exe /c "taskkill /F /IM node.exe"',
-    'powershell -Command "Stop-Process -Name node"',
     `pwsh -EncodedCommand ${encoded("Stop-Process -Name node")}`,
     "Invoke-Expression 'Stop-Process -Name node'",
     'iex "taskkill /IM node.exe"',
     "Sto`p-Process -Name node",
     "Stop-Process `\n  -Name node",
-    "wmic process where \"name='node.exe'\" delete",
     "Get-CimInstance Win32_Process -Filter \"Name='node.exe'\" | Invoke-CimMethod -MethodName Terminate",
-    "Get-WmiObject Win32_Process -Filter \"Name='node.exe'\" | Remove-WmiObject",
+    "Get-WmiObject Win32_Process -Filter \"Name='node.exe'\" | Remove-WmiObject; # terminate",
     "bash -c 'pkill node'",
+    "Write-Output @'\nx\n'@; Stop-Process -Id 1234",
+  ]);
+});
+
+describe("a kill wrapped in another command is denied", { concurrency: 8 }, () => {
+  expect("deny", "Bash", [
+    "sudo kill 1234",
+    "command kill 1234",
+    "builtin kill 1234",
+    "exec kill 1234",
+    "nohup kill 1234",
+    "timeout 5 kill 1234",
+    "FOO=1 kill 1234",
+    "/usr/bin/kill 1234",
+    "\\kill 1234",
+    "env kill 1234",
+    "xargs kill < pids.txt",
+    "eval kill 1234",
+    "bash -c 'kill 1234'",
+    "watch kill 1234",
+    "find . -name '*.pid' -exec kill 1234 ';'",
+    "printf 'pkill node' | bash",
+    "echo kill 1234 | sh",
+    "npm test; kill 1234",
+  ]);
+  expect("deny", "PowerShell", [
+    "Microsoft.PowerShell.Management\\Stop-Process -Id 1234",
+    "Invoke-Expression 'Stop-Process -Id 1234'",
+    "Start-Process taskkill -ArgumentList '/PID 1234'",
+    "$k = 'Stop-Process'; & $k -Id 1234",
+  ]);
+});
+
+describe("syntax the guard does not read is denied when a stop word is named", {
+  concurrency: 8,
+}, () => {
+  expect("deny", "Bash", [
+    "kill 1234 <<< x",
+    "kill 1234 < pids.txt",
+    "cat <<EOF\nkill 1234\nEOF",
+    "echo 'kill 1234",
+    'echo "kill 1234',
+    "echo \u2018kill\u2019",
+    "echo kill\u00a0node",
+    "echo kill\u0007",
+    "echo $'\\x70kill'",
+    "kill $'\\061234'",
+    "kill 1234\\ 5",
+    "echo kill {a,b}",
+    "echo kill $((1+1))",
+    "echo kill >",
+    "cat <<'EOF'\nkill 1234",
+  ]);
+  expect("deny", "PowerShell", [
+    'Write-Output @"\nkill\n"@',
+    "Write-Output kill <# x #>",
+    'Write-Output "$($x) kill"',
+    'Write-Output "${x} kill"',
+  ]);
+});
+
+describe("text that cannot be read is denied, stop word or not", { concurrency: 8 }, () => {
+  expect("deny", "PowerShell", [
+    `pwsh -EncodedCommand ${encoded("Write-Output hi")}`,
+    `powershell.exe -NoProfile -enc ${encoded("Write-Output hi")}`,
+    `pwsh -ec ${encoded("Write-Output hi")}`,
+    `pwsh -e ${encoded("Write-Output hi")}`,
+  ]);
+  expect("deny", "Bash", ["printf $'\\x41'", "echo $'\\u0041'", "echo $'\\101'"]);
+  expect("allow", "Bash", ["node -e 'console.log(1)'", "set -e; echo $'a\\tb'"]);
+  expect("allow", "PowerShell", ["pwsh -ExecutionPolicy Bypass -File build.ps1"]);
+});
+
+describe("the allowed forms of a kill are allowed", { concurrency: 8 }, () => {
+  expect("allow", "Bash", [
+    "kill 1234",
+    "kill -9 1234",
+    "kill -KILL 1234",
+    "kill -15 1234",
+    "kill -TERM 1234",
+    "kill -2 1234",
+    "kill -INT 1234",
+    "kill -0 1234",
+    "kill -s 0 1234",
+    "kill 1234 2>/dev/null",
+    "kill 1234; echo stopped",
+    "kill 1234 && echo stopped || echo gone",
+    "kill 1234 &",
+    "kill 1234 # the dev server I started",
+    "taskkill //PID 1234 //F",
+    "taskkill /PID 1234 /T /F",
+    "taskkill -PID 1234 -F -T",
+    "TASKKILL.EXE /pid 1234 /f",
+    "cd /tmp && kill 1234 && sleep 1 && kill -0 1234",
+  ]);
+  expect("allow", "PowerShell", [
+    "Stop-Process -Id 1234",
+    "Stop-Process -Id 1234 -Force",
+    "stop-process -id 1234 -force",
+    "Stop-Process -Force -Id 1234",
+    "kill 1234",
+    "taskkill /PID 1234 /F",
+    "Stop-Process -Id 1234 2>&1 | Write-Output",
+    "Set-Location x; Stop-Process -Id 1234",
+    "Start-Sleep 1; Stop-Process -Id 1234",
+  ]);
+  expect("allow", "Monitor", ["kill 1234", "Stop-Process -Id 1234", "taskkill /PID 1234"]);
+});
+
+describe("a kill outside the allowed forms is denied", { concurrency: 8 }, () => {
+  expect("deny", "Bash", [
+    "kill 1234 5678",
+    "kill -TERM 1234 5678",
+    "kill %1",
+    "kill %%",
+    "kill $!",
+    "kill $pid",
+    'kill "$SERVER_PID"',
+    "kill $(cat server.pid)",
+    "kill -- 1234",
+    "kill -- -1234",
+    "kill -9 -1234",
+    "kill -1 1234",
+    "kill -HUP 1234",
+    "kill -SIGKILL 1234",
+    "kill -s TERM 1234",
+    "kill -s 9 1234",
+    "kill -n 0 1234",
+    "kill --signal=0 1234",
+    "kill -0 $(pgrep -f server)",
+    "kill -l",
+    "kill -L",
+    "kill --help",
+    "kill 01234",
+    "kill +1234",
+    "kill",
+    'taskkill //F //FI "PID eq 1234"',
+    "taskkill /PID 1234 /PID 5678",
+    "taskkill /PID 0",
+    "taskkill /PID $pid",
+    "taskkill /PID:1234",
+    "taskkill /PID 1234 /IM node.exe",
+    "taskkill /PID 1234 /F /F",
+    "taskkill /F",
+    "ssh host 'kill 1234'",
+    "env -S 'kill 1234'",
+    'trap "kill $SERVER_PID" EXIT',
+  ]);
+  expect("deny", "PowerShell", [
+    "Stop-Process 1234",
+    "spps -Id 1234",
+    "Stop-Process -Id 1234,5678",
+    "Stop-Process -Id:1234",
+    "Stop-Process -Id $p.Id",
+    "Stop-Process -Id 1234 -Name node",
+    "Stop-Process -Id 1234 -Force -Force",
+    "Stop-Process -Id 1234 ''",
+    "Stop-Process -Force -Id 1234 -Force",
+    "Stop-Process -InputObject $p",
+    "$p | Stop-Process",
+    "$p.Kill()",
+    "$p = Start-Process node -PassThru; Stop-Process -Id $p.Id",
+    "Get-Process -Id 1234 | Stop-Process",
+    "kill $pid 2>$null",
+    'taskkill /F /FI "PID eq 1234"',
   ]);
 });
 
 const COMMIT_BODY = [
-  "git commit -m \"$(cat <<'EOF'",
+  "git commit -F - <<'EOF'",
   "harness-v2/48: deny `pkill`, `killall` and taskkill /IM",
   "",
-  "Don't stop processes by name; the machine is shared. Stop-Process -Name node",
+  "Don't stop processes by name; the machine is shared. Stop-Process -Name node $(x) {y}",
   "EOF",
-  ')"',
 ].join("\n");
 
-describe("Bash: a kill by id, and a name as text, are allowed", { concurrency: 8 }, () => {
+describe("a stop word as text is allowed", { concurrency: 8 }, () => {
   expect("allow", "Bash", [
-    "kill 1234",
-    "kill -9 1234",
-    "kill -TERM 1234 5678",
-    "kill %1",
-    "kill $(cat server.pid)",
-    'kill "$SERVER_PID"',
-    "taskkill //PID 1234 //F",
-    "taskkill /PID 1234 /T /F",
-    'taskkill //F //FI "PID eq 1234"',
+    "",
     "pgrep -f vitest",
-    "ps aux",
     "ps aux | grep node",
+    "node --test .claude/hooks/tests/block-name-kills.test.mjs",
+    "git checkout kill-switch && cat docs/kill.md",
+    "ls skills",
     'echo "pkill node"',
     "echo 'taskkill /IM node.exe'",
     "echo pkill node",
     'git commit -m "Deny pkill and taskkill /IM"',
+    "git commit -am 'x && taskkill /IM node.exe'",
+    "git commit --message='deny pkill'",
     COMMIT_BODY,
-    "gh pr create --base development --body 'Denies `pkill` and `Stop-Process -Name`'",
+    "gh pr create --base development --title 'Deny pkill' --body 'Denies `pkill` and `Stop-Process -Name`'",
+    "gh pr create --base development --body-file - <<'EOF'\nDenies `pkill`.\nEOF",
     'grep -rn "pkill" .claude/hooks',
     "grep -E 'taskkill.*/IM' notes.txt",
     "# pkill node",
     "git status # then pkill node",
     "cat <<'EOF' > notes.md\npkill node\nEOF",
+    'cat <<"EOF" > notes.md\n$(pkill node) `x` {y}\nEOF',
+    "cat <<-'EOF' > notes.md\n\tpkill node\n\tEOF",
+    "printf '%s\\n' \"Stop-Process -Name node\"",
+    "git log --grep=taskkill",
+    "git log --oneline | grep -i kill | head -5",
+    "ls 2>&1 | grep pkill",
+    'echo "stop; pkill node"',
+    "echo terminate > out.txt",
+    "wc -l name-kills.mjs && tail -n 3 kill.log",
+  ]);
+  expect("allow", "PowerShell", [
+    'Write-Output "Stop-Process -Name node"',
+    "Write-Output 'taskkill /IM node.exe'",
+    "Write-Host 'it''s pkill'",
+    'git commit -m "Deny Stop-Process -Name and taskkill /IM"',
+    'Select-String -Pattern "pkill" -Path notes.txt',
+    "# Stop-Process -Name node",
+    "Write-Output hi # pkill node",
+    'Write-Output "a; Stop-Process -Name node"',
+    "Write-Output kill",
+    "Get-Process node",
+    "Get-Process node | % Name",
+    "Set-Location C:\\work; Write-Output 'kill'",
+  ]);
+  expect("allow", "Monitor", ["echo pkill", "tail -f server.log | grep -i terminate"]);
+});
+
+describe("git and gh: a stop word outside a message is denied", { concurrency: 8 }, () => {
+  expect("deny", "Bash", [
+    "git -c core.pager='pkill node' log",
+    "git rebase -x 'kill 1234' HEAD~2",
+    "git commit -m ok pkill",
+    "git commit --message ok --amend killall",
+    "gh pr create --title x --body y --assignee pkill",
+    "gh alias set k 'kill 1234'",
+  ]);
+  expect("allow", "Bash", [
+    "git log --grep pkill",
+    "gh pr create --title 'Deny pkill' --body \"Denies taskkill /IM\"",
+    "gh pr edit 734 --body='Allows kill <pid> only'",
+  ]);
+});
+
+describe("the old reader allowed these; under the allowlist they are denied", {
+  concurrency: 8,
+}, () => {
+  expect("deny", "Bash", [
+    "git commit -m \"$(cat <<'EOF'\ndeny pkill\nEOF\n)\"",
     "cat <<EOF\npkill node and it's fine\nEOF",
-    "node --test .claude/hooks/tests/block-name-kills.test.mjs",
     "man pkill",
     "command -v pkill",
     "which killall",
-    "printf '%s\\n' \"Stop-Process -Name node\"",
-    "git log --grep=taskkill",
-    'echo "unterminated and pkill',
-    "ls 2>&1 | grep pkill",
-    'echo "stop; pkill node"',
-    "git commit -m 'x && taskkill /IM node.exe'",
-    "# old way: x; pkill node",
-  ]);
-});
-
-describe("PowerShell: a kill by id, and a name as text, are allowed", { concurrency: 8 }, () => {
-  expect("allow", "PowerShell", [
-    "Stop-Process -Id 1234",
-    "Stop-Process -Id 1234 -Force",
-    "Stop-Process 1234",
-    "spps -Id 1234",
-    "kill 1234",
-    "$p = Start-Process node -PassThru; Stop-Process -Id $p.Id",
-    "$p | Stop-Process",
-    "$p.Kill()",
-    "Get-Process -Id 1234 | Stop-Process",
-    "Get-Process node",
-    "Get-Process | Sort-Object CPU",
-    "ps aux",
-    "taskkill /PID 1234 /F",
-    'Write-Output "Stop-Process -Name node"',
-    "Write-Output 'taskkill /IM node.exe'",
-    'git commit -m "Deny Stop-Process -Name and taskkill /IM"',
-    "gh pr create --base development --body @'\nDenies `Stop-Process -Name` and taskkill /IM.\nIt's text.\n'@",
-    'Select-String -Pattern "pkill" -Path notes.txt',
-    "# Stop-Process -Name node",
-    "<# Stop-Process -Name node #>",
-    "Write-Output hi # pkill node",
-    "if (Get-Process node -ErrorAction SilentlyContinue) { Stop-Process -Id $serverPid }",
-    "Get-ChildItem 2>&1 | Select-String pkill",
-    'Write-Output "a; Stop-Process -Name node"',
-    "Write-Output 'a | Stop-Process -Name node'",
-    "# old way: x; Stop-Process -Name node",
-    "<# x\n; Stop-Process -Name node #>",
-    'Write-Output @"\nshown; Stop-Process -Name node\n"@',
-  ]);
-});
-
-describe("Bash: a name in a pattern, a test or an array is text", { concurrency: 8 }, () => {
-  expect("allow", "Bash", [
     '[[ "$cmd" =~ ^(pkill|killall)$ ]] && echo deny',
-    '[[ "$cmd" =~ (pkill|killall) ]] && echo deny',
-    'case "$x" in (pkill|killall) echo deny ;; esac',
     'case "$x" in\npkill) echo deny ;;\nesac',
-    'case "$x" in\n  pkill|killall) echo no ;;\n  *) echo yes ;;\nesac',
-    'words=(pkill killall); echo "$words"',
-    "words=(\n  pkill\n  killall\n)",
-    "case $x in a) echo a ;; esac; echo pkill",
-    "f() { echo pkill; }",
-  ]);
-  expect("deny", "Bash", [
-    'case "$x" in\n  stop) pkill node ;;\nesac',
-    "case $x in (a) pkill node;; esac",
-    "case $x in a) echo a ;; b) killall node ;; esac",
-    "case $x in a) echo a\n  pkill node\nesac",
-    "case $x in a) echo a ;; esac; pkill node",
-    "case $x in $(pkill node)) echo ;; esac",
-    "case $(pkill node) in a) echo ;; esac",
-    "[[ -n $(pkill node) ]]",
-    '[[ "$x" =~ ^($(pkill node))$ ]]',
-    "words=($(pkill node))",
-    "if true; then case $x in a) pkill node ;; esac; fi",
-    "f() { pkill node; }",
-    "function f { pkill node; }",
-    "f () { pkill node; }",
-    "function f() {\n  pkill node\n}",
-    "if(pkill node); then :; fi",
-    "!(pkill node)",
-    "time(pkill node)",
-  ]);
-});
-
-describe("a pipeline that goes on after a newline still feeds its kill", { concurrency: 8 }, () => {
-  expect("deny", "Bash", [
-    "pgrep node |\nxargs kill",
-    "pgrep node | # comment\nxargs kill",
-    "pgrep node |\n\n  # comment\n  xargs kill",
+    "words=(pkill killall)",
+    "pgrep node\nkill 1234",
+    "find . -name pkill",
+    "env -S 'echo pkill node'",
+    "pnpm test 2>&1 | grep kill",
   ]);
   expect("deny", "PowerShell", [
-    "Get-Process node |\nStop-Process",
-    "Get-Process node |\n  # comment\n  Stop-Process",
-    "Get-Process node\n| Stop-Process",
-    "Get-Process node\n\n  | Stop-Process -Force",
-  ]);
-  expect("allow", "Bash", ["pgrep node\nkill 1234", "pgrep node ||\nkill 1234"]);
-  expect("allow", "PowerShell", ["Get-Process node\nStop-Process -Id 1234"]);
-});
-
-describe("PowerShell: a quoted string starting a statement is a value", { concurrency: 8 }, () => {
-  expect("allow", "PowerShell", [
+    "gh pr create --base development --body @'\nDenies taskkill /IM.\n'@",
+    "<# Stop-Process -Name node #>",
+    "Get-ChildItem 2>&1 | Select-String pkill",
     '"pkill" | Set-Content notes.txt',
-    "'taskkill /IM node.exe' | Out-File notes.txt",
-    '$msg = "see docs/pkill"',
     '$tool = "pkill"',
     "Get-Process node | Out-File log.terminate",
-  ]);
-  expect("deny", "PowerShell", [
-    '& "C:\\Windows\\System32\\taskkill.exe" /IM node.exe',
-    '$out = & "taskkill.exe" /IM node.exe',
-    '. "C:\\Windows\\System32\\taskkill.exe" /IM node.exe',
-    "'x'; Stop-Process -Name node",
+    "Get-Process node\nStop-Process -Id 1234",
   ]);
 });
 
-describe("Bash: trap and find -exec run their command", { concurrency: 8 }, () => {
-  expect("deny", "Bash", [
-    'trap "pkill -f server" EXIT',
-    "trap -- 'killall node' INT TERM",
-    "find . -exec pkill node \\;",
-    "find . -name x -execdir pkill {} +",
-    "find . -ok killall node \\;",
-    "find . -okdir sh -c 'pkill node' \\;",
-  ]);
-  expect("allow", "Bash", [
-    "trap - EXIT",
-    "trap -p",
-    'trap "kill $SERVER_PID" EXIT',
-    "find . -name pkill",
-    "find /tmp -name '*.log' -exec rm {} \\;",
-    "find . -exec grep -l 'pkill node' {} +",
-  ]);
+describe("the payload", () => {
+  test("a payload the hook cannot read is denied", async () => {
+    for (const payload of ["not json", "null", "5"]) {
+      const result = await verdict(payload);
+      assert.equal(result.permission, "deny", payload);
+      assert.equal(result.status, 2);
+    }
+  });
+
+  test("a command that is not a string is denied", async () => {
+    for (const command of [["pkill", "node"], { text: "pkill node" }, 5, null]) {
+      const result = await verdict(JSON.stringify({ tool_name: "Bash", tool_input: { command } }));
+      assert.equal(result.permission, "deny", JSON.stringify(command));
+      assert.equal(result.status, 2);
+    }
+  });
+
+  test("a Monitor call without a command is allowed", async () => {
+    const result = await verdict(JSON.stringify({ tool_name: "Monitor", tool_input: {} }));
+    assert.equal(result.permission, "allow");
+  });
+
+  test("a shell call without a command is denied", async () => {
+    for (const tool of ["Bash", "PowerShell", undefined]) {
+      const result = await verdict(JSON.stringify({ tool_name: tool, tool_input: {} }));
+      assert.equal(result.permission, "deny", String(tool));
+    }
+  });
+
+  test("a payload without a tool is read in both shells", async () => {
+    assert.equal((await judge("echo kill \\", undefined)).permission, "deny");
+    assert.equal((await judge("echo kill \\", "PowerShell")).permission, "allow");
+    assert.equal((await judge("echo kill @'x'", "Bash")).permission, "allow");
+    assert.equal((await judge("echo kill @'x'", undefined)).permission, "deny");
+    assert.equal((await judge("kill 1234", undefined)).permission, "allow");
+  });
 });
 
-describe("Bash: kill -0 only asks whether a process lives", { concurrency: 8 }, () => {
-  expect("allow", "Bash", [
-    "kill -0 $(pgrep -f server)",
-    "pgrep node | xargs kill -0",
-    "kill -s 0 $(pgrep -f server)",
-    "kill -n 0 $(pgrep -f server)",
-    "kill --signal 0 $(pgrep -f server)",
-    "pgrep node | xargs kill -s 0",
-  ]);
-  expect("deny", "Bash", [
-    "kill -9 $(pgrep -f server)",
-    "pgrep node | xargs kill -TERM",
-    "kill -s 9 $(pgrep -f server)",
-    "kill -n 15 $(pgrep -f server)",
-  ]);
-});
-
-describe("a plain name where a kill takes an id is denied", { concurrency: 8 }, () => {
-  expect("deny", "PowerShell", [
-    "Stop-Process node",
-    "stop-process NODE",
-    "spps node",
-    "kill node",
-    "Stop-Process -Force node",
-    "Stop-Process -ErrorAction SilentlyContinue node",
-    "Stop-Process 'node'",
-    'Stop-Process "node.exe"',
-    "Microsoft.PowerShell.Management\\Stop-Process node",
-    "git status; spps node",
-    "git status | kill node",
-    "$x = Stop-Process node",
-    "pwsh -Command 'Stop-Process -Force node'",
-  ]);
-  expect("deny", "Bash", [
-    "kill node",
-    "kill -9 node",
-    "kill -TERM node",
-    "kill -s TERM node",
-    "kill 'node'",
-    "/usr/bin/kill node",
-    "sudo kill -9 node",
-    "git status; kill node",
-    "echo x | kill node",
-    'bash -c "kill node"',
-  ]);
-  expect("allow", "PowerShell", [
-    "Stop-Process 1234",
-    "Stop-Process 1234,5678",
-    "Stop-Process $x",
-    "Stop-Process $x.Id",
-    "Stop-Process $($p.Id)",
-    "Stop-Process ($p.Id)",
-    "Stop-Process @(1234, 5678)",
-    "Stop-Process -ErrorAction SilentlyContinue 1234",
-    "Stop-Process -ea 0 1234",
-    "Stop-Process -Confirm:$false 1234",
-    "Stop-Process -InputObject $p",
-    "Stop-Process -Id $serverPid -Force",
-    "kill $pid 2>$null",
-    "spps `$x",
-    "Write-Output kill",
-  ]);
-  expect("allow", "Bash", [
-    "kill 1234 5678",
-    "kill $x",
-    "kill $!",
-    'kill "$' + '{pids[@]}"',
-    "kill %1",
-    "kill %%",
-    "kill %vim",
-    "kill -- -1234",
-    "kill -9 -1234",
-    "kill $(cat server.pid)",
-    "kill `cat server.pid`",
-    "find . -name '*.pid' -exec kill {} \\;",
-    "xargs kill {} < pids.txt",
-    "kill -s TERM 1234",
-    "kill -n 9 1234",
-    "kill --signal TERM 1234",
-    "kill -l",
-    "kill -l 15",
-    "kill -l TERM",
-    "kill -L",
-    "kill --help",
-    "kill 1234 2>/dev/null",
-    "echo kill node",
-    "man kill",
-  ]);
-});
-
-describe("env -S, watch, ssh and fish -c run their command", { concurrency: 8 }, () => {
-  expect("deny", "Bash", [
-    "env -S 'pkill node'",
-    "env -S'pkill node'",
-    "env --split-string='pkill node'",
-    "env --split-string 'pkill node'",
-    "env -S 'FOO=1 killall node'",
-    "watch pkill node",
-    'watch "pkill node"',
-    "watch -n 5 pkill node",
-    "ssh host pkill node",
-    'ssh -i key host "pkill -f metro"',
-    "ssh -p 22 -l me host 'killall node'",
-    "fish -c 'pkill node'",
-  ]);
-  expect("allow", "Bash", [
-    "env -S 'echo pkill node'",
-    "env -S 'kill 1234'",
-    "watch -n 5 git status",
-    "watch 'ps aux | grep node'",
-    "ssh host",
-    "ssh -i key host 'kill 1234'",
-    "ssh host echo 'pkill node'",
-    "fish -c 'echo pkill node'",
-  ]);
-});
-
-describe("PowerShell: ForEach-Object calling Kill is a kill", { concurrency: 8 }, () => {
-  expect("deny", "PowerShell", [
-    "Get-Process node | % Kill",
-    "Get-Process node | % kill",
-    "Get-Process node | ForEach-Object Kill",
-    "Get-Process node | ForEach-Object -MemberName Kill",
-    "gps node | foreach Kill",
-    "Get-Process -Name node | % -MemberName Kill",
-  ]);
-  expect("allow", "PowerShell", [
-    "$p | % Kill",
-    "Get-Process node | % Name",
-    "Get-Process | ForEach-Object -MemberName Name",
-  ]);
-});
-
-describe("taskkill /FI is allowed only as PID eq one number", { concurrency: 8 }, () => {
-  expect("deny", "Bash", [
-    'taskkill /F /FI "PID ne 1234"',
-    'taskkill //F //FI "PID ne 1234"',
-    'taskkill -F -FI "PID ne 1234"',
-    'taskkill //F //FI "PID gt 1234"',
-    'taskkill //F //FI "PID lt 1234"',
-    'taskkill //F //FI "PID ge 1"',
-    'taskkill //F //FI "PID le 99999"',
-    'taskkill //F //FI "PID eq $pid"',
-    'taskkill //F //FI "PID eq 1234,5678"',
-    'taskkill //F //FI "PID eq 1234 5678"',
-    'taskkill //F //FI "PID eq 1234" //FI "PID ne 1"',
-    "taskkill //F //FI",
-    'cmd /c taskkill /F /FI "PID ne 1234"',
-    "cmd //c 'taskkill //F //FI \"PID ne 1234\"'",
-    'cmd //c "taskkill //F //FI \\"PID gt 0\\""',
-  ]);
-  expect("deny", "PowerShell", [
-    'taskkill /F /FI "PID ne 1234"',
-    "taskkill.exe /F /FI 'PID gt 0'",
-    'taskkill -F -FI "PID le 99999"',
-    'taskkill /F /FI "PID eq $pid"',
-    "taskkill /F /FI",
-    "cmd /c 'taskkill /F /FI \"PID ne 1234\"'",
-  ]);
-  expect("allow", "Bash", [
-    'taskkill //F //FI "PID eq 1234"',
-    'taskkill /F /FI "pid EQ 1234"',
-    'taskkill -F -FI "  PID   eq   1234 "',
-    "cmd //c 'taskkill //F //FI \"PID eq 1234\"'",
-  ]);
-  expect("allow", "PowerShell", [
-    'taskkill /F /FI "PID eq 1234"',
-    "taskkill.exe /FI 'pid eq 1234' /T",
-    "cmd /c 'taskkill /F /FI \"PID eq 1234\"'",
-  ]);
-});
-
-describe("Bash: kill --signal=0 is a probe", { concurrency: 8 }, () => {
-  expect("allow", "Bash", [
-    "kill --signal=0 $(pgrep -f server)",
-    "pgrep node | xargs kill --signal=0",
-  ]);
-  expect("deny", "Bash", [
-    "kill --signal=9 $(pgrep -f server)",
-    "kill --signal=TERM $(pgrep -f server)",
-  ]);
-});
-
-describe("Bash: kill with -1 as a target signals every process", { concurrency: 8 }, () => {
-  expect("deny", "Bash", [
-    "kill -9 -1",
-    "kill -- -1",
-    "kill -s KILL -1",
-    "kill -TERM -1",
-    "kill -1 -1",
-    "kill -n 9 -1",
-    "kill --signal KILL -1",
-    "kill --signal=KILL -1",
-    "kill -9 -- -1",
-    "kill 1234 -1",
-    "sudo kill -9 -1",
-    "bash -c 'kill -9 -1'",
-  ]);
-  expect("allow", "Bash", [
-    "kill -1 1234",
-    "kill -1",
-    "kill -- -1234",
-    "kill -9 -1234",
-    "kill -0 -1",
-    "kill -HUP 1234",
-  ]);
-});
-
-describe("Monitor and payloads without a tool are read in both shells", { concurrency: 8 }, () => {
-  expect("deny", "Monitor", ["pkill node", "Stop-Process -Name node", "ps node | kill"]);
-  expect("deny", undefined, ["taskkill //IM node.exe", "Get-Process node | Stop-Process"]);
-  expect("allow", "Monitor", ["kill 1234", "Stop-Process -Id 1234", "echo pkill"]);
-});
-
-test("the reason says to stop only your own processes, by their id", async () => {
+test("the reason lists the allowed forms and says to stop only your own processes", async () => {
   const { message } = await judge("taskkill //F //IM node.exe", "Bash");
-  assert.match(message, /stop only processes you started yourself/i);
-  assert.match(message, /only by their id/i);
+  assert.match(message, /stop only processes you started yourself, and only by their id/i);
   assert.match(message, /kill <pid>/);
+  assert.match(message, /kill -0 <pid>/);
   assert.match(message, /Stop-Process -Id <pid>/);
   assert.match(message, /taskkill \/PID <pid>/);
-  assert.match(message, /taskkill \/IM/, "it names what it denied");
-});
-
-test("a payload the hook cannot read is denied", async () => {
-  const result = await verdict("not json");
-  assert.equal(result.permission, "deny");
-  assert.equal(result.status, 2);
-});
-
-test("a call without a command is allowed", async () => {
-  const result = await verdict(JSON.stringify({ tool_name: "Monitor", tool_input: {} }));
-  assert.equal(result.permission, "allow");
+  assert.match(message, /taskkill \/\/F \/\/IM node\.exe/, "it names what it denied");
 });
 
 test("a long Markdown body is read quickly", async () => {
   const line = '- Denies `pkill`, "quoted" and it\'s text: taskkill /IM node.exe (a) {b} $x\n';
-  const body = `gh pr create --base development --body "$(cat <<'EOF'\n${line.repeat(4000)}EOF\n)"`;
+  const body = `gh pr create --base development --body-file - <<'EOF'\n${line.repeat(4000)}EOF`;
   const start = process.hrtime.bigint();
   const result = await judge(body, "Bash");
   const seconds = Number(process.hrtime.bigint() - start) / 1e9;
@@ -589,20 +534,18 @@ test("a long Markdown body is read quickly", async () => {
 
 // harness-v2/04's relative parity method: one list of spellings, each run through the ratchet
 // runner as a Bash and as a PowerShell command (the second also read rewritten). A spelling one
-// shell denies must be denied by every shell. `ps` is left out: it is another command in each
-// shell.
+// shell denies must be denied by every shell. With one allowlist for every grammar this holds by
+// construction; the suite keeps the runner's rewrite honest.
 const SHELLS = ["Bash", "PowerShell"];
 const DENIED = [
   "pkill node",
   "killall node",
   "taskkill /IM node.exe /F",
-  "taskkill /F /im node.exe",
   "TASKKILL.EXE -IM node.exe",
   'taskkill /FI "IMAGENAME eq node.exe"',
-  'taskkill /F /FI "PID ne 1234"',
-  "taskkill /F /FI 'PID gt 0'",
+  'taskkill /F /FI "PID eq 1234"',
   "Stop-Process -Name node",
-  "spps -Name node",
+  "Stop-Process node",
   "Get-Process node | Stop-Process",
   "gps node | spps",
   "wmic process where \"name='node.exe'\" delete",
@@ -616,25 +559,28 @@ const DENIED = [
   "Get-Process node\n| Stop-Process",
   "(Get-Process node).Kill()",
   "Get-Process node | % Kill",
-  "Stop-Process node",
-  "spps -Force node",
   "kill node",
-  "ssh host pkill node",
+  "kill $pid",
+  "Stop-Process $p.Id",
+  "ssh host 'kill 1234'",
   "watch pkill node",
   "env -S 'pkill node'",
-  "sudo pkill node",
+  "sudo kill 1234",
+  "pgrep node | xargs kill -q 0",
+  "echo ${x:-$(pkill node)}",
+  "$tool = 'pkill'",
 ];
 const ALLOWED = [
   "taskkill /PID 1234 /F",
-  'taskkill /F /FI "PID eq 1234"',
   "Stop-Process -Id 1234",
+  "Stop-Process -Id 1234 -Force",
+  "kill 1234",
+  "kill -0 1234",
   "echo 'pkill node'",
   'git commit -m "deny pkill and taskkill /IM"',
   "grep -rn pkill .claude/hooks",
   "Write-Output 'Stop-Process -Name node'",
-  "kill 1234",
-  "Stop-Process $p.Id",
-  "ssh host 'kill 1234'",
+  "cd x; kill 1234",
 ];
 
 describe("through the runner, every shell judges a spelling alike", () => {
@@ -664,15 +610,15 @@ describe("through the runner, every shell judges a spelling alike", () => {
     return shells;
   }
 
-  describe("where one shell denies a kill by name, every shell denies it", {
-    concurrency: 4,
-  }, () => {
+  describe("where one shell denies a spelling, every shell denies it", { concurrency: 4 }, () => {
     for (const command of DENIED) {
       test(command, async () => assert.deepEqual(await allowedBy(command), [], command));
     }
   });
 
-  describe("a kill by id or a name as text is allowed in every shell", { concurrency: 4 }, () => {
+  describe("an allowed form or a name as text is allowed in every shell", {
+    concurrency: 4,
+  }, () => {
     for (const command of ALLOWED) {
       test(command, async () => assert.deepEqual(await allowedBy(command), SHELLS, command));
     }

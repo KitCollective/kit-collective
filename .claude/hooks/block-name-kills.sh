@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Factory ratchet (harness-v2/48): deny stopping processes by name (taskkill /IM, Stop-Process
-# -Name, pkill, killall, ...). Stop only processes you started, by their id. The reading of the
-# command, and what it does not catch, are in lib/name-kills.mjs.
+# Factory ratchet (harness-v2/48): a command that names a stop word (kill, pkill, taskkill,
+# Stop-Process, ...) may hold only a stop by an id written out and text commands; the rest is
+# denied. The allowed forms, and what it does not see, are in lib/name-kills.mjs.
 # Stdin: hook JSON. Stdout: {"permission":"allow"|"deny"}. Exit 2 = deny.
 here=${0%[/\\]*}
 [ "$here" = "$0" ] && here=.
