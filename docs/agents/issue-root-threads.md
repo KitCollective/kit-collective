@@ -28,7 +28,7 @@ The Engineer, not the Tech Lead, sets the ticket `in-progress` (`/engineer` step
 | Start | The Tech Lead starts a new thread per round and per reviewer. The same Reviewer never judges twice |
 | Provider and model | As `WORKFLOW.md` `## Run, review and merge` says, which also says when a second, non-Claude reviewer joins. Each reviewer is its own thread and posts its own verdict |
 | Context | Fresh. Its brief holds the ticket and the pull request (number and head), and from round 2 the last verdict; never the build history or the Engineer's conversation |
-| Model | Another model than the Engineer's. The Tech Lead names both models in the brief, for example `Engineer: Claude Opus 5.5 · Reviewer: grok-4.7`. Same model: the round does not start |
+| Model | Another model than the Engineer's. The Tech Lead names both models in the brief, for example `Engineer: Claude Opus 5.5 · Reviewer: z-ai/glm-5.3-flash`. Same model: the round does not start |
 | Checkout | Its own: the detached worktree from `review` step 2, never the Engineer's worktree |
 | Verdict | Posted on the pull request by the Reviewer, as `review` Reply says. To the Tech Lead it returns one line: verdict, round, head |
 

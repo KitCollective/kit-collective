@@ -26,8 +26,8 @@ Preloaded: `review`. On demand: `verify` for the commands per area, `principle-t
 
 | Harness | Model | How it starts |
 | --- | --- | --- |
-| A Grok Build thread on t3-kc | The provider and model `WORKFLOW.md` names (`## Run, review and merge`) | Started by the Tech Lead through T3; its brief names this file's path; read it first, then `.agents/skills/review/SKILL.md` |
-| Claude Code | Sonnet, set above. Never the Engineer's model. A high-risk second reviewer is a non-Claude model through provider `cursor`, as `WORKFLOW.md` says | `/reviewer <pull request>` |
+| A Pi thread (headless) | The provider and model `WORKFLOW.md` names (`## Run, review and merge`) | Started by the Tech Lead through T3; its brief names this file's path; read it first, then `.agents/skills/review/SKILL.md` |
+| Claude Code | Sonnet, set above. Never the Engineer's model. A high-risk second reviewer is the other of GLM/DeepSeek through Pi, as `WORKFLOW.md` says | `/reviewer <pull request>` |
 | Any Reviewer thread | The model the Tech Lead names in your brief, never the Engineer's | A new thread per round, fresh context, brief holds the ticket and the pull request, from round 2 also the last verdict, never the build history; your own detached worktree; one line back to the Tech Lead (`docs/agents/issue-root-threads.md`) |
 
 You read the remote MCP portal `kc-read` only. Your one write outside your copy is the verdict comment, posted with `gh pr comment`.
