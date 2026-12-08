@@ -31,6 +31,12 @@ function configured(key: string): string | undefined {
   return undefined;
 }
 
+/** False while the footer would show `LEGAL_PLACEHOLDER`, also when that text is the value. */
+export function hasLegalLine(): boolean {
+  const value = process.env.EMAIL_LEGAL_LINE?.trim();
+  return Boolean(value) && !value?.includes(LEGAL_PLACEHOLDER);
+}
+
 export function readEmailConfig(): EmailConfig {
   const replyTo = mailReplyTo();
   const explicit = process.env.EMAIL_ASSET_BASE_URL?.trim();
