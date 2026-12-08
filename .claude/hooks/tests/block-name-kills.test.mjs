@@ -114,6 +114,80 @@ describe("every spelling a review found is denied", { concurrency: 8 }, () => {
   }
 });
 
+// The coordinator's probe of d4a33f85: quote forms that end differently, a carriage return that
+// one shell splits on, PowerShell's --% and a # inside a word, printf -v, and git or gh running
+// another command. Each is denied by rejecting the syntax, not by reading it.
+const PROBE = [
+  ["Bash", "echo $'a\\'' ; pkill node #'"],
+  ["Bash", "echo a \\\r\npkill node"],
+  ["Bash", "echo x\r#; pkill node"],
+  ["PowerShell", "Write-Output a # note\rStop-Process -Name node"],
+  ["PowerShell", "cmd --% '\nStop-Process -Name node\n'"],
+  ["PowerShell", "echo --% '\nStop-Process -Name node\n'"],
+  ["PowerShell", "echo 'a'#'\nStop-Process -Name node\n'"],
+  ["Bash", "printf -v 'a[$(pkill node)]' %s x"],
+  ["Bash", "echo 'pkill node' | git -c alias.s='!sh' s"],
+  ["Bash", "echo 'pkill node' | git bisect run sh"],
+  ["Bash", "git rebase -m 'pkill node' HEAD~1"],
+  ["Bash", "git bisect run env --title 'pkill node'"],
+  ["Bash", "echo 'pkill node' | sh"],
+  ["Bash", "cat <<'EOF' | bash\npkill node\nEOF"],
+  ["Bash", "cat <<'EOF'\r\nx\r\nEOF\r\npkill node"],
+  ["Bash", "echo ok >& pkill node"],
+  ["Bash", "echo ok >(pkill node)"],
+  ["Bash", "[ -v 'a[$(pkill node)]' ]"],
+  ["Bash", "alias echo=pkill\necho node"],
+  ["Monitor", 'echo "a\\" ; pkill node #"'],
+];
+
+// The same classes, spelled other ways.
+const PROBE_CLASSES = [
+  ["Bash", 'echo $"kill" ; echo x'],
+  ["Bash", "echo $'kill'"],
+  ["Bash", "kill 1234\r"],
+  ["Bash", "kill 1234\r\n"],
+  ["Monitor", "echo kill\rkill 1234"],
+  ["PowerShell", "Write-Output kill --%"],
+  ["PowerShell", "Write-Output a#kill"],
+  ["PowerShell", "Write-Output 'kill'#x"],
+  ["Bash", "printf kill"],
+  ["Bash", "git stash push -m 'kill 1234'"],
+  ["Bash", "git merge -m 'pkill node' main"],
+  ["Bash", "git -C repo -c core.pager=less log --grep=kill"],
+  ["Bash", "git --no-pager log --grep=kill"],
+  ["Bash", "git add pkill"],
+  ["Bash", "git push -o 'kill' origin x"],
+  ["Bash", "git push --message='pkill node' origin x"],
+  ["Bash", "git show --grep=kill"],
+  ["Bash", "git add -m 'pkill node' ."],
+  ["Bash", "git -C kill"],
+  ["Bash", "git fetch && kill 1234"],
+  ["Bash", "gh api repos/x --jq '.kill'"],
+  ["Bash", "gh run view 1 | grep kill"],
+];
+
+describe("the probe of d4a33f85: every spelling is denied", { concurrency: 8 }, () => {
+  for (const [tool, command] of [...PROBE, ...PROBE_CLASSES]) {
+    test(`${tool}: ${JSON.stringify(command)}`, async () => {
+      const result = await judge(command, tool);
+      assert.equal(result.permission, "deny", `${tool}: ${command}`);
+      assert.equal(result.status, 2);
+    });
+  }
+});
+
+describe("git and gh beside a stop word: the allowed subcommands", { concurrency: 8 }, () => {
+  expect("allow", "Bash", [
+    "git -C repo log --grep=kill",
+    "git tag -m 'kill <pid> only' v1",
+    "git diff && kill 1234",
+    "git show HEAD && git status && kill 1234",
+    "git add docs && git commit -m 'deny pkill' && git push origin x",
+    "gh issue create --title 'kill' --body x",
+    "gh pr view 734 --json body | grep kill",
+  ]);
+});
+
 describe("Bash: a kill by name is denied", { concurrency: 8 }, () => {
   expect("deny", "Bash", [
     "pkill node",
@@ -405,7 +479,6 @@ describe("a stop word as text is allowed", { concurrency: 8 }, () => {
     "cat <<'EOF' > notes.md\npkill node\nEOF",
     'cat <<"EOF" > notes.md\n$(pkill node) `x` {y}\nEOF',
     "cat <<-'EOF' > notes.md\n\tpkill node\n\tEOF",
-    "printf '%s\\n' \"Stop-Process -Name node\"",
     "git log --grep=taskkill",
     "git log --oneline | grep -i kill | head -5",
     "ls 2>&1 | grep pkill",
@@ -462,6 +535,9 @@ describe("the old reader allowed these; under the allowlist they are denied", {
     "find . -name pkill",
     "env -S 'echo pkill node'",
     "pnpm test 2>&1 | grep kill",
+    "printf '%s\\n' \"Stop-Process -Name node\"",
+    "git --no-pager log --grep=kill",
+    "git stash push -m 'kill 1234'",
   ]);
   expect("deny", "PowerShell", [
     "gh pr create --base development --body @'\nDenies taskkill /IM.\n'@",

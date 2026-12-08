@@ -12,21 +12,26 @@
 //    continuations taken out (`p\kill`, `pk""ill`, ``Sto`p-Process``).
 // 3. A command that names one must read under a tiny grammar: words (plain, '...', "..."), the
 //    separators ; && || | & and newlines, # comments, output redirects, and a heredoc with a
-//    quoted delimiter (its body is text). Anything else is denied: ( ) { }, a backtick outside
-//    single quotes, $( and ${ also in double quotes, input redirects, other heredocs, PowerShell
-//    here-strings, open quotes, smart quotes, control characters, other whitespace. Outside
-//    quotes a Bash backslash must be a line continuation; in PowerShell it is text. A Bash
-//    command is read as Bash, a PowerShell one as PowerShell, any other as both.
+//    quoted delimiter (its body is text). Anything else is denied, never interpreted: ( ) { }, a
+//    backtick outside single quotes, $( and ${ also in double quotes, Bash $'...' and $"...",
+//    input redirects, other heredocs, PowerShell here-strings, --% and a # inside a word, open
+//    quotes, smart quotes, a carriage return (PowerShell ends a line there, Bash does not),
+//    other control characters and whitespace. Outside quotes a Bash backslash must be a line
+//    continuation; in PowerShell it is text. A Bash command is read as Bash, a PowerShell one as
+//    PowerShell, any other as both.
 // 4. Every command in it must then be one of:
 //    - kill <pid>, kill -9|-KILL|-15|-TERM|-2|-INT <pid>, kill -0 <pid>, kill -s 0 <pid>,
 //      taskkill[.exe] with one /PID <pid> and optionally /F and /T (/, // or -), Stop-Process -Id
 //      <pid> with optionally -Force; the command word exactly that, <pid> a number written out;
-//    - a command that cannot run its arguments: echo, printf, grep, cat, head, tail, wc, ls, cd,
-//      pwd, sleep, true, Write-Output, Write-Host, Select-String, Set-Location, Start-Sleep;
-//    - git or gh, with a stop word only in the value of -m, -am, --message, --grep, --title or
-//      --body (also --x=value), or in a quoted heredoc body.
-//    So sudo, env, xargs, find -exec, eval, sh -c, ssh, watch, trap, a loop, a path or variable
-//    as the command, a variable or list as the id, and a pipe into a shell are denied.
+//    - a command that cannot run its arguments: echo, grep, cat, head, tail, wc, ls, cd, pwd,
+//      sleep, true, Write-Output, Write-Host, Select-String, Set-Location, Start-Sleep;
+//    - git commit, tag, log, add, status, diff, show or push (optionally after -C <dir>), or gh
+//      pr or issue, with no stop word in any word but, for git commit, tag and log and for gh,
+//      the value of -m, -am, --message, --grep, --title or --body (also --x=value). A quoted
+//      heredoc body is text for every command.
+//    So sudo, env, xargs, find -exec, eval, sh -c, ssh, watch, trap, printf, git -c and other
+//    git or gh commands, a loop, a path or variable as the command, a variable or list as the
+//    id, and a pipe into a shell are denied.
 //
 // Not seen: a name built at run time (`& ('pk'+'ill')`, `node -e`, base64 a program decodes), a
 // variable or glob that expands to a name, a script file, an alias. It is not a sandbox.
@@ -40,12 +45,13 @@ const WMIC = /(?<![\w-])wmic(?![\w-])/i;
 const DELETE = /(?<![\w-])delete(?![\w-])/i;
 const ANSI_C = /\$'(?:[^'\\]|\\.)*?\\[xuU0-7]/s;
 const POWERSHELL = /(?<![\w-])(?:pwsh|powershell)(?:\.exe)?(?![\w-])([^\n;|&]*)/gi;
-// A control character, or a smart quote or space that PowerShell reads as a quote or a blank.
-const CONTROL = /[^\t\n\r\x20-\x7e\u00a0-\uffff]/;
+// A control character (a carriage return too: PowerShell ends a line there, Bash does not), or a
+// smart quote or space that PowerShell reads as a quote or a blank.
+const CONTROL = /[^\t\n\x20-\x7e\u00a0-\uffff]/;
 const UNUSUAL = /[\u00a0\u1680\u2000-\u200b\u2018-\u201f\u2028\u2029\u202f\u205f\u3000\ufeff]/;
 const HEREDOC = /<<(-?)[ \t]*(['"])([\w.-]+)\2(?=[\s;|&>]|$)/y;
 const REDIRECT = /&?>[>|]?(&[\d-])?/y;
-const CONTINUATION = /\\\r?\n/y;
+const CONTINUATION = /\\\n/y;
 const QUOTES = {
   bash: { "'": /'([^']*)'/y, '"': /"((?:[^"\\$`]|\\[\s\S]|\$(?![({]))*)"/y },
   pwsh: { "'": /'((?:[^']|'')*)'/y, '"': /"((?:[^"`$]|""|\$(?![({]))*)"/y },
@@ -54,10 +60,24 @@ const QUOTES = {
 const PID = /^[1-9][0-9]*$/;
 const SIGNALS = new Set(["-9", "-KILL", "-15", "-TERM", "-2", "-INT", "-0"]);
 const NEUTRAL = new Set(
-  "echo printf grep cat head tail wc ls cd pwd sleep true write-output write-host select-string set-location start-sleep".split(
+  "echo grep cat head tail wc ls cd pwd sleep true write-output write-host select-string set-location start-sleep".split(
     " ",
   ),
 );
+// The subcommands of git and gh allowed beside a stop word; true where a message may name one.
+const SUBCOMMANDS = {
+  git: {
+    commit: true,
+    tag: true,
+    log: true,
+    add: false,
+    status: false,
+    diff: false,
+    show: false,
+    push: false,
+  },
+  gh: { pr: true, issue: true },
+};
 const MESSAGE = new Set(["-m", "-am", "--message", "--grep", "--title", "--body"]);
 
 const flat = (text) => text.replace(/[\\`^]\r?\n/g, "").replace(/['"\\`^]/g, "");
@@ -102,7 +122,7 @@ function commands(text, grammar) {
     const next = text[i + 1];
     const heredoc = c === "<" && bash && !target ? sticky(HEREDOC, text, i) : null;
     let match;
-    if (c === "\n" || c === "\r" || c === ";" || c === "|" || (c === "&" && next !== ">")) {
+    if (c === "\n" || c === ";" || c === "|" || (c === "&" && next !== ">")) {
       endWord();
       if (target) {
         return null;
@@ -137,7 +157,7 @@ function commands(text, grammar) {
       const body = !bash
         ? match[1].replaceAll(c + c, c)
         : c === '"'
-          ? match[1].replace(/\\(["\\$`]|\r?\n)/g, (_, kept) => (kept.endsWith("\n") ? "" : kept))
+          ? match[1].replace(/\\(["\\$`\n])/g, (_, kept) => (kept === "\n" ? "" : kept))
           : match[1];
       word = (word ?? "") + body;
       i += match[0].length;
@@ -147,7 +167,14 @@ function commands(text, grammar) {
         return null;
       }
       i += match[0].length;
-    } else if ("(){}`<".includes(c) || (c === "@" && !bash && (next === "'" || next === '"'))) {
+    } else if (
+      "(){}`<".includes(c) ||
+      (bash && c === "$" && (next === "'" || next === '"')) ||
+      (!bash && (c === "#" || text.startsWith("--%", i))) ||
+      (!bash && c === "@" && (next === "'" || next === '"'))
+    ) {
+      // $'...' and $"..." quote differently; in PowerShell a # inside a word and --% change how
+      // the rest is read; @'...' is a here-string
       return null;
     } else {
       word = (word ?? "") + c;
@@ -172,7 +199,7 @@ function bodies(text, start, heredocs) {
         return -1;
       }
       const end = text.indexOf("\n", i) === -1 ? text.length : text.indexOf("\n", i);
-      line = text.slice(i, end).replace(/\r$/, "");
+      line = text.slice(i, end);
       line = tabs ? line.replace(/^\t+/, "") : line;
       i = end + 1;
     } while (line !== delimiter);
@@ -185,10 +212,15 @@ function allowed([name, ...args]) {
   const command = name.toLowerCase();
   const lower = args.map((arg) => arg.toLowerCase());
   if (command === "git" || command === "gh") {
+    const sub = args[command === "git" && args[0] === "-C" ? 2 : 0];
+    if (!Object.hasOwn(SUBCOMMANDS[command], sub ?? "")) {
+      return false;
+    }
+    const messages = SUBCOMMANDS[command][sub];
     for (let at = 0; at < args.length; at += 1) {
-      if (MESSAGE.has(args[at])) {
+      if (messages && MESSAGE.has(args[at])) {
         at += 1;
-      } else if (!MESSAGE.has(args[at].split("=")[0]) && namesStop(args[at])) {
+      } else if (!(messages && MESSAGE.has(args[at].split("=")[0])) && namesStop(args[at])) {
         return false;
       }
     }
@@ -252,9 +284,9 @@ const reason = (what) =>
   "Stop-Process, spps, terminate or wmic delete may hold only: kill <pid>, kill -9|-15|-2|-KILL|" +
   "-TERM|-INT <pid>, kill -0 <pid>, kill -s 0 <pid>, taskkill /PID <pid> [/F] [/T], " +
   "Stop-Process -Id <pid> [-Force], with <pid> a number written out (not a variable); text " +
-  "commands (echo, printf, grep, cat, head, tail, wc, ls, cd, pwd, sleep, Write-Output, " +
-  "Select-String); and git or gh with the word only in -m, --message, --title, --body or a " +
-  "quoted heredoc. Keep the id when you start a process ($! in Bash, Start-Process -PassThru, " +
+  "commands (echo, grep, cat, head, tail, wc, ls, cd, pwd, sleep, Write-Output, " +
+  "Select-String); git commit, tag, log, add, status, diff, show or push and gh pr or issue, " +
+  "with the word only in -m, --message, --title, --body or a quoted heredoc. Keep the id when you start a process ($! in Bash, Start-Process -PassThru, " +
   "the background task's id) and write it out. Put commit text in a file (-F, --body-file) " +
   "when it needs $( ). harness-v2/48.";
 
