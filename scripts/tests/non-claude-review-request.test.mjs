@@ -29,7 +29,10 @@ test("the answer limit leaves room for the model's thinking", async () => {
 test("an empty answer is an error that says why", async () => {
   for (const content of ["", "  \n", null, undefined]) {
     answerWith({ finish_reason: "length", message: { content } });
-    await assert.rejects(ask("m", "text"), /^Error: m: empty answer \(finish_reason: length\)$/);
+    await assert.rejects(
+      ask("m", "text"),
+      /^Error: m: empty answer twice \(finish_reason: length, .*; retry finish_reason: length, .*\)$/,
+    );
   }
 });
 
