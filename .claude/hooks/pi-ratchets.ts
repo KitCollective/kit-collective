@@ -1,5 +1,5 @@
 // Pi extension: runs the Claude Code guards on Pi tool calls (docs/agents/error-ratcheting.md).
-// A machine loads it from the `extensions` list in ~/.pi/agent/settings.json, which Pi reads in
+// A machine loads it from the `extensions` list in Pi's user settings, which Pi reads in
 // every run, also headless ones. It lives here and not in `.pi/` (docs/agents/pi-harness-archived.md).
 //
 // - Shell tools: ratchets.mjs, holdout-guard.mjs and, where the checkout registers it,
