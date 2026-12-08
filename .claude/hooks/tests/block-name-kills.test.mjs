@@ -225,6 +225,8 @@ describe("Bash: a kill by name is denied", { concurrency: 8 }, () => {
     "p\\kill node",
     'pk""ill node',
     "pk''ill node",
+    "pki$'l'l node",
+    'pki$"l"l node',
     "'pkill' node",
     "pk\\\nill node",
     'bash -c "pkill node"',

@@ -8,8 +8,8 @@
 // 2. A command that names no stop word is allowed. Stop words, any case, as a word of their own
 //    (not glued to letters, digits, `_` or `-`, not before a file extension other than .exe):
 //    kill, pkill, killall, killall5, taskkill, tskill, stop-process, spps, terminate, and wmic
-//    beside delete; looked for as written and with quotes, backslashes, backticks, `^` and line
-//    continuations taken out (`p\kill`, `pk""ill`, ``Sto`p-Process``).
+//    beside delete; looked for as written and with quotes (and the `$` before one), backslashes,
+//    backticks, `^` and line continuations taken out (`p\kill`, `pk""ill`, ``Sto`p-Process``).
 // 3. A command that names one must read under a tiny grammar: words (plain, '...', "..."), the
 //    separators ; && || | & and newlines, # comments, output redirects, and a heredoc with a
 //    quoted delimiter (its body is text). Anything else is denied, never interpreted: ( ) { }, a
@@ -34,7 +34,7 @@
 //    id, and a pipe into a shell are denied.
 //
 // Not seen: a name built at run time (`& ('pk'+'ill')`, `node -e`, base64 a program decodes), a
-// variable or glob that expands to a name, a script file, an alias. It is not a sandbox.
+// variable, glob or brace expansion that makes a name, a script file, an alias. Not a sandbox.
 // Stdin: hook JSON. Stdout: {"permission":"allow"|"deny"}. Exit 2 = deny. A crash prints no
 // verdict, which the runner denies.
 import { readFileSync } from "node:fs";
@@ -80,7 +80,7 @@ const SUBCOMMANDS = {
 };
 const MESSAGE = new Set(["-m", "-am", "--message", "--grep", "--title", "--body"]);
 
-const flat = (text) => text.replace(/[\\`^]\r?\n/g, "").replace(/['"\\`^]/g, "");
+const flat = (text) => text.replace(/[\\`^]\r?\n/g, "").replace(/\$(?=['"])|['"\\`^]/g, "");
 const namesStop = (text) =>
   [text, flat(text)].some((t) => STOP.test(t) || (WMIC.test(t) && DELETE.test(t)));
 const sticky = (regex, text, at) => {
