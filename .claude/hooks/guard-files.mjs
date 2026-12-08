@@ -7,7 +7,8 @@
 // <git dir>/kc-guard-files/, replaced by an atomic rename, so calls running at once need no lock.
 // The first call of a checkout accepts the files as they are, byte for byte, unless one is
 // not read: that is reported, and the first call after it is read accepts them. A link is compared
-// by its target and, for a link to a file, that file's content; a link to a folder is not entered.
+// by its target and, for a link to a file, that file's content. A link to a folder among the guard
+// paths, .claude and .cursor included, is not supported: it is reported and never accepted.
 // Only regular files are read, and none is waited on: anything else where a file is expected is
 // reported. Each call lists at most MAX_NAMES names and reads at most MAX_BYTES: a folder or file
 // past that is reported as not read, and the changed guard files are still named.
@@ -17,16 +18,15 @@
 //   accepted, or a check that cannot compare, denies (exit 2), in every session of the checkout,
 //   until the files are as accepted or Nicklas allows the change.
 // - PreToolUse / PostToolUse of an editing tool: an edit of a guard file that was as accepted just
-//   before it is accepted after it, whichever spelling of the checkout's path the tool uses.
-//   Writing the check's records is denied; nothing else is.
+//   before it is accepted after it, by where the file's folder really is, whatever links the tool's
+//   path goes through. Writing the check's records is denied; nothing else is.
 // Nothing is restored or removed.
 //
 // Not caught: the session runs as the OS user that owns these records and this file, so a command
 // that acts on the check's own records or entry points can mark its own change accepted. A command
 // that writes a guard file while an editing tool edits it, between the tool's write and its
-// after-hook, has its change accepted with the edit. A change behind a link to a folder. A guard
-// path on a file system that does not answer stalls the call in the system; the hook's timeout then
-// ends it.
+// after-hook, has its change accepted with the edit. A guard path on a file system that does not
+// answer stalls the call in the system; the hook's timeout then ends it.
 //
 // Nicklas allows a change from his own terminal: `node <checkout>/.claude/hooks/guard-files.mjs
 // allow` lists it with its code, `... allow <code>` accepts exactly that change. Refused in a
@@ -61,7 +61,8 @@ const GUARD =
 const UNREADABLE = "unreadable";
 const TOO_LARGE = "too large to read";
 const TOO_MANY = "too many files to read";
-const NOT_READ = [UNREADABLE, TOO_LARGE, TOO_MANY];
+const FOLDER_LINK = "a link to a folder";
+const NOT_READ = [UNREADABLE, TOO_LARGE, TOO_MANY, FOLDER_LINK];
 const MAX_NAMES = 2000;
 const MAX_BYTES = 16 * 2 ** 20;
 const SHOWN = 40;
@@ -164,8 +165,11 @@ function entry(path) {
     try {
       data = readRegular(absolute, link !== "");
     } catch (error) {
-      if (link !== "" && (error.code === "ENOENT" || error.code === "EISDIR")) {
+      if (link !== "" && error.code === "ENOENT") {
         return link;
+      }
+      if (link !== "" && error.code === "EISDIR") {
+        return FOLDER_LINK;
       }
       throw error;
     }
@@ -180,9 +184,9 @@ function entry(path) {
 }
 
 /**
- * Every guard file in the checkout now, by its path from the root with `/`. `.claude` and `.cursor`
- * are entered also when they are links; no other link is. A path of `known` inside a folder with
- * too many files to read is read on its own, so its change is still named.
+ * Every guard file in the checkout now, by its path from the root with `/`. No link is entered. A
+ * path of `known` inside a folder with too many files to read is read on its own, so its change is
+ * still named.
  */
 function current(known = {}) {
   const files = {};
@@ -198,19 +202,13 @@ function current(known = {}) {
     const absolute = join(ROOT, path);
     let names;
     try {
-      const link = linkOf(absolute);
-      if ((link !== "" && !top) || !statSync(absolute).isDirectory()) {
-        read(path);
+      if (!lstatSync(absolute).isDirectory()) {
+        read(path); // a file or a link
         return;
-      }
-      if (link !== "") {
-        files[path] = link;
       }
       names = list(absolute, namesLeft);
     } catch (error) {
-      if (error.code === "ENOENT") {
-        read(path); // a link to nothing, or nothing
-      } else {
+      if (error.code !== "ENOENT") {
         files[path] = UNREADABLE;
       }
       return;
@@ -349,8 +347,9 @@ const allowRoute = (code) =>
 const unread = (found) => found.some(({ how }) => NOT_READ.includes(how));
 
 const NOT_READ_WAY_OUT =
-  "What was not read cannot be allowed: Nicklas makes it readable, or moves what is too large or " +
-  "has too many files out of the guard folders";
+  "What was not read cannot be allowed: Nicklas makes it readable, moves what is too large or has " +
+  "too many files out of the guard folders, and replaces a link to a folder with a real folder, " +
+  "or removes it";
 
 function report(before, now, found) {
   // Changed and removed files first, then what was not read, then what was added.
@@ -405,26 +404,24 @@ function real(absolute) {
   }
 }
 
-/** `absolute` from the checkout's root with `/`, via any spelling of the root; else undefined. */
-function fromRoot(absolute) {
-  for (let dir = absolute; ; dir = dirname(dir)) {
-    try {
-      if (samePath(realpathSync(dir)) === samePath(ROOT)) {
-        return relative(dir, absolute).split(sep).join("/");
-      }
-    } catch {
-      // not there (yet)
-    }
-    if (dirname(dir) === dir) {
-      return undefined;
-    }
-  }
-}
-
 /** Whether `path` is `dir` or inside it. */
 function inside(path, dir) {
   const rest = relative(samePath(dir), samePath(path));
   return !rest.startsWith("..") && !isAbsolute(rest);
+}
+
+/**
+ * The file `absolute` names, from the checkout's root with `/`, by where its folder really is: an
+ * edit through a link to a folder is the edit of the file it reaches. Undefined outside the root.
+ */
+function fromRoot(absolute) {
+  const where = join(real(dirname(absolute)), basename(absolute));
+  return inside(where, ROOT) && where.length > ROOT.length
+    ? where
+        .slice(ROOT.length + 1)
+        .split(sep)
+        .join("/")
+    : undefined;
 }
 
 function onEdit(event, payload) {

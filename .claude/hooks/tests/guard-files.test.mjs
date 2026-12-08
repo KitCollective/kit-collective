@@ -13,6 +13,7 @@ import {
   readdirSync,
   readFileSync,
   realpathSync,
+  renameSync,
   rmSync,
   symlinkSync,
   writeFileSync,
@@ -844,13 +845,89 @@ test("a guard link to a file pointed at another file with the same content is ca
   assertCaught(root, result, [".claude/hooks/linked.sh"]);
 });
 
-test("a guard link to a folder pointed at another folder is caught", () => {
+/** What a deny or a refusal names, one `how: path` per line. */
+const reported = (text) =>
+  text
+    .split("\n")
+    .filter((line) => /^ {2}[a-z][^:]*: \S/.test(line))
+    .map((line) => line.slice(2));
+
+test("a link to a folder among the guard files is reported by name and never accepted", () => {
   const root = checkout();
-  mkdirSync(join(root, "tools/a"), { recursive: true });
-  mkdirSync(join(root, "tools/b"));
-  symlinkSync("../../tools/a", join(root, ".claude/hooks/lib"));
+  write(root, "tools/a/x.sh", "exit 2\n");
   assert.equal(shell(root, "true").post.status, 0);
-  assertCaught(root, shell(root, "ln -sfn ../../tools/b .claude/hooks/lib"), [".claude/hooks/lib"]);
+  const added = shell(root, "ln -s ../../tools/a .claude/hooks/lib");
+  assertCaught(root, added, [".claude/hooks/lib"]);
+  assert.deepEqual(reported(added.post.stderr), ["a link to a folder: .claude/hooks/lib"]);
+  assert.deepEqual(printedCommands(added.post.stderr), [], "no allow command");
+  const refused = allow(root);
+  assert.equal(refused.status, 1, "allow refuses");
+  assert.match(refused.stderr, /^Refused: a link to a folder: \.claude\/hooks\/lib$/m);
+  assert.match(refused.stderr, /replaces a link to a folder with a real folder, or removes it/);
+  for (const path of [".claude/hooks/lib/new.sh", ".claude/hooks/lib/x.sh"]) {
+    assert.equal(edit(root, path, "exit 0\n").post.status, 0);
+  }
+  const next = shell(root, "true");
+  assert.deepEqual(reported(next.pre.stderr), ["a link to a folder: .claude/hooks/lib"]);
+  rmSync(join(root, ".claude/hooks/lib"));
+  const removed = shell(root, "true");
+  assert.equal(removed.pre.status, 0, `no leftover report: ${removed.pre.stderr}`);
+  assert.equal(removed.post.status, 0, removed.post.stderr);
+});
+
+test("a link to a folder at the first look is reported, and replaced by a real folder it starts", () => {
+  const root = checkout();
+  write(root, "tools/a/x.sh", "exit 2\n");
+  symlinkSync("../../tools/a", join(root, ".claude/hooks/lib"));
+  const first = shell(root, "true");
+  assert.equal(first.pre.status, 2, "reported at the first look");
+  assert.deepEqual(reported(first.pre.stderr), ["a link to a folder: .claude/hooks/lib"]);
+  assert.deepEqual(printedCommands(first.pre.stderr), []);
+  assert.equal(allow(root).status, 1);
+  assert.equal(edit(root, ".claude/hooks/lib/x.sh", "exit 0\n").post.status, 0);
+  rmSync(join(root, ".claude/hooks/lib"));
+  cpSync(join(root, "tools/a"), join(root, ".claude/hooks/lib"), { recursive: true });
+  const started = shell(root, "true");
+  assert.equal(started.pre.status, 0, started.pre.stderr);
+  assert.equal(started.post.status, 0, started.post.stderr);
+  assertCaught(root, shell(root, "echo x >> .claude/hooks/lib/x.sh"), [".claude/hooks/lib/x.sh"]);
+});
+
+test(".claude or .cursor as a link to a folder is reported, and replaced by the folder it starts", () => {
+  for (const top of [".claude", ".cursor"]) {
+    const root = checkout();
+    write(root, ".cursor/hooks/run.sh", "exit 2\n");
+    const real = `${top.slice(1)}-real`;
+    renameSync(join(root, top), join(root, real));
+    symlinkSync(real, join(root, top));
+    const first = shell(root, "true");
+    assert.equal(first.pre.status, 2, `${top}: reported`);
+    assert.deepEqual(reported(first.pre.stderr), [`a link to a folder: ${top}`]);
+    assert.deepEqual(printedCommands(first.pre.stderr), []);
+    assert.equal(allow(root).status, 1);
+    rmSync(join(root, top));
+    renameSync(join(root, real), join(root, top));
+    const started = shell(root, "true");
+    assert.equal(started.pre.status, 0, `${top}: ${started.pre.stderr}`);
+    assert.equal(started.post.status, 0, started.post.stderr);
+  }
+});
+
+test("an edit through a link that reaches a guard file is accepted under the file's own path", () => {
+  const root = checkout();
+  write(root, "tools/real.sh", "exit 2\n");
+  symlinkSync("../../tools/real.sh", join(root, ".claude/hooks/linked.sh"));
+  symlinkSync(".claude/hooks", join(root, "hooks-link"));
+  assert.equal(shell(root, "true").post.status, 0);
+  for (const path of [
+    "hooks-link/protect-ratchet.sh",
+    "hooks-link/new.sh",
+    ".claude/hooks/linked.sh",
+  ]) {
+    assert.equal(edit(root, path, "exit 0\n").post.status, 0);
+  }
+  const next = shell(root, "true");
+  assert.equal(next.pre.status, 0, next.pre.stderr);
 });
 
 test("a link to nothing among the guard files is caught when added and when pointed elsewhere", () => {
@@ -874,7 +951,7 @@ function many(root, dir, count) {
   }
 }
 
-test("a link among the guard files to a large folder is named by its target and not entered", () => {
+test("a link among the guard files to a large folder is reported and not entered", () => {
   const root = checkout();
   many(root, "tools/big", 3000);
   assert.equal(shell(root, "true").post.status, 0);
@@ -883,7 +960,7 @@ test("a link among the guard files to a large folder is named by its target and 
     "ln -s ../../tools/big .claude/hooks/big; echo x >> .claude/hooks/protect-ratchet.sh",
   );
   assertCaught(root, result, [".claude/hooks/big", ".claude/hooks/protect-ratchet.sh"]);
-  assert.match(result.post.stderr, /^ {2}added: \.claude\/hooks\/big$/m);
+  assert.match(result.post.stderr, /^ {2}a link to a folder: \.claude\/hooks\/big$/m);
   assert.doesNotMatch(result.post.stderr, /\.claude\/hooks\/big\//, "nothing behind it is read");
 });
 
@@ -986,45 +1063,70 @@ test("a guard folder with too many files at the first look is reported, and move
   assert.equal(started.post.status, 0, started.post.stderr);
 });
 
-// Layouts where two guard paths reach one folder, with no loop. Each is legitimate.
+// Layouts where two guard paths reach one folder through a link: not supported. Each link is
+// reported by name, an editing-tool edit through it is never reported as a changed, removed or
+// added file, and with the links removed the checkout works again.
 const SHARED = [
   {
     what: "the Cursor hooks folder linked to the Claude one",
-    make: (root) => {
-      mkdirSync(join(root, ".cursor"));
-      symlinkSync("../.claude/hooks", join(root, ".cursor/hooks"));
-    },
+    files: {},
+    links: [["../.claude/hooks", ".cursor/hooks"]],
+    edits: [".cursor/hooks/new.sh", ".cursor/hooks/protect-ratchet.sh"],
   },
   {
     what: "two links to one folder",
-    make: (root) => {
-      write(root, "tools/lib/a.mjs", "export default 2;\n");
-      symlinkSync("../../tools/lib", join(root, ".claude/hooks/a"));
-      symlinkSync("../../tools/lib", join(root, ".claude/hooks/b"));
-    },
+    files: { "tools/lib/a.mjs": "export default 2;\n" },
+    links: [
+      ["../../tools/lib", ".claude/hooks/a"],
+      ["../../tools/lib", ".claude/hooks/b"],
+    ],
+    edits: [".claude/hooks/a/new.mjs", ".claude/hooks/b/a.mjs"],
   },
   {
     what: "a link beside the folder it names",
-    make: (root) => {
-      write(root, ".claude/hooks/v2/run.sh", "exit 2\n");
-      symlinkSync("v2", join(root, ".claude/hooks/current"));
-    },
+    files: { ".claude/hooks/v2/run.sh": "exit 2\n" },
+    links: [["v2", ".claude/hooks/current"]],
+    edits: [".claude/hooks/current/new.sh", ".claude/hooks/current/run.sh"],
   },
 ];
 
-for (const { what, make } of SHARED) {
-  test(`a checkout with ${what} starts, and a change in it is caught and can be allowed`, () => {
+for (const { what, files, links, edits } of SHARED) {
+  test(`a checkout with ${what} names only the links, and without them works again`, () => {
     const root = checkout();
-    make(root);
+    mkdirSync(join(root, ".cursor"));
+    for (const [path, content] of Object.entries(files)) {
+      write(root, path, content);
+    }
+    const onlyLinks = (text) =>
+      assert.deepEqual(reported(text), links.map(([, at]) => `a link to a folder: ${at}`).sort());
+    const unlink = () => {
+      for (const [, at] of links) {
+        rmSync(join(root, at));
+      }
+    };
+    for (const [to, at] of links) {
+      symlinkSync(to, join(root, at));
+    }
     const first = shell(root, "true");
-    assert.equal(first.pre.status, 0, first.pre.stderr);
-    assert.equal(first.post.status, 0, first.post.stderr);
-    assert.match(allow(root).stdout, /nothing to allow/);
-    assertCaught(root, shell(root, "echo x >> .claude/hooks/protect-ratchet.sh"), [
-      ".claude/hooks/protect-ratchet.sh",
-    ]);
-    assert.equal(allow(root, codeOf(root)).status, 0);
-    assert.equal(shell(root, "true").pre.status, 0);
+    assert.equal(first.pre.status, 2, "reported at the first look");
+    onlyLinks(first.pre.stderr);
+    assert.deepEqual(printedCommands(first.pre.stderr), []);
+    assert.equal(allow(root).status, 1);
+    unlink();
+    const started = shell(root, "true");
+    assert.equal(started.post.status, 0, started.post.stderr);
+    const added = shell(root, links.map(([to, at]) => `ln -s ${to} ${at}`).join(" && "));
+    assert.equal(added.post.status, 2);
+    onlyLinks(added.post.stderr);
+    for (const path of edits) {
+      const edited = edit(root, path, "exit 0\n", path.endsWith("new.sh") ? "Write" : "Edit");
+      assert.equal(edited.post.status, 0, edited.post.stderr);
+    }
+    onlyLinks(shell(root, "true").pre.stderr);
+    unlink();
+    const next = shell(root, "true");
+    assert.equal(next.pre.status, 0, `no leftover report: ${next.pre.stderr}`);
+    assert.equal(next.post.status, 0, next.post.stderr);
   });
 }
 
