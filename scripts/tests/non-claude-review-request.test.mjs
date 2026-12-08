@@ -40,3 +40,13 @@ test("an empty answer is an error that says why", async () => {
 test("the reviewers are GLM and the dated DeepSeek", () => {
   assert.deepEqual(REVIEWERS, ["z-ai/glm-5.3-flash", "deepseek/deepseek-v4.1-flash-1017"]);
 });
+
+test("every request has a time limit, and a timeout is reported in words", async () => {
+  let signal;
+  globalThis.fetch = async (_url, init) => {
+    signal = init.signal;
+    throw new DOMException("The operation was aborted due to timeout", "TimeoutError");
+  };
+  await assert.rejects(ask("m", "text"), /^Error: m: no answer within 10 minutes$/);
+  assert.ok(signal instanceof AbortSignal);
+});
