@@ -117,6 +117,20 @@ test("times the other command hooks of the settings separately", () => {
   assert.doesNotMatch(stdout, /^ {2}ratchets\.mjs/m);
 });
 
+test("times the command hooks that run after a shell command", () => {
+  const { status, stdout, stderr } = measure([]);
+  assert.equal(status, 0, stderr);
+  assert.match(stdout, /^after-command hooks:$/m);
+  assert.match(
+    stdout,
+    /^ {2}guard-files\.mjs \(PostToolUse\): median \d+\.\d\d s, worst \d+\.\d\d s, 3 runs$/m,
+  );
+  assert.match(
+    stdout,
+    /^ {2}guard-files\.mjs \(PostToolUseFailure\): median \d+\.\d\d s, worst \d+\.\d\d s, 3 runs$/m,
+  );
+});
+
 test("with extra hooks, measures a copy with and without them and prints the growth", () => {
   const before = readFileSync(join(hooks, "ratchets.json"), "utf8");
   const { status, stdout, stderr, calls } = measure(["--extra-hooks", "6"]);
