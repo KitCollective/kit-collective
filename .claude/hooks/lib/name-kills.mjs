@@ -43,8 +43,8 @@
 // rewrite drops the quotes around one word, so `$tool = "pkill"` and `"pkill" | Set-Content x`
 // are denied there. A Monitor command is read as both shells, so Bash-only text such as a `case`
 // pattern or `[[ =~ (a|b) ]]` naming a killer is denied by the PowerShell reading. A Bash word
-// followed by `{` is read as a function's name, so `echo { pkill` is denied. `watch`, `ssh` and
-// `env -S` text is read with its words joined, so quoting inside it is lost.
+// followed by `{` is read as a function's name, so `echo { pkill` is denied. `env -S` text is
+// read as Bash, though env only splits it into words, so `env -S 'echo a; pkill x'` is denied.
 //
 // Stdin: hook JSON. Stdout: {"permission":"allow"|"deny"}. Exit 2 = deny. A payload it cannot
 // read is a deny; a crash prints no verdict, which the runner denies.
