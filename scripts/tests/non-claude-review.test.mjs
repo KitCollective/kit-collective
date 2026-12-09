@@ -16,7 +16,10 @@ test("high-risk paths", () => {
     highRiskFiles(["apps/web/a.ts", ".github/workflows/ci.yml", "packages/db/migrations/0001.sql"]),
     [".github/workflows/ci.yml", "packages/db/migrations/0001.sql"],
   );
-  assert.deepEqual(highRiskFiles(["apps/mobile/src/home.tsx", ".claude/settings.json", "AGENTS.md"]), []);
+  assert.deepEqual(
+    highRiskFiles(["apps/mobile/src/home.tsx", ".claude/settings.json", "AGENTS.md"]),
+    [],
+  );
 });
 
 test("app JWT has three parts and the app id as issuer", async () => {
