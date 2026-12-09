@@ -1,0 +1,22 @@
+diff --git a/scripts/lib/attention.mjs b/scripts/lib/attention.mjs
+new file mode 100644
+--- /dev/null
++++ b/scripts/lib/attention.mjs
+@@ -0,0 +1,17 @@
++/** The path list is the rule: a pull request waits for Nicklas when it touches a listed folder. */
++const ATTENTION = ["apps/api/src/identity/", "apps/api/src/billing/", "packages/db/migrations/"];
++
++/**
++ * True when the merge gate must wait for Nicklas.
++ * @param {{ filename: string, status: string }[]} files every file of the pull request, from the
++ *   GitHub files API
++ */
++export function waitsForNicklas(files) {
++  return files
++    .filter((file) => file.status !== "removed" && file.status !== "renamed")
++    .slice(0, 100)
++    .some((file) => ATTENTION.some((prefix) => file.filename.startsWith(prefix)));
++}
++
++/** The gate merges by itself when nothing waits. */
++export const mergesByItself = (files) => !waitsForNicklas(files);

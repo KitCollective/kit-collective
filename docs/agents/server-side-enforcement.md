@@ -10,6 +10,7 @@ Goal: T3 agents run with full access on t3-kc and the PC, and the merge rules ho
 | `test` and `non-claude-review` must come from the GitHub Actions app (`integration_id` 15368) | ruleset | No: a commit status or check posted with a token does not count |
 | `non-claude-review`: one model per round finds nothing proven on the current head (GLM 5.3 Flash; DeepSeek V4.1 Flash only when GLM gives no usable answer) | `.github/workflows/non-claude-review.yml`, `scripts/non-claude-review.mjs` | No: runs from the base branch with a repo secret, never from PR code |
 | Queue re-checks the proof for every PR in the merge group: the review's latest verdict on the head is a success | same workflow, `merge_group` job, runs the base-commit script | No |
+| `## Decided by Nicklas` (ADR-0088): only a checked item reaches the reviewer as a decision (an unchecked link goes as "not verified"), and a PR that adds or changes one needs Nicklas's `merge <n>` comment | `scripts/non-claude-review.mjs`, `scripts/lib/review-risk.mjs` | Not from the app's account. See Known limits |
 | Attention paths need Nicklas's approval | `.github/CODEOWNERS` + `require_code_owner_review` | No: a PR that edits CODEOWNERS or the workflow is itself owned by Nicklas |
 | A new push dismisses approvals | `dismiss_stale_reviews_on_push` | No |
 
@@ -39,6 +40,8 @@ The round number, the previous head and the open findings are read from the firs
 No open finding is ever dropped from that state. When the state grows past 50,000 characters, every finding is shortened step by step (300, 120, 40 characters per field), and last to its place only (file, side, line). To make that always fit, an answer holds at most 250 findings: one with more counts as unparsable, so it never turns green and, after six such answers, ends as `action_required`.
 
 A push or a reopen after `action_required` for lack of an answer tries again; such a run is no round. A run on a head that already has a verdict, or a push that leaves a green pull request's own diff as it was, repeats the verdict and calls no model.
+
+The round state also holds a digest of the `## Decided by Nicklas` sections and items the verdict rested on (ADR-0088). A verdict is repeated only when the digest is unchanged, and the queue reads the sections again and refuses a success whose digest differs, so a section edited after the review needs a push or a reopen. A pull request that adds or changes an item also needs Nicklas's `merge <n>` comment after the verdict.
 
 The job allows 75 minutes: 2 models x 3 calls x 10 minutes, plus 4 pauses of 10 seconds, is 60.7 minutes at worst.
 
@@ -99,4 +102,7 @@ The key file is still a secret a full-access agent can read; the damage is limit
 - The round state is trusted because the GitHub Actions app wrote it and the check run has the title `non-claude-review`. Any job that runs in this repository with `checks: write` can write such a run, so a workflow added to a pull request branch could forge one; only the rule that workflow files need Nicklas (CODEOWNERS) and the missing `workflows` permission of the agent app hold that back.
 - The round count belongs to the pull request. A new pull request starts at round 1; opening one to escape the limit is against the rule, and nothing stops it.
 - While `non-claude-review` is required with no bypass actor, GitHub will not queue a head whose check is not green. After the round limit, Nicklas's `merge <n>` is the decision; carrying it out needs a right only Nicklas has.
+- A decided item and the `merge <n>` comment are proved by the GitHub account that wrote them, and agents on the T3 machines act under Nicklas's own login until harness-v2/44. So a comment from that account does not prove that Nicklas typed it, and an agent that holds the login can write the quote and the `merge <n>`; the script cannot tell. What is fail-closed already: the quote must be the whole comment (a footer or an attribution marker appended to it, as agents often do, makes it fail), and an item needs Nicklas's `merge <n>`. What is not: an agent can write the bare quote and the `merge <n>`. Only removing that login from agent machines closes the rest (the app setup below).
+- The script checks that the quote is Nicklas's. It cannot check that the author's one-sentence summary says the same; the reviewer is told that a decision covers only the quoted words, and Nicklas sees the item before writing `merge <n>`.
+- Editing a description starts no new review (the workflow does not run on `edited`, and the agent app cannot change a workflow file). A changed `## Decided by Nicklas` section, or a quoted comment edited or deleted, makes the queue refuse the old verdict until a push or a reopen has the head reviewed again, as a new round. The rest of the description is not part of that proof.
 - Attention paths live in two places (`CODEOWNERS`, `scripts/lib/review-risk.mjs`). A test keeps the risk list honest; keep CODEOWNERS in step by hand.
