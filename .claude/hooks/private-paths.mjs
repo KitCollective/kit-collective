@@ -258,23 +258,35 @@ function prePush(url) {
   process.exitCode = 1;
 }
 
+/** The shim as committed in this checkout: on the integration branch, or at HEAD. A file in the
+ * working tree is no source: the editing tools can rewrite it, and a commit they cannot hide. */
+function committedShims(list) {
+  return [`refs/remotes/origin/${list.integrationBranch}`, "HEAD"]
+    .map((ref) => git(ROOT, ["show", `${ref}:.githooks/pre-push`]))
+    .filter((shown) => shown.ok)
+    .map((shown) => shown.out);
+}
+
 function unhooked(dir) {
+  const list = loadList();
   const checkout = checkoutOf(resolve(dir));
-  if (!checkout || !isPublic(loadList(), checkout)) {
+  if (!checkout || !isPublic(list, checkout)) {
     return;
   }
   const set = git(checkout.top, ["config", "--type=path", "--get", "core.hooksPath"]).out.trim();
   const hook = join(set ? resolve(checkout.top, set) : join(checkout.common, "hooks"), "pre-push");
   try {
-    if (!readFileSync(hook, "utf8").includes("private-paths.mjs")) {
-      throw new Error("another program");
+    if (!committedShims(list).includes(readFileSync(hook, "utf8"))) {
+      throw new Error("not the committed shim");
     }
     accessSync(hook, constants.X_OK);
   } catch {
     process.stdout.write(
       `BLOCKED: the pre-push hook is not in place in ${checkout.top}, so a push from there would ` +
-        "not be checked for private material. Run: git config core.hooksPath .githooks, and merge " +
-        `origin/${loadList().integrationBranch} if .githooks/pre-push is missing.`,
+        "not be checked for private material. It must be the committed .githooks/pre-push and " +
+        "executable. Run: git config core.hooksPath .githooks, and merge " +
+        `origin/${list.integrationBranch} if the file is missing. A hook that lost its executable ` +
+        "bit is restored by a person: chmod +x .githooks/pre-push.",
     );
   }
 }

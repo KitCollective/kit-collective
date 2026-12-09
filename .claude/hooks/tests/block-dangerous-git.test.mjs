@@ -350,6 +350,8 @@ const SKIPS_THE_HOOK = [
   "git config --unset core.hooksPath",
   "git config unset core.hooksPath",
   "git config --replace-all core.hooksPath x",
+  "git config --add core.hooksPath .githooks",
+  "git config --global core.hooksPath .githooks",
   "git config -f .git/config core.hooksPath x",
   "git config --remove-section core",
   "git config --rename-section core other",

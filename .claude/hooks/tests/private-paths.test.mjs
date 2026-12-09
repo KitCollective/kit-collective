@@ -596,6 +596,20 @@ describe("a push from a public checkout without the hook is denied before it run
     }
   });
 
+  test("a program that only names the module is not the hook", { skip: !POSIX }, () => {
+    const named = checkout();
+    const stub = join(named, ".githooks/pre-push");
+    writeFileSync(stub, "#!/bin/sh\n# runs .claude/hooks/private-paths.mjs\nexit 0\n");
+    chmodSync(stub, 0o755);
+    denies(guard("git push origin HEAD", named));
+
+    // The shim as it was committed, with one line added before the call, is not the shim either.
+    const edited = checkout();
+    const shim = join(edited, ".githooks/pre-push");
+    writeFileSync(shim, readFileSync(shim, "utf8").replace("exec node", "true\nexec node"));
+    denies(guard("git push origin HEAD", edited));
+  });
+
   test("named with -C or cd, and beside a branch deletion", () => {
     const good = checkout();
     const bad = checkout({ hooksPath: null });
