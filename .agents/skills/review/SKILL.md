@@ -20,7 +20,7 @@ You own: one verdict per round on one pull request, every finding proven.
 
 ## Done when
 
-- pass: no blocking finding, every criterion has evidence.
+- pass: no blocking finding, every criterion has evidence (from round 2, a gap first seen in unchanged code is a remark: [BAR.md](BAR.md)).
 - fail: at least one blocking finding.
 - not verified: a check is pending, or the head could not be run; say which.
 - incomplete: high risk, the budget ran out with a criterion not verified and no blocking finding; [BUDGET.md](BUDGET.md) says what follows.

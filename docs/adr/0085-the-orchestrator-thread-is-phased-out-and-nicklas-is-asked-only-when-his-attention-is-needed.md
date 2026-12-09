@@ -48,3 +48,11 @@ ADR-0084's auto-merge stands. This record does not suspend or delay it. When no 
 - *Let the Engineer thread start the Reviewer:* the session that wrote the code would choose who judges it.
 - *Every merge waits for "merge <n>":* rejected by Nicklas on 2026-12-07; it keeps the wait ADR-0084 removes.
 - *Opus as the high-risk second reviewer:* it is the Engineer's own vendor and model family, so it fails the rule that the Reviewer is never the Engineer's model.
+
+## Note, 2026-12-08 (slack-bot/01)
+
+From when they take effect: ADR-0087 supersedes point 5, the attention triggers; deploy and infrastructure, user-facing copy and design, and other agent files then merge by themselves. ADR-0086 supersedes, in point 1, that the Tech Lead is the one who starts threads: the Coordinator also starts runs. It is a service, not a thread. Until then both points apply as written.
+
+## Note, 2026-12-09 (harness-v2/68)
+
+ADR-0089 supersedes, in point 3, the extra reviewer on a high-risk pull request: one model reviews each round. It also says when the rounds of point 7 count and what may block in them. The text above is unchanged.

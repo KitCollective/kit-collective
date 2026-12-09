@@ -28,3 +28,7 @@ The parts that depend on Linear in ADR-0001, 0004, 0024, 0028, 0051, 0053, 0057,
 
 - *Another hosted tracker*: a second copy of what the spec files already say, and another key to hold.
 - *GitHub Issues*: GitHub holds pull requests and CI; tickets beside the code are read without a network and reviewed in the same diff.
+
+## Note, 2026-12-08 (slack-bot/01)
+
+ADR-0086 supersedes, from when it takes effect, "Nothing dispatches by itself" in point 3: the Coordinator starts Ready tickets by fixed rules, and Nicklas can also start a session for named tickets.

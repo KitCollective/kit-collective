@@ -21,3 +21,7 @@ With auto-land on (ADR-0063), seven of the eight runs on 2026-10-17 still stoppe
 - A mobile slice with a flow, an independent reviewer, a green gate and green Device flows lands without a person.
 - Two runs can still edit the same test file. A clash shows up as a merge conflict in the trial merge or in the queue, not as a scope refusal.
 - `Approval` is left for the factory guard (schema, auth, IAP, workflows, factory paths), mobile slices without a flow, a diff over 4,000 lines, code outside the scope, and stop labels.
+
+## Note, 2026-12-08 (slack-bot/01)
+
+ADR-0087 supersedes, from when it takes effect, point 2 (the diff cap of 4,000 lines): an unattended merge has no size limit. What waits for a person is Attention as ADR-0087 defines it.
