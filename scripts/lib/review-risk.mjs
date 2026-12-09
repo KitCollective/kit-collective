@@ -32,7 +32,7 @@ export const APPROVER_GITHUB_ID = 156617034;
 // `## Decided by Nicklas` (ADR-0088): decisions the stateless reviewer must not reopen.
 const DECIDED_HEADING = "## Decided by Nicklas";
 const DECIDED_TIME = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2} UTC$/;
-const ADR_LINK = /^docs\/adr\/[\w-]+\.md$/;
+export const ADR_PATH = /^docs\/adr\/[\w-]+\.md$/;
 const COMMENT_LINK =
   /^https:\/\/github\.com\/([\w.-]+\/[\w.-]+)\/(?:pull|issues)\/\d+#issuecomment-(\d+)$/;
 
@@ -130,7 +130,7 @@ export function whyNotDecided(item, { repo, comment, baseFile }) {
   if (quote.split(/\s+/).length < 4) return "the quote is shorter than 4 words";
   if (!DECIDED_TIME.test(time ?? "")) return "no timestamp (YYYY-MM-DD HH:MM UTC)";
   if (!link) return "no link";
-  if (ADR_LINK.test(link)) {
+  if (ADR_PATH.test(link)) {
     // The base branch only: the pull request's own copy is the author's text.
     const record = readDecided(baseFile(link)).items.find(
       (r) => r.decision === decision && r.quote === quote,

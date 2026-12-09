@@ -12,7 +12,7 @@ The non-Claude reviewer is stateless: it sees the diff and the pull request desc
 2. **A decided item does not block.** The reviewer may disagree in a non-blocking note. It blocks only on a concrete security flaw in how the decision is implemented, such as a bypass, a missing check or a leak.
 3. **Checked before the model, deterministically.** An item counts with a link to a conversation comment on this repository that Nicklas wrote (account id, not through an app, never edited, the whole comment equal to the quote, at least four words), or to an ADR that records the same decision and quote **on the base branch** with such a comment as its own link. Everything else is left out of the prompt and named in the verdict. A project chat message cannot be read from CI, so it never counts. Only the quote, time and link stand in the block the script vouches for; the author's one-sentence summary goes with the untrusted description.
 4. **No widening by editing.** The review records what it read and which items counted. The queue checks again and refuses a verdict when the section or a quoted comment has changed since, and a pull request that adds or changes a decided item waits for Nicklas's `merge <n>`, written as a comment on that pull request after the passing review.
-5. **Fails closed.** A section that cannot be parsed applies nothing.
+5. **Fails closed.** A section that cannot be parsed applies nothing. A file in `docs/adr/` whose name holds anything but letters, digits, `-` and `_` is not read at all, and the pull request waits: the name goes into an API URL, where another character can make it read another file.
 
 ## Consequences
 

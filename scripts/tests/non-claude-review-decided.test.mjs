@@ -52,9 +52,10 @@ function github({
   checks = [],
   prComments = [],
   diff = "diff --git a/x b/x\n+x\n",
+  baseRef = "development",
 } = {}) {
   const posted = [];
-  const pr = { title: "t", body, head: { sha: SHA }, base: { ref: "development" } };
+  const pr = { title: "t", body, head: { sha: SHA }, base: { ref: baseRef } };
   const gh = (args, input) => {
     const path = args.find((a) => a.startsWith("repos/"));
     if (args.includes("POST")) {
@@ -67,8 +68,12 @@ function github({
       return files.map(([path, previous = ""]) => `${path}\t${previous}`).join("\n");
     }
     if (path.startsWith(`repos/${REPO}/contents/`)) {
-      const [file, ref] = path.slice(`repos/${REPO}/contents/`.length).split("?ref=");
-      const text = (ref === SHA ? head : base)[file];
+      // Read the URL as GitHub does: `#` ends it, the first `?` starts the query, and without a
+      // `ref` the default branch answers.
+      const url = new URL(`https://api.github.com/${path}`);
+      const file = decodeURIComponent(url.pathname.slice(`/repos/${REPO}/contents/`.length));
+      const ref = url.searchParams.get("ref") ?? baseRef;
+      const text = ref === SHA ? head[file] : ref === baseRef ? base[file] : undefined;
       if (text === undefined) throw notFound();
       return text;
     }
@@ -507,4 +512,34 @@ test("ADR records that point at each other are not followed", async () => {
   });
   assert.ok(!prompt.includes(LABEL));
   assert.match(verdictText(check), /no comment from Nicklas behind it/);
+});
+
+// A name that is not plain can make the contents URL read another file, on another branch.
+for (const name of [`${ADR}?x.md`, `${ADR}#x.md`, "docs/adr/0087-only%2Dattention-waits.md"]) {
+  test(`an ADR file named ${name.slice("docs/adr/".length)} is not read, and waits`, async () => {
+    const world = { files: [[name]], base: { [ADR]: section(item({})) } };
+    const { prompt, check } = await runReview(world);
+    assert.ok(!prompt.includes(LABEL));
+    assert.match(verdictText(check), /0 applied/);
+    assert.match(verdictText(check), /file name/);
+    assert.match(check.output.summary, /waits for Nicklas's `merge 737`/);
+    const checks = [await reviewed(world)];
+    assert.equal(runQueue({ ...world, checks }), false);
+    assert.equal(runQueue({ ...world, checks, prComments: [merge()] }), true);
+  });
+}
+
+test("a base branch name with `#` is read as that branch", async () => {
+  const { prompt } = await runReview({
+    baseRef: "release#2",
+    body: bodyWith(item({ link: ADR })),
+    base: { [ADR]: section(item({})) },
+  });
+  assert.ok(prompt.includes(LABEL));
+});
+
+test("a rename away from an oddly named ADR waits too", async () => {
+  const { check } = await runReview({ files: [["docs/adr/0090-plain.md", `${ADR}?x.md`]] });
+  assert.match(verdictText(check), /file name/);
+  assert.match(check.output.summary, /waits for Nicklas's `merge 737`/);
 });

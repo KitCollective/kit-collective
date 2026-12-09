@@ -23,6 +23,7 @@ import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { pathToFileURL } from "node:url";
 import {
+  ADR_PATH,
   decide,
   highRiskFiles,
   notFromApprover,
@@ -34,6 +35,7 @@ import {
 
 export const CHECK_NAME = "non-claude-review";
 const ADR_FILE = /^docs\/adr\/[^/]+\.md$/;
+const ODD_NAME = "the file name is not only letters, digits, `-` and `_`, so the file is not read";
 const MAX_DIFF_CHARS = 400_000;
 
 const ghApi = (args, input) =>
@@ -169,7 +171,7 @@ function orNull(read) {
 const fileAt = ({ gh, repo }, path, ref) =>
   orNull(() =>
     gh([
-      `repos/${repo}/contents/${path}?ref=${ref}`,
+      `repos/${repo}/contents/${path}?ref=${encodeURIComponent(ref)}`,
       "-H",
       "Accept: application/vnd.github.raw+json",
     ]),
@@ -199,6 +201,13 @@ function decidedIn(io, pr, files) {
   const sources = body.section || body.problem ? [{ where: "description", ...body }] : [];
   let attention = sources.length > 0;
   for (const { path, previous } of files) {
+    // The name goes into a URL, where another character can make it read another file.
+    const odd = [path, previous].find((name) => ADR_FILE.test(name) && !ADR_PATH.test(name));
+    if (odd) {
+      attention = true;
+      sources.push({ where: odd, section: "", items: [], problem: ODD_NAME });
+      continue;
+    }
     if (!ADR_FILE.test(path)) continue;
     const head = readDecided(fileAt(io, path, pr.head.sha));
     // A file moved in from elsewhere brings its section into the ADRs for the first time.
