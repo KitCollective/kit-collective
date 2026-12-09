@@ -62,8 +62,11 @@ function checkout(dir, place) {
   place(join(root, ".claude/hooks"));
   write(join(root, "packages/db/migrations/0001_first.sql"), "-- lane\n");
   write(join(root, "src/screen.ts"), "export const ready = true;\n");
-  // The pre-push hook in place, so that the push check does not deny every push as unhooked.
-  write(join(root, ".githooks/pre-push"), readFileSync(join(REPO, ".githooks/pre-push")));
+  // The pre-push hook in place, so that the push check does not deny every push as unhooked; its
+  // attributes keep it LF in the stale worktree too, where Windows would write CRLF.
+  for (const file of [".githooks/pre-push", ".githooks/.gitattributes"]) {
+    write(join(root, file), readFileSync(join(REPO, file)));
+  }
   chmodSync(join(root, ".githooks/pre-push"), 0o755);
   git(root, "config", "core.hooksPath", ".githooks");
   git(root, "add", "-A");
@@ -180,9 +183,26 @@ test("the corpus holds allowed and denied commands in both tools", () => {
   }
 });
 
+// A command that names a checkout's path reads it as this platform writes it (`C:\...` or `/tmp/...`),
+// and a hook may read the two differently, so its verdict was recorded on one platform only. Those
+// commands are judged by both runners here instead, on whichever platform runs the test.
+const placed = (entry) => JSON.stringify(entry).includes("{{");
+const FIXED = FIXTURE.entries.filter((entry) => !placed(entry));
+const PLACED = FIXTURE.entries.filter(placed);
+
 test("every command from the hook tests gets the verdict the runner before gave it, in Bash and PowerShell", async () => {
-  const got = await verdicts(FIXTURE.entries, checkouts.now);
-  assert.deepEqual(differences(FIXTURE.entries, got), []);
+  const got = await verdicts(FIXED, checkouts.now);
+  assert.deepEqual(differences(FIXED, got), []);
+});
+
+test("a command that names a checkout's path gets the same verdict from both runners, in Bash and PowerShell", async () => {
+  assert.ok(PLACED.length > 0);
+  const [now, then] = await Promise.all([
+    verdicts(PLACED, checkouts.now),
+    verdicts(PLACED, checkouts.before),
+  ]);
+  const recorded = PLACED.map((entry, k) => ({ ...entry, verdict: then[k] }));
+  assert.deepEqual(differences(recorded, now), []);
 });
 
 // The hooks that read git still deny their cases through the whole runner, 20 times each, all at
@@ -220,11 +240,9 @@ for (const [name, bash, powershell, reason] of [
 }
 
 test("the runner before still gives the recorded verdicts", async () => {
-  // Every 100th entry and every entry that names the stale worktree: the runner before starts a
-  // bash per hook, too slow for the whole corpus in every run.
-  const sample = FIXTURE.entries.filter(
-    (entry, k) => k % 100 === 0 || (entry.command ?? "").includes("{{stale}}"),
-  );
+  // Every 50th entry: the runner before starts a bash per hook, too slow for the whole corpus in
+  // every run.
+  const sample = FIXED.filter((_, k) => k % 50 === 0);
   const got = await verdicts(sample, checkouts.before);
   assert.deepEqual(differences(sample, got), []);
 });
