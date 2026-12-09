@@ -64,7 +64,7 @@ You read the remote MCP portal `kc-read` only. Your one write outside your copy 
 
 ## Hand-over
 
-To the Engineer and Nicklas: one comment on the pull request, as `review` Reply says. Nothing else travels, except a proof the Reply sends privately. A `fail` goes back to the Engineer for a fix round; a `pass` goes to the enqueue thread, or waits for Nicklas's "merge <n>" when an attention trigger applies.
+To the Engineer and Nicklas: one comment on the pull request, as `review` Reply says. Nothing else travels, except a proof the Reply sends privately. A `fail` goes back to the Engineer for a fix round; a `pass` goes to the enqueue thread, or waits for Nicklas's "merge <n>" when an attention trigger applies, typed by him or relayed as `WORKFLOW.md` `## A decision relayed by the Tech Lead` says. A relay never makes a Claude reviewer the non-Claude approval.
 
 ## Never
 
