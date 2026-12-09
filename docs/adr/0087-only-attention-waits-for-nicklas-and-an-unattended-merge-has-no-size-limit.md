@@ -1,6 +1,6 @@
 # Only Attention waits for Nicklas, and an unattended merge has no size limit
 
-Nicklas, 2026-12-08; written down in slack-bot/01. Status: accepted. Supersedes ADR-0085 point 5, ADR-0084 points 3 to 5 in part, ADR-0064 point 2 and the size and risk class of ADR-0061 point 3 (d).
+Nicklas, 2026-12-08; written down in slack-bot/01. Status: accepted. Supersedes ADR-0085 point 5, ADR-0084 points 3 to 5 in part, ADR-0064 point 2, the size and risk class of ADR-0061 point 3 (d) and what its point 3 (g) counts.
 
 **Takes effect** when the milestone 2 gate change of the slack-bot effort merges. One week of waiting time is measured before that change is made. Until then today's rules apply: the attention triggers in `WORKFLOW.md`. From then the switch of ADR-0086 governs starts and unattended merges.
 
@@ -14,7 +14,7 @@ Too much waits for Nicklas. Only what is dangerous should.
 4. **The stricter answer wins** between the ticket's Risk and what the changed files say. Code may raise a ticket's risk from the files, never lower it. A ticket without Risk, or a change the gate cannot judge, is Attention.
 5. **The flag** is the label `needs-nicklas`, on the pull request or the ticket.
 6. **The run reads Risk, flags and head again** just before it enqueues.
-7. **No size limit** on an unattended merge. At most 100 unattended merges a day, and a stop after 3 failures in a row, counted as harness-v2/45 defines them: a merge whose merge commit goes red is a failure. The ceiling counts merges, not attempts.
+7. **No size limit** on an unattended merge. At most 100 unattended merges a day, and a stop after 3 failures in a row. A failure is a merge whose merge commit goes red (harness-v2/45), or an attempt that never merges because the queue drops the pull request or the enqueue fails (Nicklas, 2026-12-09). The ceiling counts merges, not attempts; attempts that never merge are bounded by the stop.
 8. **One definition**, used by the run's gate and shown on the card that asks Nicklas.
 
 ## Paths per category
@@ -46,7 +46,7 @@ The merge gate, part by part:
 | Branch rules | `.github/rulesets/**` (the committed copy) | A GitHub setting |
 | Workflow contract document | `WORKFLOW.md`, `docs/agents/issue-tracker.md` | |
 | Review skill and reviewer specialist file | `.agents/skills/review/**`, `.agents/skills/reviewer/**`, `.agents/specialists/reviewer.md`, `.claude/skills`, `.claude/agents`, `.grok/skills` | |
-| Scripts that land a pull request | `scripts/gate.mjs`, `scripts/auto-land.mjs`, `scripts/land-approved.mjs`, `scripts/merge-lock.mjs`, `scripts/check-pr-write-scope.mjs`, `scripts/wait-for-checks.mjs`, `scripts/lib/**` | |
+| Scripts that land a pull request | `scripts/gate.mjs`, `scripts/auto-land.mjs`, `scripts/land-approved.mjs`, `scripts/merge-lock.mjs`, `scripts/check-pr-write-scope.mjs`, `scripts/wait-for-checks.mjs`, `scripts/audit-receipt.mjs`, `scripts/sync-pr.mjs`, `.bb/**`, `scripts/lib/**` | |
 | `kc-issue` workflow | | The private repository |
 | Coordinator | `apps/coordinator/**` (not built yet, matches no file) | |
 
