@@ -57,7 +57,7 @@ function github({
   diff = PLAIN,
   baseRef = BASE_REF,
 } = {}) {
-  const store = { head, base, comments, prComments };
+  const store = { head, base, comments, prComments, reviews: [] };
   const more = (rest) => {
     if (rest.startsWith("contents/")) {
       // Read the URL as GitHub does: `#` ends it, the first `?` starts the query, and without a
@@ -76,6 +76,9 @@ function github({
     }
     if (rest.startsWith(`issues/${NUMBER}/comments`)) {
       return store.prComments.map((c) => JSON.stringify(c)).join("\n");
+    }
+    if (rest.startsWith(`pulls/${NUMBER}/reviews`)) {
+      return store.reviews.map((c) => JSON.stringify(c)).join("\n");
     }
     return undefined;
   };
@@ -102,6 +105,16 @@ const merge = (overrides = {}) =>
     updated_at: "2026-12-09T02:30:00Z",
     ...overrides,
   });
+
+/** Nicklas's native GitHub review on the first head of these worlds, after any review. */
+const HEAD = `${"0".repeat(39)}1`;
+const approval = (overrides = {}) => ({
+  user: { id: APPROVER_GITHUB_ID, type: "User" },
+  state: "APPROVED",
+  commit_id: HEAD,
+  submitted_at: "2026-12-09T02:30:00Z",
+  ...overrides,
+});
 
 // ---- what the reviewer is given ----
 
@@ -591,3 +604,25 @@ test("Nicklas's account is the one whose comment counts", () => {
   const recorded = { login: "eskobar95", id: 156617034, type: "User" };
   assert.equal(notFromApprover(comment({ user: recorded })), null);
 });
+
+test("queue: Nicklas's Approve review on the current head counts like his merge comment", async () => {
+  const r = await reviewed({ files: [ADR], head: { [ADR]: section(item({})) } });
+  assert.equal(r.hub.queue(), false);
+  r.hub.store.reviews.push(approval());
+  assert.equal(r.hub.queue(), true);
+});
+
+for (const [name, reviews] of [
+  ["on an older head", [approval({ commit_id: "f".repeat(40) })]],
+  ["by someone else", [approval({ user: { id: 1, type: "User" } })]],
+  ["written before the review", [approval({ submitted_at: "2026-12-08T23:00:00Z" })]],
+  ["only a comment", [approval({ state: "COMMENTED" })]],
+  ["followed by requested changes", [approval(), approval({ state: "CHANGES_REQUESTED" })]],
+  ["dismissed", [approval(), approval({ state: "DISMISSED" })]],
+]) {
+  test(`queue: an Approve review ${name} does not count`, async () => {
+    const r = await reviewed({ files: [ADR], head: { [ADR]: section(item({})) } });
+    r.hub.store.reviews.push(...reviews);
+    assert.equal(r.hub.queue(), false);
+  });
+}
