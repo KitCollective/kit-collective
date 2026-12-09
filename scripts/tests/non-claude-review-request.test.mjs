@@ -1,7 +1,7 @@
 import "./offline-github.mjs";
 import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
-import { REVIEWERS } from "../lib/review-risk.mjs";
+import { parseAnswer, REVIEWERS } from "../lib/review-risk.mjs";
 import { ask } from "../non-claude-review.mjs";
 
 const realFetch = globalThis.fetch;
@@ -19,20 +19,23 @@ function answerWith(choice) {
   return sent;
 }
 
+const askModel = () => ask("m", "text", (answer) => parseAnswer(answer), { sleep: async () => {} });
+
 // Both reviewers spend more than 25,000 tokens thinking before they write on a small diff.
 test("the answer limit leaves room for the model's thinking", async () => {
   const sent = answerWith({ finish_reason: "stop", message: { content: "VERDICT: APPROVE" } });
-  assert.equal(await ask("m", "text"), "VERDICT: APPROVE");
+  assert.equal((await askModel()).answer, "VERDICT: APPROVE");
   assert.ok(sent[0].max_tokens >= 64_000, `max_tokens is ${sent[0].max_tokens}`);
 });
 
-test("an empty answer is an error that says why", async () => {
+test("an empty answer is no answer, and every one of the three calls says why", async () => {
   for (const content of ["", "  \n", null, undefined]) {
-    answerWith({ finish_reason: "length", message: { content } });
-    await assert.rejects(
-      ask("m", "text"),
-      /^Error: m: empty answer twice \(finish_reason: length, .*; retry finish_reason: length, .*\)$/,
-    );
+    const sent = answerWith({ finish_reason: "stop", message: { content } });
+    const { parsed, failures } = await askModel();
+    assert.equal(parsed, undefined);
+    assert.equal(sent.length, 3);
+    assert.equal(failures.length, 3);
+    assert.match(failures[0], /^m call 1: empty answer \(finish_reason: stop, .*\)$/);
   }
 });
 
@@ -47,6 +50,7 @@ test("every request has a time limit, and a timeout is reported in words", async
     signal = init.signal;
     throw new DOMException("The operation was aborted due to timeout", "TimeoutError");
   };
-  await assert.rejects(ask("m", "text"), /^Error: m: no answer within 10 minutes$/);
+  const { failures } = await askModel();
+  assert.equal(failures[2], "m call 3: no answer within 10 minutes");
   assert.ok(signal instanceof AbortSignal);
 });

@@ -1,7 +1,7 @@
 import "./offline-github.mjs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { decide, highRiskFiles, parseVerdict } from "../lib/review-risk.mjs";
+import { highRiskFiles, parseDiff, parseVerdict } from "../lib/review-risk.mjs";
 
 test("verdict must be the single last line", () => {
   assert.equal(parseVerdict("ok\nVERDICT: APPROVE"), "approve");
@@ -19,17 +19,6 @@ test("high-risk paths", () => {
   assert.deepEqual(highRiskFiles(["apps/mobile/src/home.tsx"]), []);
 });
 
-test("normal PR needs one approval, high risk needs both, any CHANGES blocks", () => {
-  const a = { model: "m1", verdict: "approve" };
-  const n = { model: "m2", verdict: "none" };
-  const c = { model: "m2", verdict: "changes" };
-  assert.equal(decide([a], false).conclusion, "success");
-  assert.equal(decide([a], true).conclusion, "failure");
-  assert.equal(decide([a, { ...a, model: "m2" }], true).conclusion, "success");
-  assert.equal(decide([a, c], false).conclusion, "failure");
-  assert.equal(decide([n], false).conclusion, "failure");
-});
-
 test("app JWT has three parts and the app id as issuer", async () => {
   const { generateKeyPairSync } = await import("node:crypto");
   const { appJwt } = await import("../github-app-token.mjs");
@@ -40,26 +29,37 @@ test("app JWT has three parts and the app id as issuer", async () => {
   assert.equal(JSON.parse(Buffer.from(body, "base64url")).iss, "123");
 });
 
-test("an empty answer is asked again with thinking off, then reported with detail", async () => {
-  const { ask } = await import("../non-claude-review.mjs");
-  const bodies = [];
-  const answers = [
-    { choices: [{ message: { content: "" }, finish_reason: "stop" }], provider: "P1", usage: {} },
-    { choices: [{ message: { content: "fine\nVERDICT: APPROVE" } }] },
-  ];
-  const realFetch = globalThis.fetch;
-  globalThis.fetch = async (_url, init) => {
-    bodies.push(JSON.parse(init.body));
-    return { ok: true, json: async () => answers[bodies.length - 1] };
-  };
-  try {
-    assert.match(await ask("m", "x"), /VERDICT: APPROVE/);
-    assert.equal(bodies[0].reasoning, undefined);
-    assert.deepEqual(bodies[1].reasoning, { enabled: false });
-    bodies.length = 0;
-    answers[1] = { choices: [{ message: { content: "" }, finish_reason: "stop" }], provider: "P2" };
-    await assert.rejects(ask("m", "x"), /empty answer twice.*provider: P1.*retry.*provider: P2/);
-  } finally {
-    globalThis.fetch = realFetch;
-  }
+test("a diff keeps each side's line numbers, and a hunk line is never read as a header", () => {
+  const [file, quoted, renamed] = parseDiff(
+    [
+      "diff --git a/x.md b/x.md",
+      "index 1..2 100644",
+      "--- a/x.md",
+      "+++ b/x.md",
+      "@@ -4,2 +9,2 @@ heading",
+      "--- a rule",
+      "+++ a counter",
+      " kept",
+      "\\ No newline at end of file",
+      'diff --git "a/\\303\\246.ts" "b/\\303\\246.ts"',
+      "new file mode 100644",
+      "--- /dev/null",
+      '+++ "b/\\303\\246.ts"',
+      "@@ -0,0 +1 @@",
+      "+one",
+      "diff --git a/old name b/new name",
+      "similarity index 100%",
+      "rename from old name",
+      "rename to new name",
+      "",
+    ].join("\n"),
+  );
+  assert.deepEqual(file.lines, [
+    { sign: "-", text: "-- a rule", line: 4 },
+    { sign: "+", text: "++ a counter", line: 9 },
+    { sign: " ", text: "kept", line: 10 },
+  ]);
+  assert.equal(quoted.path, "æ.ts");
+  assert.deepEqual(quoted.lines, [{ sign: "+", text: "one", line: 1 }]);
+  assert.deepEqual([renamed.oldPath, renamed.path, renamed.lines], ["old name", "new name", []]);
 });

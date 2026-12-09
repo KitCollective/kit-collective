@@ -1,6 +1,6 @@
 # The bar
 
-Exactly four kinds of finding block a merge. Everything else is a base problem or a remark.
+Exactly four kinds of finding block a merge, each only with its proof. Everything else is a base problem or a remark.
 
 | Blocks | Proof that counts |
 | --- | --- |
@@ -16,7 +16,7 @@ Exactly four kinds of finding block a merge. Everything else is a base problem o
 
 ## Rounds
 
-At most three. Round two and three read what changed since the last verdict's commit and the findings still open; a row already passed is not judged again unless the diff touched it. A third `fail` sets the ticket to `needs-decision` with the open findings under Notes.
+At most three. A round is a verdict from a review that finished; `incomplete` and a run without an answer are none. Round two and three read what changed since the last verdict's commit and the findings still open; a row already passed is not judged again unless the diff touched it. In those rounds only two things block: something in what changed, and an earlier blocking finding that is not fixed. Anything new in unchanged code, an unmet criterion first seen there included, is a remark. A third `fail` sets the ticket to `needs-decision` with the open findings under Notes.
 
 ## UI
 
