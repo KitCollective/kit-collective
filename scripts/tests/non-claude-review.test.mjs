@@ -13,10 +13,13 @@ test("verdict must be the single last line", () => {
 
 test("high-risk paths", () => {
   assert.deepEqual(
-    highRiskFiles(["apps/web/a.ts", ".github/workflows/ci.yml", ".claude/settings.json"]),
-    [".github/workflows/ci.yml", ".claude/settings.json"],
+    highRiskFiles(["apps/web/a.ts", ".github/workflows/ci.yml", "packages/db/migrations/0001.sql"]),
+    [".github/workflows/ci.yml", "packages/db/migrations/0001.sql"],
   );
-  assert.deepEqual(highRiskFiles(["apps/mobile/src/home.tsx"]), []);
+  assert.deepEqual(
+    highRiskFiles(["apps/mobile/src/home.tsx", ".claude/settings.json", "AGENTS.md"]),
+    [],
+  );
 });
 
 test("app JWT has three parts and the app id as issuer", async () => {
