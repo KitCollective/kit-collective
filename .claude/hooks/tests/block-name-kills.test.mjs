@@ -216,6 +216,14 @@ describe("every tool made for stopping processes is a stop word", { concurrency:
     "/usr/bin/skill node",
     "true; skill -KILL node",
     "cd x\nskill node",
+    "! skill node",
+    "FOO=1 skill node",
+    "if skill node; then echo x; fi",
+    "sudo -u builder skill node",
+    // The price of one rule for every word: the everyday word beside anything off the list.
+    'ls scripts/tests | grep -i -E "agent|skill|doc" | tr a b',
+    "gh pr create --title x --body \"$(cat <<'EOF'\nThe build skill says so.\nEOF\n)\"",
+    "node -e 'console.log(1)' # the review skill",
   ]);
   expect("allow", "Bash", [
     "cat .agents/skills/build/SKILL.md",
@@ -223,11 +231,6 @@ describe("every tool made for stopping processes is a stop word", { concurrency:
     "git commit -m 'add a skill'",
     "node scripts/check-skill.mjs",
     "pnpm create-new-skill",
-    // "skill" is an everyday word here: it counts only where a command can stand.
-    'ls scripts/tests | grep -i -E "agent|skill|doc" | tr a b',
-    'git ls-files | grep -v "orchestrate/SKILL\\|bootstrap" | xargs wc -l',
-    "gh pr create --title x --body \"$(cat <<'EOF'\nThe build skill says so.\nEOF\n)\"",
-    "node -e 'console.log(1)' # the review skill",
   ]);
   expect("allow", "PowerShell", [
     'Get-CimInstance Win32_Process -Filter "ProcessId=1234"',
@@ -429,8 +432,7 @@ describe("the allowed forms of a kill are allowed", { concurrency: 8 }, () => {
     "kill 1234 &",
     "kill 1234 # the dev server I started",
     "taskkill //PID 1234 //F",
-    "taskkill /PID 1234 /T /F",
-    "taskkill -PID 1234 -F -T",
+    "taskkill -F -PID 1234",
     "TASKKILL.EXE /pid 1234 /f",
     "cd /tmp && kill 1234 && sleep 1 && kill -0 1234",
   ]);
@@ -449,6 +451,13 @@ describe("the allowed forms of a kill are allowed", { concurrency: 8 }, () => {
 });
 
 describe("a kill outside the allowed forms is denied", { concurrency: 8 }, () => {
+  // /T also stops the child processes, so it is more than the one id.
+  expect("deny", "Bash", [
+    "taskkill /PID 1234 /T",
+    "taskkill //PID 1234 //T //F",
+    "taskkill -PID 1234 -F -T",
+  ]);
+  expect("deny", "PowerShell", ["taskkill /PID 1234 /T /F"]);
   expect("deny", "Bash", [
     "kill 1234 5678",
     "kill -TERM 1234 5678",
