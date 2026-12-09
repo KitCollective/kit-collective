@@ -356,14 +356,27 @@ test("a listing of workflow runs that comes back empty does not reset the round 
   assert.match(result.summary, /round 2 of 3/);
 });
 
-test("hundreds of findings still leave a round state that can be read back", async () => {
-  const many = Array(2000).fill(finding());
+const LONG = "x".repeat(400);
+
+test("the most findings an answer may hold all stay in the round state, even when long", async () => {
   const it = pr();
+  const many = Array.from({ length: 250 }, () =>
+    finding({ title: LONG, input: LONG, expected: `ok ${LONG}`, actual: `bad ${LONG}` }),
+  );
   await it.run(changes(...many));
   it.push(guard(SECOND));
   const again = await it.run(...Array(6).fill(noAnswer.network));
   assert.match(again.prompt, /This is round 2/);
-  assert.match(again.prompt, /"id":"R1-1"/);
+  for (const id of ["R1-1", "R1-125", "R1-250"]) assert.ok(again.prompt.includes(`"${id}"`), id);
+});
+
+test("an answer with more findings than the state can hold is no answer, never green", async () => {
+  const it = pr();
+  const result = await it.run(...Array(6).fill(changes(...Array(251).fill(finding()))));
+  assert.equal(result.conclusion, "action_required");
+  assert.match(result.summary, /more than 250 findings/);
+  assert.deepEqual(result.models, [GLM, GLM, GLM, DEEPSEEK, DEEPSEEK, DEEPSEEK]);
+  assert.equal(it.queue(), false);
 });
 
 // Three rounds at most.

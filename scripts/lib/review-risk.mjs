@@ -38,6 +38,8 @@ export const REVIEWERS = ["z-ai/glm-5.3-flash", "deepseek/deepseek-v4.1-flash-10
 
 /** A round is a verdict from a usable answer. After this many, a red one ends the review. */
 export const MAX_ROUNDS = 3;
+/** The most findings one answer may hold; the round state keeps all of them (see keptFinding). */
+export const MAX_FINDINGS = 250;
 
 /**
  * Last line of the model's answer must be exactly `VERDICT: APPROVE` or `VERDICT: CHANGES`.
@@ -97,6 +99,8 @@ export function parseAnswer(text, earlier = []) {
   if (!Array.isArray(open) || !Array.isArray(fixed)) {
     return { problem: "`open` and `fixed` must be lists" };
   }
+  // The round state keeps every open finding, so an answer with more than it can hold is no answer.
+  if (findings.length > MAX_FINDINGS) return { problem: `more than ${MAX_FINDINGS} findings` };
   const unanswered = earlier.find((id) => open.includes(id) === fixed.includes(id));
   if (unanswered) return { problem: `does not say whether ${unanswered} is fixed` };
   return { verdict, findings, open: earlier.filter((id) => open.includes(id)) };
@@ -317,9 +321,17 @@ export function whyOnlyComment(finding, { files, since }) {
 }
 
 const FINDING_FIELDS = ["title", "file", "side", "text", "input", "expected", "actual"];
+/** What stays of a finding when nothing else fits: where it is, so the model can still look. */
+const PLACE = { file: 80, side: 8 };
 
-/** A finding as it is kept between rounds: the known fields only, each at most `cap` long. */
+/**
+ * A finding as it is kept between rounds: the known fields only, each at most `cap` long. With
+ * a `cap` of 0 only the place stays (file, side, line); the rest is left out, not emptied.
+ */
 export function keptFinding(id, finding, cap = 300) {
-  const fields = FINDING_FIELDS.map((key) => [key, word(finding[key]).slice(0, cap)]);
+  const fields = FINDING_FIELDS.flatMap((key) => {
+    const room = cap || PLACE[key];
+    return room ? [[key, word(finding[key]).slice(0, Math.max(room, PLACE[key] ?? 0))]] : [];
+  });
   return { id, line: Number(finding.line), ...Object.fromEntries(fields) };
 }

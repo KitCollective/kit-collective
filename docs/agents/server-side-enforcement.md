@@ -36,6 +36,8 @@ The six rules, and how the script holds each:
 
 The round number, the previous head and the open findings are read from the first line of earlier `non-claude-review` check runs written by the GitHub Actions app, on every head the workflow has run on. A description or a comment is never read for them. Nothing the model writes is run, and the pull request's code is never checked out.
 
+No open finding is ever dropped from that state. When the state grows past 50,000 characters, every finding is shortened step by step (300, 120, 40 characters per field), and last to its place only (file, side, line). To make that always fit, an answer holds at most 250 findings: one with more counts as unparsable, so it never turns green and, after six such answers, ends as `action_required`.
+
 A push or a reopen after `action_required` for lack of an answer tries again; such a run is no round. A run on a head that already has a verdict, or a push that leaves a green pull request's own diff as it was, repeats the verdict and calls no model.
 
 The job allows 75 minutes: 2 models x 3 calls x 10 minutes, plus 4 pauses of 10 seconds, is 60.7 minutes at worst.

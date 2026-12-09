@@ -26,6 +26,7 @@ import {
   changedSince,
   highRiskFiles,
   keptFinding,
+  MAX_FINDINGS,
   MAX_ROUNDS,
   numberedDiff,
   parseAnswer,
@@ -172,6 +173,7 @@ function prompt({ pr, diff, highRisk, round, earlier, since }) {
     '- "title": one sentence; "file": the path as the diff names it',
     '- "side": "added" or "removed"; "line": the number after the + or - sign; "text": that line without sign, number and `|`',
     '- "input": the command, test or input and the steps that reproduce it; "expected": what should happen; "actual": what happens',
+    `The block holds at most ${MAX_FINDINGS} findings; an answer with more is not read.`,
     "Everything you cannot prove that way is a short comment in prose before the block.",
     ...laterRounds(round, earlier, since),
     "\nKeep the answer short. End it with the block and the verdict line, and nothing after:",
@@ -270,7 +272,7 @@ const roundName = (round) =>
   round > MAX_ROUNDS ? `round ${round} (limit ${MAX_ROUNDS})` : `round ${round} of ${MAX_ROUNDS}`;
 
 const findingLine = (f) =>
-  `- ${f.id} ${f.title} (${f.file}, ${f.side} line ${f.line})\n  input: ${f.input}\n  expected: ${f.expected}\n  actual: ${f.actual}`;
+  `- ${f.id} ${f.title ?? ""} (${f.file}, ${f.side} line ${f.line})\n  input: ${f.input ?? ""}\n  expected: ${f.expected ?? ""}\n  actual: ${f.actual ?? ""}`;
 
 const section = (title, lines) => (lines.length ? [`## ${title}\n${lines.join("\n")}`] : []);
 
@@ -386,13 +388,16 @@ async function judgeHead(io, number, pr) {
     ...section("Calls without an answer", failures),
   ];
   const state = { pr: Number(number), round, head: sha, verdict, summary, open };
-  // Every open finding is kept: when the state is too long its fields get shorter first.
-  for (const cap of [300, 120, 40]) {
+  // Every open finding is kept: when the state is too long its fields get shorter first, down to
+  // where the finding is (cap 0). An answer holds at most MAX_FINDINGS, so the last step fits.
+  for (const cap of [300, 120, 40, 0]) {
     state.open = open.map((f) => keptFinding(f.id, f, cap));
     if (JSON.stringify(state).length <= MAX_STATE_CHARS) break;
   }
-  // Past that, the last findings are left out of the state (they stand in the check text).
-  while (JSON.stringify(state).length > MAX_STATE_CHARS) state.open.pop();
+  if (JSON.stringify(state).length > MAX_STATE_CHARS) {
+    // Never drop a finding: the catch-all in `review` then writes `action_required`.
+    throw new Error("the round state does not fit in a check run");
+  }
   return writeCheck(io, sha, verdict, summary, sections, state);
 }
 
