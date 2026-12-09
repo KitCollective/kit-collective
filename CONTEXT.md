@@ -11,8 +11,16 @@ Files in this repository: specs and tickets under `.scratch/` (`docs/agents/issu
 _Avoid_: Linear or GitHub Issues as source of truth
 
 **Runtime**:
-A session Nicklas starts for named tickets (`/issue-session`). Nothing dispatches by itself.
-_Avoid_: assuming a planner or worker picks up `ready` tickets, Cursor Cloud Agents as dispatch
+The Coordinator starts Ready tickets by fixed rules; Nicklas can also start a session for named tickets. The Coordinator's part holds from when ADR-0086 takes effect; until then only a session Nicklas starts for named tickets (`/issue-session`) runs, and nothing dispatches by itself.
+_Avoid_: a model choosing what starts, a planner or worker thread beside the Coordinator, Cursor Cloud Agents as dispatch
+
+**Coordinator**:
+Sam: the one service in `#max-code` that watches the factory, starts Ready tickets by fixed rules and brings Nicklas what only Nicklas decides. Not built yet: holds from when ADR-0086 takes effect.
+_Avoid_: a coordinator or orchestrator thread; a model choosing what starts
+
+**Attention**:
+What makes a pull request wait for Nicklas's `merge <n>`. The categories and their paths are in ADR-0087, which takes effect when the milestone 2 gate change of the slack-bot effort merges; until then the attention triggers in `WORKFLOW.md` apply.
+_Avoid_: a second list of what waits beside the one in force
 
 **Product MCP**:
 Coolify MCP and `kc_seed_mcp` are Desktop or Cloud Agent wiring.
@@ -47,8 +55,8 @@ Out-of-scope feature or optimisation. Same folder and status as signal-up, `Kind
 _Avoid_: more than one per run
 
 **Land**:
-Nicklas merges the pull request into the integration lane. The ticket is `merged` once the merge commit's checks are green.
-_Avoid_: an agent merging on its own, landing to staging or production from a ticket
+A pull request with no Attention trigger merges through the merge queue; one with a trigger merges after Nicklas's `merge <n>`. The ticket is `merged` once the merge commit's checks are green. Which triggers apply, and from when, is said under **Attention**: until ADR-0087 takes effect, they are the ones in `WORKFLOW.md`. From when ADR-0086 takes effect, while the Coordinator's switch is off every run, also one already going, asks Nicklas before it merges anything, with or without a trigger.
+_Avoid_: an Engineer or Reviewer thread merging, a merge outside the merge queue, landing to staging or production from a ticket
 
 **Promotion**:
 A complete **milestone** → `staging`; release helper → `production`. Separate from land. Only a person merges it.
@@ -63,11 +71,11 @@ The read-only agent that plans one issue before the implementer builds (`.agents
 _Avoid_: calling the lead "planner" (the planner claims and dispatches), a lead that writes code, stopping a run for a question the Lead can settle
 
 **Human call**:
-What only Nicklas decides, and so the only reason a run stops in `Approval`: changing an acceptance criterion or a product decision; a conflict with, or a gap in, the design lock; factory files and rules; schema, auth and billing; a merge auto-land may not do; a signal-up that changes priority. Max settles operations (a wider write-scope in the same area, a missing result line or receipt, another review round, a resume after a crash, a flaky test run once more and signalled up). The Lead settles the work inside the ticket (the plan, splitting it, choosing an approach the criteria allow, a neighbouring module the code needs).
+What only Nicklas decides, and so the only reason a run stops in `Approval`: changing an acceptance criterion or a product decision; a conflict with, or a gap in, the design lock; merging a pull request, or changing files, that the **Attention** list covers (until ADR-0087 takes effect: the attention triggers in `WORKFLOW.md`); merging any pull request while the Coordinator's switch is off (from when ADR-0086 takes effect); a signal-up that changes priority. Max settles operations (a wider write-scope in the same area, a missing result line or receipt, another review round, a resume after a crash, a flaky test run once more and signalled up). The Lead settles the work inside the ticket (the plan, splitting it, choosing an approach the criteria allow, a neighbouring module the code needs).
 _Avoid_: `Approval` for anything Max or the Lead can settle
 
 **Review finding**:
-One item a Reviewer gives on a red review: the file and line, what is wrong, and what green looks like so it can be checked, marked `gating` or `nit`. Only `gating` findings keep the review red. The Engineer's fix round answers each finding (fixed in a commit, or disagreed with a reason). From the third round the Lead replans instead of another patch. At most five rounds.
+One item a Reviewer gives on a red review: the file and line, what is wrong, and what green looks like so it can be checked, marked `gating` or `nit`. Only `gating` findings keep the review red. The Engineer's fix round answers each finding (fixed in a commit, or disagreed with a reason). From the third round the Lead replans instead of another patch. At most five rounds. Separately from that limit, a pull request that took more than three rounds does not merge by itself: it waits for Nicklas.
 _Avoid_: a finding without a way to check it; a nit that keeps a review red; a sixth round
 
 **Run log**:
