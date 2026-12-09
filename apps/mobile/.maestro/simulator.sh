@@ -76,4 +76,22 @@ if [[ -z "$E2E_SIMULATOR_UDID" ]]; then
 else
   xcrun simctl bootstatus "$E2E_SIMULATOR_UDID" -b >/dev/null
 fi
+
+# simulator_preference <key>: a global preference of the flows' simulator on one line, or nothing.
+simulator_preference() {
+  xcrun simctl spawn "$E2E_SIMULATOR_UDID" defaults read -g "$1" 2>/dev/null | tr -d ' \n"' || true
+}
+
+# A new simulator copies the Mac's language and keyboard. The flows type with a US keyboard and read
+# iOS's own buttons in English (`Done`, `Close`), as on the hosted runner. iOS reads both at boot.
+simulator_keyboard="en_US@sw=QWERTY;hw=Automatic"
+if [[ "$(simulator_preference AppleLanguages)" != "(en-US)" ||
+  "$(simulator_preference AppleLocale)" != "en_US" ||
+  "$(simulator_preference AppleKeyboards)" != "($simulator_keyboard)" ]]; then
+  xcrun simctl spawn "$E2E_SIMULATOR_UDID" defaults write -g AppleLanguages -array en-US
+  xcrun simctl spawn "$E2E_SIMULATOR_UDID" defaults write -g AppleLocale -string en_US
+  xcrun simctl spawn "$E2E_SIMULATOR_UDID" defaults write -g AppleKeyboards -array "$simulator_keyboard"
+  xcrun simctl shutdown "$E2E_SIMULATOR_UDID"
+  xcrun simctl bootstatus "$E2E_SIMULATOR_UDID" -b >/dev/null
+fi
 export E2E_SIMULATOR E2E_SIMULATOR_UDID E2E_SIMULATOR_PHOTOS
