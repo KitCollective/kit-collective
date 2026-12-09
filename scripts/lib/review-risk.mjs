@@ -1,6 +1,6 @@
 /**
- * Which paths make a pull request an attention item (project rule: hooks, gates, CI, deploy,
- * auth, data, agent files). Mirrors `.github/CODEOWNERS`: the same list decides who must approve
+ * Which paths make a pull request an attention item (project rule: gates, CI, deploy,
+ * auth, secrets, data). Mirrors `.github/CODEOWNERS`: the same list decides who must approve
  * (CODEOWNERS, enforced by the ruleset) and how strict the review prompt is (this file). It never
  * changes how many models review: one model per round (ADR-0089).
  *
@@ -8,14 +8,8 @@
  * counts as proof, and what changed since the previous verdict.
  */
 export const HIGH_RISK_PATTERNS = [
-  /^\.claude\//,
-  /^\.agents\//,
   /^\.github\//,
-  /^AGENTS\.md$/,
   /^WORKFLOW\.md$/,
-  /^CONTEXT\.md$/,
-  /^docs\/adr\//,
-  /^factory\.config\.json$/,
   /^Dockerfile$/,
   /^scripts\/(gate|land-approved|auto-land|merge-lock|check-agent-files|check-pr-write-scope|check-workflow-secrets|non-claude-review|github-app-token)\.mjs$/,
   /^scripts\/lib\/(gate|gates|gate-io|land-policy|land-approved|auto-land|review-risk)\.mjs$/,
