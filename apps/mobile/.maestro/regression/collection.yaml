@@ -1,6 +1,5 @@
-# Samling (crests, bid badge, lock), Vis og sortér, and the test Collector's own UserJersey detail:
-# bid row, type, club change and the thread. `slices/KIT-519.yaml` copies these steps as
-# `kc__kit-519__NN`. Keep the two in step.
+# Samling (side chips, bid badge, lock), the filter sheet and the sort pill, and the test
+# Collector's own UserJersey detail: bid row, type, club change and the thread.
 #
 # FIXTURE THIS FLOW READS (apps/api/src/e2e/test-data.fixture.ts), all owned by the Test Collector:
 # - FC København (...0101): home, with one unanswered Bud from e2e_peer in Conversation ...0501, so
@@ -19,71 +18,75 @@ name: collection
     env:
       EMAIL: ${MAESTRO_COLLECTOR_EMAIL}
 - startRecording: kc__collection
-# Samling: the crest filter, the bid badge on FC København and Brøndby IF, the lock on AGF.
+# Samling: the tool row, the side chips, the bid badge on FC København and Brøndby IF, the lock on AGF.
 - extendedWaitUntil:
     visible:
-      id: crest-filter-bar
+      id: side-chips
     timeout: 15000
 - runFlow: ../subflows/settle.yaml
 - takeScreenshot: kc__collection__01-samling
-# Vis og sortér.
+# The filter sheet.
 - tapOn:
-    id: collection-view-control
+    id: collection-filter
 - extendedWaitUntil:
     visible:
-      id: collection-view-option-bids
+      id: collection-filter-option-type-home
     timeout: 10000
 - runFlow: ../subflows/settle.yaml
-- takeScreenshot: kc__collection__02-view-sort-sheet
-# Med bud: the two jerseys with an unanswered Bud.
+- takeScreenshot: kc__collection__02-filter-sheet
+# Type Hjemme: FC København and Danmark stay, Brøndby IF goes. A removable chip joins the tool row.
 - tapOn:
-    id: collection-view-option-bids
+    id: collection-filter-option-type-home
+- tapOn:
+    id: collection-filter-apply
 - extendedWaitUntil:
     notVisible:
-      id: collection-view-option-bids
+      id: collection-filter-apply
     timeout: 10000
 - extendedWaitUntil:
     visible:
-      id: collection-view-clear
+      id: collection-active-filter-type-home
     timeout: 10000
+- assertNotVisible:
+    id: jersey-tile-e2e00000-0000-4000-8000-000000000102
 - runFlow: ../subflows/settle.yaml
-- takeScreenshot: kc__collection__03-med-bud
-# Clearing the view brings every jersey back.
+- takeScreenshot: kc__collection__03-home-only
+# Removing the chip brings every jersey back.
 - tapOn:
-    id: collection-view-clear
+    id: collection-active-filter-type-home
 - extendedWaitUntil:
     notVisible:
-      id: collection-view-clear
+      id: collection-active-filter-type-home
     timeout: 10000
 - runFlow: ../subflows/settle.yaml
-- takeScreenshot: kc__collection__04-view-cleared
-# Sortér: by club, the grouped grid.
+- takeScreenshot: kc__collection__04-filter-removed
+# Sort by side, A to Å.
 - tapOn:
-    id: collection-view-control
+    id: collection-sort
 - extendedWaitUntil:
     visible:
-      id: collection-sort-option-club
+      id: collection-sort-option-sideAZ
     timeout: 10000
 - tapOn:
-    id: collection-sort-option-club
+    id: collection-sort-option-sideAZ
 - extendedWaitUntil:
     notVisible:
-      id: collection-sort-option-club
+      id: collection-sort-option-sideAZ
     timeout: 10000
 - runFlow: ../subflows/settle.yaml
-- takeScreenshot: kc__collection__05-sorted-by-club
-# Put the order back, so the steps below do not depend on the grouping. Not screenshotted.
+- takeScreenshot: kc__collection__05-sorted-by-side
+# Put the order back, so the steps below do not depend on it. Not screenshotted.
 - tapOn:
-    id: collection-view-control
+    id: collection-sort
 - extendedWaitUntil:
     visible:
-      id: collection-sort-option-latest
+      id: collection-sort-option-newest
     timeout: 10000
 - tapOn:
-    id: collection-sort-option-latest
+    id: collection-sort-option-newest
 - extendedWaitUntil:
     notVisible:
-      id: collection-sort-option-latest
+      id: collection-sort-option-newest
     timeout: 10000
 # The own detail of the jersey with the Bud: the bid row sits above the facts.
 - tapOn:
@@ -171,7 +174,7 @@ name: collection
       EMAIL: e2e-second-peer@test.kitcollective
 - extendedWaitUntil:
     visible:
-      id: collection-empty-camera
+      id: collection-empty-add
     timeout: 15000
 - runFlow: ../subflows/settle.yaml
 - takeScreenshot: kc__collection__12-empty-samling

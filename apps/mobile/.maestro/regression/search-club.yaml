@@ -84,7 +84,7 @@ name: search-club
       UIPreferredContentSizeCategoryName: UICTContentSizeCategoryAccessibilityXXXL
 - extendedWaitUntil:
     visible:
-      id: "collection-add|collection-empty-camera"
+      id: "collection-add|collection-empty-add"
     timeout: 90000
 - waitForAnimationToEnd:
     timeout: 5000

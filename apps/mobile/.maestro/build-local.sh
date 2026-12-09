@@ -53,7 +53,16 @@ else
   trap 'cp "$package_json" package.json && rm -f "$package_json"' EXIT
   # Without the associated-domains entitlement: it makes `expo run:ios` demand a signing
   # certificate, which a simulator-only runner does not have. No flow opens an https link.
-  CI=1 KIT_E2E_SIMULATOR_BUILD=1 npx expo run:ios --configuration Release --no-bundler --device "$E2E_SIMULATOR_UDID"
+  # After installing, `expo run:ios` asks System Events to bring the simulator forward, and that
+  # AppleScript can time out: a good build then ends non-zero. With the old app removed first, an
+  # app on the simulator afterwards is this build's.
+  xcrun simctl uninstall "$E2E_SIMULATOR_UDID" "$app_bundle_id" >/dev/null 2>&1 || true
+  expo_code=0
+  CI=1 KIT_E2E_SIMULATOR_BUILD=1 npx expo run:ios --configuration Release --no-bundler --device "$E2E_SIMULATOR_UDID" || expo_code=$?
+  if ((expo_code != 0)); then
+    xcrun simctl get_app_container "$E2E_SIMULATOR_UDID" "$app_bundle_id" app >/dev/null 2>&1 || exit "$expo_code"
+    echo "expo run:ios ended with $expo_code after installing the app: keeping this build." >&2
+  fi
   store_native_app "$stamp"
 fi
 source_stamp "${app_sources[@]}" > "$stamp_dir/app-$E2E_SIMULATOR_UDID"
