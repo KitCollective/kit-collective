@@ -6,6 +6,8 @@
 # git worktree pushes from the worktree while the hook runs in the main checkout.
 # When the directory or the pushed ref cannot be determined with certainty, the base directory's
 # HEAD is checked (never a more permissive result).
+# Also (repo-boundary/02): a push from a public checkout where the pre-push hook is not in place is
+# denied, so that however the hook was lost, the next push does not skip its check.
 # Stdin: Cursor / Claude Code hook JSON. Stdout: {"permission":"allow"|"deny"}.
 
 set -u
@@ -22,8 +24,8 @@ deny() {
 INPUT=$(cat || true)
 
 # Parse the input and (for git push commands) the push targets.
-# Output: first line SKIP (not a gated push) or PUSH; then one "<dir><TAB><source ref>" line per target
-# (empty source ref = the directory's HEAD).
+# Output: nothing (not a push), else PUSH or DELETE, then one "<dir><TAB><source ref>" line per
+# target (empty source ref = the directory's HEAD).
 PLAN=$(printf '%s' "$INPUT" | HOOK_CWD="$PWD" node -e '
 const path = require("node:path");
 let d = "";
@@ -39,7 +41,7 @@ process.stdin.on("end", () => {
   if (!textual && !/\bgit\b[^;&|\n]*\bpush\b/.test(command)) return;
   // A branch delete (`--delete`, `-d`, or an empty-source refspec `:branch`) uploads no commits,
   // so it cannot create an unmergeable PR. Deleting a merged branch must not need a rebase.
-  if (/(^|[ \t\r\n\f\v])(--delete|-d)([ \t\r\n\f\v]|$)|[ \t\r\n\f\v]:[^ \t\r\n\f\v]/.test(command)) return;
+  const deletes = /(^|[ \t\r\n\f\v])(--delete|-d)([ \t\r\n\f\v]|$)|[ \t\r\n\f\v]:[^ \t\r\n\f\v]/.test(command);
 
   const base = typeof j.cwd === "string" && path.isAbsolute(j.cwd) ? j.cwd : process.env.HOOK_CWD;
 
@@ -149,16 +151,23 @@ process.stdin.on("end", () => {
   if (command.includes("\\")) scan(command.replace(/\\/g, "/"));
   if (!parsedAny && !textual) return;
   if (unparsedAsWritten || !parsedAny) targets.push([base, ""]);
-  const out = ["PUSH", ...targets.map(([a, b]) => `${a}\t${b}`)];
+  const out = [deletes ? "DELETE" : "PUSH", ...targets.map(([a, b]) => `${a}\t${b}`)];
   process.stdout.write(out.join("\n") + "\n");
 });
-' 2>/dev/null || true)
+' 2>/dev/null) || {
+  # The reader did not run (no node, a crash): a command that mentions a push is not let through.
+  case "$INPUT" in
+    *push*) deny "BLOCKED: this command mentions a push and the push check could not read it." ;;
+  esac
+  allow
+}
 
-[ "$(printf '%s\n' "$PLAN" | head -n 1)" = "PUSH" ] || allow
+KIND=$(printf '%s\n' "$PLAN" | head -n 1)
+[ -n "$KIND" ] || allow
 
 DENY_MSG=""
 while IFS=$'\t' read -r DIR SRC; do
-  [ -z "$DIR" ] && continue
+  { [ -z "$DIR" ] || [ "$KIND" != "PUSH" ]; } && continue
 
   # Resolve the ref being pushed in that directory. An unresolvable source is checked as HEAD.
   REF="HEAD"
@@ -192,4 +201,11 @@ while IFS=$'\t' read -r DIR SRC; do
 done <<< "$(printf '%s\n' "$PLAN" | tail -n +2)"
 
 [ -n "$DENY_MSG" ] && deny "$DENY_MSG"
+
+CHECK="$(dirname "$0")/private-paths.mjs"
+while IFS=$'\t' read -r DIR _; do
+  [ -z "$DIR" ] && continue
+  REASON=$(node "$CHECK" unhooked "$DIR") || deny "BLOCKED: cannot check that the pre-push hook is in place in $DIR."
+  [ -n "$REASON" ] && deny "$REASON"
+done <<< "$(printf '%s\n' "$PLAN" | tail -n +2)"
 allow

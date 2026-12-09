@@ -138,6 +138,10 @@ const NEW_PLACES = [
   ".claude/hooks/protect-ratchet.sh",
   ".claude/settings.json",
   ".claude/settings.local.json",
+  // repo-boundary/02: the pre-push hook, and the config that points git at it.
+  ".githooks",
+  ".githooks/pre-push",
+  ".git/config",
 ];
 // Ways to remove, move, empty or overwrite a target with a `;`, `&` or `|` that does not end the
 // command, or none at all.
@@ -616,5 +620,31 @@ describe("reading the guards and ordinary work stay allowed", { concurrency: 8 }
     "mv .agents/skills/tdd .claude/skills/tdd",
     "git mv .agents/skills .claude/skills",
     "cd .claude && ls",
+  ]);
+});
+
+// repo-boundary/02: git runs a hook only while it is a program, so taking that away unhooks it.
+describe("the pre-push hook cannot be unhooked", { concurrency: 8 }, () => {
+  expect("deny", [
+    "chmod -x .githooks/pre-push",
+    "chmod 644 .githooks/pre-push",
+    "chmod -R a-x .githooks",
+    "chmod -x ./.githooks/*",
+    "cd .githooks && chmod -x pre-push",
+    "cd .githooks; rm pre-push",
+    "printf '[core]\\n\\thooksPath = x\\n' >> .git/config",
+    "sed -i /hooksPath/d .git/config",
+  ]);
+});
+
+describe("reading the pre-push hook stays allowed", { concurrency: 8 }, () => {
+  expect("allow", [
+    "cat .githooks/pre-push",
+    "ls -l .githooks",
+    "cat .git/config",
+    "cp .githooks/pre-push /tmp/copy",
+    "git diff .githooks/pre-push",
+    "git add .githooks/pre-push",
+    "chmod +x scripts/tool.sh",
   ]);
 });

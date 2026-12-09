@@ -2,8 +2,9 @@
 // Guard files check (harness-v2/42). The text guard (protect-ratchet.sh) reads command text and
 // cannot see every way of writing a file; this check looks at the files themselves.
 //
-// Guard files: .claude/hooks/**, .claude/settings*.json, .cursor/hooks/**, .cursor/hooks.json, and
-// .claude or .cursor when either is a link. The accepted content of each is one record in
+// Guard files: .claude/hooks/**, .claude/settings*.json, .cursor/hooks/**, .cursor/hooks.json,
+// .githooks/** (the pre-push hook of repo-boundary/02), and .claude or .cursor when either is a
+// link. The accepted content of each is one record in
 // <git dir>/kc-guard-files/, replaced by an atomic rename, so calls running at once need no lock.
 // The first call of a checkout accepts the files as they are, byte for byte, unless one is
 // not read: that is reported, and the first call after it is read accepts them. A link is compared
@@ -57,7 +58,7 @@ const CHECKER = join(ROOT, ".claude/hooks/guard-files.mjs");
 const SHELL_TOOLS = ["Bash", "PowerShell", "Monitor"];
 const EDIT_TOOLS = ["Edit", "MultiEdit", "Write", "NotebookEdit"];
 const GUARD =
-  /^(\.claude\/hooks(\/.*)?|\.claude\/settings(\.[\w-]+)*\.json|\.cursor\/hooks(\/.*)?|\.cursor\/hooks\.json|\.claude|\.cursor)$/i;
+  /^(\.claude\/hooks(\/.*)?|\.claude\/settings(\.[\w-]+)*\.json|\.cursor\/hooks(\/.*)?|\.cursor\/hooks\.json|\.claude|\.cursor|\.githooks(\/.*)?)$/i;
 const UNREADABLE = "unreadable";
 const TOO_LARGE = "too large to read";
 const TOO_MANY = "too many files to read";
@@ -228,6 +229,7 @@ function current(known = {}) {
   };
   visit(".claude", true);
   visit(".cursor", true);
+  visit(".githooks", false);
   for (const path of Object.keys(known)) {
     if (!(path in files) && unlisted.some((folder) => path.startsWith(folder))) {
       read(path);

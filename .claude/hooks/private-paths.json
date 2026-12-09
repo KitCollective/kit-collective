@@ -1,0 +1,45 @@
+{
+  "publicRepo": "KitCollective/kit-collective",
+  "privateRepos": ["KitCollective/kit-collective-private"],
+  "integrationBranch": "development",
+  "paths": [
+    { "public": ".scratch/triage/issues/", "private": "tracker/triage/", "currentMayChange": true },
+    { "public": ".scratch/Business/", "private": "product/business/", "currentMayChange": true },
+    { "public": ".scratch/Research/", "private": "product/research/", "currentMayChange": true },
+    { "public": ".scratch/Architecture/", "private": "infra/", "currentMayChange": true },
+    { "public": ".scratch/", "private": "product/specs/", "currentMayChange": true },
+    { "public": "product/", "private": "product/" },
+    { "public": "tracker/", "private": "tracker/" },
+    { "public": "business/", "private": "product/business/" },
+    { "public": "docs/business/", "private": "product/business/" },
+    { "public": "research/", "private": "product/research/" },
+    { "public": "research_notes/", "private": "product/research/" },
+    { "public": "docs/research/", "private": "product/research/" },
+    { "public": "legal/", "private": "product/business/legal/" },
+    { "public": "docs/legal/", "private": "product/business/legal/" },
+    { "public": "security/", "private": "reports/" },
+    { "public": "docs/security/", "private": "reports/" },
+    { "public": "reports/", "private": "reports/" },
+    { "public": "infra/", "private": "infra/" },
+    { "public": "docs/infra/", "private": "infra/" },
+    { "public": "docs/architecture/", "private": "infra/" },
+    { "public": "ops/", "private": "ops/" },
+    { "public": "snapshot/", "private": "snapshot/" },
+    { "public": "ACTIONS.md", "private": "ACTIONS.md" },
+    {
+      "public": "seed/apify/fixtures/",
+      "private": "snapshot/seed/apify/fixtures/",
+      "currentMayChange": true
+    },
+    {
+      "public": "seed/fkapi/fixtures/",
+      "private": "snapshot/seed/fkapi/fixtures/",
+      "currentMayChange": true
+    },
+    {
+      "public": "packages/ingest/tests/fixtures/",
+      "private": "snapshot/packages/ingest/tests/fixtures/",
+      "currentMayChange": true
+    }
+  ]
+}
