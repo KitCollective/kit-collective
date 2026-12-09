@@ -1,6 +1,6 @@
 # Specs and tickets are local files
 
-Nicklas, 2026-12-04. Status: accepted.
+Nicklas, 2026-12-04. Status: superseded by ADR-0091, and in part by ADR-0084 and ADR-0086.
 
 Linear is no longer used. Efforts since 2026-12-01 already kept their tickets as files, but the agent instructions still sent every new agent to Linear.
 
