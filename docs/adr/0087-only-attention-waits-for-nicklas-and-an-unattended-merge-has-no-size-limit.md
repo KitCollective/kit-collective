@@ -10,7 +10,7 @@ Too much waits for Nicklas. Only what is dangerous should.
 
 1. **Attention** is what makes a pull request wait for Nicklas's `merge <n>`: auth; secrets and environment variables; data, migrations, deletion and privacy; money; legal text; decision records; the merge gate; hooks; CI; a ticket with Risk `high`; a ticket in Needs decision (`needs-decision` before the move to GitHub Issues); more than three review rounds; and anything Nicklas flags.
 2. **The merge gate** is: the review check and its script, code owners, the Attention definition, branch rules, the workflow contract document, the review skill and the reviewer specialist file, the `kc-issue` workflow and the Coordinator. The scripts that land a pull request today count as part of it.
-3. **Merges by itself:** user-facing copy and design, infrastructure, and other agent files. A file that is both one of these and Attention is Attention. Risk `high` is kept for what really matters.
+3. **Merges by itself:** user-facing copy and design, infrastructure, and other agent files. A file that is both one of these and Attention is Attention. Risk `high` is kept for what really matters. Nothing merges by itself while the switch of ADR-0086 is off: every run then asks Nicklas before it merges anything.
 4. **The stricter answer wins** between the ticket's Risk and what the changed files say. Code may raise a ticket's risk from the files, never lower it. A ticket without Risk, or a change the gate cannot judge, is Attention.
 5. **The flag** is the label `needs-nicklas`, on the pull request or the ticket.
 6. **The run reads Risk, flags and head again** just before it enqueues.
@@ -66,6 +66,7 @@ ADR-0085 points 4, 6 and 7 stand.
 - `.github/CODEOWNERS`, `scripts/lib/review-risk.mjs`, `WORKFLOW.md`, `docs/agents/issue-tracker.md` and the `kc-issue` gate change to match this record, together with the switch, the ceiling and the breaker, when it takes effect.
 - A file that holds both ordinary copy and legal text, such as a locale file, waits for Nicklas on any change.
 - A path list goes stale when code moves. The move itself waits, because it counts under the old path. Until the list is corrected, the ticket's Risk is what marks a later change to the file, or any file the list misses.
+- **Accepted risk** (Nicklas, 2026-12-09): a sensitive file on no list, in a pull request that no signal marks, merges by itself while the switch is on.
 
 ## Considered options
 
