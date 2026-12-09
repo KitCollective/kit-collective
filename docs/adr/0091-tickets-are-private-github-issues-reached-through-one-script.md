@@ -21,8 +21,9 @@ All of ADR-0079: point 1 (the tracker is the repository), point 2 (status is a l
 
 - Each ticket changes home once, in repository-boundary/13. Before that, both layouts exist side by side, and the docs say which ticket is which.
 - Ticket text is private. A signed-out reader of a public pull request sees the reference as a link that does not open (see the private decision record, "How a reference looks to a signed-out reader").
-- The Project needs a `project` scope, which the shared sign-in has and the agents' GitHub App token does not. Reaching the Project as an agent waits for that scope on the agents' own identity (harness-v2/44).
-- `list`, `read`, `status` and `note` are tested with GitHub replaced (`scripts/tests/tracker.test.mjs`). The Project queries are proven against GitHub only by the rehearsal.
+- A signed-out reader of a public pull request sees `KitCollective/kit-collective-private#<n>` as plain text: no link, no title, no hover card, and the issue page and the API answer 404 (checked on pull request 747).
+- The agents' GitHub App reaches the Project with the permissions Organization Projects and Issues, each read and write, on its installation. No personal token is needed.
+- `list`, `read`, `status` and `note` are tested with GitHub replaced (`scripts/tests/tracker.test.mjs`), and were run against the real Issues and Project in the rehearsal of repository-boundary/04.
 
 ## Considered options
 
