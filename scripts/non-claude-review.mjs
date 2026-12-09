@@ -30,6 +30,7 @@ import { createHash } from "node:crypto";
 import { pathToFileURL } from "node:url";
 import {
   ADR_PATH,
+  APPROVER_GITHUB_ID,
   changedSince,
   checkDecidedItem,
   highRiskFiles,
@@ -614,14 +615,38 @@ export async function review(number, deps = {}) {
   }
 }
 
-/** Nicklas's own `merge <n>` on the pull request, written after the review it answers. */
-function saidMerge(io, number, after) {
-  return io
+/**
+ * Nicklas's own word on the pull request, written after the review it answers: either his
+ * `merge <n>` comment, or his GitHub "Approve" review on the current head (one tap, also on a
+ * phone). A dismissed or stale review is not APPROVED on this head, and a review on an older
+ * head never matches.
+ */
+function saidMerge(io, number, after, head) {
+  const said = io
     .ghLines(`repos/${io.repo}/issues/${number}/comments?per_page=100`, ".[] | @json")
     .map((line) => JSON.parse(line))
     .some(
       (c) => c.body?.trim() === `merge ${number}` && c.created_at > after && !notFromApprover(c),
     );
+  return said || approvedOnHead(io, number, after, head);
+}
+
+/** Nicklas's native "Approve" review on exactly this head, submitted after the review. */
+function approvedOnHead(io, number, after, head) {
+  const latest = io
+    .ghLines(`repos/${io.repo}/pulls/${number}/reviews?per_page=100`, ".[] | @json")
+    .map((line) => JSON.parse(line))
+    .filter((r) => r.user?.id === APPROVER_GITHUB_ID && r.user.type === "User")
+    .filter(
+      (r) => r.state === "APPROVED" || r.state === "CHANGES_REQUESTED" || r.state === "DISMISSED",
+    )
+    .at(-1);
+  return Boolean(
+    latest &&
+      latest.state === "APPROVED" &&
+      latest.commit_id === head &&
+      latest.submitted_at > after,
+  );
 }
 
 /** Why this pull request may not merge, or null. */
@@ -635,8 +660,8 @@ function queueBlock(io, number) {
   if ((readState(verdict.output.text)?.decided ?? "") !== checkDecided(io, pr, found).digest) {
     return "changed `Decided by Nicklas`, or a comment behind it, after the review; push or reopen to have it reviewed again";
   }
-  if (found.attention && !saidMerge(io, number, verdict.completed_at)) {
-    return `adds or changes a decided item: it needs Nicklas's own \`merge ${number}\` comment after the review`;
+  if (found.attention && !saidMerge(io, number, verdict.completed_at, pr.head.sha)) {
+    return `adds or changes a decided item: it needs Nicklas's own \`merge ${number}\` comment or his Approve review on this head, after the review`;
   }
   return null;
 }
