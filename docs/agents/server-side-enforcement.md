@@ -8,12 +8,39 @@ Goal: T3 agents run with full access on t3-kc and the PC, and the merge rules ho
 | --- | --- | --- |
 | No direct push, merge queue, required `test` | ruleset `lane-development` (already live) | No: no bypass actors, and the token has no admin right |
 | `test` and `non-claude-review` must come from the GitHub Actions app (`integration_id` 15368) | ruleset | No: a commit status or check posted with a token does not count |
-| `non-claude-review`: GLM 5.3 Flash approves the current head; a high-risk diff also needs DeepSeek V4.1 Flash | `.github/workflows/non-claude-review.yml`, `scripts/non-claude-review.mjs` | No: runs from the base branch with a repo secret, never from PR code |
-| Queue re-checks the proof for every PR in the merge group | same workflow, `merge_group` job, runs the base-commit script | No |
+| `non-claude-review`: one model per round finds nothing proven on the current head (GLM 5.3 Flash; DeepSeek V4.1 Flash only when GLM gives no usable answer) | `.github/workflows/non-claude-review.yml`, `scripts/non-claude-review.mjs` | No: runs from the base branch with a repo secret, never from PR code |
+| Queue re-checks the proof for every PR in the merge group: the review's latest verdict on the head is a success | same workflow, `merge_group` job, runs the base-commit script | No |
 | Attention paths need Nicklas's approval | `.github/CODEOWNERS` + `require_code_owner_review` | No: a PR that edits CODEOWNERS or the workflow is itself owned by Nicklas |
 | A new push dismisses approvals | `dismiss_stale_reviews_on_push` | No |
 
 What this does not cover: attention categories that are not paths (user-facing copy, money, legal text, `needs-decision`, #676). Those stay a policy rule: wait for Nicklas's exact `merge <n>`.
+
+## How the review check decides (ADR-0089)
+
+The six rules, and how the script holds each:
+
+| Rule | In `scripts/non-claude-review.mjs` and `scripts/lib/review-risk.mjs` |
+| --- | --- |
+| 1. One model per round | A high-risk path only makes the prompt strict. Never two verdicts in a round |
+| 2. GLM gives the verdict | DeepSeek is called only after GLM gave no usable answer, under the same rules |
+| 3. A blocking finding carries proof | The answer holds a JSON block beside the verdict line. A finding blocks only with a file in the diff, an added or removed line number, that line's text, and a reproduction (input, expected, actual). A proof that quotes `BEGIN FINDINGS`, `END FINDINGS` or a `VERDICT:` line is a comment too, so text in the diff cannot pass for the answer's own block. Anything else is listed as a comment with the reason. `VERDICT: CHANGES` without a standing finding is green; `VERDICT: APPROVE` with one is red |
+| 4. No answer is not a finding | Empty, cut off, unparsable, timeout, network and non-2xx are retried: 3 calls per model, 6 in all |
+| 5. Later rounds are narrow | "Changed" compares the pull request's own diff at the previous head with its diff now, so a merge of `development` adds nothing. If the previous head left the branch history, the whole diff is read and the round count stays |
+| 6. At most three rounds | After a third round with an open finding, no model is called and the check stays not green |
+
+| Check conclusion | Means |
+| --- | --- |
+| `success` | No proven finding. Comments may be listed |
+| `failure` | A proven finding is open (or the diff is too large to review) |
+| `action_required` | Nothing was judged: no usable answer from either model, the script failed, or the round limit is reached. Never `neutral` or `skipped`, which a required check accepts |
+
+The round number, the previous head and the open findings are read from the first line of earlier `non-claude-review` check runs written by the GitHub Actions app, on every head the workflow has run on. A description or a comment is never read for them. Nothing the model writes is run, and the pull request's code is never checked out.
+
+No open finding is ever dropped from that state. When the state grows past 50,000 characters, every finding is shortened step by step (300, 120, 40 characters per field), and last to its place only (file, side, line). To make that always fit, an answer holds at most 250 findings: one with more counts as unparsable, so it never turns green and, after six such answers, ends as `action_required`.
+
+A push or a reopen after `action_required` for lack of an answer tries again; such a run is no round. A run on a head that already has a verdict, or a push that leaves a green pull request's own diff as it was, repeats the verdict and calls no model.
+
+The job allows 75 minutes: 2 models x 3 calls x 10 minutes, plus 4 pauses of 10 seconds, is 60.7 minutes at worst.
 
 ## Apply (Nicklas, in this order)
 
@@ -65,6 +92,11 @@ The key file is still a secret a full-access agent can read; the damage is limit
 
 ## Known limits
 
-- The review model can be talked into approving by text in the diff. The prompt tells it to ignore instructions in the diff, and a high-risk diff needs two labs plus Nicklas's approval, but a normal diff rests on one cheap model plus `test`. Treat it as a proof that a non-Claude review happened, not as a guarantee.
-- A model outage or a 402 (low OpenRouter balance) turns the check red. Re-run the workflow; do not bypass.
+- The review model can be talked into approving by text in the diff. The prompt tells it to ignore instructions in the diff, and a high-risk diff is attention, but every diff rests on one cheap model plus `test`. Treat it as a proof that a non-Claude review happened, not as a guarantee.
+- A model outage or a 402 (low OpenRouter balance) leaves the check at `action_required`. Push, reopen or re-run the workflow; do not bypass.
+- The proof check shows that the cited line is real and that a reproduction is written down. It cannot run the reproduction, so it cannot tell a true one from a made-up one.
+- A defect no added or removed line shows (a missing test, a binary file, a file mode) can only be a comment.
+- The round state is trusted because the GitHub Actions app wrote it and the check run has the title `non-claude-review`. Any job that runs in this repository with `checks: write` can write such a run, so a workflow added to a pull request branch could forge one; only the rule that workflow files need Nicklas (CODEOWNERS) and the missing `workflows` permission of the agent app hold that back.
+- The round count belongs to the pull request. A new pull request starts at round 1; opening one to escape the limit is against the rule, and nothing stops it.
+- While `non-claude-review` is required with no bypass actor, GitHub will not queue a head whose check is not green. After the round limit, Nicklas's `merge <n>` is the decision; carrying it out needs a right only Nicklas has.
 - Attention paths live in two places (`CODEOWNERS`, `scripts/lib/review-risk.mjs`). A test keeps the risk list honest; keep CODEOWNERS in step by hand.
