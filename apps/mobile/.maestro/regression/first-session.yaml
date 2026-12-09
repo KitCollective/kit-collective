@@ -41,17 +41,19 @@ name: first-session
 - tapOn:
     id: door-email
 - inputText: not-an-email
-- tapOn:
-    id: door-submit
+# The return key submits (see subflows/sign-in-ui.yaml: a tap on the button can land on a key).
+- pressKey: Enter
 - extendedWaitUntil:
     visible:
       id: door-email-error
     timeout: 5000
 - takeScreenshot: kc__first-session__04-invalid-email
+# The return key leaves the field, so focus it again before the text is replaced.
+- tapOn:
+    id: door-email
 - eraseText: 40
 - inputText: ${MAESTRO_COLLECTOR_EMAIL}
-- tapOn:
-    id: door-submit
+- pressKey: Enter
 - extendedWaitUntil:
     visible:
       id: code-screen
