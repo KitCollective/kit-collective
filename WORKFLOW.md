@@ -5,7 +5,7 @@
 
 # Agent workflow
 
-Specs and tickets are files in this repository, and they are the control plane (ADR-0079). The tracker contract (layout, ticket format, statuses) is `docs/agents/issue-tracker.md`. Linear is not used.
+Tickets are private GitHub Issues, reached with `node scripts/tracker.mjs`, and they are the control plane (ADR-0091). Tickets that repository-boundary/13 has not converted are still ticket files. The tracker contract (the script, the statuses, and the file layout until 13 is done) is `docs/agents/issue-tracker.md`. Linear stays retired.
 
 The runtime is a thread the Tech Lead starts for a ticket Nicklas named (`/issue-session`). Nothing dispatches or claims by itself, and a merge starts only through the enqueue thread below.
 
@@ -13,7 +13,7 @@ Load `factory.config.json` (product, lanes, approver, tracker paths, helper dir)
 
 ## Run, review and merge
 
-The Tech Lead starts Engineer and Reviewer threads directly, with full access through T3. State lives in the tracker files (later GitHub Issues), never in a thread. No thread routes work for other threads (ADR-0085).
+The Tech Lead starts Engineer and Reviewer threads directly, with full access through T3. State lives in the ticket (a private Issue, or its file until converted), never in a thread. No thread routes work for other threads (ADR-0085).
 
 Reviews run headless through Pi on OpenRouter, started through T3: model `openrouter/z-ai/glm-5.3-flash`, fallback `openrouter/deepseek/deepseek-v4.1-flash-1017`, thinking high, read-only tools (`--tools "read,grep,find,ls" --no-mcp`). These two are the only allowed reviewer models: never Grok, GPT or any other model, and never in a managed cloud. If both are unavailable, the pull request is held as `needs-decision` for Nicklas; a thread never picks another model itself. A reviewer is never Opus and never the Engineer's model. Grok is parked until Nicklas says otherwise.
 
