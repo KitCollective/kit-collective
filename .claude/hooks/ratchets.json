@@ -14,6 +14,7 @@
     "block-pr-lane.sh",
     "block-pi-ci-sleep.sh",
     "block-migration-prefix-collision.sh",
-    "block-danish-code-identifiers.sh"
+    "block-danish-code-identifiers.sh",
+    "block-name-kills.sh"
   ]
 }
