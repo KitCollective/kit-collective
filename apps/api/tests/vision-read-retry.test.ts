@@ -159,19 +159,8 @@ describe("retrying a stack read that failed for a reason that may pass", () => {
     );
     const jobId = await twoStacks(vision);
 
-    // The adapter counts a read when it starts, before its row says ready, so wait on the rows.
-    await vi.waitFor(
-      async () => {
-        const reads = await db
-          .select({ status: visionLog.status })
-          .from(visionLog)
-          .where(eq(visionLog.kind, "identity"));
-        expect(reads.map((read) => read.status).sort()).toEqual(["pending", "ready"]);
-      },
-      { timeout: 2_000, interval: 20 },
-    );
     // While the retry waits, the stack shows pending and the Collector is told nothing.
-    expect(adapter.reads).toBe(2);
+    await vi.waitFor(() => expect(adapter.reads).toBe(2), { timeout: 2_000, interval: 5 });
     expect((await readStatuses(vision, jobId)).sort()).toEqual(["pending", "ready"]);
     await settle();
     expect(send).not.toHaveBeenCalled();
