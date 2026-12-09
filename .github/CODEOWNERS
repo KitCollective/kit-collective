@@ -1,14 +1,9 @@
 # Attention items: a pull request touching these needs Nicklas's approval in GitHub. The ruleset
 # `require_code_owner_review` enforces it, so it does not depend on an agent following the rule.
-# Keep in step with scripts/lib/review-risk.mjs (it picks the second non-Claude reviewer).
-/.claude/                         @eskobar95
-/.agents/                         @eskobar95
+# Keep in step with scripts/lib/review-risk.mjs (it makes the review prompt stricter).
+# Hooks, agent files, ADRs and docs are not listed: they auto-merge on a passing review (ADR-0090).
 /.github/                         @eskobar95
-/AGENTS.md                        @eskobar95
 /WORKFLOW.md                      @eskobar95
-/CONTEXT.md                       @eskobar95
-/docs/adr/                        @eskobar95
-/factory.config.json              @eskobar95
 /Dockerfile                       @eskobar95
 /scripts/gate.mjs                 @eskobar95
 /scripts/land-approved.mjs        @eskobar95

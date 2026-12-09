@@ -5,11 +5,16 @@
 // git worktree pushes from the worktree while the hook runs in the main checkout.
 // When the directory or the pushed ref cannot be determined with certainty, the base directory's
 // HEAD is checked (never a more permissive result).
+// Also (repo-boundary/02): a push from a public checkout where the pre-push hook is not in place is
+// denied, so that however the hook was lost, the next push does not skip its check.
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { run, shellValue } from "./lib/hook-text.mjs";
 
+const CHECK = path.join(path.dirname(fileURLToPath(import.meta.url)), "private-paths.mjs");
+
 /**
- * The plan for the input `d`: "" (not a gated push), or a first line PUSH and then one
+ * The plan for the input `d`: "" (not a push), else PUSH or DELETE, then one
  * "<dir><TAB><source ref>" line per target (empty source ref = the directory's HEAD). `hookCwd` is
  * the base directory when the input names none.
  */
@@ -28,8 +33,8 @@ function plan(d, hookCwd) {
   if (!textual && !/\bgit\b[^;&|\n]*\bpush\b/.test(command)) return "";
   // A branch delete (`--delete`, `-d`, or an empty-source refspec `:branch`) uploads no commits,
   // so it cannot create an unmergeable PR. Deleting a merged branch must not need a rebase.
-  if (/(^|[ \t\r\n\f\v])(--delete|-d)([ \t\r\n\f\v]|$)|[ \t\r\n\f\v]:[^ \t\r\n\f\v]/.test(command))
-    return "";
+  const deletes =
+    /(^|[ \t\r\n\f\v])(--delete|-d)([ \t\r\n\f\v]|$)|[ \t\r\n\f\v]:[^ \t\r\n\f\v]/.test(command);
 
   const base = typeof j.cwd === "string" && path.isAbsolute(j.cwd) ? j.cwd : hookCwd;
 
@@ -174,7 +179,7 @@ function plan(d, hookCwd) {
   if (command.includes("\\")) scan(command.replace(/\\/g, "/"));
   if (!parsedAny && !textual) return "";
   if (unparsedAsWritten || !parsedAny) targets.push([base, ""]);
-  const out = ["PUSH", ...targets.map(([a, b]) => `${a}\t${b}`)];
+  const out = [deletes ? "DELETE" : "PUSH", ...targets.map(([a, b]) => `${a}\t${b}`)];
   return out.join("\n") + "\n";
 }
 
@@ -191,19 +196,24 @@ function fields(line) {
  * @returns {Promise<string | null>} the reason it denies
  */
 export async function judge(reading, { root }) {
-  let planned = "";
+  const input = shellValue(reading);
+  let planned;
   try {
-    planned = plan(shellValue(reading), root);
+    planned = plan(input, root);
   } catch {
-    // A plan that cannot be made is no push to gate, as before.
+    // The reader did not run: a command that mentions a push is not let through.
+    return input.includes("push")
+      ? "BLOCKED: this command mentions a push and the push check could not read it."
+      : null;
   }
   const lines = shellValue(planned).split("\n");
-  if (lines[0] !== "PUSH") {
+  const kind = lines[0];
+  if (kind === "") {
     return null;
   }
   for (const line of lines.slice(1)) {
     const [dir, src] = fields(line);
-    if (dir === "") {
+    if (dir === "" || kind !== "PUSH") {
       continue;
     }
     const git = (...args) => run("git", ["-C", dir, ...args], { cwd: root });
@@ -237,6 +247,20 @@ export async function judge(reading, { root }) {
     const behind = shellValue(counted.status === 0 ? counted.stdout : `${counted.stdout}0\n`);
     if (/^\s*[+-]?\d+\s*$/.test(behind) && Number(behind) > 0) {
       return `BLOCKED: branch ${branch || "HEAD"} in ${dir} is ${behind} commit(s) behind origin/development. Merge or rebase origin/development in that checkout before pushing to avoid unmergeable PRs.`;
+    }
+  }
+  for (const line of lines.slice(1)) {
+    const [dir] = fields(line);
+    if (dir === "") {
+      continue;
+    }
+    const checked = await run(process.execPath, [CHECK, "unhooked", dir], { cwd: root });
+    if (checked.status !== 0) {
+      return `BLOCKED: cannot check that the pre-push hook is in place in ${dir}.`;
+    }
+    const reason = shellValue(checked.stdout);
+    if (reason !== "") {
+      return reason;
     }
   }
   return null;

@@ -15,7 +15,9 @@ const PATTERNS = [
 ];
 
 // Every place a guard lives, with either path separator and in any letter case (Windows ignores it).
-const HOOKS = String.raw`\.(cursor|claude)[/\\]+hooks`;
+// The git hooks and the config that points git at them count too (repo-boundary/02): the pre-push
+// hook keeps private material out of the public repository.
+const HOOKS = String.raw`(\.(cursor|claude)[/\\]+hooks|\.githooks|\.git[/\\]+config)`;
 const SETTINGS = String.raw`\.claude[/\\]+settings(\.[[:alnum:]_-]+)*\.json`;
 // One of the two folders itself (or everything in it), not another folder inside it.
 const FOLDER = String.raw`\.(cursor|claude)([/\\]+\*?)?(["'[:space:];&|),}]|$)`;
@@ -163,6 +165,9 @@ const GUARD_PATTERNS = [
   `${VERB}sed[[:space:]]${SAME}-i${SAME}${START}${FILES}`,
   `${VERB}dd[[:space:]]${SAME}of=${START}${FILES}`,
   `git[[:space:]]+(checkout|restore)[[:space:]][^;&|]*${ANY}`,
+  // git skips a hook that is not a program
+  String.raw`${VERB}chmod[[:space:]][^;&|]*\.githooks`,
+  String.raw`${INSIDE_CD}\.githooks${AFTER_CD}${VERB}chmod[[:space:]]`,
   // the same from inside a guard folder
   String.raw`${INSIDE_CD}${HOOKS}${AFTER_CD}(${VERB}(rm|mv|truncate|tee)[[:space:]]|(^|[^0-9&=<-])>>?\|?[[:space:]]*["']?([^/~&|[:space:]"'$>[:alpha:]]|[[:alpha:]]([^:]|$))|${VERB}cp[[:space:]][^;&|]*[[:space:]]["']?[^-/~$[:space:]"';&|:>][^[:space:];&|"':>]*${LAST}|${VERB}${IN_HOOKS})`,
   String.raw`${INSIDE_CD}\.(cursor|claude)${AFTER_CD}((${VERB}(rm|mv|truncate|tee)[[:space:]][^;&|]*|>\|?[[:space:]]*["']?(\.[/\\]+)*)(hooks|settings|\*)|${VERB}cp[[:space:]][^;&|]*[[:space:]]["']?(\.[/\\]+)*(hooks|settings)[^[:space:];&|"']*${LAST}|${VERB}${IN_FOLDER})`,

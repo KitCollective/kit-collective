@@ -169,7 +169,7 @@ test("GLM answers: DeepSeek is never asked, also on high risk and when GLM wants
 });
 
 test("high risk makes the prompt strict, not the number of reviewers", async () => {
-  const result = await pr({ files: [".claude/settings.json"] }).run(reply());
+  const result = await pr({ files: [".github/workflows/ci.yml"] }).run(reply());
   assert.match(result.prompt, /high-risk path: be strict/);
   assert.match(result.summary, /^High risk\. Approved/);
   assert.deepEqual(result.models, [GLM]);

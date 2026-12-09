@@ -9,6 +9,8 @@
 import { ere, grep, shellValue } from "./lib/hook-text.mjs";
 
 const PROTECTED = /^(main|master|development|staging|production|release\/.*)$/;
+// Set when the line pushes: the pre-push hook then has to run as it is. Reset for each command.
+let PUSHES = false;
 // git --list-cmds=main on Git 2.5x, without push (read below) and without ALWAYS_DENIED. Any other
 // subcommand may be an alias, and an alias may be a push.
 const GIT_COMMANDS = new Set(
@@ -233,16 +235,21 @@ const QUOTE = String.fromCharCode(39);
 // Variables that move where git reads config or finds its programs, set in any shell on the line.
 const NAMES =
   "GIT_CONFIG\\w*|HOME|XDG_CONFIG_HOME|USERPROFILE|HOMEDRIVE|HOMEPATH|GIT_DIR|GIT_COMMON_DIR|GIT_EXEC_PATH";
-const SETS_VARIABLE = [
-  new RegExp(`(^|[\\s;&|(){"${QUOTE}\`]|env:[\\\\/]?)(${NAMES})\\}?\\s*\\+?=`, "i"),
-  new RegExp(`(^|[^$\\w{])env:[\\\\/]?(${NAMES})\\b`, "i"),
-  new RegExp(`\\$\\{(${NAMES}):?=`, "i"),
+// The ways a shell sets one of `names`: an assignment, `${NAME:=x}`, `$env:NAME`, a command that
+// reads or declares it (`read NAME`, `printf -v NAME`), or the .NET call.
+const setters = (names) => [
+  new RegExp(`(^|[\\s;&|(){"${QUOTE}\`]|env:[\\\\/]?)(${names})\\}?\\s*\\+?=`, "i"),
+  new RegExp(`(^|[^$\\w{])env:[\\\\/]?(${names})\\b`, "i"),
+  new RegExp(`\\$\\{(${names}):?=`, "i"),
   new RegExp(
-    `\\b(read|printf|for|select|getopts|mapfile|readarray|declare|typeset|export|local|readonly|setx|set)\\b[^;&|\\n]*?(^|[\\s"${QUOTE}=])(${NAMES})\\b`,
+    `\\b(read|printf|for|select|getopts|mapfile|readarray|declare|typeset|export|local|readonly|setx|set)\\b[^;&|\\n]*?(^|[\\s"${QUOTE}=])(${names})\\b`,
     "i",
   ),
   /SetEnvironmentVariable/i,
 ];
+const SETS_VARIABLE = setters(NAMES);
+// Variables that decide which node the pre-push hook finds and what it loads, set on a push line.
+const HOOK_VARIABLE = setters("PATH|NODE_OPTIONS|NODE_PATH");
 // Text the reader cannot read as words: built or decoded while it runs, or a PowerShell block comment.
 const RUNTIME =
   /scriptblock\]::create|frombase64string|\b(pwsh|powershell)(\.exe)?\b[^;&|\n]*\s[-\/]e(?!x)[a-z]*\b/i;
@@ -523,6 +530,7 @@ function refusePush(args) {
       const hits =
         name in PUSH_LONG ? [name] : Object.keys(PUSH_LONG).filter((k) => k.startsWith(name));
       if (name === "" || hits.length !== 1 || PUSH_LONG[hits[0]] < 0) return "option";
+      if (hits[0] === "verify" && negated) return "hook";
       if (hits[0] === "delete") del = !negated;
       if (PUSH_LONG[hits[0]] === 1 && value === undefined && !negated) i += 1;
       continue;
@@ -569,6 +577,7 @@ function refusePush(args) {
 /** A push (git at words[g], its subcommand at words[s]) passes only whole, unwrapped, in safe words. */
 function refusePushCommand(cmd, g, s) {
   const { words } = cmd;
+  PUSHES = true;
   if (cmd.wrapped) return "wrapped";
   if (!BOUNDARY.has(cmd.open) || !BOUNDARY.has(cmd.close) || cmd.input) return "boundary";
   for (let k = 0; k < g; k += 1) if (!prefixOk(words, k)) return "prefix";
@@ -589,6 +598,22 @@ function refuseConfig(args) {
   )
     return false;
   return texts.some((t) => CONFIG_WRITE_BAD.test(t.replace(/^--[\w-]+=/, "")));
+}
+
+/** Whether a config write would move git away from the pre-push hook; installing it passes. */
+function unhooks(args) {
+  const texts = args.map((w) => w.text);
+  const positional = texts.filter((t) => !t.startsWith("-"));
+  if (
+    !texts.some((t) => CONFIG_WRITE.has(t)) &&
+    (texts.some((t) => CONFIG_READ.has(t)) || positional.length === 1)
+  )
+    return false;
+  const section = texts.some((t) => /^(--)?(remove|rename)-section$/.test(t));
+  if (section) return positional.some((t) => t.toLowerCase() === "core");
+  if (!texts.some((t) => /^core\.hookspath$/i.test(t))) return false;
+  const rest = texts.filter((t) => t !== "--local");
+  return !(rest.length === 2 && /^core\.hookspath$/i.test(rest[0]) && rest[1] === ".githooks");
 }
 
 function refuseCloneConfig(args) {
@@ -675,6 +700,7 @@ function refuse(cmd, powershell) {
       (/^--exec(=|$)/.test(t) && sub.text !== "rebase") ||
       (/^-[A-Za-z]*u/.test(t) && (sub.text === "clone" || sub.text === "ls-remote"));
     if (rest.some((a) => far(a.text))) return "transport";
+    if (sub.text === "config" && unhooks(rest)) return "hook";
     if (sub.text === "config" && refuseConfig(rest)) return "config";
     if (sub.text === "clone" && refuseCloneConfig(rest)) return "config";
     if (!GIT_COMMANDS.has(sub.text) && !words.slice(0, i).some(isProse)) return "alias";
@@ -683,6 +709,7 @@ function refuse(cmd, powershell) {
 }
 
 function refusal(command, powershell) {
+  PUSHES = false;
   if (SETS_VARIABLE.some((re) => re.test(command))) return "variable";
   if (RUNTIME.test(command)) return "runtime";
   if (/<#/.test(command) && /git/i.test(command)) return "comment";
@@ -694,7 +721,7 @@ function refusal(command, powershell) {
     const why = refuse(cmd, powershell);
     if (why) return why;
   }
-  return "";
+  return PUSHES && HOOK_VARIABLE.some((re) => re.test(command)) ? "hook" : "";
 }
 
 // The one force-push that is allowed: the rebase push of an agent's own claude/ branch, leased on
@@ -723,6 +750,8 @@ function leasedPush(command) {
 
 const MESSAGE =
   "BLOCKED: destructive git. Do not force-push, hard-reset, clean -f, or delete branches. File a signal-up triage file (docs/agents/signal-up.md) if this block is wrong.";
+const HOOK_MESSAGE =
+  "BLOCKED: this would skip or unhook the pre-push hook that keeps private material out of the public repository (no --no-verify, no other core.hooksPath than .githooks, no PATH or NODE_OPTIONS on a push line).";
 
 const PATTERNS = [
   String.raw`git[[:space:]]+push[[:space:]]+.*--force`,
@@ -750,7 +779,8 @@ export function judge(reading) {
   }
   let verdict = "deny";
   try {
-    verdict = refusal(command, powershell) ? "deny" : "allow";
+    const why = refusal(command, powershell);
+    verdict = why === "hook" ? "hook" : why ? "deny" : "allow";
   } catch {}
   // The command as the patterns read it: as bash held it.
   const written = shellValue(command);
@@ -759,6 +789,9 @@ export function judge(reading) {
   }
   if (leasedPush(written)) {
     return null;
+  }
+  if (verdict === "hook") {
+    return HOOK_MESSAGE;
   }
   // Every command the reader above does not accept.
   if (verdict !== "allow" || grep(written, ...PATTERNS)) {

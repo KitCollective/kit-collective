@@ -17,7 +17,7 @@ A proposal goes to **Triage** and is never started until a human has shaped it.
 
 ## Create contract
 
-One new file in `.scratch/triage/issues/`.
+One new file in the private repository's `tracker/triage/`, written as in `docs/agents/signal-up.md`; the public `.scratch/triage/issues/` takes no new file.
 
 **Required**
 
