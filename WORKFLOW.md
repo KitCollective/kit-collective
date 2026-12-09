@@ -64,6 +64,8 @@ The CI reviewer remembers nothing between rounds, so it can reopen what Nicklas 
   Link: https://github.com/<owner>/<repo>/pull/<n>#issuecomment-<id>
 ```
 
+The section runs to the next heading, so put it above one: any other line in it, a footer included, makes it unparsable.
+
 **The rule:** a decided item does not block. The reviewer may disagree in a non-blocking note. It blocks only on a concrete security flaw in how the decision is implemented, such as a bypass, a missing check or a leak. Disagreeing with the decision itself never blocks. A Reviewer thread applies the same rule to the items the `non-claude-review` check lists as applied.
 
 **What counts.** The review script checks every item before any model sees it, from the description and from each ADR the pull request touches (read at the reviewed head). Only Nicklas's own words count, shown by one of two links:

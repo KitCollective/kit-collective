@@ -2,15 +2,12 @@
 
 ## What changed
 
-## Criteria and proof
-
-## Evidence
-
 <!--
-Only when Nicklas decided something the reviewer must not reopen: copy the block below out of this comment.
-Rules: WORKFLOW.md, "Decided by Nicklas". A decided item does not block unless there is a concrete security
-flaw in the implementation. Every item needs a quote, a time and a link; an item the script cannot check
-does not count. Never write Nicklas's words for Nicklas.
+Only when Nicklas decided something the reviewer must not reopen: copy the block below out of this comment
+and keep it here, above the next heading (the section runs to the next heading, so a line after the last
+item breaks it). Rules: WORKFLOW.md, "Decided by Nicklas". A decided item does not block unless there is a
+concrete security flaw in the implementation. Every item needs a quote, a time and a link; an item the
+script cannot check does not count. Never write Nicklas's words for Nicklas.
 
 ## Decided by Nicklas
 
@@ -19,3 +16,7 @@ does not count. Never write Nicklas's words for Nicklas.
   Time: YYYY-MM-DD HH:MM UTC
   Link: a comment on this repository, or docs/adr/NNNN-slug.md
 -->
+
+## Criteria and proof
+
+## Evidence
