@@ -176,6 +176,65 @@ describe("the probe of d4a33f85: every spelling is denied", { concurrency: 8 }, 
   }
 });
 
+describe("every tool made for stopping processes is a stop word", { concurrency: 8 }, () => {
+  expect("deny", "Bash", [
+    "skill node",
+    "skill -KILL node",
+    "fuser -k 3000/tcp",
+    "fuser --kill -n tcp 3000",
+    "xkill",
+    "rkill node",
+    "slay builder",
+    "fkill node",
+    "npx kill-port 3000",
+    "npx killport 3000",
+    "tmux kill-server",
+    "tmux kill-session -t work",
+    "adb kill-server",
+    "pskill node",
+    "pskill64.exe node",
+  ]);
+  expect("deny", "PowerShell", [
+    "pskill node",
+    "Get-WmiObject Win32_Process -Filter \"Name='node.exe'\" | Remove-WmiObject",
+    "gwmi win32_process | rwmi",
+    "Get-CimInstance Win32_Process | Remove-CimInstance",
+    "gcim Win32_Process | rcim",
+    "gcim Win32_Process | Invoke-CimMethod -MethodName Delete",
+    "gcim Win32_Process | icim -MethodName Delete",
+    "gwmi Win32_Process | Invoke-WmiMethod -Name Delete",
+    "gwmi Win32_Process | iwmi -Name Delete",
+    "(Get-WmiObject Win32_Process -Filter \"Name='node.exe'\").Delete()",
+    "gwmi Win32_Process | % { $_.Delete() }",
+    "(Get-Process node).CloseMainWindow()",
+  ]);
+  expect("deny", "Bash", [
+    "sudo skill -9 node",
+    "bash -c 'skill node'",
+    "echo node | xargs skill",
+    "timeout 5 skill node",
+    "/usr/bin/skill node",
+    "true; skill -KILL node",
+    "cd x\nskill node",
+  ]);
+  expect("allow", "Bash", [
+    "cat .agents/skills/build/SKILL.md",
+    "grep -rn skill docs",
+    "git commit -m 'add a skill'",
+    "node scripts/check-skill.mjs",
+    "pnpm create-new-skill",
+    // "skill" is an everyday word here: it counts only where a command can stand.
+    'ls scripts/tests | grep -i -E "agent|skill|doc" | tr a b',
+    'git ls-files | grep -v "orchestrate/SKILL\\|bootstrap" | xargs wc -l',
+    "gh pr create --title x --body \"$(cat <<'EOF'\nThe build skill says so.\nEOF\n)\"",
+    "node -e 'console.log(1)' # the review skill",
+  ]);
+  expect("allow", "PowerShell", [
+    'Get-CimInstance Win32_Process -Filter "ProcessId=1234"',
+    "Get-Content .agents\\skills\\build\\SKILL.md",
+  ]);
+});
+
 describe("git and gh beside a stop word: the allowed subcommands", { concurrency: 8 }, () => {
   expect("allow", "Bash", [
     "git -C repo log --grep=kill",
@@ -279,7 +338,6 @@ describe("PowerShell: a kill by name is denied", { concurrency: 8 }, () => {
     "Sto`p-Process -Name node",
     "Stop-Process `\n  -Name node",
     "Get-CimInstance Win32_Process -Filter \"Name='node.exe'\" | Invoke-CimMethod -MethodName Terminate",
-    "Get-WmiObject Win32_Process -Filter \"Name='node.exe'\" | Remove-WmiObject; # terminate",
     "bash -c 'pkill node'",
     "Write-Output @'\nx\n'@; Stop-Process -Id 1234",
   ]);
@@ -647,6 +705,10 @@ const DENIED = [
   "pgrep node | xargs kill -q 0",
   "echo ${x:-$(pkill node)}",
   "$tool = 'pkill'",
+  "skill -KILL node",
+  "fuser -k 3000/tcp",
+  "npx kill-port 3000",
+  "Get-CimInstance Win32_Process | Remove-CimInstance",
 ];
 const ALLOWED = [
   "taskkill /PID 1234 /F",

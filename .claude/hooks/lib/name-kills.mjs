@@ -7,9 +7,9 @@
 //    -enc, ...) and a Bash $'...' with \x, \u or an octal escape.
 // 2. A command that names no stop word is allowed. Stop words, any case, as a word of their own
 //    (not glued to letters, digits, `_` or `-`, not before a file extension other than .exe):
-//    kill, pkill, killall, killall5, taskkill, tskill, stop-process, spps, terminate, and wmic
-//    beside delete; looked for as written and with quotes (and the `$` before one), backslashes,
-//    backticks, `^` and line continuations taken out (`p\kill`, `pk""ill`, ``Sto`p-Process``).
+//    the tools in STOP_WORDS and LINUX_ONLY below, and delete beside wmic or Win32_Process; as
+//    written and with quotes (and the `$` before one), backslashes, backticks, `^` and line
+//    continuations taken out (`p\kill`, `pk""ill`, ``Sto`p-Process``).
 // 3. A command that names one must read under a tiny grammar: words (plain, '...', "..."), the
 //    separators ; && || | & and newlines, # comments, output redirects, and a heredoc with a
 //    quoted delimiter (its body is text). Anything else is denied, never interpreted: ( ) { }, a
@@ -34,14 +34,29 @@
 //    id, and a pipe into a shell are denied.
 //
 // Not seen: a name built at run time (`& ('pk'+'ill')`, `node -e`, base64 a program decodes), a
-// variable, glob or brace expansion that makes a name, a script file, an alias. Not a sandbox.
+// variable, glob or brace expansion that makes a name, a script file, an alias. Not covered: a
+// tool stopping its own services (systemctl, Stop-Service, docker stop, pm2 stop). Not a sandbox.
 // Stdin: hook JSON. Stdout: {"permission":"allow"|"deny"}. Exit 2 = deny. A crash prints no
 // verdict, which the runner denies.
 import { readFileSync } from "node:fs";
 
-const STOP =
-  /(?<![\w-])(?:kill|pkill|killall5?|taskkill|tskill|stop-process|spps|terminate)(?![\w-])(?!\.(?!exe(?![\w-]))\w)/i;
-const WMIC = /(?<![\w-])wmic(?![\w-])/i;
+// Every tool made for stopping processes. A tool that stops its own services is not one.
+const STOP_WORDS = [
+  "kill pkill killall killall5 xkill rkill fkill killport kill-port fuser",
+  "kill-server kill-session taskkill tskill pskill pskill64 stop-process spps",
+  "remove-wmiobject rwmi remove-ciminstance rcim invoke-wmimethod iwmi invoke-cimmethod icim",
+  "closemainwindow terminate",
+].join(" ");
+const STOP = new RegExp(
+  `(?<![\\w-])(?:${STOP_WORDS.replaceAll(" ", "|")})(?![\\w-])(?!\\.(?!exe(?![\\w-]))\\w)`,
+  "i",
+);
+// `skill` and `slay` are Linux tools and everyday words (this repo has skills): they count in
+// lower case, where a command can stand, with an argument or fed by xargs.
+const LINUX_ONLY =
+  /(?:^|[;|&(){}\n'"`/\\]|(?<![\w-])(?:sudo|doas|xargs|env|nohup|exec|command|time|timeout|nice|then|do|else|-exec)(?:[ \t]+(?:-\S*|\d+\w?))*[ \t])[ \t]*(?:skill|slay)[ \t]+[-\w$]|(?<![\w-])xargs(?:[ \t]+-\S*)*[ \t]+(?:skill|slay)(?![\w.-])/;
+// `delete` stops a process only where WMI is the one deleting.
+const WMI = /(?<![\w-])(?:wmic|win32_process)(?![\w-])/i;
 const DELETE = /(?<![\w-])delete(?![\w-])/i;
 const ANSI_C = /\$'(?:[^'\\]|\\.)*?\\[xuU0-7]/s;
 const POWERSHELL = /(?<![\w-])(?:pwsh|powershell)(?:\.exe)?(?![\w-])([^\n;|&]*)/gi;
@@ -82,7 +97,9 @@ const MESSAGE = new Set(["-m", "-am", "--message", "--grep", "--title", "--body"
 
 const flat = (text) => text.replace(/[\\`^]\r?\n/g, "").replace(/\$(?=['"])|['"\\`^]/g, "");
 const namesStop = (text) =>
-  [text, flat(text)].some((t) => STOP.test(t) || (WMIC.test(t) && DELETE.test(t)));
+  [text, flat(text)].some(
+    (t) => STOP.test(t) || LINUX_ONLY.test(t) || (WMI.test(t) && DELETE.test(t)),
+  );
 const sticky = (regex, text, at) => {
   regex.lastIndex = at;
   return regex.exec(text);
@@ -280,8 +297,9 @@ function denial(command, tool) {
 
 const reason = (what) =>
   `BLOCKED: ${what}. Other sessions share this machine. Stop only processes you started ` +
-  "yourself, and only by their id. A command that names kill, pkill, killall, taskkill, tskill, " +
-  "Stop-Process, spps, terminate or wmic delete may hold only: kill <pid>, kill -9|-15|-2|-KILL|" +
+  "yourself, and only by their id. A command that names a process-stopping tool (kill, pkill, " +
+  "skill, fuser, taskkill, Stop-Process, Remove-CimInstance, terminate, wmic delete, ...) may " +
+  "hold only: kill <pid>, kill -9|-15|-2|-KILL|" +
   "-TERM|-INT <pid>, kill -0 <pid>, kill -s 0 <pid>, taskkill /PID <pid> [/F] [/T], " +
   "Stop-Process -Id <pid> [-Force], with <pid> a number written out (not a variable); text " +
   "commands (echo, grep, cat, head, tail, wc, ls, cd, pwd, sleep, Write-Output, " +
