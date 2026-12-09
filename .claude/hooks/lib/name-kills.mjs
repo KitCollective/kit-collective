@@ -4,7 +4,8 @@
 //
 // It does not look for kills by name; it allows a short list of forms and denies the rest.
 // 1. Text no reading can see is denied, whatever it names: PowerShell -EncodedCommand (-e, -ec,
-//    -enc, ...) and a Bash $'...' with \x, \u or an octal escape.
+//    -enc, ...), meaning such a flag anywhere in a command that names pwsh or powershell, and a
+//    Bash $'...' with \x, \u or an octal escape.
 // 2. A command that names no stop word is allowed. Stop words, any case, as a word of their own
 //    (not glued to letters, digits, `_` or `-`, not before a file extension other than .exe):
 //    the tools in STOP_WORDS below, and delete beside wmic or Win32_Process; looked for as
@@ -56,7 +57,9 @@ const STOP = new RegExp(
 const WMI = /(?<![\w-])(?:wmic|win32_process)(?![\w-])/i;
 const DELETE = /(?<![\w-])delete(?![\w-])/i;
 const ANSI_C = /\$'(?:[^'\\]|\\.)*?\\[xuU0-7]/s;
-const POWERSHELL = /(?<![\w-])(?:pwsh|powershell)(?:\.exe)?(?![\w-])([^\n;|&]*)/gi;
+const POWERSHELL = /(?<![\w-])(?:pwsh|powershell)(?![\w-])/i;
+// A flag as PowerShell takes it: -, --, / or a typographic dash, at the start of an argument.
+const FLAG = /(?<![^\s'",(=])(?:--?|\/|[–-―])([a-z]+)/gi;
 // A control character (a carriage return too: PowerShell ends a line there, Bash does not), or a
 // smart quote or space that PowerShell reads as a quote or a blank.
 const CONTROL = /[^\t\n\x20-\x7e\u00a0-\uffff]/;
@@ -93,23 +96,28 @@ const SUBCOMMANDS = {
 const MESSAGE = new Set(["-m", "-am", "--message", "--grep", "--title", "--body"]);
 
 const flat = (text) => text.replace(/[\\`^]\r?\n/g, "").replace(/\$(?=['"])|['"\\`^]/g, "");
+// A text as written and as a shell may join it.
+const views = (text) => [text, flat(text)];
 const namesStop = (text) =>
-  [text, flat(text)].some((t) => STOP.test(t) || (WMI.test(t) && DELETE.test(t)));
+  views(text).some((t) => STOP.test(t) || (WMI.test(t) && DELETE.test(t)));
 const sticky = (regex, text, at) => {
   regex.lastIndex = at;
   return regex.exec(text);
 };
 
-/** Whether `text` holds an encoded PowerShell command or a Bash $'...' with \x, \u or octal. */
+const encodes = ([, flag]) =>
+  flag.toLowerCase() === "ec" || "encodedcommand".startsWith(flag.toLowerCase());
+
+/**
+ * Whether `text` holds an encoded PowerShell command or a Bash $'...' with \x, \u or octal. The
+ * flag counts wherever it stands in a text that names PowerShell: no reading of where the
+ * launcher's arguments end.
+ */
 function unreadable(text) {
-  for (const [, rest] of text.matchAll(POWERSHELL)) {
-    for (const [, flag] of rest.matchAll(/(?:^|\s)['"]?(?:--?|\/)([a-z]+)/gi)) {
-      if (flag.toLowerCase() === "ec" || "encodedcommand".startsWith(flag.toLowerCase())) {
-        return true;
-      }
-    }
-  }
-  return ANSI_C.test(text);
+  const encoded =
+    views(text).some((t) => POWERSHELL.test(t)) &&
+    views(text).some((t) => [...t.matchAll(FLAG)].some(encodes));
+  return encoded || ANSI_C.test(text);
 }
 
 /** The commands in `text` as lists of words, or null when the tiny grammar cannot read it. */
@@ -271,7 +279,7 @@ const GRAMMARS = { Bash: ["bash"], PowerShell: ["pwsh"] };
 /** Why `command` is denied, or null when it is allowed. */
 function denial(command, tool) {
   if (unreadable(command)) {
-    return "the command holds text no reading can see (PowerShell -EncodedCommand, or a Bash $'...' with \\x, \\u or an octal escape)";
+    return "the command holds text no reading can see (PowerShell -EncodedCommand, or a Bash $'...' with \\x, \\u or an octal escape). In a command that names pwsh or powershell, a flag such as -e or -E counts wherever it stands (grep -E too): run that part as its own command";
   }
   if (!namesStop(command)) {
     return null;

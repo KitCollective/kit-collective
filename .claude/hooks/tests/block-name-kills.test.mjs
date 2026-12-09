@@ -409,9 +409,28 @@ describe("text that cannot be read is denied, stop word or not", { concurrency: 
     `powershell.exe -NoProfile -enc ${encoded("Write-Output hi")}`,
     `pwsh -ec ${encoded("Write-Output hi")}`,
     `pwsh -e ${encoded("Write-Output hi")}`,
+    // The flag need not be on the launcher's line, before a separator, or after the launcher.
+    `pwsh \`\n-EncodedCommand ${encoded("Write-Output hi")}`,
+    `pwsh -File build.ps1; pwsh \`\r\n-enc ${encoded("Write-Output hi")}`,
+    `pwsh 2>&1 -enc ${encoded("Write-Output hi")}`,
+    `pwsh -wd "a;b|c" -enc ${encoded("Write-Output hi")}`,
+    `Start-Process pwsh -ArgumentList '-NoProfile','-enc',$b`,
+    `Start-Process -ArgumentList "-enc $b" -FilePath powershell.exe`,
+    `powershell –EncodedCommand ${encoded("Write-Output hi")}`,
   ]);
-  expect("deny", "Bash", ["printf $'\\x41'", "echo $'\\u0041'", "echo $'\\101'"]);
-  expect("allow", "Bash", ["node -e 'console.log(1)'", "set -e; echo $'a\\tb'"]);
+  expect("deny", "Bash", [
+    `powershell \\\n-EncodedCommand ${encoded("Write-Output hi")}`,
+    `powershell.exe -Encoded\\\nCommand ${encoded("Write-Output hi")}`,
+    `pwsh -NoProfile \\\n  -enc ${encoded("Write-Output hi")}`,
+    "printf $'\\x41'",
+    "echo $'\\u0041'",
+    "echo $'\\101'",
+  ]);
+  expect("allow", "Bash", [
+    "node -e 'console.log(1)'",
+    "set -e; echo $'a\\tb'",
+    "grep -rn powershell docs",
+  ]);
   expect("allow", "PowerShell", ["pwsh -ExecutionPolicy Bypass -File build.ps1"]);
 });
 
