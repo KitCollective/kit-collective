@@ -19,7 +19,7 @@ Reviews run headless through Pi on OpenRouter, started through T3: model `openro
 
 Agents auto-merge through GitHub's merge queue when all of these hold on the current head: a reviewer passed that head, the required checks are green, the pull request is mergeable and clean, no blocking review comment is open, and no attention trigger applies. A short dedicated enqueue thread does it, and its only job is to put that one pull request in the merge queue. No Engineer or Reviewer thread merges or pushes to the integration lane.
 
-An attention trigger makes the pull request wait for Nicklas's exact "merge <n>", given to the same enqueue thread. Vague approvals such as "pft" or "ok" do not count. The triggers: hooks and guards; reviewer or merge gates; branch protection; CI workflows; deploy and infrastructure; auth, secrets and env; data, migrations, deletion, privacy and legal; money; user-facing copy and design; ADRs and agent files that change Nicklas's decisions or trust roots; a ticket in `needs-decision`; more than three review rounds; #676 and anything Nicklas flags. When unsure, ask Nicklas; do not auto-merge.
+An attention trigger makes the pull request wait for Nicklas's exact "merge <n>", given to the same enqueue thread. Vague approvals such as "pft" or "ok" do not count. The triggers: hooks and guards; reviewer or merge gates; branch protection; CI workflows; deploy and infrastructure; auth, secrets and env; data, migrations, deletion, privacy and legal; money; user-facing copy and design; ADRs and agent files that change Nicklas's decisions or trust roots; a ticket in `needs-decision`; more than three review rounds; a `## Decided by Nicklas` item added or changed; #676 and anything Nicklas flags. When unsure, ask Nicklas; do not auto-merge.
 
 GitHub also requires one approving review before a pull request enters the merge queue or merges into `development`: a second lock, not a replacement. The approval comes from an identity that is not the pull request's author, because GitHub does not count a self-approval; the reviewer threads (the Pi review, and the second reviewer on high-risk pull requests) approve under that identity. Open until harness-v2/44 (agent identity) and harness-v2/58 (persona comments under their own name) are done: agents and Nicklas open pull requests from the same GitHub account, so nobody can give that approval yet. Until then the GitHub setting stays off, and the reviewer pass, the required checks and the attention triggers hold the line (harness-v2/61).
 
@@ -50,6 +50,30 @@ Judge only, in a context that did not write the code: a new Reviewer thread per 
 2. All required checks on the pull request are green and it is mergeable. Pending checks → wait.
 3. Write one pull request comment: pass with a verdict per Acceptance criterion, or fail with every finding (file, what is wrong, what done looks like). A pass ticks the criteria `[x]` in the ticket file. A fail goes back to the same branch and pull request.
 4. Max three review rounds; then set `needs-decision` and say why under Notes.
+
+## Decided by Nicklas
+
+The CI reviewer remembers nothing between rounds, so it can reopen what Nicklas already decided. A pull request description or an ADR may hold a section with the exact heading `## Decided by Nicklas` (ADR-0088). One item per decision: the decision in one sentence, then its three required parts, a quote, a time and a link.
+
+```text
+## Decided by Nicklas
+
+- Decision: The path list is the rule: a file on no list does not wait.
+  Quote: "ja, behold listen og kør en femte runde"
+  Time: 2026-12-09 02:14 UTC
+  Link: https://github.com/<owner>/<repo>/pull/<n>#issuecomment-<id>
+```
+
+**The rule:** a decided item does not block. The reviewer may disagree in a non-blocking note. It blocks only on a concrete security flaw in how the decision is implemented, such as a bypass, a missing check or a leak. Disagreeing with the decision itself never blocks. A Reviewer thread applies the same rule to the items the `non-claude-review` check lists as applied.
+
+**What counts.** The review script checks every item before any model sees it, from the description and from each ADR the pull request touches (read at the reviewed head). Only Nicklas's own words count, shown by one of two links:
+
+- A conversation comment on a pull request or issue of this repository: written by Nicklas's account, not through an app, never edited, and the whole comment is exactly the quote (one line, at least four words).
+- `docs/adr/<file>.md`, when that ADR **on the base branch** records the same decision and quote in its own section, and that record links to such a comment.
+
+Nothing else can be checked, a project chat or T3 thread message included. Such an item is not applied, and the verdict names it with the reason. To make it count, Nicklas writes the sentence as a comment themselves; an agent never writes it for them, and a relayed decision counts only through one of the two links. A section that cannot be parsed applies nothing, and the review runs as usual.
+
+**It cannot be widened quietly.** A pull request that adds or changes a decided item is attention by itself: both reviewers run, and the merge queue refuses it until Nicklas comments exactly `merge <n>` on the pull request after the passing review. A section changed after a review voids that review: push, so the head is reviewed again.
 
 ## Landing
 
