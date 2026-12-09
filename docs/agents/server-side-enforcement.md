@@ -70,5 +70,5 @@ The key file is still a secret a full-access agent can read; the damage is limit
 - A model outage or a 402 (low OpenRouter balance) turns the check red. Re-run the workflow; do not bypass.
 - A decided item and the `merge <n>` comment are proved by the GitHub account that wrote them. A session that holds Nicklas's own login can write both, and the script cannot tell. Only removing that login from agent machines closes this (the app setup below).
 - The script checks that the quote is Nicklas's. It cannot check that the author's one-sentence summary says the same; the reviewer is told that a decision covers only the quoted words, and Nicklas sees the item before writing `merge <n>`.
-- Editing a description starts no new review. A changed `## Decided by Nicklas` section makes the queue refuse the old verdict until a push has the head reviewed again.
+- Editing a description starts no new review. A changed `## Decided by Nicklas` section, or a quoted comment edited or deleted, makes the queue refuse the old verdict until a push has the head reviewed again.
 - Attention paths live in two places (`CODEOWNERS`, `scripts/lib/review-risk.mjs`). A test keeps the risk list honest; keep CODEOWNERS in step by hand.

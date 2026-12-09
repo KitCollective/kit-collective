@@ -2,7 +2,7 @@
 
 Nicklas, 2026-12-09; written down the same day (harness-v2/66). Status: accepted. Adds one attention trigger to ADR-0085 point 5 and one condition to the merge queue. Supersedes nothing.
 
-ADR-0087 replaces ADR-0085 point 5 when the milestone 2 gate change merges, and its list does not name this case. The trigger here stands beside that list, and that change keeps it: a pull request that adds or changes a decided item is attention by itself (harness-v2/66).
+ADR-0087 replaces ADR-0085 point 5 when the milestone 2 gate change merges, and its list does not name this case. The trigger here stands beside that list, and that change must keep it: a pull request that adds or changes a decided item is attention by itself (harness-v2/66).
 
 The non-Claude reviewer is stateless: it sees the diff and the pull request description. On pull request 737 one reviewer asked in round 4 that unknown files wait for Nicklas, although Nicklas had decided that the path list is the rule. A reviewer that cannot know a decision exists can reopen it every round.
 
