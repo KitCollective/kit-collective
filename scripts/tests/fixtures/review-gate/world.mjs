@@ -1,7 +1,7 @@
 // harness-v2/68: GitHub and OpenRouter as the review script sees them. Both are fakes: no test
 // reaches GitHub or a model.
 import { REVIEWERS } from "../../../lib/review-risk.mjs";
-import { queue, review } from "../../../non-claude-review.mjs";
+import { queue, review, word } from "../../../non-claude-review.mjs";
 
 export const REPO = "KitCollective/kit-collective";
 export const NUMBER = 41;
@@ -200,6 +200,16 @@ export function world({
     };
   };
 
+  /** Nicklas's word arrives on the head; resolves with the check it wrote, or null for none. */
+  const lift = () => {
+    const before = checks.length;
+    const conclusion = word(NUMBER, deps);
+    const [check] = checks.slice(before);
+    if (conclusion === null) return { conclusion: null, written: 0 };
+    const { summary, text } = check.output;
+    return { conclusion, summary, text, written: checks.length - before };
+  };
+
   const mergeQueue = () =>
     queue({ ...deps, env: { MERGE_GROUP_BASE_SHA: "merge-base", MERGE_GROUP_HEAD_SHA: "g" } });
 
@@ -209,5 +219,5 @@ export function world({
     description = next;
   };
 
-  return { run, push, edit, record, checks, calls, reads, queue: mergeQueue, head: () => head };
+  return { run, lift, push, edit, record, checks, calls, reads, queue: mergeQueue, head: () => head };
 }

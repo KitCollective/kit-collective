@@ -8,6 +8,10 @@
  *       OpenRouter and writes the check run `non-claude-review` on the PR head SHA. The ruleset
  *       requires that check from the GitHub Actions app only, so a token a T3 agent holds cannot
  *       fake it.
+ *   node scripts/non-claude-review.mjs word <pr>
+ *       Run when a comment is written on the pull request. Only for a head at the round limit:
+ *       if it is Nicklas's own `merge <n>` (or his Approve on this head) written after the head's
+ *       first verdict, writes the check green for that head. No model is asked.
  *   node scripts/non-claude-review.mjs queue
  *       Merge queue: for every PR in the merge group, the latest verdict on its current head must
  *       be a success. Closes the race between approval and enqueue.
@@ -500,6 +504,53 @@ function summaryOf({ risk, open, comments, round, model, decided }) {
   ].join("");
 }
 
+/** Three rounds left a blocking finding open: no model is asked again. */
+const atTheLimit = (previous) =>
+  Boolean(previous && previous.round >= MAX_ROUNDS && previous.open?.length);
+
+/**
+ * The verdict of a head at the round limit. Only Nicklas's own word takes it further: his `merge
+ * <n>` comment or his Approve on this head, written after the head's own first verdict, so a push
+ * after he spoke is not covered. With his word the check is green for this head, the open findings
+ * still listed; without it, `action_required`. `quiet`: write nothing when his word is missing (the
+ * comment event looks at every comment, most of them not his).
+ */
+function limitVerdict(io, number, pr, previous, { quiet = false } = {}) {
+  const sha = pr.head.sha;
+  const listed = section("Open findings", previous.open.map(findingLine));
+  const first = verdicts(io, sha)[0];
+  if (first && saidMerge(io, number, first.completed_at, sha)) {
+    return writeCheck(
+      io,
+      sha,
+      "success",
+      `Round limit reached: ${roundName(previous.round)} left a blocking finding open. Lifted by Nicklas's \`merge ${number}\` on this head. The open findings stay listed.`,
+      listed,
+      { ...previous, head: sha, after: first.completed_at },
+    );
+  }
+  if (quiet) return null;
+  return writeCheck(
+    io,
+    sha,
+    "action_required",
+    `Round limit reached: ${roundName(previous.round)} left a blocking finding open. No model is asked again. Set the ticket to needs-decision; only Nicklas's \`merge ${number}\` takes it further.`,
+    listed,
+  );
+}
+
+/**
+ * Nicklas's word on a head that is at the round limit, looked at when a comment is written on the
+ * pull request. Writes the green check when it is his word, and nothing otherwise. No model is
+ * asked. Resolves with the conclusion written, or null.
+ */
+export function word(number, deps = {}) {
+  const io = outside(deps);
+  const pr = io.ghJson([`repos/${io.repo}/pulls/${number}`]);
+  const previous = previousRound(io, number, pr);
+  return atTheLimit(previous) ? limitVerdict(io, number, pr, previous, { quiet: true }) : null;
+}
+
 async function judgeHead(io, number, pr) {
   const { gh, repo } = io;
   const sha = pr.head.sha;
@@ -514,15 +565,7 @@ async function judgeHead(io, number, pr) {
   // A verdict is repeated only when the decided points it rested on are the same ones.
   const sameDecided = (previous?.decided ?? "") === decided.digest;
 
-  if (previous && previous.round >= MAX_ROUNDS && earlier.length) {
-    return writeCheck(
-      io,
-      sha,
-      "action_required",
-      `Round limit reached: ${roundName(previous.round)} left a blocking finding open. No model is asked again. Set the ticket to needs-decision; only Nicklas's \`merge ${number}\` takes it further.`,
-      section("Open findings", earlier.map(findingLine)),
-    );
-  }
+  if (atTheLimit(previous)) return limitVerdict(io, number, pr, previous);
 
   /** The previous verdict again: nothing it judged has changed, so it is no new round. */
   const repeat = () =>
@@ -657,10 +700,15 @@ function queueBlock(io, number) {
   if (verdict?.conclusion !== "success") return `has no successful ${CHECK_NAME} on ${pr.head.sha}`;
   const found = decidedIn(io, pr, changedFiles(io, number));
   // Read again now: a section edited, or a comment edited or deleted, since the review changes it.
-  if ((readState(verdict.output.text)?.decided ?? "") !== checkDecided(io, pr, found).digest) {
+  const state = readState(verdict.output.text);
+  if ((state?.decided ?? "") !== checkDecided(io, pr, found).digest) {
     return "changed `Decided by Nicklas`, or a comment behind it, after the review; push or reopen to have it reviewed again";
   }
-  if (found.attention && !saidMerge(io, number, verdict.completed_at, pr.head.sha)) {
+  // A check lifted by his word counts his word from the head's first verdict, not from the lift.
+  if (
+    found.attention &&
+    !saidMerge(io, number, state?.after ?? verdict.completed_at, pr.head.sha)
+  ) {
     return `adds or changes a decided item: it needs Nicklas's own \`merge ${number}\` comment or his Approve review on this head, after the review`;
   }
   return null;
@@ -697,10 +745,13 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   const [mode, number] = process.argv.slice(2);
   if (mode === "review" && number) {
     if ((await review(number)) !== "success") process.exitCode = 1;
+  } else if (mode === "word" && number) {
+    // A comment that is not his word writes nothing; that is no failure.
+    word(number);
   } else if (mode === "queue") {
     if (!queue()) process.exitCode = 1;
   } else {
-    console.error("usage: non-claude-review.mjs review <pr> | queue");
+    console.error("usage: non-claude-review.mjs review <pr> | word <pr> | queue");
     process.exit(2);
   }
 }
