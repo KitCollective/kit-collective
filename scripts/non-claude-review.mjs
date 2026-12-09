@@ -233,10 +233,17 @@ function readState(text) {
  * a head that a force push removed from the branch still counts its round.
  */
 function previousRound(io, number, pr) {
-  const ran = io.ghLines(
-    `repos/${io.repo}/actions/workflows/${WORKFLOW_FILE}/runs?branch=${encodeURIComponent(pr.head.ref)}&event=pull_request_target&per_page=100`,
-    ".workflow_runs[].head_sha",
-  );
+  let ran;
+  try {
+    ran = io.ghLines(
+      `repos/${io.repo}/actions/workflows/${WORKFLOW_FILE}/runs?branch=${encodeURIComponent(pr.head.ref)}&event=pull_request_target&per_page=100`,
+      ".workflow_runs[].head_sha",
+    );
+  } catch {
+    // The workflow may lack `actions: read`. The pull request's own commits then name the heads;
+    // only a head a force push removed is missed.
+    ran = io.ghLines(`repos/${io.repo}/pulls/${number}/commits?per_page=100`, ".[].sha");
+  }
   return (
     [...new Set([pr.head.sha, ...ran])]
       .flatMap((sha) => verdicts(io, sha))

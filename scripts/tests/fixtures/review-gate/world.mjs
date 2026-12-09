@@ -77,7 +77,7 @@ export const noAnswer = {
  * One pull request over time. `push` gives it a new head, `run` reviews the head, and the check
  * runs the script writes stay for the next run, as on GitHub.
  */
-export function world({ diff, files, body = "" } = {}) {
+export function world({ diff, files, body = "", forbidActions = false } = {}) {
   const heads = new Map();
   const checks = [];
   const calls = [];
@@ -127,8 +127,10 @@ export function world({ diff, files, body = "" } = {}) {
       return listed.join("\n");
     }
     if (rest.startsWith("actions/workflows/non-claude-review.yml/runs")) {
+      if (forbidActions) throw new Error("gh: Resource not accessible by integration (HTTP 403)");
       return [...heads.keys()].reverse().join("\n");
     }
+    if (rest.startsWith(`pulls/${NUMBER}/commits`)) return [...heads.keys()].join("\n");
     if (rest.startsWith("commits/")) {
       const sha = rest.split("/")[1];
       return checks

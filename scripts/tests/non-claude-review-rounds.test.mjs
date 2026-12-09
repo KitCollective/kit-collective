@@ -340,6 +340,14 @@ test("a previous head that left the history: the whole diff again, with the same
   assert.doesNotMatch(result.prompt, /^\*\+/m);
 });
 
+test("without the right to list workflow runs, the pull request's own commits name the heads", async () => {
+  const it = pr({ forbidActions: true });
+  await it.run(changes(finding()));
+  it.push(guard(SECOND));
+  const result = await it.run(reply({ open: ["R1-1"] }));
+  assert.match(result.summary, /round 2 of 3/);
+});
+
 // Three rounds at most.
 async function threeRedRounds() {
   const it = pr();
