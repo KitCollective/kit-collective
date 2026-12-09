@@ -77,12 +77,21 @@ export const noAnswer = {
  * One pull request over time. `push` gives it a new head, `run` reviews the head, and the check
  * runs the script writes stay for the next run, as on GitHub.
  */
-export function world({ diff, files, body = "", forbidActions = false, emptyRuns = false } = {}) {
+export function world({
+  diff,
+  files,
+  body = "",
+  baseRef = "development",
+  forbidActions = false,
+  emptyRuns = false,
+  more,
+} = {}) {
   const heads = new Map();
   const checks = [];
   const calls = [];
   const reads = [];
   let head = null;
+  let description = body;
   let clock = 0;
   let ancestors = [];
   let script = [];
@@ -117,9 +126,9 @@ export function world({ diff, files, body = "", forbidActions = false, emptyRuns
       if (wantsDiff) return heads.get(head).diff;
       return JSON.stringify({
         title: "t",
-        body,
+        body: description,
         head: { sha: head, ref: "a-branch" },
-        base: { ref: "development" },
+        base: { ref: baseRef },
       });
     }
     if (rest.startsWith(`pulls/${NUMBER}/files`)) {
@@ -149,6 +158,9 @@ export function world({ diff, files, body = "", forbidActions = false, emptyRuns
       const status = from === to ? "identical" : ancestors.includes(from) ? "ahead" : "diverged";
       return JSON.stringify({ status });
     }
+    // What a test adds to GitHub beyond the review's own calls; undefined: not mine.
+    const extra = more?.(rest, args);
+    if (extra !== undefined) return extra;
     throw new Error(`unexpected call: ${args.join(" ")}`);
   };
 
@@ -192,5 +204,10 @@ export function world({ diff, files, body = "", forbidActions = false, emptyRuns
     queue({ ...deps, env: { MERGE_GROUP_BASE_SHA: "merge-base", MERGE_GROUP_HEAD_SHA: "g" } });
 
   push(diff, { files });
-  return { run, push, record, checks, calls, reads, queue: mergeQueue, head: () => head };
+  /** The pull request's description is edited; the head stays. */
+  const edit = (next) => {
+    description = next;
+  };
+
+  return { run, push, edit, record, checks, calls, reads, queue: mergeQueue, head: () => head };
 }
