@@ -2,6 +2,8 @@
 
 Specs and tickets are files in this repository (ADR-0079). Linear is not used: never create, read or update anything there. GitHub holds pull requests, CI and Environments; GitHub Issues are not used.
 
+Since repo-boundary/02 the public `.scratch/` takes no new file: its current files can still be updated, but a new spec, ticket or leftover is written in the private repository (`product/specs/<effort>/`, `tracker/triage/`) with `node scripts/private-home.mjs`, and a push that adds one is stopped (`docs/agents/private-home.md`). Read the layout below for where files are, not for where new ones go.
+
 ## Run, review and merge
 
 The Tech Lead starts Engineer and Reviewer threads directly, with full access through T3. State lives in the tracker files (later GitHub Issues), never in a thread. No thread routes work for other threads (ADR-0085).

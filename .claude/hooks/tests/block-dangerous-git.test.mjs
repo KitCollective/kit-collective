@@ -333,6 +333,68 @@ for (const [group, { denied: spellings, runner }] of Object.entries(SPELLINGS)) 
   });
 }
 
+// repo-boundary/02: a push may not skip the pre-push hook, nor may a command unhook it.
+const SKIPS_THE_HOOK = [
+  "git push --no-verify origin claude/x",
+  "git push origin claude/x --no-verify",
+  "git push --no-veri origin claude/x",
+  "git push --no-verify -n origin claude/x",
+  "git push --no-verify",
+  "git -c core.hooksPath=/dev/null push origin claude/x",
+  "git --config-env=core.hooksPath=NOWHERE push origin claude/x",
+  "git config core.hooksPath /dev/null",
+  "git config core.hookspath elsewhere",
+  "git config --local core.hooksPath .git/hooks",
+  "git config --global core.hooksPath /tmp/none",
+  "git config set core.hooksPath /tmp/none",
+  "git config --unset core.hooksPath",
+  "git config unset core.hooksPath",
+  "git config --replace-all core.hooksPath x",
+  "git config -f .git/config core.hooksPath x",
+  "git config --remove-section core",
+  "git config --rename-section core other",
+  "git config core.hooksPath ''",
+  "git config core.hooksPath .githooks/..",
+  "PATH=/tmp/x:/usr/bin git push origin claude/x",
+  "env PATH=/tmp/x git push origin claude/x",
+  "export PATH=/tmp/x; git push origin claude/x",
+  "NODE_OPTIONS=--require=/tmp/x.js git push origin claude/x",
+  "export NODE_OPTIONS=-r/tmp/x && git push",
+  "$env:PATH = 'C:\\x'; git push origin claude/x",
+];
+
+test("denies a push that skips the pre-push hook, and a command that unhooks it", () => {
+  const passed = SKIPS_THE_HOOK.filter((command) => runHook(command).permission !== "deny");
+  assert.deepEqual(passed, []);
+});
+
+test("the runner denies, as Bash and as PowerShell, skipping and unhooking", () => {
+  for (const command of [
+    "git push --no-verify origin claude/x",
+    "git config core.hooksPath /dev/null",
+  ]) {
+    for (const tool of TOOLS) {
+      assert.equal(runRunner(tool, command).status, 2, `${tool}: ${command}`);
+    }
+  }
+});
+
+test("allows installing and reading the hook, and PATH where nothing is pushed", () => {
+  const stopped = [
+    "git config core.hooksPath .githooks",
+    "git config --local core.hooksPath .githooks",
+    "git config core.hooksPath",
+    "git config --get core.hooksPath",
+    "git config user.name x",
+    "PATH=/tmp/x:/usr/bin pnpm test",
+    "export PATH=$HOME/bin:$PATH; git status",
+    "GIT_TRACE=1 git push origin claude/x",
+    'git commit -m "docs: --no-verify skips the hook" && git push origin claude/x',
+    "git commit --no-verify -m x",
+  ].filter((command) => runHook(command).permission !== "allow");
+  assert.deepEqual(stopped, []);
+});
+
 const ORDINARY = [
   'git commit -m "hooks: block a push to main"',
   'git commit -m "docs: say push -f is blocked"',
@@ -351,7 +413,6 @@ const ORDINARY = [
   "git push -u origin HEAD",
   "git push origin HEAD:claude/x 2>&1 | tail -5",
   "git push origin tag v1.0",
-  "git push --no-verify -n origin claude/x",
   "git --no-pager -C ../x push origin claude/x",
   "git push origin HEAD@{0}:claude/x",
   "{ git push origin claude/x; }",

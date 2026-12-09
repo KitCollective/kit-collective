@@ -1229,3 +1229,51 @@ test("a guard file unreadable at the first look is reported, and readable it is 
   assert.equal(readable.pre.status, 0, readable.pre.stderr);
   assertCaught(root, shell(root, `echo x >> ${path}`), [path]);
 });
+
+// repo-boundary/02: the pre-push hook is a guard file, so a command that empties, changes or removes
+// it, however it was written, is caught by looking at the file.
+const PRE_PUSH = ".githooks/pre-push";
+
+function withPrePush() {
+  const root = checkout({ commit: false });
+  write(
+    root,
+    PRE_PUSH,
+    "#!/usr/bin/env bash\nexec node .claude/hooks/private-paths.mjs pre-push\n",
+  );
+  git(root, "add", "-A");
+  git(root, "commit", "-q", "-m", "start");
+  return root;
+}
+
+test("a command that changes or removes the pre-push hook is caught after it ran", () => {
+  const changed = withPrePush();
+  assertCaught(
+    changed,
+    shell(changed, `node -e "require('fs').writeFileSync('${PRE_PUSH}', 'exit 0\\n')"`),
+    [PRE_PUSH],
+  );
+  const removed = withPrePush();
+  assertCaught(removed, shell(removed, `d=.githooks; rm "\${d}/pre-push"`), [PRE_PUSH]);
+});
+
+test("the editing tools still change the pre-push hook", () => {
+  const root = withPrePush();
+  assert.equal(shell(root, "true").pre.status, 0);
+  const edited = edit(root, PRE_PUSH, "#!/usr/bin/env bash\nexec node x pre-push\n");
+  assert.equal(edited.post.status, 0, edited.post.stderr);
+  assert.equal(shell(root, "true").pre.status, 0);
+});
+
+test("the settings run the private-path check before every editing tool", () => {
+  const entries = (SETTINGS.hooks.PreToolUse ?? []).filter((entry) =>
+    entry.hooks.some((h) => h.command.includes("private-paths.mjs")),
+  );
+  assert.equal(entries.length, 1);
+  assert.deepEqual(entries[0].matcher.split("|").sort(), [
+    "Edit",
+    "MultiEdit",
+    "NotebookEdit",
+    "Write",
+  ]);
+});

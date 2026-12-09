@@ -2,6 +2,22 @@
 
 Private material (product planning, tickets, research, business, legal, infrastructure) lives in the private repository, never in this public checkout. `factory.config.json` names it once, under `private`: the repository, its branch, and its local folder. The folder lies outside this checkout and every worktree of it.
 
+## What cannot be written or pushed here
+
+The private categories are listed once, in `.claude/hooks/private-paths.json`: a public prefix, the place in the private repository that takes it, and whether files already on `development` may still change. They are tickets, triage, specs, business, research, architecture, legal, security, infrastructure and operations notes, reports, snapshots, and newly captured pages in the seed and ingest fixtures. Adding a category is one line in that file.
+
+| Where | What happens |
+| --- | --- |
+| An editing tool (Write, Edit, MultiEdit, NotebookEdit) on a listed path in a public checkout: this checkout, a worktree of it, or a clone with a remote that names the public repository | Denied, naming the place to use: `node scripts/private-home.mjs write <private path> --from <file> -m <message>` |
+| `git push` of a commit that adds or changes a listed path, from an agent or a plain terminal (`.githooks/pre-push`, enabled by `pnpm install`, which sets `core.hooksPath`) | The push stops before anything leaves the machine, and the paths and their private places are printed |
+
+- **While the public tracker exists.** `.scratch/` and the three fixture folders are listed with "current files may change": a file that is on `development` can still be edited and pushed, a new file in them cannot. That includes new tickets and triage files: they go to `tracker/triage/` or `product/specs/<effort>/` in the private repository. Deleting is never stopped.
+- **History counts.** The hook reads every commit that the remote does not hold, so a commit that adds a file and a later one that removes it still stops the push. Take the file out of the commits, for example with a fresh branch from `origin/development`.
+- **Every remote but one is public.** Only a GitHub URL of a repository in `privateRepos` of the list is exempt; a mirror, a fork or a path that only looks like it is checked.
+- **It cannot run, it stops.** A broken list, no `node` on the `PATH`, a remote that does not answer or a ref that is not a commit stops the push. Nothing in CI is part of the stop.
+- **Skipping it.** `--no-verify` on a push, any `core.hooksPath` other than `.githooks`, `PATH` or `NODE_OPTIONS` on a push line, and shell commands that remove, empty, move, overwrite or `chmod` `.githooks` or `.git/config` are denied; the guard files check also watches `.githooks/**`. Before a push from a public checkout, the hook of that checkout must be in place and executable, or the push is denied with the command that installs it (`git config core.hooksPath .githooks`).
+- **Not covered.** A file written by a shell command is stopped at the push, not at the write. Pushes from a clone that is not public by its remote's URL, from an old branch of a person's terminal that predates the hook, or by GitHub's API and web pages are not seen. Text inside a file at an unlisted path is the publication judge (repo-boundary/03). Third-party material in documents at other paths (a legal assessment in `docs/adr/`) is not found by path.
+
 ## At session start
 
 `.claude/hooks/private-home.mjs` clones the folder when it is missing, else brings it up to date, and prints where it is. When it cannot (offline, no access, a conflict, another session writing) it says `not up to date` and why; work that does not need the private repository goes on. It never blocks the session: it waits at most five seconds for another session's lock, then says `busy`.

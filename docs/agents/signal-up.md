@@ -15,7 +15,7 @@ When you find work that is **out of scope** for the current ticket, file it so a
 
 ## Create contract
 
-One new file in `.scratch/triage/issues/`, named `YYYY-MM-DD-slug.md`. Do not edit tickets you did not create, except to link the new file from the current one.
+One new file in the private repository's `tracker/triage/`, named `YYYY-MM-DD-slug.md`, written with `node scripts/private-home.mjs write tracker/triage/<name> --from <file> -m <message>`. The public `.scratch/triage/issues/` takes no new file (`docs/agents/private-home.md`). Do not edit tickets you did not create, except to link the new file from the current one.
 
 **Required**
 
@@ -49,4 +49,4 @@ Origin: <effort>/NN
 - …
 ```
 
-Link the file under the current ticket's `## Notes` and commit it with the pull request.
+Link the file under the current ticket's `## Notes`. The private script commits and pushes it as it writes it, so it is not part of the pull request.

@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# Stops a push that would publish private material, from an agent or a plain terminal
+# (repo-boundary/02). Enabled by `pnpm install` (core.hooksPath). The rules are in
+# .claude/hooks/private-paths.mjs; a check that cannot run stops the push.
+
+unset NODE_OPTIONS NODE_PATH
+ROOT=$(git rev-parse --show-toplevel) || exit 1
+if ! command -v node >/dev/null 2>&1; then
+  echo "pre-push: cannot run the private-path check: node is not on the PATH. Nothing was pushed." >&2
+  exit 1
+fi
+exec node "$ROOT/.claude/hooks/private-paths.mjs" pre-push "$@"
