@@ -313,8 +313,8 @@ export function whyOnlyComment(finding, { files, since }) {
 
 const FINDING_FIELDS = ["title", "file", "side", "text", "input", "expected", "actual"];
 
-/** A finding as it is kept between rounds: the known fields only, and short. */
-export function keptFinding(id, finding) {
-  const fields = FINDING_FIELDS.map((key) => [key, word(finding[key]).slice(0, 300)]);
+/** A finding as it is kept between rounds: the known fields only, each at most `cap` long. */
+export function keptFinding(id, finding, cap = 300) {
+  const fields = FINDING_FIELDS.map((key) => [key, word(finding[key]).slice(0, cap)]);
   return { id, line: Number(finding.line), ...Object.fromEntries(fields) };
 }

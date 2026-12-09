@@ -94,6 +94,7 @@ The key file is still a secret a full-access agent can read; the damage is limit
 - A model outage or a 402 (low OpenRouter balance) leaves the check at `action_required`. Push, reopen or re-run the workflow; do not bypass.
 - The proof check shows that the cited line is real and that a reproduction is written down. It cannot run the reproduction, so it cannot tell a true one from a made-up one.
 - A defect no added or removed line shows (a missing test, a binary file, a file mode) can only be a comment.
+- The round state is trusted because the GitHub Actions app wrote it and the check run has the title `non-claude-review`. Any job that runs in this repository with `checks: write` can write such a run, so a workflow added to a pull request branch could forge one; only the rule that workflow files need Nicklas (CODEOWNERS) and the missing `workflows` permission of the agent app hold that back.
 - The round count belongs to the pull request. A new pull request starts at round 1; opening one to escape the limit is against the rule, and nothing stops it.
 - While `non-claude-review` is required with no bypass actor, GitHub will not queue a head whose check is not green. After the round limit, Nicklas's `merge <n>` is the decision; carrying it out needs a right only Nicklas has.
 - Attention paths live in two places (`CODEOWNERS`, `scripts/lib/review-risk.mjs`). A test keeps the risk list honest; keep CODEOWNERS in step by hand.

@@ -124,6 +124,8 @@ test("many long findings still leave a round state that can be read back", async
   it.push(guard(SECOND));
   const again = await it.run(...Array(6).fill(noAnswer.network));
   assert.match(again.prompt, /This is round 2/);
+  // Shortened, not dropped: the last finding of round 1 is still open in round 2.
+  assert.match(again.prompt, /"id":"R1-40"/);
 });
 
 // (d) One model per round.

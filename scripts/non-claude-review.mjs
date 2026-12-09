@@ -383,8 +383,12 @@ async function judgeHead(io, number, pr) {
     `## ${model}\n${answer}`,
     ...section("Calls without an answer", failures),
   ];
-  const state = { pr: Number(number), round, head: sha, verdict, summary, open: [...open] };
-  while (JSON.stringify(state).length > MAX_STATE_CHARS) state.open.pop();
+  const state = { pr: Number(number), round, head: sha, verdict, summary, open };
+  // Every open finding is kept: when the state is too long its fields get shorter first.
+  for (const cap of [300, 120, 40]) {
+    state.open = open.map((f) => keptFinding(f.id, f, cap));
+    if (JSON.stringify(state).length <= MAX_STATE_CHARS) break;
+  }
   return writeCheck(io, sha, verdict, summary, sections, state);
 }
 

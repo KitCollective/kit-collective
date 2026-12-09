@@ -1,6 +1,6 @@
 # One model reviews each round, a blocking finding carries proof, and three rounds end it
 
-Nicklas, 2026-12-09, through the Tech Lead; written down the same day (harness-v2/68). Status: accepted. Supersedes ADR-0085 point 3 where it adds a reviewer to a high-risk pull request. Builds on ADR-0085 point 7 (three rounds). The number 0088 is harness-v2/66's record, so this one is 0089.
+Nicklas, 2026-12-09, through the Tech Lead; written down the same day (harness-v2/68). Status: accepted. Supersedes ADR-0085 point 3 where it adds a reviewer to a high-risk pull request. Builds on ADR-0085 point 7 (three rounds). The number 0088 is kept for harness-v2/66's record.
 
 Review did not converge. Each round found something new, two models on a high-risk change doubled the chances of that, and an empty or late answer turned the check red without any finding. Nicklas asked that review stop finding new things every round, with at most three rounds before it comes to Nicklas.
 
@@ -17,7 +17,7 @@ Review did not converge. Each round found something new, two models on a high-ri
 
 **The proof check runs nothing.** The job holds the OpenRouter key, so it reads the diff through the API and never runs the pull request's code or a command a model wrote.
 
-**With a decided item** (harness-v2/66, ADR-0088): a point Nicklas decided does not block, and a finding that contests the decision is a comment. A hole in how it is implemented blocks like any other finding, with proof. Adding a decided item makes the pull request attention; it adds no reviewer.
+**With a decided item** (harness-v2/66, when it lands): a point Nicklas decided does not block, and a finding that contests the decision is a comment. A hole in how it is implemented blocks like any other finding, with proof. Adding a decided item makes the pull request attention; it adds no reviewer.
 
 ## Consequences
 
