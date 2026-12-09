@@ -1,6 +1,6 @@
 # Only Attention waits for Nicklas, and an unattended merge has no size limit
 
-Nicklas, 2026-12-08; written down in slack-bot/01. Status: accepted. Supersedes ADR-0085 point 5, ADR-0084 points 3 to 5 in part, ADR-0064 point 2, the size and risk class of ADR-0061 point 3 (d) and what its point 3 (g) counts.
+Nicklas, 2026-12-08 and 2026-12-09; written down in slack-bot/01. Status: accepted. Supersedes ADR-0085 point 5, ADR-0084 points 3 to 5 in part, ADR-0064 point 2, the size and risk class of ADR-0061 point 3 (d) and what its point 3 (g) counts.
 
 **Takes effect** when the milestone 2 gate change of the slack-bot effort merges. One week of waiting time is measured before that change is made. Until then today's rules apply: the attention triggers in `WORKFLOW.md`. From then the switch of ADR-0086 governs starts and unattended merges.
 
@@ -19,7 +19,7 @@ Too much waits for Nicklas. Only what is dangerous should.
 
 ## Paths per category
 
-A pull request is Attention when it changes a file that matches a path in either table below, or when a signal below applies. `**` spans folders and `*` stays inside one, as in `write-scope:`.
+A pull request is Attention when it changes a file that matches a path in either table below, or when a signal below applies. `**` spans folders and `*` stays inside one, as in `write-scope:`. A moved or renamed file counts under both its old and its new path, and a deleted file under the path it had.
 
 | Category | Paths | Signal when no path can mark it |
 | --- | --- | --- |
@@ -65,9 +65,10 @@ ADR-0085 points 4, 6 and 7 stand.
 
 - `.github/CODEOWNERS`, `scripts/lib/review-risk.mjs`, `WORKFLOW.md`, `docs/agents/issue-tracker.md` and the `kc-issue` gate change to match this record, together with the switch, the ceiling and the breaker, when it takes effect.
 - A file that holds both ordinary copy and legal text, such as a locale file, waits for Nicklas on any change.
-- A path list goes stale when code moves. Until the list is corrected, the ticket's Risk is what marks a file it misses.
+- A path list goes stale when code moves. The move itself waits, because it counts under the old path. Until the list is corrected, the ticket's Risk is what marks a later change to the file, or any file the list misses.
 
 ## Considered options
 
 - *Keep the wider list of ADR-0085:* the wait this removes.
+- *Every file on no list waits for Nicklas:* nearly every product change would wait, which is the wait this removes. The list is the rule (Nicklas, 2026-12-09). A file on no list is therefore not a change the gate cannot judge (point 4): the list and the ticket's Risk have judged it.
 - *A size limit on unattended merges:* it measures how large a change is, not how dangerous (ADR-0064).

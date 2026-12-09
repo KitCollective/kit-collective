@@ -55,7 +55,7 @@ Out-of-scope feature or optimisation. Same folder and status as signal-up, `Kind
 _Avoid_: more than one per run
 
 **Land**:
-A pull request with no Attention trigger merges through the merge queue; one with a trigger merges after Nicklas's `merge <n>`. The ticket is `merged` once the merge commit's checks are green. Which triggers apply is said under **Attention**.
+A pull request with no Attention trigger merges through the merge queue; one with a trigger merges after Nicklas's `merge <n>`. The ticket is `merged` once the merge commit's checks are green. Which triggers apply, and from when, is said under **Attention**: until ADR-0087 takes effect, they are the ones in `WORKFLOW.md`.
 _Avoid_: an Engineer or Reviewer thread merging, a merge outside the merge queue, landing to staging or production from a ticket
 
 **Promotion**:
@@ -71,7 +71,7 @@ The read-only agent that plans one issue before the implementer builds (`.agents
 _Avoid_: calling the lead "planner" (the planner claims and dispatches), a lead that writes code, stopping a run for a question the Lead can settle
 
 **Human call**:
-What only Nicklas decides, and so the only reason a run stops in `Approval`: changing an acceptance criterion or a product decision; a conflict with, or a gap in, the design lock; merging a pull request, or changing files, that the **Attention** list covers; a signal-up that changes priority. Max settles operations (a wider write-scope in the same area, a missing result line or receipt, another review round, a resume after a crash, a flaky test run once more and signalled up). The Lead settles the work inside the ticket (the plan, splitting it, choosing an approach the criteria allow, a neighbouring module the code needs).
+What only Nicklas decides, and so the only reason a run stops in `Approval`: changing an acceptance criterion or a product decision; a conflict with, or a gap in, the design lock; merging a pull request, or changing files, that the **Attention** list covers (until ADR-0087 takes effect: the attention triggers in `WORKFLOW.md`); a signal-up that changes priority. Max settles operations (a wider write-scope in the same area, a missing result line or receipt, another review round, a resume after a crash, a flaky test run once more and signalled up). The Lead settles the work inside the ticket (the plan, splitting it, choosing an approach the criteria allow, a neighbouring module the code needs).
 _Avoid_: `Approval` for anything Max or the Lead can settle
 
 **Review finding**:
