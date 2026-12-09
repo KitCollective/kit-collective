@@ -7,7 +7,8 @@ Only when Nicklas decided something the reviewer must not reopen: copy the block
 and keep it here, above the next heading (the section runs to the next # or ## heading, so a line after the
 last item breaks it). Rules: WORKFLOW.md, "Decided by Nicklas". A decided item does not block unless there is a
 concrete security flaw in the implementation. Every item needs a quote, a time and a link; an item the
-script cannot check does not count. Never write Nicklas's words for Nicklas.
+script cannot check goes to the reviewer as "not verified" and changes nothing about what blocks. Never write
+Nicklas's words for Nicklas.
 
 ## Decided by Nicklas
 

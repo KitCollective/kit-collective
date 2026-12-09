@@ -1,7 +1,11 @@
 /**
  * Which paths make a pull request an attention item (project rule: hooks, gates, CI, deploy,
  * auth, data, agent files). Mirrors `.github/CODEOWNERS`: the same list decides who must approve
- * (CODEOWNERS, enforced by the ruleset) and how many non-Claude reviewers run (this file).
+ * (CODEOWNERS, enforced by the ruleset) and how strict the review prompt is (this file). It never
+ * changes how many models review: one model per round (ADR-0089).
+ *
+ * The rest of the file is the review's rules, without any I/O: what counts as an answer, what
+ * counts as proof, and what changed since the previous verdict.
  */
 export const HIGH_RISK_PATTERNS = [
   /^\.claude\//,
@@ -116,6 +120,21 @@ export function notFromApprover(comment) {
   return null;
 }
 
+const UNCHECKABLE =
+  "this link cannot be checked (only a comment on this repository or an ADR file)";
+
+/**
+ * Sorts one item into `verified` (counts as a decision), `unverified` (well formed, but the link
+ * is of a kind nobody can check from here, such as the project chat: the reviewer is told it is
+ * only the author's claim) or `dropped` (fails a check, never shown as a decision).
+ * @returns {{ status: "verified" | "unverified" | "dropped", why?: string }}
+ */
+export function checkDecidedItem(item, read) {
+  const why = whyNotDecided(item, read);
+  if (!why) return { status: "verified" };
+  return { status: why === UNCHECKABLE ? "unverified" : "dropped", why };
+}
+
 /**
  * Deterministic check of one item, before any model sees it.
  * @param {{ decision?: string, quote?: string, time?: string, link?: string }} item
@@ -143,7 +162,7 @@ export function whyNotDecided(item, { repo, comment, baseFile }) {
   }
   const [, linkRepo, id] = COMMENT_LINK.exec(link) ?? [];
   if (linkRepo?.toLowerCase() !== repo.toLowerCase()) {
-    return "this link cannot be checked (only a comment on this repository or an ADR file)";
+    return UNCHECKABLE;
   }
   const found = comment(id);
   if (!found) return "no comment at the link";
@@ -155,8 +174,16 @@ export function whyNotDecided(item, { repo, comment, baseFile }) {
   );
 }
 
-/** Reviewer models, in order. High risk runs both; otherwise the first that answers. */
+/**
+ * The first gives the verdict. The second is asked only when the first gave no usable answer, never
+ * beside it.
+ */
 export const REVIEWERS = ["z-ai/glm-5.3-flash", "deepseek/deepseek-v4.1-flash-1017"];
+
+/** A round is a verdict from a usable answer. After this many, a red one ends the review. */
+export const MAX_ROUNDS = 3;
+/** The most findings one answer may hold; the round state keeps all of them (see keptFinding). */
+export const MAX_FINDINGS = 250;
 
 /**
  * Last line of the model's answer must be exactly `VERDICT: APPROVE` or `VERDICT: CHANGES`.
@@ -176,17 +203,286 @@ export function parseVerdict(text) {
   return last.endsWith("APPROVE") ? "approve" : "changes";
 }
 
+const isRecord = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
+
 /**
- * @param {{ model: string, verdict: "approve" | "changes" | "none" }[]} results
- * @param {boolean} highRisk
- * @returns {{ conclusion: "success" | "failure", summary: string }}
+ * A usable answer, or why it is none. The findings stand in one JSON block directly before the
+ * verdict line. Only a plain approval may leave the block out, and only when there is no earlier
+ * finding to answer for.
+ * @param {string} text
+ * @param {string[]} earlier ids of the open findings; each must be named in `open` or `fixed`
+ * @returns {{ verdict: string, findings: object[], open: string[] } | { problem: string }}
  */
-export function decide(results, highRisk) {
-  const need = highRisk ? REVIEWERS.length : 1;
-  const approvals = results.filter((r) => r.verdict === "approve");
-  const blocked = results.filter((r) => r.verdict === "changes");
-  const line = results.map((r) => `${r.model}: ${r.verdict}`).join("; ");
-  if (blocked.length > 0) return { conclusion: "failure", summary: `Changes requested (${line})` };
-  if (approvals.length >= need) return { conclusion: "success", summary: `Approved (${line})` };
-  return { conclusion: "failure", summary: `Not enough approvals, need ${need} (${line})` };
+export function parseAnswer(text, earlier = []) {
+  const verdict = parseVerdict(text);
+  if (verdict === "none") return { problem: "no verdict line at the end" };
+  const lines = text
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter((l) => l && !l.startsWith("```"));
+  const marks = (mark) => lines.flatMap((l, i) => (l === mark ? [i] : []));
+  const begins = marks("BEGIN FINDINGS");
+  const ends = marks("END FINDINGS");
+  if (begins.length === 0 && ends.length === 0) {
+    if (verdict === "changes" || earlier.length) return { problem: "no findings block" };
+    return { verdict, findings: [], open: [] };
+  }
+  if (begins.length !== 1 || ends.length !== 1 || ends[0] !== lines.length - 2) {
+    return { problem: "not one findings block directly before the verdict line" };
+  }
+  let data;
+  try {
+    data = JSON.parse(lines.slice(begins[0] + 1, ends[0]).join("\n"));
+  } catch {
+    return { problem: "the findings block is not JSON" };
+  }
+  const { findings, open = [], fixed = [] } = isRecord(data) ? data : {};
+  if (!Array.isArray(findings) || !findings.every(isRecord)) {
+    return { problem: "the findings block has no list of findings" };
+  }
+  if (!Array.isArray(open) || !Array.isArray(fixed)) {
+    return { problem: "`open` and `fixed` must be lists" };
+  }
+  // The round state keeps every open finding, so an answer with more than it can hold is no answer.
+  if (findings.length > MAX_FINDINGS) return { problem: `more than ${MAX_FINDINGS} findings` };
+  const unanswered = earlier.find((id) => open.includes(id) === fixed.includes(id));
+  if (unanswered) return { problem: `does not say whether ${unanswered} is fixed` };
+  return { verdict, findings, open: earlier.filter((id) => open.includes(id)) };
+}
+
+/** A path as git writes it in a diff header: perhaps quoted, with octal bytes. */
+function diffPath(raw) {
+  let path = raw.replace(/\t$/, "");
+  if (path.startsWith('"') && path.endsWith('"')) {
+    const escapes = { t: "\t", n: "\n" };
+    const parts = path.slice(1, -1).matchAll(/\\([0-7]{3})|\\(.)|([^\\]+)/g);
+    const bytes = [...parts].map(([, octal, escaped, plain]) =>
+      octal
+        ? Buffer.from([Number.parseInt(octal, 8)])
+        : Buffer.from(plain ?? escapes[escaped] ?? escaped),
+    );
+    path = Buffer.concat(bytes).toString("utf8");
+  }
+  return path === "/dev/null" ? null : path.replace(/^[ab]\//, "");
+}
+
+/**
+ * A unified diff as files with numbered lines. A removed line carries the old file's number, every
+ * other line the new file's.
+ * @param {string} diff
+ */
+export function parseDiff(diff) {
+  const files = [];
+  let file = null;
+  let oldNo = 0;
+  let newNo = 0;
+  let oldLeft = 0;
+  let newLeft = 0;
+  for (const row of diff.split("\n")) {
+    // Inside a hunk the counts decide, so a removed line that starts with `--` is not a header.
+    if (oldLeft > 0 || newLeft > 0) {
+      if (row.startsWith("\\")) continue;
+      const sign = row.startsWith("+") || row.startsWith("-") ? row[0] : " ";
+      file.lines.push({ sign, text: row.slice(1), line: sign === "-" ? oldNo : newNo });
+      if (sign !== "+") {
+        oldNo += 1;
+        oldLeft -= 1;
+      }
+      if (sign !== "-") {
+        newNo += 1;
+        newLeft -= 1;
+      }
+      continue;
+    }
+    const header = /^diff --git ("?a\/.*?"?) ("?b\/.*?"?)$/.exec(row);
+    if (header) {
+      file = { oldPath: diffPath(header[1]), path: diffPath(header[2]), meta: [], lines: [] };
+      files.push(file);
+      continue;
+    }
+    if (!file) continue;
+    const hunk = /^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/.exec(row);
+    if (hunk) {
+      [oldNo, newNo] = [Number(hunk[1]), Number(hunk[3])];
+      [oldLeft, newLeft] = [Number(hunk[2] ?? 1), Number(hunk[4] ?? 1)];
+    } else if (row.startsWith("--- ")) {
+      file.oldPath = diffPath(row.slice(4)) ?? file.oldPath;
+    } else if (row.startsWith("+++ ")) {
+      file.path = diffPath(row.slice(4)) ?? file.path;
+    } else if (row.startsWith("rename from ")) {
+      file.oldPath = diffPath(row.slice("rename from ".length));
+    } else if (row.startsWith("rename to ")) {
+      file.path = diffPath(row.slice("rename to ".length));
+    } else if (row && !row.startsWith("\\")) {
+      file.meta.push(row);
+    }
+  }
+  return files;
+}
+
+const MAX_COMPARED_CELLS = 16_000_000;
+
+/**
+ * The lines two versions of a file's diff share, as two sets of indexes (longest common
+ * subsequence). Context weighs double, so that a changed line that moved past a context line counts
+ * as changed.
+ */
+function sharedLines(before, after) {
+  const same = (i, j) => before[i].sign === after[j].sign && before[i].text === after[j].text;
+  const weight = (i) => (before[i].sign === " " ? 2 : 1);
+  const kept = [new Set(), new Set()];
+  const keep = (i, j) => {
+    kept[0].add(i);
+    kept[1].add(j);
+  };
+  let from = 0;
+  while (from < before.length && from < after.length && same(from, from)) {
+    keep(from, from);
+    from += 1;
+  }
+  let n = before.length;
+  let m = after.length;
+  while (n > from && m > from && same(n - 1, m - 1)) {
+    n -= 1;
+    m -= 1;
+    keep(n, m);
+  }
+  // A window this big is not compared exactly: all of it counts as changed, which only widens
+  // what may block. It keeps the job from running out of memory on a diff of many short lines.
+  if ((n - from) * (m - from) > MAX_COMPARED_CELLS) return kept;
+  const width = m - from + 1;
+  const best = new Uint32Array((n - from + 1) * width);
+  const at = (i, j) => (i - from) * width + (j - from);
+  for (let i = n - 1; i >= from; i -= 1) {
+    for (let j = m - 1; j >= from; j -= 1) {
+      const skip = Math.max(best[at(i + 1, j)], best[at(i, j + 1)]);
+      best[at(i, j)] = same(i, j) ? Math.max(skip, best[at(i + 1, j + 1)] + weight(i)) : skip;
+    }
+  }
+  let i = from;
+  let j = from;
+  while (i < n && j < m) {
+    if (same(i, j) && best[at(i, j)] === best[at(i + 1, j + 1)] + weight(i)) {
+      keep(i, j);
+      i += 1;
+      j += 1;
+    } else if (best[at(i, j)] === best[at(i + 1, j)]) i += 1;
+    else j += 1;
+  }
+  return kept;
+}
+
+/** What identifies a file beside its lines: names, mode and, without lines, the blob ids. */
+const fileMeta = (file) =>
+  JSON.stringify([
+    file.oldPath,
+    file.lines.length
+      ? file.meta.filter((row) => !/^(index|similarity|dissimilarity) /.test(row))
+      : file.meta,
+  ]);
+
+/**
+ * What changed in the pull request's own diff between two heads. Both diffs are against the base,
+ * so lines that came in with a merge of the base are in neither.
+ * @returns {{ changed: Set<object>, withdrawn: object[], same: boolean }} `changed` holds the
+ *   added and removed lines of `after` that `before` did not hold; `withdrawn` the lines `before`
+ *   added that are gone again.
+ */
+export function changedSince(before, after) {
+  const changed = new Set();
+  const withdrawn = [];
+  let same = before.length === after.length;
+  const earlier = new Map(before.map((file) => [file.path, file]));
+  const takeBack = (file, line) => {
+    same = false;
+    if (line.sign === "+") withdrawn.push({ ...line, sign: "-", file: file.path, gone: true });
+  };
+  for (const file of after) {
+    const old = earlier.get(file.path);
+    earlier.delete(file.path);
+    if (!old || fileMeta(old) !== fileMeta(file)) same = false;
+    const [oldKept, newKept] = sharedLines(old?.lines ?? [], file.lines);
+    file.lines.forEach((line, i) => {
+      if (line.sign !== " " && !newKept.has(i)) changed.add(line);
+    });
+    old?.lines.forEach((line, i) => {
+      if (line.sign !== " " && !oldKept.has(i)) takeBack(old, line);
+    });
+  }
+  for (const file of earlier.values()) {
+    for (const line of file.lines) if (line.sign !== " ") takeBack(file, line);
+  }
+  return { changed, withdrawn, same: same && changed.size === 0 };
+}
+
+/** The diff as the reviewer reads it: every line with its number, `*` on what changed. */
+export function numberedDiff(files, changed) {
+  return files
+    .map((file) =>
+      [
+        `diff --git a/${file.oldPath} b/${file.path}`,
+        ...file.meta,
+        ...file.lines.map((l) => `${changed?.has(l) ? "*" : ""}${l.sign} ${l.line}|${l.text}`),
+      ].join("\n"),
+    )
+    .join("\n");
+}
+
+const SIGNS = { added: "+", removed: "-" };
+const word = (value) => (typeof value === "string" ? value.trim() : "");
+
+const MARKERS = /BEGIN FINDINGS|END FINDINGS|^\s*VERDICT:/im;
+const PROOF_FIELDS = ["text", "input", "expected", "actual"];
+
+/**
+ * The proof check. No code of the pull request and no command the model wrote is ever run: the
+ * finding must point at a real added or removed line and say how to reproduce it.
+ * @param {object} finding
+ * @param {{ files: object[], since: ReturnType<typeof changedSince> | null }} diff `since` is null
+ *   when the whole diff is under review
+ * @returns {string | null} why it is only a comment, or null when it blocks
+ */
+export function whyOnlyComment(finding, { files, since }) {
+  const named = files.filter((f) => f.path === finding.file || f.oldPath === finding.file);
+  const gone = since?.withdrawn.filter((l) => l.file === finding.file) ?? [];
+  if (named.length === 0 && gone.length === 0) return "the file is not in the diff";
+  const sign = SIGNS[finding.side];
+  if (!sign) return "the side is not added or removed";
+  const there = [...named.flatMap((f) => f.lines), ...gone].filter(
+    (l) => l.sign === sign && l.line === Number(finding.line),
+  );
+  if (there.length === 0) return `no ${finding.side} line ${finding.line} in that file`;
+  const quoted = word(finding.text);
+  const hits = there.filter((l) => {
+    const text = l.text.trim();
+    return text && (quoted === text || quoted === `${sign}${l.text}`.trim());
+  });
+  if (hits.length === 0) return "the line text does not match";
+  // Text the diff's author wrote must not pass for the proof by looking like the answer's own block.
+  if (MARKERS.test(PROOF_FIELDS.map((key) => String(finding[key] ?? "")).join("\n"))) {
+    return "the proof quotes the markers of the answer";
+  }
+  const [input, expected, actual] = [finding.input, finding.expected, finding.actual].map(word);
+  if (!input || !expected || !actual) return "no reproduction (input, expected, actual)";
+  if (expected === actual) return "expected and actual are the same";
+  if (since && !hits.some((l) => l.gone || since.changed.has(l))) {
+    return "on a line unchanged since the previous verdict";
+  }
+  return null;
+}
+
+const FINDING_FIELDS = ["title", "file", "side", "text", "input", "expected", "actual"];
+/** What stays of a finding when nothing else fits: where it is, so the model can still look. */
+const PLACE = { file: 80, side: 8 };
+
+/**
+ * A finding as it is kept between rounds: the known fields only, each at most `cap` long. With
+ * a `cap` of 0 only the place stays (file, side, line); the rest is left out, not emptied.
+ */
+export function keptFinding(id, finding, cap = 300) {
+  const fields = FINDING_FIELDS.flatMap((key) => {
+    const room = cap || PLACE[key];
+    return room ? [[key, word(finding[key]).slice(0, Math.max(room, PLACE[key] ?? 0))]] : [];
+  });
+  return { id, line: Number(finding.line), ...Object.fromEntries(fields) };
 }
