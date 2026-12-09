@@ -618,6 +618,19 @@ describe("a push from a public checkout without the hook is denied before it run
     denies(guard("git push origin HEAD", committed));
   });
 
+  test("with no record of the integration branch there is no shim to compare with", () => {
+    const dir = checkout();
+    const reason = () =>
+      spawnSync("node", [join(dir, ".claude/hooks/private-paths.mjs"), "unhooked", dir], {
+        cwd: dir,
+        env: ENV,
+        encoding: "utf8",
+      }).stdout;
+    assert.equal(reason(), "");
+    git(dir, "update-ref", "-d", `refs/remotes/origin/${LIST.integrationBranch}`);
+    assert.match(reason(), /pre-push/);
+  });
+
   test("a push is not allowed when the command cannot be read", { skip: !POSIX }, () => {
     const dir = checkout();
     const fake = join(scratch, "fake-node");

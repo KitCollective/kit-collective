@@ -262,13 +262,18 @@ function prePush(url) {
  * commit on the agent's own branch is no anchor, because an editing tool can write the file and
  * `git commit` it. A file in the working tree is no source either. */
 function trustedShim(list) {
-  for (const ref of [`refs/remotes/origin/${list.integrationBranch}`, "HEAD"]) {
-    const shown = git(ROOT, ["show", `${ref}:.githooks/pre-push`]);
-    if (shown.ok) {
-      return shown.out;
-    }
+  const lane = `refs/remotes/origin/${list.integrationBranch}`;
+  const there = git(ROOT, ["show", `${lane}:.githooks/pre-push`]);
+  if (there.ok) {
+    return there.out;
   }
-  return undefined;
+  // A branch that has no shim yet is the one that adds it. A branch with no record at all of the
+  // integration branch (the reference deleted) has nothing to compare with.
+  if (!git(ROOT, ["rev-parse", "--verify", "-q", lane]).ok) {
+    return undefined;
+  }
+  const here = git(ROOT, ["show", "HEAD:.githooks/pre-push"]);
+  return here.ok ? here.out : undefined;
 }
 
 function unhooked(dir) {

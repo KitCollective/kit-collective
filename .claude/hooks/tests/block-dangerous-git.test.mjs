@@ -353,6 +353,8 @@ const SKIPS_THE_HOOK = [
   "printf -v PATH %s /tmp/x; git push origin claude/x",
   "read PATH <<< /tmp/x && git push origin claude/x",
   "echo ${PATH:=/tmp/x}; git push origin claude/x",
+  "git config --file .git/config core.hooksPath .githooks",
+  "git config --file=.git/config core.hooksPath .githooks",
   "git config --add core.hooksPath .githooks",
   "git config --global core.hooksPath .githooks",
   "git config -f .git/config core.hooksPath x",
