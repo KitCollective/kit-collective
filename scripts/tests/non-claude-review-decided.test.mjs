@@ -3,7 +3,7 @@ import "./offline-github.mjs";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { APPROVER_GITHUB_ID } from "../lib/review-risk.mjs";
+import { APPROVER_GITHUB_ID, notFromApprover } from "../lib/review-risk.mjs";
 import { queue, review } from "../non-claude-review.mjs";
 
 const REPO = "KitCollective/kit-collective";
@@ -80,7 +80,12 @@ function github({
     if (path.startsWith(`repos/${REPO}/issues/${NUMBER}/comments`)) {
       return prComments.map((c) => JSON.stringify(c)).join("\n");
     }
-    if (path.includes("/check-runs")) return JSON.stringify({ check_runs: checks });
+    if (path.includes("/check-runs")) {
+      // GitHub answers 100 runs a page; only `--paginate` reaches the rest.
+      return args.includes("--paginate")
+        ? checks.map((c) => JSON.stringify(c)).join("\n")
+        : JSON.stringify({ check_runs: checks.slice(0, 100) });
+    }
     if (path.includes("/compare/")) {
       return JSON.stringify({
         commits: [{ commit: { message: `Merge pull request #${NUMBER} from x` } }],
@@ -428,4 +433,49 @@ test("queue: a later failed review on the same head beats an earlier approval", 
   const skipped = run(3, "skipped", "2026-12-09T04:00:00Z");
   assert.equal(runQueue({ checks: [approved, skipped] }), true);
   assert.equal(runQueue({ checks: [skipped] }), false);
+});
+
+test("queue: a verdict past the first page of check runs is still the latest", () => {
+  const run = (id, conclusion, completed_at) => ({
+    id,
+    conclusion,
+    completed_at,
+    external_id: "",
+    app: { slug: "github-actions" },
+  });
+  const old = Array.from({ length: 100 }, (_, i) => run(i, "success", "2026-12-09T02:00:00Z"));
+  assert.equal(runQueue({ checks: [...old, run(101, "failure", "2026-12-09T03:00:00Z")] }), false);
+});
+
+test("the digest fits GitHub's `external_id`", async () => {
+  const { check } = await runReview({ body: bodyWith(item({})) });
+  assert.match(check.external_id, /^decided:[0-9a-f]{32}$/);
+});
+
+// Withdrawing the words withdraws the approval that rested on them.
+for (const [name, comments] of [
+  ["edited", { [COMMENT_ID]: comment({ updated_at: "2026-12-09T03:00:00Z" }) }],
+  ["deleted", {}],
+]) {
+  test(`queue: an approval does not carry over when the quoted comment is ${name}`, async () => {
+    const text = section(item({}));
+    const world = { files: [[ADR]], head: { [ADR]: text }, base: { [ADR]: text } };
+    const checks = [await reviewed(world)];
+    assert.equal(runQueue({ ...world, checks }), true);
+    assert.equal(runQueue({ ...world, checks, comments }), false);
+  });
+}
+
+// Recorded from `gh api users/eskobar95`, not derived from the constant the script uses.
+test("Nicklas's account is the one whose comment counts", () => {
+  const recorded = { login: "eskobar95", id: 156617034, type: "User" };
+  assert.equal(notFromApprover(comment({ user: recorded })), null);
+});
+
+test("queue: the approval does not carry over when the base gains the same section", async () => {
+  const text = section(item({}));
+  const world = { files: [[ADR]], head: { [ADR]: text } };
+  const checks = [await reviewed(world)];
+  assert.equal(runQueue({ ...world, checks }), false, "waits for the merge comment");
+  assert.equal(runQueue({ ...world, checks, base: { [ADR]: text } }), false);
 });

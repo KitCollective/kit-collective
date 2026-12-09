@@ -184,8 +184,7 @@ function changedFiles({ gh, repo }, number) {
 
 /**
  * Every `## Decided by Nicklas` the pull request carries: its description and the ADRs it touches,
- * read at the head. `digest` names exactly what was read, and `attention` says that the pull
- * request adds or changes a decided item.
+ * read at the head. `attention` says that the pull request adds or changes a decided item.
  */
 function decidedIn(io, pr, files) {
   const body = readDecided(pr.body);
@@ -201,17 +200,26 @@ function decidedIn(io, pr, files) {
     else if (!head.section) continue;
     sources.push({ where: path, ...head });
   }
-  const read = JSON.stringify(sources.map((source) => [source.where, source.section]));
-  return {
-    sources,
+  return { sources, attention, description: body.section ? body.rest : (pr.body ?? "") };
+}
+
+/**
+ * Names what a verdict rested on: the sections, whether they were new, and the items that counted.
+ * It goes in the check's `external_id`, so it stays short.
+ */
+function decidedDigest({ sources, attention }, applied) {
+  if (sources.length === 0) return "";
+  const rested = JSON.stringify([
     attention,
-    digest: sources.length ? `decided:${createHash("sha256").update(read).digest("hex")}` : "",
-    description: body.section ? body.rest : (pr.body ?? ""),
-  };
+    sources.map((source) => [source.where, source.section]),
+    applied.map((item) => [item.where, item.decision, item.quote, item.link]),
+  ]);
+  return `decided:${createHash("sha256").update(rested).digest("hex").slice(0, 32)}`;
 }
 
 /** Checks every item. Returns the ones that count and what the verdict says about all of them. */
-function checkDecided(io, pr, { sources }) {
+function checkDecided(io, pr, decided) {
+  const { sources } = decided;
   const { ghJson, repo } = io;
   const read = {
     repo,
@@ -229,7 +237,8 @@ function checkDecided(io, pr, { sources }) {
       else applied.push({ ...item, where });
     }
   }
-  if (sources.length === 0) return { applied, summary: "", report: [] };
+  const digest = decidedDigest(decided, applied);
+  if (sources.length === 0) return { applied, digest, summary: "", report: [] };
   const summary = [
     `. Decided by Nicklas: ${applied.length} applied, ${dropped.length} not counted.`,
     unparsed.length ? " A section could not be parsed; nothing in it is applied." : "",
@@ -244,7 +253,7 @@ function checkDecided(io, pr, { sources }) {
     ...list("Not counted:", dropped),
     ...list("Could not be parsed:", unparsed),
   ];
-  return { applied, summary, report: [report.join("\n")] };
+  return { applied, digest, summary, report: [report.join("\n")] };
 }
 
 function writeCheck({ gh, repo }, sha, conclusion, summary, text, externalId) {
@@ -277,7 +286,7 @@ export async function review(number, deps = {}) {
     writeCheck(io, sha, "failure", "Diff too large for an automated review; split the PR.", "");
     return "failure";
   }
-  const { applied, summary: decidedSummary, report } = checkDecided(io, pr, decided);
+  const { applied, digest, summary: decidedSummary, report } = checkDecided(io, pr, decided);
   const text = prompt(pr, decided.description, diff, highRisk, applied);
   const results = [];
   const notes = [...report];
@@ -306,7 +315,7 @@ export async function review(number, deps = {}) {
     conclusion,
     `${highRisk ? "High risk. " : ""}${summary}${decidedSummary}${wait}`,
     notes.join("\n\n"),
-    decided.digest,
+    digest,
   );
   console.log(`${CHECK_NAME} ${conclusion}: ${summary}`);
   return conclusion;
@@ -319,34 +328,35 @@ const latestVerdict = (runs) =>
     .sort((a, b) => a.completed_at.localeCompare(b.completed_at) || a.id - b.id)
     .at(-1);
 
-/** Nicklas's own `merge <n>` on the pull request, written after the review it answers. */
-function saidMerge({ gh, repo }, number, after) {
-  return gh([
-    "--paginate",
-    `repos/${repo}/issues/${number}/comments?per_page=100`,
-    "--jq",
-    ".[] | @json",
-  ])
+/** Every item of a paginated list, one JSON object per line. */
+const ghLines = ({ gh }, path, jq) =>
+  gh(["--paginate", path, "--jq", jq])
     .split("\n")
     .filter(Boolean)
-    .map((line) => JSON.parse(line))
-    .some(
-      (c) => c.body?.trim() === `merge ${number}` && c.created_at > after && !notFromApprover(c),
-    );
+    .map((line) => JSON.parse(line));
+
+/** Nicklas's own `merge <n>` on the pull request, written after the review it answers. */
+function saidMerge(io, number, after) {
+  return ghLines(io, `repos/${io.repo}/issues/${number}/comments?per_page=100`, ".[] | @json").some(
+    (c) => c.body?.trim() === `merge ${number}` && c.created_at > after && !notFromApprover(c),
+  );
 }
 
 /** Why this pull request may not merge, or null. */
 function queueBlock(io, number) {
   const { ghJson, repo } = io;
   const pr = ghJson([`repos/${repo}/pulls/${number}`]);
-  const runs = ghJson([
+  const runs = ghLines(
+    io,
     `repos/${repo}/commits/${pr.head.sha}/check-runs?check_name=${CHECK_NAME}&filter=all&per_page=100`,
-  ]);
-  const verdict = latestVerdict(runs.check_runs);
+    ".check_runs[] | @json",
+  );
+  const verdict = latestVerdict(runs);
   if (verdict?.conclusion !== "success") return `has no successful ${CHECK_NAME} on ${pr.head.sha}`;
   const decided = decidedIn(io, pr, changedFiles(io, number));
-  if ((verdict.external_id ?? "") !== decided.digest) {
-    return "changed `Decided by Nicklas` after the review; push to have it reviewed again";
+  // Checked again now: a comment edited or deleted since the review no longer carries it.
+  if ((verdict.external_id ?? "") !== checkDecided(io, pr, decided).digest) {
+    return "changed `Decided by Nicklas`, or a comment behind it, after the review; push to have it reviewed again";
   }
   if (decided.attention && !saidMerge(io, number, verdict.completed_at)) {
     return `adds or changes a decided item: it needs Nicklas's own \`merge ${number}\` comment after the review`;

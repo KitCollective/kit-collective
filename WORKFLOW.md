@@ -64,7 +64,7 @@ The CI reviewer remembers nothing between rounds, so it can reopen what Nicklas 
   Link: https://github.com/<owner>/<repo>/pull/<n>#issuecomment-<id>
 ```
 
-The section runs to the next heading, so put it above one: any other line in it, a footer included, makes it unparsable.
+The section runs to the next `#` or `##` heading, so put it above one: any other line in it, a footer included, makes it unparsable.
 
 **The rule:** a decided item does not block. The reviewer may disagree in a non-blocking note. It blocks only on a concrete security flaw in how the decision is implemented, such as a bypass, a missing check or a leak. Disagreeing with the decision itself never blocks. A Reviewer thread applies the same rule to the items the `non-claude-review` check lists as applied.
 
@@ -75,7 +75,7 @@ The section runs to the next heading, so put it above one: any other line in it,
 
 Nothing else can be checked, a project chat or T3 thread message included. Such an item is not applied, and the verdict names it with the reason. To make it count, Nicklas writes the sentence as a comment themselves; an agent never writes it for them, and a relayed decision counts only through one of the two links. A section that cannot be parsed applies nothing, and the review runs as usual.
 
-**It cannot be widened quietly.** A pull request that adds or changes a decided item is attention by itself: both reviewers run, and the merge queue refuses it until Nicklas comments exactly `merge <n>` on the pull request after the passing review. A section changed after a review voids that review: push, so the head is reviewed again.
+**It cannot be widened quietly.** A pull request that adds or changes a decided item is attention by itself: both reviewers run, and the merge queue refuses it until Nicklas comments exactly `merge <n>` on the pull request after the passing review. A section changed after a review, or a quoted comment edited or deleted, voids that review: push, so the head is reviewed again.
 
 ## Landing
 

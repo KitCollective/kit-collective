@@ -4,6 +4,8 @@ Nicklas, 2026-12-06 (the orchestrator) and 2026-12-07 (auto-merge); written down
 
 Work ran through an orchestrator thread: it queued tickets, started a root thread per issue, received one-line statuses and kept the run log. Nicklas phased it out. The Tech Lead starts the threads itself, and nothing in a thread has to be remembered by another thread. On 2026-12-07 Nicklas also decided that auto-merge is allowed unless a change really needs his attention ("auto merge skal være tilladt ved mindre det virkelig har brug for min attention").
 
+Note, 2026-12-09 (harness-v2/66): ADR-0088 adds one trigger to point 5, a `## Decided by Nicklas` item added or changed, and for those pull requests the "merge <n>" is a comment on the pull request. The text below is unchanged.
+
 ## Decision
 
 1. **No orchestrator thread.** The Tech Lead starts Engineer and Reviewer threads directly, with full access through T3. No thread routes work for other threads.
