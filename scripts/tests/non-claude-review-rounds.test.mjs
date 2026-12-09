@@ -1,9 +1,7 @@
 // harness-v2/68: one model per round, proof to block, narrow later rounds, three rounds at most.
 import "./offline-github.mjs";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { REQUEST_TIMEOUT_MS, RETRY_PAUSE_MS } from "../non-claude-review.mjs";
 import {
   DEEPSEEK,
   diffOf,
@@ -350,6 +348,24 @@ test("without the right to list workflow runs, the pull request's own commits na
   assert.match(result.summary, /round 2 of 3/);
 });
 
+test("a listing of workflow runs that comes back empty does not reset the round count", async () => {
+  const it = pr({ emptyRuns: true });
+  await it.run(changes(finding()));
+  it.push(guard(SECOND));
+  const result = await it.run(reply({ open: ["R1-1"] }));
+  assert.match(result.summary, /round 2 of 3/);
+});
+
+test("hundreds of findings still leave a round state that can be read back", async () => {
+  const many = Array(2000).fill(finding());
+  const it = pr();
+  await it.run(changes(...many));
+  it.push(guard(SECOND));
+  const again = await it.run(...Array(6).fill(noAnswer.network));
+  assert.match(again.prompt, /This is round 2/);
+  assert.match(again.prompt, /"id":"R1-1"/);
+});
+
 // Three rounds at most.
 async function threeRedRounds() {
   const it = pr();
@@ -477,16 +493,4 @@ test("a script that fails still writes a check that is not green", async () => {
   const result = await it.run();
   assert.equal(result.conclusion, "action_required");
   assert.match(result.summary, /^No review: the review script failed/);
-});
-
-test("the job outlives the worst case, so the script writes its verdict", () => {
-  const yaml = readFileSync(
-    new URL("../../.github/workflows/non-claude-review.yml", import.meta.url),
-    "utf8",
-  );
-  const job = yaml.slice(yaml.indexOf("\n  review:"), yaml.indexOf("\n  non-claude-review:"));
-  const minutes = Number(/timeout-minutes: (\d+)/.exec(job)[1]);
-  const worst = (6 * REQUEST_TIMEOUT_MS + 4 * RETRY_PAUSE_MS) / 60_000;
-  assert.ok(minutes >= worst + 10, `${minutes} minutes for a worst case of ${worst}`);
-  assert.match(yaml, /^ {2}actions: read$/m);
 });

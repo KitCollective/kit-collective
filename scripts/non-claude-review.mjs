@@ -233,16 +233,18 @@ function readState(text) {
  * a head that a force push removed from the branch still counts its round.
  */
 function previousRound(io, number, pr) {
-  let ran;
+  // The pull request's own commits always name heads; the workflow's runs add a head that a force
+  // push removed. The runs may be unreadable (no `actions: read`) or come back empty.
+  let ran = io.ghLines(`repos/${io.repo}/pulls/${number}/commits?per_page=100`, ".[].sha");
   try {
-    ran = io.ghLines(
-      `repos/${io.repo}/actions/workflows/${WORKFLOW_FILE}/runs?branch=${encodeURIComponent(pr.head.ref)}&event=pull_request_target&per_page=100`,
-      ".workflow_runs[].head_sha",
+    ran = ran.concat(
+      io.ghLines(
+        `repos/${io.repo}/actions/workflows/${WORKFLOW_FILE}/runs?branch=${encodeURIComponent(pr.head.ref)}&event=pull_request_target&per_page=100`,
+        ".workflow_runs[].head_sha",
+      ),
     );
   } catch {
-    // The workflow may lack `actions: read`. The pull request's own commits then name the heads;
-    // only a head a force push removed is missed.
-    ran = io.ghLines(`repos/${io.repo}/pulls/${number}/commits?per_page=100`, ".[].sha");
+    // Only a head that a force push removed is then missed.
   }
   return (
     [...new Set([pr.head.sha, ...ran])]
@@ -389,6 +391,8 @@ async function judgeHead(io, number, pr) {
     state.open = open.map((f) => keptFinding(f.id, f, cap));
     if (JSON.stringify(state).length <= MAX_STATE_CHARS) break;
   }
+  // Past that, the last findings are left out of the state (they stand in the check text).
+  while (JSON.stringify(state).length > MAX_STATE_CHARS) state.open.pop();
   return writeCheck(io, sha, verdict, summary, sections, state);
 }
 

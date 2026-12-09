@@ -172,6 +172,8 @@ export function parseDiff(diff) {
   return files;
 }
 
+const MAX_COMPARED_CELLS = 16_000_000;
+
 /**
  * The lines two versions of a file's diff share, as two sets of indexes (longest common
  * subsequence). Context weighs double, so that a changed line that moved past a context line counts
@@ -197,6 +199,9 @@ function sharedLines(before, after) {
     m -= 1;
     keep(n, m);
   }
+  // A window this big is not compared exactly: all of it counts as changed, which only widens
+  // what may block. It keeps the job from running out of memory on a diff of many short lines.
+  if ((n - from) * (m - from) > MAX_COMPARED_CELLS) return kept;
   const width = m - from + 1;
   const best = new Uint32Array((n - from + 1) * width);
   const at = (i, j) => (i - from) * width + (j - from);

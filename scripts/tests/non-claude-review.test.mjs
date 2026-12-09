@@ -1,7 +1,7 @@
 import "./offline-github.mjs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { highRiskFiles, parseDiff, parseVerdict } from "../lib/review-risk.mjs";
+import { changedSince, highRiskFiles, parseDiff, parseVerdict } from "../lib/review-risk.mjs";
 
 test("verdict must be the single last line", () => {
   assert.equal(parseVerdict("ok\nVERDICT: APPROVE"), "approve");
@@ -62,4 +62,24 @@ test("a diff keeps each side's line numbers, and a hunk line is never read as a 
   assert.equal(quoted.path, "æ.ts");
   assert.deepEqual(quoted.lines, [{ sign: "+", text: "one", line: 1 }]);
   assert.deepEqual([renamed.oldPath, renamed.path, renamed.lines], ["old name", "new name", []]);
+});
+
+test("a window too big to compare exactly counts as changed, so it cannot run the job out of memory", () => {
+  const diffOf = (count, edited) =>
+    parseDiff(
+      [
+        "diff --git a/x.mjs b/x.mjs",
+        "--- a/x.mjs",
+        "+++ b/x.mjs",
+        `@@ -0,0 +1,${count} @@`,
+        ...Array.from(
+          { length: count },
+          (_, i) => `+${(i === 0 || i === count - 1) && edited ? "edited" : `line${i}`}`,
+        ),
+        "",
+      ].join("\n"),
+    );
+  const changed = (count) => changedSince(diffOf(count, false), diffOf(count, true)).changed.size;
+  assert.equal(changed(100), 2);
+  assert.equal(changed(4100), 4100);
 });
