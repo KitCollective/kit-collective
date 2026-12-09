@@ -75,7 +75,7 @@ What only Nicklas decides, and so the only reason a run stops in `Approval`: cha
 _Avoid_: `Approval` for anything Max or the Lead can settle
 
 **Review finding**:
-One item a Reviewer gives on a red review: the file and line, what is wrong, and what green looks like so it can be checked, marked `gating` or `nit`. Only `gating` findings keep the review red. The Engineer's fix round answers each finding (fixed in a commit, or disagreed with a reason). From the third round the Lead replans instead of another patch. At most five rounds. A pull request that took more than three rounds waits for Nicklas.
+One item a Reviewer gives on a red review: the file and line, what is wrong, and what green looks like so it can be checked, marked `gating` or `nit`. Only `gating` findings keep the review red. The Engineer's fix round answers each finding (fixed in a commit, or disagreed with a reason). From the third round the Lead replans instead of another patch. At most five rounds. Separately from that limit, a pull request that took more than three rounds does not merge by itself: it waits for Nicklas.
 _Avoid_: a finding without a way to check it; a nit that keeps a review red; a sixth round
 
 **Run log**:

@@ -2,7 +2,7 @@
 
 Nicklas, 2026-12-08; written down in slack-bot/01. Status: accepted. Supersedes ADR-0085 point 5, ADR-0084 points 3 to 5 in part, ADR-0064 point 2 and the size and risk class of ADR-0061 point 3 (d).
 
-**Takes effect** when the milestone 2 gate change of the slack-bot effort merges. That is the one condition; the change is made only after one week of waiting time has been measured. Until then today's rules apply: the attention triggers in `WORKFLOW.md`. From then the switch of ADR-0086 governs starts and unattended merges.
+**Takes effect** when the milestone 2 gate change of the slack-bot effort merges. One week of waiting time is measured before that change is made. Until then today's rules apply: the attention triggers in `WORKFLOW.md`. From then the switch of ADR-0086 governs starts and unattended merges.
 
 Too much waits for Nicklas. Only what is dangerous should.
 
@@ -14,7 +14,7 @@ Too much waits for Nicklas. Only what is dangerous should.
 4. **The stricter answer wins** between the ticket's Risk and what the changed files say. Code may raise a ticket's risk from the files, never lower it. A ticket without Risk, or a change the gate cannot judge, is Attention.
 5. **The flag** is the label `needs-nicklas`, on the pull request or the ticket.
 6. **The run reads Risk, flags and head again** just before it enqueues.
-7. **No size limit** on an unattended merge. At most 100 unattended merges a day, and a stop after 3 failures in a row, counted as harness-v2/45 defines them: a merge whose merge commit goes red is a failure. The ceiling counts merges, not attempts; the breaker is what stops repeated failed attempts.
+7. **No size limit** on an unattended merge. At most 100 unattended merges a day, and a stop after 3 failures in a row, counted as harness-v2/45 defines them: a merge whose merge commit goes red is a failure. The ceiling counts merges, not attempts.
 8. **One definition**, used by the run's gate and shown on the card that asks Nicklas.
 
 ## Paths per category
