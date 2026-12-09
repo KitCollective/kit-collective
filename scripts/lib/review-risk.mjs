@@ -287,6 +287,9 @@ export function numberedDiff(files, changed) {
 const SIGNS = { added: "+", removed: "-" };
 const word = (value) => (typeof value === "string" ? value.trim() : "");
 
+const MARKERS = /BEGIN FINDINGS|END FINDINGS|^\s*VERDICT:/im;
+const PROOF_FIELDS = ["text", "input", "expected", "actual"];
+
 /**
  * The proof check. No code of the pull request and no command the model wrote is ever run: the
  * finding must point at a real added or removed line and say how to reproduce it.
@@ -311,6 +314,10 @@ export function whyOnlyComment(finding, { files, since }) {
     return text && (quoted === text || quoted === `${sign}${l.text}`.trim());
   });
   if (hits.length === 0) return "the line text does not match";
+  // Text the diff's author wrote must not pass for the proof by looking like the answer's own block.
+  if (MARKERS.test(PROOF_FIELDS.map((key) => String(finding[key] ?? "")).join("\n"))) {
+    return "the proof quotes the markers of the answer";
+  }
   const [input, expected, actual] = [finding.input, finding.expected, finding.actual].map(word);
   if (!input || !expected || !actual) return "no reproduction (input, expected, actual)";
   if (expected === actual) return "expected and actual are the same";

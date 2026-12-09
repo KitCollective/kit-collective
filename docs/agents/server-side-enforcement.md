@@ -23,7 +23,7 @@ The six rules, and how the script holds each:
 | --- | --- |
 | 1. One model per round | A high-risk path only makes the prompt strict. Never two verdicts in a round |
 | 2. GLM gives the verdict | DeepSeek is called only after GLM gave no usable answer, under the same rules |
-| 3. A blocking finding carries proof | The answer holds a JSON block beside the verdict line. A finding blocks only with a file in the diff, an added or removed line number, that line's text, and a reproduction (input, expected, actual). Anything else is listed as a comment with the reason. `VERDICT: CHANGES` without a standing finding is green; `VERDICT: APPROVE` with one is red |
+| 3. A blocking finding carries proof | The answer holds a JSON block beside the verdict line. A finding blocks only with a file in the diff, an added or removed line number, that line's text, and a reproduction (input, expected, actual). A proof that quotes `BEGIN FINDINGS`, `END FINDINGS` or a `VERDICT:` line is a comment too, so text in the diff cannot pass for the answer's own block. Anything else is listed as a comment with the reason. `VERDICT: CHANGES` without a standing finding is green; `VERDICT: APPROVE` with one is red |
 | 4. No answer is not a finding | Empty, cut off, unparsable, timeout, network and non-2xx are retried: 3 calls per model, 6 in all |
 | 5. Later rounds are narrow | "Changed" compares the pull request's own diff at the previous head with its diff now, so a merge of `development` adds nothing. If the previous head left the branch history, the whole diff is read and the round count stays |
 | 6. At most three rounds | After a third round with an open finding, no model is called and the check stays not green |
