@@ -149,6 +149,10 @@ const SPELLINGS = {
     /migration prefix 0001/,
   ],
   "block-danish-code-identifiers": () => ["GIT.exe add -A", /Danish code identifiers/],
+  "block-name-kills": () => [
+    '& "C:\\Windows\\System32\\taskkill.exe" /F /IM node.exe',
+    /only by their id/,
+  ],
 };
 
 test("every ratchet in the hook list has a PowerShell spelling here", () => {

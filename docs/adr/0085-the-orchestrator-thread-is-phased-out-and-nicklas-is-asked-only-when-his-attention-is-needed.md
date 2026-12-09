@@ -4,6 +4,8 @@ Nicklas, 2026-12-06 (the orchestrator) and 2026-12-07 (auto-merge); written down
 
 Work ran through an orchestrator thread: it queued tickets, started a root thread per issue, received one-line statuses and kept the run log. Nicklas phased it out. The Tech Lead starts the threads itself, and nothing in a thread has to be remembered by another thread. On 2026-12-07 Nicklas also decided that auto-merge is allowed unless a change really needs his attention ("auto merge skal være tilladt ved mindre det virkelig har brug for min attention").
 
+Note, 2026-12-09 (harness-v2/66): ADR-0088 adds one trigger to point 5, a `## Decided by Nicklas` item added or changed, and for those pull requests the "merge <n>" is a comment on the pull request. The text below is unchanged.
+
 ## Decision
 
 1. **No orchestrator thread.** The Tech Lead starts Engineer and Reviewer threads directly, with full access through T3. No thread routes work for other threads.
@@ -52,3 +54,7 @@ ADR-0084's auto-merge stands. This record does not suspend or delay it. When no 
 ## Note, 2026-12-08 (slack-bot/01)
 
 From when they take effect: ADR-0087 supersedes point 5, the attention triggers; deploy and infrastructure, user-facing copy and design, and other agent files then merge by themselves. ADR-0086 supersedes, in point 1, that the Tech Lead is the one who starts threads: the Coordinator also starts runs. It is a service, not a thread. Until then both points apply as written.
+
+## Note, 2026-12-09 (harness-v2/68)
+
+ADR-0089 supersedes, in point 3, the extra reviewer on a high-risk pull request: one model reviews each round. It also says when the rounds of point 7 count and what may block in them. The text above is unchanged.
