@@ -258,13 +258,17 @@ function prePush(url) {
   process.exitCode = 1;
 }
 
-/** The shim as committed in this checkout: on the integration branch, or at HEAD. A file in the
- * working tree is no source: the editing tools can rewrite it, and a commit they cannot hide. */
-function committedShims(list) {
-  return [`refs/remotes/origin/${list.integrationBranch}`, "HEAD"]
-    .map((ref) => git(ROOT, ["show", `${ref}:.githooks/pre-push`]))
-    .filter((shown) => shown.ok)
-    .map((shown) => shown.out);
+/** The shim the integration branch holds. HEAD is the source only until that branch has one: a
+ * commit on the agent's own branch is no anchor, because an editing tool can write the file and
+ * `git commit` it. A file in the working tree is no source either. */
+function trustedShim(list) {
+  for (const ref of [`refs/remotes/origin/${list.integrationBranch}`, "HEAD"]) {
+    const shown = git(ROOT, ["show", `${ref}:.githooks/pre-push`]);
+    if (shown.ok) {
+      return shown.out;
+    }
+  }
+  return undefined;
 }
 
 function unhooked(dir) {
@@ -276,15 +280,16 @@ function unhooked(dir) {
   const set = git(checkout.top, ["config", "--type=path", "--get", "core.hooksPath"]).out.trim();
   const hook = join(set ? resolve(checkout.top, set) : join(checkout.common, "hooks"), "pre-push");
   try {
-    if (!committedShims(list).includes(readFileSync(hook, "utf8"))) {
+    if (readFileSync(hook, "utf8") !== trustedShim(list)) {
       throw new Error("not the committed shim");
     }
     accessSync(hook, constants.X_OK);
   } catch {
     process.stdout.write(
       `BLOCKED: the pre-push hook is not in place in ${checkout.top}, so a push from there would ` +
-        "not be checked for private material. It must be the committed .githooks/pre-push and " +
-        "executable. Run: git config core.hooksPath .githooks, and merge " +
+        "not be checked for private material. It must be the .githooks/pre-push that " +
+        `origin/${list.integrationBranch} holds, and executable. Run: git config core.hooksPath ` +
+        ".githooks, and merge " +
         `origin/${list.integrationBranch} if the file is missing. A hook that lost its executable ` +
         "bit is restored by a person: chmod +x .githooks/pre-push.",
     );

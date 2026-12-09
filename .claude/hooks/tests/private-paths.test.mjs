@@ -608,6 +608,36 @@ describe("a push from a public checkout without the hook is denied before it run
     const shim = join(edited, ".githooks/pre-push");
     writeFileSync(shim, readFileSync(shim, "utf8").replace("exec node", "true\nexec node"));
     denies(guard("git push origin HEAD", edited));
+
+    // A commit of the agent's own is no anchor: the shim is the one the integration branch holds.
+    const committed = checkout();
+    const neutered = join(committed, ".githooks/pre-push");
+    writeFileSync(neutered, "#!/bin/sh\nexit 0\n");
+    chmodSync(neutered, 0o755);
+    commit(committed, "neuter the hook");
+    denies(guard("git push origin HEAD", committed));
+  });
+
+  test("a push is not allowed when the command cannot be read", { skip: !POSIX }, () => {
+    const dir = checkout();
+    const fake = join(scratch, "fake-node");
+    mkdirSync(fake, { recursive: true });
+    writeFileSync(join(fake, "node"), "#!/bin/sh\nexit 1\n");
+    chmodSync(join(fake, "node"), 0o755);
+    const run = (command) =>
+      spawnSync("bash", [join(dir, ".claude/hooks/block-push-behind-development.sh")], {
+        cwd: dir,
+        env: { ...ENV, PATH: `${fake}${delimiter}${ENV.PATH}` },
+        encoding: "utf8",
+        input: JSON.stringify({ tool_name: "Bash", cwd: dir, tool_input: { command } }),
+      });
+    assert.equal(run("git push origin HEAD").status, 2);
+    assert.equal(run("git status").status, 0);
+  });
+
+  test("the shim keeps its line endings on every checkout", () => {
+    const attributes = git(pub, "check-attr", "eol", "--", ".githooks/pre-push");
+    assert.match(attributes, /eol: lf$/);
   });
 
   test("named with -C or cd, and beside a branch deletion", () => {

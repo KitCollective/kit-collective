@@ -76,15 +76,18 @@ const PUSH_SHORT = "nuqvd46";
 const QUOTE = String.fromCharCode(39);
 // Variables that move where git reads config or finds its programs, set in any shell on the line.
 const NAMES = "GIT_CONFIG\\w*|HOME|XDG_CONFIG_HOME|USERPROFILE|HOMEDRIVE|HOMEPATH|GIT_DIR|GIT_COMMON_DIR|GIT_EXEC_PATH";
-const SETS_VARIABLE = [
-  new RegExp(`(^|[\\s;&|(){"${QUOTE}\`]|env:[\\\\/]?)(${NAMES})\\}?\\s*\\+?=`, "i"),
-  new RegExp(`(^|[^$\\w{])env:[\\\\/]?(${NAMES})\\b`, "i"),
-  new RegExp(`\\$\\{(${NAMES}):?=`, "i"),
-  new RegExp(`\\b(read|printf|for|select|getopts|mapfile|readarray|declare|typeset|export|local|readonly|setx|set)\\b[^;&|\\n]*?(^|[\\s"${QUOTE}=])(${NAMES})\\b`, "i"),
+// The ways a shell sets one of `names`: an assignment, `${NAME:=x}`, `$env:NAME`, a command that
+// reads or declares it (`read NAME`, `printf -v NAME`), or the .NET call.
+const setters = (names) => [
+  new RegExp(`(^|[\\s;&|(){"${QUOTE}\`]|env:[\\\\/]?)(${names})\\}?\\s*\\+?=`, "i"),
+  new RegExp(`(^|[^$\\w{])env:[\\\\/]?(${names})\\b`, "i"),
+  new RegExp(`\\$\\{(${names}):?=`, "i"),
+  new RegExp(`\\b(read|printf|for|select|getopts|mapfile|readarray|declare|typeset|export|local|readonly|setx|set)\\b[^;&|\\n]*?(^|[\\s"${QUOTE}=])(${names})\\b`, "i"),
   /SetEnvironmentVariable/i,
 ];
+const SETS_VARIABLE = setters(NAMES);
 // Variables that decide which node the pre-push hook finds and what it loads, set on a push line.
-const HOOK_VARIABLE = new RegExp(`(^|[\\s;&|(){"${QUOTE}\`]|env:[\\\\/]?)(PATH|NODE_OPTIONS|NODE_PATH)\\}?\\s*\\+?=`, "i");
+const HOOK_VARIABLE = setters("PATH|NODE_OPTIONS|NODE_PATH");
 // Text the reader cannot read as words: built or decoded while it runs, or a PowerShell block comment.
 const RUNTIME = /scriptblock\]::create|frombase64string|\b(pwsh|powershell)(\.exe)?\b[^;&|\n]*\s[-\/]e(?!x)[a-z]*\b/i;
 
@@ -437,7 +440,7 @@ function judge(command) {
     const why = refuse(cmd);
     if (why) return why;
   }
-  return PUSHES && HOOK_VARIABLE.test(command) ? "hook" : "";
+  return PUSHES && HOOK_VARIABLE.some((re) => re.test(command)) ? "hook" : "";
 }
 
 let d = "";

@@ -154,7 +154,13 @@ process.stdin.on("end", () => {
   const out = [deletes ? "DELETE" : "PUSH", ...targets.map(([a, b]) => `${a}\t${b}`)];
   process.stdout.write(out.join("\n") + "\n");
 });
-' 2>/dev/null || true)
+' 2>/dev/null) || {
+  # The reader did not run (no node, a crash): a command that mentions a push is not let through.
+  case "$INPUT" in
+    *push*) deny "BLOCKED: this command mentions a push and the push check could not read it." ;;
+  esac
+  allow
+}
 
 KIND=$(printf '%s\n' "$PLAN" | head -n 1)
 [ -n "$KIND" ] || allow
