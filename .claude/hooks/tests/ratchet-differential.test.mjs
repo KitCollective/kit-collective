@@ -1,11 +1,12 @@
 // harness-v2/63: the runner in this checkout gives every command the verdict the runner before it
-// (PR 719's runner) gave; see ratchet-differential.mjs. The recorded verdicts are checked in the
-// ratchet-differential-corpus-<n>.test.mjs shards; this file checks that they cover the corpus, the
-// commands that name a checkout's path, the git-reading hooks, and that the recording still holds.
-// How much the shards judge: every command in Bash and PowerShell when the checkout's hooks are
-// in-process modules. While they are `.sh` scripts that the runner starts as a bash each, the corpus
-// is bound by the CI machine's CPU and passes the merge queue's 30-minute check limit, so every
-// command is judged once (Bash and PowerShell by turn), and in both tools when its verdicts differ.
+// (PR 719's runner) gave; see ratchet-differential.mjs. The recorded verdicts are checked in
+// ratchet-differential-corpus.test.mjs; this file checks that it covers the corpus, the commands
+// that name a checkout's path, the git-reading hooks, and that the recording still holds.
+// How much the corpus file judges: every command in Bash and PowerShell when the checkout's hooks
+// are in-process modules. While they are `.sh` scripts that the runner starts as a bash each, the
+// corpus is bound by the CI machine's CPU and passes the merge queue's 30-minute check limit, so
+// every command is judged once (Bash and PowerShell by turn), and in both tools when its verdicts
+// differ.
 import assert from "node:assert/strict";
 import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -20,9 +21,7 @@ import {
   modulesIn,
   PLACED,
   SELECTED,
-  SHARDS,
   selection,
-  shard,
   TOOLS,
   useCheckouts,
   verdicts,
@@ -39,20 +38,16 @@ test("the corpus holds allowed and denied commands in both tools", () => {
   }
 });
 
-test("the shards judge every command with a recorded verdict exactly once", () => {
-  const names = Array.from(
-    { length: SHARDS },
-    (_, k) => `ratchet-differential-corpus-${k + 1}.test.mjs`,
+test("the corpus file judges every command with a recorded verdict exactly once", () => {
+  const files = readdirSync(HERE).filter((name) => name.startsWith("ratchet-differential-corpus"));
+  assert.deepEqual(files, ["ratchet-differential-corpus.test.mjs"]);
+  const source = readFileSync(join(HERE, files[0]), "utf8");
+  assert.deepEqual(source.match(/mismatches\([^)]*\)/g), ["mismatches(SELECTED, checkouts.now)"]);
+  assert.deepEqual(
+    SELECTED.map(({ entry }) => entry),
+    FIXED,
   );
-  const files = readdirSync(HERE).filter((name) => name.startsWith("ratchet-differential-corpus-"));
-  assert.deepEqual(files.sort(), [...names].sort());
-  for (const [k, name] of names.entries()) {
-    const own = /^const SHARD = (\d+);/m.exec(readFileSync(join(HERE, name), "utf8"));
-    assert.equal(Number(own?.[1]), k + 1, name);
-  }
-  const judgedOnce = Array.from({ length: SHARDS }, (_, k) => shard(k + 1)).flat();
-  assert.deepEqual(new Set(judgedOnce), new Set(SELECTED));
-  assert.equal(judgedOnce.length, SELECTED.length);
+  assert.equal(new Set(SELECTED.map(({ entry }) => entry)).size, FIXED.length);
   assert.equal(FIXED.length + PLACED.length, FIXTURE.entries.length);
 });
 
@@ -105,7 +100,7 @@ test("the checkout's hook list decides how much is judged", () => {
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
-  // This checkout: the shards judge what its own hook list calls for.
+  // This checkout: the corpus file judges what its own hook list calls for.
   const full = modulesIn(join(HERE, ".."));
   assert.equal(
     RUNS(SELECTED),

@@ -2,8 +2,9 @@
 // every command the verdict the runner before it (PR 719's runner, development at BEFORE) gave. The
 // commands are every command the hook tests sent to a ratchet hook or the runner, read once in Bash
 // and once in PowerShell; their verdicts from the runner at BEFORE are in
-// scripts/tests/fixtures/ratchet-differential.json. The corpus is judged in SHARDS test files, so
-// that `node --test` runs its slices side by side.
+// scripts/tests/fixtures/ratchet-differential.json. The corpus is judged in
+// ratchet-differential-corpus.test.mjs; one file, since splitting it across files did not make it
+// faster on a CI machine whose CPU it fills.
 //
 // The rule for how much is judged (see `selection`): when every hook in the checkout's ratchet list
 // is an in-process module, every command in both tools (2988 x 2 runs). While the list still holds
@@ -34,7 +35,6 @@ export const FIXTURE = JSON.parse(
   readFileSync(join(REPO, "scripts/tests/fixtures/ratchet-differential.json"), "utf8"),
 );
 export const TOOLS = ["Bash", "PowerShell"];
-export const SHARDS = 6;
 const DB_VARS = [
   "DATABASE_URL",
   "API_TEST_DATABASE_URL",
@@ -69,10 +69,8 @@ export function selection(entries, modules) {
   }));
 }
 
+/** What ratchet-differential-corpus.test.mjs judges in this checkout. */
 export const SELECTED = selection(FIXED, modulesIn(join(REPO, ".claude/hooks")));
-
-/** The selected entries that shard `n` (1 to SHARDS) judges. */
-export const shard = (n) => SELECTED.filter((_, k) => k % SHARDS === n - 1);
 
 const git = (cwd, ...args) =>
   execFileSync("git", ["-C", cwd, "-c", "user.name=t", "-c", "user.email=t@t", ...args], {
