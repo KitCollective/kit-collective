@@ -62,6 +62,7 @@ function runnerWith(hooks) {
     mkdirSync(join(folder, "lib"));
     writeFileSync(join(folder, "lib/hook-log.mjs"), BROKEN_LOG);
   } else if (LOG_MODE !== "missing") {
+    mkdirSync(join(folder, "lib"), { recursive: true });
     cpSync(join(HOOKS, "lib/hook-log.mjs"), join(folder, "lib/hook-log.mjs"));
   }
   mkdirSync(join(root, ".git"));

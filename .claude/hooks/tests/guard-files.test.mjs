@@ -85,6 +85,7 @@ function checkout({ name = "guard-files-", commit = true } = {}) {
       'export function record() { throw new Error("broken"); }\nexport function describe() { throw new Error("broken"); }\n',
     );
   } else if (LOG_MODE !== "missing") {
+    mkdirSync(join(root, ".claude/hooks/lib"), { recursive: true });
     cpSync(HOOK_LOG, join(root, ".claude/hooks/lib/hook-log.mjs"));
   }
   for (const [path, content] of Object.entries(ORIGINAL)) {
