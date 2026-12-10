@@ -185,6 +185,10 @@ function refusePush(args, ctx) {
   let everything = false;
   let odd = false;
   const positional = [];
+  // Words an option takes as its value (`-o x`, `--repo x`) are read as refspecs too: a combined
+  // `-fo origin stack/eff-01` leaves the layer where git reads the remote, and a word that is not
+  // a branch cannot match a layer, so reading more words only adds denials.
+  const values = [];
   for (let i = 0; i < args.length; i += 1) {
     const { text } = args[i];
     if (text === "--") {
@@ -197,24 +201,25 @@ function refusePush(args, ctx) {
       forcing ||= option.force;
       deleting ||= option.delete || option.deleting;
       everything ||= option.everything;
-      if (PUSH_VALUE_LONG.has(name) && !text.includes("=")) {
+      if (PUSH_VALUE_LONG.has(name) && !text.includes("=") && args[i + 1]) {
         i += 1;
+        values.push(args[i]);
       }
     } else if (/^-[A-Za-z]/.test(text)) {
       const letters = text.slice(1);
       forcing ||= letters.includes("f");
       deleting ||= letters.includes("d");
-      if (letters.endsWith("o")) {
+      if (letters.endsWith("o") && args[i + 1]) {
         i += 1;
+        values.push(args[i]);
       }
     } else {
       positional.push(args[i]);
     }
   }
-  const refs = positional.slice(1);
   const targets = [];
   let rewrites = forcing || deleting;
-  for (const ref of refs) {
+  for (const ref of [...positional, ...values]) {
     if (ref.odd) {
       odd = true;
       continue;
@@ -231,10 +236,11 @@ function refusePush(args, ctx) {
   if (!rewrites) {
     return "";
   }
-  if (everything || odd) {
+  // A pattern refspec (`refs/heads/*:refs/heads/*`, `:refs/heads/*`) reaches every branch.
+  if (everything || odd || targets.some((name) => /[*?[]/.test(name))) {
     return "force";
   }
-  const needsCurrent = refs.length === 0 || targets.includes("HEAD");
+  const needsCurrent = positional.length <= 1 || targets.includes("HEAD");
   if (needsCurrent) {
     if (ctx.unsure || layerCheckedOut(ctx.dirs) !== "") {
       return "force";
@@ -255,6 +261,10 @@ function refuseGit(args, ctx) {
     const { text, odd } = args[i];
     if (!text.startsWith("-")) {
       break;
+    }
+    // --git-dir and --work-tree point git at another checkout: its branch is not read here.
+    if (/^--(git-dir|work-tree)(=|$)/.test(text)) {
+      unsure = true;
     }
     if (GIT_ARG_FLAGS.has(text)) {
       const value = args[i + 1];
@@ -392,6 +402,37 @@ function readScript(word, ctx, explicit) {
 
 // ---- the whole command -------------------------------------------------------------------------------
 
+// A word that expands a variable (`$CMD`, `${CMD}`): its text is not known when the command is read.
+// A `$(...)` is not one: the reader reads what is inside it.
+const VARIABLE = /\$[A-Za-z_{]/;
+const EVAL_WORDS = new Set(["eval", "iex", "invoke-expression"]);
+
+/**
+ * Whether the command hands a variable to something that runs it as a command: `eval $CMD`,
+ * `bash -c "$CMD"`, `ssh host "$CMD"`. Its subcommand is built while it runs, so it cannot be shown
+ * not to be a stack command; the answer is to write the command out.
+ */
+function runsVariable(words) {
+  for (let k = 0; k < words.length; k += 1) {
+    const name = base(words[k]);
+    const args = words.slice(k + 1);
+    const odd = (word) => word?.odd && VARIABLE.test(word.text);
+    if (EVAL_WORDS.has(name) && args.some(odd)) {
+      return true;
+    }
+    if (SHELLS.has(name)) {
+      const at = args.findIndex((arg) => /^-[A-Za-z]*c$/.test(arg.text));
+      if (at >= 0 && odd(args[at + 1])) {
+        return true;
+      }
+    }
+    if (name === "ssh" && args.filter(sticky).slice(1).some(odd)) {
+      return true;
+    }
+  }
+  return false;
+}
+
 const inline = (words) =>
   words.some((word) => INTERPRETERS.has(base(word))) &&
   words.some((word) => /^(-[A-Za-z]*[ecpE]|--eval|--print|eval)$/.test(word.text));
@@ -414,6 +455,14 @@ function analyse(text, ctx, depth) {
     }
     if (words.some((_, k) => evaluates(words, k)) || inline(words)) {
       searchText = true;
+    }
+    // GIT_DIR and GIT_WORK_TREE (set here, or exported for a later command) move git to another
+    // checkout, so the branch it acts on is not read.
+    if (words.some((word) => /^GIT_(DIR|WORK_TREE)(=|$)/.test(word.text))) {
+      state.unsure = true;
+    }
+    if (runsVariable(words)) {
+      return "unreadable";
     }
     if (/^(cd|pushd|chdir)$/.test(base(words[0]))) {
       const target = firstWord(words, 1);

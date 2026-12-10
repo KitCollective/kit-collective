@@ -19,7 +19,9 @@
  *   node scripts/stack.mjs push                                     push the layers with a lease
  *   node scripts/stack.mjs merge <pr>                               put every layer up to <pr> in the queue
  *   node scripts/stack.mjs status                                   the layers of the stack of this branch
- * Exit: 0 done, 1 refused (the reason on stderr), 2 usage.
+ * Exit: 0 done, 1 refused (the reason on stderr, a missing argument included), 2 no or unknown verb.
+ * A layer counts against the limit until its branch is an ancestor of origin/<integration lane>; a
+ * squash-merged layer stays counted until its branch is deleted, which only makes the limit stricter.
  */
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";

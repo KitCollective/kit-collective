@@ -316,6 +316,75 @@ describe("a force push or a delete of a layer branch", () => {
   });
 });
 
+describe("review round 1: spellings that reached a layer past the first version", () => {
+  // R1-1: the value of -o is the next word; read as the remote, the layer after it hid.
+  denied("force", [
+    "git push -fo origin stack/eff-01",
+    "git push -f -o origin stack/eff-01",
+    "git push -fdo origin stack/eff-01",
+    "git push -o x -f origin stack/eff-01",
+    "git push --push-option x -f origin stack/eff-01",
+    "git push --repo origin -f stack/eff-01",
+  ]);
+  // R1-2: a pattern refspec reaches every branch, the layers too.
+  denied("force", [
+    "git push -f origin 'refs/heads/*:refs/heads/*'",
+    "git push origin ':refs/heads/*'",
+    "git push origin '+refs/heads/*:refs/heads/*'",
+    "git push --delete origin 'stack/*'",
+    "git push -f origin 'stack/eff-0?'",
+    "git push -f origin 'stack/eff-0[12]'",
+  ]);
+  // R1-3: git pointed at another checkout; its branch is not read.
+  denied("force", [
+    "git --git-dir ../layer/.git push -f",
+    "git --git-dir=../layer/.git push -f",
+    "git --work-tree ../layer push -f",
+    "git --work-tree=../layer push -f",
+    "GIT_DIR=../layer/.git git push -f",
+    "env GIT_DIR=../layer/.git git push -f",
+    "GIT_WORK_TREE=../layer git push --delete origin HEAD",
+    "export GIT_DIR=../layer/.git; git push -f",
+  ]);
+  denied("amend", [
+    "git --git-dir ../layer/.git commit --amend",
+    "git --git-dir=../layer/.git commit --amend --no-edit",
+    "GIT_DIR=../layer/.git git commit --amend",
+    "export GIT_DIR=../layer/.git; git commit --amend",
+  ]);
+  // R1-4: a command held in a variable is built while it runs.
+  denied("unreadable", [
+    "eval $CMD",
+    'eval "$CMD"',
+    // biome-ignore lint/suspicious/noTemplateCurlyInString: a shell variable, not a template
+    'eval "${CMD}"',
+    "eval foo $CMD",
+    'bash -c "$CMD"',
+    'sh -c "$CMD"',
+    // biome-ignore lint/suspicious/noTemplateCurlyInString: a shell variable, not a template
+    'zsh -c "${CMD} --now"',
+    'bash -ec "$CMD"',
+    'ssh host "$CMD"',
+    "ssh -i key host $CMD",
+  ]);
+  denied("stack", ["env -S 'gh stack push'", 'env -S "gh stack push"']);
+  allowed([
+    'eval "$(ssh-agent -s)"',
+    "eval $(pnpm env use --global 22)",
+    "bash -c 'echo hi'",
+    'bash "$SCRIPT"',
+    'bash -c "echo hi"',
+    "ssh host ls",
+    'ssh -i "$KEY" host ls',
+    "git push -o ci.skip origin feature/x",
+    "git push -f -o ci.skip origin feature/x",
+    "git push -fo origin feature/x",
+    "git push -f origin refs/heads/feature/x:refs/heads/feature/x",
+    "git --no-pager log --oneline",
+    "git commit --amend",
+  ]);
+});
+
 describe("git commit --amend on a layer branch", () => {
   denied(
     "amend",
