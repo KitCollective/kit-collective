@@ -542,10 +542,12 @@ test("queue: the approval does not carry over when the base gains the same secti
 
 test("queue: a verdict from before the decided check (no digest) still passes without a section", async () => {
   const hub = github({});
+  const run = hub.startRun({ conclusion: "success" });
   hub.record(hub.head(), {
     name: "non-claude-review",
     conclusion: "success",
     app: { slug: "github-actions" },
+    external_id: String(run.id),
     output: { title: "non-claude-review", summary: "Approved", text: "" },
   });
   assert.equal(hub.queue(), true);

@@ -15,10 +15,8 @@
 import { execFileSync } from "node:child_process";
 import { pathToFileURL } from "node:url";
 import { breakerOpen, decide } from "./lib/enqueue-decision.mjs";
+import { judgeReview, REVIEW_EVENT, REVIEW_WORKFLOW_FILE } from "./lib/review-risk.mjs";
 
-const CHECK_NAME = "non-claude-review";
-const REVIEW_WORKFLOW = "non-claude-review.yml";
-const STATE_LINE = "review-state: ";
 const LABEL = "auto-enqueued";
 const DEFAULT_CEILING = 100;
 const BREAKER_LIMIT = 3;
@@ -96,36 +94,18 @@ function latestChecks(runs) {
   return latest;
 }
 
-/** The verdict the review script wrote, not the workflow job of the same name (it has no output). */
-function reviewOf(runs) {
-  const run = runs.filter((r) => r.name === CHECK_NAME && r.output?.title === CHECK_NAME).at(-1);
-  if (!run) return null;
-  let round = Number.NaN;
-  const first = String(run.output.text ?? "").split("\n", 1)[0];
-  if (first.startsWith(STATE_LINE)) {
-    try {
-      round = JSON.parse(first.slice(STATE_LINE.length)).round;
-    } catch {
-      // Unreadable: the decision treats it as no review.
-    }
-  }
-  return { conclusion: run.conclusion, summary: run.output.summary ?? "", round };
-}
-
 /**
- * How the latest `Non-Claude review` workflow run on this head ended. A check run can be written by
- * any workflow with a token, so the verdict is believed only beside this: a pull request cannot make
- * the base branch's workflow succeed. A read that fails is thrown, so a missing right shows red.
+ * The review workflow's runs on this head. A check run can be written by any workflow with a
+ * token, so the verdict is believed only beside a run of this workflow that it names
+ * (scripts/lib/review-risk.mjs). A read that fails is thrown, so a missing right shows red.
  */
-function reviewRunOn(io, sha) {
-  const runs = io
+function reviewRunsOn(io, sha) {
+  return io
     .ghLines(
-      `repos/${io.repo}/actions/workflows/${REVIEW_WORKFLOW}/runs?head_sha=${sha}&event=pull_request_target&per_page=20`,
+      `repos/${io.repo}/actions/workflows/${REVIEW_WORKFLOW_FILE}/runs?head_sha=${sha}&event=${REVIEW_EVENT}&per_page=100`,
       ".workflow_runs[] | @json",
     )
-    .map((line) => JSON.parse(line))
-    .sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)));
-  return runs.at(-1)?.conclusion ?? null;
+    .map((line) => JSON.parse(line));
 }
 
 function requiredChecks(io) {
@@ -186,12 +166,12 @@ function breakerOf(io, required) {
   );
 }
 
-function enqueuedComment(pr, required, review) {
+function enqueuedComment(pr, required, summary) {
   return [
     `Put in the merge queue by the auto-enqueue workflow (harness-v2/72), on head ${pr.headRefOid}.`,
     "",
     `- Required checks green on that head: ${required.join(", ")}.`,
-    `- Review: ${review.summary}`,
+    `- Review: ${summary}`,
     "- Risk line: low or normal. No attention trigger found: no high-risk path, no `needs-nicklas`, no Decided by Nicklas section, no request for changes.",
     "",
     "The merge queue checks the review again for the whole group before it merges.",
@@ -229,7 +209,7 @@ export async function sweep({ dryRun = false, ...deps } = {}) {
         `repos/${io.repo}/pulls/${number}/files?per_page=100`,
         '.[] | [.filename, (.previous_filename // "")] | @tsv',
       );
-      const review = reviewOf(runs);
+      const workflowRuns = reviewRunsOn(io, pr.headRefOid);
       const answer = decide({
         switchOn,
         ceilingReached: ceiling.merged + enqueuedNow >= ceiling.limit,
@@ -246,9 +226,10 @@ export async function sweep({ dryRun = false, ...deps } = {}) {
         files: files.map((line) => line.split("\t")[0]),
         renamedFrom: files.map((line) => line.split("\t")[1]).filter(Boolean),
         required,
-        checks: { ...latestChecks(runs), [CHECK_NAME]: review?.conclusion ?? null },
-        review,
-        reviewRun: reviewRunOn(io, pr.headRefOid),
+        checks: latestChecks(runs),
+        head: pr.headRefOid,
+        checkRuns: runs,
+        workflowRuns,
         reviews: pr.reviews,
       });
       let enqueued = false;
@@ -264,7 +245,14 @@ export async function sweep({ dryRun = false, ...deps } = {}) {
           );
           io.gh(
             ["-X", "POST", `repos/${io.repo}/issues/${number}/comments`, "--input", "-"],
-            JSON.stringify({ body: enqueuedComment(pr, required, review) }),
+            JSON.stringify({
+              body: enqueuedComment(
+                pr,
+                required,
+                judgeReview({ checkRuns: runs, workflowRuns, sha: pr.headRefOid }).check.output
+                  .summary,
+              ),
+            }),
           );
         } catch (error) {
           if (!enqueued) {

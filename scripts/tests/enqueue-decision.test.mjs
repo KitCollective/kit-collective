@@ -7,6 +7,40 @@ import { test } from "node:test";
 import { breakerOpen, decide } from "../lib/enqueue-decision.mjs";
 
 const HEAD = "a".repeat(40);
+const REVIEW_PATH = ".github/workflows/non-claude-review.yml";
+
+/**
+ * What GitHub says about the review on a head: the workflow run and the check run that names it.
+ * `run` overrides the run, `check` the check run; `state` is the round state in the check's text.
+ */
+function reviewFacts({ run = {}, check = {}, state = {}, summary, round = 1 } = {}) {
+  const workflowRun = {
+    id: 9001,
+    path: REVIEW_PATH,
+    event: "pull_request_target",
+    head_sha: HEAD,
+    status: "completed",
+    conclusion: "success",
+    created_at: "2026-12-10T00:00:00Z",
+    ...run,
+  };
+  const checkRun = {
+    id: 7001,
+    name: "non-claude-review",
+    app: { slug: "github-actions" },
+    external_id: String(workflowRun.id),
+    status: "completed",
+    conclusion: "success",
+    completed_at: "2026-12-10T00:01:00Z",
+    output: {
+      title: "non-claude-review",
+      summary: summary ?? "Approved, round 1 of 3 (z-ai/glm-5.3-flash)",
+      text: `review-state: ${JSON.stringify({ pr: 41, round, ...state })}`,
+    },
+    ...check,
+  };
+  return { head: HEAD, checkRuns: [checkRun], workflowRuns: [workflowRun] };
+}
 
 /** A pull request that may enter the queue. `change` overrides one fact. */
 function facts(change = {}) {
@@ -26,13 +60,8 @@ function facts(change = {}) {
     files: ["scripts/tests/some.test.mjs"],
     required: ["test", "non-claude-review"],
     checks: { test: "success", "non-claude-review": "success" },
-    review: {
-      conclusion: "success",
-      summary: "Approved, round 1 of 3 (z-ai/glm-5.3-flash)",
-      round: 1,
-    },
+    ...reviewFacts(),
     reviews: [],
-    reviewRun: "success",
     ...change,
   };
 }
@@ -102,32 +131,76 @@ test("with no list of required checks, nothing is queued", () => {
 });
 
 test("no review verdict on the head is refused", () => {
-  refused("no-review", facts({ review: null }));
+  refused("no-review", facts({ checkRuns: [] }));
+  refused("no-review", facts({ workflowRuns: [] }));
 });
 
 test("the Non-Claude review workflow run on the head must have succeeded: the verdict check run alone is not believed", () => {
-  for (const reviewRun of [null, undefined, "failure", "cancelled", "skipped"]) {
-    refused("no-review", facts({ reviewRun }));
+  for (const conclusion of [null, "failure", "cancelled", "skipped", "startup_failure"]) {
+    refused("no-review", facts(reviewFacts({ run: { conclusion } })));
   }
 });
 
 test("a review that did not succeed is refused", () => {
-  refused(
-    "no-review",
-    facts({ review: { conclusion: "failure", summary: "Changes requested", round: 2 } }),
-  );
-  refused(
-    "no-review",
-    facts({
-      review: { conclusion: "action_required", summary: "No review: no usable answer", round: 0 },
-    }),
-  );
+  refused("no-review", facts(reviewFacts({ check: { conclusion: "failure" }, round: 2 })));
+  refused("no-review", facts(reviewFacts({ check: { conclusion: "action_required" }, round: 0 })));
 });
 
 test("a verdict whose round cannot be read is no review: the rounds cannot be counted", () => {
   for (const round of [Number.NaN, undefined, null, "2"]) {
-    refused("no-review", facts({ review: { conclusion: "success", summary: "Approved", round } }));
+    refused("no-review", facts(reviewFacts({ state: { round } })));
   }
+});
+
+// harness-v2/74: the verdict is found by scripts/lib/review-risk.mjs, so a forged one is no verdict.
+test("a success check run that names no run of the review is refused, whatever it says", () => {
+  const forged = reviewFacts({ check: { external_id: "" } });
+  refused("no-review", facts(forged));
+  refused("no-review", facts({ ...forged, workflowRuns: [] }));
+});
+
+test("a success that names a run which is not the review's own is refused", () => {
+  for (const run of [
+    { path: ".github/workflows/ci.yml" },
+    { path: ".github/workflows/forge.yml" },
+    { event: "pull_request" },
+    { event: "issue_comment" },
+    { event: "workflow_dispatch" },
+    { head_sha: "e".repeat(40) },
+  ]) {
+    refused("no-review", facts(reviewFacts({ run })));
+  }
+});
+
+test("a success that names a review run which failed is refused", () => {
+  refused("no-review", facts(reviewFacts({ run: { conclusion: "failure" } })));
+});
+
+test("the latest review run on the head decides", () => {
+  const first = reviewFacts();
+  const second = reviewFacts({
+    run: { id: 9002, conclusion: "failure", created_at: "2026-12-10T01:00:00Z" },
+    check: { id: 7002, conclusion: "failure", completed_at: "2026-12-10T01:01:00Z" },
+  });
+  refused(
+    "no-review",
+    facts({
+      ...first,
+      workflowRuns: [...first.workflowRuns, ...second.workflowRuns],
+      checkRuns: [...first.checkRuns, ...second.checkRuns],
+    }),
+  );
+});
+
+test("a required name that is only the review's own is read from the review, not from `checks`", () => {
+  // The same name in the facts' check list says success; the verdict is what counts.
+  refused(
+    "no-review",
+    facts({
+      ...reviewFacts({ run: { conclusion: "failure" } }),
+      checks: { test: "success", "non-claude-review": "success" },
+    }),
+  );
 });
 
 test("the breaker opens on three failures in a row, newest first, and pending ones do not count", () => {
@@ -144,34 +217,26 @@ test("the breaker opens on three failures in a row, newest first, and pending on
 test("a head that only passed because Nicklas lifted the round limit is attention", () => {
   refused(
     "round-limit",
-    facts({
-      review: {
-        conclusion: "success",
+    facts(
+      reviewFacts({
+        run: { conclusion: "failure" },
         summary:
           "Round limit reached: round 3 of 3 left a blocking finding open. Lifted by Nicklas's `merge 747` on this head.",
         round: 3,
-      },
-    }),
+        state: { lifted: true },
+      }),
+    ),
   );
 });
 
 test("more than three review rounds is attention", () => {
-  refused(
-    "round-limit",
-    facts({ review: { conclusion: "success", summary: "Approved, round 4", round: 4 } }),
-  );
+  refused("round-limit", facts(reviewFacts({ summary: "Approved, round 4", round: 4 })));
 });
 
 test("a review that read the pull request as high risk is attention", () => {
   refused(
     "high-risk-review",
-    facts({
-      review: {
-        conclusion: "success",
-        summary: "High risk. Approved, round 1 of 3 (z-ai/glm-5.3-flash)",
-        round: 1,
-      },
-    }),
+    facts(reviewFacts({ summary: "High risk. Approved, round 1 of 3 (z-ai/glm-5.3-flash)" })),
   );
 });
 
@@ -306,5 +371,5 @@ test("it reads only the facts it is given: a verdict or head named in the descri
       checks: { test: "failure", "non-claude-review": "success" },
     }),
   );
-  refused("no-review", facts({ pr: { ...facts().pr, body }, review: null }));
+  refused("no-review", facts({ pr: { ...facts().pr, body }, checkRuns: [] }));
 });

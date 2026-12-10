@@ -359,20 +359,14 @@ test("a previous head that left the history: the whole diff again, with the same
   assert.doesNotMatch(result.prompt, /^\*\+/m);
 });
 
-test("without the right to list workflow runs, the pull request's own commits name the heads", async () => {
+// harness-v2/74: a verdict is believed only beside the run that wrote it, so the runs must be listable.
+test("without the right to list workflow runs there is no review: a verdict cannot be told from a forgery", async () => {
   const it = pr({ forbidActions: true });
-  await it.run(changes(finding()));
-  it.push(guard(SECOND));
-  const result = await it.run(reply({ open: ["R1-1"] }));
-  assert.match(result.summary, /round 2 of 3/);
-});
-
-test("a listing of workflow runs that comes back empty does not reset the round count", async () => {
-  const it = pr({ emptyRuns: true });
-  await it.run(changes(finding()));
-  it.push(guard(SECOND));
-  const result = await it.run(reply({ open: ["R1-1"] }));
-  assert.match(result.summary, /round 2 of 3/);
+  const result = await it.run();
+  assert.equal(result.conclusion, "action_required");
+  assert.match(result.summary, /^No review: the review script failed/);
+  assert.deepEqual(result.models, [], "no model was asked");
+  assert.throws(() => it.queue(), /Resource not accessible/);
 });
 
 const LONG = "x".repeat(400);
@@ -508,10 +502,12 @@ test("the queue takes the review's latest word on the head, not the skipped job"
     output: { title: null, summary: null, text: null },
   });
   assert.equal(it.queue(), true);
+  // A later verdict of the same run: the run's own check runs are its word, the latest counts.
   it.record(it.head(), {
     name: "non-claude-review",
     app: { slug: "github-actions" },
     conclusion: "action_required",
+    external_id: String(it.runs.at(-1).id),
     output: { title: "non-claude-review", summary: "No review", text: "" },
   });
   assert.equal(it.queue(), false);

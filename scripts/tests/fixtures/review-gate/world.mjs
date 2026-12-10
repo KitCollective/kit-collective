@@ -5,6 +5,8 @@ import { queue, review, word } from "../../../non-claude-review.mjs";
 
 export const REPO = "KitCollective/kit-collective";
 export const NUMBER = 41;
+export const REVIEW_WORKFLOW_PATH = ".github/workflows/non-claude-review.yml";
+const DEFAULT_BRANCH_TIP = "d".repeat(40);
 export const [GLM, DEEPSEEK] = REVIEWERS;
 
 /**
@@ -83,11 +85,12 @@ export function world({
   body = "",
   baseRef = "development",
   forbidActions = false,
-  emptyRuns = false,
   more,
 } = {}) {
   const heads = new Map();
   const checks = [];
+  const runs = [];
+  let runIds = 48_000_000_000;
   const calls = [];
   const reads = [];
   let head = null;
@@ -102,6 +105,32 @@ export function world({
     checks.push({ id: clock, head_sha: sha, completed_at: at, ...run });
     return checks.at(-1);
   };
+
+  /**
+   * A workflow run as GitHub lists it. By default the review workflow's own run for this head: a
+   * `pull_request_target` run, whose head_sha is the pull request's head.
+   */
+  const startRun = ({
+    path = REVIEW_WORKFLOW_PATH,
+    event = "pull_request_target",
+    sha = head,
+    conclusion = null,
+  } = {}) => {
+    clock += 1;
+    runIds += 1;
+    runs.push({
+      id: runIds,
+      path,
+      event,
+      head_sha: sha,
+      head_branch: "a-branch",
+      status: conclusion ? "completed" : "in_progress",
+      conclusion,
+      created_at: new Date(Date.UTC(2026, 11, 9, 0, 0, clock)).toISOString(),
+    });
+    return runs.at(-1);
+  };
+  const endRun = (run, conclusion) => Object.assign(run, { status: "completed", conclusion });
 
   const push = (nextDiff, { rewrite = false, files: nextFiles } = {}) => {
     const sha = String(heads.size + 1).padStart(40, "0");
@@ -137,7 +166,13 @@ export function world({
     }
     if (rest.startsWith("actions/workflows/non-claude-review.yml/runs")) {
       if (forbidActions) throw new Error("gh: Resource not accessible by integration (HTTP 403)");
-      return emptyRuns ? "" : [...heads.keys()].reverse().join("\n");
+      const query = new URL(`https://github.invalid/${rest}`).searchParams;
+      const listed = runs
+        .filter((r) => !query.has("head_sha") || r.head_sha === query.get("head_sha"))
+        .filter((r) => !query.has("branch") || r.head_branch === query.get("branch"))
+        .filter((r) => !query.has("event") || r.event === query.get("event"));
+      // `gh --jq '.workflow_runs[] | @json'` prints one run a line.
+      return listed.map((r) => JSON.stringify(r)).join("\n");
     }
     if (rest.startsWith(`pulls/${NUMBER}/commits`)) return [...heads.keys()].join("\n");
     if (rest.startsWith("commits/")) {
@@ -174,18 +209,24 @@ export function world({
 
   const deps = { gh, repo: REPO, sleep: async () => {} };
 
-  /** Reviews the head; `answers` are given to the model calls in order. */
+  /** Reviews the head as the workflow does: its own run, which ends with the verdict. */
   const run = async (...answers) => {
     script = answers;
     const before = calls.length;
     const checked = checks.length;
     const realFetch = globalThis.fetch;
     globalThis.fetch = fetch;
+    const workflowRun = startRun();
+    let conclusion;
     try {
-      await review(NUMBER, deps);
+      conclusion = await review(NUMBER, {
+        ...deps,
+        env: { GITHUB_RUN_ID: String(workflowRun.id) },
+      });
     } finally {
       globalThis.fetch = realFetch;
     }
+    endRun(workflowRun, conclusion === "success" ? "success" : "failure");
     if (script.length) throw new Error(`${script.length} scripted answers were never asked for`);
     const written = checks.slice(checked);
     if (written.length !== 1) throw new Error(`the run wrote ${written.length} check runs`);
@@ -203,7 +244,10 @@ export function world({
   /** Nicklas's word arrives on the head; resolves with the check it wrote, or null for none. */
   const lift = () => {
     const before = checks.length;
-    const conclusion = word(NUMBER, deps);
+    // The comment's own run: an `issue_comment` run, whose head_sha is the default branch's tip.
+    const commentRun = startRun({ event: "issue_comment", sha: DEFAULT_BRANCH_TIP });
+    const conclusion = word(NUMBER, { ...deps, env: { GITHUB_RUN_ID: String(commentRun.id) } });
+    endRun(commentRun, "success");
     const [check] = checks.slice(before);
     if (conclusion === null) return { conclusion: null, written: 0 };
     const { summary, text } = check.output;
@@ -219,5 +263,33 @@ export function world({
     description = next;
   };
 
-  return { run, lift, push, edit, record, checks, calls, reads, queue: mergeQueue, head: () => head };
+  /**
+   * A check run named like the verdict, written by some workflow with a token. `cites` is the run
+   * it names in `external_id`, if any; the title and the app are the ones the script uses.
+   */
+  const forge = ({ conclusion = "success", cites, text = "", sha = head, summary = "Approved" } = {}) =>
+    record(sha, {
+      name: "non-claude-review",
+      app: { slug: "github-actions" },
+      conclusion,
+      ...(cites === undefined ? {} : { external_id: String(cites) }),
+      output: { title: "non-claude-review", summary, text },
+    });
+
+  return {
+    run,
+    lift,
+    push,
+    edit,
+    record,
+    forge,
+    startRun,
+    endRun,
+    checks,
+    runs,
+    calls,
+    reads,
+    queue: mergeQueue,
+    head: () => head,
+  };
 }

@@ -480,3 +480,116 @@ export function keptFinding(id, finding, cap = 300) {
   });
   return { id, line: Number(finding.line), ...Object.fromEntries(fields) };
 }
+
+// ---- which check run is the review's verdict (harness-v2/74) ----
+//
+// One function for every place that believes a verdict: the review script (`verdicts`, round
+// memory), the merge queue's job and the enqueue decision, so they cannot judge differently.
+//
+// Why a check run alone is no proof: the ruleset's required check is bound to the GitHub Actions
+// app, and every workflow with `checks: write` is that app. Any of them can write a check run
+// with this name, title and a success, and GitHub files it in the first check suite of the head,
+// which is the review workflow's own (scripts/tests/fixtures/review-gate/recorded). So neither the
+// app nor the suite tells a verdict from a forgery. What a pull request cannot fake is the
+// workflow run. The review runs on `pull_request_target`, from the base branch, so a pull request
+// cannot change the file that judges it. The script writes the id of its own run into the check
+// run (`external_id`), and a check run is a verdict only when it names a run that is:
+//
+//   - of `.github/workflows/non-claude-review.yml`,
+//   - on the `pull_request_target` event,
+//   - on this very head (the run's head_sha is the pull request's head), and
+//   - the latest such run on the head, when it is asked what the head's verdict is.
+//
+// The head passes only when that run ended in `success` and its verdict is a success. A forged
+// check run can cite a run's id, but not make the run succeed.
+//
+// One exception, Nicklas's word at the round limit: the run that reached the limit ended without
+// success and a later comment run wrote the green check for it. That check names the limit run
+// and says `lifted`; it counts only where the caller has seen his word itself (`passes`).
+
+export const CHECK_NAME = "non-claude-review";
+export const REVIEW_WORKFLOW_FILE = "non-claude-review.yml";
+export const REVIEW_WORKFLOW_PATH = `.github/workflows/${REVIEW_WORKFLOW_FILE}`;
+export const REVIEW_EVENT = "pull_request_target";
+export const STATE_LINE = "review-state: ";
+
+const str = (value) => String(value ?? "");
+const byCreated = (a, b) => str(a.created_at).localeCompare(str(b.created_at)) || a.id - b.id;
+export const byCompleted = (a, b) =>
+  str(a.completed_at).localeCompare(str(b.completed_at)) || a.id - b.id;
+
+/** The round state on the first line of a verdict's text, or null. */
+export function readState(output) {
+  const first = str(output).split("\n", 1)[0];
+  if (!first.startsWith(STATE_LINE)) return null;
+  try {
+    return JSON.parse(first.slice(STATE_LINE.length));
+  } catch {
+    return null;
+  }
+}
+
+/** The runs of the review workflow that judged this head, oldest first. */
+export function reviewRunsOf(workflowRuns, sha) {
+  return workflowRuns
+    .filter(
+      (run) =>
+        run.event === REVIEW_EVENT &&
+        str(run.path).split("@")[0] === REVIEW_WORKFLOW_PATH &&
+        run.head_sha === sha,
+    )
+    .sort(byCreated);
+}
+
+/** The check runs that name one of those runs, oldest first. Their conclusion is not looked at. */
+export function verdictsOf(checkRuns, workflowRuns, sha) {
+  const ids = new Set(reviewRunsOf(workflowRuns, sha).map((run) => String(run.id)));
+  return checkRuns
+    .filter(
+      (check) =>
+        check.app?.slug === "github-actions" &&
+        check.name === CHECK_NAME &&
+        check.output?.title === CHECK_NAME &&
+        ids.has(String(check.external_id)),
+    )
+    .sort(byCompleted);
+}
+
+/**
+ * What the head's verdict is: the latest review run on the head and the latest verdict that names
+ * it, or null when either is missing.
+ * @returns {null | {
+ *   run: object, check: object, state: object | null,
+ *   passed: boolean, lifted: boolean,
+ * }}
+ *   `passed`: the run succeeded and so did its verdict. `lifted`: the run did not succeed, its
+ *   verdict is a success that says it was lifted by Nicklas's word; that word is for the caller
+ *   to see, see `passes`.
+ */
+export function judgeReview({ checkRuns, workflowRuns, sha }) {
+  const run = reviewRunsOf(workflowRuns, sha).at(-1);
+  if (!run) return null;
+  const check = verdictsOf(checkRuns, workflowRuns, sha)
+    .filter((candidate) => String(candidate.external_id) === String(run.id))
+    .at(-1);
+  if (!check) return null;
+  const state = readState(check.output.text);
+  const succeeded = check.conclusion === "success";
+  return {
+    run,
+    check,
+    state,
+    passed: succeeded && run.conclusion === "success",
+    lifted:
+      succeeded &&
+      Boolean(run.conclusion) &&
+      run.conclusion !== "success" &&
+      state?.lifted === true,
+  };
+}
+
+/** True when the head may pass. `wordSaid` is asked only for a head lifted at the round limit. */
+export function passes(judgement, wordSaid = () => false) {
+  if (!judgement) return false;
+  return judgement.passed || (judgement.lifted && wordSaid(judgement) === true);
+}

@@ -14,7 +14,7 @@ On `CI` and `Non-Claude review` finishing, and every 15 minutes, it looks at eve
 | Open, not a draft, into `development`, not already queued | `not-open`, `draft`, `wrong-base`, `already-queued` |
 | Merge state `CLEAN` | `not-clean` |
 | Every required check of the `lane-development` ruleset is `success` on the head | `check-not-green`, `no-required-checks` |
-| The latest `Non-Claude review` workflow run on the head succeeded, and the review script's verdict on it is a success with a readable round | `no-review` |
+| The latest `Non-Claude review` workflow run on the head succeeded, and the review script's verdict that names that run is a success with a readable round (`judgeReview`, the function the merge queue asks too) | `no-review` |
 | The review did not go past its round limit, and Nicklas's word did not lift it | `round-limit` |
 | The review did not read the pull request as high risk | `high-risk-review` |
 | No changed path (or rename source) on the high-risk list or under `.github/` | `high-risk-path` |
@@ -31,7 +31,7 @@ A public workflow cannot read a private ticket. The Engineer copies the ticket's
 
 ## Why the workflow run counts, not only the verdict
 
-A check run can be written by any workflow with a token, so a check run named `non-claude-review` with a success on it is not proof by itself. The workflow run of `non-claude-review.yml` on `pull_request_target` runs from the base branch and a pull request cannot make it succeed, so the sweep requires both. A pull request that adds or changes a workflow is under `.github/` and is attention anyway. The review check and the queue's own `non-claude-review` job read the verdict by the same app alone; that is outside this ticket and is filed as a finding.
+A check run can be written by any workflow with a token, so a check run named `non-claude-review` with a success on it is not proof by itself. The workflow run of `non-claude-review.yml` on `pull_request_target` runs from the base branch and a pull request cannot make it succeed, so the verdict counts only when it names such a run (harness-v2/74). `decide()` takes GitHub's own check runs and workflow runs and asks `judgeReview` in `scripts/lib/review-risk.mjs`; the review script and the queue's `non-claude-review` job ask the same function, so the three cannot disagree. A pull request that adds or changes a workflow is under `.github/` and is attention anyway. The rules are in `docs/agents/server-side-enforcement.md`, "Which check run is the verdict".
 
 ## Switches
 

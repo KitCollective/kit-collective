@@ -31,17 +31,18 @@ function pull(number, change = {}) {
       { name: "test", conclusion: "success", at: "2026-12-10T10:00:00Z" },
       verdict("success", "Approved, round 1 of 3 (z-ai/glm-5.3-flash)", 1),
     ],
-    reviewRuns: [{ conclusion: "success", at: "2026-12-10T10:05:00Z" }],
+    reviewRuns: [{ id: 9001, conclusion: "success", at: "2026-12-10T10:05:00Z" }],
     ...change,
   };
 }
 
 /** The check run the review script writes on a head. */
-function verdict(conclusion, summary, round, at = "2026-12-10T10:05:00Z") {
+function verdict(conclusion, summary, round, at = "2026-12-10T10:05:00Z", cites = 9001) {
   return {
     name: "non-claude-review",
     conclusion,
     at,
+    cites,
     title: "non-claude-review",
     summary,
     text: `review-state: ${JSON.stringify({ pr: 0, round })}`,
@@ -124,10 +125,12 @@ function github(pulls, options = {}) {
       return (p?.reviewRuns ?? [])
         .map((r) =>
           JSON.stringify({
+            id: r.id ?? 9001,
+            path: r.path ?? ".github/workflows/non-claude-review.yml",
             conclusion: r.conclusion,
             created_at: r.at,
-            event: "pull_request_target",
-            head_sha: workflowRuns[1],
+            event: r.event ?? "pull_request_target",
+            head_sha: r.head_sha ?? workflowRuns[1],
           }),
         )
         .join("\n");
@@ -161,6 +164,7 @@ function github(pulls, options = {}) {
             conclusion: r.conclusion,
             completed_at: r.at,
             app: { slug: "github-actions" },
+            external_id: r.cites == null ? "" : String(r.cites),
             output: { title: r.title ?? r.name, summary: r.summary ?? "", text: r.text ?? "" },
           }),
         )
@@ -327,10 +331,38 @@ test("a review verdict written by anyone but the GitHub Actions app does not cou
       : out;
   };
   const [result] = await sweep(options(wrapped));
-  // The required review check is not green without the real verdict, so the check refuses first.
-  assert.equal(result.code, "check-not-green");
-  assert.match(result.reason, /non-claude-review/);
+  // The app's own verdict is there and so is a forged one from another app: only the real one is read.
+  assert.equal(result.code, "no-review");
   assert.equal(result.enqueued, false);
+});
+
+// harness-v2/74: the same refusal as the merge queue's, from the same function.
+test("a verdict check that names a run of another workflow, or another event, is not believed", async () => {
+  for (const wrong of [
+    { path: ".github/workflows/ci.yml" },
+    { path: ".github/workflows/forge.yml" },
+    { event: "pull_request" },
+    { event: "issue_comment" },
+    { head_sha: "e".repeat(40) },
+  ]) {
+    const forged = pull(750, {
+      reviewRuns: [{ id: 9001, conclusion: "success", at: "2026-12-10T10:05:00Z", ...wrong }],
+    });
+    const { gh, writes } = github([forged]);
+    const [result] = await sweep(options(gh));
+    assert.equal(result.code, "no-review", JSON.stringify(wrong));
+    assert.deepEqual(writes, []);
+  }
+});
+
+test("a success that names no run is not believed beside a review run that succeeded", async () => {
+  const p = pull(750);
+  p.runs = [
+    p.runs[0],
+    verdict("success", "Approved, round 1 of 3", 1, "2026-12-10T10:05:00Z", null),
+  ];
+  const [result] = await sweep(options(github([p]).gh));
+  assert.equal(result.code, "no-review");
 });
 
 test("a head that moved after it was read is not enqueued and nothing is claimed about it", async () => {
@@ -623,5 +655,5 @@ test("the latest verdict by time counts, not the one listed last", async () => {
   ];
   const later = github([stale]);
   const [refusal] = await sweep(options(later.gh));
-  assert.equal(refusal.code, "check-not-green");
+  assert.equal(refusal.code, "no-review");
 });
