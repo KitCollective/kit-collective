@@ -39,7 +39,7 @@ If you find a genuine contradiction, surface it instead of picking a side quietl
 
 ### Tickets
 
-Specs and tickets are local files: `.scratch/<effort>/spec.md` and `.scratch/<effort>/issues/NN-slug.md`. Linear is not used (ADR-0079). See `docs/agents/issue-tracker.md`.
+Tickets are private GitHub Issues in `kit-collective-private`, reached with `node scripts/tracker.mjs` (ADR-0091). A ticket that repository-boundary/13 has not converted is still a ticket file (`tracker/<effort>/issues/NN-slug.md` in the private repository, or `.scratch/<effort>/issues/NN-slug.md` for older efforts). Linear stays retired. See `docs/agents/issue-tracker.md`.
 
 ### Status
 

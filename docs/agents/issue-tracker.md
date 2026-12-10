@@ -1,12 +1,29 @@
-# Issue tracker: local files
+# Issue tracker: private GitHub Issues
 
-Specs and tickets are files in this repository (ADR-0079). Linear is not used: never create, read or update anything there. GitHub holds pull requests, CI and Environments; GitHub Issues are not used.
+Tickets are GitHub Issues in `kit-collective-private`, moved on one private organization Project (ADR-0091, which supersedes ADR-0079). Linear stays retired: never create, read or update anything there. The public repository holds pull requests, CI and Environments; no ticket is a public issue.
+
+## The script
+
+Reach the Issues and the Project only through `node scripts/tracker.mjs` (the repository and Project number come from `factory.config.json`):
+
+| Command | Does |
+| --- | --- |
+| `list` | Prints the Ready tickets whose blockers are all closed, one `#<issue> <title>` per line |
+| `read <issue>` | Prints title, Project status, milestone, blockers and body |
+| `status <issue> <status>` | Moves the ticket in the Project, adding it first when it is not there. `Done` also closes the issue, which is what makes it a merged blocker |
+| `note <issue> [-m <text>]` | Adds a comment: the plan, a question, a result. The text comes from stdin without `-m` |
+
+A ticket has a blocker when the issue has a native dependency; a ticket's milestone is `<effort> · M<n> <name>`. The Project statuses are `Draft`, `Ready`, `In progress`, `In review`, `To merge`, `Done` and `Needs decision`. They read as the file statuses below: `Draft` is `draft`, `Ready` is `ready`, `In progress` is `in-progress`, `In review` is `built`, `Done` is `merged`, `Needs decision` is `needs-decision`; `To merge` is a pull request that passed review and waits to be merged. Only Nicklas moves a ticket from `Draft` to `Ready`; GitHub cannot enforce that and the script does not check it. The pull request writes `Refs KitCollective/kit-collective-private#<n>` and nothing from the ticket body.
+
+## Tickets that are still files
+
+repository-boundary/13 converts the open tickets to Issues. Until a ticket is converted it stays a file, and everything below this heading (layout, ticket format, file statuses, `scripts/ticket-startable.mjs`) applies to it and to nothing else. When 13 is done this part is removed.
 
 Since repo-boundary/02 the public `.scratch/` takes no new file: its current files can still be updated, but a new spec, ticket or leftover is written in the private repository (`product/specs/<effort>/`, `tracker/triage/`) with `node scripts/private-home.mjs`, and a push that adds one is stopped (`docs/agents/private-home.md`). Read the layout below for where files are, not for where new ones go.
 
 ## Run, review and merge
 
-The Tech Lead starts Engineer and Reviewer threads directly, with full access through T3. State lives in the tracker files (later GitHub Issues), never in a thread. No thread routes work for other threads (ADR-0085).
+The Tech Lead starts Engineer and Reviewer threads directly, with full access through T3. State lives in the ticket (a private Issue, or its file until converted), never in a thread. No thread routes work for other threads (ADR-0085).
 
 Reviews run headless through Pi on OpenRouter, started through T3: model `openrouter/z-ai/glm-5.3-flash`, fallback `openrouter/deepseek/deepseek-v4.1-flash-1017`, thinking high, read-only tools (`--tools "read,grep,find,ls" --no-mcp`). These two are the only allowed reviewer models: never Grok, GPT or any other model, and never in a managed cloud. If both are unavailable, the pull request is held as `needs-decision` for Nicklas; a thread never picks another model itself. A reviewer is never Opus and never the Engineer's model. Grok is parked until Nicklas says otherwise.
 
