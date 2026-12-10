@@ -5,7 +5,7 @@
  *   export GH_TOKEN="$(node scripts/github-app-token.mjs)"
  *
  * Env (names only; the key file is created by Nicklas and never lives in git or chat):
- *   KC_APP_ID, KC_APP_INSTALLATION_ID, KC_APP_PRIVATE_KEY_FILE
+ *   T3KC_APP_ID, T3KC_INSTALLATION_ID, T3KC_PRIVATE_KEY_PATH
  * Everything the agent does with that token shows up as the app's bot account.
  */
 import { createSign } from "node:crypto";
@@ -22,15 +22,25 @@ export function appJwt(appId, pem, now = Math.floor(Date.now() / 1000)) {
   return `${head}.${body}.${sig}`;
 }
 
+/**
+ * The app settings from the environment, or null when one is missing. Only the T3KC_ names are read.
+ * @param {Record<string, string | undefined>} env
+ */
+export function appEnv(env) {
+  const { T3KC_APP_ID, T3KC_INSTALLATION_ID, T3KC_PRIVATE_KEY_PATH } = env;
+  if (!T3KC_APP_ID || !T3KC_INSTALLATION_ID || !T3KC_PRIVATE_KEY_PATH) return null;
+  return { appId: T3KC_APP_ID, installationId: T3KC_INSTALLATION_ID, keyPath: T3KC_PRIVATE_KEY_PATH };
+}
+
 async function main() {
-  const { KC_APP_ID, KC_APP_INSTALLATION_ID, KC_APP_PRIVATE_KEY_FILE } = process.env;
-  if (!KC_APP_ID || !KC_APP_INSTALLATION_ID || !KC_APP_PRIVATE_KEY_FILE) {
-    console.error("set KC_APP_ID, KC_APP_INSTALLATION_ID and KC_APP_PRIVATE_KEY_FILE");
+  const cfg = appEnv(process.env);
+  if (!cfg) {
+    console.error("set T3KC_APP_ID, T3KC_INSTALLATION_ID and T3KC_PRIVATE_KEY_PATH");
     process.exit(2);
   }
-  const jwt = appJwt(KC_APP_ID, readFileSync(KC_APP_PRIVATE_KEY_FILE, "utf8"));
+  const jwt = appJwt(cfg.appId, readFileSync(cfg.keyPath, "utf8"));
   const res = await fetch(
-    `https://api.github.com/app/installations/${KC_APP_INSTALLATION_ID}/access_tokens`,
+    `https://api.github.com/app/installations/${cfg.installationId}/access_tokens`,
     {
       method: "POST",
       headers: {

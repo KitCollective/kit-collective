@@ -93,7 +93,7 @@ Nicklas generates the private key under the app's settings and puts the file on 
 | `OPENROUTER_API_KEY` (Pi, per machine) | in Pi's `auth.json`; t3-kc still lacks it |
 | `OPENROUTER_API_KEY` (GitHub Actions secret) | the key for the CI review |
 
-`scripts/github-app-token.mjs` still reads the older names `KC_APP_ID`, `KC_APP_INSTALLATION_ID` and `KC_APP_PRIVATE_KEY_FILE` and has no `repositories` field yet. Moving it to the `T3KC_*` names and the per-repository limit is part of harness-v2/44; until it is merged, the script is as it is.
+`scripts/github-app-token.mjs` reads these three names and no others; the older `KC_APP_*` names are gone, so a machine that still sets them gets the "set T3KC_..." message and exit 2. The script has no `repositories` field yet: a token it issues covers every repository the installation covers. Limiting it to the public repository, with the Mac hub as the only exception, is part of harness-v2/44 and is not in place.
 
 The key file is still a secret a full-access agent can read; the damage is limited to what the app may do and to the repositories the token was issued for. Remove Nicklas's own `gh auth` login (admin) from t3-kc and the PC.
 
