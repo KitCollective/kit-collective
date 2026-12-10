@@ -98,8 +98,18 @@ function checkout(dir, place) {
   write(join(root, "src/screen.ts"), "export const ready = true;\n");
   // The pre-push hook in place, so that the push check does not deny every push as unhooked; its
   // attributes keep it LF in the stale worktree too, where Windows would write CRLF.
+  // The call to the publish gate (repo-boundary/03) needs a model and a policy file, neither of
+  // which is in this scratch checkout, so it is left off the shim; publish-gate.test.mjs pushes
+  // with the shim as it is.
   for (const file of [".githooks/pre-push", ".githooks/.gitattributes"]) {
-    write(join(root, file), readFileSync(join(REPO, file)));
+    const text = readFileSync(join(REPO, file), "utf8");
+    write(
+      join(root, file),
+      text
+        .split("\n")
+        .filter((line) => !line.includes("publish-gate.mjs"))
+        .join("\n"),
+    );
   }
   chmodSync(join(root, ".githooks/pre-push"), 0o755);
   git(root, "config", "core.hooksPath", ".githooks");
