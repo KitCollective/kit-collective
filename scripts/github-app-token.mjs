@@ -5,7 +5,9 @@
  *   export GH_TOKEN="$(node scripts/github-app-token.mjs)"
  *
  * Env (names only; the key file is created by Nicklas and never lives in git or chat):
- *   KC_APP_ID, KC_APP_INSTALLATION_ID, KC_APP_PRIVATE_KEY_FILE
+ *   T3KC_APP_ID, T3KC_INSTALLATION_ID, T3KC_PRIVATE_KEY_PATH
+ *   T3KC_REPOSITORIES (optional): comma-separated repository names the token covers. Default: kit-collective
+ *   only. The Mac hub adds kit-collective-private. The limit is made here, when the token is issued.
  * Everything the agent does with that token shows up as the app's bot account.
  */
 import { createSign } from "node:crypto";
@@ -22,22 +24,66 @@ export function appJwt(appId, pem, now = Math.floor(Date.now() / 1000)) {
   return `${head}.${body}.${sig}`;
 }
 
+/**
+ * The app settings from the environment, or null when one is missing. Only the T3KC_ names are read.
+ * @param {Record<string, string | undefined>} env
+ */
+export function appEnv(env) {
+  const { T3KC_APP_ID, T3KC_INSTALLATION_ID, T3KC_PRIVATE_KEY_PATH } = env;
+  if (!T3KC_APP_ID || !T3KC_INSTALLATION_ID || !T3KC_PRIVATE_KEY_PATH) return null;
+  return {
+    appId: T3KC_APP_ID,
+    installationId: T3KC_INSTALLATION_ID,
+    keyPath: T3KC_PRIVATE_KEY_PATH,
+  };
+}
+
+const PUBLIC_REPOSITORY = "kit-collective";
+
+/**
+ * The repositories a token is issued for: bare names (the owner is the app's installation), the public
+ * repository only unless T3KC_REPOSITORIES names more. Null for a malformed list.
+ * @param {Record<string, string | undefined>} env
+ * @returns {string[] | null}
+ */
+export function tokenRepositories(env) {
+  const raw = (env.T3KC_REPOSITORIES ?? "").trim();
+  if (!raw) return [PUBLIC_REPOSITORY];
+  const names = raw.split(",").map((n) => n.trim());
+  if (!names.every((n) => /^[A-Za-z0-9._-]+$/.test(n) && n !== "." && n !== "..")) return null;
+  return names;
+}
+
+/** @param {string[]} repositories */
+export function tokenRequestBody(repositories) {
+  return { repositories };
+}
+
 async function main() {
-  const { KC_APP_ID, KC_APP_INSTALLATION_ID, KC_APP_PRIVATE_KEY_FILE } = process.env;
-  if (!KC_APP_ID || !KC_APP_INSTALLATION_ID || !KC_APP_PRIVATE_KEY_FILE) {
-    console.error("set KC_APP_ID, KC_APP_INSTALLATION_ID and KC_APP_PRIVATE_KEY_FILE");
+  const cfg = appEnv(process.env);
+  if (!cfg) {
+    console.error("set T3KC_APP_ID, T3KC_INSTALLATION_ID and T3KC_PRIVATE_KEY_PATH");
     process.exit(2);
   }
-  const jwt = appJwt(KC_APP_ID, readFileSync(KC_APP_PRIVATE_KEY_FILE, "utf8"));
+  const repositories = tokenRepositories(process.env);
+  if (!repositories) {
+    console.error(
+      "T3KC_REPOSITORIES must be comma-separated repository names (no owner, no wildcard)",
+    );
+    process.exit(2);
+  }
+  const jwt = appJwt(cfg.appId, readFileSync(cfg.keyPath, "utf8"));
   const res = await fetch(
-    `https://api.github.com/app/installations/${KC_APP_INSTALLATION_ID}/access_tokens`,
+    `https://api.github.com/app/installations/${cfg.installationId}/access_tokens`,
     {
       method: "POST",
       headers: {
         Authorization: `Bearer ${jwt}`,
         Accept: "application/vnd.github+json",
         "X-GitHub-Api-Version": "2022-11-28",
+        "Content-Type": "application/json",
       },
+      body: JSON.stringify(tokenRequestBody(repositories)),
     },
   );
   if (!res.ok) {
