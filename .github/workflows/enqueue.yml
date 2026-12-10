@@ -1,0 +1,60 @@
+name: Enqueue
+
+# Puts a green pull request with no attention trigger in the merge queue (harness-v2/72). It does
+# what the enqueue thread of WORKFLOW.md does, and nothing for an attention pull request: those wait
+# for Nicklas's word. It ships switched off: the repository variable AUTO_ENQUEUE is set from the
+# repository settings by Nicklas only, and a pull request cannot set it.
+#
+# Every run reads the script from the default branch, also a manual run from another ref, and never
+# checks out pull request code, so a pull request cannot change what decides about it. The merge
+# queue's own `non-claude-review` job checks the review again for the whole group.
+on:
+  workflow_run:
+    workflows: [CI, Non-Claude review]
+    types: [completed]
+  # A sweep that catches a pull request whose last check finished before an event could see it.
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+    inputs:
+      dry-run:
+        description: Decide for every open pull request and write nothing
+        type: boolean
+        default: true
+
+# The fewest rights that are known to work are not known yet: the first real run settles it
+# (harness-v2/72). `contents: write` is what a merge asks for; if the workflow token cannot enqueue,
+# the run fails and says so, and no other token is added.
+permissions:
+  contents: write
+  pull-requests: write
+  checks: read
+
+concurrency:
+  group: enqueue
+  cancel-in-progress: false
+
+jobs:
+  enqueue:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Enqueue the pull requests that may merge by themselves
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          AUTO_ENQUEUE: ${{ vars.AUTO_ENQUEUE }}
+          AUTO_ENQUEUE_DAILY_CEILING: ${{ vars.AUTO_ENQUEUE_DAILY_CEILING }}
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry-run }}
+        run: |
+          if [ "$DRY_RUN" = "true" ]; then
+            node scripts/auto-enqueue.mjs --dry-run
+          else
+            node scripts/auto-enqueue.mjs
+          fi
