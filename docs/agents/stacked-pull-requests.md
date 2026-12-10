@@ -6,6 +6,8 @@ Tickets that wait on each other can be built as a GitHub stack: one pull request
 
 An agent touches a stack only through `node scripts/stack.mjs`. The hooks deny the same commands when they are typed directly (`.claude/hooks/block-stack-commands.mjs`, see `docs/agents/error-ratcheting.md`).
 
+A command the hook cannot read is denied, not guessed at: a variable or a `$(...)` substitution where a command may stand (`$CMD`, `sudo $CMD`, `eval "$(...)"`, `bash -c "$CMD"`, `ssh host "$CMD"`) is refused as `unreadable`. That also refuses some legitimate commands (`eval "$(ssh-agent -s)"`, `bash "$SCRIPT"`); write the command out. The trade is deliberate: stricter, never looser.
+
 | Verb | What it does | `gh stack` call |
 | --- | --- | --- |
 | `add <effort>/<NN> --ticket-file <path>` | Runs the start rules on the ticket file, then makes the layer branch `stack/<effort>-<NN>`: the bottom layer from `origin/development`, any other on top of its `Stack-parent`'s branch, which must be checked out | `init --base development <branch>`, `add <branch>` |
