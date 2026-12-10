@@ -9,8 +9,11 @@
 // removed, commands split at ; & | newlines and parentheses, `$(...)`, backticks, here-documents
 // and quoted words read again, and a word run by a shell, ssh or eval searched as text. A script
 // file that a shell, `source`, `.` or a path runs is read, up to 512 KiB, and judged the same way.
-// What it does not see is listed in docs/agents/error-ratcheting.md. judge() gives the reason it
-// denies, or null.
+// It is a routine check against the normal path (an agent that writes the command), not a security
+// boundary: a command whose words are built while it runs (a variable, a substitution, `eval`, a
+// pipe into a shell, `-e`/`-r`/`-c` code held in a variable) is not read. The ruleset, the required
+// checks, the merge queue and CODEOWNERS stand behind it. What it does not see is listed in
+// docs/agents/error-ratcheting.md. judge() gives the reason it denies, or null.
 import { spawnSync } from "node:child_process";
 import { readFileSync, statSync } from "node:fs";
 import { isAbsolute, join, resolve } from "node:path";
@@ -111,9 +114,8 @@ function positions(words) {
     if (here) {
       out.push(k);
     }
-    if (launches(words, k, here) && !launched) {
+    if (launches(words, k, here)) {
       launched = true;
-      out.launchedAt = k;
     }
   }
   return out;
@@ -326,8 +328,7 @@ function refuseGit(args, ctx) {
     unsure = true;
     const found = args.slice(i).findIndex((word) => word.text === "push" || word.text === "commit");
     if (found < 0) {
-      // The verb itself is unreadable (`git $SUB`): it can be a push or an amend.
-      return sub.odd ? "unreadable" : "";
+      return "";
     }
     i += found;
     sub = args[i];
@@ -365,9 +366,6 @@ function refuseGh(args) {
   }
   if (name === "alias") {
     return next && (next.odd || /^(set|import)$/i.test(next.text)) ? "alias" : "";
-  }
-  if (name === "pr" && next?.odd) {
-    return "unreadable";
   }
   if (name === "pr" && next?.text.toLowerCase() === "edit") {
     return args.slice(i + 1).some((word) => /^(-B|--base)(=|$|[^-])/.test(word.text)) ? "base" : "";
@@ -439,151 +437,28 @@ function readScript(word, ctx, explicit) {
 
 // ---- the whole command -------------------------------------------------------------------------------
 
-// An unreadable word is one the reader marks `odd` that holds a `$` or a backtick: a variable
-// (`$CMD`, `${CMD}`) or a command substitution (`$(...)`, backticks). What it stands for is not
-// known when the command is read, so it can be `gh`, `stack`, `push` or a whole command. A glob
-// alone (`*`, a case pattern) is not one.
-const EXPANSION = /[$`]/;
-// PowerShell reads `$x = ...`, `$a -eq $b` and `$f.Name` as an assignment, a comparison and a
-// property, never as a command to run. The same words in Bash would run `$x`; they are exempt only
-// in these exact shapes, which cannot name a command with an argument.
-const ASSIGN_OPERATOR = /^([-+*/%]|\?\?)?=$/;
-const COMPARISON =
-  /^-(eq|ne|gt|lt|ge|le|like|notlike|match|notmatch|contains|notcontains|in|notin|is|isnot|as|and|or|xor|not|replace|split|join)$/i;
-const PROPERTY = /^\$[A-Za-z_]\w*(\.\w+)+$/;
-const WINDOWS_VARIABLE = /%[A-Za-z_]\w*%/;
-
-function powershellUse(words, k) {
-  const next = words[k + 1]?.text;
-  return (
-    (next !== undefined &&
-      (ASSIGN_OPERATOR.test(next) || COMPARISON.test(next) || next === "in")) ||
-    (PROPERTY.test(words[k].text) && (next === undefined || next === "}"))
-  );
-}
-const CODE_FLAG = /^(-[A-Za-z]*[ecpE]|--eval|--print)$/;
-
-/**
- * The categorical rule: a command that puts an unreadable word where a command may stand, or hands
- * one to a word that runs a command, is denied as unreadable. Where a command may stand is what
- * positions() says: the start after prefixes (`$CMD`, `sudo $CMD`, `timeout 60 $CMD`, `command $CMD`),
- * and everything after a word that launches one (`eval`, a shell, ssh and its options, pwsh, `find
- * -exec`, `su -c`, `busybox sh -c`). A word that only assigns (`NAME=$X`) is the one exception: the
- * name before the `=` is written out, so the assignment runs nothing. It may refuse a command that
- * is legitimate (`eval "$(ssh-agent -s)"`, `ssh -i "$KEY" host`, `bash "$SCRIPT"`); the answer is to
- * write the command out. That is a deliberate trade: stricter, never looser.
- */
-function runsUnreadable(words, { open, powershell }) {
-  const where = positions(words);
-  // An assignment before the command (`FOO=$X cmd`) runs nothing. After a launcher the same shape
-  // is an option value (`ssh -o RemoteCommand=$CMD host`), which can be the command.
-  const launchedAt = where.launchedAt ?? words.length;
-  for (const k of where) {
-    const word = words[k];
-    if (
-      word.odd &&
-      EXPANSION.test(word.text) &&
-      !(k < launchedAt && ASSIGNMENT.test(word.text)) &&
-      !(k < launchedAt && powershellUse(words, k)) &&
-      // In the PowerShell tool a statement that starts with `$name` is a value, not a command to
-      // run, unless `&` runs it: the rule block-dangerous-git.mjs reads it by.
-      !(
-        powershell &&
-        k === words.findIndex((w) => !ASSIGNMENT.test(w.text)) &&
-        open !== "&" &&
-        /^\$[A-Za-z_]/.test(word.raw)
-      )
-    ) {
-      return true;
-    }
-  }
-  // `cmd /c %CMD%`: a variable of cmd.exe is not a `$` word, so the reader does not mark it.
-  const cmd = where.find((k) => base(words[k]) === "cmd");
-  if (cmd !== undefined && words.slice(cmd + 1).some((word) => WINDOWS_VARIABLE.test(word.text))) {
-    return true;
-  }
-  // An interpreter run on code held in a variable: the word after its code flag is unreadable.
-  return where.some((k) => {
-    if (!INTERPRETERS.has(base(words[k]))) {
-      return false;
-    }
-    const args = words.slice(k + 1);
-    const at = args.findIndex((arg) => CODE_FLAG.test(arg.text));
-    return at >= 0 && args[at + 1]?.odd === true;
-  });
-}
-
 const inline = (words) =>
   words.some((word) => INTERPRETERS.has(base(word))) &&
   words.some((word) => /^(-[A-Za-z]*[ecpE]|--eval|--print|eval)$/.test(word.text));
 
-/**
- * Whether a command the reader found runs as a command. The reader also reads every quoted or
- * shell-like word as commands of its own (`rm "$DIR"` gives a lone `$DIR`), so a nested command
- * counts only where its text stood where a command runs in the command around it (`bash -c '$CMD'`)
- * or inside a `$(...)` or backtick substitution (`echo $($CMD)`).
- */
-function runsAsCommand(entry, index) {
-  const level = entry.depth ?? 0;
-  if (level === 0) {
-    return true;
-  }
-  const first = entry.words[0].text;
-  const key = `${level}\0${first}`;
-  if (!index.memo.has(key)) {
-    // Only the level above can hold the word, and only if it is a command that runs itself.
-    const { runs, substitutions } = carriers(index, level - 1);
-    const inside = !/^(\$\(|`)/.test(first);
-    index.memo.set(
-      key,
-      first !== "" &&
-        ([...runs].some((text) => text.startsWith(first)) ||
-          (inside && [...substitutions].some((text) => text !== first && text.includes(first)))),
-    );
-  }
-  return index.memo.get(key);
-}
+// A title, a body or a message handed to `gh` is prose. The reader also reads a quoted word as a
+// command of its own, so `gh pr create --title "gh stack docs"` would look like `gh stack docs`.
+const PROSE_FLAG = /^(-t|-b|-m|--title|--body|--message|--notes|--comment)$/;
+const squash = (text) => text.replace(/\s+/g, " ").trim();
 
-/** The distinct texts at one level where a command runs, and the substitutions among its words. */
-function carriers(index, level) {
-  if (!index.carry.has(level)) {
-    const runs = new Set();
-    const substitutions = new Set();
-    for (const other of index.byLevel.get(level) ?? []) {
-      if (!runsAsCommand(other, index)) {
-        continue;
-      }
-      for (const k of positions(other.words)) {
-        // An unreadable word at a position is judged on its own: it either denies, or is exempt
-        // (`$x = 1`), and then the re-reads of it are not commands.
-        if (!(other.words[k].odd && EXPANSION.test(other.words[k].text))) {
-          runs.add(other.words[k].text);
+/** The prose words of the `gh` commands the reader found, squashed, to tell their re-reads from commands. */
+function proseOf(read) {
+  const prose = new Set();
+  for (const { words, depth } of read) {
+    if ((depth ?? 0) === 0 && positions(words).some((k) => base(words[k]) === "gh")) {
+      words.forEach((word, j) => {
+        if (PROSE_FLAG.test(word.text) && words[j + 1]) {
+          prose.add(squash(words[j + 1].text));
         }
-      }
-      for (const word of other.words) {
-        if (/\$\(|`/.test(word.text)) {
-          substitutions.add(word.text);
-        }
-      }
-    }
-    index.carry.set(level, { runs, substitutions });
-  }
-  return index.carry.get(level);
-}
-
-/** The commands the reader found, by nesting level, for runsAsCommand. */
-function indexOf(read) {
-  const byLevel = new Map();
-  for (const entry of read) {
-    if (entry.words.length > 0) {
-      const level = entry.depth ?? 0;
-      if (!byLevel.has(level)) {
-        byLevel.set(level, []);
-      }
-      byLevel.get(level).push(entry);
+      });
     }
   }
-  return { byLevel, memo: new Map(), carry: new Map() };
+  return prose;
 }
 
 function analyse(text, ctx, depth) {
@@ -597,11 +472,15 @@ function analyse(text, ctx, depth) {
     return STACK_TEXT.test(flat(text)) ? "stack" : "";
   }
   const state = { dirs: [...ctx.dirs], unsure: ctx.unsure };
-  const index = indexOf(read);
+  // With a substitution anywhere in the command, a re-read word cannot be told from prose.
+  const prose = /\$\(|`|<\(|>\(/.test(text) ? new Set() : proseOf(read);
   let searchText = false;
-  for (const entry of read) {
-    const { words } = entry;
-    if (words.length === 0) {
+  for (const { words, depth: level } of read) {
+    // The re-read of a prose word, whole, is text: a substitution inside it is a different word.
+    if (
+      words.length === 0 ||
+      ((level ?? 0) > 0 && prose.has(squash(words.map((w) => w.text).join(" "))))
+    ) {
       continue;
     }
     if (words.some((_, k) => evaluates(words, k)) || inline(words)) {
@@ -612,13 +491,6 @@ function analyse(text, ctx, depth) {
     if (words.some((word) => /^GIT_(DIR|WORK_TREE)(=|$)/.test(word.text))) {
       state.unsure = true;
     }
-    // A specific reason wins over "unreadable": `$GH stack push` is a stack command.
-    // Only the typed command: a script file is read for stack commands, not for variables (a file
-    // run as a path can be JavaScript or Python, which is not shell).
-    const unreadable =
-      depth === 0 &&
-      runsUnreadable(words, { open: entry.open, powershell: ctx.powershell }) &&
-      runsAsCommand(entry, index);
     if (/^(cd|pushd|chdir)$/.test(base(words[0]))) {
       const target = firstWord(words, 1);
       if (target === undefined || target.odd || target.text === "-") {
@@ -653,9 +525,6 @@ function analyse(text, ctx, depth) {
         }
       }
     }
-    if (unreadable) {
-      return "unreadable";
-    }
   }
   return searchText && STACK_TEXT.test(flat(text)) ? "stack" : "";
 }
@@ -668,10 +537,8 @@ function analyse(text, ctx, depth) {
 export function judge(reading, { root = process.cwd() } = {}) {
   let command;
   let cwd = root;
-  let powershell = false;
   try {
     const payload = JSON.parse(shellValue(reading));
-    powershell = payload.tool_name === "PowerShell";
     command = shellValue(String(payload.command ?? payload.tool_input?.command ?? ""));
     if (typeof payload.cwd === "string" && payload.cwd !== "") {
       cwd = payload.cwd;
@@ -684,7 +551,7 @@ export function judge(reading, { root = process.cwd() } = {}) {
   }
   let why;
   try {
-    why = analyse(command, { dirs: [resolve(cwd)], unsure: false, powershell }, 0);
+    why = analyse(command, { dirs: [resolve(cwd)], unsure: false }, 0);
   } catch {
     why = STACK_TEXT.test(flat(command)) ? "stack" : "";
   }

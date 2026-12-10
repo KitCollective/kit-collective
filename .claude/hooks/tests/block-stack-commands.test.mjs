@@ -352,21 +352,6 @@ describe("review round 1: spellings that reached a layer past the first version"
     "GIT_DIR=../layer/.git git commit --amend",
     "export GIT_DIR=../layer/.git; git commit --amend",
   ]);
-  // R1-4: a command held in a variable is built while it runs.
-  denied("unreadable", [
-    "eval $CMD",
-    'eval "$CMD"',
-    // biome-ignore lint/suspicious/noTemplateCurlyInString: a shell variable, not a template
-    'eval "${CMD}"',
-    "eval foo $CMD",
-    'bash -c "$CMD"',
-    'sh -c "$CMD"',
-    // biome-ignore lint/suspicious/noTemplateCurlyInString: a shell variable, not a template
-    'zsh -c "${CMD} --now"',
-    'bash -ec "$CMD"',
-    'ssh host "$CMD"',
-    "ssh -i key host $CMD",
-  ]);
   denied("stack", ["env -S 'gh stack push'", 'env -S "gh stack push"']);
   allowed([
     "bash -c 'echo hi'",
@@ -381,132 +366,110 @@ describe("review round 1: spellings that reached a layer past the first version"
   ]);
 });
 
-describe("review round 2: a command or a word that becomes a command is held in a variable", () => {
-  // The rule is categorical: an unreadable word (a variable, a substitution, a glob) where a command
-  // may stand, or handed to a word that runs one, is refused, whichever word stands before it.
-  // R2-1: PowerShell runs the string it is given.
-  denied("unreadable", [
-    'pwsh -Command "$CMD"',
-    'pwsh -c "$CMD"',
-    'powershell -Command "$CMD"',
-    'pwsh -Command "& $CMD"',
-    "pwsh -c 'iex $env:CMD'",
-    "iex $env:CMD",
-  ]);
-  // R2-2: the variable is the whole command, alone or after any prefix word.
-  denied("unreadable", [
-    "$CMD",
-    '"$CMD"',
-    "sudo $CMD",
-    "env $CMD",
-    "exec $CMD",
-    "nohup $CMD",
-    "xargs $CMD",
-    "timeout 60 $CMD",
-    "command $CMD",
-    "builtin eval $CMD",
-    "nice -n 10 $CMD",
-    "time $CMD",
-    "if $CMD; then echo hi; fi",
-    "for h in a b; do ssh $h $CMD; done",
-    "cd /tmp && $CMD",
-    "echo hi | $CMD",
-    "$(which gh) stack push",
-  ]);
-  // R2-3: an ssh option that carries the remote command, and any other unreadable ssh word.
-  denied("unreadable", [
-    'ssh -o RemoteCommand="$CMD" host',
-    'ssh -oRemoteCommand="$CMD" host',
-    'ssh -i "$KEY" host ls',
-    "ssh host $CMD",
-  ]);
-  // R2-4: what runs is the output of a substitution, or a script named by a variable.
-  denied("unreadable", [
-    'eval "$(echo $CMD)"',
-    "eval `$CMD`",
-    'eval "$(ssh-agent -s)"',
-    "eval $(pnpm env use --global 22)",
-    'bash "$SCRIPT"',
-    "source $FILE",
-    '. "$FILE"',
-  ]);
-  // Other ways to run a command, not listed one by one in the findings.
-  denied("unreadable", [
-    'busybox sh -c "$CMD"',
-    "busybox $CMD",
-    "cmd /c %CMD%",
-    "cmd.exe /c echo %CMD%",
-    "find . -exec $CMD {} \\;",
-    'su -c "$CMD" root',
-    'script -c "$CMD" /dev/null',
-    "flock /tmp/lock $CMD",
-    "pnpm exec $CMD",
-    "npx $CMD",
-    'tmux new-session "$CMD"',
-    "wsl $CMD",
-    'node -e "$CODE"',
-    'python3 -c "$CODE"',
-    "bash -c '$CMD'",
-    "bash -c 'ssh host $CMD'",
-    "echo $($CMD)",
-    "git $SUB",
-    'git "$SUB"',
-    'gh pr "$SUB"',
-  ]);
-  // A word that is read stays read: the specific reason wins.
+// The hook is a routine check against the normal path, an agent that writes the command out. It is
+// not a security boundary. A command whose words are built while it runs is not read; each form
+// below is a known limit (docs/agents/error-ratcheting.md), pinned here so the limit is written
+// down and does not move by accident. The ruleset, the required checks, the merge queue and
+// CODEOWNERS stand behind it (harness-v2/73).
+describe("known limits: a command built while it runs is not read", () => {
+  const limits = {
+    "a variable as the whole command": ["$CMD", '"$CMD"', "echo hi | $CMD", "cd /tmp && $CMD"],
+    "a variable after a prefix word": [
+      "sudo $CMD",
+      "env $CMD",
+      "exec $CMD",
+      "xargs $CMD",
+      "timeout 60 $CMD",
+      "command $CMD",
+    ],
+    "a variable after two prefix words (sudo timeout 60 $CMD)": ["sudo timeout 60 $CMD"],
+    "eval of a variable": ["eval $CMD", 'eval "$CMD"', "eval foo $CMD"],
+    "eval of a substitution": ['eval "$(echo $CMD)"', "eval `$CMD`"],
+    "a shell run on a variable (-c)": ['bash -c "$CMD"', 'sh -c "$CMD"', 'bash -ec "$CMD"'],
+    "a shell run on a script named by a variable": ['bash "$SCRIPT"', "source $FILE"],
+    "a variable piped into a shell": ["echo $CMD | bash", 'printf "%s" "$CMD" | sh'],
+    "a shell fed a script on stdin (bash < script.sh)": ["bash < script.sh"],
+    "ssh with the remote command in a variable": [
+      'ssh host "$CMD"',
+      "ssh host $CMD",
+      'ssh -o RemoteCommand="$CMD" host',
+    ],
+    "pwsh -Command with a variable": ['pwsh -Command "$CMD"', 'powershell -c "$CMD"'],
+    "cmd /c with a variable": ["cmd /c %CMD%"],
+    "an interpreter code flag with the code in a variable": [
+      'node -e "$CODE"',
+      'python3 -c "$CODE"',
+      'php -r "$CODE"',
+      'deno eval "$CODE"',
+      'node -e"$CODE"',
+    ],
+    "a package runner with a flag before exec (pnpm --filter x exec $CMD)": [
+      "pnpm exec $CMD",
+      "pnpm --filter x exec $CMD",
+    ],
+    "a git or gh verb held in a variable": ["git $SUB", 'git "$SUB"', 'gh pr "$SUB"'],
+    "a wrapper that runs a variable": ["find . -exec $CMD {} \\;", 'su -c "$CMD" root', "npx $CMD"],
+  };
+  for (const [limit, commands] of Object.entries(limits)) {
+    test(`is not read: ${limit}`, () => {
+      for (const command of commands) {
+        assert.equal(reasonOf(command), null, command);
+      }
+    });
+  }
+  // A word the hook does read stays read, even when a variable stands beside it.
   denied("stack", ["$GH stack push", 'env "$GH" stack push']);
-  // What a variable can stand in without being a command stays allowed.
-  allowed([
-    'git commit -m "$MSG"',
-    'git commit -m "fix $X"',
-    'git commit -m "$MSG body"',
-    'gh pr create --title "$T" --body "$B"',
-    "FOO=$BAR gh pr list",
-    "FOO=$BAR BAZ=$QUX env",
-    'echo "$CMD"',
-    "echo $(date)",
-    'cd "$DIR" && ls',
-    'rm -rf "$DIR"',
-    'node scripts/stack.mjs push "$X"',
-    'pnpm --filter "$PKG" test',
-    'grep eval "$FILE"',
-    "ls $DIR | grep bash $FILE",
-    'x=$(git rev-parse HEAD); echo "$x"',
-    'if [ -n "$X" ]; then echo y; fi',
-    'for f in $(ls); do echo "$f"; done',
-    'git -C "$DIR" status',
-    'git log "$REF"',
-    'git push origin "$BRANCH"',
-    'curl -s "$URL"',
-    "FOO=bar bash -c 'echo hi'",
-    "sudo -n true",
-    "echo bash $X",
-    // PowerShell: an assignment, a comparison and a property are not commands to run.
-    "$x = Get-Date; Write-Output $x",
-    '$env:DATABASE_URL = "postgresql://localhost:5432/kit"; node seed.js',
-    "$out += git.exe status",
-    "if ($LASTEXITCODE -ne 0) { exit 1 }",
-    "foreach ($f in $files) { $f.Name }",
-    "$result.Count",
-    // A case arm's glob is a pattern, not a command.
-    'case "$1" in a) echo a ;; *) echo other ;; esac',
+  // Prose that equals a command is skipped only whole: the same words as a real command, or inside
+  // a substitution, still count.
+  denied("stack", [
+    'gh pr create --title "x" --body "gh stack push"; gh stack push',
+    'gh pr create --body "gh stack push" --title "$(gh stack push)"',
+    'gh pr create --body "gh stack push"; bash -c "gh stack push"',
+    'gh pr create --body "run gh stack push; gh stack push"',
   ]);
-  // The same words with an argument, or as the whole command, still run `$x`.
-  denied("unreadable", ["$x status", "$x.exe status", "$x | tee log", "$x -R repo pr list"]);
-  test("in the PowerShell tool a statement that starts with $name is a value; & runs it", () => {
-    const ps = (command) => reasonOf(command, onFeature, "PowerShell");
-    for (const command of [
-      "$items | ConvertTo-Json",
-      "$x up -f origin main",
-      "$x | Out-Null",
-      "H=1 $g up",
-    ]) {
-      assert.equal(ps(command), null, command);
-      assert.equal(reasonOf(command), REASONS.unreadable, `Bash: ${command}`);
-    }
-    for (const command of ["& $g up -f origin main", "& $CMD", "iex $env:CMD", "echo hi; & $CMD"]) {
-      assert.equal(ps(command), REASONS.unreadable, command);
-    }
+  // A commit message or a title that starts with `gh stack` is text, not the command.
+  allowed([
+    'git commit -m "gh stack: wrap it"',
+    "git commit -m 'gh extension install is a person step'",
+    'git commit -m "gh stack push" -m "body"',
+    'gh pr create --title "gh stack docs" --body x',
+    'gh pr create --title "x" --body "gh stack push is wrapped by the script"',
+    'gh issue comment 5 --body "gh stack push docs"',
+    'gh pr comment 5 -b "gh stack push docs"',
+    'git commit -m "$MSG"',
+    'echo "$CMD"',
+    'rm -rf "$DIR"',
+  ]);
+});
+
+describe("a command that another command runs, written out", () => {
+  denied("stack", [
+    "find . -exec gh stack push {} \\;",
+    "find . -execdir gh stack push {} \\;",
+    'su -c "gh stack push" root',
+    "busybox gh stack push",
+    "flock /tmp/lock gh stack push",
+    "setsid gh stack push",
+    'script -c "gh stack push" /dev/null',
+    'tmux new-session "gh stack push"',
+    "parallel gh stack push ::: a",
+    "unshare gh stack push",
+    "strace gh stack push",
+    "systemd-run gh stack push",
+    "chroot / gh stack push",
+    "at now gh stack push",
+    "pnpm exec gh stack push",
+    "pnpm dlx gh stack push",
+    "npx gh stack push",
+  ]);
+  denied("extension", ["fakeroot gh extension install x"]);
+  denied("force", [
+    "find . -exec git push -f origin stack/eff-01 {} \\;",
+    "npx git push -f origin stack/eff-01",
+  ]);
+  denied("amend", ["setsid git commit --amend", "busybox git commit --amend"], onLayer);
+  test("a flag before exec is a known limit: the runner's command is not found", () => {
+    assert.equal(reasonOf("pnpm --filter x exec gh stack push"), null);
   });
 });
 
@@ -656,13 +619,10 @@ describe("a script file that a shell or a path runs is read", () => {
   });
   test("a file that is not there is not a stack command", () => {
     assert.equal(reasonOf(`bash ${at("missing.sh")}`), null);
-    // A script named by a variable cannot be read: refused, not passed.
-    assert.equal(reasonOf("bash $SCRIPT"), REASONS.unreadable);
   });
-  test("a variable inside a file that is read is not a refusal: the typed command is", () => {
+  test("a variable inside a file that is read is not a refusal", () => {
     assert.equal(reasonOf(`${at("tool.js")} lint`), null);
     assert.equal(reasonOf(`bash ${at("tool.js")}`), null);
-    assert.equal(reasonOf(`$TOOL lint ${at("tool.js")}`), REASONS.unreadable);
   });
   test("an interpreter run on a file is not read (listed as not seen)", () => {
     assert.equal(reasonOf(`node ${at("push.sh")}`), null);

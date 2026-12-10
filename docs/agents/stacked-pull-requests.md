@@ -6,7 +6,7 @@ Tickets that wait on each other can be built as a GitHub stack: one pull request
 
 An agent touches a stack only through `node scripts/stack.mjs`. The hooks deny the same commands when they are typed directly (`.claude/hooks/block-stack-commands.mjs`, see `docs/agents/error-ratcheting.md`).
 
-A command the hook cannot read is denied, not guessed at: a variable or a `$(...)` substitution where a command may stand (`$CMD`, `sudo $CMD`, `eval "$(...)"`, `bash -c "$CMD"`, `ssh host "$CMD"`) is refused as `unreadable`. That also refuses some legitimate commands (`eval "$(ssh-agent -s)"`, `bash "$SCRIPT"`); write the command out. The trade is deliberate: stricter, never looser.
+The hook is a routine check against the normal path, an agent that writes the command out. It is **not a security boundary**. A command whose words are built while it runs is not read: a variable or a substitution as the command (`$CMD`, `sudo $CMD`, `sudo timeout 60 $CMD`), `eval`, a pipe into a shell (`echo $CMD | bash`), `bash < script.sh`, `bash -c "$CMD"`, `ssh host "$CMD"`, `pwsh -Command "$CMD"`, a code flag with the code in a variable (`node -e "$CODE"`, `php -r "$CODE"`, `deno eval "$CODE"`), or a flag before `exec` (`pnpm --filter x exec $CMD`). These are known limits, each pinned by a test that shows the form is not denied. Behind the hook stand the ruleset, the required checks, the merge queue and CODEOWNERS of `development`, which hold for every layer of a stack (harness-v2/73); they are the real guard.
 
 | Verb | What it does | `gh stack` call |
 | --- | --- | --- |
