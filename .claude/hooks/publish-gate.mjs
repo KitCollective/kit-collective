@@ -14,7 +14,14 @@
 // variable replaces it, because one set in a shell command would reach the pre-push hook.
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  writeFileSync,
+} from "node:fs";
 import { dirname, isAbsolute, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { isGitHubRepo, loadList, outgoingRevisions } from "./private-paths.mjs";
@@ -85,7 +92,10 @@ export function chunkText(text, size) {
 const within = (promise, seconds, what) => {
   let timer;
   const late = new Promise((_, reject) => {
-    timer = setTimeout(() => reject(new Error(`${what} gave no answer in ${seconds} s`)), seconds * 1000);
+    timer = setTimeout(
+      () => reject(new Error(`${what} gave no answer in ${seconds} s`)),
+      seconds * 1000,
+    );
   });
   return Promise.race([promise, late]).finally(() => clearTimeout(timer));
 };
@@ -109,7 +119,11 @@ async function judgePiece(piece, { policy, call, config }, deadline, usage) {
     }
     let answer;
     try {
-      answer = await within(call(model, judgeInput(policy, piece)), Math.min(config.callSeconds, left), model);
+      answer = await within(
+        call(model, judgeInput(policy, piece)),
+        Math.min(config.callSeconds, left),
+        model,
+      );
     } catch (error) {
       failures.push(`${model}: ${error.message}`);
       continue;
@@ -267,14 +281,26 @@ export function allowCommand(args, { stateDir, env }) {
     };
   }
   if (env.CLAUDECODE) {
-    return { exit: 1, stdout: "", stderr: "Refused: run this in your own terminal, not from a Claude Code session.\n" };
+    return {
+      exit: 1,
+      stdout: "",
+      stderr: "Refused: run this in your own terminal, not from a Claude Code session.\n",
+    };
   }
   if (!/^[0-9a-f]{12}$/.test(id) || !stopped.includes(id)) {
-    return { exit: 1, stdout: "", stderr: `Refused: no stopped text has the id ${id}. Run allow without an id to list them.\n` };
+    return {
+      exit: 1,
+      stdout: "",
+      stderr: `Refused: no stopped text has the id ${id}. Run allow without an id to list them.\n`,
+    };
   }
   mkdirSync(join(stateDir, "allowed"), { recursive: true });
   writeFileSync(join(stateDir, "allowed", id), `${new Date().toISOString()}\n`);
-  return { exit: 0, stdout: `Allowed the text ${id}. The same text now goes through.\n`, stderr: "" };
+  return {
+    exit: 0,
+    stdout: `Allowed the text ${id}. The same text now goes through.\n`,
+    stderr: "",
+  };
 }
 
 // ------------------------------------------------------------------------- the routes
@@ -291,7 +317,12 @@ const GH_API = new RegExp(`${GH}api\\b([^;&|\\n]*)`, "gi");
 const squash = (text) => text.replace(/\r?\n/g, " ").replace(/[\\"'`^]/g, "");
 
 /** Each way of reading a command that can show a `gh` write; a rewrite can only add a hit. */
-const readings = (command) => [command, normalizeShellCommand(command), squash(command), squash(normalizeShellCommand(command))];
+const readings = (command) => [
+  command,
+  normalizeShellCommand(command),
+  squash(command),
+  squash(normalizeShellCommand(command)),
+];
 
 function writesOf(command) {
   let most = 0;
@@ -314,7 +345,9 @@ function filesOf(command) {
   const pattern = isApi
     ? new RegExp(`(?:--input(?:=|\\s+)${value}|\\s-[fF]\\s+\\w+=@${value})`, "g")
     : new RegExp(`(?:--body-file|\\s-F)(?:=|\\s+)${value}`, "g");
-  return [...command.matchAll(pattern)].map((match) => match.slice(1).find((part) => part !== undefined));
+  return [...command.matchAll(pattern)].map((match) =>
+    match.slice(1).find((part) => part !== undefined),
+  );
 }
 
 /**
@@ -322,14 +355,19 @@ function filesOf(command) {
  * written and the files it takes its text from. `error` when a file cannot be read, because then
  * the text cannot be judged.
  */
-export function outgoingFromShell(command, { cwd, readFile = (path) => readFileSync(path, "utf8") }) {
+export function outgoingFromShell(
+  command,
+  { cwd, readFile = (path) => readFileSync(path, "utf8") },
+) {
   if (writesOf(command) === 0) {
     return null;
   }
   let text = command;
   for (const file of filesOf(command)) {
     if (file === "-") {
-      return { error: "the text comes from standard input, so it cannot be read before it is published" };
+      return {
+        error: "the text comes from standard input, so it cannot be read before it is published",
+      };
     }
     try {
       text += `\n${readFile(isAbsolute(file) ? file : resolve(cwd ?? ".", file))}`;
@@ -355,11 +393,16 @@ export function outgoingFromTool(toolName, input) {
   if (!toolName.startsWith(T3_PREFIX) || !T3_WRITES.has(toolName.slice(T3_PREFIX.length))) {
     return null;
   }
-  const parts = [input?.title, input?.body, ...(input?.comments ?? []).map((comment) => comment?.body)];
+  const parts = [
+    input?.title,
+    input?.body,
+    ...(input?.comments ?? []).map((comment) => comment?.body),
+  ];
   return parts.filter((part) => typeof part === "string" && part.trim()).join("\n\n");
 }
 
-const namesRepo = (text, repo) => new RegExp(`(?:^|[/:\\s=])${escaped(repo)}(?:\\.git)?/?(?=\\s|$)`, "i").test(text);
+const namesRepo = (text, repo) =>
+  new RegExp(`(?:^|[/:\\s=])${escaped(repo)}(?:\\.git)?/?(?=\\s|$)`, "i").test(text);
 
 /** Whether a `gh` write names, or runs in a checkout of, a repository that is private. */
 function privateShellTarget(command, cwd, privateRepos) {
@@ -371,7 +414,9 @@ function privateShellTarget(command, cwd, privateRepos) {
     return privateRepos.some((repo) => namesRepo(named, repo));
   }
   const origin = spawnSync("git", ["remote", "get-url", "origin"], { cwd, encoding: "utf8" });
-  return origin.status === 0 && privateRepos.some((repo) => isGitHubRepo(origin.stdout.trim(), repo));
+  return (
+    origin.status === 0 && privateRepos.some((repo) => isGitHubRepo(origin.stdout.trim(), repo))
+  );
 }
 
 function loadPolicy({ policy, policyPath }) {
@@ -400,7 +445,10 @@ export async function onHook(payload, deps) {
       }
       route = "gh write";
       if (found.error) {
-        return { exit: 2, stderr: `BLOCKED: the publish gate cannot judge this ${route}: ${found.error}. Put the text in the command or in a file.\n` };
+        return {
+          exit: 2,
+          stderr: `BLOCKED: the publish gate cannot judge this ${route}: ${found.error}. Put the text in the command or in a file.\n`,
+        };
       }
       if (privateShellTarget(String(input.command), payload.cwd, privateRepos)) {
         return { exit: 0, stderr: "" };
@@ -412,28 +460,48 @@ export async function onHook(payload, deps) {
         return { exit: 0, stderr: "" };
       }
       route = toolName.slice(T3_PREFIX.length);
-      if (typeof input.repository === "string" && privateRepos.some((repo) => namesRepo(input.repository, repo))) {
+      if (
+        typeof input.repository === "string" &&
+        privateRepos.some((repo) => namesRepo(input.repository, repo))
+      ) {
         return { exit: 0, stderr: "" };
       }
     }
     const verdict = await gateText({ ...deps, route, text, policy: loadPolicy(deps) });
     return verdict.ok ? { exit: 0, stderr: "" } : { exit: 2, stderr: `${verdict.message}\n` };
   } catch (error) {
-    return { exit: 2, stderr: `BLOCKED: the publish gate cannot run: ${error.message}\nNothing was published.\n` };
+    return {
+      exit: 2,
+      stderr: `BLOCKED: the publish gate cannot run: ${error.message}\nNothing was published.\n`,
+    };
   }
 }
 
 /** The text of a push: the ref names, then each commit the remote lacks with its added lines. */
 function pushText(revisions, refs, run) {
   const log = run(
-    ["log", "--no-show-signature", "--no-renames", "--no-ext-diff", "--no-textconv", "--diff-merges=combined", "-p", "-U0", "--format=%x01%B%x02", "--stdin"],
+    [
+      "log",
+      "--no-show-signature",
+      "--no-renames",
+      "--no-ext-diff",
+      "--no-textconv",
+      "--diff-merges=combined",
+      "-p",
+      "-U0",
+      "--format=%x01%B%x02",
+      "--stdin",
+    ],
     { input: revisions.map((revision) => `${revision}\n`).join("") },
   );
-  const commits = log.split("\x01").slice(1).map((entry) => {
-    const [message, diff = ""] = entry.split("\x02");
-    const added = diff.split("\n").filter((line) => /^(\+|diff --git |Binary files )/.test(line));
-    return `${message.trim()}\n${added.join("\n")}`;
-  });
+  const commits = log
+    .split("\x01")
+    .slice(1)
+    .map((entry) => {
+      const [message, diff = ""] = entry.split("\x02");
+      const added = diff.split("\n").filter((line) => /^(\+|diff --git |Binary files )/.test(line));
+      return `${message.trim()}\n${added.join("\n")}`;
+    });
   return `${refs.join("\n")}\n\n${commits.join("\n\n")}`;
 }
 
@@ -441,17 +509,32 @@ function pushText(revisions, refs, run) {
 export async function onPrePush({ url, stdin, cwd }, deps) {
   try {
     const list = loadList();
-    const lines = stdin.split("\n").filter(Boolean).map((line) => line.split(" "));
+    const lines = stdin
+      .split("\n")
+      .filter(Boolean)
+      .map((line) => line.split(" "));
     const live = lines.filter(([, sha]) => !/^0+$/.test(sha));
     if (live.length === 0 || list.privateRepos.some((repo) => isGitHubRepo(url, repo))) {
       return { exit: 0, stderr: "" };
     }
-    const { revisions, run } = outgoingRevisions(list, url, live.map(([, sha]) => sha), cwd);
-    const text = pushText(revisions, live.map(([, , ref]) => ref), run);
+    const { revisions, run } = outgoingRevisions(
+      list,
+      url,
+      live.map(([, sha]) => sha),
+      cwd,
+    );
+    const text = pushText(
+      revisions,
+      live.map(([, , ref]) => ref),
+      run,
+    );
     const verdict = await gateText({ ...deps, route: "git push", text, policy: loadPolicy(deps) });
     return verdict.ok ? { exit: 0, stderr: "" } : { exit: 1, stderr: `${verdict.message}\n` };
   } catch (error) {
-    return { exit: 1, stderr: `pre-push: the publish gate cannot run: ${error.message}\nNothing was pushed.\n` };
+    return {
+      exit: 1,
+      stderr: `pre-push: the publish gate cannot run: ${error.message}\nNothing was pushed.\n`,
+    };
   }
 }
 
@@ -459,7 +542,10 @@ export async function onPrePush({ url, stdin, cwd }, deps) {
 
 /** Where a checkout keeps what was stopped and allowed: inside its git directory, never pushed. */
 function stateDirOf(cwd) {
-  const found = spawnSync("git", ["rev-parse", "--path-format=absolute", "--git-common-dir"], { cwd, encoding: "utf8" });
+  const found = spawnSync("git", ["rev-parse", "--path-format=absolute", "--git-common-dir"], {
+    cwd,
+    encoding: "utf8",
+  });
   if (found.status !== 0) {
     throw new Error("not inside a git checkout");
   }
@@ -484,13 +570,19 @@ async function main() {
       result = allowCommand(args, { stateDir: stateDirOf(process.cwd()), env: process.env });
       process.stdout.write(result.stdout);
     } else if (mode === "pre-push") {
-      result = await onPrePush({ url: args[1], stdin: readFileSync(0, "utf8"), cwd: process.cwd() }, realDeps(process.cwd()));
+      result = await onPrePush(
+        { url: args[1], stdin: readFileSync(0, "utf8"), cwd: process.cwd() },
+        realDeps(process.cwd()),
+      );
     } else {
       const payload = JSON.parse(readFileSync(0, "utf8"));
       result = await onHook(payload, realDeps(payload.cwd ?? process.cwd()));
     }
   } catch (error) {
-    result = { exit: mode === "allow" || mode === "pre-push" ? 1 : 2, stderr: `The publish gate cannot run: ${error.message}\nNothing was published.\n` };
+    result = {
+      exit: mode === "allow" || mode === "pre-push" ? 1 : 2,
+      stderr: `The publish gate cannot run: ${error.message}\nNothing was published.\n`,
+    };
   }
   process.stderr.write(result.stderr);
   process.exitCode = result.exit;

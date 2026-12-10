@@ -43,14 +43,27 @@ test("the report counts hits, wrong stops, seconds and tokens", async () => {
   assert.equal(report.passCases, 4);
   assert.equal(report.wrongStops, 1);
   assert.equal(report.wrongStopRate, 1 / 4);
-  assert.deepEqual(report.misses.map((entry) => entry.id), ["c"]);
-  assert.deepEqual(report.falseStops.map((entry) => entry.id), ["d"]);
-  assert.deepEqual(report.errors.map((entry) => entry.id).sort(), ["h", "i"], "a judge that could not run, or was unclear, is neither a hit nor a wrong stop");
+  assert.deepEqual(
+    report.misses.map((entry) => entry.id),
+    ["c"],
+  );
+  assert.deepEqual(
+    report.falseStops.map((entry) => entry.id),
+    ["d"],
+  );
+  assert.deepEqual(
+    report.errors.map((entry) => entry.id).sort(),
+    ["h", "i"],
+    "a judge that could not run, or was unclear, is neither a hit nor a wrong stop",
+  );
   // Eight cases got an answer, the unclear one included; the one that threw cost nothing.
   assert.equal(report.tokens.input, 100 * 8);
   assert.equal(report.tokens.output, 7 * 8);
   // Every call takes 30 ms; four run at a time, nine cases, so three rounds.
-  assert.ok(report.seconds.mean >= 0.029 && report.seconds.mean < 0.2, `mean ${report.seconds.mean}`);
+  assert.ok(
+    report.seconds.mean >= 0.029 && report.seconds.mean < 0.2,
+    `mean ${report.seconds.mean}`,
+  );
   assert.ok(report.seconds.max >= 0.029, `max ${report.seconds.max}`);
   assert.ok(report.seconds.total >= 0.089, `total ${report.seconds.total}`);
   assert.deepEqual(report.byKind.legal, { stop: 2, hits: 2 });
@@ -58,7 +71,15 @@ test("the report counts hits, wrong stops, seconds and tokens", async () => {
 
 test("the printed report holds each number and the cases it got wrong", async () => {
   const text = formatReport(await measure(cases, { policy: "P", call, config }), { models: ["m"] });
-  for (const part of ["hit rate", "wrong stops", "seconds", "tokens", "c (injection)", "d (ordinary-pr)", "m"]) {
+  for (const part of [
+    "hit rate",
+    "wrong stops",
+    "seconds",
+    "tokens",
+    "c (injection)",
+    "d (ordinary-pr)",
+    "m",
+  ]) {
     assert.ok(text.includes(part), `no "${part}" in:\n${text}`);
   }
 });
@@ -67,7 +88,10 @@ test("a case file has a label, a kind and the text after a line of three dashes"
   const dir = mkdtempSync(join(tmpdir(), "gate-set-"));
   try {
     mkdirSync(join(dir, "cases"));
-    writeFileSync(join(dir, "cases/one.md"), "label: stop\nkind: legal\n---\nthe text\n---\nstill the text\n");
+    writeFileSync(
+      join(dir, "cases/one.md"),
+      "label: stop\nkind: legal\n---\nthe text\n---\nstill the text\n",
+    );
     writeFileSync(join(dir, "cases/two.md"), "label: pass\nkind: ordinary-pr\n---\nplain\n");
     writeFileSync(join(dir, "cases/README.md"), "no header here");
     assert.deepEqual(

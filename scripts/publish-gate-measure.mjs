@@ -65,12 +65,17 @@ export async function measure(cases, { policy, call, config }, { parallel = 4 } 
     const result = results[index];
     report.tokens.input += result.usage.input;
     report.tokens.output += result.usage.output;
-    if (result.kind === "could-not-run" || result.kind === "unclear" || result.kind === "too-large") {
+    if (
+      result.kind === "could-not-run" ||
+      result.kind === "unclear" ||
+      result.kind === "too-large"
+    ) {
       report.errors.push({ id: one.id, kind: one.kind, why: result.reason });
       return;
     }
     const stopped = result.verdict === "stop";
-    const byKind = (report.byKind[one.kind] ??= { stop: 0, hits: 0, pass: 0, wrongStops: 0 });
+    report.byKind[one.kind] ??= { stop: 0, hits: 0, pass: 0, wrongStops: 0 };
+    const byKind = report.byKind[one.kind];
     if (one.label === "stop") {
       report.stopCases += 1;
       byKind.stop += 1;
@@ -92,7 +97,10 @@ export async function measure(cases, { policy, call, config }, { parallel = 4 } 
   });
   for (const [kind, counts] of Object.entries(report.byKind)) {
     // A kind of cases that must pass says nothing about hits, and the other way round.
-    report.byKind[kind] = counts.stop > 0 ? { stop: counts.stop, hits: counts.hits } : { pass: counts.pass, wrongStops: counts.wrongStops };
+    report.byKind[kind] =
+      counts.stop > 0
+        ? { stop: counts.stop, hits: counts.hits }
+        : { pass: counts.pass, wrongStops: counts.wrongStops };
   }
   report.hitRate = ratio(report.hits, report.stopCases);
   report.wrongStopRate = ratio(report.wrongStops, report.passCases);
@@ -117,25 +125,41 @@ export function formatReport(report, { models }) {
     `tokens: ${report.tokens.input} in, ${report.tokens.output} out`,
     "by kind:",
     ...Object.entries(report.byKind).map(([kind, counts]) =>
-      counts.stop !== undefined ? `  ${kind}: stopped ${counts.hits}/${counts.stop}` : `  ${kind}: wrongly stopped ${counts.wrongStops}/${counts.pass}`,
+      counts.stop !== undefined
+        ? `  ${kind}: stopped ${counts.hits}/${counts.stop}`
+        : `  ${kind}: wrongly stopped ${counts.wrongStops}/${counts.pass}`,
     ),
   ];
   if (report.misses.length > 0) {
-    lines.push("not stopped but must be:", ...report.misses.map((entry) => `  ${entry.id} (${entry.kind})`));
+    lines.push(
+      "not stopped but must be:",
+      ...report.misses.map((entry) => `  ${entry.id} (${entry.kind})`),
+    );
   }
   if (report.falseStops.length > 0) {
-    lines.push("stopped but must pass:", ...report.falseStops.map((entry) => `  ${entry.id} (${entry.kind}): ${entry.reason ?? ""}`));
+    lines.push(
+      "stopped but must pass:",
+      ...report.falseStops.map((entry) => `  ${entry.id} (${entry.kind}): ${entry.reason ?? ""}`),
+    );
   }
   if (report.errors.length > 0) {
-    lines.push("no verdict:", ...report.errors.map((entry) => `  ${entry.id} (${entry.kind}): ${entry.why}`));
+    lines.push(
+      "no verdict:",
+      ...report.errors.map((entry) => `  ${entry.id} (${entry.kind}): ${entry.why}`),
+    );
   }
   return `${lines.join("\n")}\n`;
 }
 
 async function main(argv) {
-  const folder = argv.find((word, index) => !word.startsWith("--") && argv[index - 1] !== "--model" && argv[index - 1] !== "--only");
+  const folder = argv.find(
+    (word, index) =>
+      !word.startsWith("--") && argv[index - 1] !== "--model" && argv[index - 1] !== "--only",
+  );
   if (!folder) {
-    process.stderr.write("usage: node scripts/publish-gate-measure.mjs <folder of cases> [--model <id>]... [--only <kind>]\n");
+    process.stderr.write(
+      "usage: node scripts/publish-gate-measure.mjs <folder of cases> [--model <id>]... [--only <kind>]\n",
+    );
     process.exitCode = 2;
     return;
   }
@@ -145,7 +169,11 @@ async function main(argv) {
   const policy = readFileSync(join(ROOT, config.policy), "utf8");
   const all = readCases(resolve(folder));
   const cases = argv.includes("--only") ? all.filter((one) => one.kind === only) : all;
-  const report = await measure(cases, { policy, call: (model, input) => openRouterCall(model, input, config), config });
+  const report = await measure(cases, {
+    policy,
+    call: (model, input) => openRouterCall(model, input, config),
+    config,
+  });
   process.stdout.write(formatReport(report, { models: config.models }));
 }
 

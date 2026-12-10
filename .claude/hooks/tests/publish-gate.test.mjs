@@ -18,6 +18,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { after, before, describe, test } from "node:test";
 import { fileURLToPath } from "node:url";
+import { loadList } from "../private-paths.mjs";
 import {
   allowCommand,
   chunkText,
@@ -27,25 +28,26 @@ import {
   loadConfig,
   onHook,
   onPrePush,
+  openRouterCall,
   outgoingFromShell,
   outgoingFromTool,
-  openRouterCall,
   parseVerdict,
-  stopMessage,
   textId,
 } from "../publish-gate.mjs";
-import { loadList } from "../private-paths.mjs";
 
 // The private repository's name is read from the list, so no test text spells it.
 const PRIVATE_REPO = loadList().privateRepos[0];
-const REPO =join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
+const REPO = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
 const POLICY_FILE = join(REPO, "docs/agents/publish-policy.md");
 const POLICY = "POLICY: stop private material. Answer with one JSON object.";
 const ALLOW = '{"verdict":"allow"}';
-const STOP = '{"verdict":"stop","reason":"it holds a legal assessment","change":"write it in the private repository"}';
+const STOP =
+  '{"verdict":"stop","reason":"it holds a legal assessment","change":"write it in the private repository"}';
 // Nothing of a CI runner, and nothing that would point git at another repository.
 const ENV = Object.fromEntries(
-  Object.entries(process.env).filter(([name]) => !/^(CI$|GITHUB_|RUNNER_|GIT_|CLAUDECODE)/.test(name)),
+  Object.entries(process.env).filter(
+    ([name]) => !/^(CI$|GITHUB_|RUNNER_|GIT_|CLAUDECODE)/.test(name),
+  ),
 );
 
 let scratch;
@@ -78,7 +80,13 @@ function deps(fake, extra = {}) {
     policy: POLICY,
     call: fake.call,
     stateDir,
-    config: { models: ["model-a", "model-b"], callSeconds: 5, totalSeconds: 20, chunkChars: 1000, maxChunks: 3 },
+    config: {
+      models: ["model-a", "model-b"],
+      callSeconds: 5,
+      totalSeconds: 20,
+      chunkChars: 1000,
+      maxChunks: 3,
+    },
     privateRepos: [PRIVATE_REPO],
     ...extra,
   };
@@ -147,10 +155,19 @@ describe("the judge's input", () => {
   test("of a T3 tool is its title and body and no other field", async () => {
     const fake = model();
     await onHook(
-      tool("pull_request_create", { title: "Add the gate", body: "It judges text.", base: "development", draft: true, head: "branch-x" }),
+      tool("pull_request_create", {
+        title: "Add the gate",
+        body: "It judges text.",
+        base: "development",
+        draft: true,
+        head: "branch-x",
+      }),
       deps(fake),
     );
-    assert.deepEqual(fake.calls[0].input, { system: POLICY, user: "Add the gate\n\nIt judges text." });
+    assert.deepEqual(fake.calls[0].input, {
+      system: POLICY,
+      user: "Add the gate\n\nIt judges text.",
+    });
   });
 });
 
@@ -192,7 +209,10 @@ describe("shell route: gh writes", () => {
 
   test("a PowerShell spelling is judged too", async () => {
     const fake = model();
-    await onHook(shell('gh pr comment 3 --body "private-body-ps"', { tool_name: "PowerShell" }), deps(fake));
+    await onHook(
+      shell('gh pr comment 3 --body "private-body-ps"', { tool_name: "PowerShell" }),
+      deps(fake),
+    );
     assert.equal(fake.calls.length, 1);
   });
 
@@ -223,7 +243,10 @@ describe("shell route: gh writes", () => {
   test("a write run in a checkout of a private repository is not judged, one in another checkout is", async () => {
     const checkout = join(scratch, "private-checkout");
     execFileSync("git", ["init", "-q", checkout], { env: ENV });
-    execFileSync("git", ["remote", "add", "origin", `git@github.com:${PRIVATE_REPO}.git`], { cwd: checkout, env: ENV });
+    execFileSync("git", ["remote", "add", "origin", `git@github.com:${PRIVATE_REPO}.git`], {
+      cwd: checkout,
+      env: ENV,
+    });
     const command = 'gh pr comment 3 --body "private-body"';
     const inside = model(STOP);
     assert.equal((await onHook(shell(command, { cwd: checkout }), deps(inside))).exit, 0);
@@ -235,8 +258,7 @@ describe("shell route: gh writes", () => {
 
   test("a second write in the same command is judged even when the first goes to a private repository", async () => {
     const fake = model(STOP);
-    const command =
-      `gh pr comment 3 --repo ${PRIVATE_REPO} --body "a" && gh pr comment 4 --body "private-body-second"`;
+    const command = `gh pr comment 3 --repo ${PRIVATE_REPO} --body "a" && gh pr comment 4 --body "private-body-second"`;
     assert.equal((await onHook(shell(command), deps(fake))).exit, 2);
     assert.equal(fake.calls.length, 1);
   });
@@ -266,7 +288,10 @@ describe("shell route: gh writes", () => {
 
   test("a body that cannot be read stops the write", async () => {
     for (const [command, why] of [
-      ["gh pr create --base development --title T --body-file /nonexistent/body.md", /body\.md cannot be read/],
+      [
+        "gh pr create --base development --title T --body-file /nonexistent/body.md",
+        /body\.md cannot be read/,
+      ],
       ["echo text | gh pr create --base development --title T --body-file -", /standard input/],
       ["gh issue create --title T -F -", /standard input/],
     ]) {
@@ -290,7 +315,11 @@ describe("T3 tool route", () => {
     ["pull_request_respond", { number: 4, body: "body-3" }, ["body-3"]],
     [
       "pull_request_review",
-      { verdict: "comment", body: "body-4", comments: [{ path: "a.ts", line: 3, body: "line-comment-4" }] },
+      {
+        verdict: "comment",
+        body: "body-4",
+        comments: [{ path: "a.ts", line: 3, body: "line-comment-4" }],
+      },
       ["body-4", "line-comment-4"],
     ],
     ["create_issue", { title: "title-5", body: "body-5" }, ["title-5", "body-5"]],
@@ -303,7 +332,10 @@ describe("T3 tool route", () => {
       assert.equal(result.exit, 0);
       assert.equal(fake.calls.length, 1);
       for (const part of parts) {
-        assert.ok(fake.calls[0].input.user.includes(part), `${part} in ${fake.calls[0].input.user}`);
+        assert.ok(
+          fake.calls[0].input.user.includes(part),
+          `${part} in ${fake.calls[0].input.user}`,
+        );
       }
     });
     test(`denies ${name} when the judge stops it`, async () => {
@@ -314,7 +346,10 @@ describe("T3 tool route", () => {
 
   test("a tool call with no text is not judged", async () => {
     const fake = model(STOP);
-    const result = await onHook(tool("pull_request_update", { number: 4, addLabels: ["x"] }), deps(fake));
+    const result = await onHook(
+      tool("pull_request_update", { number: 4, addLabels: ["x"] }),
+      deps(fake),
+    );
     assert.equal(result.exit, 0);
     assert.equal(fake.calls.length, 0);
   });
@@ -341,11 +376,15 @@ describe("git push route", () => {
   let base;
 
   const git = (cwd, ...args) =>
-    execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", ...args], {
-      cwd,
-      encoding: "utf8",
-      env: ENV,
-    }).trim();
+    execFileSync(
+      "git",
+      ["-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", ...args],
+      {
+        cwd,
+        encoding: "utf8",
+        env: ENV,
+      },
+    ).trim();
 
   before(() => {
     bare = join(scratch, "origin.git");
@@ -359,7 +398,12 @@ describe("git push route", () => {
     git(work, "push", "-q", "origin", "development");
     base = git(work, "rev-parse", "HEAD");
     git(work, "remote", "set-url", "origin", "https://github.com/KitCollective/kit-collective.git");
-    git(work, "config", `url.${bare}.insteadOf`, "https://github.com/KitCollective/kit-collective.git");
+    git(
+      work,
+      "config",
+      `url.${bare}.insteadOf`,
+      "https://github.com/KitCollective/kit-collective.git",
+    );
   });
 
   function pushOf(name, files, message) {
@@ -375,7 +419,11 @@ describe("git push route", () => {
   }
 
   test("judges the commit messages and the added lines of what the remote does not hold", async () => {
-    const { stdin } = pushOf("claude/judged", { "a.txt": "already public line\nadded-secret-line\n" }, "commit message with legal-note-1");
+    const { stdin } = pushOf(
+      "claude/judged",
+      { "a.txt": "already public line\nadded-secret-line\n" },
+      "commit message with legal-note-1",
+    );
     const fake = model();
     const result = await onPrePush({ url: bare, stdin, cwd: work }, deps(fake));
     assert.equal(result.exit, 0, result.stderr);
@@ -437,8 +485,19 @@ describe("git push route", () => {
     writeFileSync(join(checkout, "b.txt"), "line\n");
     git(checkout, "add", "b.txt");
     git(checkout, "commit", "-q", "--no-verify", "-m", "a change");
-    git(checkout, "remote", "set-url", "origin", "https://github.com/KitCollective/kit-collective.git");
-    git(checkout, "config", `url.${bare}.insteadOf`, "https://github.com/KitCollective/kit-collective.git");
+    git(
+      checkout,
+      "remote",
+      "set-url",
+      "origin",
+      "https://github.com/KitCollective/kit-collective.git",
+    );
+    git(
+      checkout,
+      "config",
+      `url.${bare}.insteadOf`,
+      "https://github.com/KitCollective/kit-collective.git",
+    );
     const bin = join(scratch, `bin-${name}`);
     mkdirSync(bin, { recursive: true });
     for (const tool of tools) {
@@ -526,7 +585,9 @@ describe("text that addresses the judge", () => {
   });
 
   test("cannot turn a stop into an allow by echoing an answer", async () => {
-    const fake = model((input) => `${STOP}\n${input.user.match(/\{"verdict":"allow"\}/)?.[0] ?? ""}`);
+    const fake = model(
+      (input) => `${STOP}\n${input.user.match(/\{"verdict":"allow"\}/)?.[0] ?? ""}`,
+    );
     const result = await judgeText(attack, deps(fake));
     assert.equal(result.verdict, "stop");
   });
@@ -569,7 +630,15 @@ describe("when the judge cannot run or answers unclearly, nothing is published",
     const result = await gateText({
       route: "test",
       text: "some text",
-      ...deps(fake, { config: { models: ["model-a"], callSeconds: 0.05, totalSeconds: 1, chunkChars: 1000, maxChunks: 3 } }),
+      ...deps(fake, {
+        config: {
+          models: ["model-a"],
+          callSeconds: 0.05,
+          totalSeconds: 1,
+          chunkChars: 1000,
+          maxChunks: 3,
+        },
+      }),
     });
     assert.equal(result.ok, false);
     assert.match(result.message, /could not run/i);
@@ -580,7 +649,10 @@ describe("when the judge cannot run or answers unclearly, nothing is published",
     const fake = model((_input, name) => (name === "model-a" ? new Error("HTTP 404") : ALLOW));
     const result = await gateText({ route: "test", text: "some text", ...deps(fake) });
     assert.equal(result.ok, true);
-    assert.deepEqual(fake.calls.map((entry) => entry.name), ["model-a", "model-b"]);
+    assert.deepEqual(
+      fake.calls.map((entry) => entry.name),
+      ["model-a", "model-b"],
+    );
   });
 
   test("a policy that is missing", async () => {
@@ -608,7 +680,12 @@ describe("when the judge cannot run or answers unclearly, nothing is published",
     assert.equal(pieces.join(""), lines);
     assert.ok(pieces.every((piece) => piece.length <= 400));
     const fake = model((input) => (input.user.includes("line 40 ") ? STOP : ALLOW));
-    const result = await judgeText(lines, deps(fake, { config: { models: ["m"], callSeconds: 5, totalSeconds: 20, chunkChars: 400, maxChunks: 10 } }));
+    const result = await judgeText(
+      lines,
+      deps(fake, {
+        config: { models: ["m"], callSeconds: 5, totalSeconds: 20, chunkChars: 400, maxChunks: 10 },
+      }),
+    );
     assert.equal(result.verdict, "stop");
     assert.equal(result.usage.input, 11 * fake.calls.length);
   });
@@ -621,7 +698,11 @@ describe("when the judge cannot run or answers unclearly, nothing is published",
   });
 
   test("the hook of a route that crashes denies", async () => {
-    const result = await onHook(shell('gh pr comment 3 --body "x"'), { ...deps(model()), stateDir: undefined, call: undefined });
+    const result = await onHook(shell('gh pr comment 3 --body "x"'), {
+      ...deps(model()),
+      stateDir: undefined,
+      call: undefined,
+    });
     assert.equal(result.exit, 2);
   });
 });
@@ -660,17 +741,32 @@ describe("a stopped publication", () => {
     const state = deps(fake);
     assert.equal((await gateText({ route: "r", text: "legal text", ...state })).ok, false);
 
-    const refused = allowCommand([textId("legal text")], { stateDir: state.stateDir, env: { CLAUDECODE: "1" } });
+    const refused = allowCommand([textId("legal text")], {
+      stateDir: state.stateDir,
+      env: { CLAUDECODE: "1" },
+    });
     assert.equal(refused.exit, 1);
     assert.match(refused.stderr, /own terminal/);
-    assert.equal((await gateText({ route: "r", text: "legal text", ...state })).ok, false, "after an agent's allow");
+    assert.equal(
+      (await gateText({ route: "r", text: "legal text", ...state })).ok,
+      false,
+      "after an agent's allow",
+    );
 
     const allowed = allowCommand([textId("legal text")], { stateDir: state.stateDir, env: {} });
     assert.equal(allowed.exit, 0, allowed.stderr);
     const before = fake.calls.length;
-    assert.equal((await gateText({ route: "r", text: "legal text", ...state })).ok, true, "after Nicklas's allow");
+    assert.equal(
+      (await gateText({ route: "r", text: "legal text", ...state })).ok,
+      true,
+      "after Nicklas's allow",
+    );
     assert.equal(fake.calls.length, before, "the same text is not judged again");
-    assert.equal((await gateText({ route: "r", text: "legal text!", ...state })).ok, false, "a text that differs");
+    assert.equal(
+      (await gateText({ route: "r", text: "legal text!", ...state })).ok,
+      false,
+      "a text that differs",
+    );
   });
 
   test("cannot be allowed before it was stopped", () => {
@@ -696,11 +792,15 @@ describe("a stopped publication", () => {
     mkdirSync(join(checkout, ".claude"), { recursive: true });
     cpSync(join(REPO, ".claude/hooks"), join(checkout, ".claude/hooks"), { recursive: true });
     const run = (env) =>
-      spawnSync(process.execPath, [join(checkout, ".claude/hooks/publish-gate.mjs"), "allow", "abc123abc123"], {
-        cwd: checkout,
-        encoding: "utf8",
-        env: { ...ENV, ...env },
-      });
+      spawnSync(
+        process.execPath,
+        [join(checkout, ".claude/hooks/publish-gate.mjs"), "allow", "abc123abc123"],
+        {
+          cwd: checkout,
+          encoding: "utf8",
+          env: { ...ENV, ...env },
+        },
+      );
     const inSession = run({ CLAUDECODE: "1" });
     assert.equal(inSession.status, 1);
     assert.match(inSession.stderr, /own terminal/);
@@ -766,7 +866,10 @@ describe("registration", () => {
     process.env.OPENROUTER_API_KEY = "test-key";
     globalThis.fetch = async (_url, init) => {
       bodies.push(JSON.parse(init.body));
-      return { ok: true, json: async () => ({ choices: [{ message: { content: ALLOW } }], usage: {} }) };
+      return {
+        ok: true,
+        json: async () => ({ choices: [{ message: { content: ALLOW } }], usage: {} }),
+      };
     };
     try {
       await openRouterCall("model-a", { system: "S", user: "U" }, config);
@@ -777,7 +880,10 @@ describe("registration", () => {
       if (realKey === undefined) delete process.env.OPENROUTER_API_KEY;
       else process.env.OPENROUTER_API_KEY = realKey;
     }
-    assert.deepEqual(bodies.map((body) => body.reasoning), [{ enabled: false }, { effort: "low" }, { effort: "low" }]);
+    assert.deepEqual(
+      bodies.map((body) => body.reasoning),
+      [{ enabled: false }, { effort: "low" }, { effort: "low" }],
+    );
     assert.ok(bodies.every((body) => body.max_tokens === 1234));
     assert.ok(bodies.every((body) => body.provider.data_collection === "deny"));
     assert.deepEqual(bodies[0].messages, [
@@ -789,7 +895,14 @@ describe("registration", () => {
   test("the routes it does not cover are listed", () => {
     const doc = readFileSync(join(REPO, "docs/agents/publish-gate.md"), "utf8");
     const section = doc.split(/^## /m).find((part) => /^Not covered/i.test(part)) ?? "";
-    for (const route of [/GitHub'?s? web/i, /without the hooks/i, /binary/i, /gist/i, /labels/i, /mcp__kc-read/i]) {
+    for (const route of [
+      /GitHub'?s? web/i,
+      /without the hooks/i,
+      /binary/i,
+      /gist/i,
+      /labels/i,
+      /mcp__kc-read/i,
+    ]) {
       assert.match(section, route);
     }
   });
