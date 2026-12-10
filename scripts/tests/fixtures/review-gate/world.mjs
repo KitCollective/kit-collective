@@ -1,7 +1,7 @@
 // harness-v2/68: GitHub and OpenRouter as the review script sees them. Both are fakes: no test
 // reaches GitHub or a model.
 import { REVIEWERS } from "../../../lib/review-risk.mjs";
-import { queue, review, word } from "../../../non-claude-review.mjs";
+import { queue as queueScript, review, word } from "../../../non-claude-review.mjs";
 
 export const REPO = "KitCollective/kit-collective";
 export const NUMBER = 41;
@@ -86,18 +86,25 @@ export function world({
   baseRef = "development",
   forbidActions = false,
   more,
+  number = NUMBER,
+  branch = "a-branch",
+  stack: stackAtStart,
 } = {}) {
   const heads = new Map();
   const checks = [];
   const runs = [];
-  let runIds = 48_000_000_000;
+  let runIds = 48_000_000_000 + (number - NUMBER) * 1000;
   const calls = [];
   const reads = [];
   let head = null;
   let description = body;
   let clock = 0;
   let ancestors = [];
+  /** Commits GitHub no longer serves, as a compare names them. */
+  const lost = new Set();
   let script = [];
+  /** What GitHub says about the stack the pull request is in; null: in none. */
+  let stack = stackAtStart ?? null;
   /** The log of the review job of each run, as the runner writes it: a timestamp on every line. */
   const logs = new Map();
   const logLine = (runId, text) => {
@@ -147,7 +154,7 @@ export function world({
       path,
       event,
       head_sha: sha,
-      head_branch: "a-branch",
+      head_branch: branch,
       status: conclusion ? "completed" : "in_progress",
       conclusion,
       created_at: new Date(Date.UTC(2026, 11, 9, 0, 0, clock)).toISOString(),
@@ -156,10 +163,18 @@ export function world({
   };
   const endRun = (run, conclusion) => Object.assign(run, { status: "completed", conclusion });
 
-  const push = (nextDiff, { rewrite = false, files: nextFiles } = {}) => {
-    const sha = String(heads.size + 1).padStart(40, "0");
+  // The default pull request keeps its plain head names; another one gets names of its own.
+  const shaOf = (n) => String(number === NUMBER ? n : number * 1000 + n).padStart(40, "0");
+  let parent = "b".repeat(40);
+  /**
+   * A new head. `base` is the head of the layer below, which a pull request in a stack names as its
+   * base commit; it stays as it was when not given.
+   */
+  const push = (nextDiff, { rewrite = false, files: nextFiles, base } = {}) => {
+    const sha = shaOf(heads.size + 1);
     ancestors = rewrite ? [] : [...heads.keys()];
-    heads.set(sha, { diff: nextDiff, files: nextFiles });
+    if (base) parent = base;
+    heads.set(sha, { diff: nextDiff, files: nextFiles, base: parent });
     head = sha;
     return sha;
   };
@@ -175,16 +190,18 @@ export function world({
       const made = record(body.head_sha, { ...body, app: { slug: "github-actions" } });
       return JSON.stringify({ id: made.id });
     }
-    if (rest === `pulls/${NUMBER}`) {
+    if (rest === `pulls/${number}`) {
       if (wantsDiff) return heads.get(head).diff;
       return JSON.stringify({
         title: "t",
         body: description,
-        head: { sha: head, ref: "a-branch" },
-        base: { ref: baseRef },
+        head: { sha: head, ref: branch },
+        base: { ref: baseRef, sha: heads.get(head).base },
+        // GitHub names the stack's base as it is for the whole stack; its sha is the one at creation.
+        ...(stack ? { stack: { number: 8, position: 2, size: 3, base: { ref: stack.base, sha: "5".repeat(40) } } } : {}),
       });
     }
-    if (rest.startsWith(`pulls/${NUMBER}/files`)) {
+    if (rest.startsWith(`pulls/${number}/files`)) {
       const listed = heads.get(head).files ?? files ?? [...heads.get(head).diff.matchAll(/^diff --git a\/(\S+)/gm)].map((m) => m[1]);
       return listed.join("\n");
     }
@@ -210,7 +227,7 @@ export function world({
       if (text === undefined) throw new Error("gh: Not Found (HTTP 404)");
       return text;
     }
-    if (rest.startsWith(`pulls/${NUMBER}/commits`)) return [...heads.keys()].join("\n");
+    if (rest.startsWith(`pulls/${number}/commits`)) return [...heads.keys()].join("\n");
     if (rest.startsWith("commits/")) {
       const sha = rest.split("/")[1];
       return checks
@@ -220,10 +237,13 @@ export function world({
     }
     if (rest.startsWith("compare/")) {
       const [from, to] = rest.slice("compare/".length).split("?")[0].split("...");
+      if (lost.has(from) || lost.has(to) || (wantsDiff && !heads.has(to))) {
+        throw new Error("gh: Not Found (HTTP 404)");
+      }
       if (wantsDiff) return heads.get(to).diff;
       if (from === "merge-base") {
         return JSON.stringify({
-          commits: [{ commit: { message: `Merge pull request #${NUMBER} from x` } }],
+          commits: [{ commit: { message: `Merge pull request #${number} from x` } }],
         });
       }
       const status = from === to ? "identical" : ancestors.includes(from) ? "ahead" : "diverged";
@@ -233,7 +253,7 @@ export function world({
     const extra = more?.(rest, args);
     if (extra !== undefined) return extra;
     // Nobody commented or reviewed, unless a test says so.
-    if (rest.startsWith(`issues/${NUMBER}/comments`) || rest.startsWith(`pulls/${NUMBER}/reviews`)) return "";
+    if (rest.startsWith(`issues/${number}/comments`) || rest.startsWith(`pulls/${number}/reviews`)) return "";
     throw new Error(`unexpected call: ${args.join(" ")}`);
   };
 
@@ -258,7 +278,7 @@ export function world({
     let conclusion;
     try {
       conclusion = await logging(workflowRun.id, () =>
-        review(NUMBER, { ...deps, env: { GITHUB_RUN_ID: String(workflowRun.id) } }),
+        review(number, { ...deps, env: { GITHUB_RUN_ID: String(workflowRun.id) } }),
       );
     } finally {
       globalThis.fetch = realFetch;
@@ -284,7 +304,7 @@ export function world({
     // The comment's own run: an `issue_comment` run, whose head_sha is the default branch's tip.
     const commentRun = startRun({ event: "issue_comment", sha: DEFAULT_BRANCH_TIP });
     const conclusion = logging(commentRun.id, () =>
-      word(NUMBER, { ...deps, env: { GITHUB_RUN_ID: String(commentRun.id) } }),
+      word(number, { ...deps, env: { GITHUB_RUN_ID: String(commentRun.id) } }),
     );
     endRun(commentRun, "success");
     const [check] = checks.slice(before);
@@ -294,7 +314,7 @@ export function world({
   };
 
   const mergeQueue = () =>
-    queue({ ...deps, env: { MERGE_GROUP_BASE_SHA: "merge-base", MERGE_GROUP_HEAD_SHA: "g" } });
+    queueScript({ ...deps, env: { MERGE_GROUP_BASE_SHA: "merge-base", MERGE_GROUP_HEAD_SHA: "g" } });
 
   push(diff, { files });
   /** The pull request's description is edited; the head stays. */
@@ -330,9 +350,35 @@ export function world({
     return made;
   };
 
+  /** True when a read of GitHub is about this pull request or one of its commits and runs. */
+  const owns = (rest) => {
+    const here = (prefix) => rest === prefix || [`${prefix}/`, `${prefix}?`].some((p) => rest.startsWith(p));
+    if (here(`pulls/${number}`) || rest.startsWith(`issues/${number}/`)) return true;
+    const sha = rest.match(/^commits\/([^/]+)\//)?.[1];
+    if (sha) return heads.has(sha);
+    const query = rest.startsWith("actions/workflows/") ? new URL(`https://github.invalid/${rest}`).searchParams : null;
+    if (query) return heads.has(query.get("head_sha")) || query.get("branch") === branch;
+    const runOf = rest.match(/^actions\/runs\/(\d+)\/jobs/)?.[1] ?? null;
+    const jobOf = rest.match(/^actions\/jobs\/(\d+)\/logs/)?.[1] ?? null;
+    const id = runOf ?? (jobOf === null ? null : String(Number(jobOf) - 1));
+    return id !== null && runs.some((r) => String(r.id) === id);
+  };
+
+  /** Commits GitHub no longer serves: a compare that names one is not found. */
+  const lose = (sha) => lost.add(sha);
+  /** The pull request is put in a stack after it was opened. */
+  const attach = (next) => {
+    stack = next;
+  };
+
   return {
     run,
     lift,
+    gh,
+    owns,
+    lose,
+    attach,
+    number,
     genuine,
     push,
     edit,
@@ -349,4 +395,32 @@ export function world({
     queue: mergeQueue,
     head: () => head,
   };
+}
+
+/**
+ * One merge group of several pull requests, each its own `world`: the queue reads them all, and
+ * GitHub answers each read from the pull request it is about.
+ */
+export function group(...worlds) {
+  const prefix = `repos/${REPO}/`;
+  const gh = (args, input) => {
+    const path = args.find((a) => a.startsWith("repos/"));
+    const rest = path.slice(prefix.length);
+    if (rest.startsWith("compare/merge-base...")) {
+      return JSON.stringify({
+        commits: worlds.map((w) => ({ commit: { message: `Merge pull request #${w.number} from x` } })),
+      });
+    }
+    const owner = worlds.find((w) => w.owns(rest));
+    if (!owner) throw new Error(`no pull request in the group owns: ${args.join(" ")}`);
+    return owner.gh(args, input);
+  };
+  const queue = () =>
+    queueScript({
+      gh,
+      repo: REPO,
+      sleep: async () => {},
+      env: { MERGE_GROUP_BASE_SHA: "merge-base", MERGE_GROUP_HEAD_SHA: "g" },
+    });
+  return { queue };
 }

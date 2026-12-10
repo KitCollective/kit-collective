@@ -113,6 +113,29 @@ A check run that an older script wrote has no log line behind it, so it no longe
 
 What this does not close, and was shown in the sandbox on 2026-12-10: the merge queue starts its job from the workflow file of the merge group, which is the pull request's own copy. A pull request that edits the queue's job (it runs the base commit's script, but the file that starts it is the group's) switches the job off, and the sandbox queue merged such a pull request. That is what `.github/**` being attention is for: the enqueue decision refuses anything under `.github/`, and it needs Nicklas's `merge <n>`. The ruleset can close it with a required-workflows rule (a setting for Nicklas). And GitHub's own required check is satisfied by a name, which is why the queue's job and the enqueue decision look behind it.
 
+## Layers of a stack (harness-v2/75)
+
+A pull request in a GitHub stack points at the layer below it, not at `development`. The review gate reads `pulls/<n>.stack` (the REST field, which GitHub fills in and a pull request cannot write) and changes four things. A pull request without `stack` is read exactly as before.
+
+- **The base is the stack's base.** `baseOf()` in `scripts/lib/review-risk.mjs` gives `stack.base.ref`, and the review script reads every "from the base" file (the ADRs, the records a decided item links to) at that branch. The layer below is a branch an agent writes, so a decided section there is no more proof than one in the pull request itself. A stack that names no base is no review, and the queue refuses it: nothing falls back to the layer below. The workflow's `branches:` filter (`development`, `staging`, `production`) matches the stack's base, so a layer's review is started by it.
+- **The own diff, not the previous head.** `pulls/<n>`'s diff and `pulls/<n>/files` are the layer's own, so the diff the model sees and the high-risk paths (`highRiskFiles`, the `High risk.` flag, the strict prompt) are judged per layer. A rebase of the layers below gives every layer above new commits, so the previous head is not in the layer's history. The round state therefore keeps `base`, the head of the layer below when the verdict was written (`pull.base.sha`, which is that layer's head, read in the sandbox on 2026-12-10), and the next review compares `compare/<base>...<previous head>` with the layer's diff now. The same own diff repeats the verdict (red or green, open findings listed) with no model and no new round. A changed own diff is the next round, and only the changed lines are marked as new. When GitHub no longer serves the old commits, or the round was written before the layer joined a stack and so kept no `base`, the whole diff is looked at and the round is counted.
+- **Rounds are the layer's.** The round state names the pull request number, so three rounds are three per layer, never per stack. After the third red round a rebase with the same own diff calls no model either: the limit is a stop (ADR-0089), and only Nicklas's `merge <n>` on that layer takes it further.
+- **A layer with no verdict is refused, with the way out.** The queue refuses a pull request whose head has no review, and one refused pull request refuses its whole merge group. For a layer the message says that no review ran on this head and that a push, a reopen or marking it ready for review has it reviewed. Those are the events the workflow runs on (`synchronize`, `reopened`, `ready_for_review`). A layer joined to its stack after it was opened can have none of them (the spike saw the middle layer of a stack get no `CI` run on its first head), and then its required check stays "expected" on the pull request and the queue names why.
+
+Chosen, not measured: the workflow does not run on `edited` and there is no sweep that re-runs reviews. Whether joining a stack fires `edited`, or any other event, is not measured, and `edited` would also start a review (and, for a changed `Decided by Nicklas`, a round) on every description edit. The failure is closed and visible (a missing required check and the queue's reason), so a stack can wait but cannot pass without a review.
+
+Not measured: the payload of `pull_request_target` and `issue_comment` for a middle layer. The script takes only the pull request number from the event and reads everything else from the REST API, so the payload's content does not matter to it; what matters is that the run starts. In the sandbox a run was created for a middle layer (so the branch filter matches the stack's base), but every `pull_request_target` run there ends in `startup_failure` with no job and no message, also a bare four-line workflow, so no payload could be read. The settings, rulesets and workflow files that the product repository has and the sandbox does not were looked for on 2026-12-10, and none differs. The REST values were read from the sandbox on that day, for the three layers of one stack:
+
+| layer | `base.ref` | `base.sha` | `stack.base.ref` | `stack.base.sha` |
+| --- | --- | --- | --- | --- |
+| 1 (position 1) | `development` | the tip of `development` when the stack was made | `development` | the same |
+| 2 (position 2) | `b1`, the layer below | the head of `b1` | `development` | the same |
+| 3 (position 3) | `b2` | the head of `b2` | `development` | the same |
+
+`stack.base.sha` is the stack's base when the stack was made: it does not follow `development`, so nothing uses it.
+
+What this does not change: the enqueue workflow still refuses a pull request whose base is not `development` (a layer), and the queue still builds one merge group per layer. Putting a stack through the queue is a later ticket.
+
 ## Known limits
 
 - The review model can be talked into approving by text in the diff. The prompt tells it to ignore instructions in the diff, and a high-risk diff is attention, but every diff rests on one cheap model plus `test`. Treat it as a proof that a non-Claude review happened, not as a guarantee.
