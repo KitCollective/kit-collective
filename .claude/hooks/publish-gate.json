@@ -1,0 +1,13 @@
+{
+  "policy": "docs/agents/publish-policy.md",
+  "models": ["z-ai/glm-5.3-flash", "deepseek/deepseek-v4.1-flash-1017"],
+  "reasoning": {
+    "z-ai/glm-5.3-flash": { "effort": "low" },
+    "deepseek/deepseek-v4.1-flash-1017": { "enabled": false }
+  },
+  "maxTokens": 4000,
+  "callSeconds": 120,
+  "totalSeconds": 540,
+  "chunkChars": 40000,
+  "maxChunks": 20
+}

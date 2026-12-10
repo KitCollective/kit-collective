@@ -61,7 +61,12 @@ function commit(root, message) {
 function install(root) {
   cpSync(join(REPO, ".claude/hooks"), join(root, ".claude/hooks"), { recursive: true });
   cpSync(join(REPO, ".githooks"), join(root, ".githooks"), { recursive: true });
-  chmodSync(join(root, ".githooks/pre-push"), 0o755);
+  // These tests are about paths. The call to the publish gate (repo-boundary/03), which needs a
+  // model, is left off the shim here; publish-gate.test.mjs pushes with the shim as it is.
+  const shim = join(root, ".githooks/pre-push");
+  const lines = readFileSync(shim, "utf8").split("\n");
+  writeFileSync(shim, lines.filter((line) => !line.includes("publish-gate.mjs")).join("\n"));
+  chmodSync(shim, 0o755);
 }
 
 before(() => {
@@ -606,7 +611,7 @@ describe("a push from a public checkout without the hook is denied before it run
     // The shim as it was committed, with one line added before the call, is not the shim either.
     const edited = checkout();
     const shim = join(edited, ".githooks/pre-push");
-    writeFileSync(shim, readFileSync(shim, "utf8").replace("exec node", "true\nexec node"));
+    writeFileSync(shim, readFileSync(shim, "utf8").replace("REFS=$(cat)", "true\nREFS=$(cat)"));
     denies(guard("git push origin HEAD", edited));
 
     // A commit of the agent's own is no anchor: the shim is the one the integration branch holds.

@@ -72,6 +72,26 @@
             "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/private-paths.mjs\""
           }
         ]
+      },
+      {
+        "matcher": "Bash|PowerShell|Monitor",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/publish-gate.mjs\" || { [ $? = 2 ] || printf '%s\\n' 'BLOCKED: the publish gate could not start, so nothing is published. Put .claude/hooks/publish-gate.mjs back with the editing tools, which this does not block, or stop and ask Nicklas.' >&2; exit 2; }",
+            "timeout": 600
+          }
+        ]
+      },
+      {
+        "matcher": "mcp__t3-code__pull_request_create|mcp__t3-code__pull_request_update|mcp__t3-code__pull_request_respond|mcp__t3-code__pull_request_review|mcp__t3-code__create_issue|mcp__t3-code__comment_on_issue",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/publish-gate.mjs\" || { [ $? = 2 ] || printf '%s\\n' 'BLOCKED: the publish gate could not start, so nothing is published. Put .claude/hooks/publish-gate.mjs back with the editing tools, which this does not block, or stop and ask Nicklas.' >&2; exit 2; }",
+            "timeout": 600
+          }
+        ]
       }
     ],
     "PostToolUse": [

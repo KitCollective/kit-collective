@@ -22,7 +22,7 @@ const ROOT = resolve(HERE, "..", "..");
 // Variables that would make git answer for another repository than the folder asked about.
 const { GIT_DIR, GIT_WORK_TREE, GIT_COMMON_DIR, GIT_INDEX_FILE, ...FOLDER_ENV } = process.env;
 
-function loadList() {
+export function loadList() {
   const list = JSON.parse(readFileSync(join(HERE, "private-paths.json"), "utf8"));
   if (!list.publicRepo || !list.integrationBranch || !(list.paths?.length > 0)) {
     throw new Error("private-paths.json holds no list");
@@ -56,7 +56,7 @@ function privateEntry(list, path) {
 const escaped = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 /** Exactly a GitHub URL of `repo`: what a push may be exempted for. */
-const isGitHubRepo = (url, repo) =>
+export const isGitHubRepo = (url, repo) =>
   new RegExp(
     `^(https://([^@/]*@)?github\\.com/|ssh://git@github\\.com/|git@github\\.com:)${escaped(repo)}(\\.git)?/?$`,
     "i",
@@ -158,10 +158,11 @@ function onEdit() {
   }
 }
 
-/** The files this push would publish that the list keeps private. */
-function published(list, url, heads) {
+/** The commits a push would publish, as `git log --stdin` takes them: the tips to send, then with
+ * `^` what the remote already holds as far as this clone has it. `cwd` is the checkout. */
+export function outgoingRevisions(list, url, heads, cwd = process.cwd()) {
   const run = (args, options) => {
-    const result = git(process.cwd(), args, { env: process.env, ...options });
+    const result = git(cwd, args, { env: process.env, ...options });
     if (!result.ok) {
       throw new Error(`git ${args[0]} failed: ${result.err}`);
     }
@@ -174,7 +175,7 @@ function published(list, url, heads) {
       .map((line) => line.split("\t").reverse()),
   );
   const lane = tips.get(`refs/heads/${list.integrationBranch}`);
-  const here = (object) => git(process.cwd(), ["cat-file", "-e", object], { env: process.env }).ok;
+  const here = (object) => git(cwd, ["cat-file", "-e", object], { env: process.env }).ok;
   if (lane && !here(lane)) {
     run(["fetch", "-q", "--no-tags", "--no-write-fetch-head", url, list.integrationBranch]);
   }
@@ -186,7 +187,7 @@ function published(list, url, heads) {
     .filter((line) => line.endsWith(" commit"))
     .map((line) => `^${line.split(" ")[0]}`);
   const commits = heads.map((sha) => {
-    const found = git(process.cwd(), ["rev-parse", "--verify", "-q", `${sha}^{commit}`], {
+    const found = git(cwd, ["rev-parse", "--verify", "-q", `${sha}^{commit}`], {
       env: process.env,
     });
     if (!found.ok) {
@@ -194,6 +195,12 @@ function published(list, url, heads) {
     }
     return found.out.trim();
   });
+  return { revisions: [...commits, ...held], lane, here, run };
+}
+
+/** The files this push would publish that the list keeps private. */
+function published(list, url, heads) {
+  const { revisions, lane, here, run } = outgoingRevisions(list, url, heads);
   const fields = run(
     [
       "-c",
@@ -207,7 +214,7 @@ function published(list, url, heads) {
       "--format=",
       "--stdin",
     ],
-    { input: [...commits, ...held].map((revision) => `${revision}\n`).join("") },
+    { input: revisions.map((revision) => `${revision}\n`).join("") },
   ).split("\0");
   const found = new Map();
   for (let i = 0; i < fields.length; i += 1) {
@@ -301,11 +308,14 @@ function unhooked(dir) {
   }
 }
 
-const [mode, ...args] = process.argv.slice(2);
-if (mode === "pre-push") {
-  prePush(args[1]);
-} else if (mode === "unhooked") {
-  unhooked(args[0]);
-} else {
-  onEdit();
+// Imported for `outgoingRevisions`, the module runs nothing.
+if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const [mode, ...args] = process.argv.slice(2);
+  if (mode === "pre-push") {
+    prePush(args[1]);
+  } else if (mode === "unhooked") {
+    unhooked(args[0]);
+  } else {
+    onEdit();
+  }
 }
