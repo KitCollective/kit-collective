@@ -186,6 +186,13 @@ describe("shell route: gh writes", () => {
     'gh release create v1 --notes "private-body-9"',
     'gh api repos/KitCollective/kit-collective/issues/3/comments -f body="private-body-10"',
     'gh api -X PATCH repos/KitCollective/kit-collective/pulls/3 --raw-field body="private-body-11"',
+    // The value attached to the flag: gh reads these as the same write.
+    'gh api repos/KitCollective/kit-collective/issues/3/comments -Fbody="private-body-17"',
+    "gh api repos/KitCollective/kit-collective/issues/3/comments -fbody=private-body-18",
+    "gh api -XPOST repos/KitCollective/kit-collective/issues/3/comments private-body-19",
+    'gh api repos/KitCollective/kit-collective/issues/3/comments --field=body="private-body-20"',
+    "gh api --method=PATCH repos/KitCollective/kit-collective/pulls/3 private-body-21",
+    'gh api repos/KitCollective/kit-collective/issues/3/comments --raw-field body="private-body-22"',
     '/home/t3/bin/gh pr comment 3 --body "private-body-12"',
     'gh.exe pr comment 3 --body "private-body-13"',
     'cd x && gh pr comment 3 --body "private-body-14" && echo done',
@@ -268,7 +275,11 @@ describe("shell route: gh writes", () => {
     writeFileSync(file, "the text in the field file");
     for (const command of [
       `gh api repos/KitCollective/kit-collective/issues/3/comments -F body=@${file}`,
+      `gh api repos/KitCollective/kit-collective/issues/3/comments -Fbody=@${file}`,
+      `gh api repos/KitCollective/kit-collective/issues/3/comments --field body=@${file}`,
+      `gh api repos/KitCollective/kit-collective/issues/3/comments --field=body=@${file}`,
       `gh api repos/KitCollective/kit-collective/issues/3/comments -X POST --input ${file}`,
+      `gh api repos/KitCollective/kit-collective/issues/3/comments -XPOST --input=${file}`,
     ]) {
       const fake = model();
       await onHook(shell(command), deps(fake));
@@ -279,7 +290,7 @@ describe("shell route: gh writes", () => {
   test("a body file is read and judged with the command", async () => {
     const file = join(scratch, "body.md");
     writeFileSync(file, "the text in the file");
-    for (const flag of [`--body-file ${file}`, `-F ${file}`, `--body-file=${file}`]) {
+    for (const flag of [`--body-file ${file}`, `-F ${file}`, `--body-file=${file}`, `-F${file}`]) {
       const fake = model();
       await onHook(shell(`gh pr create --base development --title T ${flag}`), deps(fake));
       assert.ok(fake.calls[0].input.user.includes("the text in the file"), flag);
@@ -436,6 +447,53 @@ describe("git push route", () => {
     assert.ok(!text.includes("already public line"), "a line the remote holds");
     assert.ok(!text.includes("kept line"), "a line the commit removes");
     assert.ok(!text.includes("@@"), "the diff's own bookkeeping");
+  });
+
+  test("a control byte in a commit message does not hide the rest of the message or the diff from the judge", async () => {
+    const { stdin } = pushOf(
+      "claude/control-bytes",
+      { "a.txt": "already public line\nadded-secret-2\n" },
+      "tidy up\x02legal-note-2\x01and more",
+    );
+    const fake = model();
+    const result = await onPrePush({ url: bare, stdin, cwd: work }, deps(fake));
+    assert.equal(result.exit, 0, result.stderr);
+    const text = fake.calls.map((entry) => entry.input.user).join("");
+    assert.ok(text.includes("legal-note-2"), "the message after the byte");
+    assert.ok(text.includes("and more"), "the message after the second byte");
+    assert.ok(text.includes("added-secret-2"), "the added line");
+  });
+
+  test("a NUL byte in a file that git is told to diff as text does not hide the rest of the push from the judge", async () => {
+    const { stdin } = pushOf(
+      "claude/nul",
+      { ".gitattributes": "n.txt diff\n", "n.txt": "before\0after-secret-3\n" },
+      "message with legal-note-3",
+    );
+    const fake = model();
+    const result = await onPrePush({ url: bare, stdin, cwd: work }, deps(fake));
+    assert.equal(result.exit, 0, result.stderr);
+    const text = fake.calls.map((entry) => entry.input.user).join("");
+    assert.ok(text.includes("after-secret-3"), "the line after the NUL");
+    assert.ok(text.includes("legal-note-3"), "the message");
+  });
+
+  test("a push of several commits judges each commit's message and added lines", async () => {
+    git(work, "checkout", "-q", "-f", "-B", "claude/several", base);
+    for (const n of [1, 2, 3]) {
+      writeFileSync(join(work, `f${n}.txt`), `line-of-commit-${n}\n`);
+      git(work, "add", "-A");
+      git(work, "commit", "-q", "-m", `message-of-commit-${n}`);
+    }
+    const head = git(work, "rev-parse", "HEAD");
+    const stdin = `refs/heads/claude/several ${head} refs/heads/claude/several ${"0".repeat(40)}\n`;
+    const fake = model();
+    await onPrePush({ url: bare, stdin, cwd: work }, deps(fake));
+    const text = fake.calls.map((entry) => entry.input.user).join("");
+    for (const n of [1, 2, 3]) {
+      assert.ok(text.includes(`message-of-commit-${n}`), `message ${n}`);
+      assert.ok(text.includes(`line-of-commit-${n}`), `line ${n}`);
+    }
   });
 
   test("stops the push when the judge stops the text", async () => {

@@ -329,8 +329,9 @@ function writesOf(command) {
   for (const reading of readings(command)) {
     let count = [...reading.matchAll(GH_WRITE)].length;
     for (const [, rest] of reading.matchAll(GH_API)) {
-      const method = /(?:^|\s)(?:-X|--method)(?:=|\s+)(\w+)/i.exec(rest)?.[1];
-      const fields = /(?:^|\s)(?:-f|-F|--field|--raw-field|--input)(?:=|\s)/.test(rest);
+      // A short flag may carry its value attached (`-XPOST`, `-Fbody=@file`), as gh reads it.
+      const method = /(?:^|\s)(?:-X\s*|--method(?:=|\s+))(\w+)/i.exec(rest)?.[1];
+      const fields = /(?:^|\s)(?:-[fF]\S|(?:-[fF]|--field|--raw-field|--input)(?:=|\s))/.test(rest);
       count += (method ? method.toUpperCase() !== "GET" : fields) ? 1 : 0;
     }
     most = Math.max(most, count);
@@ -343,8 +344,11 @@ function filesOf(command) {
   const isApi = readings(command).some((reading) => new RegExp(`${GH}api\\b`, "i").test(reading));
   const value = "(?:\"([^\"]+)\"|'([^']+)'|(\\S+))";
   const pattern = isApi
-    ? new RegExp(`(?:--input(?:=|\\s+)${value}|\\s-[fF]\\s+\\w+=@${value})`, "g")
-    : new RegExp(`(?:--body-file|\\s-F)(?:=|\\s+)${value}`, "g");
+    ? new RegExp(
+        `(?:--input(?:=|\\s+)|(?:\\s-[fF]\\s*|\\s--(?:raw-)?field(?:=|\\s+))[^\\s=@]+=@)${value}`,
+        "g",
+      )
+    : new RegExp(`(?:--body-file(?:=|\\s+)|\\s-F(?:=|\\s*))${value}`, "g");
   return [...command.matchAll(pattern)].map((match) =>
     match.slice(1).find((part) => part !== undefined),
   );
@@ -479,9 +483,18 @@ export async function onHook(payload, deps) {
 
 /** The text of a push: the ref names, then each commit the remote lacks with its added lines. */
 function pushText(revisions, refs, run) {
-  const log = run(
-    [
+  // The commits come first, and each commit's message and diff in a call of their own: nothing a
+  // message or a file holds can then act as the border between the two.
+  const shas = run(["rev-list", "--stdin"], {
+    input: revisions.map((revision) => `${revision}\n`).join(""),
+  })
+    .split("\n")
+    .filter(Boolean);
+  const commits = shas.map((sha) => {
+    const message = run(["log", "-1", "--no-show-signature", "--format=%B", sha]);
+    const diff = run([
       "log",
+      "-1",
       "--no-show-signature",
       "--no-renames",
       "--no-ext-diff",
@@ -489,19 +502,12 @@ function pushText(revisions, refs, run) {
       "--diff-merges=combined",
       "-p",
       "-U0",
-      "--format=%x01%B%x02",
-      "--stdin",
-    ],
-    { input: revisions.map((revision) => `${revision}\n`).join("") },
-  );
-  const commits = log
-    .split("\x01")
-    .slice(1)
-    .map((entry) => {
-      const [message, diff = ""] = entry.split("\x02");
-      const added = diff.split("\n").filter((line) => /^(\+|diff --git |Binary files )/.test(line));
-      return `${message.trim()}\n${added.join("\n")}`;
-    });
+      "--format=",
+      sha,
+    ]);
+    const added = diff.split("\n").filter((line) => /^(\+|diff --git |Binary files )/.test(line));
+    return `${message.trim()}\n${added.join("\n")}`;
+  });
   return `${refs.join("\n")}\n\n${commits.join("\n\n")}`;
 }
 

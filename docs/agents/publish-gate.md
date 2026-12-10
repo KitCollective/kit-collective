@@ -40,7 +40,7 @@ node .claude/hooks/publish-gate.mjs allow <id>     # lets exactly that text thro
 - The content of binary files, and text a file holds that is not added by a commit (a file that is already public).
 - `gh gist`, `gh repo`, `gh label`, `gh project`, `gh workflow` and other `gh` commands; the text of labels, reviewer names and branch names in T3 tool calls (a branch name in a push is judged).
 - The `mcp__kc-read__*` tools and any code that calls GitHub through its own HTTP client or SDK.
-- A body that a shell builds from another command (`--body "$(cat file)"`, `$VAR`): the judge sees the command, not what the shell puts in.
+- A body that a shell builds from another command (`--body "$(cat file)"`, `$VAR`): the judge sees the command, not what the shell puts in. The same goes for a `gh` subcommand a shell builds (`gh pr $VERB`) and a `gh` alias: they are not seen as writes.
 - A judge that is wrong. The measured rate is in the report named in the pull request of repo-boundary/03.
 
 ## Measuring
