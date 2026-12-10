@@ -43,6 +43,10 @@
     "staging": "staging",
     "production": "production"
   },
+  "stack": {
+    "maxLayers": 3,
+    "note": "harness-v2/46. The most layers a GitHub stack may have. scripts/stack.mjs and the start check count a number only once it is also on origin/<lanes.integration>, so the pull request that raises it cannot enable itself; lowering it counts at once."
+  },
   "dispatch": {
     "state": "To-do",
     "requireDelegate": false,

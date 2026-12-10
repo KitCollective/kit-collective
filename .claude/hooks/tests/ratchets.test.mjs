@@ -153,6 +153,7 @@ const SPELLINGS = {
     '& "C:\\Windows\\System32\\taskkill.exe" /F /IM node.exe',
     /only by their id/,
   ],
+  "block-stack-commands": () => ["GH.EXE stack push", /gh stack runs only through/],
 };
 
 test("every ratchet in the hook list has a PowerShell spelling here", () => {
