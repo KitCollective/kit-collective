@@ -35,6 +35,7 @@ import { pathToFileURL } from "node:url";
 import {
   ADR_PATH,
   APPROVER_GITHUB_ID,
+  baseOf,
   byCompleted,
   CHECK_NAME,
   changedSince,
@@ -359,6 +360,29 @@ function inHistory({ repo, ghJson }, from, to) {
   }
 }
 
+const isGone = (error) => /HTTP (404|422)/.test(`${error.stderr ?? ""}${error.message}`);
+
+/**
+ * What a layer of a stack adds on the layer below it: the diff from that layer's head at the time
+ * to the head the verdict was for. Null when GitHub no longer serves it (a layer below that was
+ * rewritten can take its old commits with it); the caller then looks at the whole diff.
+ */
+function ownDiffThen({ repo, gh }, { base, head }) {
+  try {
+    return gh([`repos/${repo}/compare/${base}...${head}`, ...asDiff]);
+  } catch (error) {
+    if (isGone(error)) return null;
+    throw error;
+  }
+}
+
+/**
+ * What a round records about the layer below, for a pull request in a stack: that layer's head
+ * when the verdict was written, which is where the layer's own diff starts. A rebase gives the
+ * layer new commits and a new head below, so the next round compares own diffs, not commits.
+ */
+const layerOf = (pr) => (pr.stack ? { base: pr.base.sha } : {});
+
 const roundName = (round) =>
   round > MAX_ROUNDS ? `round ${round} (limit ${MAX_ROUNDS})` : `round ${round} of ${MAX_ROUNDS}`;
 
@@ -448,7 +472,7 @@ function decidedIn(io, pr, files) {
     const head = readDecided(fileAt(io, path, pr.head.sha));
     // A file moved in from elsewhere brings its section into the ADRs for the first time.
     const from = ADR_FILE.test(previous) ? previous : path;
-    const base = readDecided(fileAt(io, from, pr.base.ref));
+    const base = readDecided(fileAt(io, from, baseOf(pr)));
     if (head.section !== base.section) attention = true;
     else if (!head.section) continue;
     sources.push({ where: path, ...head });
@@ -478,7 +502,7 @@ function checkDecided(io, pr, decided) {
   const read = {
     repo,
     comment: (id) => orNull(() => ghJson([`repos/${repo}/issues/comments/${id}`])),
-    baseFile: (path) => fileAt(io, path, pr.base.ref),
+    baseFile: (path) => fileAt(io, path, baseOf(pr)),
   };
   const applied = [];
   const unverified = [];
@@ -557,7 +581,7 @@ function limitVerdict(io, number, pr, previous, { quiet = false } = {}) {
       listed,
       // `lifted`: the queue and the enqueue decision look for his word themselves, since a run
       // that ended without success is what this check names.
-      { ...previous, head: sha, after: first.completed_at, lifted: true },
+      { ...previous, head: sha, ...layerOf(pr), after: first.completed_at, lifted: true },
     );
   }
   if (quiet) return null;
@@ -568,7 +592,7 @@ function limitVerdict(io, number, pr, previous, { quiet = false } = {}) {
     `${LIMIT_SUMMARY}${roundName(previous.round)} left a blocking finding open. No model is asked again. Set the ticket to needs-decision; only Nicklas's \`merge ${number}\` takes it further.`,
     listed,
     // The state is written here too: this verdict is the one the queue believes at the limit.
-    { ...previous, head: sha },
+    { ...previous, head: sha, ...layerOf(pr) },
   );
 }
 
@@ -592,6 +616,8 @@ export function word(number, deps = {}) {
 async function judgeHead(io, number, pr) {
   const { gh, repo } = io;
   const sha = pr.head.sha;
+  // A stack that names no base stops the review here, before anything is read from a branch.
+  baseOf(pr);
   const files = changedFiles(io, number);
   const found = decidedIn(io, pr, files);
   const decided = { ...checkDecided(io, pr, found), description: found.description };
@@ -616,7 +642,7 @@ async function judgeHead(io, number, pr) {
         "The pull request's own diff is unchanged since this verdict. No model was asked.",
         ...section("Open findings", earlier.map(findingLine)),
       ],
-      { ...previous, head: sha },
+      { ...previous, head: sha, ...layerOf(pr) },
     );
   if (previous?.head === sha && sameDecided) return repeat();
 
@@ -627,8 +653,16 @@ async function judgeHead(io, number, pr) {
   const now = parseDiff(diff);
   // Null: the whole diff is under review (round 1, or the previous head left the history).
   let since = null;
-  if (previous && inHistory(io, previous.head, sha)) {
-    const then = gh([`repos/${repo}/compare/${pr.base.ref}...${previous.head}`, ...asDiff]);
+  if (pr.stack) {
+    // A layer is judged on its own diff. A rebase of the layers below gives it new commits, so the
+    // previous head is not in its history, but its diff may be the same: that is no new round.
+    const then = previous?.base ? ownDiffThen(io, previous) : null;
+    if (then !== null) {
+      since = changedSince(parseDiff(then), now);
+      if (since.same && sameDecided) return repeat();
+    }
+  } else if (previous && inHistory(io, previous.head, sha)) {
+    const then = gh([`repos/${repo}/compare/${baseOf(pr)}...${previous.head}`, ...asDiff]);
     since = changedSince(parseDiff(then), now);
     if (since.same && earlier.length === 0 && sameDecided) return repeat();
   }
@@ -665,6 +699,7 @@ async function judgeHead(io, number, pr) {
     summary,
     open,
     decided: decided.digest,
+    ...layerOf(pr),
   };
   // Every open finding is kept: when the state is too long its fields get shorter first, down to
   // where the finding is (cap 0). An answer holds at most MAX_FINDINGS, so the last step fits.
@@ -738,11 +773,17 @@ function approvedOnHead(io, number, after, head) {
 function queueBlock(io, number) {
   const { ghJson, repo } = io;
   const pr = ghJson([`repos/${repo}/pulls/${number}`]);
+  baseOf(pr);
   const judged = judge(io, pr.head.sha);
   // His word is looked for here, not believed from the check that says it was given.
   const wordSaid = () => saidMerge(io, number, judged.after, pr.head.sha);
   if (!passes(judged, wordSaid)) {
-    return `has no successful ${CHECK_NAME} from a successful run of ${REVIEW_WORKFLOW_FILE} on ${pr.head.sha}`;
+    const why = `has no successful ${CHECK_NAME} from a successful run of ${REVIEW_WORKFLOW_FILE} on ${pr.head.sha}`;
+    // A layer can be joined to its stack after it was opened, and then no review event fired for
+    // it: say how to get one, so that no stack waits without anyone seeing why.
+    return judged || !pr.stack
+      ? why
+      : `${why}; it is a layer of a stack, and no review ran on this head: push, reopen or mark it ready for review to have it reviewed`;
   }
   const { state } = judged;
   const found = decidedIn(io, pr, changedFiles(io, number));

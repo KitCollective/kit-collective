@@ -24,6 +24,25 @@ export function highRiskFiles(files) {
   return files.filter((file) => HIGH_RISK_PATTERNS.some((re) => re.test(file)));
 }
 
+/**
+ * The branch a pull request's trust is read from: what the files, the ADRs and the decided items
+ * are compared with. A pull request in a stack (`pull_request.stack`, which GitHub fills in) is a
+ * layer on the layer below, so its own base is that layer's branch, and an agent writes that
+ * branch. The stack's base is the branch the layers end up on. A pull request in no stack has its
+ * own base, as ever.
+ * @param {{ base: { ref: string }, stack?: { base?: { ref?: string } } | null }} pr
+ * @returns {string}
+ * @throws a stack that names no base: nothing is read from the layer below instead
+ */
+export function baseOf(pr) {
+  if (pr.stack === undefined || pr.stack === null) return pr.base.ref;
+  const ref = pr.stack.base?.ref;
+  if (typeof ref !== "string" || ref === "") {
+    throw new Error("the pull request is in a stack that names no base branch");
+  }
+  return ref;
+}
+
 /** Nicklas on GitHub (`eskobar95`). The numeric id survives a rename of the login. */
 export const APPROVER_GITHUB_ID = 156617034;
 
