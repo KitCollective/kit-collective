@@ -82,6 +82,14 @@ _Avoid_: a finding without a way to check it; a nit that keeps a review red; a s
 The central JSON-lines record of the issue flow, written only by the orchestrating session (ADR-0052). Fixed fields and reason codes, no free text.
 _Avoid_: a log per worktree or machine, free-text reasons
 
+**Ops**:
+The specialist that reads the agent harness's history (the hooks, rules, skills and checks agents run under) and finds where it fails: rules too strict, checks missing, upgrades due. It reports and files; it never changes a hook or code, sends an alarm or starts work itself.
+_Avoid_: DevOps (the Role subagent), Auth ops (the Admin place), Sophie or Staff, Ops starting a session itself
+
+**Hook log**:
+One line per hook verdict on each machine: the hook, allow, deny or no verdict, the time, and the command text, kept 30 days on that machine and never committed.
+_Avoid_: the run log (ADR-0052), a hook log in a checkout or worktree
+
 ## Language
 
 Factory terms below that mention Linear, the bb factory or the PI worker describe retired tooling (ADR-0079); where they conflict with **Orchestration** above, Orchestration applies.

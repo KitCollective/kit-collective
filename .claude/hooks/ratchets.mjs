@@ -10,6 +10,10 @@
 // Every hook runs for every reading, all at the same time; the reason shown is that of the first
 // deny in list order (readings first, then the list), whichever answered first.
 // Anything this runner cannot do is a deny: any other exit code would let the command run.
+// Each hook's verdict on each reading is also written to the Hook log (lib/hook-log.mjs) before
+// the runner answers: allow, deny (a deny verdict, whatever the exit code) or no-verdict (a
+// timeout, a spawn error, no readable verdict, or an allow with a non-zero exit). The log changes
+// no answer: it is loaded apart from the other modules and every error in it is ignored.
 import { spawn, spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -29,18 +33,30 @@ function deny(reason) {
 process.on("uncaughtException", (error) => deny(`Ratchet runner failed: ${error.message}`));
 process.on("unhandledRejection", (error) => deny(`Ratchet runner failed: ${error?.message}`));
 
-/** One hook on one reading: `null` when it allows, else the reason it denies. */
-function judge({ bash, script, path, reading, root, limit }) {
+/**
+ * One hook on one reading: `reason` is null when it allows, else the reason it denies; `verdict`
+ * and `said` (what the Hook log holds as its reason) say which kind of stop it was, and `ms` how
+ * long it took from spawn to its end.
+ */
+function judge({ bash, script, path, reading, label, root, limit }) {
   return new Promise((resolve) => {
     let stdout = "";
     let done = false;
-    const finish = (reason) => {
+    const finish = (reason, verdict = "no-verdict", said = reason) => {
       if (!done) {
         done = true;
         clearTimeout(timer);
-        resolve(reason);
+        resolve({
+          script,
+          label,
+          reason,
+          verdict,
+          said,
+          ms: Math.round(performance.now() - started),
+        });
       }
     };
+    const started = performance.now();
     const child = spawn(bash, [path], { cwd: root, stdio: ["pipe", "pipe", "ignore"] });
     const timer = setTimeout(() => {
       child.kill();
@@ -58,13 +74,13 @@ function judge({ bash, script, path, reading, root, limit }) {
       } catch {
         // fall through: no verdict is a deny
       }
+      const message = typeof verdict?.agent_message === "string" ? verdict.agent_message : "";
       if (status === 0 && verdict?.permission === "allow") {
-        finish(null);
+        finish(null, "allow", "");
+      } else if (verdict?.permission === "deny") {
+        finish(message || `Ratchet hook gave no verdict: ${script}`, "deny", message);
       } else {
-        finish(
-          (typeof verdict?.agent_message === "string" && verdict.agent_message) ||
-            `Ratchet hook gave no verdict: ${script}`,
-        );
+        finish(message || `Ratchet hook gave no verdict: ${script}`);
       }
     });
     child.stdin.on("error", () => {
@@ -72,6 +88,13 @@ function judge({ bash, script, path, reading, root, limit }) {
     });
     child.stdin.end(reading);
   });
+}
+
+let hookLog = null;
+try {
+  hookLog = await import("./lib/hook-log.mjs");
+} catch {
+  // a missing or broken Hook log changes no verdict
 }
 
 try {
@@ -110,16 +133,40 @@ try {
 
   const lowered = Number(process.env.KC_RATCHET_TIMEOUT_MS);
   const limit = lowered > 0 ? Math.min(lowered, LIMIT_MS) : LIMIT_MS;
-  const reasons = await Promise.all(
-    readings.flatMap((reading) =>
+  const judged = await Promise.all(
+    readings.flatMap((reading, index) =>
       ratchets.map((script) =>
-        judge({ bash, script, path: join(here, script), reading, root, limit }),
+        judge({
+          bash,
+          script,
+          path: join(here, script),
+          reading,
+          label: index === 0 ? "once" : "twice",
+          root,
+          limit,
+        }),
       ),
     ),
   );
-  const reason = reasons.find((found) => found !== null);
-  if (reason !== undefined) {
-    deny(reason);
+  try {
+    const call = hookLog?.describe(payload);
+    for (const { script, label, verdict, said, ms } of judged) {
+      hookLog?.record({
+        ...call,
+        event: "PreToolUse",
+        hook: script,
+        reading: label,
+        verdict,
+        ms,
+        reason: said,
+      });
+    }
+  } catch {
+    // a missing or broken Hook log changes no verdict
+  }
+  const found = judged.find((one) => one.reason !== null);
+  if (found !== undefined) {
+    deny(found.reason);
   }
 } catch (error) {
   deny(`Ratchet runner failed: ${error.message}`);
