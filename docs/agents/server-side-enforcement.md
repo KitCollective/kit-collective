@@ -56,30 +56,15 @@ The job allows 75 minutes: 2 models x 3 calls x 10 minutes, plus 4 pauses of 10 
 
 ## GitHub App for the T3 machines
 
-The agent identity is the GitHub App `t3-kc` (its bot account is `t3-kc[bot]`), owned by the KitCollective organization and installed on `KitCollective/kit-collective` and `KitCollective/kit-collective-private`. Not to be confused with the machine `t3-kc` named above. Agents fetch short-lived installation tokens (one hour) and act with those, so everything they do shows as `t3-kc[bot]`. No other agent account or app is created, and an agent session never uses Nicklas's personal `gh` login. A token owned by Nicklas would make him the author of every agent PR, and GitHub does not let an author approve their own PR. The ticket is harness-v2/44; this section is the product-side record of it.
+The agent identity is the GitHub App `t3-kc` (its bot account is `t3-kc[bot]`), owned by the KitCollective organization and installed on the public product repository and on the private repository. Not to be confused with the machine `t3-kc` named above. Agents fetch short-lived installation tokens (one hour) and act with those, so everything they do shows as `t3-kc[bot]`. No other agent account or app is created, and an agent session never uses Nicklas's personal `gh` login. A token owned by Nicklas would make him the author of every agent PR, and GitHub does not let an author approve their own PR. The ticket is harness-v2/44; this section is the product-side record of it.
 
 ### Permissions
 
-Settings are Nicklas's. An installation holds one set of permissions for all its repositories, so a permission cannot differ per repository.
-
-| Permission | Held today | Target |
-| --- | --- | --- |
-| Metadata | read | read (always on) |
-| Contents | read and write | read and write |
-| Pull requests | read and write | read and write |
-| Issues | read and write | read and write |
-| Checks | none | read |
-| Organization projects | read and write | only while an agent action needs it (the tracker uses a GitHub Project) |
-| Workflows | read and write | **open choice for Nicklas**, see below |
-| Administration | none | none, and it stays none |
-
-Never grant Administration, Secrets, Variables, Environments, Commit statuses write or Checks write.
-
-**Open choice: Workflows write.** Today the app can push a change to `.github/workflows`. Recommendation: remove it, unless agents are meant to change workflows. `.github/**` is an attention area, and `CODEOWNERS` and the ruleset are the safety net, not the first line. Without Workflows the app cannot push such a change. Not decided: until Nicklas answers, the app keeps the permission it holds today, and the statements below that depend on it (the description-edit note under Known limits) are written for both cases.
+Settings are Nicklas's. An installation holds one set of permissions for all its repositories, so a permission cannot differ per repository. The app asks for the fewest rights that work: Contents, Pull requests and Issues read and write, Checks read, Metadata read (always on). Never grant Administration, Secrets, Variables, Environments, Commit statuses write or Checks write. What the app holds at any time, and the open choices about it, are kept in the private ticket harness-v2/44, not here.
 
 ### Which repository a token covers
 
-A token is issued with the `repositories` field set. By default an agent token covers only `KitCollective/kit-collective`. Only the Mac hub may be issued a token that also covers `KitCollective/kit-collective-private`. t3-kc and the PC get the public repository only. Because permissions cannot differ per repository, this limit is made when the token is issued, not in the app's settings.
+The script requests a token for the public repository only, unless `T3KC_REPOSITORIES` names more; the Mac hub names the private repository as well. What decides which repositories a token can cover is the app installation's repository list in GitHub, which is Nicklas's setting and is not changed by this document.
 
 ### Key and environment
 
@@ -89,16 +74,14 @@ Nicklas generates the private key under the app's settings and puts the file on 
 | --- | --- |
 | `T3KC_APP_ID`, `T3KC_INSTALLATION_ID` | the app id and the installation id the token is for (not secret) |
 | `T3KC_PRIVATE_KEY_PATH` | path to the private key file on the machine |
-| `T3KC_REPOSITORIES` | optional, comma-separated repository names the token covers; unset means `kit-collective` only. Only the Mac hub sets `kit-collective,kit-collective-private` |
+| `T3KC_REPOSITORIES` | optional, comma-separated repository names the token covers; unset means the public repository only. Only the Mac hub names the private repository too |
 | `GH_TOKEN` | set per session: `export GH_TOKEN="$(node scripts/github-app-token.mjs)"` |
 | `OPENROUTER_API_KEY` (Pi, per machine) | in Pi's `auth.json`; t3-kc still lacks it |
 | `OPENROUTER_API_KEY` (GitHub Actions secret) | the key for the CI review |
 
-`scripts/github-app-token.mjs` reads these names and no others; the older `KC_APP_*` names are gone, so a machine that still sets them gets the "set T3KC_..." message and exit 2. It sends the `repositories` field with every token request: `kit-collective` when `T3KC_REPOSITORIES` is unset, else the names listed (bare names only; an owner, a wildcard or an empty entry exits 2 before any request). GitHub then issues a token that covers just those repositories, so a token from t3-kc or the PC is refused on `kit-collective-private`.
+`scripts/github-app-token.mjs` reads these names and no others; the older `KC_APP_*` names are gone, so a machine that still sets them gets the "set T3KC_..." message and exit 2. It sends the `repositories` field with every token request: the public repository when `T3KC_REPOSITORIES` is unset, else the names listed (bare names only; an owner, a wildcard or an empty entry exits 2 before any request).
 
-Which machine sets `T3KC_REPOSITORIES` is a setup rule. How far that limit holds is recorded in the private ticket harness-v2/44.
-
-The key file is still a secret a full-access agent can read; the damage is limited to what the app may do and to the repositories the token was issued for. Remove Nicklas's own `gh auth` login (admin) from t3-kc and the PC.
+The key file is still a secret a full-access agent can read; the damage is limited to what the app may do and to the repositories the installation covers. Remove Nicklas's own `gh auth` login (admin) from t3-kc and the PC.
 
 ## T3 runtime
 
@@ -177,5 +160,5 @@ What this does not change: the enqueue workflow still refuses a pull request who
 - While `non-claude-review` is required with no bypass actor, GitHub will not queue a head whose check is not green. After the round limit, Nicklas's `merge <n>` is the decision; carrying it out needs a right only Nicklas has.
 - A decided item and the `merge <n>` comment are proved by the GitHub account that wrote them, and agents on the T3 machines act under Nicklas's own login until harness-v2/44. So a comment from that account does not prove that Nicklas typed it, and an agent that holds the login can write the quote and the `merge <n>`; the script cannot tell. What is fail-closed already: the quote must be the whole comment (a footer or an attribution marker appended to it, as agents often do, makes it fail), and an item needs Nicklas's `merge <n>`. What is not: an agent can write the bare quote and the `merge <n>`. Only removing that login from agent machines closes the rest (the app section above).
 - The script checks that the quote is Nicklas's. It cannot check that the author's one-sentence summary says the same; the reviewer is told that a decision covers only the quoted words, and Nicklas sees the item before writing `merge <n>`.
-- Editing a description starts no new review (the workflow does not run on `edited`, and the agent app cannot change a workflow file once its Workflows permission is removed; while it is held, a change to a workflow file is an attention path that needs Nicklas's `merge <n>`). A changed `## Decided by Nicklas` section, or a quoted comment edited or deleted, makes the queue refuse the old verdict until a push or a reopen has the head reviewed again, as a new round. The rest of the description is not part of that proof.
+- Editing a description starts no new review (the workflow does not run on `edited`). A workflow file added or changed on a pull request branch does not change what is reviewed: the review workflow runs from the base branch, and such a file is read neither as state nor as a verdict. A changed workflow reaches the base branch only through a pull request under `.github/**`, which is an attention path and needs Nicklas's `merge <n>`. A changed `## Decided by Nicklas` section, or a quoted comment edited or deleted, makes the queue refuse the old verdict until a push or a reopen has the head reviewed again, as a new round. The rest of the description is not part of that proof.
 - Attention paths live in two places (`CODEOWNERS`, `scripts/lib/review-risk.mjs`). A test keeps the risk list honest; keep CODEOWNERS in step by hand.
