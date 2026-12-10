@@ -75,7 +75,10 @@ test("a repository name must be a bare name: no owner, no wildcard, no empty ent
 
 test("the token request carries the repositories field", async () => {
   const { tokenRequestBody } = await import("../github-app-token.mjs");
-  assert.equal(JSON.stringify(tokenRequestBody(["kit-collective"])), '{"repositories":["kit-collective"]}');
+  assert.equal(
+    JSON.stringify(tokenRequestBody(["kit-collective"])),
+    '{"repositories":["kit-collective"]}',
+  );
 });
 
 test("a bad T3KC_REPOSITORIES exits 2 before any request, and the message names the variable only", () => {

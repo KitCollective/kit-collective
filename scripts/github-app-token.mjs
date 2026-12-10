@@ -31,7 +31,11 @@ export function appJwt(appId, pem, now = Math.floor(Date.now() / 1000)) {
 export function appEnv(env) {
   const { T3KC_APP_ID, T3KC_INSTALLATION_ID, T3KC_PRIVATE_KEY_PATH } = env;
   if (!T3KC_APP_ID || !T3KC_INSTALLATION_ID || !T3KC_PRIVATE_KEY_PATH) return null;
-  return { appId: T3KC_APP_ID, installationId: T3KC_INSTALLATION_ID, keyPath: T3KC_PRIVATE_KEY_PATH };
+  return {
+    appId: T3KC_APP_ID,
+    installationId: T3KC_INSTALLATION_ID,
+    keyPath: T3KC_PRIVATE_KEY_PATH,
+  };
 }
 
 const PUBLIC_REPOSITORY = "kit-collective";
@@ -63,7 +67,9 @@ async function main() {
   }
   const repositories = tokenRepositories(process.env);
   if (!repositories) {
-    console.error("T3KC_REPOSITORIES must be comma-separated repository names (no owner, no wildcard)");
+    console.error(
+      "T3KC_REPOSITORIES must be comma-separated repository names (no owner, no wildcard)",
+    );
     process.exit(2);
   }
   const jwt = appJwt(cfg.appId, readFileSync(cfg.keyPath, "utf8"));
