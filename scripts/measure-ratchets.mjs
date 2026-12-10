@@ -11,7 +11,8 @@
  *   command hook that sees Bash: they run after the command, the first on success and the
  *   second on a non-zero exit.
  *   --extra-hooks N  also times a copy of the runner's folder with and without N hooks that only
- *                    read their input and allow, and prints the growth of each median.
+ *                    read their input and allow, and prints the growth of each median. They are
+ *                    modules when the list holds one, else scripts.
  * Exit 1 when the runner does not allow a harmless command: that is no measurement.
  */
 import { spawn, spawnSync } from "node:child_process";
@@ -35,6 +36,8 @@ const READINGS = [
   ["read twice (PowerShell)", "PowerShell", "Get-ChildItem scripts\\tests"],
 ];
 const EXTRA_HOOK = "cat >/dev/null\nprintf '%s\\n' '{\"permission\":\"allow\"}'\n";
+const EXTRA_MODULE =
+  "export function judge(reading) {\n  JSON.parse(reading);\n  return null;\n}\n";
 
 function option(argv, name, fallback) {
   const at = argv.indexOf(name);
@@ -148,9 +151,18 @@ async function main(argv) {
       const list = listOf(copy);
       console.log("without extra hooks (copy):");
       const base = await measureRunner(join(copy, basename(runner)), runs);
-      const extras = Array.from({ length: extra }, (_, i) => `measure-extra-${i + 1}.sh`);
+      // Hooks of the kind the list holds: modules once the runner loads modules (harness-v2/63),
+      // scripts for a runner that only starts scripts.
+      const scripts = list.every((entry) => entry.endsWith(".sh"));
+      const extras = Array.from(
+        { length: extra },
+        (_, i) => `measure-extra-${i + 1}${scripts ? ".sh" : ""}`,
+      );
       for (const name of extras) {
-        writeFileSync(join(copy, name), EXTRA_HOOK);
+        writeFileSync(
+          join(copy, scripts ? name : `${name}.mjs`),
+          scripts ? EXTRA_HOOK : EXTRA_MODULE,
+        );
       }
       writeFileSync(
         join(copy, "ratchets.json"),

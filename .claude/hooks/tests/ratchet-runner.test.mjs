@@ -367,6 +367,111 @@ exit 2
     const verdicts = Object.fromEntries(hookLog(copy).map((line) => [line.hook, line.verdict]));
     assert.deepEqual(verdicts, { "allow.sh": "allow", "missing.sh": "no-verdict" });
   });
+
+  // A list entry without `.sh` is a hook module run in the runner's worker thread (harness-v2/63).
+  /** A copy whose list holds the entries in order: scripts by name, modules by their source. */
+  function mixedRunner(entries) {
+    const copy = runnerWith({});
+    const folder = join(copy.root, ".claude/hooks");
+    for (const [entry, body] of Object.entries(entries)) {
+      writeFileSync(join(folder, entry.endsWith(".sh") ? entry : `${entry}.mjs`), body);
+    }
+    writeFileSync(
+      join(folder, "ratchets.json"),
+      JSON.stringify({ ratchets: Object.keys(entries) }),
+    );
+    return copy;
+  }
+
+  test("a module that allows writes allow, and one that denies writes deny with its first line", async () => {
+    const copy = mixedRunner({
+      yes: "export function judge() { return null; }\n",
+      no: `export function judge() { return "first line\\nsecond line"; }\n`,
+    });
+    const result = await run(copy, "echo forbidden");
+    assert.equal(result.status, 2);
+    assert.equal(result.stderr, "first line\nsecond line");
+    const lines = byHook(hookLog(copy));
+    assert.deepEqual(
+      lines.map((line) => `${line.hook} ${line.reading} ${line.verdict} ${line.reason}`),
+      ["no once deny first line", "yes once allow "],
+    );
+    for (const line of lines) {
+      assert.equal(line.command, "echo forbidden");
+      assert.ok(line.ms >= 0 && line.ms < 30_000, `ms ${line.ms}`);
+    }
+  });
+
+  test("a module is written once and twice for a PowerShell command the rewrite changes", async () => {
+    const copy = mixedRunner({ yes: "export function judge() { return null; }\n" });
+    assert.equal(
+      (await run(copy, "Get-ChildItem scripts\\tests", { tool: "PowerShell" })).status,
+      0,
+    );
+    assert.deepEqual(
+      byHook(hookLog(copy)).map((line) => `${line.hook} ${line.reading} ${line.verdict}`),
+      ["yes once allow", "yes twice allow"],
+    );
+  });
+
+  const odd = {
+    "a module that throws": [
+      `export function judge() { throw new Error("boom"); }\n`,
+      {},
+      /^Ratchet hook failed: odd: boom$/,
+    ],
+    "a module that answers an empty reason": [
+      `export function judge() { return ""; }\n`,
+      {},
+      /^Ratchet hook gave no verdict: odd$/,
+    ],
+    "a module that answers nothing": [
+      `export function judge() {}\n`,
+      {},
+      /^Ratchet hook gave no verdict: odd$/,
+    ],
+    "a module that cannot be loaded": [
+      `export function judge( {\n`,
+      {},
+      /^Ratchet hook failed: odd: /,
+    ],
+    "a module whose promise never settles and ends the thread": [
+      "export function judge() { return new Promise(() => {}); }\n",
+      {},
+      /^Ratchet hook gave no verdict: odd$/,
+    ],
+    "a module that does not answer in time": [
+      "export function judge() { return new Promise(() => setInterval(() => {}, 1000)); }\n",
+      { KC_RATCHET_TIMEOUT_MS: "1000" },
+      /^Ratchet hook did not answer within 1 s: odd$/,
+    ],
+  };
+  for (const [name, [body, env, said]] of Object.entries(odd)) {
+    test(`${name} writes no-verdict, and the runner denies as before`, async () => {
+      const copy = mixedRunner({ odd: body });
+      const result = await run(copy, "ls", { env });
+      assert.equal(result.status, 2, result.stderr);
+      assert.match(result.stderr, said);
+      const [line, ...rest] = hookLog(copy);
+      assert.equal(rest.length, 0);
+      assert.equal(line.verdict, "no-verdict");
+      assert.equal(line.hook, "odd");
+      assert.equal(typeof line.ms, "number");
+      assert.match(line.reason, said);
+    });
+  }
+
+  test("a module and a script in one list are each written", async () => {
+    const copy = mixedRunner({
+      yes: "export function judge() { return null; }\n",
+      "allow.sh": ALLOW,
+    });
+    assert.equal((await run(copy, "ls")).status, 0);
+    assert.deepEqual(
+      byHook(hookLog(copy)).map((line) => `${line.hook} ${line.verdict}`),
+      ["allow.sh allow", "yes allow"],
+    );
+  });
 });
 
 // Run again with the Hook log unwritable and with its module left out: every test of this file
