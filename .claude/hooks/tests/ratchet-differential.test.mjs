@@ -2,8 +2,13 @@
 // (PR 719's runner) gave; see ratchet-differential.mjs. The recorded verdicts are checked in the
 // ratchet-differential-corpus-<n>.test.mjs shards; this file checks that they cover the corpus, the
 // commands that name a checkout's path, the git-reading hooks, and that the recording still holds.
+// How much the shards judge: every command in Bash and PowerShell when the checkout's hooks are
+// in-process modules. While they are `.sh` scripts that the runner starts as a bash each, the corpus
+// is bound by the CI machine's CPU and passes the merge queue's 30-minute check limit, so every
+// command is judged once (Bash and PowerShell by turn), and in both tools when its verdicts differ.
 import assert from "node:assert/strict";
-import { readdirSync, readFileSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import {
@@ -12,8 +17,11 @@ import {
   FIXTURE,
   HERE,
   judged,
+  modulesIn,
   PLACED,
+  SELECTED,
   SHARDS,
+  selection,
   shard,
   TOOLS,
   useCheckouts,
@@ -43,9 +51,66 @@ test("the shards judge every command with a recorded verdict exactly once", () =
     assert.equal(Number(own?.[1]), k + 1, name);
   }
   const judgedOnce = Array.from({ length: SHARDS }, (_, k) => shard(k + 1)).flat();
-  assert.equal(judgedOnce.length, FIXED.length);
-  assert.equal(new Set(judgedOnce).size, FIXED.length);
+  assert.deepEqual(new Set(judgedOnce), new Set(SELECTED));
+  assert.equal(judgedOnce.length, SELECTED.length);
   assert.equal(FIXED.length + PLACED.length, FIXTURE.entries.length);
+});
+
+// The rule in ratchet-differential.mjs: the in-process runner judges every command in both tools;
+// the runner that starts a bash per hook judges each command once, and in both tools when its two
+// recorded verdicts differ.
+const RUNS = (chosen) => chosen.reduce((sum, { tools }) => sum + tools.length, 0);
+const differs = (entry) => entry.verdict[0] !== entry.verdict[1];
+
+test("with hook modules, every command is judged in Bash and in PowerShell", () => {
+  const chosen = selection(FIXED, true);
+  assert.deepEqual(
+    chosen.map(({ entry }) => entry),
+    FIXED,
+  );
+  for (const { tools } of chosen) assert.deepEqual(tools, [0, 1]);
+  assert.equal(RUNS(chosen), FIXED.length * 2);
+});
+
+test("with script hooks, every command is judged once and a command whose verdicts differ in both tools", () => {
+  const chosen = selection(FIXED, false);
+  assert.deepEqual(
+    chosen.map(({ entry }) => entry),
+    FIXED,
+  );
+  for (const { entry, tools } of chosen) {
+    assert.deepEqual(tools.length, differs(entry) ? 2 : 1, entry.command);
+  }
+  const both = FIXED.filter(differs).length;
+  assert.ok(both > 0);
+  assert.equal(RUNS(chosen), FIXED.length + both);
+  // Both tools take a turn, so each still reads commands of its own.
+  for (const at of [0, 1]) {
+    assert.ok(chosen.filter(({ tools }) => tools.length === 1 && tools[0] === at).length > 1000);
+  }
+  assert.deepEqual(selection(FIXED, false), chosen);
+});
+
+test("the checkout's hook list decides how much is judged", () => {
+  const dir = mkdtempSync(join(tmpdir(), "ratchet-list-"));
+  try {
+    const list = (ratchets) => {
+      writeFileSync(join(dir, "ratchets.json"), JSON.stringify({ ratchets }));
+      return modulesIn(dir);
+    };
+    assert.equal(list(["block-a", "block-b"]), true);
+    assert.equal(list(["block-a", "block-b.sh"]), false);
+    assert.equal(list(["block-a.sh"]), false);
+    assert.equal(list([]), false);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+  // This checkout: the shards judge what its own hook list calls for.
+  const full = modulesIn(join(HERE, ".."));
+  assert.equal(
+    RUNS(SELECTED),
+    full ? FIXED.length * 2 : FIXED.length + FIXED.filter(differs).length,
+  );
 });
 
 test("a command that names a checkout's path gets the same verdict from both runners, in Bash and PowerShell", async () => {

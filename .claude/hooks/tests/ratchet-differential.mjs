@@ -4,6 +4,13 @@
 // and once in PowerShell; their verdicts from the runner at BEFORE are in
 // scripts/tests/fixtures/ratchet-differential.json. The corpus is judged in SHARDS test files, so
 // that `node --test` runs its slices side by side.
+//
+// The rule for how much is judged (see `selection`): when every hook in the checkout's ratchet list
+// is an in-process module, every command in both tools (2988 x 2 runs). While the list still holds
+// `.sh` hooks, which the runner starts as a bash each, judging the corpus is bound by the CI
+// machine's CPU and passes the merge queue's 30-minute check limit; then every command is judged
+// once, in Bash and PowerShell by turn, and each command whose Bash and PowerShell verdicts differ
+// is judged in both (2988 + 146 runs).
 import { execFileSync, spawn } from "node:child_process";
 import {
   chmodSync,
@@ -43,8 +50,29 @@ const placed = (entry) => JSON.stringify(entry).includes("{{");
 export const FIXED = FIXTURE.entries.filter((entry) => !placed(entry));
 export const PLACED = FIXTURE.entries.filter(placed);
 
-/** The entries with recorded verdicts that shard `n` (1 to SHARDS) judges. */
-export const shard = (n) => FIXED.filter((_, k) => k % SHARDS === n - 1);
+/** Whether the ratchet list in `hooks` names only in-process hook modules, no `.sh` script hooks. */
+export function modulesIn(hooks) {
+  const { ratchets } = JSON.parse(readFileSync(join(hooks, "ratchets.json"), "utf8"));
+  return ratchets.length > 0 && ratchets.every((entry) => !entry.endsWith(".sh"));
+}
+
+/**
+ * Which tools (indexes into TOOLS) judge each entry. With the in-process runner (`modules`), every
+ * entry in both. With the runner that starts a bash per hook, the corpus is bound by the CI
+ * machine's CPU and would pass the merge queue's 30-minute check limit, so each entry is judged in
+ * one tool, Bash and PowerShell in turn, and an entry whose two recorded verdicts differ in both.
+ */
+export function selection(entries, modules) {
+  return entries.map((entry, k) => ({
+    entry,
+    tools: modules || entry.verdict[0] !== entry.verdict[1] ? [0, 1] : [k % 2],
+  }));
+}
+
+export const SELECTED = selection(FIXED, modulesIn(join(REPO, ".claude/hooks")));
+
+/** The selected entries that shard `n` (1 to SHARDS) judges. */
+export const shard = (n) => SELECTED.filter((_, k) => k % SHARDS === n - 1);
 
 const git = (cwd, ...args) =>
   execFileSync("git", ["-C", cwd, "-c", "user.name=t", "-c", "user.email=t@t", ...args], {
@@ -173,6 +201,32 @@ export async function verdicts(entries, place) {
       .map((job) => answers.get(job))
       .join(""),
   );
+}
+
+/** The runs of `selected` ({ entry, tools }) whose verdict differs from the recorded one. */
+export async function mismatches(selected, place) {
+  const jobs = selected.flatMap(({ entry, tools }) => tools.map((at) => ({ entry, at })));
+  const found = [];
+  let next = 0;
+  await Promise.all(
+    Array.from({ length: availableParallelism() }, async () => {
+      while (next < jobs.length) {
+        const { entry, at } = jobs[next];
+        next += 1;
+        const now = await verdict(entry, TOOLS[at], place);
+        if (now !== entry.verdict[at]) {
+          found.push({
+            command: commandOf(entry, { root: "{{root}}", stale: "{{stale}}" }).slice(0, 300),
+            env: entry.env,
+            tool: TOOLS[at],
+            recorded: entry.verdict[at],
+            now,
+          });
+        }
+      }
+    }),
+  );
+  return found;
 }
 
 /** The entries whose verdicts differ from the recorded ones, readable in a failure. */
