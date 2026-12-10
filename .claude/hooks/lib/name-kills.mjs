@@ -38,9 +38,7 @@
 // Not seen: a name built at run time (`& ('pk'+'ill')`, `node -e`, base64 a program decodes), a
 // variable, glob or brace expansion that makes a name, a script file, an alias. Not covered: a
 // tool stopping its own services (systemctl, Stop-Service, docker stop, pm2 stop). Not a sandbox.
-// Stdin: hook JSON. Stdout: {"permission":"allow"|"deny"}. Exit 2 = deny. A crash prints no
-// verdict, which the runner denies.
-import { readFileSync } from "node:fs";
+// judge(payload) gives the reason it denies, or null. A payload it cannot read is denied.
 
 // Every tool made for stopping processes. A tool that stops its own services is not one.
 const STOP_WORDS = [
@@ -311,38 +309,29 @@ const reason = (what) =>
   "the background task's id) and write it out. Put commit text in a file (-F, --body-file) " +
   "when it needs $( ). harness-v2/48.";
 
-function verdict(permission, message) {
-  const body = message
-    ? { permission, user_message: message, agent_message: message }
-    : { permission };
-  process.stdout.write(`${JSON.stringify(body)}\n`);
-  process.exit(permission === "allow" ? 0 : 2);
-}
-
-let payload;
-try {
-  payload = JSON.parse(readFileSync(0, "utf8"));
-} catch (error) {
-  verdict("deny", `BLOCKED: the name-kill guard could not read this payload (${error.message}).`);
-}
-if (payload === null || typeof payload !== "object") {
-  verdict("deny", "BLOCKED: the name-kill guard could not read this payload.");
-}
-const holder = [payload.tool_input, payload].find(
-  (candidate) => candidate && typeof candidate === "object" && Object.hasOwn(candidate, "command"),
-);
-if (!holder) {
-  const monitor = payload.tool_name === "Monitor";
-  verdict(
-    monitor ? "allow" : "deny",
-    monitor ? "" : "BLOCKED: the name-kill guard found no command.",
+/** @param {string} reading the hook payload @returns {string | null} the reason it denies */
+export function judge(reading) {
+  let payload;
+  try {
+    payload = JSON.parse(reading);
+  } catch (error) {
+    return `BLOCKED: the name-kill guard could not read this payload (${error.message}).`;
+  }
+  if (payload === null || typeof payload !== "object") {
+    return "BLOCKED: the name-kill guard could not read this payload.";
+  }
+  const holder = [payload.tool_input, payload].find(
+    (candidate) =>
+      candidate && typeof candidate === "object" && Object.hasOwn(candidate, "command"),
   );
+  if (!holder) {
+    return payload.tool_name === "Monitor"
+      ? null
+      : "BLOCKED: the name-kill guard found no command.";
+  }
+  if (typeof holder.command !== "string") {
+    return "BLOCKED: the name-kill guard found a command that is not text.";
+  }
+  const found = denial(holder.command, payload.tool_name);
+  return found ? reason(found) : null;
 }
-if (typeof holder.command !== "string") {
-  verdict("deny", "BLOCKED: the name-kill guard found a command that is not text.");
-}
-const found = denial(holder.command, payload.tool_name);
-if (found) {
-  verdict("deny", reason(found));
-}
-verdict("allow");

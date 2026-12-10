@@ -1,36 +1,63 @@
 #!/usr/bin/env node
 // Runs the ratchet hooks listed in ratchets.json for Claude Code (PreToolUse on every shell tool).
-// Each script reads `tool_input.command` and prints {"permission":"allow"|"deny"}.
-// A deny (exit 2 or {"permission":"deny"}) blocks the command and its message goes to stderr,
-// which Claude Code shows to the agent.
-// A hook that crashes, cannot start, prints nothing or no verdict, or does not answer within the
-// runner's limit is treated as a deny.
+// An entry without `.sh` is a hook module, <entry>.mjs beside this file: it exports
+// judge(payload, { root, env }), which answers null to allow or the reason it denies, at once or
+// as a promise. The modules run in this process (harness-v2/63), in one worker thread, so that this
+// thread keeps time even when a hook never returns. An entry ending in `.sh` is a script, started
+// with Git bash; it prints {"permission":"allow"|"deny"} and a deny exits 2.
+// A deny blocks the command and its message goes to stderr, which Claude Code shows to the agent.
+// A hook that crashes, cannot start or load, answers nothing or no verdict, or does not answer
+// within the runner's limit is treated as a deny.
 // A command from another shell than Bash is checked twice: as written, and rewritten to the Bash
-// spellings the scripts match (shell-command.mjs). Either reading can deny it.
+// spellings the hooks match (shell-command.mjs). Either reading can deny it.
 // Every hook runs for every reading, all at the same time; the reason shown is that of the first
 // deny in list order (readings first, then the list), whichever answered first.
 // Anything this runner cannot do is a deny: any other exit code would let the command run.
 import { spawn, spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { isMainThread, parentPort, Worker, workerData } from "node:worker_threads";
 
 // Claude Code lets a command hook run 600 s by default and lets the tool run when it times out
-// (https://code.claude.com/docs/en/hooks, read 2026-12-06): the runner must answer well before.
+// (https://code.claude.com/docs/en/hooks, read 2026-12-09): the runner must answer well before.
 // 20 s was too short for a Windows machine running the hook tests: ordinary commands were denied.
 // KC_RATCHET_TIMEOUT_MS can only lower it.
 const LIMIT_MS = 60_000;
+
+/** The worker thread: judges each job ({ id, url, entry, reading }) and posts its answer. */
+async function judgeModules({ jobs, root }) {
+  const context = { root, env: process.env };
+  await Promise.all(
+    jobs.map(async ({ id, url, entry, reading }) => {
+      let reason;
+      try {
+        const answer = await (await import(url)).judge(reading, context);
+        const readable = answer === null || (typeof answer === "string" && answer !== "");
+        reason = readable ? answer : `Ratchet hook gave no verdict: ${entry}`;
+      } catch (error) {
+        reason = `Ratchet hook failed: ${entry}: ${error?.message}`;
+      }
+      parentPort.postMessage({ id, reason });
+    }),
+  );
+}
+
+// A judge that can never answer leaves the thread nothing to wait for: it ends, and its job is a
+// deny without waiting for the limit.
+if (isMainThread) {
+  await main();
+} else {
+  judgeModules(workerData);
+}
 
 function deny(reason) {
   process.stderr.write(`${reason}\n`);
   process.exit(2);
 }
 
-process.on("uncaughtException", (error) => deny(`Ratchet runner failed: ${error.message}`));
-process.on("unhandledRejection", (error) => deny(`Ratchet runner failed: ${error?.message}`));
-
-/** One hook on one reading: `null` when it allows, else the reason it denies. */
-function judge({ bash, script, path, reading, root, limit }) {
+/** One script on one reading: `null` when it allows, else the reason it denies. */
+function judgeScript({ bash, script, path, reading, root, limit }) {
   return new Promise((resolve) => {
     let stdout = "";
     let done = false;
@@ -74,53 +101,119 @@ function judge({ bash, script, path, reading, root, limit }) {
   });
 }
 
-try {
-  const { normalizeShellCommand, resolveBash, SHELL_TOOLS } = await import("./shell-command.mjs");
-  const here = dirname(fileURLToPath(import.meta.url));
-  const root = join(here, "..", "..");
-  const input = readFileSync(0, "utf8");
-  const payload = JSON.parse(input);
-
-  const readings = [input];
-  const command = payload.tool_input?.command;
-  if (SHELL_TOOLS.includes(payload.tool_name) && payload.tool_name !== "Bash" && command) {
-    const rewritten = normalizeShellCommand(command);
-    if (rewritten !== command) {
-      readings.push(
-        JSON.stringify({ ...payload, tool_input: { ...payload.tool_input, command: rewritten } }),
-      );
-    }
+/**
+ * The module jobs ({ entry, reading }), judged in one worker thread: the reason of each, in order.
+ * A job without an answer when the thread ends, or when the limit passes, is a deny.
+ */
+function judgeInThread({ here, root, jobs, limit }) {
+  if (jobs.length === 0) {
+    return Promise.resolve([]);
   }
-
-  const bash = resolveBash({
-    platform: process.platform,
-    env: process.env,
-    exists: existsSync,
-    gitExecPath: () => spawnSync("git", ["--exec-path"], { encoding: "utf8" }).stdout?.trim() ?? "",
+  const reasons = jobs.map(() => undefined);
+  const worker = new Worker(fileURLToPath(import.meta.url), {
+    workerData: {
+      root,
+      jobs: jobs.map(({ entry, reading }, id) => ({
+        id,
+        entry,
+        reading,
+        url: pathToFileURL(join(here, `${entry}.mjs`)).href,
+      })),
+    },
   });
-  if (!bash) {
-    deny("Ratchet runner found no Git bash. Set CLAUDE_CODE_GIT_BASH_PATH to its bash.exe.");
-  }
+  return new Promise((resolve) => {
+    let done = false;
+    const finish = (unanswered) => {
+      if (!done) {
+        done = true;
+        clearTimeout(timer);
+        worker.terminate();
+        resolve(
+          reasons.map((reason, id) => (reason === undefined ? unanswered(jobs[id]) : reason)),
+        );
+      }
+    };
+    const timer = setTimeout(
+      () => finish(({ entry }) => `Ratchet hook did not answer within ${limit / 1000} s: ${entry}`),
+      limit,
+    );
+    let left = jobs.length;
+    worker.on("message", ({ id, reason }) => {
+      if (reasons[id] === undefined) {
+        reasons[id] = reason;
+        left -= 1;
+        if (left === 0) {
+          finish(() => null);
+        }
+      }
+    });
+    const ended = () => finish(({ entry }) => `Ratchet hook gave no verdict: ${entry}`);
+    worker.on("error", ended);
+    worker.on("exit", ended);
+  });
+}
 
-  /** @type {{ ratchets: string[] }} */
-  const { ratchets } = JSON.parse(readFileSync(join(here, "ratchets.json"), "utf8"));
-  if (!Array.isArray(ratchets) || ratchets.length === 0) {
-    deny("Ratchet runner found an empty hook list in .claude/hooks/ratchets.json.");
-  }
+async function main() {
+  process.on("uncaughtException", (error) => deny(`Ratchet runner failed: ${error.message}`));
+  process.on("unhandledRejection", (error) => deny(`Ratchet runner failed: ${error?.message}`));
+  try {
+    const { normalizeShellCommand, resolveBash, SHELL_TOOLS } = await import("./shell-command.mjs");
+    const here = dirname(fileURLToPath(import.meta.url));
+    const root = join(here, "..", "..");
+    const input = readFileSync(0, "utf8");
+    const payload = JSON.parse(input);
 
-  const lowered = Number(process.env.KC_RATCHET_TIMEOUT_MS);
-  const limit = lowered > 0 ? Math.min(lowered, LIMIT_MS) : LIMIT_MS;
-  const reasons = await Promise.all(
-    readings.flatMap((reading) =>
-      ratchets.map((script) =>
-        judge({ bash, script, path: join(here, script), reading, root, limit }),
+    const readings = [input];
+    const command = payload.tool_input?.command;
+    if (SHELL_TOOLS.includes(payload.tool_name) && payload.tool_name !== "Bash" && command) {
+      const rewritten = normalizeShellCommand(command);
+      if (rewritten !== command) {
+        readings.push(
+          JSON.stringify({ ...payload, tool_input: { ...payload.tool_input, command: rewritten } }),
+        );
+      }
+    }
+
+    /** @type {{ ratchets: string[] }} */
+    const { ratchets } = JSON.parse(readFileSync(join(here, "ratchets.json"), "utf8"));
+    if (!Array.isArray(ratchets) || ratchets.length === 0) {
+      deny("Ratchet runner found an empty hook list in .claude/hooks/ratchets.json.");
+    }
+
+    const isScript = (entry) => entry.endsWith(".sh");
+    const bash =
+      ratchets.some(isScript) &&
+      resolveBash({
+        platform: process.platform,
+        env: process.env,
+        exists: existsSync,
+        gitExecPath: () =>
+          spawnSync("git", ["--exec-path"], { encoding: "utf8" }).stdout?.trim() ?? "",
+      });
+    if (bash === null) {
+      deny("Ratchet runner found no Git bash. Set CLAUDE_CODE_GIT_BASH_PATH to its bash.exe.");
+    }
+
+    const lowered = Number(process.env.KC_RATCHET_TIMEOUT_MS);
+    const limit = lowered > 0 ? Math.min(lowered, LIMIT_MS) : LIMIT_MS;
+    const jobs = readings.flatMap((reading) => ratchets.map((entry) => ({ entry, reading })));
+    const modules = jobs.filter(({ entry }) => !isScript(entry));
+    const [scripted, judged] = await Promise.all([
+      Promise.all(
+        jobs
+          .filter(({ entry }) => isScript(entry))
+          .map(({ entry, reading }) =>
+            judgeScript({ bash, script: entry, path: join(here, entry), reading, root, limit }),
+          ),
       ),
-    ),
-  );
-  const reason = reasons.find((found) => found !== null);
-  if (reason !== undefined) {
-    deny(reason);
+      judgeInThread({ here, root, jobs: modules, limit }),
+    ]);
+    const reasons = jobs.map(({ entry }) => (isScript(entry) ? scripted : judged).shift());
+    const reason = reasons.find((found) => found !== null);
+    if (reason !== undefined) {
+      deny(reason);
+    }
+  } catch (error) {
+    deny(`Ratchet runner failed: ${error.message}`);
   }
-} catch (error) {
-  deny(`Ratchet runner failed: ${error.message}`);
 }
