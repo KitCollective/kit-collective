@@ -5,7 +5,7 @@
 
 # Agent workflow
 
-Specs and tickets are files in this repository, and they are the control plane (ADR-0079). The tracker contract (layout, ticket format, statuses) is `docs/agents/issue-tracker.md`. Linear is not used.
+Tickets are private GitHub Issues, reached with `node scripts/tracker.mjs`, and they are the control plane (ADR-0091). Tickets that repository-boundary/13 has not converted are still ticket files. The tracker contract (the script, the statuses, and the file layout until 13 is done) is `docs/agents/issue-tracker.md`. Linear stays retired.
 
 The runtime is a thread the Tech Lead starts for a ticket Nicklas named (`/issue-session`). Nothing dispatches or claims by itself, and a merge starts only through the enqueue thread below.
 
@@ -13,7 +13,7 @@ Load `factory.config.json` (product, lanes, approver, tracker paths, helper dir)
 
 ## Run, review and merge
 
-The Tech Lead starts Engineer and Reviewer threads directly, with full access through T3. State lives in the tracker files (later GitHub Issues), never in a thread. No thread routes work for other threads (ADR-0085).
+The Tech Lead starts Engineer and Reviewer threads directly, with full access through T3. State lives in the ticket (a private Issue, or its file until converted), never in a thread. No thread routes work for other threads (ADR-0085).
 
 Reviews run headless through Pi on OpenRouter, started through T3: model `openrouter/z-ai/glm-5.3-flash`, fallback `openrouter/deepseek/deepseek-v4.1-flash-1017`, thinking high, read-only tools (`--tools "read,grep,find,ls" --no-mcp`). These two are the only allowed reviewer models: never Grok, GPT or any other model, and never in a managed cloud. If both are unavailable, the pull request is held as `needs-decision` for Nicklas; a thread never picks another model itself. A reviewer is never Opus and never the Engineer's model. Grok is parked until Nicklas says otherwise.
 
@@ -26,7 +26,9 @@ Six rules hold for every review round, the Pi review and the `non-claude-review`
 5. **Later rounds are narrow.** Round 1 reads the whole diff. Rounds 2 and 3 block only on what changed since the previous verdict, or on an earlier blocking finding that is not fixed. Something new in unchanged code is a comment.
 6. **At most three rounds.** A round is a verdict from a usable answer. A third round with a blocking finding ends the review: no model is asked again, the ticket goes to `needs-decision`, and only Nicklas's "merge <n>" takes it further. Never open a new pull request to get new rounds.
 
-Agents auto-merge through GitHub's merge queue when all of these hold on the current head: a reviewer passed that head, the required checks are green, the pull request is mergeable and clean, no blocking review comment is open, and no attention trigger applies. A short dedicated enqueue thread does it, and its only job is to put that one pull request in the merge queue. No Engineer or Reviewer thread merges or pushes to the integration lane.
+Agents auto-merge through GitHub's merge queue when all of these hold on the current head: a reviewer passed that head, the required checks are green, the pull request is mergeable and clean, no blocking review comment is open, and no attention trigger applies. The Enqueue workflow (`.github/workflows/enqueue.yml`, ADR-0092) does it for a pull request with no attention trigger, once Nicklas has switched it on with the repository variable `AUTO_ENQUEUE`; it reads every fact from GitHub itself and puts that one head in the merge queue. A short dedicated enqueue thread does it for an attention pull request after Nicklas's word, and for any pull request while the workflow is off; its only job is to put that one pull request in the merge queue. No Engineer or Reviewer thread merges or pushes to the integration lane.
+
+The workflow reads the ticket's risk from the pull request description, because a public workflow cannot read a private ticket. The Engineer copies the ticket's `Risk:` line (`low` or `normal`) into the description, on its own line. A missing line, or `high`, makes the pull request attention. See `docs/agents/auto-enqueue.md`.
 
 An attention trigger makes the pull request wait for Nicklas's exact "merge <n>", given to the same enqueue thread, typed by him there or relayed by the Tech Lead as `## A decision relayed by the Tech Lead` says. Vague approvals such as "pft" or "ok" do not count. The triggers: auth, secrets and env; data, migrations, deletion, privacy and legal; money; deploy and infrastructure; changes to a gate, the ruleset, branch protection or the CI workflows that enforce them (`.github/**`, `scripts/non-claude-review.mjs`, the merge scripts, this file); user-facing copy and design; a ticket in `needs-decision`; more than three review rounds; a `## Decided by Nicklas` item added or changed; #676 and anything Nicklas flags. Hooks, agent files, ADRs and docs are no trigger: they merge on a passing review, green checks and a clean pull request, with the server-side ruleset as the safety net (ADR-0090). When unsure, ask Nicklas; do not auto-merge.
 

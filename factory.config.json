@@ -30,6 +30,7 @@
       "canceled"
     ],
     "startStatus": "ready",
+    "githubProject": 1,
     "note": "ADR-0079. The linear, states, dispatch and labels keys are read only by archived scripts."
   },
   "linear": {

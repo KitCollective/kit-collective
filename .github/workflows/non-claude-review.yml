@@ -6,6 +6,10 @@ on:
   pull_request_target:
     branches: [development, staging, production]
     types: [opened, synchronize, reopened, ready_for_review]
+  # A comment runs the workflow from the default branch too, so a pull request cannot change what
+  # it does. It reads Nicklas's word on a head at the round limit and asks no model.
+  issue_comment:
+    types: [created]
   merge_group:
 
 permissions:
@@ -14,7 +18,8 @@ permissions:
   checks: write
 
 concurrency:
-  group: non-claude-review-${{ github.event.pull_request.number || github.ref }}
+  # A comment has a group of its own: it must not replace a review that is waiting for its turn.
+  group: non-claude-review-${{ github.event_name == 'issue_comment' && format('word-{0}', github.event.issue.number) || github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request_target' }}
 
 jobs:
@@ -33,6 +38,24 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
         run: node scripts/non-claude-review.mjs review "${{ github.event.pull_request.number }}"
+
+  # After the third round no model is asked again, and only Nicklas's `merge <n>` takes the pull
+  # request further. The required check is written once per head, so his word must write it again:
+  # this job does, only when the script finds his own comment on a head at the round limit.
+  merge-word:
+    if: github.event_name == 'issue_comment' && github.event.issue.pull_request && startsWith(github.event.comment.body, 'merge ')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4 # the default branch; no PR ref
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Lift the round limit when it is Nicklas's own word
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.issue.number }}
+        run: node scripts/non-claude-review.mjs word "$PR_NUMBER"
 
   # Required status check name. On a PR it only reports the review job's result through the check
   # run the script writes; in the queue it verifies that proof for every PR in the group.

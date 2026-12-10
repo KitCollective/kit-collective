@@ -1,178 +1,33 @@
-// harness-v2/63: the runner that loads the hooks as modules gives every command the verdict the
-// runner before it (PR 719's runner, development at BEFORE) gave. The commands are every command the hook
-// tests sent to a ratchet hook or the runner, read once in Bash and once in PowerShell; their
-// verdicts from the runner at BEFORE are in scripts/tests/fixtures/ratchet-differential.json.
-// A part of them is judged again by the runner at BEFORE, taken from git history, to show that the
-// recorded verdicts are still what it says here.
+// harness-v2/63: the runner in this checkout gives every command the verdict the runner before it
+// (PR 719's runner) gave; see ratchet-differential.mjs. The recorded verdicts are checked in
+// ratchet-differential-corpus.test.mjs; this file checks that it covers the corpus, the commands
+// that name a checkout's path, the git-reading hooks, and that the recording still holds.
+// How much the corpus file judges: every command in Bash and PowerShell when the checkout's hooks
+// are in-process modules. While they are `.sh` scripts that the runner starts as a bash each, the
+// corpus is bound by the CI machine's CPU and passes the merge queue's 30-minute check limit, so
+// every command is judged once (Bash and PowerShell by turn), and in both tools when its verdicts
+// differ.
 import assert from "node:assert/strict";
-import { execFileSync, spawn } from "node:child_process";
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { test } from "node:test";
 import {
-  chmodSync,
-  cpSync,
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  realpathSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
-import { availableParallelism, tmpdir } from "node:os";
-import { dirname, join } from "node:path";
-import { after, before, test } from "node:test";
-import { fileURLToPath } from "node:url";
+  differences,
+  FIXED,
+  FIXTURE,
+  HERE,
+  judged,
+  modulesIn,
+  PLACED,
+  SELECTED,
+  selection,
+  TOOLS,
+  useCheckouts,
+  verdicts,
+} from "./ratchet-differential.mjs";
 
-const REPO = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
-const BEFORE = "78a22d01ab47a90849b8ca9ebb78b26968d6b193";
-const FIXTURE = JSON.parse(
-  readFileSync(join(REPO, "scripts/tests/fixtures/ratchet-differential.json"), "utf8"),
-);
-const TOOLS = ["Bash", "PowerShell"];
-const DB_VARS = [
-  "DATABASE_URL",
-  "API_TEST_DATABASE_URL",
-  "KIT_DB_TEST_DATABASE_URL",
-  "SEED_APIFY_TEST_DATABASE_URL",
-  "SEED_FKAPI_TEST_DATABASE_URL",
-];
-
-let scratch;
-const checkouts = {};
-
-const git = (cwd, ...args) =>
-  execFileSync("git", ["-C", cwd, "-c", "user.name=t", "-c", "user.email=t@t", ...args], {
-    encoding: "utf8",
-  });
-
-const write = (path, text) => {
-  mkdirSync(dirname(path), { recursive: true });
-  writeFileSync(path, text);
-};
-
-/**
- * A scratch checkout as ratchets.test.mjs builds it: development pushed to origin, a worktree
- * `stale` one commit behind it, an uncommitted Danish identifier. `place` puts the hooks in.
- */
-function checkout(dir, place) {
-  const bare = join(dir, "origin.git");
-  const root = join(dir, "main");
-  const stale = join(dir, "stale");
-  execFileSync("git", ["init", "-q", "--bare", "-b", "development", bare]);
-  execFileSync("git", ["clone", "-q", bare, root], { stdio: "ignore" });
-  git(root, "checkout", "-q", "-b", "development");
-  place(join(root, ".claude/hooks"));
-  write(join(root, "packages/db/migrations/0001_first.sql"), "-- lane\n");
-  write(join(root, "src/screen.ts"), "export const ready = true;\n");
-  // The pre-push hook in place, so that the push check does not deny every push as unhooked; its
-  // attributes keep it LF in the stale worktree too, where Windows would write CRLF.
-  for (const file of [".githooks/pre-push", ".githooks/.gitattributes"]) {
-    write(join(root, file), readFileSync(join(REPO, file)));
-  }
-  chmodSync(join(root, ".githooks/pre-push"), 0o755);
-  git(root, "config", "core.hooksPath", ".githooks");
-  git(root, "add", "-A");
-  git(root, "commit", "-q", "-m", "base");
-  git(root, "push", "-q", "origin", "development");
-  git(root, "worktree", "add", "-q", "-b", "stale", stale, "development");
-  write(join(root, "moved-on"), "x\n");
-  git(root, "add", "-A");
-  git(root, "commit", "-q", "-m", "moved on");
-  git(root, "push", "-q", "origin", "development");
-  write(join(root, "src/screen.ts"), "export function KontoindstillingerScreen() {}\n");
-  return { root, stale };
-}
-
-before(() => {
-  scratch = realpathSync(mkdtempSync(join(tmpdir(), "ratchet-differential-")));
-  checkouts.now = checkout(join(scratch, "now"), (to) =>
-    cpSync(join(REPO, ".claude/hooks"), to, { recursive: true }),
-  );
-  checkouts.before = checkout(join(scratch, "before"), (to) => {
-    const files = git(REPO, "ls-tree", "-r", "--name-only", BEFORE, ".claude/hooks")
-      .split("\n")
-      .filter(Boolean);
-    for (const file of files) {
-      const body = execFileSync("git", ["-C", REPO, "show", `${BEFORE}:${file}`]);
-      write(join(to, file.slice(".claude/hooks/".length)), body);
-    }
-  });
-});
-
-after(() => rmSync(scratch, { recursive: true, force: true }));
-
-/** The command of a corpus entry in a checkout; a long one is stored as a repeated line. */
-function commandOf(entry, { root, stale }) {
-  const text =
-    entry.command ?? entry.repeat[0] + entry.repeat[1].repeat(entry.repeat[2]) + entry.repeat[3];
-  return text.replaceAll("{{stale}}", stale).replaceAll("{{root}}", root);
-}
-
-/** One checkout's runner on one command in one tool, as Claude Code starts it. */
-function judged(command, tool, place, extra = {}) {
-  const env = { ...process.env };
-  for (const name of DB_VARS) {
-    delete env[name];
-  }
-  const payload = JSON.stringify({ tool_name: tool, cwd: place.root, tool_input: { command } });
-  return new Promise((resolve, reject) => {
-    const child = spawn(process.execPath, [join(place.root, ".claude/hooks/ratchets.mjs")], {
-      env: { ...env, ...extra },
-      stdio: ["pipe", "ignore", "pipe"],
-    });
-    let stderr = "";
-    child.stderr.on("data", (chunk) => {
-      stderr += chunk;
-    });
-    child.on("error", reject);
-    child.on("close", (status) => resolve({ status, stderr }));
-    child.stdin.end(payload);
-  });
-}
-
-/** The verdict (`a` allow, `d` deny) of one checkout's runner on one entry in one tool. */
-async function verdict(entry, tool, place) {
-  const { status, stderr } = await judged(commandOf(entry, place), tool, place, entry.env);
-  if (status === 0) return "a";
-  if (status === 2) return "d";
-  throw new Error(`runner exited ${status}: ${stderr}`);
-}
-
-/** Each entry's verdicts from one checkout, as the fixture writes them: one letter per tool. */
-async function verdicts(entries, place) {
-  const jobs = entries.flatMap((entry) => TOOLS.map((tool) => ({ entry, tool })));
-  const answers = new Map();
-  let next = 0;
-  await Promise.all(
-    Array.from({ length: availableParallelism() }, async () => {
-      while (next < jobs.length) {
-        const job = jobs[next];
-        next += 1;
-        answers.set(job, await verdict(job.entry, job.tool, place));
-      }
-    }),
-  );
-  return entries.map((entry) =>
-    jobs
-      .filter((job) => job.entry === entry)
-      .map((job) => answers.get(job))
-      .join(""),
-  );
-}
-
-/** The entries whose verdicts differ from the recorded ones, readable in a failure. */
-function differences(entries, got) {
-  return entries.flatMap((entry, k) =>
-    got[k] === entry.verdict
-      ? []
-      : [
-          {
-            command: commandOf(entry, { root: "{{root}}", stale: "{{stale}}" }).slice(0, 300),
-            env: entry.env,
-            recorded: entry.verdict,
-            now: got[k],
-          },
-        ],
-  );
-}
+const checkouts = useCheckouts("now", "before");
 
 test("the corpus holds allowed and denied commands in both tools", () => {
   const letters = FIXTURE.entries.map((entry) => entry.verdict).join("");
@@ -183,16 +38,74 @@ test("the corpus holds allowed and denied commands in both tools", () => {
   }
 });
 
-// A command that names a checkout's path reads it as this platform writes it (`C:\...` or `/tmp/...`),
-// and a hook may read the two differently, so its verdict was recorded on one platform only. Those
-// commands are judged by both runners here instead, on whichever platform runs the test.
-const placed = (entry) => JSON.stringify(entry).includes("{{");
-const FIXED = FIXTURE.entries.filter((entry) => !placed(entry));
-const PLACED = FIXTURE.entries.filter(placed);
+test("the corpus file judges every command with a recorded verdict exactly once", () => {
+  const files = readdirSync(HERE).filter((name) => name.startsWith("ratchet-differential-corpus"));
+  assert.deepEqual(files, ["ratchet-differential-corpus.test.mjs"]);
+  const source = readFileSync(join(HERE, files[0]), "utf8");
+  assert.deepEqual(source.match(/mismatches\([^)]*\)/g), ["mismatches(SELECTED, checkouts.now)"]);
+  assert.deepEqual(
+    SELECTED.map(({ entry }) => entry),
+    FIXED,
+  );
+  assert.equal(new Set(SELECTED.map(({ entry }) => entry)).size, FIXED.length);
+  assert.equal(FIXED.length + PLACED.length, FIXTURE.entries.length);
+});
 
-test("every command from the hook tests gets the verdict the runner before gave it, in Bash and PowerShell", async () => {
-  const got = await verdicts(FIXED, checkouts.now);
-  assert.deepEqual(differences(FIXED, got), []);
+// The rule in ratchet-differential.mjs: the in-process runner judges every command in both tools;
+// the runner that starts a bash per hook judges each command once, and in both tools when its two
+// recorded verdicts differ.
+const RUNS = (chosen) => chosen.reduce((sum, { tools }) => sum + tools.length, 0);
+const differs = (entry) => entry.verdict[0] !== entry.verdict[1];
+
+test("with hook modules, every command is judged in Bash and in PowerShell", () => {
+  const chosen = selection(FIXED, true);
+  assert.deepEqual(
+    chosen.map(({ entry }) => entry),
+    FIXED,
+  );
+  for (const { tools } of chosen) assert.deepEqual(tools, [0, 1]);
+  assert.equal(RUNS(chosen), FIXED.length * 2);
+});
+
+test("with script hooks, every command is judged once and a command whose verdicts differ in both tools", () => {
+  const chosen = selection(FIXED, false);
+  assert.deepEqual(
+    chosen.map(({ entry }) => entry),
+    FIXED,
+  );
+  for (const { entry, tools } of chosen) {
+    assert.deepEqual(tools.length, differs(entry) ? 2 : 1, entry.command);
+  }
+  const both = FIXED.filter(differs).length;
+  assert.ok(both > 0);
+  assert.equal(RUNS(chosen), FIXED.length + both);
+  // Both tools take a turn, so each still reads commands of its own.
+  for (const at of [0, 1]) {
+    assert.ok(chosen.filter(({ tools }) => tools.length === 1 && tools[0] === at).length > 1000);
+  }
+  assert.deepEqual(selection(FIXED, false), chosen);
+});
+
+test("the checkout's hook list decides how much is judged", () => {
+  const dir = mkdtempSync(join(tmpdir(), "ratchet-list-"));
+  try {
+    const list = (ratchets) => {
+      writeFileSync(join(dir, "ratchets.json"), JSON.stringify({ ratchets }));
+      return modulesIn(dir);
+    };
+    assert.equal(list(["block-a", "block-b"]), true);
+    assert.equal(list(["block-a", "block-b.sh"]), false);
+    assert.equal(list(["block-a.sh"]), false);
+    assert.equal(list([]), false);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+  // This checkout: the corpus file judges what its own hook list calls for.
+  const full = modulesIn(join(HERE, ".."));
+  assert.equal(
+    RUNS(SELECTED),
+    full ? FIXED.length * 2 : FIXED.length + FIXED.filter(differs).length,
+  );
 });
 
 test("a command that names a checkout's path gets the same verdict from both runners, in Bash and PowerShell", async () => {

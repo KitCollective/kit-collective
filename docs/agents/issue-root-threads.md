@@ -34,7 +34,7 @@ The Engineer, not the Tech Lead, sets the ticket `in-progress` (`/engineer` step
 
 ## The enqueue thread
 
-The Tech Lead starts it when the pull request may merge as `WORKFLOW.md` `## Run, review and merge` says: when no attention trigger applies, or after Nicklas writes "merge <n>". Its one job is to put that one pull request in GitHub's merge queue. It reviews nothing, fixes nothing, rebases nothing and sets no ticket status. Once the queue has merged the pull request, a session confirms it with `gh`, sets `merged` and reaps the worktree (`WORKFLOW.md` Landing).
+The Enqueue workflow does this by itself for a pull request with no attention trigger once it is switched on (ADR-0092, `docs/agents/auto-enqueue.md`). The Tech Lead starts the thread when the pull request may merge as `WORKFLOW.md` `## Run, review and merge` says and the workflow does not cover it: after Nicklas writes "merge <n>" for an attention pull request, or while the workflow is switched off. Its one job is to put that one pull request in GitHub's merge queue. It reviews nothing, fixes nothing, rebases nothing and sets no ticket status. Once the queue has merged the pull request, a session confirms it with `gh`, sets `merged` and reaps the worktree (`WORKFLOW.md` Landing).
 
 ## One-line status messages
 
