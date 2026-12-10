@@ -1316,7 +1316,9 @@ function hookLog(root) {
     .filter((line) => root === undefined || line.checkout === root);
 }
 
-test("Hook log: shell calls write a line per hook call, with the event they were started as", { skip }, () => {
+test("Hook log: shell calls write a line per hook call, with the event they were started as", {
+  skip,
+}, () => {
   const root = checkout();
   assert.equal(shell(root, "echo hello", { session: "s7" }).ran.status, 0);
   assert.equal(shell(root, "exit 3").ran.status, 3);
@@ -1343,7 +1345,9 @@ test("Hook log: shell calls write a line per hook call, with the event they were
   );
 });
 
-test("Hook log: a denied shell call writes deny and the first line of the message, before and after", { skip }, () => {
+test("Hook log: a denied shell call writes deny and the first line of the message, before and after", {
+  skip,
+}, () => {
   const root = checkout();
   assert.equal(shell(root, "true").post.status, 0, "the first call accepts the files as they are");
   const primed = hookLog(root).length;
@@ -1363,16 +1367,26 @@ test("Hook log: a denied shell call writes deny and the first line of the messag
   assert.equal(post.reason, "The command just run left guard files changed.");
 });
 
-test("Hook log: an edit-tool call writes its file path, and a notebook its notebook path", { skip }, () => {
+test("Hook log: an edit-tool call writes its file path, and a notebook its notebook path", {
+  skip,
+}, () => {
   const root = checkout();
   const target = join(root, "notes.txt");
   assert.equal(edit(root, "notes.txt", "x").post.status, 0);
   for (const tool of ["Edit", "MultiEdit"]) {
-    const call = { tool_name: tool, tool_use_id: `toolu_${++ids}`, tool_input: { file_path: target } };
+    const call = {
+      tool_name: tool,
+      tool_use_id: `toolu_${++ids}`,
+      tool_input: { file_path: target },
+    };
     assert.equal(hook(root, { ...call, hook_event_name: "PreToolUse" }).status, 0);
   }
   const notebook = join(root, "a.ipynb");
-  const book = { tool_name: "NotebookEdit", tool_use_id: `toolu_${++ids}`, tool_input: { notebook_path: notebook } };
+  const book = {
+    tool_name: "NotebookEdit",
+    tool_use_id: `toolu_${++ids}`,
+    tool_input: { notebook_path: notebook },
+  };
   assert.equal(hook(root, { ...book, hook_event_name: "PreToolUse" }).status, 0);
   assert.deepEqual(
     hookLog(root).map((line) => [line.event, line.verdict, line.tool, line.command]),
@@ -1393,11 +1407,19 @@ test("Hook log: a denied edit-tool call writes deny", { skip }, () => {
   assert.equal(result.pre.status, 2);
   const [line, ...rest] = hookLog(root);
   assert.equal(rest.length, 0);
-  assert.deepEqual([line.event, line.verdict, line.tool, line.command], ["PreToolUse", "deny", "Write", records]);
-  assert.equal(line.reason, "BLOCKED: the guard files check's records are written only by the check.");
+  assert.deepEqual(
+    [line.event, line.verdict, line.tool, line.command],
+    ["PreToolUse", "deny", "Write", records],
+  );
+  assert.equal(
+    line.reason,
+    "BLOCKED: the guard files check's records are written only by the check.",
+  );
 });
 
-test("Hook log: an error caught at the top writes no-verdict, and the check answers as before", { skip }, () => {
+test("Hook log: an error caught at the top writes no-verdict, and the check answers as before", {
+  skip,
+}, () => {
   const shellRoot = checkout();
   const call = shellCall("echo no-git-dir-for-shell");
   rmSync(join(shellRoot, ".git"), { recursive: true, force: true });
@@ -1406,7 +1428,11 @@ test("Hook log: an error caught at the top writes no-verdict, and the check answ
 
   const editRoot = checkout();
   const target = join(editRoot, "notes.txt");
-  const edited = { tool_name: "Write", tool_use_id: "toolu_x", tool_input: { file_path: target, content: "x" } };
+  const edited = {
+    tool_name: "Write",
+    tool_use_id: "toolu_x",
+    tool_input: { file_path: target, content: "x" },
+  };
   rmSync(join(editRoot, ".git"), { recursive: true, force: true });
   const editResult = hook(editRoot, { ...edited, hook_event_name: "PreToolUse" });
   assert.equal(editResult.status, 1, "an edit-tool call is not blocked, as before");
@@ -1420,7 +1446,10 @@ test("Hook log: an error caught at the top writes no-verdict, and the check answ
   const [shellLine, ...shellRest] = mine("echo no-git-dir-for-shell");
   assert.equal(shellRest.length, 0);
   assert.deepEqual([shellLine.verdict, shellLine.event], ["no-verdict", "PreToolUse"]);
-  assert.match(shellLine.reason, /^BLOCKED: the guard files check cannot compare the guard files: /);
+  assert.match(
+    shellLine.reason,
+    /^BLOCKED: the guard files check cannot compare the guard files: /,
+  );
   const [editLine, ...editRest] = mine(target);
   assert.equal(editRest.length, 0);
   assert.deepEqual([editLine.verdict, editLine.tool], ["no-verdict", "Write"]);
@@ -1466,7 +1495,12 @@ if (LOG_MODE === undefined) {
           output += chunk;
         });
         child.on("close", () =>
-          done(output.split("\n").filter((line) => /^\s*not ok/.test(line)).sort()),
+          done(
+            output
+              .split("\n")
+              .filter((line) => /^\s*not ok/.test(line))
+              .sort(),
+          ),
         );
       });
     const [plain, file, missing, throws] = await Promise.all(
