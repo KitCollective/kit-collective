@@ -2,7 +2,7 @@
 // and which checkout it names. Each test runs the module in a process of its own, as a hook does,
 // from a copy laid out like a checkout, so `checkout` is found from where the module really is.
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import {
   cpSync,
   existsSync,
@@ -78,7 +78,7 @@ function folder() {
 }
 
 /** Runs the driver; `zone` is the process's own time zone. */
-function drive({ module, dir, now, count = 1, label = "line", zone = "UTC" }) {
+function drive({ module, dir, now, count = 1, label = "line", zone = "UTC", timeout }) {
   return new Promise((done, fail) => {
     const child = spawn(
       process.execPath,
@@ -86,6 +86,7 @@ function drive({ module, dir, now, count = 1, label = "line", zone = "UTC" }) {
       {
         env: { ...process.env, KC_HOOK_LOG_DIR: dir, TZ: zone, KC_TEST_STARTED: STARTED },
         stdio: "ignore",
+        timeout,
       },
     );
     child.on("error", fail);
@@ -264,6 +265,18 @@ describe("checkout is the main checkout, found without a process", () => {
 
   test("no .git at all leaves it empty", async () => {
     assert.equal(await checkoutOf(layout(undefined)), "");
+  });
+
+  // Reading a named pipe with no writer never returns, so .git must be a file before it is read.
+  test("a .git that is a named pipe leaves it empty and the hook is not held", {
+    skip: process.platform === "win32" && "no named pipes on Windows",
+  }, async () => {
+    const copy = layout(undefined);
+    execFileSync("mkfifo", [join(copy.root, ".git")]);
+    const dir = folder();
+    const status = await drive({ ...copy, dir, now: NOW, timeout: 10_000 });
+    assert.equal(status, 0, "the process ended by itself");
+    assert.equal(lines(dir, "2026-12-10")[0].checkout, "");
   });
 
   test("no process is started on the way, from either layout", async () => {
