@@ -12,10 +12,10 @@ on:
     types: [created]
   merge_group:
 
+# Nothing by default; each job names what it needs (harness-v2/74). A verdict is believed only
+# beside the workflow run that wrote it, so every job that reads or writes one lists workflow runs.
 permissions:
   contents: read
-  pull-requests: read
-  checks: write
 
 concurrency:
   # A comment has a group of its own: it must not replace a review that is waiting for its turn.
@@ -26,6 +26,11 @@ jobs:
   review:
     if: github.event_name == 'pull_request_target' && !github.event.pull_request.draft
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+      checks: write
+      actions: read
     # Two reviewers of up to 10 minutes each, plus one retry each, with room to spare.
     timeout-minutes: 45
     steps:
@@ -45,6 +50,11 @@ jobs:
   merge-word:
     if: github.event_name == 'issue_comment' && github.event.issue.pull_request && startsWith(github.event.comment.body, 'merge ')
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+      checks: write
+      actions: read
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4 # the default branch; no PR ref
@@ -62,6 +72,12 @@ jobs:
   non-claude-review:
     if: github.event_name == 'merge_group'
     runs-on: ubuntu-latest
+    # The queue reads the verdict and the runs behind it, and writes nothing.
+    permissions:
+      contents: read
+      pull-requests: read
+      checks: read
+      actions: read
     timeout-minutes: 10
     steps:
       # The queue's BASE commit, not the merge group head: a PR cannot swap the script.

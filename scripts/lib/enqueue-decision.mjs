@@ -7,7 +7,14 @@
  * The answer is a refusal unless every condition holds; the first refusal in the order below is
  * the one reported. A fact the function cannot judge is attention, never a pass.
  */
-import { highRiskFiles, MAX_ROUNDS, readDecided } from "./review-risk.mjs";
+import {
+  CHECK_NAME,
+  highRiskFiles,
+  judgeReview,
+  MAX_ROUNDS,
+  passes,
+  readDecided,
+} from "./review-risk.mjs";
 
 const HIGH_RISK_REVIEW = /^High risk\./;
 const LIMIT_REACHED = /Round limit reached/;
@@ -74,14 +81,18 @@ function openRequests(reviews) {
  *   renamedFrom?: string[],
  *   required: string[],
  *   checks: Record<string, string | null>,
- *   review: { conclusion: string, summary: string, round: number } | null,
- *   reviewRun: string | null,
+ *   head: string,
+ *   checkRuns: object[],
+ *   workflowRuns: object[],
  *   reviews: { user: number | string, state: string, commit?: string }[],
  * }} facts
+ *   `checkRuns` and `workflowRuns` are GitHub's own objects for the head: the review's verdict is
+ *   found in them by scripts/lib/review-risk.mjs, the one function that says which check run is the
+ *   review's, here and in the merge queue. A verdict handed over in any other shape is not read.
  * @returns {{ enqueue: boolean, code: string, reason: string }}
  */
 export function decide(facts) {
-  const { pr, review } = facts;
+  const { pr } = facts;
   if (!facts.switchOn) return refuse("switch-off", "AUTO_ENQUEUE is not on");
   if (facts.breakerOpen) return refuse("breaker", "three failures in a row: the breaker is open");
   if (facts.ceilingReached) return refuse("ceiling", "the daily ceiling of merges is reached");
@@ -96,19 +107,32 @@ export function decide(facts) {
   if (facts.required.length === 0) {
     return refuse("no-required-checks", "the list of required checks could not be read");
   }
-  const notGreen = facts.required.filter((name) => facts.checks[name] !== "success");
+  // The review's own check is judged below, from the run that wrote it, never from its name.
+  const notGreen = facts.required.filter(
+    (name) => name !== CHECK_NAME && facts.checks[name] !== "success",
+  );
   if (notGreen.length > 0) {
     return refuse("check-not-green", `not green on the head: ${notGreen.join(", ")}`);
   }
-  if (facts.reviewRun !== "success") {
+  const judged = judgeReview({
+    checkRuns: facts.checkRuns,
+    workflowRuns: facts.workflowRuns,
+    sha: facts.head,
+  });
+  // No word of Nicklas's is looked for here: a head lifted at the round limit is attention.
+  if (judged?.lifted) {
+    return refuse("round-limit", "the review went past its round limit: Nicklas's word is needed");
+  }
+  if (!passes(judged)) {
     return refuse(
       "no-review",
-      "the Non-Claude review workflow run on the head did not succeed; the verdict check run alone is not believed",
+      "no successful Non-Claude review workflow run on the head names a successful verdict; a check run alone is not believed",
     );
   }
-  if (review?.conclusion !== "success") {
-    return refuse("no-review", "there is no successful review verdict on the head");
-  }
+  const review = {
+    summary: judged.check.output.summary ?? "",
+    round: judged.state?.round,
+  };
   if (!Number.isInteger(review.round)) {
     return refuse("no-review", "the round of the review verdict cannot be read");
   }

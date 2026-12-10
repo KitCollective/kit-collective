@@ -31,17 +31,18 @@ function pull(number, change = {}) {
       { name: "test", conclusion: "success", at: "2026-12-10T10:00:00Z" },
       verdict("success", "Approved, round 1 of 3 (z-ai/glm-5.3-flash)", 1),
     ],
-    reviewRuns: [{ conclusion: "success", at: "2026-12-10T10:05:00Z" }],
+    reviewRuns: [{ id: 9001, conclusion: "success", at: "2026-12-10T10:05:00Z" }],
     ...change,
   };
 }
 
 /** The check run the review script writes on a head. */
-function verdict(conclusion, summary, round, at = "2026-12-10T10:05:00Z") {
+function verdict(conclusion, summary, round, at = "2026-12-10T10:05:00Z", cites = 9001) {
   return {
     name: "non-claude-review",
     conclusion,
     at,
+    cites,
     title: "non-claude-review",
     summary,
     text: `review-state: ${JSON.stringify({ pr: 0, round })}`,
@@ -124,13 +125,35 @@ function github(pulls, options = {}) {
       return (p?.reviewRuns ?? [])
         .map((r) =>
           JSON.stringify({
+            id: r.id ?? 9001,
+            path: r.path ?? ".github/workflows/non-claude-review.yml",
             conclusion: r.conclusion,
             created_at: r.at,
-            event: "pull_request_target",
-            head_sha: workflowRuns[1],
+            event: r.event ?? "pull_request_target",
+            head_sha: r.head_sha ?? workflowRuns[1],
           }),
         )
         .join("\n");
+    }
+    // The log of a review run names the check run the script wrote: by default the first check
+    // run that cites the run, unless the test says (`names`, a position in the pull request's runs).
+    const jobsAt = /^actions\/runs\/(\d+)\/jobs/.exec(rest);
+    if (jobsAt) {
+      return JSON.stringify({ jobs: [{ id: Number(jobsAt[1]) + 1, name: "review" }] });
+    }
+    const logAt = /^actions\/jobs\/(\d+)\/logs/.exec(rest);
+    if (logAt) {
+      if (!args.includes("--allow-escape-sequences")) throw new Error("escape sequences refused");
+      const runId = Number(logAt[1]) - 1;
+      const p = [...byNumber.values()].find((x) =>
+        x.reviewRuns?.some((r) => (r.id ?? 9001) === runId),
+      );
+      const run = p.reviewRuns.find((r) => (r.id ?? 9001) === runId);
+      const at =
+        run.names ?? p.runs.findIndex((r) => r.name === "non-claude-review" && r.cites === runId);
+      return at === undefined || at < 0
+        ? "2026-12-10T10:05:00.0000000Z nothing printed here\n"
+        : `2026-12-10T10:05:00.0000000Z verdict-check-run: ${at + 1}\n`;
     }
     if (rest.startsWith("rules/branches/development")) {
       return rules.join("\n");
@@ -161,6 +184,7 @@ function github(pulls, options = {}) {
             conclusion: r.conclusion,
             completed_at: r.at,
             app: { slug: "github-actions" },
+            external_id: r.cites == null ? "" : String(r.cites),
             output: { title: r.title ?? r.name, summary: r.summary ?? "", text: r.text ?? "" },
           }),
         )
@@ -327,10 +351,38 @@ test("a review verdict written by anyone but the GitHub Actions app does not cou
       : out;
   };
   const [result] = await sweep(options(wrapped));
-  // The required review check is not green without the real verdict, so the check refuses first.
-  assert.equal(result.code, "check-not-green");
-  assert.match(result.reason, /non-claude-review/);
+  // The app's own verdict is there and so is a forged one from another app: only the real one is read.
+  assert.equal(result.code, "no-review");
   assert.equal(result.enqueued, false);
+});
+
+// harness-v2/74: the same refusal as the merge queue's, from the same function.
+test("a verdict check that names a run of another workflow, or another event, is not believed", async () => {
+  for (const wrong of [
+    { path: ".github/workflows/ci.yml" },
+    { path: ".github/workflows/forge.yml" },
+    { event: "pull_request" },
+    { event: "issue_comment" },
+    { head_sha: "e".repeat(40) },
+  ]) {
+    const forged = pull(750, {
+      reviewRuns: [{ id: 9001, conclusion: "success", at: "2026-12-10T10:05:00Z", ...wrong }],
+    });
+    const { gh, writes } = github([forged]);
+    const [result] = await sweep(options(gh));
+    assert.equal(result.code, "no-review", JSON.stringify(wrong));
+    assert.deepEqual(writes, []);
+  }
+});
+
+test("a success that names no run is not believed beside a review run that succeeded", async () => {
+  const p = pull(750);
+  p.runs = [
+    p.runs[0],
+    verdict("success", "Approved, round 1 of 3", 1, "2026-12-10T10:05:00Z", null),
+  ];
+  const [result] = await sweep(options(github([p]).gh));
+  assert.equal(result.code, "no-review");
 });
 
 test("a head that moved after it was read is not enqueued and nothing is claimed about it", async () => {
@@ -623,5 +675,30 @@ test("the latest verdict by time counts, not the one listed last", async () => {
   ];
   const later = github([stale]);
   const [refusal] = await sweep(options(later.gh));
-  assert.equal(refusal.code, "check-not-green");
+  assert.equal(refusal.code, "no-review");
+});
+
+// harness-v2/74: the verdict is the check run the review run's own log names. A later check run
+// that cites the same run and says "Approved" is only a check run: it cannot erase a High risk
+// verdict, whatever order GitHub lists them in.
+test("a forged check run that cites the review run cannot erase its High risk verdict", async () => {
+  const forged = verdict("success", "Approved, round 1 of 3", 1, "2026-12-10T10:09:00Z");
+  const real = verdict("success", "High risk. Approved, round 1 of 3 (z-ai/glm-5.3-flash)", 1);
+  const test_ = { name: "test", conclusion: "success", at: "2026-12-10T10:00:00Z" };
+  for (const runs of [
+    [test_, real, forged],
+    [test_, forged, real],
+  ]) {
+    const p = pull(760, {
+      runs,
+      reviewRuns: [
+        { id: 9001, conclusion: "success", at: "2026-12-10T10:05:00Z", names: runs.indexOf(real) },
+      ],
+    });
+    const { gh, writes } = github([p]);
+    const [result] = await sweep(options(gh));
+    assert.equal(result.code, "high-risk-review");
+    assert.equal(result.enqueued, false);
+    assert.deepEqual(writes, []);
+  }
 });

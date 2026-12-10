@@ -11,6 +11,12 @@ on:
     types: [opened, synchronize, reopened, edited]
   merge_group:
 
+# CI runs the pull request's own code, so its token is the smallest there is: it reads the
+# repository and writes nothing (harness-v2/74). The repository's default token is read-only too,
+# but a setting is not in the code; this is.
+permissions:
+  contents: read
+
 # A new push to a PR cancels its stale run. Lane pushes and merge-queue runs finish.
 concurrency:
   group: ci-${{ github.event.pull_request.number || github.ref }}
