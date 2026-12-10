@@ -42,6 +42,8 @@ import {
   highRiskFiles,
   judgeReview,
   keptFinding,
+  LIMIT_SUMMARY,
+  LOG_LINE,
   MAX_FINDINGS,
   MAX_ROUNDS,
   notFromApprover,
@@ -53,11 +55,13 @@ import {
   REVIEW_WORKFLOW_FILE,
   REVIEWERS,
   readDecided,
+  readRunLog,
   readState,
   reviewRunsOf,
   STATE_LINE,
   verdictsOf,
   whyOnlyComment,
+  withVerdictIds,
 } from "./lib/review-risk.mjs";
 
 export { CHECK_NAME };
@@ -90,7 +94,13 @@ function outside({ gh = ghApi, repo = process.env.GITHUB_REPOSITORY, ...rest }) 
   const ghJson = (args) => JSON.parse(gh(args));
   /** Every line of a paginated read. */
   const ghLines = (path, jq) => gh(["--paginate", path, "--jq", jq]).split("\n").filter(Boolean);
-  return { env: process.env, sleep: pause, ...rest, gh, ghJson, ghLines, repo };
+  /** The log of the review job of a run, read once. */
+  const logs = new Map();
+  const readLog = (runId) => {
+    if (!logs.has(runId)) logs.set(runId, readRunLog(gh, repo, runId));
+    return logs.get(runId);
+  };
+  return { env: process.env, sleep: pause, ...rest, gh, ghJson, ghLines, readLog, repo };
 }
 
 const asDiff = ["-H", "Accept: application/vnd.github.v3.diff"];
@@ -273,7 +283,12 @@ function writeCheck({ gh, repo, runId }, sha, conclusion, summary, sections = []
       text: text.join("\n\n").slice(0, 65_000),
     },
   };
-  gh(["-X", "POST", `repos/${repo}/check-runs`, "--input", "-"], JSON.stringify(body));
+  const created = JSON.parse(
+    gh(["-X", "POST", `repos/${repo}/check-runs`, "--input", "-"], JSON.stringify(body)),
+  );
+  // The log of this job is what no pull request can write: it names the check run that is this
+  // run's verdict, and no other check run is believed (review-risk.mjs).
+  console.log(`${LOG_LINE}${created.id}`);
   console.log(`${CHECK_NAME} ${conclusion}: ${summary}`);
   return conclusion;
 }
@@ -295,16 +310,18 @@ const checkRunsOn = ({ repo, ghLines }, sha) =>
  * The verdicts the review wrote on a commit, oldest first: only check runs that name a real run
  * of the review workflow on this commit count, never one that merely has the name and the app.
  */
-const verdicts = (io, sha) =>
-  verdictsOf(checkRunsOn(io, sha), reviewRuns(io, `head_sha=${sha}`), sha);
+const verdicts = (io, sha) => {
+  const checks = checkRunsOn(io, sha);
+  const runs = withVerdictIds(reviewRuns(io, `head_sha=${sha}`), checks, io.readLog);
+  return verdictsOf(checks, runs, sha);
+};
 
 /** What the head's verdict is (scripts/lib/review-risk.mjs), or null. */
-const judge = (io, sha) =>
-  judgeReview({
-    checkRuns: checkRunsOn(io, sha),
-    workflowRuns: reviewRuns(io, `head_sha=${sha}`),
-    sha,
-  });
+const judge = (io, sha) => {
+  const checkRuns = checkRunsOn(io, sha);
+  const workflowRuns = withVerdictIds(reviewRuns(io, `head_sha=${sha}`), checkRuns, io.readLog);
+  return judgeReview({ checkRuns, workflowRuns, sha });
+};
 
 /**
  * The latest round of this pull request, or null. Looks at every head the review workflow has run
@@ -321,7 +338,10 @@ function previousRound(io, number, pr) {
   const all = [...runs.values()];
   return (
     [...new Set([pr.head.sha, ...all.map((run) => run.head_sha)])]
-      .flatMap((sha) => verdictsOf(checkRunsOn(io, sha), all, sha))
+      .flatMap((sha) => {
+        const checks = checkRunsOn(io, sha);
+        return verdictsOf(checks, withVerdictIds(all, checks, io.readLog), sha);
+      })
       .sort(byCompleted)
       .map((check) => readState(check.output.text))
       .findLast((state) => state?.pr === Number(number)) ?? null
@@ -533,7 +553,7 @@ function limitVerdict(io, number, pr, previous, { quiet = false } = {}) {
       io,
       sha,
       "success",
-      `Round limit reached: ${roundName(previous.round)} left a blocking finding open. Lifted by Nicklas's \`merge ${number}\` on this head. The open findings stay listed.`,
+      `${LIMIT_SUMMARY}${roundName(previous.round)} left a blocking finding open. Lifted by Nicklas's \`merge ${number}\` on this head. The open findings stay listed.`,
       listed,
       // `lifted`: the queue and the enqueue decision look for his word themselves, since a run
       // that ended without success is what this check names.
@@ -545,8 +565,10 @@ function limitVerdict(io, number, pr, previous, { quiet = false } = {}) {
     io,
     sha,
     "action_required",
-    `Round limit reached: ${roundName(previous.round)} left a blocking finding open. No model is asked again. Set the ticket to needs-decision; only Nicklas's \`merge ${number}\` takes it further.`,
+    `${LIMIT_SUMMARY}${roundName(previous.round)} left a blocking finding open. No model is asked again. Set the ticket to needs-decision; only Nicklas's \`merge ${number}\` takes it further.`,
     listed,
+    // The state is written here too: this verdict is the one the queue believes at the limit.
+    { ...previous, head: sha },
   );
 }
 
@@ -718,22 +740,18 @@ function queueBlock(io, number) {
   const pr = ghJson([`repos/${repo}/pulls/${number}`]);
   const judged = judge(io, pr.head.sha);
   // His word is looked for here, not believed from the check that says it was given.
-  const wordSaid = () =>
-    saidMerge(io, number, judged.state?.after ?? judged.check.completed_at, pr.head.sha);
+  const wordSaid = () => saidMerge(io, number, judged.after, pr.head.sha);
   if (!passes(judged, wordSaid)) {
     return `has no successful ${CHECK_NAME} from a successful run of ${REVIEW_WORKFLOW_FILE} on ${pr.head.sha}`;
   }
-  const { check: verdict, state } = judged;
+  const { state } = judged;
   const found = decidedIn(io, pr, changedFiles(io, number));
   // Read again now: a section edited, or a comment edited or deleted, since the review changes it.
   if ((state?.decided ?? "") !== checkDecided(io, pr, found).digest) {
     return "changed `Decided by Nicklas`, or a comment behind it, after the review; push or reopen to have it reviewed again";
   }
   // A check lifted by his word counts his word from the head's first verdict, not from the lift.
-  if (
-    found.attention &&
-    !saidMerge(io, number, state?.after ?? verdict.completed_at, pr.head.sha)
-  ) {
+  if (found.attention && !saidMerge(io, number, judged.after, pr.head.sha)) {
     return `adds or changes a decided item: it needs Nicklas's own \`merge ${number}\` comment or his Approve review on this head, after the review`;
   }
   return null;

@@ -39,7 +39,9 @@ function reviewFacts({ run = {}, check = {}, state = {}, summary, round = 1 } = 
     },
     ...check,
   };
-  return { head: HEAD, checkRuns: [checkRun], workflowRuns: [workflowRun] };
+  // The log of the run names the check run it wrote: the proof that the check run is its own.
+  const named = { verdict_check_id: String(checkRun.id), ...workflowRun };
+  return { head: HEAD, checkRuns: [checkRun], workflowRuns: [named] };
 }
 
 /** A pull request that may enter the queue. `change` overrides one fact. */
@@ -176,6 +178,34 @@ test("a success that names a review run which failed is refused", () => {
   refused("no-review", facts(reviewFacts({ run: { conclusion: "failure" } })));
 });
 
+// A check run that cites the genuine run's id is not that run's verdict: its log names the one it
+// wrote. So a later check run, with any text, cannot change what the verdict says to the decision.
+test("a forged check run that cites the genuine run cannot erase the High risk flag", () => {
+  const genuine = reviewFacts({
+    summary: "High risk. Approved, round 1 of 3 (z-ai/glm-5.3-flash)",
+  });
+  const [real] = genuine.checkRuns;
+  const forged = {
+    ...real,
+    id: 7002,
+    completed_at: "2026-12-10T00:02:00Z",
+    output: {
+      title: "non-claude-review",
+      summary: "Approved, round 1 of 3",
+      text: real.output.text,
+    },
+  };
+  refused("high-risk-review", facts({ ...genuine, checkRuns: [real, forged] }));
+  refused("high-risk-review", facts({ ...genuine, checkRuns: [forged, real] }));
+});
+
+test("a forged check run that cites the genuine run cannot turn its failure into a pass", () => {
+  const genuine = reviewFacts({ run: { conclusion: "failure" }, check: { conclusion: "failure" } });
+  const [real] = genuine.checkRuns;
+  const forged = { ...real, id: 7003, conclusion: "success", completed_at: "2026-12-10T00:03:00Z" };
+  refused("no-review", facts({ ...genuine, checkRuns: [real, forged] }));
+});
+
 test("the latest review run on the head decides", () => {
   const first = reviewFacts();
   const second = reviewFacts({
@@ -220,10 +250,10 @@ test("a head that only passed because Nicklas lifted the round limit is attentio
     facts(
       reviewFacts({
         run: { conclusion: "failure" },
-        summary:
-          "Round limit reached: round 3 of 3 left a blocking finding open. Lifted by Nicklas's `merge 747` on this head.",
+        check: { conclusion: "failure" },
+        summary: "Round limit reached: round 3 of 3 left a blocking finding open.",
         round: 3,
-        state: { lifted: true },
+        state: { open: [{ id: "R1-1" }] },
       }),
     ),
   );

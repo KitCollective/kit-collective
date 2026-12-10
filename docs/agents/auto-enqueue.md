@@ -14,7 +14,7 @@ On `CI` and `Non-Claude review` finishing, and every 15 minutes, it looks at eve
 | Open, not a draft, into `development`, not already queued | `not-open`, `draft`, `wrong-base`, `already-queued` |
 | Merge state `CLEAN` | `not-clean` |
 | Every required check of the `lane-development` ruleset is `success` on the head | `check-not-green`, `no-required-checks` |
-| The latest `Non-Claude review` workflow run on the head succeeded, and the review script's verdict that names that run is a success with a readable round (`judgeReview`, the function the merge queue asks too) | `no-review` |
+| The latest `Non-Claude review` workflow run on the head succeeded, and the verdict that run's own log names is a success with a readable round (`judgeReview`, the function the merge queue asks too; the sweep reads the logs) | `no-review` |
 | The review did not go past its round limit, and Nicklas's word did not lift it | `round-limit` |
 | The review did not read the pull request as high risk | `high-risk-review` |
 | No changed path (or rename source) on the high-risk list or under `.github/` | `high-risk-path` |

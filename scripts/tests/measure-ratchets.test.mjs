@@ -28,6 +28,7 @@ const BASH = resolveBash({
 let scratch;
 let hooks; // a stand-in runner and its hook list
 let log; // one line per payload the stand-in runner read
+let modules; // a stand-in runner whose list holds hook modules (harness-v2/63)
 
 // Logs the tool, the command, the length of the hook list beside it and the verdict of each hook
 // the stand-in list does not hold (the measuring command's extras), then allows.
@@ -35,19 +36,23 @@ const RUNNER = `
 import { spawnSync } from "node:child_process";
 import { appendFileSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 const here = dirname(fileURLToPath(import.meta.url));
 const input = readFileSync(0, "utf8");
 const payload = JSON.parse(input);
 const { ratchets } = JSON.parse(readFileSync(join(here, "ratchets.json"), "utf8"));
-const verdicts = ratchets
-  .filter((name) => !["a.sh", "b.sh", "c.sh"].includes(name))
-  .map((name) => {
+const verdicts = [];
+for (const name of ratchets.filter((name) => !["a.sh", "b.sh", "c.sh", "a", "b"].includes(name))) {
+  if (name.endsWith(".sh")) {
     const result = spawnSync(process.env.MEASURE_TEST_BASH, [join(here, name)], {
       input, encoding: "utf8",
     });
-    return result.status + " " + result.stdout.trim();
-  });
+    verdicts.push(result.status + " " + result.stdout.trim());
+  } else {
+    const { judge } = await import(pathToFileURL(join(here, name + ".mjs")).href);
+    verdicts.push("module " + JSON.stringify(judge(input)));
+  }
+}
 appendFileSync(process.env.MEASURE_TEST_LOG, JSON.stringify({
   tool: payload.tool_name, command: payload.tool_input.command, hooks: ratchets.length, here,
   verdicts,
@@ -65,15 +70,19 @@ before(() => {
     JSON.stringify({ ratchets: ["a.sh", "b.sh", "c.sh"] }),
   );
   log = join(scratch, "log.jsonl");
+  modules = join(scratch, "modules/.claude/hooks");
+  mkdirSync(modules, { recursive: true });
+  writeFileSync(join(modules, "ratchets.mjs"), RUNNER);
+  writeFileSync(join(modules, "ratchets.json"), JSON.stringify({ ratchets: ["a", "b"] }));
 });
 
 after(() => rmSync(scratch, { recursive: true, force: true }));
 
-function measure(args, env = {}) {
+function measure(args, env = {}, folder = hooks) {
   writeFileSync(log, "");
   const result = spawnSync(
     process.execPath,
-    [SCRIPT, "--runner", join(hooks, "ratchets.mjs"), "--runs", "3", ...args],
+    [SCRIPT, "--runner", join(folder, "ratchets.mjs"), "--runs", "3", ...args],
     {
       cwd: REPO,
       encoding: "utf8",
@@ -150,6 +159,16 @@ test("an extra hook reads its input and allows", () => {
   assert.ok(verdicts.length > 0, "the extras ran");
   for (const verdict of verdicts) {
     assert.equal(verdict, '0 {"permission":"allow"}');
+  }
+});
+
+test("for a list of hook modules, the extra hooks are modules that read their input and allow", () => {
+  const { status, stderr, calls } = measure(["--extra-hooks", "2"], {}, modules);
+  assert.equal(status, 0, stderr);
+  const grown = calls.filter((call) => call.hooks === 4);
+  assert.ok(grown.length > 0, "the copy with extras ran");
+  for (const call of grown) {
+    assert.deepEqual(call.verdicts, ["module null", "module null"]);
   }
 });
 

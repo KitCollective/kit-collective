@@ -97,22 +97,21 @@ The key file is still a secret a full-access agent can read; the damage is limit
 
 The required check `non-claude-review` is bound to the GitHub Actions app (`integration_id` 15368), and every workflow with `checks: write` is that app. Any of them can write a check run with that name, that title and a success. GitHub also files such a run in the first check suite of the head, which is the review workflow's own, so neither the app nor the suite tells a verdict from a forgery (recorded in `scripts/tests/fixtures/review-gate/recorded/`, from the stack sandbox, 2026-12-10).
 
-What a pull request cannot fake is the workflow run. One function, `judgeReview` in `scripts/lib/review-risk.mjs`, decides, and the review script, the merge queue's `merge_group` job and `scripts/lib/enqueue-decision.mjs` all call it. A check run is a verdict only when its `external_id` names a run that is:
+A check run that names a run is no better: a run's id is public, and the same token can write a later check run that cites it and says anything, in its text (the round state, the decided digest, the `High risk.` flag) as well as in its conclusion. What a pull request cannot write is another run's own log. The review script prints the id of the one check run it wrote (`verdict-check-run: <id>`) into the log of its `review` job, and `judgeReview` in `scripts/lib/review-risk.mjs` believes a check run only when:
 
-- of `.github/workflows/non-claude-review.yml`,
-- on the `pull_request_target` event, which runs the base branch's copy of the file,
-- on this very head (the run's `head_sha` is the pull request's head), and
-- for the head's verdict, the latest such run on the head.
+- it has the name, the title and the app above,
+- its `external_id` names a run of `.github/workflows/non-claude-review.yml` on the `pull_request_target` event (which runs the base branch's copy of the file) on this very head, and
+- the log of that run's `review` job names exactly that check run, on exactly one line. A log that names none, or two (text a pull request got the job to print), or that cannot be read, names nothing.
 
-The head passes only when that run ended in `success` and its verdict is a success. The script writes its own run id into the check run (`GITHUB_RUN_ID`); a forged check run can name a run, but cannot make the run succeed. A forged check run in the same suite, a later one, one with a round state, or one that names another workflow's run is not read: not by `verdicts()`, `queueBlock()` or the round memory, and not by the enqueue decision.
+Of the verdicts of a head, the latest run's counts, and the head passes only when that run ended in `success` and so did its verdict. One function does this, and the review script (`verdicts()`, the round memory, `queueBlock()`), the merge queue's `merge_group` job and `scripts/lib/enqueue-decision.mjs` (through `scripts/auto-enqueue.mjs`, which reads the logs) all call it. A forged check run, early or late, with a round state or without, citing a run or not, is no run's verdict, and cannot make a run succeed.
 
-At the round limit the run that reached the limit ends without success, and Nicklas's word is written as a green check that names that run and says `lifted`. The queue does not believe that check: it looks for his `merge <n>` comment or his Approve review itself. The enqueue decision always sends a lifted head to him.
+At the round limit the run that reached the limit ends without success, and its own verdict says a blocking finding is open after the last round. Nicklas's word is written as a green check that names that run and says `lifted`, so that GitHub's required check turns green. Nobody believes that check: the queue looks for his `merge <n>` comment or his Approve review itself, counted from the head's first verdict, and the enqueue decision always sends a head at the limit to him.
 
 The jobs of the workflow name their permissions. Only the two that write a verdict (`review`, `merge-word`) have `checks: write`; the queue's job has `checks: read`. CI has `contents: read` and no write. `scripts/tests/workflow-permissions.test.mjs` is red when a workflow file names none, when CI or the queue's job can write, and when the review workflow can start on a `pull_request` event or check out the pull request's code.
 
-A check run that an older script wrote names no run, so it no longer counts: a head that was reviewed before this change needs a push or a reopen to be reviewed again.
+A check run that an older script wrote has no log line behind it, so it no longer counts: a head that was reviewed before this change needs a push or a reopen to be reviewed again.
 
-What this does not close. A pull request that edits the review workflow's own file changes the YAML that the merge group runs (the queue's job runs the base commit's script, but the file that starts it is the group's). That is what `.github/**` being attention is for, and the enqueue decision refuses anything under `.github/`. And GitHub's own required check is satisfied by a name, which is why the queue's job and the enqueue decision look behind it.
+What this does not close, and was shown in the sandbox on 2026-12-10: the merge queue starts its job from the workflow file of the merge group, which is the pull request's own copy. A pull request that edits the queue's job (it runs the base commit's script, but the file that starts it is the group's) switches the job off, and the sandbox queue merged such a pull request. That is what `.github/**` being attention is for: the enqueue decision refuses anything under `.github/`, and it needs Nicklas's `merge <n>`. The ruleset can close it with a required-workflows rule (a setting for Nicklas). And GitHub's own required check is satisfied by a name, which is why the queue's job and the enqueue decision look behind it.
 
 ## Known limits
 

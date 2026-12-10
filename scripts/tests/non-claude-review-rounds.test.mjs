@@ -492,7 +492,7 @@ test("a state of another pull request on the same commit is not read", async () 
   assert.match((await it.run(reply())).summary, /round 1 of 3/);
 });
 
-test("the queue takes the review's latest word on the head, not the skipped job", async () => {
+test("the queue takes the review's own verdict on the head, not the skipped job nor a later check of the run", async () => {
   const it = pr();
   await it.run(reply());
   it.record(it.head(), {
@@ -502,7 +502,7 @@ test("the queue takes the review's latest word on the head, not the skipped job"
     output: { title: null, summary: null, text: null },
   });
   assert.equal(it.queue(), true);
-  // A later verdict of the same run: the run's own check runs are its word, the latest counts.
+  // A later check run that names the run is not that run's verdict: its log names the one it wrote.
   it.record(it.head(), {
     name: "non-claude-review",
     app: { slug: "github-actions" },
@@ -510,7 +510,7 @@ test("the queue takes the review's latest word on the head, not the skipped job"
     external_id: String(it.runs.at(-1).id),
     output: { title: "non-claude-review", summary: "No review", text: "" },
   });
-  assert.equal(it.queue(), false);
+  assert.equal(it.queue(), true);
 });
 
 test("a script that fails still writes a check that is not green", async () => {

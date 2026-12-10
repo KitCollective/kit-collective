@@ -543,11 +543,8 @@ test("queue: the approval does not carry over when the base gains the same secti
 test("queue: a verdict from before the decided check (no digest) still passes without a section", async () => {
   const hub = github({});
   const run = hub.startRun({ conclusion: "success" });
-  hub.record(hub.head(), {
-    name: "non-claude-review",
+  hub.genuine(run, {
     conclusion: "success",
-    app: { slug: "github-actions" },
-    external_id: String(run.id),
     output: { title: "non-claude-review", summary: "Approved", text: "" },
   });
   assert.equal(hub.queue(), true);
@@ -628,3 +625,23 @@ for (const [name, reviews] of [
     assert.equal(r.hub.queue(), false);
   });
 }
+
+// harness-v2/74: the digest the queue compares with is the one in the review run's own verdict. A
+// later check run that cites the run and carries the digest of the edited section is not it.
+test("queue: a forged check run that cites the review run cannot move the decided digest", async () => {
+  const edited = bodyWith(item({ decision: "Everything merges by itself." }));
+  const r = await reviewed({ body: bodyWith(item({})) });
+  r.hub.store.prComments.push(merge());
+  assert.equal(r.hub.queue(), true);
+  r.hub.edit(edited);
+  assert.equal(r.hub.queue(), false, "the section changed after the review");
+  // What a review of the edited section would have written, taken from a world that reviewed it.
+  const after = await reviewed({ body: edited });
+  r.hub.forge({
+    conclusion: "success",
+    cites: r.hub.runs.at(-1).id,
+    text: after.text,
+    summary: after.summary,
+  });
+  assert.equal(r.hub.queue(), false, "a check run that only cites the run is not its verdict");
+});

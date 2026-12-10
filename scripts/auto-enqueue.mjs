@@ -15,7 +15,13 @@
 import { execFileSync } from "node:child_process";
 import { pathToFileURL } from "node:url";
 import { breakerOpen, decide } from "./lib/enqueue-decision.mjs";
-import { judgeReview, REVIEW_EVENT, REVIEW_WORKFLOW_FILE } from "./lib/review-risk.mjs";
+import {
+  judgeReview,
+  REVIEW_EVENT,
+  REVIEW_WORKFLOW_FILE,
+  readRunLog,
+  withVerdictIds,
+} from "./lib/review-risk.mjs";
 
 const LABEL = "auto-enqueued";
 const DEFAULT_CEILING = 100;
@@ -95,17 +101,19 @@ function latestChecks(runs) {
 }
 
 /**
- * The review workflow's runs on this head. A check run can be written by any workflow with a
- * token, so the verdict is believed only beside a run of this workflow that it names
- * (scripts/lib/review-risk.mjs). A read that fails is thrown, so a missing right shows red.
+ * The review workflow's runs on this head, each cited by a check run with the check run its own
+ * log names. A check run can be written by any workflow with a token, so the verdict is believed
+ * only when the log of a run of this workflow names it (scripts/lib/review-risk.mjs). A read of
+ * the runs that fails is thrown, so a missing right shows red.
  */
-function reviewRunsOn(io, sha) {
-  return io
+function reviewRunsOn(io, sha, checkRuns) {
+  const runs = io
     .ghLines(
       `repos/${io.repo}/actions/workflows/${REVIEW_WORKFLOW_FILE}/runs?head_sha=${sha}&event=${REVIEW_EVENT}&per_page=100`,
       ".workflow_runs[] | @json",
     )
     .map((line) => JSON.parse(line));
+  return withVerdictIds(runs, checkRuns, (runId) => readRunLog(io.gh, io.repo, runId));
 }
 
 function requiredChecks(io) {
@@ -209,7 +217,7 @@ export async function sweep({ dryRun = false, ...deps } = {}) {
         `repos/${io.repo}/pulls/${number}/files?per_page=100`,
         '.[] | [.filename, (.previous_filename // "")] | @tsv',
       );
-      const workflowRuns = reviewRunsOn(io, pr.headRefOid);
+      const workflowRuns = reviewRunsOn(io, pr.headRefOid, runs);
       const answer = decide({
         switchOn,
         ceilingReached: ceiling.merged + enqueuedNow >= ceiling.limit,
