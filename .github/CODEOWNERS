@@ -1,5 +1,7 @@
-# Attention items: a pull request touching these needs Nicklas's approval in GitHub. The ruleset
-# `require_code_owner_review` enforces it, so it does not depend on an agent following the rule.
+# Attention items: a pull request touching these waits for Nicklas's exact `merge <n>` (WORKFLOW.md).
+# The ruleset's `require_code_owner_review` is `false` on purpose (Nicklas, 2026-12-10): agents and he
+# open pull requests from one GitHub account, so nobody could give that approval yet. The enqueue
+# decision (`scripts/lib/enqueue-decision.mjs`) refuses these paths instead.
 # Keep in step with scripts/lib/review-risk.mjs (it makes the review prompt stricter).
 # Hooks, agent files, ADRs and docs are not listed: they auto-merge on a passing review (ADR-0090).
 /.github/                         @eskobar95
