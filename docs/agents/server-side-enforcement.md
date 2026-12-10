@@ -89,11 +89,14 @@ Nicklas generates the private key under the app's settings and puts the file on 
 | --- | --- |
 | `T3KC_APP_ID`, `T3KC_INSTALLATION_ID` | the app id and the installation id the token is for (not secret) |
 | `T3KC_PRIVATE_KEY_PATH` | path to the private key file on the machine |
+| `T3KC_REPOSITORIES` | optional, comma-separated repository names the token covers; unset means `kit-collective` only. Only the Mac hub sets `kit-collective,kit-collective-private` |
 | `GH_TOKEN` | set per session: `export GH_TOKEN="$(node scripts/github-app-token.mjs)"` |
 | `OPENROUTER_API_KEY` (Pi, per machine) | in Pi's `auth.json`; t3-kc still lacks it |
 | `OPENROUTER_API_KEY` (GitHub Actions secret) | the key for the CI review |
 
-`scripts/github-app-token.mjs` reads these three names and no others; the older `KC_APP_*` names are gone, so a machine that still sets them gets the "set T3KC_..." message and exit 2. The script has no `repositories` field yet: a token it issues covers every repository the installation covers. Limiting it to the public repository, with the Mac hub as the only exception, is part of harness-v2/44 and is not in place.
+`scripts/github-app-token.mjs` reads these names and no others; the older `KC_APP_*` names are gone, so a machine that still sets them gets the "set T3KC_..." message and exit 2. It sends the `repositories` field with every token request: `kit-collective` when `T3KC_REPOSITORIES` is unset, else the names listed (bare names only; an owner, a wildcard or an empty entry exits 2 before any request). GitHub then issues a token that covers just those repositories, so a token from t3-kc or the PC is refused on `kit-collective-private`.
+
+Which machine sets `T3KC_REPOSITORIES` is a setup rule. How far that limit holds is recorded in the private ticket harness-v2/44.
 
 The key file is still a secret a full-access agent can read; the damage is limited to what the app may do and to the repositories the token was issued for. Remove Nicklas's own `gh auth` login (admin) from t3-kc and the PC.
 
