@@ -17,6 +17,7 @@ import { pathToFileURL } from "node:url";
 import { breakerOpen, decide } from "./lib/enqueue-decision.mjs";
 
 const CHECK_NAME = "non-claude-review";
+const REVIEW_WORKFLOW = "non-claude-review.yml";
 const STATE_LINE = "review-state: ";
 const LABEL = "auto-enqueued";
 const DEFAULT_CEILING = 100;
@@ -111,6 +112,22 @@ function reviewOf(runs) {
   return { conclusion: run.conclusion, summary: run.output.summary ?? "", round };
 }
 
+/**
+ * How the latest `Non-Claude review` workflow run on this head ended. A check run can be written by
+ * any workflow with a token, so the verdict is believed only beside this: a pull request cannot make
+ * the base branch's workflow succeed. A read that fails is thrown, so a missing right shows red.
+ */
+function reviewRunOn(io, sha) {
+  const runs = io
+    .ghLines(
+      `repos/${io.repo}/actions/workflows/${REVIEW_WORKFLOW}/runs?head_sha=${sha}&event=pull_request_target&per_page=20`,
+      ".workflow_runs[] | @json",
+    )
+    .map((line) => JSON.parse(line))
+    .sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)));
+  return runs.at(-1)?.conclusion ?? null;
+}
+
 function requiredChecks(io) {
   try {
     return io.ghLines(
@@ -136,24 +153,33 @@ function outcomeOf(io, number, required) {
   return required.every((name) => checks[name] === "success") ? "ok" : "pending";
 }
 
+/** The daily ceiling from the variable: a whole number from 0 up, else the default. */
+function ceilingLimit(raw) {
+  const limit = Number(raw);
+  return String(raw ?? "").trim() !== "" && Number.isInteger(limit) && limit >= 0
+    ? limit
+    : DEFAULT_CEILING;
+}
+
+/** One request each: `--paginate` with `--jq` prints a line for every page, not one answer. */
 function ceilingOf(io) {
   const today = io.now().toISOString().slice(0, 10);
-  const merged = Number(
-    io.gh([
-      "--paginate",
-      searchPath(io, `is:merged label:${LABEL} merged:>=${today}`, "&per_page=1"),
-      "--jq",
-      ".total_count",
-    ]),
-  );
-  return { merged, limit: Number(io.env.AUTO_ENQUEUE_DAILY_CEILING) || DEFAULT_CEILING };
+  const query = searchPath(io, `is:merged label:${LABEL} merged:>=${today}`, "&per_page=1");
+  return {
+    merged: Number(io.gh([query, "--jq", ".total_count"])),
+    limit: ceilingLimit(io.env.AUTO_ENQUEUE_DAILY_CEILING),
+  };
 }
 
 function breakerOf(io, required) {
-  const recent = io.ghLines(
-    searchPath(io, `label:${LABEL}`, "&sort=updated&order=desc&per_page=10"),
-    ".items[].number",
-  );
+  const recent = io
+    .gh([
+      searchPath(io, `label:${LABEL}`, "&sort=updated&order=desc&per_page=10"),
+      "--jq",
+      ".items[].number",
+    ])
+    .split("\n")
+    .filter(Boolean);
   return breakerOpen(
     recent.map((n) => outcomeOf(io, Number(n), required)),
     BREAKER_LIMIT,
@@ -222,6 +248,7 @@ export async function sweep({ dryRun = false, ...deps } = {}) {
         required,
         checks: { ...latestChecks(runs), [CHECK_NAME]: review?.conclusion ?? null },
         review,
+        reviewRun: reviewRunOn(io, pr.headRefOid),
         reviews: pr.reviews,
       });
       let enqueued = false;

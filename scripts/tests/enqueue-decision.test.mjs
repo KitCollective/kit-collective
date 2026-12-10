@@ -32,6 +32,7 @@ function facts(change = {}) {
       round: 1,
     },
     reviews: [],
+    reviewRun: "success",
     ...change,
   };
 }
@@ -102,6 +103,12 @@ test("with no list of required checks, nothing is queued", () => {
 
 test("no review verdict on the head is refused", () => {
   refused("no-review", facts({ review: null }));
+});
+
+test("the Non-Claude review workflow run on the head must have succeeded: the verdict check run alone is not believed", () => {
+  for (const reviewRun of [null, undefined, "failure", "cancelled", "skipped"]) {
+    refused("no-review", facts({ reviewRun }));
+  }
 });
 
 test("a review that did not succeed is refused", () => {

@@ -31,6 +31,7 @@ function pull(number, change = {}) {
       { name: "test", conclusion: "success", at: "2026-12-10T10:00:00Z" },
       verdict("success", "Approved, round 1 of 3 (z-ai/glm-5.3-flash)", 1),
     ],
+    reviewRuns: [{ conclusion: "success", at: "2026-12-10T10:05:00Z" }],
     ...change,
   };
 }
@@ -115,6 +116,22 @@ function github(pulls, options = {}) {
     }
     const rest = path.startsWith("repos/") ? path.slice(`repos/${REPO}/`.length) : path;
     const post = args.includes("POST");
+    const workflowRuns = /^actions\/workflows\/non-claude-review\.yml\/runs\?.*head_sha=(\w+)/.exec(
+      rest,
+    );
+    if (workflowRuns) {
+      const p = [...byNumber.values()].find((x) => x.headRefOid === workflowRuns[1]);
+      return (p?.reviewRuns ?? [])
+        .map((r) =>
+          JSON.stringify({
+            conclusion: r.conclusion,
+            created_at: r.at,
+            event: "pull_request_target",
+            head_sha: workflowRuns[1],
+          }),
+        )
+        .join("\n");
+    }
     if (rest.startsWith("rules/branches/development")) {
       return rules.join("\n");
     }
@@ -151,8 +168,16 @@ function github(pulls, options = {}) {
     }
     if (rest.startsWith("search/issues") || path.startsWith("search/issues")) {
       const q = decodeURIComponent(path);
-      if (q.includes("merged:")) return String(mergedToday);
-      return [...known.keys()].join("\n");
+      const paginated = args.includes("--paginate");
+      if (q.includes("merged:")) {
+        // gh applies --jq per page and prints a line for each: one page for each pull request here.
+        return paginated
+          ? Array(Math.max(mergedToday, 1)).fill(mergedToday).join("\n")
+          : String(mergedToday);
+      }
+      const perPage = Number(/per_page=(\d+)/.exec(q)?.[1] ?? 30);
+      const numbers = [...known.keys()];
+      return (paginated ? numbers : numbers.slice(0, perPage)).join("\n");
     }
     const labelAt = /^issues\/(\d+)\/labels/.exec(rest);
     if (labelAt && post) {
@@ -414,6 +439,81 @@ test("what is enqueued in one sweep counts against the ceiling of the same sweep
     ],
   );
   assert.equal(writes.filter((w) => w.kind === "enqueue").length, 1);
+});
+
+test("two merges today against a ceiling of one stop it: the count is one request, not a line for each page", async () => {
+  const { gh, writes } = github([pull(750)], { mergedToday: 2 });
+  const [result] = await sweep(
+    options(gh, { env: { AUTO_ENQUEUE: "true", AUTO_ENQUEUE_DAILY_CEILING: "1" } }),
+  );
+  assert.equal(result.code, "ceiling");
+  assert.deepEqual(writes, []);
+});
+
+test("a ceiling of 0 stops everything and is not read as the default", async () => {
+  const { gh } = github([pull(750)]);
+  const [result] = await sweep(
+    options(gh, { env: { AUTO_ENQUEUE: "true", AUTO_ENQUEUE_DAILY_CEILING: "0" } }),
+  );
+  assert.equal(result.code, "ceiling");
+  const [unset] = await sweep(
+    options(github([pull(751)]).gh, {
+      env: { AUTO_ENQUEUE: "true", AUTO_ENQUEUE_DAILY_CEILING: "" },
+    }),
+  );
+  assert.equal(unset.code, "ok");
+  const [odd] = await sweep(
+    options(github([pull(752)]).gh, {
+      env: { AUTO_ENQUEUE: "true", AUTO_ENQUEUE_DAILY_CEILING: "lots" },
+    }),
+  );
+  assert.equal(odd.code, "ok");
+});
+
+test("the breaker reads the last ten labelled pull requests, not every one there is", async () => {
+  const labelled = Array.from({ length: 12 }, (_, i) => earlier.mergedGreen(600 + i));
+  const { gh, calls } = github([pull(750)], { labelled });
+  await sweep(options(gh));
+  const read = calls.filter(
+    (c) => c.args[0] === "graphql" && c.args.some((a) => a.includes("pullRequest(number")),
+  ).length;
+  // One read of the pull request being judged and one for each of the ten it looks back on.
+  assert.equal(read, 11);
+});
+
+test("a verdict check run with no real Non-Claude review run on the head behind it is not believed", async () => {
+  const forged = pull(750, { reviewRuns: [] });
+  const { gh, writes } = github([forged]);
+  const [result] = await sweep(options(gh));
+  assert.equal(result.code, "no-review");
+  assert.deepEqual(writes, []);
+});
+
+test("a Non-Claude review run that did not succeed outweighs a verdict check that says it did", async () => {
+  for (const conclusion of ["failure", "cancelled", "skipped", null]) {
+    const forged = pull(750, { reviewRuns: [{ conclusion, at: "2026-12-10T10:05:00Z" }] });
+    const [result] = await sweep(options(github([forged]).gh));
+    assert.equal(result.code, "no-review", String(conclusion));
+  }
+});
+
+test("the latest Non-Claude review run counts: a rerun that failed after one that passed is a failure", async () => {
+  const later = pull(750, {
+    reviewRuns: [
+      { conclusion: "failure", at: "2026-12-10T10:30:00Z" },
+      { conclusion: "success", at: "2026-12-10T10:05:00Z" },
+    ],
+  });
+  const [result] = await sweep(options(github([later]).gh));
+  assert.equal(result.code, "no-review");
+  const fixed = pull(751, {
+    reviewRuns: [
+      { conclusion: "success", at: "2026-12-10T10:30:00Z" },
+      { conclusion: "failure", at: "2026-12-10T10:05:00Z" },
+    ],
+  });
+  const [ok] = await sweep(options(github([fixed]).gh));
+  assert.equal(ok.code, "ok");
 });
 
 /** A pull request this workflow enqueued earlier, in the state a failure or a success leaves. */

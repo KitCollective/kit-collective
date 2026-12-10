@@ -41,7 +41,12 @@ test("its permissions are the listed ones and no more", () => {
     .trim()
     .split("\n")
     .map((l) => l.trim());
-  assert.deepEqual(block, ["contents: write", "pull-requests: write", "checks: read"]);
+  assert.deepEqual(block, [
+    "contents: write",
+    "pull-requests: write",
+    "checks: read",
+    "actions: read",
+  ]);
 });
 
 test("runs do not cancel one another: a sweep in progress finishes", () => {

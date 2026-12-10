@@ -75,6 +75,7 @@ function openRequests(reviews) {
  *   required: string[],
  *   checks: Record<string, string | null>,
  *   review: { conclusion: string, summary: string, round: number } | null,
+ *   reviewRun: string | null,
  *   reviews: { user: number | string, state: string, commit?: string }[],
  * }} facts
  * @returns {{ enqueue: boolean, code: string, reason: string }}
@@ -98,6 +99,12 @@ export function decide(facts) {
   const notGreen = facts.required.filter((name) => facts.checks[name] !== "success");
   if (notGreen.length > 0) {
     return refuse("check-not-green", `not green on the head: ${notGreen.join(", ")}`);
+  }
+  if (facts.reviewRun !== "success") {
+    return refuse(
+      "no-review",
+      "the Non-Claude review workflow run on the head did not succeed; the verdict check run alone is not believed",
+    );
   }
   if (review?.conclusion !== "success") {
     return refuse("no-review", "there is no successful review verdict on the head");
