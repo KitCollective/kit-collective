@@ -61,13 +61,19 @@ function prune(dir, today) {
 
 /**
  * The main checkout, read from `<root>/.git` and no process: a folder means this is the main
- * checkout, a file `gitdir: <main>/.git/worktrees/<name>` names it, anything else leaves it empty.
+ * checkout, a file `gitdir: <main>/.git/worktrees/<name>` names it, anything else (also a pipe or a
+ * device, which is never read) leaves it empty.
  */
 function mainCheckout() {
   try {
     const dotGit = join(ROOT, ".git");
-    if (statSync(dotGit).isDirectory()) {
+    const kind = statSync(dotGit);
+    if (kind.isDirectory()) {
       return ROOT;
+    }
+    // Reading a named pipe with no writer never returns: only a plain file is read.
+    if (!kind.isFile()) {
+      return "";
     }
     const pointer = /^gitdir:\s*(.+?)\s*$/m.exec(readFileSync(dotGit, "utf8"))?.[1];
     return (
