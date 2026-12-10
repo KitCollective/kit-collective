@@ -15,6 +15,7 @@
     "block-pi-ci-sleep",
     "block-migration-prefix-collision",
     "block-danish-code-identifiers",
-    "block-name-kills"
+    "block-name-kills",
+    "block-stack-commands"
   ]
 }

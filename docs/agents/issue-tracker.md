@@ -72,6 +72,8 @@ Stories: 1, 2
 ## Notes
 ```
 
+`Stack-parent: <effort>/NN` (optional) makes the ticket a layer of a GitHub stack on that ticket, and `Repository: <owner/repo>` (optional, default this repository) names where it builds; both are read by `scripts/ticket-startable.mjs` (`docs/agents/stacked-pull-requests.md`).
+
 `Blocked by` lists ticket numbers in the same effort, or `<effort>/NN`. Older efforts have small differences; follow the file you are in and do not rewrite them.
 
 ## Status

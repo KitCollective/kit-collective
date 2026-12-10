@@ -198,7 +198,7 @@ const EVALUATORS = new Set([
   "ssh",
   "wsl",
 ]);
-const evaluates = (words, k) =>
+export const evaluates = (words, k) =>
   EVALUATORS.has(base(words[k])) || (k === 0 && words[k].text === ".");
 const BOUNDARY = new Set(["", ";", "&", "|", "\n"]);
 const PUSH_LONG = {
@@ -299,7 +299,7 @@ const dataCommand = (words, close) => {
  * { text, raw, odd }. `wrapped`: read from a quoted word that more words follow, where the command
  * around it may join them on (`pwsh -c "..." x`, `ssh h "..." x`).
  */
-function commands(text, depth, wrapped, trust) {
+export function commands(text, depth, wrapped, trust) {
   const out = [];
   let words = [];
   let word = null;
@@ -486,7 +486,7 @@ function commands(text, depth, wrapped, trust) {
   return out;
 }
 
-const base = (w) =>
+export const base = (w) =>
   w.text
     .split(/[\\/]/)
     .pop()

@@ -68,6 +68,12 @@ You MAY offload up to 2 small subtasks per ticket to the local model, in moderat
 - **Verify every result yourself:** read the diff and run the tests. Never trust Bonsai's summary.
 - **Pull request line, `Local model:`** what Bonsai did, time taken, and whether it held up or had to be redone. Nicklas uses it to measure this.
 
+## Stacks
+
+A ticket with `Stack-parent: <effort>/<NN>` in its header is a layer of a GitHub stack (`docs/agents/stacked-pull-requests.md`). Create, push, rebase and merge it only through `node scripts/stack.mjs`; the hooks deny `gh stack`, `gh extension install`, a force push of a layer and `git commit --amend` on one. Fix a lower layer by committing on its branch and running `node scripts/stack.mjs rebase`, then `push`.
+
+Stack when the ticket depends on the parent's change, the two change different lines, neither is attention, and the stack stays at three layers. Run in parallel when the tickets are independent. Run in series, starting after the earlier ticket is `merged`, when a ticket is attention (hooks, gates, CI, auth, data, copy and design, ADRs), when both change the same lines, or when the parent's required checks are not green. Never merge `development` into a layer.
+
 ## Hand-over
 
 To the Reviewer and Nicklas: one pull request into `development`, its body holding:

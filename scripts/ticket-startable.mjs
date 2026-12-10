@@ -2,12 +2,22 @@
 /**
  * Says whether a ticket file may start: its Status is `ready` and every ticket in `Blocked by`
  * is `merged` (docs/agents/issue-tracker.md). A fix round (--fix) also accepts `in-progress`
- * and `built`. Exit 0 when it may start, 1 with the reasons when not.
+ * and `built`. A ticket with `Stack-parent: <effort>/<NN>` is a layer of a stack (harness-v2/46): its
+ * parent need only be `built` with green required checks, and the stack rules in scripts/stack.mjs
+ * apply. Exit 0 when it may start, 1 with the reasons when not.
  * Usage: node scripts/ticket-startable.mjs <ticket file> [--fix]
  */
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
-import { pathToFileURL } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import {
+  loadLimits,
+  parentGreenFor,
+  parseTicketRef,
+  realIo,
+  repositoriesOf,
+  stackStartProblems,
+} from "./stack.mjs";
 
 const MERGED = new Set(["merged", "landed", "done"]);
 
@@ -43,8 +53,31 @@ function findTicket(issuesDir, number) {
   return name ? join(issuesDir, name) : undefined;
 }
 
-/** @returns {string[]} reasons it may not start; empty when it may */
-export function startProblems(ticketPath, { fix = false } = {}) {
+/** What the stack rules read from this checkout: its limits, repositories, tickets and CI. */
+function checkoutStack() {
+  const io = realIo(join(dirname(fileURLToPath(import.meta.url)), ".."));
+  return {
+    limits: loadLimits(io),
+    repositories: repositoriesOf(io),
+    findTicket: findStackTicket,
+    parentGreen: parentGreenFor(io),
+  };
+}
+
+/** The ticket `ref` (<effort>/<NN>) among the efforts that lie beside `from`'s own. */
+function findStackTicket(from, ref) {
+  const { effort, number } = parseTicketRef(ref);
+  const path = findTicket(join(dirname(dirname(dirname(from))), effort, "issues"), number);
+  return path ? { path, text: readFileSync(path, "utf8") } : null;
+}
+
+/**
+ * @param {string} ticketPath
+ * @param {{ fix?: boolean, stack?: Parameters<typeof stackStartProblems>[2] }} [options]
+ *   `stack` replaces what the stack rules read from this checkout (tests).
+ * @returns {string[]} reasons it may not start; empty when it may
+ */
+export function startProblems(ticketPath, { fix = false, stack } = {}) {
   if (!existsSync(ticketPath)) {
     return [`${ticketPath} does not exist`];
   }
@@ -57,7 +90,14 @@ export function startProblems(ticketPath, { fix = false } = {}) {
   }
   const issuesDir = dirname(ticketPath);
   const effortsRoot = dirname(dirname(issuesDir));
+  const parentRef = field(text, "Stack-parent");
+  const parent = parentRef ? parseTicketRef(parentRef) : null;
   for (const blocker of parseBlockedBy(field(text, "Blocked by"))) {
+    // The stack parent is built, not merged: the stack rules below judge it instead.
+    const effort = blocker.effort ?? basename(dirname(issuesDir));
+    if (parent && blocker.number === parent.number && effort === parent.effort) {
+      continue;
+    }
     if (!blocker.number) {
       problems.push(`Blocked by "${blocker.raw}" names no ticket`);
       continue;
@@ -74,6 +114,9 @@ export function startProblems(ticketPath, { fix = false } = {}) {
         `blocker ${blocker.raw} (${basename(path)}) is ${blockerStatus ?? "without status"}, needs merged`,
       );
     }
+  }
+  if (parentRef) {
+    problems.push(...stackStartProblems(ticketPath, text, stack ?? checkoutStack()));
   }
   return problems;
 }
