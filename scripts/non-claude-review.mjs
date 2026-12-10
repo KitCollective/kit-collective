@@ -35,26 +35,39 @@ import { pathToFileURL } from "node:url";
 import {
   ADR_PATH,
   APPROVER_GITHUB_ID,
+  byCompleted,
+  CHECK_NAME,
   changedSince,
   checkDecidedItem,
   highRiskFiles,
+  judgeReview,
   keptFinding,
+  LIMIT_SUMMARY,
+  LOG_LINE,
   MAX_FINDINGS,
   MAX_ROUNDS,
   notFromApprover,
   numberedDiff,
   parseAnswer,
   parseDiff,
+  passes,
+  REVIEW_EVENT,
+  REVIEW_WORKFLOW_FILE,
   REVIEWERS,
   readDecided,
+  readRunLog,
+  readState,
+  reviewRunsOf,
+  STATE_LINE,
+  verdictsOf,
   whyOnlyComment,
+  withVerdictIds,
 } from "./lib/review-risk.mjs";
 
-export const CHECK_NAME = "non-claude-review";
-const WORKFLOW_FILE = "non-claude-review.yml";
+export { CHECK_NAME };
+
 const ADR_FILE = /^docs\/adr\/[^/]+\.md$/;
 const ODD_NAME = "the file name is not only letters, digits, `-` and `_`, so the file is not read";
-const STATE_LINE = "review-state: ";
 const MAX_DIFF_CHARS = 400_000;
 // The state line must stay whole inside the 65,535 characters a check run's text may hold.
 const MAX_STATE_CHARS = 50_000;
@@ -81,7 +94,13 @@ function outside({ gh = ghApi, repo = process.env.GITHUB_REPOSITORY, ...rest }) 
   const ghJson = (args) => JSON.parse(gh(args));
   /** Every line of a paginated read. */
   const ghLines = (path, jq) => gh(["--paginate", path, "--jq", jq]).split("\n").filter(Boolean);
-  return { env: process.env, sleep: pause, ...rest, gh, ghJson, ghLines, repo };
+  /** The log of the review job of a run, read once. */
+  const logs = new Map();
+  const readLog = (runId) => {
+    if (!logs.has(runId)) logs.set(runId, readRunLog(gh, repo, runId));
+    return logs.get(runId);
+  };
+  return { env: process.env, sleep: pause, ...rest, gh, ghJson, ghLines, readLog, repo };
 }
 
 const asDiff = ["-H", "Accept: application/vnd.github.v3.diff"];
@@ -249,11 +268,13 @@ function prompt({ pr, diff, highRisk, round, earlier, since, decided }) {
 }
 
 /** `state` goes on the first line of the text, ahead of anything a model wrote. */
-function writeCheck({ gh, repo }, sha, conclusion, summary, sections = [], state = null) {
+function writeCheck({ gh, repo, runId }, sha, conclusion, summary, sections = [], state = null) {
   const text = [...(state ? [`${STATE_LINE}${JSON.stringify(state)}`] : []), ...sections];
   const body = {
     name: CHECK_NAME,
     head_sha: sha,
+    // The run this verdict belongs to: without it no check run would be believed (review-risk.mjs).
+    external_id: String(runId),
     status: "completed",
     conclusion,
     output: {
@@ -262,59 +283,67 @@ function writeCheck({ gh, repo }, sha, conclusion, summary, sections = [], state
       text: text.join("\n\n").slice(0, 65_000),
     },
   };
-  gh(["-X", "POST", `repos/${repo}/check-runs`, "--input", "-"], JSON.stringify(body));
+  const created = JSON.parse(
+    gh(["-X", "POST", `repos/${repo}/check-runs`, "--input", "-"], JSON.stringify(body)),
+  );
+  // The log of this job is what no pull request can write: it names the check run that is this
+  // run's verdict, and no other check run is believed (review-risk.mjs).
+  console.log(`${LOG_LINE}${created.id}`);
   console.log(`${CHECK_NAME} ${conclusion}: ${summary}`);
   return conclusion;
 }
 
-const byTime = (a, b) => a.completed_at.localeCompare(b.completed_at) || a.id - b.id;
+/** The review workflow's runs on the review event; `query` names a head or a branch. */
+const reviewRuns = ({ repo, ghLines }, query) =>
+  ghLines(
+    `repos/${repo}/actions/workflows/${REVIEW_WORKFLOW_FILE}/runs?${query}&event=${REVIEW_EVENT}&per_page=100`,
+    ".workflow_runs[] | @json",
+  ).map((line) => JSON.parse(line));
 
-/**
- * The verdicts the review script wrote on a commit, oldest first. Only the GitHub Actions app's own
- * runs count, and the workflow's job of the same name is none (it has no output).
- */
-const verdicts = ({ repo, ghLines }, sha) =>
+const checkRunsOn = ({ repo, ghLines }, sha) =>
   ghLines(
     `repos/${repo}/commits/${sha}/check-runs?check_name=${CHECK_NAME}&filter=all&per_page=100`,
     ".check_runs[] | @json",
-  )
-    .map((line) => JSON.parse(line))
-    .filter((r) => r.app?.slug === "github-actions" && r.output?.title === CHECK_NAME)
-    .sort(byTime);
-
-function readState(text) {
-  const first = String(text ?? "").split("\n", 1)[0];
-  if (!first.startsWith(STATE_LINE)) return null;
-  try {
-    return JSON.parse(first.slice(STATE_LINE.length));
-  } catch {
-    return null;
-  }
-}
+  ).map((line) => JSON.parse(line));
 
 /**
- * The latest round of this pull request, or null. Looks at every head the workflow has run on, so
- * a head that a force push removed from the branch still counts its round.
+ * The verdicts the review wrote on a commit, oldest first: only check runs that name a real run
+ * of the review workflow on this commit count, never one that merely has the name and the app.
+ */
+const verdicts = (io, sha) => {
+  const checks = checkRunsOn(io, sha);
+  const runs = withVerdictIds(reviewRuns(io, `head_sha=${sha}`), checks, io.readLog);
+  return verdictsOf(checks, runs, sha);
+};
+
+/** What the head's verdict is (scripts/lib/review-risk.mjs), or null. */
+const judge = (io, sha) => {
+  const checkRuns = checkRunsOn(io, sha);
+  const workflowRuns = withVerdictIds(reviewRuns(io, `head_sha=${sha}`), checkRuns, io.readLog);
+  return judgeReview({ checkRuns, workflowRuns, sha });
+};
+
+/**
+ * The latest round of this pull request, or null. Looks at every head the review workflow has run
+ * on, so a head that a force push removed from the branch still counts its round. A state counts
+ * only in a check run that names one of those runs.
  */
 function previousRound(io, number, pr) {
-  // The pull request's own commits always name heads; the workflow's runs add a head that a force
-  // push removed. The runs may be unreadable (no `actions: read`) or come back empty.
-  let ran = io.ghLines(`repos/${io.repo}/pulls/${number}/commits?per_page=100`, ".[].sha");
-  try {
-    ran = ran.concat(
-      io.ghLines(
-        `repos/${io.repo}/actions/workflows/${WORKFLOW_FILE}/runs?branch=${encodeURIComponent(pr.head.ref)}&event=pull_request_target&per_page=100`,
-        ".workflow_runs[].head_sha",
-      ),
-    );
-  } catch {
-    // Only a head that a force push removed is then missed.
-  }
+  const runs = new Map(
+    [
+      ...reviewRuns(io, `branch=${encodeURIComponent(pr.head.ref)}`),
+      ...reviewRuns(io, `head_sha=${pr.head.sha}`),
+    ].map((run) => [run.id, run]),
+  );
+  const all = [...runs.values()];
   return (
-    [...new Set([pr.head.sha, ...ran])]
-      .flatMap((sha) => verdicts(io, sha))
-      .sort(byTime)
-      .map((run) => readState(run.output.text))
+    [...new Set([pr.head.sha, ...all.map((run) => run.head_sha)])]
+      .flatMap((sha) => {
+        const checks = checkRunsOn(io, sha);
+        return verdictsOf(checks, withVerdictIds(all, checks, io.readLog), sha);
+      })
+      .sort(byCompleted)
+      .map((check) => readState(check.output.text))
       .findLast((state) => state?.pr === Number(number)) ?? null
   );
 }
@@ -524,9 +553,11 @@ function limitVerdict(io, number, pr, previous, { quiet = false } = {}) {
       io,
       sha,
       "success",
-      `Round limit reached: ${roundName(previous.round)} left a blocking finding open. Lifted by Nicklas's \`merge ${number}\` on this head. The open findings stay listed.`,
+      `${LIMIT_SUMMARY}${roundName(previous.round)} left a blocking finding open. Lifted by Nicklas's \`merge ${number}\` on this head. The open findings stay listed.`,
       listed,
-      { ...previous, head: sha, after: first.completed_at },
+      // `lifted`: the queue and the enqueue decision look for his word themselves, since a run
+      // that ended without success is what this check names.
+      { ...previous, head: sha, after: first.completed_at, lifted: true },
     );
   }
   if (quiet) return null;
@@ -534,8 +565,10 @@ function limitVerdict(io, number, pr, previous, { quiet = false } = {}) {
     io,
     sha,
     "action_required",
-    `Round limit reached: ${roundName(previous.round)} left a blocking finding open. No model is asked again. Set the ticket to needs-decision; only Nicklas's \`merge ${number}\` takes it further.`,
+    `${LIMIT_SUMMARY}${roundName(previous.round)} left a blocking finding open. No model is asked again. Set the ticket to needs-decision; only Nicklas's \`merge ${number}\` takes it further.`,
     listed,
+    // The state is written here too: this verdict is the one the queue believes at the limit.
+    { ...previous, head: sha },
   );
 }
 
@@ -548,7 +581,12 @@ export function word(number, deps = {}) {
   const io = outside(deps);
   const pr = io.ghJson([`repos/${io.repo}/pulls/${number}`]);
   const previous = previousRound(io, number, pr);
-  return atTheLimit(previous) ? limitVerdict(io, number, pr, previous, { quiet: true }) : null;
+  if (!atTheLimit(previous)) return null;
+  // The lift names the run that reached the limit, the latest review run on this head. Its own
+  // run is a comment run, which no verdict may name.
+  const limitRun = reviewRunsOf(reviewRuns(io, `head_sha=${pr.head.sha}`), pr.head.sha).at(-1);
+  if (!limitRun) return null;
+  return limitVerdict({ ...io, runId: limitRun.id }, number, pr, previous, { quiet: true });
 }
 
 async function judgeHead(io, number, pr) {
@@ -643,7 +681,11 @@ async function judgeHead(io, number, pr) {
 
 /** Writes the head's check run and resolves with its conclusion. */
 export async function review(number, deps = {}) {
-  const io = outside(deps);
+  const base = outside(deps);
+  // The verdict names this run (scripts/lib/review-risk.mjs); without it nothing could count.
+  const runId = base.env.GITHUB_RUN_ID;
+  if (!runId) throw new Error("GITHUB_RUN_ID is not set: a verdict that names no run never counts");
+  const io = { ...base, runId };
   const pr = io.ghJson([`repos/${io.repo}/pulls/${number}`]);
   try {
     return await judgeHead(io, number, pr);
@@ -696,19 +738,20 @@ function approvedOnHead(io, number, after, head) {
 function queueBlock(io, number) {
   const { ghJson, repo } = io;
   const pr = ghJson([`repos/${repo}/pulls/${number}`]);
-  const verdict = verdicts(io, pr.head.sha).at(-1);
-  if (verdict?.conclusion !== "success") return `has no successful ${CHECK_NAME} on ${pr.head.sha}`;
+  const judged = judge(io, pr.head.sha);
+  // His word is looked for here, not believed from the check that says it was given.
+  const wordSaid = () => saidMerge(io, number, judged.after, pr.head.sha);
+  if (!passes(judged, wordSaid)) {
+    return `has no successful ${CHECK_NAME} from a successful run of ${REVIEW_WORKFLOW_FILE} on ${pr.head.sha}`;
+  }
+  const { state } = judged;
   const found = decidedIn(io, pr, changedFiles(io, number));
   // Read again now: a section edited, or a comment edited or deleted, since the review changes it.
-  const state = readState(verdict.output.text);
   if ((state?.decided ?? "") !== checkDecided(io, pr, found).digest) {
     return "changed `Decided by Nicklas`, or a comment behind it, after the review; push or reopen to have it reviewed again";
   }
   // A check lifted by his word counts his word from the head's first verdict, not from the lift.
-  if (
-    found.attention &&
-    !saidMerge(io, number, state?.after ?? verdict.completed_at, pr.head.sha)
-  ) {
+  if (found.attention && !saidMerge(io, number, judged.after, pr.head.sha)) {
     return `adds or changes a decided item: it needs Nicklas's own \`merge ${number}\` comment or his Approve review on this head, after the review`;
   }
   return null;
