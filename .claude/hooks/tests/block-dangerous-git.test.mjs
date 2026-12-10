@@ -773,7 +773,8 @@ async function runnerDenies(commands) {
 }
 
 test("the doc and the hook name the same always-denied transport commands", () => {
-  const hook = readFileSync(HOOK, "utf8");
+  // harness-v2/63: the reader lives in the module the runner loads; the .sh only starts it.
+  const hook = readFileSync(HOOK.replace(/\.sh$/, ".mjs"), "utf8");
   const inCode = [
     ...(/const ALWAYS_DENIED = new Set\(\[([^\]]*)\]/.exec(hook)?.[1] ?? "").matchAll(/"([^"]+)"/g),
   ].map((m) => m[1]);

@@ -1,8 +1,7 @@
-#!/usr/bin/env node
-// repository-boundary/14: the one pull request block-pr-lane.sh lets into `main`.
-// Stdin: the shell command. Exit 0 only when the whole command is one readable
+// repository-boundary/14: the one pull request block-pr-lane lets into `main`.
+// allowsPrivatePullRequest(command) is true only when the whole command is one readable
 // `gh pr create` naming, with exactly one --repo/-R, a repository from `private.pullRequestRepos` in
-// factory.config.json, and exactly one `--base main`. Anything unread, unknown or broken exits 1,
+// // factory.config.json, and exactly one `--base main`. Anything unread, unknown or broken is false,
 // and the hook then denies as before.
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -155,9 +154,16 @@ function isPrivatePullRequest(command, repos) {
 }
 
 const here = dirname(fileURLToPath(import.meta.url));
-const config = JSON.parse(
-  readFileSync(join(here, "..", "..", "..", "factory.config.json"), "utf8"),
-);
-const repos = pullRequestRepos(config);
-const command = readFileSync(0, "utf8");
-process.exit(repos && isPrivatePullRequest(command, repos) ? 0 : 1);
+
+/** True only for the one allowed command; a missing or broken config allows nothing. */
+export function allowsPrivatePullRequest(command) {
+  try {
+    const config = JSON.parse(
+      readFileSync(join(here, "..", "..", "..", "factory.config.json"), "utf8"),
+    );
+    const repos = pullRequestRepos(config);
+    return Boolean(repos && isPrivatePullRequest(command, repos));
+  } catch {
+    return false;
+  }
+}

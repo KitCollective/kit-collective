@@ -1,20 +1,20 @@
 {
   "ratchets": [
-    "block-dangerous-git.sh",
-    "block-reward-hacks.sh",
-    "protect-ratchet.sh",
-    "block-seed-substitute-db.sh",
-    "block-coolify-rest-service-control.sh",
-    "block-manual-getmcptools-evidence.sh",
-    "block-push-behind-development.sh",
-    "block-manual-seed-development-proof.sh",
-    "block-hand-typed-seed-db-counts.sh",
-    "block-seed-apify-test-on-shared-db.sh",
-    "block-reset-database-test-on-shared-db.sh",
-    "block-pr-lane.sh",
-    "block-pi-ci-sleep.sh",
-    "block-migration-prefix-collision.sh",
-    "block-danish-code-identifiers.sh",
-    "block-name-kills.sh"
+    "block-dangerous-git",
+    "block-reward-hacks",
+    "protect-ratchet",
+    "block-seed-substitute-db",
+    "block-coolify-rest-service-control",
+    "block-manual-getmcptools-evidence",
+    "block-push-behind-development",
+    "block-manual-seed-development-proof",
+    "block-hand-typed-seed-db-counts",
+    "block-seed-apify-test-on-shared-db",
+    "block-reset-database-test-on-shared-db",
+    "block-pr-lane",
+    "block-pi-ci-sleep",
+    "block-migration-prefix-collision",
+    "block-danish-code-identifiers",
+    "block-name-kills"
   ]
 }
