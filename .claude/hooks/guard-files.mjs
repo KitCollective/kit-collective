@@ -32,6 +32,11 @@
 // Nicklas allows a change from his own terminal: `node <checkout>/.claude/hooks/guard-files.mjs
 // allow` lists it with its code, `... allow <code>` accepts exactly that change. Refused in a
 // Claude Code shell.
+//
+// Every hook call writes one line to the Hook log (lib/hook-log.mjs) as it answers: allow, deny,
+// or no-verdict for an error caught at the bottom, the edit tools' exit 1 included. `allow` writes
+// nothing. The log is loaded apart from the other modules and changes no answer; a crash before
+// the bottom's catch is not logged.
 import { createHash, randomBytes } from "node:crypto";
 import {
   closeSync,
@@ -75,8 +80,31 @@ let GIT;
 let RECORDS;
 let EDITS;
 let bytesLeft = MAX_BYTES;
+const allowing = process.argv[2] === "allow";
+let hookLog = null;
+let payload = {};
 
-function deny(reason) {
+/** Writes this call's Hook log line. Never throws, and never for Nicklas's `allow` command. */
+function note(verdict, reason) {
+  if (allowing) {
+    return;
+  }
+  try {
+    hookLog?.record({
+      ...hookLog.describe(payload),
+      event: String(payload?.hook_event_name ?? ""),
+      hook: "guard-files.mjs",
+      verdict,
+      ms: Math.round(performance.now()),
+      reason,
+    });
+  } catch {
+    // a missing or broken Hook log changes no verdict
+  }
+}
+
+function deny(reason, verdict = "deny") {
+  note(verdict, reason);
   process.stderr.write(`${reason}\n`);
   process.exit(2);
 }
@@ -501,8 +529,11 @@ function allowCommand(code) {
   process.stdout.write(`Accepted ${found.length} guard file change(s).\n`);
 }
 
-const allowing = process.argv[2] === "allow";
-let payload = {};
+try {
+  hookLog = await import("./lib/hook-log.mjs");
+} catch {
+  // a missing or broken Hook log changes no verdict
+}
 try {
   payload = allowing ? {} : JSON.parse(readFileSync(0, "utf8"));
   GIT = realpathSync(gitDir());
@@ -510,15 +541,20 @@ try {
   EDITS = join(GIT, "kc-guard-files-edits");
   if (allowing) {
     allowCommand(process.argv[3]);
-  } else if (SHELL_TOOLS.includes(payload.tool_name)) {
-    onShell(payload.hook_event_name);
-  } else if (EDIT_TOOLS.includes(payload.tool_name)) {
-    onEdit(payload.hook_event_name, payload);
+  } else {
+    if (SHELL_TOOLS.includes(payload.tool_name)) {
+      onShell(payload.hook_event_name);
+    } else if (EDIT_TOOLS.includes(payload.tool_name)) {
+      onEdit(payload.hook_event_name, payload);
+    }
+    note("allow", "");
   }
 } catch (error) {
   if (allowing || EDIT_TOOLS.includes(payload.tool_name)) {
     // The editing tools are never blocked by a failure: they are how a guard file is put back.
-    process.stderr.write(`The guard files check failed: ${error.message}\n`);
+    const reason = `The guard files check failed: ${error.message}`;
+    note("no-verdict", reason);
+    process.stderr.write(`${reason}\n`);
     process.exit(1);
   }
   deny(
@@ -526,5 +562,6 @@ try {
       "Shell commands are denied until it can. Stop and ask Nicklas. In his own terminal he puts " +
       "right or removes what this names. With the folder of the check's records removed, the " +
       "next call accepts the guard files as they are then.",
+    "no-verdict",
   );
 }

@@ -13,6 +13,11 @@
 // Every hook runs for every reading, all at the same time; the reason shown is that of the first
 // deny in list order (readings first, then the list), whichever answered first.
 // Anything this runner cannot do is a deny: any other exit code would let the command run.
+// Each hook's verdict on each reading is also written to the Hook log (lib/hook-log.mjs) before
+// the runner answers: allow, deny (a reason, or a script's deny verdict whatever its exit code) or
+// no-verdict (a timeout, a spawn or load error, no readable verdict, or a script's allow with a
+// non-zero exit). The log changes no answer: it is loaded apart from the other modules and every
+// error in it is ignored.
 import { spawn, spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -25,20 +30,35 @@ import { isMainThread, parentPort, Worker, workerData } from "node:worker_thread
 // KC_RATCHET_TIMEOUT_MS can only lower it.
 const LIMIT_MS = 60_000;
 
-/** The worker thread: judges each job ({ id, url, entry, reading }) and posts its answer. */
+/**
+ * What one hook said on one reading. `reason` is null when it allows, else the reason it denies;
+ * `verdict` and `said` (what the Hook log holds as its reason) say which kind of stop it was, and
+ * `ms` how long it took.
+ */
+function outcome(started, reason, verdict = "no-verdict", said = reason) {
+  return { reason, verdict, said, ms: Math.round(performance.now() - started) };
+}
+
+/** The worker thread: judges each job ({ id, url, entry, reading }) and posts its outcome. */
 async function judgeModules({ jobs, root }) {
   const context = { root, env: process.env };
   await Promise.all(
     jobs.map(async ({ id, url, entry, reading }) => {
-      let reason;
+      const started = performance.now();
+      let answered;
       try {
         const answer = await (await import(url)).judge(reading, context);
-        const readable = answer === null || (typeof answer === "string" && answer !== "");
-        reason = readable ? answer : `Ratchet hook gave no verdict: ${entry}`;
+        if (answer === null) {
+          answered = outcome(started, null, "allow", "");
+        } else if (typeof answer === "string" && answer !== "") {
+          answered = outcome(started, answer, "deny");
+        } else {
+          answered = outcome(started, `Ratchet hook gave no verdict: ${entry}`);
+        }
       } catch (error) {
-        reason = `Ratchet hook failed: ${entry}: ${error?.message}`;
+        answered = outcome(started, `Ratchet hook failed: ${entry}: ${error?.message}`);
       }
-      parentPort.postMessage({ id, reason });
+      parentPort.postMessage({ id, ...answered });
     }),
   );
 }
@@ -56,18 +76,19 @@ function deny(reason) {
   process.exit(2);
 }
 
-/** One script on one reading: `null` when it allows, else the reason it denies. */
+/** One script on one reading: its outcome. */
 function judgeScript({ bash, script, path, reading, root, limit }) {
   return new Promise((resolve) => {
     let stdout = "";
     let done = false;
-    const finish = (reason) => {
+    const finish = (...answer) => {
       if (!done) {
         done = true;
         clearTimeout(timer);
-        resolve(reason);
+        resolve(outcome(started, ...answer));
       }
     };
+    const started = performance.now();
     const child = spawn(bash, [path], { cwd: root, stdio: ["pipe", "pipe", "ignore"] });
     const timer = setTimeout(() => {
       child.kill();
@@ -85,13 +106,13 @@ function judgeScript({ bash, script, path, reading, root, limit }) {
       } catch {
         // fall through: no verdict is a deny
       }
+      const message = typeof verdict?.agent_message === "string" ? verdict.agent_message : "";
       if (status === 0 && verdict?.permission === "allow") {
-        finish(null);
+        finish(null, "allow", "");
+      } else if (verdict?.permission === "deny") {
+        finish(message || `Ratchet hook gave no verdict: ${script}`, "deny", message);
       } else {
-        finish(
-          (typeof verdict?.agent_message === "string" && verdict.agent_message) ||
-            `Ratchet hook gave no verdict: ${script}`,
-        );
+        finish(message || `Ratchet hook gave no verdict: ${script}`);
       }
     });
     child.stdin.on("error", () => {
@@ -102,14 +123,15 @@ function judgeScript({ bash, script, path, reading, root, limit }) {
 }
 
 /**
- * The module jobs ({ entry, reading }), judged in one worker thread: the reason of each, in order.
+ * The module jobs ({ entry, reading }), judged in one worker thread: the outcome of each, in order.
  * A job without an answer when the thread ends, or when the limit passes, is a deny.
  */
 function judgeInThread({ here, root, jobs, limit }) {
   if (jobs.length === 0) {
     return Promise.resolve([]);
   }
-  const reasons = jobs.map(() => undefined);
+  const started = performance.now();
+  const answers = jobs.map(() => undefined);
   const worker = new Worker(fileURLToPath(import.meta.url), {
     workerData: {
       root,
@@ -129,7 +151,9 @@ function judgeInThread({ here, root, jobs, limit }) {
         clearTimeout(timer);
         worker.terminate();
         resolve(
-          reasons.map((reason, id) => (reason === undefined ? unanswered(jobs[id]) : reason)),
+          answers.map((answer, id) =>
+            answer === undefined ? outcome(started, unanswered(jobs[id])) : answer,
+          ),
         );
       }
     };
@@ -138,9 +162,9 @@ function judgeInThread({ here, root, jobs, limit }) {
       limit,
     );
     let left = jobs.length;
-    worker.on("message", ({ id, reason }) => {
-      if (reasons[id] === undefined) {
-        reasons[id] = reason;
+    worker.on("message", ({ id, ...answer }) => {
+      if (answers[id] === undefined) {
+        answers[id] = answer;
         left -= 1;
         if (left === 0) {
           finish(() => null);
@@ -156,6 +180,7 @@ function judgeInThread({ here, root, jobs, limit }) {
 async function main() {
   process.on("uncaughtException", (error) => deny(`Ratchet runner failed: ${error.message}`));
   process.on("unhandledRejection", (error) => deny(`Ratchet runner failed: ${error?.message}`));
+  const hookLog = await import("./lib/hook-log.mjs").catch(() => null);
   try {
     const { normalizeShellCommand, resolveBash, SHELL_TOOLS } = await import("./shell-command.mjs");
     const here = dirname(fileURLToPath(import.meta.url));
@@ -196,7 +221,9 @@ async function main() {
 
     const lowered = Number(process.env.KC_RATCHET_TIMEOUT_MS);
     const limit = lowered > 0 ? Math.min(lowered, LIMIT_MS) : LIMIT_MS;
-    const jobs = readings.flatMap((reading) => ratchets.map((entry) => ({ entry, reading })));
+    const jobs = readings.flatMap((reading, index) =>
+      ratchets.map((entry) => ({ entry, reading, label: index === 0 ? "once" : "twice" })),
+    );
     const modules = jobs.filter(({ entry }) => !isScript(entry));
     const [scripted, judged] = await Promise.all([
       Promise.all(
@@ -208,10 +235,27 @@ async function main() {
       ),
       judgeInThread({ here, root, jobs: modules, limit }),
     ]);
-    const reasons = jobs.map(({ entry }) => (isScript(entry) ? scripted : judged).shift());
-    const reason = reasons.find((found) => found !== null);
-    if (reason !== undefined) {
-      deny(reason);
+    const outcomes = jobs.map(({ entry }) => (isScript(entry) ? scripted : judged).shift());
+    try {
+      const call = hookLog?.describe(payload);
+      jobs.forEach(({ entry, label }, index) => {
+        const { verdict, said, ms } = outcomes[index];
+        hookLog?.record({
+          ...call,
+          event: "PreToolUse",
+          hook: entry,
+          reading: label,
+          verdict,
+          ms,
+          reason: said,
+        });
+      });
+    } catch {
+      // a missing or broken Hook log changes no verdict
+    }
+    const found = outcomes.find((one) => one.reason !== null);
+    if (found !== undefined) {
+      deny(found.reason);
     }
   } catch (error) {
     deny(`Ratchet runner failed: ${error.message}`);

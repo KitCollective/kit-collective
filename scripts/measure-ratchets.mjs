@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 /**
  * How long a shell command waits for the command hooks. A hook ticket runs this before and after
- * its change and shows the medians stay within the limit (harness-v2/14: 2.0 s read once, 3.5 s
- * read twice, on an otherwise idle machine).
+ * its change and shows the medians stay within the limits Nicklas set on 2026-12-07: at most
+ * 3.0 s read once and 5.0 s read twice, on a quiet machine.
  *
  * Usage: node scripts/measure-ratchets.mjs [--runs 10] [--extra-hooks N] [--runner <ratchets.mjs>]
  *   Times the ratchet runner on a harmless Bash command (read once) and a harmless PowerShell

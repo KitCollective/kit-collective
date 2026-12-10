@@ -7,13 +7,40 @@
 // the name at runtime (`node -e`, a script, a child process) gets past it. Docs: docs/agents/scenarios.md.
 // Deny = exit 2 with the message on stderr. Allow = exit 0, no output. A payload or config the hook
 // cannot read is a deny (fail closed), as in ratchets.mjs.
+// Every answer is also written to the Hook log (lib/hook-log.mjs): allow, deny, or no-verdict for
+// an error caught at the bottom. The log is loaded apart from the other modules and changes no
+// answer.
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 
-function deny(reason) {
+let hookLog = null;
+try {
+  hookLog = await import("./lib/hook-log.mjs");
+} catch {
+  // a missing or broken Hook log changes no verdict
+}
+let payload = {};
+
+function note(verdict, reason) {
+  try {
+    hookLog?.record({
+      ...hookLog.describe(payload),
+      event: "PreToolUse",
+      hook: "holdout-guard.mjs",
+      verdict,
+      ms: Math.round(performance.now()),
+      reason,
+    });
+  } catch {
+    // a missing or broken Hook log changes no verdict
+  }
+}
+
+function deny(reason, verdict = "deny") {
+  note(verdict, reason);
   process.stderr.write(
     `${reason}\nThe Holdout is read only through the Scenario CLI: ` +
       "node scripts/scenarios.mjs titles|read --project <name> --milestone <name>\n",
@@ -130,7 +157,7 @@ function decide(payload, name, { SHELL_TOOLS, normalizeShellCommand }) {
 }
 
 try {
-  const payload = JSON.parse(readFileSync(0, "utf8"));
+  payload = JSON.parse(readFileSync(0, "utf8"));
   if (typeof payload !== "object" || payload === null) {
     throw new Error("payload is not an object");
   }
@@ -139,6 +166,7 @@ try {
   if (reason) {
     deny(reason);
   }
+  note("allow", "");
 } catch (error) {
-  deny(`Holdout guard could not read its input: ${error.message}`);
+  deny(`Holdout guard could not read its input: ${error.message}`, "no-verdict");
 }

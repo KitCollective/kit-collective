@@ -1,20 +1,52 @@
 import "./offline-github.mjs";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync } from "node:fs";
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
 const ROOT = join(fileURLToPath(new URL("..", import.meta.url)), "..");
-const HOOK = join(ROOT, ".claude", "hooks", "holdout-guard.mjs");
+// The whole file is run again with the Hook log unwritable ("file"), with its module left out
+// ("missing") and with a module whose functions throw ("throws"): no existing test may change for
+// any of them (ops/01).
+const LOG_MODE = process.env.KC_TEST_HOOK_LOG;
+const LOGS = mkdtempSync(join(tmpdir(), "holdout-log-"));
+const NOT_A_FOLDER = join(LOGS, "a-file-not-a-folder");
+writeFileSync(NOT_A_FOLDER, "not a folder");
+let HOOK = join(ROOT, ".claude", "hooks", "holdout-guard.mjs");
+if (LOG_MODE === "missing" || LOG_MODE === "throws") {
+  const copy = mkdtempSync(join(tmpdir(), "holdout-copy-"));
+  mkdirSync(join(copy, ".claude", "hooks", "lib"), { recursive: true });
+  for (const file of ["holdout-guard.mjs", "shell-command.mjs"]) {
+    cpSync(join(ROOT, ".claude", "hooks", file), join(copy, ".claude", "hooks", file));
+  }
+  if (LOG_MODE === "throws") {
+    writeFileSync(
+      join(copy, ".claude", "hooks", "lib", "hook-log.mjs"),
+      'export function record() { throw new Error("broken"); }\nexport function describe() { throw new Error("broken"); }\n',
+    );
+  }
+  cpSync(join(ROOT, "factory.config.json"), join(copy, "factory.config.json"));
+  HOOK = join(copy, ".claude", "hooks", "holdout-guard.mjs");
+}
 const CLI = 'node scripts/scenarios.mjs read --project "Holdout Scenarios" --milestone Fixture';
 
 /** Feeds the hook one PreToolUse payload (or raw stdin) and returns the exit status and stderr. */
-function guard(input, { raw = false } = {}) {
+function guard(input, { raw = false, logDir } = {}) {
+  const hookLog = LOG_MODE === "file" ? NOT_A_FOLDER : (logDir ?? join(LOGS, "shared"));
   const result = spawnSync(process.execPath, [HOOK], {
     encoding: "utf8",
+    env: { ...process.env, KC_HOOK_LOG_DIR: hookLog },
     input: raw ? input : JSON.stringify({ hook_event_name: "PreToolUse", cwd: ROOT, ...input }),
   });
   return { status: result.status, stderr: result.stderr, stdout: result.stdout };
@@ -223,3 +255,111 @@ test("PowerShell and Monitor: ordinary calls are allowed", () => {
     "Monitor",
   );
 });
+
+// The Hook log (ops/01, seam 2): one line per call, whatever the verdict.
+const skip = LOG_MODE !== undefined;
+
+/** A folder of its own for one test's Hook log, and what the guard wrote there. */
+function logged() {
+  const logDir = mkdtempSync(join(LOGS, "case-"));
+  const lines = () =>
+    existsSync(logDir)
+      ? readdirSync(logDir)
+          .flatMap((day) => readFileSync(join(logDir, day), "utf8").split("\n"))
+          .filter(Boolean)
+          .map((line) => JSON.parse(line))
+      : [];
+  return { logDir, lines };
+}
+
+test("Hook log: an allowed and a denied call each write their line", { skip }, () => {
+  const { logDir, lines } = logged();
+  const cwd = ROOT;
+  const ok = guard(
+    { tool_name: "Read", cwd, session_id: "s9", tool_input: { file_path: "docs/a.md" } },
+    { logDir },
+  );
+  const no = guard(
+    {
+      tool_name: "Bash",
+      cwd,
+      session_id: "s9",
+      tool_input: { command: "cat ../kit-scenarios/x.md" },
+    },
+    { logDir },
+  );
+  assert.equal(ok.status, 0);
+  assert.equal(no.status, 2);
+  const [allow, deny, ...rest] = lines();
+  assert.equal(rest.length, 0);
+  assert.deepEqual(
+    [allow.verdict, allow.tool, allow.command, allow.reason],
+    ["allow", "Read", "docs/a.md", ""],
+  );
+  assert.deepEqual(
+    [deny.verdict, deny.tool, deny.command],
+    ["deny", "Bash", "cat ../kit-scenarios/x.md"],
+  );
+  assert.match(deny.reason, /^A path inside the Holdout \(kit-scenarios\) is denied: /);
+  assert.ok(!deny.reason.includes("\n"), "the first line only");
+  for (const line of [allow, deny]) {
+    assert.equal(line.hook, "holdout-guard.mjs");
+    assert.equal(line.event, "PreToolUse");
+    assert.equal(line.session, "s9");
+    assert.equal(line.reading, "");
+    assert.equal(typeof line.ms, "number");
+  }
+});
+
+test("Hook log: Grep writes its pattern and path, and a tool the guard does not watch is an allow", {
+  skip,
+}, () => {
+  const { logDir, lines } = logged();
+  guard({ tool_name: "Grep", tool_input: { pattern: "needle", path: "docs" } }, { logDir });
+  guard({ tool_name: "Glob", tool_input: { pattern: "*.md" } }, { logDir });
+  const [grepLine, globLine, ...rest] = lines();
+  assert.equal(rest.length, 0);
+  assert.deepEqual(
+    [grepLine.tool, grepLine.command, grepLine.verdict],
+    ["Grep", "needle docs", "allow"],
+  );
+  assert.deepEqual([globLine.tool, globLine.command, globLine.verdict], ["Glob", "", "allow"]);
+});
+
+test("Hook log: an error inside the guard writes no-verdict and the guard answers as before", {
+  skip,
+}, () => {
+  for (const [label, input] of [
+    ["not json", "not json"],
+    ["not an object", "null"],
+  ]) {
+    const { logDir, lines } = logged();
+    const result = guard(input, { raw: true, logDir });
+    assert.equal(result.status, 2, label);
+    assert.match(result.stderr, /^Holdout guard could not read its input: /);
+    const [line, ...rest] = lines();
+    assert.equal(rest.length, 0, label);
+    assert.equal(line.verdict, "no-verdict", label);
+    assert.equal(line.hook, "holdout-guard.mjs");
+    assert.match(line.reason, /^Holdout guard could not read its input: /);
+    assert.equal(typeof line.ms, "number");
+  }
+});
+
+// Run again with the Hook log unwritable and with its module left out: every test of this file
+// holds unchanged, so a log that cannot be written never changes a verdict.
+if (LOG_MODE === undefined) {
+  const modes = { file: "folder a file", missing: "module left out", throws: "module throwing" };
+  for (const [mode, name] of Object.entries(modes)) {
+    test(`every test of this file holds again with the Hook log ${name}`, async () => {
+      const { NODE_TEST_CONTEXT: _context, ...env } = process.env;
+      const run = spawnSync(process.execPath, [fileURLToPath(import.meta.url)], {
+        env: { ...env, KC_TEST_HOOK_LOG: mode },
+        encoding: "utf8",
+        maxBuffer: 64 * 2 ** 20,
+      });
+      const failed = `${run.stdout}`.split("\n").filter((line) => /^\s*not ok/.test(line));
+      assert.equal(run.status, 0, failed.join("\n"));
+    });
+  }
+}

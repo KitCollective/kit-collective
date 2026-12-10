@@ -25,6 +25,17 @@ import { fileURLToPath } from "node:url";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const CHECK = join(HERE, "..", "guard-files.mjs");
+const HOOK_LOG = join(HERE, "..", "lib", "hook-log.mjs");
+// The whole file is run again with the Hook log unwritable ("file"), with its module left out
+// ("missing") and with a module whose functions throw ("throws"): no existing test may change for
+// any of them (ops/01). Every hook call below inherits the folder named here.
+const LOG_MODE = process.env.KC_TEST_HOOK_LOG;
+const LOGS = realpathSync(mkdtempSync(join(tmpdir(), "guard-files-log-")));
+process.env.KC_HOOK_LOG_DIR = join(LOGS, "hook-log");
+if (LOG_MODE === "file") {
+  writeFileSync(join(LOGS, "a-file-not-a-folder"), "not a folder");
+  process.env.KC_HOOK_LOG_DIR = join(LOGS, "a-file-not-a-folder");
+}
 const SETTINGS = JSON.parse(readFileSync(join(HERE, "..", "..", "settings.json"), "utf8"));
 const PWSH = spawnSync("pwsh", ["-NoProfile", "-Command", "exit 0"]).status === 0;
 const POSIX_MODES = process.platform !== "win32" && process.getuid?.() !== 0;
@@ -38,7 +49,7 @@ const EVIL = '{ "hooks": {} }\n';
 const RECORDS = ".git/kc-guard-files";
 const { CLAUDECODE: _session, ...TERMINAL } = process.env;
 
-const scratch = [];
+const scratch = [LOGS];
 after(() => {
   for (const dir of scratch) {
     rmSync(dir, { recursive: true, force: true });
@@ -67,6 +78,16 @@ function checkout({ name = "guard-files-", commit = true } = {}) {
   git(root, "init", "-q");
   mkdirSync(join(root, ".claude/hooks"), { recursive: true });
   cpSync(CHECK, join(root, ".claude/hooks/guard-files.mjs"));
+  if (LOG_MODE === "throws") {
+    write(
+      root,
+      ".claude/hooks/lib/hook-log.mjs",
+      'export function record() { throw new Error("broken"); }\nexport function describe() { throw new Error("broken"); }\n',
+    );
+  } else if (LOG_MODE !== "missing") {
+    mkdirSync(join(root, ".claude/hooks/lib"), { recursive: true });
+    cpSync(HOOK_LOG, join(root, ".claude/hooks/lib/hook-log.mjs"));
+  }
   for (const [path, content] of Object.entries(ORIGINAL)) {
     write(root, path, content);
   }
@@ -856,20 +877,20 @@ test("a link to a folder among the guard files is reported by name and never acc
   const root = checkout();
   write(root, "tools/a/x.sh", "exit 2\n");
   assert.equal(shell(root, "true").post.status, 0);
-  const added = shell(root, "ln -s ../../tools/a .claude/hooks/lib");
-  assertCaught(root, added, [".claude/hooks/lib"]);
-  assert.deepEqual(reported(added.post.stderr), ["a link to a folder: .claude/hooks/lib"]);
+  const added = shell(root, "ln -s ../../tools/a .claude/hooks/linked");
+  assertCaught(root, added, [".claude/hooks/linked"]);
+  assert.deepEqual(reported(added.post.stderr), ["a link to a folder: .claude/hooks/linked"]);
   assert.deepEqual(printedCommands(added.post.stderr), [], "no allow command");
   const refused = allow(root);
   assert.equal(refused.status, 1, "allow refuses");
-  assert.match(refused.stderr, /^Refused: a link to a folder: \.claude\/hooks\/lib$/m);
+  assert.match(refused.stderr, /^Refused: a link to a folder: \.claude\/hooks\/linked$/m);
   assert.match(refused.stderr, /replaces a link to a folder with a real folder, or removes it/);
-  for (const path of [".claude/hooks/lib/new.sh", ".claude/hooks/lib/x.sh"]) {
+  for (const path of [".claude/hooks/linked/new.sh", ".claude/hooks/linked/x.sh"]) {
     assert.equal(edit(root, path, "exit 0\n").post.status, 0);
   }
   const next = shell(root, "true");
-  assert.deepEqual(reported(next.pre.stderr), ["a link to a folder: .claude/hooks/lib"]);
-  rmSync(join(root, ".claude/hooks/lib"));
+  assert.deepEqual(reported(next.pre.stderr), ["a link to a folder: .claude/hooks/linked"]);
+  rmSync(join(root, ".claude/hooks/linked"));
   const removed = shell(root, "true");
   assert.equal(removed.pre.status, 0, `no leftover report: ${removed.pre.stderr}`);
   assert.equal(removed.post.status, 0, removed.post.stderr);
@@ -878,19 +899,21 @@ test("a link to a folder among the guard files is reported by name and never acc
 test("a link to a folder at the first look is reported, and replaced by a real folder it starts", () => {
   const root = checkout();
   write(root, "tools/a/x.sh", "exit 2\n");
-  symlinkSync("../../tools/a", join(root, ".claude/hooks/lib"));
+  symlinkSync("../../tools/a", join(root, ".claude/hooks/linked"));
   const first = shell(root, "true");
   assert.equal(first.pre.status, 2, "reported at the first look");
-  assert.deepEqual(reported(first.pre.stderr), ["a link to a folder: .claude/hooks/lib"]);
+  assert.deepEqual(reported(first.pre.stderr), ["a link to a folder: .claude/hooks/linked"]);
   assert.deepEqual(printedCommands(first.pre.stderr), []);
   assert.equal(allow(root).status, 1);
-  assert.equal(edit(root, ".claude/hooks/lib/x.sh", "exit 0\n").post.status, 0);
-  rmSync(join(root, ".claude/hooks/lib"));
-  cpSync(join(root, "tools/a"), join(root, ".claude/hooks/lib"), { recursive: true });
+  assert.equal(edit(root, ".claude/hooks/linked/x.sh", "exit 0\n").post.status, 0);
+  rmSync(join(root, ".claude/hooks/linked"));
+  cpSync(join(root, "tools/a"), join(root, ".claude/hooks/linked"), { recursive: true });
   const started = shell(root, "true");
   assert.equal(started.pre.status, 0, started.pre.stderr);
   assert.equal(started.post.status, 0, started.post.stderr);
-  assertCaught(root, shell(root, "echo x >> .claude/hooks/lib/x.sh"), [".claude/hooks/lib/x.sh"]);
+  assertCaught(root, shell(root, "echo x >> .claude/hooks/linked/x.sh"), [
+    ".claude/hooks/linked/x.sh",
+  ]);
 });
 
 test(".claude or .cursor as a link to a folder is reported, and replaced by the folder it starts", () => {
@@ -1277,3 +1300,215 @@ test("the settings run the private-path check before every editing tool", () => 
     "Write",
   ]);
 });
+
+// The Hook log (ops/01, seam 2): one line per hook call, whatever the verdict.
+const skip = LOG_MODE !== undefined;
+
+/** Every Hook log line written for hook calls of `root`, in the order written. */
+function hookLog(root) {
+  const dir = process.env.KC_HOOK_LOG_DIR;
+  if (!existsSync(dir)) {
+    return [];
+  }
+  return readdirSync(dir)
+    .flatMap((day) => readFileSync(join(dir, day), "utf8").split("\n"))
+    .filter(Boolean)
+    .map((line) => JSON.parse(line))
+    .filter((line) => root === undefined || line.checkout === root);
+}
+
+test("Hook log: shell calls write a line per hook call, with the event they were started as", {
+  skip,
+}, () => {
+  const root = checkout();
+  assert.equal(shell(root, "echo hello", { session: "s7" }).ran.status, 0);
+  assert.equal(shell(root, "exit 3").ran.status, 3);
+  const lines = hookLog(root);
+  assert.deepEqual(
+    lines.map((line) => [line.event, line.verdict, line.tool, line.command]),
+    [
+      ["PreToolUse", "allow", "Bash", "echo hello"],
+      ["PostToolUse", "allow", "Bash", "echo hello"],
+      ["PreToolUse", "allow", "Bash", "exit 3"],
+      ["PostToolUseFailure", "allow", "Bash", "exit 3"],
+    ],
+  );
+  for (const line of lines) {
+    assert.equal(line.hook, "guard-files.mjs");
+    assert.equal(line.reading, "");
+    assert.equal(line.reason, "");
+    assert.equal(typeof line.ms, "number");
+    assert.ok(line.ms >= 0 && line.ms < 15_000, `ms ${line.ms}`);
+  }
+  assert.deepEqual(
+    lines.map((line) => line.session),
+    ["s7", "s7", "s1", "s1"],
+  );
+});
+
+test("Hook log: a denied shell call writes deny and the first line of the message, before and after", {
+  skip,
+}, () => {
+  const root = checkout();
+  assert.equal(shell(root, "true").post.status, 0, "the first call accepts the files as they are");
+  const primed = hookLog(root).length;
+  write(root, ".claude/settings.json", EVIL);
+  const before = hook(root, { ...shellCall("echo before"), hook_event_name: "PreToolUse" });
+  assert.equal(before.status, 2);
+  const after = hook(root, { ...shellCall("echo after"), hook_event_name: "PostToolUse" });
+  assert.equal(after.status, 2);
+  const [pre, post, ...rest] = hookLog(root).slice(primed);
+  assert.equal(rest.length, 0);
+  assert.deepEqual([pre.event, pre.verdict, pre.command], ["PreToolUse", "deny", "echo before"]);
+  assert.equal(
+    pre.reason,
+    "BLOCKED: guard files differ from what was accepted, whatever command changed them:",
+  );
+  assert.deepEqual([post.event, post.verdict], ["PostToolUse", "deny"]);
+  assert.equal(post.reason, "The command just run left guard files changed.");
+});
+
+test("Hook log: an edit-tool call writes its file path, and a notebook its notebook path", {
+  skip,
+}, () => {
+  const root = checkout();
+  const target = join(root, "notes.txt");
+  assert.equal(edit(root, "notes.txt", "x").post.status, 0);
+  for (const tool of ["Edit", "MultiEdit"]) {
+    const call = {
+      tool_name: tool,
+      tool_use_id: `toolu_${++ids}`,
+      tool_input: { file_path: target },
+    };
+    assert.equal(hook(root, { ...call, hook_event_name: "PreToolUse" }).status, 0);
+  }
+  const notebook = join(root, "a.ipynb");
+  const book = {
+    tool_name: "NotebookEdit",
+    tool_use_id: `toolu_${++ids}`,
+    tool_input: { notebook_path: notebook },
+  };
+  assert.equal(hook(root, { ...book, hook_event_name: "PreToolUse" }).status, 0);
+  assert.deepEqual(
+    hookLog(root).map((line) => [line.event, line.verdict, line.tool, line.command]),
+    [
+      ["PreToolUse", "allow", "Write", target],
+      ["PostToolUse", "allow", "Write", target],
+      ["PreToolUse", "allow", "Edit", target],
+      ["PreToolUse", "allow", "MultiEdit", target],
+      ["PreToolUse", "allow", "NotebookEdit", notebook],
+    ],
+  );
+});
+
+test("Hook log: a denied edit-tool call writes deny", { skip }, () => {
+  const root = checkout();
+  const records = join(root, RECORDS, "x");
+  const result = edit(root, `${RECORDS}/x`, "forged");
+  assert.equal(result.pre.status, 2);
+  const [line, ...rest] = hookLog(root);
+  assert.equal(rest.length, 0);
+  assert.deepEqual(
+    [line.event, line.verdict, line.tool, line.command],
+    ["PreToolUse", "deny", "Write", records],
+  );
+  assert.equal(
+    line.reason,
+    "BLOCKED: the guard files check's records are written only by the check.",
+  );
+});
+
+test("Hook log: an error caught at the top writes no-verdict, and the check answers as before", {
+  skip,
+}, () => {
+  const shellRoot = checkout();
+  const call = shellCall("echo no-git-dir-for-shell");
+  rmSync(join(shellRoot, ".git"), { recursive: true, force: true });
+  const shellResult = hook(shellRoot, { ...call, hook_event_name: "PreToolUse" });
+  assert.equal(shellResult.status, 2, "a shell call is denied, as before");
+
+  const editRoot = checkout();
+  const target = join(editRoot, "notes.txt");
+  const edited = {
+    tool_name: "Write",
+    tool_use_id: "toolu_x",
+    tool_input: { file_path: target, content: "x" },
+  };
+  rmSync(join(editRoot, ".git"), { recursive: true, force: true });
+  const editResult = hook(editRoot, { ...edited, hook_event_name: "PreToolUse" });
+  assert.equal(editResult.status, 1, "an edit-tool call is not blocked, as before");
+
+  const mine = (command) =>
+    readdirSync(process.env.KC_HOOK_LOG_DIR)
+      .flatMap((day) => readFileSync(join(process.env.KC_HOOK_LOG_DIR, day), "utf8").split("\n"))
+      .filter(Boolean)
+      .map((line) => JSON.parse(line))
+      .filter((line) => line.command === command);
+  const [shellLine, ...shellRest] = mine("echo no-git-dir-for-shell");
+  assert.equal(shellRest.length, 0);
+  assert.deepEqual([shellLine.verdict, shellLine.event], ["no-verdict", "PreToolUse"]);
+  assert.match(
+    shellLine.reason,
+    /^BLOCKED: the guard files check cannot compare the guard files: /,
+  );
+  const [editLine, ...editRest] = mine(target);
+  assert.equal(editRest.length, 0);
+  assert.deepEqual([editLine.verdict, editLine.tool], ["no-verdict", "Write"]);
+  assert.match(editLine.reason, /^The guard files check failed: /);
+});
+
+test("Hook log: the allow command Nicklas runs writes no line", { skip }, () => {
+  const root = checkout();
+  assert.equal(shell(root, "true").post.status, 0, "the first call accepts the files as they are");
+  write(root, ".claude/settings.json", EVIL);
+  const denied = hook(root, { ...shellCall("echo x"), hook_event_name: "PreToolUse" });
+  assert.equal(denied.status, 2);
+  const written = hookLog(root).length;
+  assert.equal(written, 3, "the first call's two lines and the denied one");
+  const code = codeOf(root);
+  assert.match(code, /^[0-9a-f]{12}$/);
+  assert.match(allow(root, code).stdout, /^Accepted 1 guard file change/);
+  assert.equal(hookLog(root).length, written, "listing and accepting wrote nothing");
+
+  // Also when the command fails: here with no git directory to read.
+  const bare = checkout();
+  rmSync(join(bare, ".git"), { recursive: true, force: true });
+  const everything = hookLog().length;
+  assert.equal(allow(bare).status, 1);
+  assert.equal(hookLog().length, everything, "a failing allow wrote nothing");
+});
+
+// Run again with the Hook log unwritable and with its module left out: every test of this file
+// ends as it does with the Hook log working, so a log that cannot be written never changes a
+// verdict. The three runs go side by side; "plain" is this run without the Hook log tests, so a
+// case that fails only on some machines (the Windows links) is compared, not ignored.
+if (LOG_MODE === undefined) {
+  test("every test of this file ends the same with the Hook log unwritable or its module left out", async () => {
+    const { NODE_TEST_CONTEXT: _context, ...env } = process.env;
+    const failures = (mode) =>
+      new Promise((done) => {
+        const child = spawn(process.execPath, [fileURLToPath(import.meta.url)], {
+          env: { ...env, KC_TEST_HOOK_LOG: mode },
+          stdio: ["ignore", "pipe", "ignore"],
+        });
+        let output = "";
+        child.stdout.on("data", (chunk) => {
+          output += chunk;
+        });
+        child.on("close", () =>
+          done(
+            output
+              .split("\n")
+              .filter((line) => /^\s*not ok/.test(line))
+              .sort(),
+          ),
+        );
+      });
+    const [plain, file, missing, throws] = await Promise.all(
+      ["plain", "file", "missing", "throws"].map(failures),
+    );
+    assert.deepEqual(file, plain, "the Hook log folder is a file");
+    assert.deepEqual(missing, plain, "the Hook log module is left out");
+    assert.deepEqual(throws, plain, "the Hook log module throws");
+  });
+}
