@@ -104,7 +104,8 @@ const DEVELOPMENT_MS = 20_000;
 const HISTORY_MS = 3_000;
 const HISTORY_COMMITS = 50;
 // What git inherits from the hook's environment; everything else, every GIT_* included, is dropped.
-const KEPT_ENV = /^(path|pathext|systemroot|windir|comspec|temp|tmp|tmpdir|(https?|all|no)_proxy)$/i;
+const KEPT_ENV =
+  /^(path|pathext|systemroot|windir|comspec|temp|tmp|tmpdir|(https?|all|no)_proxy)$/i;
 const REGULAR_MODES = ["100644", "100755"];
 
 let GIT;
@@ -536,7 +537,17 @@ function developmentTip() {
       throw new Error("the answer names no commit");
     }
     const tree = new Map();
-    const listed = run("ls-tree", "-r", "-z", "--full-tree", tip, "--", ".claude", ".cursor", ".githooks");
+    const listed = run(
+      "ls-tree",
+      "-r",
+      "-z",
+      "--full-tree",
+      tip,
+      "--",
+      ".claude",
+      ".cursor",
+      ".githooks",
+    );
     for (const line of listed.split("\0").filter(Boolean)) {
       const [, mode, type, id, path] = /^(\d+) (\w+) ([0-9a-f]+)\t(.*)$/s.exec(line) ?? [];
       if (path === undefined) {
@@ -605,7 +616,10 @@ function localHistory(paths) {
       fields.forEach((field, i) => {
         const [, older, newer] = /^\s*:\d+ \d+ ([0-9a-f]+) ([0-9a-f]+) /.exec(field) ?? [];
         if (newer) {
-          ids.get(fields[i + 1])?.add(older).add(newer);
+          ids
+            .get(fields[i + 1])
+            ?.add(older)
+            .add(newer);
         }
       });
     });

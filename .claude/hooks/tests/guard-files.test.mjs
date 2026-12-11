@@ -1577,14 +1577,19 @@ function assertNotMerged(root, path = GUARDED, options = {}) {
   assert.equal(next.pre.status, 2, "the next command is denied");
   assert.match(
     next.pre.stderr,
-    new RegExp(`^  not merged(, a newer merged version exists on development)?: ${escaped(path)}$`, "m"),
+    new RegExp(
+      `^  not merged(, a newer merged version exists on development)?: ${escaped(path)}$`,
+      "m",
+    ),
   );
   return next.pre;
 }
 
 /** Every record of the check, by name, with its content. */
 const records = (root) =>
-  Object.fromEntries(readdirSync(join(root, RECORDS)).map((n) => [n, read(root, `${RECORDS}/${n}`)]));
+  Object.fromEntries(
+    readdirSync(join(root, RECORDS)).map((n) => [n, read(root, `${RECORDS}/${n}`)]),
+  );
 
 test("the check asks development at the product repository's fixed URL", () => {
   const source = readFileSync(CHECK, "utf8");
@@ -1714,7 +1719,10 @@ test("an older development commit cannot bring back older guard content", () => 
   assert.equal(next.pre.status, 2);
   assert.match(
     next.pre.stderr,
-    new RegExp(`^  not merged, a newer merged version exists on development: ${escaped(GUARDED)}$`, "m"),
+    new RegExp(
+      `^  not merged, a newer merged version exists on development: ${escaped(GUARDED)}$`,
+      "m",
+    ),
   );
   assert.match(next.pre.stderr, /do not approve/);
 });
@@ -1725,7 +1733,10 @@ test("a mixed change accepts nothing and names the merged and the unmerged file"
   const kept = records(root);
   const result = shell(root, `${FAST_FORWARD} && printf '{}\\n' > .claude/settings.json`);
   assert.equal(result.post.status, 2);
-  assert.match(result.post.stderr, new RegExp(`^  merged on development: ${escaped(GUARDED)}$`, "m"));
+  assert.match(
+    result.post.stderr,
+    new RegExp(`^  merged on development: ${escaped(GUARDED)}$`, "m"),
+  );
   assert.match(result.post.stderr, /^ {2}not merged: \.claude\/settings\.json$/m);
   assert.match(result.post.stderr, /Nothing was accepted/);
   assert.deepEqual(records(root), kept, "no record changed");
@@ -1776,7 +1787,10 @@ test("a guard file removed on development is accepted as removed; a link is neve
   merge(remote, {}, { links: { ".claude/hooks/linked.sh": "protect-ratchet.sh" } });
   const linked = shell(root, FAST_FORWARD);
   assert.equal(linked.post.status, 2, "a link merged on development is not accepted");
-  assert.match(linked.post.stderr, /^ {2}never accepted, not a regular file: \.claude\/hooks\/linked\.sh$/m);
+  assert.match(
+    linked.post.stderr,
+    /^ {2}never accepted, not a regular file: \.claude\/hooks\/linked\.sh$/m,
+  );
 
   const other = folder("guard-files-target-");
   write(other, "same.sh", read(root, ".claude/hooks/ratchets.json"));
@@ -1784,7 +1798,10 @@ test("a guard file removed on development is accepted as removed; a link is neve
   symlinkSync(join(other, "same.sh"), join(root, ".claude/hooks/ratchets.json"));
   const next = shell(root, "true");
   assert.equal(next.pre.status, 2, "a link to a file with the merged content is not accepted");
-  assert.match(next.pre.stderr, /^ {2}never accepted, not a regular file: \.claude\/hooks\/ratchets\.json$/m);
+  assert.match(
+    next.pre.stderr,
+    /^ {2}never accepted, not a regular file: \.claude\/hooks\/ratchets\.json$/m,
+  );
 });
 
 test("a linked worktree accepts a fast-forward merged on development", () => {
@@ -1849,10 +1866,7 @@ test("Hook log: an accept as merged on development writes one allow line with fi
   const lines = hookLog(root).slice(before);
   assert.equal(lines.length, 1);
   assert.equal(lines[0].verdict, "allow");
-  assert.equal(
-    lines[0].reason,
-    `accepted as merged on development at ${tip}: ${GUARDED}`,
-  );
+  assert.equal(lines[0].reason, `accepted as merged on development at ${tip}: ${GUARDED}`);
 });
 
 const ONLINE =
