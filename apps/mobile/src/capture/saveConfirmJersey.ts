@@ -33,10 +33,12 @@ export type ConfirmSaveOutcome =
   /** `offline`: the request never reached the API. */
   | { status: "error"; offline?: boolean };
 
+type SavedSelection = Omit<Parameters<typeof resolveVisionSaveAction>[0], "status" | "suggestions">;
+
 async function logVisionSave(
   accessToken: string,
   jobId: string,
-  draft: CaptureJerseyDraft,
+  selected: SavedSelection,
   userJerseyId: string,
 ): Promise<void> {
   try {
@@ -44,10 +46,7 @@ async function logVisionSave(
     const resolved = resolveVisionSaveAction({
       status: job.status,
       suggestions: job.suggestions,
-      selectedClubId: draft.clubId ?? undefined,
-      selectedNationalTeamId: draft.nationalTeamId ?? undefined,
-      selectedSeasonId: draft.seasonId,
-      selectedKitType: draft.kitType,
+      ...selected,
     });
     await logVisionAction(accessToken, {
       jobId,
@@ -132,7 +131,17 @@ export async function saveConfirmJersey(input: {
     if (jobIdForLog) {
       // Not awaited: the jersey is saved, and a slow or failing Vision log must not hold the
       // Saved sheet or the next jersey of a hang-up (ENG-34).
-      void logVisionSave(input.accessToken, jobIdForLog, input.draft, response.jersey.id);
+      void logVisionSave(
+        input.accessToken,
+        jobIdForLog,
+        {
+          selectedClubId: input.draft.clubId ?? undefined,
+          selectedNationalTeamId: input.draft.nationalTeamId ?? undefined,
+          selectedSeasonId: input.draft.seasonId,
+          selectedKitType: input.draft.kitType,
+        },
+        response.jersey.id,
+      );
     }
 
     markJerseySaved();
