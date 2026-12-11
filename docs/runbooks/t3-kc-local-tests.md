@@ -84,12 +84,12 @@ running (`pgrep -af 'vitest|turbo'`), wait.
 From the worktree root:
 
 ```bash
-cp -n .env.test.example .env.test          # once per worktree; placeholders, git-ignored
-set -a; . ./.env.test; set +a              # export it into this shell only
+[ -e .env.test ] || cp .env.test.example .env.test   # once per worktree; placeholders, git-ignored
+set -a; . ./.env.test; set +a                         # export it into this shell only
 pnpm install --frozen-lockfile
-pnpm build --env-mode=loose
+pnpm build
 pnpm typecheck
-pnpm test --env-mode=loose
+pnpm test
 pnpm format:check
 pnpm lint:anti-slop
 ```
@@ -98,9 +98,10 @@ Notes:
 
 - `pnpm typecheck` needs the build first: the packages import each other's `dist`.
 - `pnpm test` is `turbo run test --concurrency=1`. Turbo runs tasks in strict environment mode and
-  hides every variable `turbo.json` does not declare, so a plain `pnpm test` would never hand
-  the test URLs to the tests, which then fall back to `kit:kit@localhost:5432` and fail without a
-  TCP server. `--env-mode=loose` passes the shell environment through.
+  hides every variable `turbo.json` does not declare, so without `TURBO_ENV_MODE=loose` (set in
+  `.env.test.example`) the test URLs never reach the tests, which then fall back to
+  `kit:kit@localhost:5432` and fail without a TCP server. Do not pass `--env-mode=loose` to
+  `pnpm test`: pnpm rejects the option.
 - Do not source `.env` (the product and lane file) in the same shell. The test variables must be
   the only database settings in the environment.
 - The values in `.env.test.example` are placeholders copied from CI. Put no real secret in
