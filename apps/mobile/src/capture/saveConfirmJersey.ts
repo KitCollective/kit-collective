@@ -33,6 +33,35 @@ export type ConfirmSaveOutcome =
   /** `offline`: the request never reached the API. */
   | { status: "error"; offline?: boolean };
 
+async function logVisionSave(
+  accessToken: string,
+  jobId: string,
+  draft: CaptureJerseyDraft,
+  userJerseyId: string,
+): Promise<void> {
+  try {
+    const job: VisionJobResponse = await fetchVisionJob(accessToken, jobId);
+    const resolved = resolveVisionSaveAction({
+      status: job.status,
+      suggestions: job.suggestions,
+      selectedClubId: draft.clubId ?? undefined,
+      selectedNationalTeamId: draft.nationalTeamId ?? undefined,
+      selectedSeasonId: draft.seasonId,
+      selectedKitType: draft.kitType,
+    });
+    await logVisionAction(accessToken, {
+      jobId,
+      action: resolved.action,
+      userJerseyId,
+      clubId: resolved.clubId,
+      seasonId: resolved.seasonId,
+      type: resolved.type,
+    });
+  } catch {
+    // The log is best effort; the jersey is already saved.
+  }
+}
+
 export async function saveConfirmJersey(input: {
   draft: CaptureJerseyDraft;
   sessionId: string;
@@ -101,28 +130,9 @@ export async function saveConfirmJersey(input: {
 
     const jobIdForLog = response.visionJobId ?? input.visionJobId;
     if (jobIdForLog) {
-      try {
-        const job: VisionJobResponse = await fetchVisionJob(input.accessToken, jobIdForLog);
-        const resolved = resolveVisionSaveAction({
-          status: job.status,
-          suggestions: job.suggestions,
-          selectedClubId: input.draft.clubId ?? undefined,
-          selectedNationalTeamId: input.draft.nationalTeamId ?? undefined,
-          selectedSeasonId: input.draft.seasonId,
-          selectedKitType: input.draft.kitType,
-        });
-
-        await logVisionAction(input.accessToken, {
-          jobId: jobIdForLog,
-          action: resolved.action,
-          userJerseyId: response.jersey.id,
-          clubId: resolved.clubId,
-          seasonId: resolved.seasonId,
-          type: resolved.type,
-        });
-      } catch {
-        // Logging must not block navigation after Save.
-      }
+      // Not awaited: the jersey is saved, and a slow or failing Vision log must not hold the
+      // Saved sheet or the next jersey of a hang-up (ENG-34).
+      void logVisionSave(input.accessToken, jobIdForLog, input.draft, response.jersey.id);
     }
 
     markJerseySaved();
