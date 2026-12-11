@@ -123,6 +123,21 @@ describe("decideStarts reasons for not starting", () => {
     });
   });
 
+  test("write scope overlaps a run that is not waiting, such as an open pull request", () => {
+    expect(
+      decideStarts(
+        state({
+          machines: [{ name: "t3-kc", capacity: 2 }],
+          tickets: [ticket("a", { writeScope: ["apps/sam/src/x.ts"] })],
+          runs: [run("pr-1", "t3-kc", { writeScope: ["apps/sam/**"] })],
+        }),
+      ),
+    ).toEqual({
+      starts: [],
+      skipped: [{ ticketId: "a", reason: { kind: "write-scope-overlap", with: "pr-1" } }],
+    });
+  });
+
   test("write scope overlaps a ticket chosen earlier in the same pass", () => {
     expect(
       decideStarts(

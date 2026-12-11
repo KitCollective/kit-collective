@@ -10,12 +10,10 @@ export function writeScopesOverlap(a: readonly string[], b: readonly string[]): 
   return left.some((x) => right.some((y) => globsOverlap(x, y)));
 }
 
-const COMPANION_ROOTS = ["apps/", "packages/", "**/"];
-
+/** The same rule as isCompanionPath in scripts/lib/pr-write-scope.mjs, read on a glob. */
 function isCompanion(glob: string): boolean {
-  if (!COMPANION_ROOTS.some((root) => glob.startsWith(root))) return false;
-  const segments = glob.split("/");
-  return segments.includes("tests") || (segments.at(-1) ?? "").includes(".test.");
+  if (!/^(apps|packages)\//.test(glob)) return false;
+  return /\/tests\//.test(glob) || /\.test\.[cm]?[jt]sx?$/.test(glob);
 }
 
 function globsOverlap(a: string, b: string): boolean {

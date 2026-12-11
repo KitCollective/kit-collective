@@ -34,15 +34,27 @@ describe("writeScopesOverlap", () => {
   });
 
   test.each([
-    ["a tests folder glob", "**/tests/**"],
     ["a tests folder under apps", "apps/sam/tests/**"],
-    ["a test file under packages", "packages/kit/src/*.test.ts"],
+    ["a test file glob under packages", "packages/kit/src/*.test.ts"],
+    ["a tsx test file", "packages/kit/src/foo.test.tsx"],
+    ["an mts test file", "apps/sam/src/x.test.mts"],
   ])("ignores %s: companion test paths never count", (_name, companion) => {
     expect(writeScopesOverlap([companion], ["**"])).toBe(false);
     expect(writeScopesOverlap(["**"], [companion])).toBe(false);
+    expect(writeScopesOverlap([companion], [companion])).toBe(false);
   });
 
-  test("still counts a tests folder outside apps and packages", () => {
-    expect(writeScopesOverlap(["scripts/tests/**"], ["scripts/tests/x.test.mjs"])).toBe(true);
+  test.each([
+    ["a tests folder outside apps and packages", "scripts/tests/**", "scripts/tests/x.test.mjs"],
+    ["a tests glob rooted at **, against tests under scripts", "**/tests/**", "scripts/tests/**"],
+    [
+      "a .test. file that is not code",
+      "apps/api/fixtures/*.test.json",
+      "apps/api/fixtures/*.test.json",
+    ],
+    ["a path that ends in a tests segment", "apps/sam/tests", "apps/sam/tests"],
+  ])("still counts %s", (_name, a, b) => {
+    expect(writeScopesOverlap([a], [b])).toBe(true);
+    expect(writeScopesOverlap([b], [a])).toBe(true);
   });
 });
