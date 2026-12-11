@@ -60,7 +60,7 @@ The agent identity is the GitHub App `t3-kc` (its bot account is `t3-kc[bot]`), 
 
 ### Permissions
 
-Settings are Nicklas's. An installation holds one set of permissions for all its repositories, so a permission cannot differ per repository. The app asks for the fewest rights that work: Contents, Pull requests and Issues read and write, Checks read, Metadata read (always on). Never grant Administration, Secrets, Variables, Environments, Commit statuses write or Checks write. What the app holds at any time, and the open choices about it, are kept in the private ticket harness-v2/44, not here.
+Settings are Nicklas's. An installation holds one set of permissions for all its repositories, so a permission cannot differ per repository. The app asks for the fewest rights that work: Contents, Pull requests and Issues read and write, Checks read, Actions read, Metadata read (always on). Never grant Administration, Secrets, Variables, Environments, Commit statuses write or Checks write. What the app holds at any time, and the open choices about it, are kept in the private ticket harness-v2/44, not here.
 
 ### Which repository a token covers
 
