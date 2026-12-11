@@ -56,11 +56,14 @@ local   all   postgres   peer
 local   all   t3         peer
 ```
 
-Start it, or restart it so the configuration takes effect (`listen_addresses` needs a restart, not a reload):
+Start it, then restart the cluster so the configuration takes effect (`listen_addresses` needs a
+restart, not a reload). `postgresql` is only the umbrella unit; the server itself is the unit
+`postgresql@16-main`, which is part of it, so restarting either reaches the server. Restart the
+cluster unit by name so the intent is plain:
 
 ```bash
 sudo systemctl enable --now postgresql
-sudo systemctl restart postgresql
+sudo systemctl restart postgresql@16-main
 ```
 
 Create the role and the databases:
@@ -79,6 +82,8 @@ psql -d kit_test -c 'select current_user, current_database();'   # expect: t3 | 
 psql -h 127.0.0.1 -d kit_test -c 'select 1;'                     # expect: connection refused
 ss -ltn | grep ':5432' || echo "nothing listens on 5432"         # expect: nothing listens on 5432
 psql -d kit_test -c 'select rolsuper, rolcreatedb from pg_roles where rolname = current_user;'   # expect: f | t
+psql -d kit_test -Atc "select '[' || current_setting('listen_addresses') || ']';"   # expect: [] (the restart took effect)
+pg_lsclusters                                                    # expect: 16 main 5432 online
 ```
 
 ## Part B: run the suite (an Engineer, as `t3`)
@@ -106,9 +111,11 @@ Notes:
 - `pnpm typecheck` needs the build first: the packages import each other's `dist`.
 - `pnpm test` is `turbo run test --concurrency=1`. Turbo runs tasks in strict environment mode and
   hides every variable `turbo.json` does not declare, so without `TURBO_ENV_MODE=loose` (set in
-  `.env.test.example`) the test URLs never reach the tests, which then fall back to
-  `kit:kit@localhost:5432` and fail without a TCP server. Do not pass `--env-mode=loose` to
-  `pnpm test`: pnpm rejects the option.
+  `.env.test.example`; turbo reads it as the environment form of `--env-mode`) the test URLs never
+  reach the tests, which then fall back to `kit:kit@localhost:5432` and fail without a TCP server.
+  Do not pass `--env-mode=loose` to `pnpm test`: pnpm rejects the option. To check that turbo
+  took the mode, run `pnpm exec turbo run test --filter=@kit/domain --dry=json | grep '"envMode"'`
+  and expect `"envMode": "loose"` (`"strict"` means the env file was not exported into this shell).
 - Do not source `.env` (the product and lane file) in the same shell. The test variables must be
   the only database settings in the environment.
 - The values in `.env.test.example` are placeholders copied from CI. Put no real secret in
