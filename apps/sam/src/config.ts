@@ -27,7 +27,7 @@ export interface Machine {
   readonly capacity: number;
 }
 
-export const WRITE_SCOPE_SOURCES = ["ticket", "pull-request"] as const;
+const WRITE_SCOPE_SOURCES = ["ticket", "pull-request"] as const;
 export type WriteScopeSource = (typeof WRITE_SCOPE_SOURCES)[number];
 
 const NOT_SET = "required, not set";
