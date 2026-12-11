@@ -1,0 +1,159 @@
+import { describe, expect, test } from "vitest";
+import { ConfigError, loadConfig, samConfigSchema } from "../src/config.js";
+
+const validEnv = {
+  SAM_SLACK_CHANNEL_ID: "C0123ABCD45",
+  SAM_APPROVER_USER_ID: "U0123ABCD45",
+  SAM_MACHINES: "harness:3,mac:1",
+  SAM_WRITE_SCOPE_SOURCE: "ticket",
+  SAM_ENABLED: "true",
+};
+
+function configErrorFrom(env: Record<string, string | undefined>): ConfigError {
+  try {
+    loadConfig(env, samConfigSchema);
+  } catch (error) {
+    if (error instanceof ConfigError) return error;
+    throw error;
+  }
+  throw new Error("expected loadConfig to throw a ConfigError");
+}
+
+function problemsOf(env: Record<string, string | undefined>): readonly string[] {
+  return configErrorFrom(env).problems;
+}
+
+describe("loadConfig with valid settings", () => {
+  test("returns the typed settings", () => {
+    const config = loadConfig(validEnv, samConfigSchema);
+
+    expect(config).toEqual({
+      slackChannelId: "C0123ABCD45",
+      approverUserId: "U0123ABCD45",
+      machines: [
+        { name: "harness", capacity: 3 },
+        { name: "mac", capacity: 1 },
+      ],
+      writeScopeSource: "ticket",
+      enabled: true,
+    });
+  });
+
+  test("returns a frozen config", () => {
+    const config = loadConfig(validEnv, samConfigSchema);
+
+    expect(Object.isFrozen(config)).toBe(true);
+    expect(Object.isFrozen(config.machines)).toBe(true);
+    expect(Object.isFrozen(config.machines[0])).toBe(true);
+  });
+
+  test("the switch is off when SAM_ENABLED is not set", () => {
+    const config = loadConfig({ ...validEnv, SAM_ENABLED: undefined }, samConfigSchema);
+
+    expect(config.enabled).toBe(false);
+  });
+
+  test("the switch is off when SAM_ENABLED is false", () => {
+    const config = loadConfig({ ...validEnv, SAM_ENABLED: "false" }, samConfigSchema);
+
+    expect(config.enabled).toBe(false);
+  });
+
+  test("the write-scope source may be the pull request", () => {
+    const config = loadConfig(
+      { ...validEnv, SAM_WRITE_SCOPE_SOURCE: "pull-request" },
+      samConfigSchema,
+    );
+
+    expect(config.writeScopeSource).toBe("pull-request");
+  });
+});
+
+describe("loadConfig with invalid settings fails with a clear message", () => {
+  test("a missing required setting names its env var", () => {
+    expect(problemsOf({ ...validEnv, SAM_SLACK_CHANNEL_ID: undefined })).toEqual([
+      "SAM_SLACK_CHANNEL_ID: required, not set",
+    ]);
+  });
+
+  test("an empty required setting counts as not set", () => {
+    expect(problemsOf({ ...validEnv, SAM_APPROVER_USER_ID: "" })).toEqual([
+      "SAM_APPROVER_USER_ID: required, not set",
+    ]);
+  });
+
+  test("a channel id that is not a Slack channel id is refused", () => {
+    expect(problemsOf({ ...validEnv, SAM_SLACK_CHANNEL_ID: "general" })).toEqual([
+      "SAM_SLACK_CHANNEL_ID: expected a Slack channel id (C or G followed by 8 or more capital letters or digits)",
+    ]);
+  });
+
+  test("an approver that is not a Slack user id is refused", () => {
+    expect(problemsOf({ ...validEnv, SAM_APPROVER_USER_ID: "C0123ABCD45" })).toEqual([
+      "SAM_APPROVER_USER_ID: expected a Slack user id (U or W followed by 8 or more capital letters or digits)",
+    ]);
+  });
+
+  test.each([
+    ["no capacity", "harness"],
+    ["zero capacity", "harness:0"],
+    ["negative capacity", "harness:-1"],
+    ["fractional capacity", "harness:1.5"],
+    ["an empty entry", "harness:1,,mac:1"],
+    ["a name with spaces", "my mac:1"],
+  ])("a machine list with %s is refused", (_case, machines) => {
+    expect(problemsOf({ ...validEnv, SAM_MACHINES: machines })).toEqual([
+      "SAM_MACHINES: expected name:capacity pairs separated by commas, each name lower case letters, digits or dashes and each capacity a positive whole number",
+    ]);
+  });
+
+  test("a machine named twice is refused", () => {
+    expect(problemsOf({ ...validEnv, SAM_MACHINES: "harness:1,harness:2" })).toEqual([
+      "SAM_MACHINES: expected each machine name once",
+    ]);
+  });
+
+  test("an unknown write-scope source is refused", () => {
+    expect(problemsOf({ ...validEnv, SAM_WRITE_SCOPE_SOURCE: "linear" })).toEqual([
+      "SAM_WRITE_SCOPE_SOURCE: expected one of ticket, pull-request",
+    ]);
+  });
+
+  test.each(["yes", "1", "TRUE", "on"])("a switch value of %s is refused", (value) => {
+    expect(problemsOf({ ...validEnv, SAM_ENABLED: value })).toEqual([
+      "SAM_ENABLED: expected true or false",
+    ]);
+  });
+
+  test("every problem is reported at once, in schema order", () => {
+    const error = configErrorFrom({ SAM_MACHINES: "harness:0", SAM_ENABLED: "maybe" });
+
+    expect(error.problems).toEqual([
+      "SAM_SLACK_CHANNEL_ID: required, not set",
+      "SAM_APPROVER_USER_ID: required, not set",
+      "SAM_MACHINES: expected name:capacity pairs separated by commas, each name lower case letters, digits or dashes and each capacity a positive whole number",
+      "SAM_WRITE_SCOPE_SOURCE: required, not set",
+      "SAM_ENABLED: expected true or false",
+    ]);
+    expect(error.message).toBe(
+      [
+        "Sam cannot start: 5 settings are invalid.",
+        "- SAM_SLACK_CHANNEL_ID: required, not set",
+        "- SAM_APPROVER_USER_ID: required, not set",
+        "- SAM_MACHINES: expected name:capacity pairs separated by commas, each name lower case letters, digits or dashes and each capacity a positive whole number",
+        "- SAM_WRITE_SCOPE_SOURCE: required, not set",
+        "- SAM_ENABLED: expected true or false",
+      ].join("\n"),
+    );
+  });
+
+  test("the message never repeats the value it refused", () => {
+    const value = "not-a-channel-7f3a9";
+
+    const error = configErrorFrom({ ...validEnv, SAM_SLACK_CHANNEL_ID: value });
+
+    expect(error.problems).toEqual([expect.stringMatching(/^SAM_SLACK_CHANNEL_ID: /)]);
+    expect(error.message).not.toContain(value);
+    expect(error.stack).not.toContain(value);
+  });
+});
