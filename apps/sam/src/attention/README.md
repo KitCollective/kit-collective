@@ -26,7 +26,7 @@ A fact left out is a fact the caller does not have; it raises no trigger by itse
 
 ## Answer
 
-`{ attention, reasons }`. `attention` is true when there is at least one reason. Each reason names its trigger (`trigger`), the documented wording of it (`phrase`) and what matched (`detail`: the path or the fact). Reasons are exhaustive and in a stable order: the triggers in the order `WORKFLOW.md` lists them, each with its paths in input order (duplicates once), then `risk`, then `doubt`.
+`{ attention, reasons }`. `attention` is true when there is at least one reason. Each reason names its trigger (`trigger`), the documented wording of it (`phrase`) and what matched (`detail`: the path or the fact). Reasons are exhaustive and in a stable order: the triggers in the order `WORKFLOW.md` lists them, each with its paths in input order (a path spelled twice, even in different letter case, once), then `risk`, then `doubt`.
 
 ## Where the list comes from
 
@@ -38,7 +38,7 @@ Paths are judged relative to the repository root after trimming, turning `\` int
 
 ## No trigger
 
-Hooks, agent files, ADRs and docs are no trigger (`WORKFLOW.md`, ADR-0090): `.agents/`, `.claude/`, `.cursor/`, `.grok/`, `.githooks/`, `.scratch/`, `docs/` and Markdown files. Two exceptions are named by a documented trigger: `WORKFLOW.md` is the gate ("this file"), and the design lock (`docs/design-system.md`, `DESIGN.md`) is design. `.cursor/rules/secrets.mdc` is an agent file and so no trigger, although its name says secrets.
+Hooks, agent files, ADRs and docs are no trigger (`WORKFLOW.md`, ADR-0090): `.agents/`, `.claude/`, `.cursor/`, `.grok/`, `.githooks/`, `.scratch/`, `docs/` and Markdown files, except inside the user-facing folders below, where a Markdown file other than a README is still copy. Two exceptions are named by a documented trigger: `WORKFLOW.md` is the gate ("this file"), and the design lock (`docs/design-system.md`, `DESIGN.md`) is design. `.cursor/rules/secrets.mdc` is an agent file and so no trigger, although its name says secrets.
 
 ## User-facing copy and design
 
@@ -48,7 +48,7 @@ Every file except tests and READMEs under `apps/mobile/`, `apps/web/`, `apps/api
 
 Only an accepted Risk (`low` or `normal`) with no trigger and no doubt gives no. Doubt is a reason with `trigger: "doubt"`, given exactly when:
 
-- the facts are not an object, `changedPaths` is not a list or is empty, or a path is not text, is empty, holds a control character, is an absolute Windows path or climbs above the root;
+- the facts are not an object, `changedPaths` is not a list or is empty, or a path is not text, is empty, holds a control character (U+0000 to U+001F, U+007F to U+009F), is an absolute path (a drive letter or a UNC path) or climbs above the root;
 - a path outside the known user-facing folders, the no-trigger areas and tests may put words or pixels in front of a user: markup, styles, images, fonts, video, a `locales`/`i18n` folder or a `*copy.ts` file (for example `apps/admin/src/pages/ClubAliases.tsx`);
 - a given `ticketStatus` is not one of the tracker's statuses, `reviewRounds` or `number` is not a whole number from zero up, `labels` is not a list of text, or `description` is not text.
 

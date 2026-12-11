@@ -73,9 +73,10 @@ const matches = (patterns: readonly RegExp[], path: string): boolean =>
 function normalisePath(raw: unknown): string | null {
   if (typeof raw !== "string") return null;
   // biome-ignore lint/suspicious/noControlCharactersInRegex: a control character makes a path unjudgeable.
-  if (/[\u0000-\u001f]/.test(raw)) return null;
+  if (/[\u0000-\u001f\u007f-\u009f]/.test(raw)) return null;
   const path = raw.trim().replace(/\\/g, "/");
-  if (/^[a-z]:/i.test(path)) return null;
+  // A drive letter or a UNC path (two leading separators) is absolute, not relative to the root.
+  if (/^[a-z]:/i.test(path) || path.startsWith("//")) return null;
   const segments: string[] = [];
   for (const segment of path.split("/")) {
     if (segment === "" || segment === ".") continue;
@@ -157,7 +158,7 @@ export function needsAttention(pr: PullRequestFacts): Answer {
     for (const raw of pr.changedPaths) {
       const path = normalisePath(raw);
       if (path === null) doubt(`a path that cannot be judged: ${JSON.stringify(raw)}`);
-      else if (!paths.includes(path)) paths.push(path);
+      else if (!paths.some((seen) => seen.toLowerCase() === path.toLowerCase())) paths.push(path);
     }
   }
   for (const trigger of DOCUMENTED_TRIGGERS) {
