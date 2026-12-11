@@ -309,6 +309,15 @@
         ]
       },
       {
+        "id": "sam",
+        "package": "@kit/sam",
+        "paths": [
+          "apps/sam/**"
+        ],
+        "command": "pnpm --filter ./apps/sam test",
+        "timeoutSeconds": 600
+      },
+      {
         "id": "seed-shared",
         "package": "@kit/seed-shared",
         "paths": [
