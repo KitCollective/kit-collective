@@ -17,7 +17,21 @@
 // Claude Code hook events (payload on stdin):
 // - PreToolUse, PostToolUse and PostToolUseFailure of a shell tool: a guard file other than
 //   accepted, or a check that cannot compare, denies (exit 2), in every session of the checkout,
-//   until the files are as accepted or Nicklas allows the change.
+//   until the files are as accepted or Nicklas allows the change. Merged on development (ENG-33):
+//   before it denies a change, the check asks the remote at DEVELOPMENT_URL for the tip of
+//   development, and accepts the change, as `allow` does, only when every changed guard file is a
+//   regular file whose bytes are the blob at that path in the tip's tree (or, line for line, its
+//   CRLF form with no other carriage return), every removed one is absent from that tree, and
+//   every added one is there. All or nothing: otherwise nothing is accepted and the deny lists
+//   each file as merged on development or not. Only the remote's answer counts: the tip is fetched
+//   (commit and trees, no blobs) into a new empty repository in the system's temporary folder,
+//   with git's environment built from a short list and no system, global or checkout config, so
+//   no ref, object, replace ref, graft, config value or environment variable an agent can write
+//   takes part. Local bytes are hashed here, never by git. Nothing is cached. Offline, no answer
+//   within DEVELOPMENT_MS, or any error: no accept, and the deny says it could not check. A file
+//   that matches an older version in the checkout's refs/remotes/origin/development is named as
+//   having a newer merged version; that ref only words the deny, it never accepts. Each accept
+//   writes one Hook log line with the files and the development hash.
 // - PreToolUse / PostToolUse of an editing tool: an edit of a guard file that was as accepted just
 //   before it is accepted after it, by where the file's folder really is, whatever links the tool's
 //   path goes through. Writing the check's records is denied; nothing else is.
@@ -27,7 +41,9 @@
 // that acts on the check's own records or entry points can mark its own change accepted. A command
 // that writes a guard file while an editing tool edits it, between the tool's write and its
 // after-hook, has its change accepted with the edit. A guard path on a file system that does not
-// answer stalls the call in the system; the hook's timeout then ends it.
+// answer stalls the call in the system; the hook's timeout then ends it. A `git` program earlier on
+// the hook's PATH than the real one answers for development, as `node` itself answers for the
+// check. A guard file that is merged on development but wrong is accepted: that is for review.
 //
 // Nicklas allows a change from his own terminal: `node <checkout>/.claude/hooks/guard-files.mjs
 // allow` lists it with its code, `... allow <code>` accepts exactly that change. Refused in a
@@ -37,6 +53,7 @@
 // or no-verdict for an error caught at the bottom, the edit tools' exit 1 included. `allow` writes
 // nothing. The log is loaded apart from the other modules and changes no answer; a crash before
 // the bottom's catch is not logged.
+import { spawnSync } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
 import {
   closeSync,
@@ -44,6 +61,7 @@ import {
   fstatSync,
   lstatSync,
   mkdirSync,
+  mkdtempSync,
   opendirSync,
   openSync,
   readFileSync,
@@ -55,6 +73,7 @@ import {
   statSync,
   writeFileSync,
 } from "node:fs";
+import { tmpdir } from "node:os";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -75,6 +94,18 @@ const SHOWN = 40;
 // A path printed inside a command: nothing a shell expands in double quotes.
 const SAFE = /^[\w./\\: @+-]+$/;
 const { O_RDONLY, O_NONBLOCK = 0, O_NOFOLLOW = 0 } = constants;
+// The repository whose development branch decides what is merged. Fixed here: never read from a
+// remote or any other git setting of the checkout.
+const DEVELOPMENT_URL = "https://github.com/KitCollective/kit-collective.git";
+// The whole remote step, every git call in it. Claude Code gives these hooks its default of 600 s
+// and lets the tool run when a PreToolUse hook times out (harness-v2/14, PR 719), so the check
+// answers long before; a transfer below 1000 bytes a second ends after 10 s.
+const DEVELOPMENT_MS = 20_000;
+const HISTORY_MS = 3_000;
+const HISTORY_COMMITS = 50;
+// What git inherits from the hook's environment; everything else, every GIT_* included, is dropped.
+const KEPT_ENV = /^(path|pathext|systemroot|windir|comspec|temp|tmp|tmpdir|(https?|all|no)_proxy)$/i;
+const REGULAR_MODES = ["100644", "100755"];
 
 let GIT;
 let RECORDS;
@@ -402,18 +433,267 @@ function report(before, now, found) {
     (unread(found)
       ? `${NOT_READ_WAY_OUT}; the next shell command then names what is left.\n`
       : `To keep the change, Nicklas runs ${allowRoute(codeOf(before, now, found))}`) +
-    "A branch switch, merge or pull that brings other guard files stops here once too."
+    "A branch switch, merge or pull that brings guard files not merged on development stops here " +
+    "once too.\n"
   );
 }
 
+/**
+ * Runs git in a folder of its own, with an environment built from KEPT_ENV and no git setting but
+ * those of the repository in `gitDir`: no system or global config, no replace refs, no prompt.
+ */
+function scrubbedGit(home, gitDir, deadline) {
+  const global = join(home, ".gitconfig");
+  writeFileSync(global, "");
+  const env = Object.fromEntries(
+    Object.entries(process.env).filter(([name]) => KEPT_ENV.test(name)),
+  );
+  Object.assign(env, {
+    GIT_DIR: gitDir,
+    GIT_CONFIG_NOSYSTEM: "1",
+    GIT_CONFIG_GLOBAL: global,
+    HOME: home,
+    XDG_CONFIG_HOME: home,
+    USERPROFILE: home,
+    GIT_TERMINAL_PROMPT: "0",
+    GIT_NO_REPLACE_OBJECTS: "1",
+    GIT_LITERAL_PATHSPECS: "1",
+    GIT_ALLOW_PROTOCOL: new URL(DEVELOPMENT_URL).protocol.slice(0, -1),
+    GIT_HTTP_LOW_SPEED_LIMIT: "1000",
+    GIT_HTTP_LOW_SPEED_TIME: "10",
+  });
+  return (...args) => {
+    const left = Math.ceil(deadline - performance.now());
+    if (left <= 0) {
+      throw new Error("no answer in time");
+    }
+    const ran = spawnSync("git", ["--no-replace-objects", "-c", "credential.helper=", ...args], {
+      cwd: home,
+      env,
+      encoding: "utf8",
+      maxBuffer: 64 * 2 ** 20,
+      timeout: left,
+      windowsHide: true,
+    });
+    if (ran.error) {
+      throw new Error(ran.error.code === "ETIMEDOUT" ? "no answer in time" : ran.error.message);
+    }
+    if (ran.status !== 0) {
+      const lines = ran.stderr.trim().split(/\r?\n/);
+      const why =
+        lines.find((line) => /^(fatal|error):/.test(line)) ??
+        (lines.at(-1) || `exit ${ran.status ?? ran.signal}`);
+      throw new Error(`git ${args[0]}: ${why}`);
+    }
+    return ran.stdout;
+  };
+}
+
+/** Runs `work(folder)` with a new temporary folder that is removed after, whatever happens. */
+function withTemporary(work) {
+  const dir = mkdtempSync(join(tmpdir(), "kc-guard-files-"));
+  try {
+    mkdirSync(join(dir, "home"));
+    return work(dir);
+  } finally {
+    try {
+      rmSync(dir, { recursive: true, force: true, maxRetries: 2 });
+    } catch {
+      // a folder left in the system's temporary folder changes no verdict
+    }
+  }
+}
+
+/**
+ * The tip of development as the remote answers now, and what its tree holds under the guard
+ * folders: path to mode, type and object id. Fetched into a new empty repository, so nothing in
+ * this checkout (refs, objects, replace refs, grafts, config) is read. Commit and trees only: git
+ * checks each object it receives against its id, and blob ids are compared, not blob bytes.
+ */
+function developmentTip() {
+  return withTemporary((dir) => {
+    const repo = join(dir, "development.git");
+    const run = scrubbedGit(join(dir, "home"), repo, performance.now() + DEVELOPMENT_MS);
+    run("init", "-q", "--bare", "--template=");
+    writeFileSync(
+      join(repo, "config"),
+      "[core]\n\trepositoryformatversion = 1\n\tbare = true\n[extensions]\n\tpartialClone = kc\n" +
+        `[remote "kc"]\n\turl = ${JSON.stringify(DEVELOPMENT_URL)}\n\tpromisor = true\n` +
+        "\tpartialCloneFilter = blob:none\n",
+    );
+    run(
+      "fetch",
+      "-q",
+      "--depth=1",
+      "--filter=blob:none",
+      "--no-tags",
+      "--no-write-fetch-head",
+      "kc",
+      "+refs/heads/development:refs/kc/tip",
+    );
+    const tip = run("rev-parse", "--verify", "refs/kc/tip^{commit}").trim();
+    if (!/^([0-9a-f]{40}|[0-9a-f]{64})$/.test(tip)) {
+      throw new Error("the answer names no commit");
+    }
+    const tree = new Map();
+    const listed = run("ls-tree", "-r", "-z", "--full-tree", tip, "--", ".claude", ".cursor", ".githooks");
+    for (const line of listed.split("\0").filter(Boolean)) {
+      const [, mode, type, id, path] = /^(\d+) (\w+) ([0-9a-f]+)\t(.*)$/s.exec(line) ?? [];
+      if (path === undefined) {
+        throw new Error("the tree of development cannot be read");
+      }
+      tree.set(path, { mode, type, id });
+    }
+    return { tip, tree };
+  });
+}
+
+/** The git object id of `data` as a blob, computed here, so no git setting can change it. */
+const blobId = (data, length) =>
+  createHash(length === 64 ? "sha256" : "sha1")
+    .update(`blob ${data.length}\0`)
+    .update(data)
+    .digest("hex");
+
+/**
+ * The blob ids `data` may stand for: its own, and for a file whose every line ends in CRLF and that
+ * holds no other carriage return, the LF form `core.autocrlf` checks out that way.
+ */
+function blobIds(data, length) {
+  const ids = [blobId(data, length)];
+  const text = data.toString("latin1");
+  const crlf = text.split("\r\n").length - 1;
+  if (crlf > 0 && crlf === text.split("\n").length - 1 && crlf === text.split("\r").length - 1) {
+    ids.push(blobId(Buffer.from(text.replaceAll("\r\n", "\n"), "latin1"), length));
+  }
+  return ids;
+}
+
+/** The bytes of the regular file at `path` when they are what `value` says, else undefined. */
+function bytesOf(path, value) {
+  try {
+    const data = readRegular(join(ROOT, path));
+    return `file:${sha(data.toString("latin1"))}` === value ? data : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * The blob ids each of `paths` had in the last commits of this checkout's
+ * refs/remotes/origin/development. Only to word a deny: an agent can write that ref, so it never
+ * accepts anything. Any failure is an empty answer.
+ */
+function localHistory(paths) {
+  const ids = new Map(paths.map((path) => [path, new Set()]));
+  try {
+    withTemporary((dir) => {
+      const run = scrubbedGit(join(dir, "home"), GIT, performance.now() + HISTORY_MS);
+      const fields = run(
+        "log",
+        `-n${HISTORY_COMMITS}`,
+        "--root",
+        "--format=",
+        "--raw",
+        "-z",
+        "--no-abbrev",
+        "--no-renames",
+        "refs/remotes/origin/development",
+        "--",
+        ...paths,
+      ).split("\0");
+      fields.forEach((field, i) => {
+        const [, older, newer] = /^\s*:\d+ \d+ ([0-9a-f]+) ([0-9a-f]+) /.exec(field) ?? [];
+        if (newer) {
+          ids.get(fields[i + 1])?.add(older).add(newer);
+        }
+      });
+    });
+  } catch {
+    // only the wording of the deny depends on it
+  }
+  return ids;
+}
+
+/**
+ * Whether every changed guard file is as merged at the tip of development, as the remote answers:
+ * a regular file with the same blob id, or a removed file the tip does not hold either. Returns the
+ * tip when all are, else the lines a deny adds. A check that cannot ask accepts nothing.
+ */
+function asMerged(now, found) {
+  if (unread(found)) {
+    return { text: "Not checked against development: what was not read is never accepted.\n" };
+  }
+  let answer;
+  try {
+    answer = developmentTip();
+  } catch (error) {
+    return {
+      text:
+        `Could not check the changed guard files against development: ${error.message}\n` +
+        "Nothing was accepted. A file that is merged on development is accepted at the next shell " +
+        "command that can reach it.\n",
+    };
+  }
+  const { tip, tree } = answer;
+  bytesLeft = MAX_BYTES;
+  const verdicts = found.map(({ path }) => {
+    const there = tree.get(path);
+    if (now[path] === undefined) {
+      return { path, how: there === undefined ? "merged" : "not merged" };
+    }
+    if (!now[path].startsWith("file:") || (there && !REGULAR_MODES.includes(there.mode))) {
+      return { path, how: "never accepted, not a regular file" };
+    }
+    const data = bytesOf(path, now[path]);
+    if (data === undefined) {
+      return { path, how: "not merged" }; // changed again while it was checked
+    }
+    const ids = blobIds(data, there?.id.length ?? 40);
+    const same = there?.type === "blob" && ids.includes(there.id);
+    return { path, how: same ? "merged" : "not merged", ids };
+  });
+  if (verdicts.every(({ how }) => how === "merged")) {
+    return { tip };
+  }
+  const history = localHistory(verdicts.filter(({ ids }) => ids).map(({ path }) => path));
+  const label = ({ path, how, ids }) =>
+    how === "merged"
+      ? "merged on development"
+      : how === "not merged" && ids?.some((id) => history.get(path)?.has(id))
+        ? "not merged, a newer merged version exists on development"
+        : how;
+  const lines = verdicts.map((verdict) => `  ${label(verdict)}: ${verdict.path}\n`);
+  return {
+    text:
+      `Checked against development at ${tip}:\n${lines.join("")}` +
+      "Nothing was accepted: every changed guard file must be as merged on development." +
+      (lines.some((line) => line.includes("a newer merged version"))
+        ? " For a newer merged version, update the checkout to development (a pull or a " +
+          "fast-forward, by Nicklas in his own terminal while shell commands are denied); do not " +
+          "approve the older one."
+        : "") +
+      "\n",
+  };
+}
+
+/** The shell tools' check. Returns the Hook log reason of an accept as merged, else "". */
 function onShell(event) {
   const before = accepted();
   const now = current(before);
   const found = changes(before, now);
-  if (found.length > 0) {
-    const lead = event === "PreToolUse" ? "" : "The command just run left guard files changed.\n";
-    deny(`${lead}${report(before, now, found)}`);
+  if (found.length === 0) {
+    return "";
   }
+  const merged = asMerged(now, found);
+  if (merged.tip) {
+    for (const { path } of found) {
+      keep(path, now[path]);
+    }
+    return `accepted as merged on development at ${merged.tip}: ${found.map(({ path }) => path).join(", ")}`;
+  }
+  const lead = event === "PreToolUse" ? "" : "The command just run left guard files changed.\n";
+  deny(`${lead}${report(before, now, found)}${merged.text}`.trimEnd());
 }
 
 const samePath = (path) =>
@@ -542,12 +822,13 @@ try {
   if (allowing) {
     allowCommand(process.argv[3]);
   } else {
+    let reason = "";
     if (SHELL_TOOLS.includes(payload.tool_name)) {
-      onShell(payload.hook_event_name);
+      reason = onShell(payload.hook_event_name);
     } else if (EDIT_TOOLS.includes(payload.tool_name)) {
       onEdit(payload.hook_event_name, payload);
     }
-    note("allow", "");
+    note("allow", reason);
   }
 } catch (error) {
   if (allowing || EDIT_TOOLS.includes(payload.tool_name)) {
