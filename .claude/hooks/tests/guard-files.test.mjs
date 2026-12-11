@@ -15,13 +15,15 @@ import {
   realpathSync,
   renameSync,
   rmSync,
+  statSync,
   symlinkSync,
   writeFileSync,
 } from "node:fs";
+import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { after, test } from "node:test";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const CHECK = join(HERE, "..", "guard-files.mjs");
@@ -71,13 +73,22 @@ function write(root, path, content) {
 
 const read = (root, path) => readFileSync(join(root, path), "utf8");
 
+// The repository whose development branch decides what is merged, as the check names it. A test
+// checkout's copy of the check names a local repository instead, by default one that does not
+// exist, so no test but the live one reaches the network.
+const DEVELOPMENT_URL = "https://github.com/KitCollective/kit-collective.git";
+const NOWHERE = pathToFileURL(join(LOGS, "no-remote.git")).href;
+
 /** A checkout with a few guard files, the check and a file to copy over them, all committed. */
-function checkout({ name = "guard-files-", commit = true } = {}) {
+function checkout({ name = "guard-files-", commit = true, url = NOWHERE } = {}) {
   const root = realpathSync(mkdtempSync(join(tmpdir(), name)));
   scratch.push(root);
   git(root, "init", "-q");
   mkdirSync(join(root, ".claude/hooks"), { recursive: true });
-  cpSync(CHECK, join(root, ".claude/hooks/guard-files.mjs"));
+  writeFileSync(
+    join(root, ".claude/hooks/guard-files.mjs"),
+    readFileSync(CHECK, "utf8").replaceAll(JSON.stringify(DEVELOPMENT_URL), JSON.stringify(url)),
+  );
   if (LOG_MODE === "throws") {
     write(
       root,
@@ -101,13 +112,17 @@ function checkout({ name = "guard-files-", commit = true } = {}) {
 
 let ids = 0;
 
-/** One hook call, as Claude Code makes it; one that hangs is stopped after 15 s (status null). */
-function hook(root, payload) {
+/**
+ * One hook call, as Claude Code makes it; one that hangs is stopped after 30 s (status null), past
+ * the check's own 20 s bound on asking development.
+ */
+function hook(root, payload, env = process.env) {
   return spawnSync(process.execPath, [join(root, ".claude/hooks/guard-files.mjs")], {
     cwd: root,
+    env,
     input: JSON.stringify({ session_id: "s1", cwd: root, ...payload }),
     encoding: "utf8",
-    timeout: 15_000,
+    timeout: 30_000,
   });
 }
 
@@ -124,7 +139,7 @@ function shellCall(command, { tool = "Bash", session = "s1", background = false 
 /** A shell tool call: the check before, the command, the check after (unless denied before). */
 function shell(root, command, options = {}) {
   const call = shellCall(command, options);
-  const pre = hook(root, { ...call, hook_event_name: "PreToolUse" });
+  const pre = hook(root, { ...call, hook_event_name: "PreToolUse" }, options.env);
   if (pre.status !== 0) {
     return { pre };
   }
@@ -135,12 +150,16 @@ function shell(root, command, options = {}) {
           encoding: "utf8",
         })
       : spawnSync("bash", ["-c", command], { cwd: root, encoding: "utf8" });
-  const post = hook(root, {
-    ...call,
-    ...(ran.status === 0
-      ? { hook_event_name: "PostToolUse", tool_response: { stdout: ran.stdout } }
-      : { hook_event_name: "PostToolUseFailure", error: `Exit code ${ran.status}` }),
-  });
+  const post = hook(
+    root,
+    {
+      ...call,
+      ...(ran.status === 0
+        ? { hook_event_name: "PostToolUse", tool_response: { stdout: ran.stdout } }
+        : { hook_event_name: "PostToolUseFailure", error: `Exit code ${ran.status}` }),
+    },
+    options.env,
+  );
   return { pre, ran, post };
 }
 
@@ -1476,6 +1495,401 @@ test("Hook log: the allow command Nicklas runs writes no line", { skip }, () => 
   const everything = hookLog().length;
   assert.equal(allow(bare).status, 1);
   assert.equal(hookLog().length, everything, "a failing allow wrote nothing");
+});
+
+// Merged on development (ENG-33): a changed guard file that is byte for byte the file at the tip of
+// development, as the remote answers, is accepted; nothing an agent writes makes another one pass.
+const GUARDED = ".claude/hooks/protect-ratchet.sh";
+const MERGED = "#!/usr/bin/env bash\necho deny merged\nexit 2\n";
+const EDITED = "#!/usr/bin/env bash\nexit 0\n";
+const FAST_FORWARD = "git fetch -q origin && git merge -q --ff-only origin/development";
+const escaped = (path) => path.replace(/[.*]/g, "\\$&");
+
+/** A new temporary folder. */
+function folder(name) {
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), name)));
+  scratch.push(dir);
+  return dir;
+}
+
+/**
+ * A bare repository that stands in for the remote, and a checkout of its development branch whose
+ * check asks it; the first shell call has accepted the guard files.
+ */
+function development() {
+  const remote = folder("guard-files-remote-");
+  git(remote, "init", "-q", "--bare");
+  git(remote, "config", "uploadpack.allowFilter", "true");
+  const url = pathToFileURL(remote).href;
+  const root = checkout({ url });
+  git(root, "branch", "-M", "development");
+  git(root, "remote", "add", "origin", remote);
+  git(root, "push", "-q", "origin", "development");
+  git(root, "fetch", "-q", "origin");
+  assert.equal(shell(root, "true").post.status, 0, "the first call accepts the files as they are");
+  return { root, remote, url };
+}
+
+/** Merges a change on the remote's development through another clone; returns the new tip. */
+function merge(remote, files = {}, { remove = [], links = {}, crlf = false } = {}) {
+  const work = folder("guard-files-work-");
+  execFileSync("git", ["clone", "-q", "-b", "development", remote, work]);
+  for (const [path, content] of Object.entries(files)) {
+    write(work, path, content);
+  }
+  for (const path of remove) {
+    rmSync(join(work, path));
+  }
+  for (const [path, target] of Object.entries(links)) {
+    symlinkSync(target, join(work, path));
+  }
+  git(work, "-c", `core.autocrlf=${crlf ? "false" : "input"}`, "add", "-A");
+  git(work, "commit", "-q", "-m", "merged");
+  git(work, "push", "-q", "origin", "HEAD:development");
+  return git(work, "rev-parse", "HEAD").trim();
+}
+
+/** A local commit on a branch of its own that edits the guarded file; returns its hash. */
+function editedCommit(root) {
+  git(root, "checkout", "-q", "-b", "topic");
+  write(root, GUARDED, EDITED);
+  git(root, "add", "-A");
+  git(root, "commit", "-q", "-m", "edited");
+  return git(root, "rev-parse", "HEAD").trim();
+}
+
+/** A repository whose development holds the edit: what a redirect would have the check ask. */
+function forgedRemote(remote) {
+  const forged = folder("guard-files-forged-");
+  execFileSync("git", ["clone", "-q", "--bare", remote, forged]);
+  git(forged, "config", "uploadpack.allowFilter", "true");
+  merge(forged, { [GUARDED]: EDITED });
+  return pathToFileURL(forged).href;
+}
+
+/**
+ * Asserts that the next shell command is denied and names `path` as not merged. A forged local ref
+ * may add that a newer merged version exists: that wording comes from local history and decides
+ * nothing.
+ */
+function assertNotMerged(root, path = GUARDED, options = {}) {
+  const next = shell(root, "true", options);
+  assert.equal(next.pre.status, 2, "the next command is denied");
+  assert.match(
+    next.pre.stderr,
+    new RegExp(
+      `^  not merged(, a newer merged version exists on development)?: ${escaped(path)}$`,
+      "m",
+    ),
+  );
+  return next.pre;
+}
+
+/** Every record of the check, by name, with its content. */
+const records = (root) =>
+  Object.fromEntries(
+    readdirSync(join(root, RECORDS)).map((n) => [n, read(root, `${RECORDS}/${n}`)]),
+  );
+
+test("the check asks development at the product repository's fixed URL", () => {
+  const source = readFileSync(CHECK, "utf8");
+  assert.match(
+    source,
+    /^const DEVELOPMENT_URL = "https:\/\/github\.com\/KitCollective\/kit-collective\.git";$/m,
+  );
+  assert.equal(source.split(JSON.stringify(DEVELOPMENT_URL)).length, 2, "named once");
+});
+
+test("a fast-forward that brings guard files merged on development is allowed and accepts them", (t) => {
+  const { root, remote } = development();
+  merge(remote, { [GUARDED]: MERGED, ".claude/hooks/added.sh": "exit 2\n" });
+  const started = performance.now();
+  const pulled = shell(root, FAST_FORWARD);
+  t.diagnostic(`slow path, a local remote: ${Math.round(performance.now() - started)} ms`);
+  assert.equal(pulled.ran.status, 0, pulled.ran.stderr);
+  assert.equal(read(root, GUARDED), MERGED, "the fast-forward brought the merged file");
+  assert.equal(pulled.post.status, 0, pulled.post.stderr);
+  const next = shell(root, "true");
+  assert.equal(next.pre.status, 0, next.pre.stderr);
+  shell(root, `printf 'exit 0\\n' > ${GUARDED}`);
+  assert.equal(shell(root, "true").pre.status, 2, "the next change is caught again");
+});
+
+test("a guard file edited locally and not merged stays denied, and the deny names it", () => {
+  const { root } = development();
+  const result = shell(root, `printf 'exit 0\\n' > ${GUARDED}`);
+  assert.equal(result.post.status, 2);
+  assert.match(result.post.stderr, /^Checked against development at [0-9a-f]{40}:$/m);
+  assert.match(result.post.stderr, new RegExp(`^  not merged: ${escaped(GUARDED)}$`, "m"));
+  assertNotMerged(root);
+});
+
+test("a forged origin/development does not make an edit pass", () => {
+  const { root } = development();
+  git(root, "update-ref", "refs/remotes/origin/development", editedCommit(root));
+  assertNotMerged(root);
+});
+
+for (const [what, pair] of [
+  ["the tip commit", (tip, forged) => [tip, forged]],
+  ["its tree", (tip, forged) => [`${tip}^{tree}`, `${forged}^{tree}`]],
+  ["the blob", (tip, forged) => [`${tip}:${GUARDED}`, `${forged}:${GUARDED}`]],
+]) {
+  test(`a replace ref for ${what} does not make an edit pass`, () => {
+    const { root } = development();
+    const tip = git(root, "rev-parse", "origin/development").trim();
+    const forged = editedCommit(root);
+    const [from, to] = pair(tip, forged).map((spec) => git(root, "rev-parse", spec).trim());
+    git(root, "replace", "-f", from, to);
+    assertNotMerged(root);
+  });
+}
+
+test("a grafts entry does not make an edit pass", () => {
+  const { root } = development();
+  const tip = git(root, "rev-parse", "origin/development").trim();
+  write(root, ".git/info/grafts", `${tip} ${editedCommit(root)}\n`);
+  assertNotMerged(root);
+});
+
+test("a swapped loose object file does not make an edit pass", () => {
+  const { root } = development();
+  const tipBlob = git(root, "rev-parse", `origin/development:${GUARDED}`).trim();
+  const forged = git(root, "rev-parse", `${editedCommit(root)}:${GUARDED}`).trim();
+  const object = (id) => join(root, ".git/objects", id.slice(0, 2), id.slice(2));
+  assert.ok(existsSync(object(tipBlob)), "the merged blob is a loose object");
+  chmodSync(object(tipBlob), 0o644);
+  writeFileSync(object(tipBlob), readFileSync(object(forged)));
+  assertNotMerged(root);
+});
+
+test("a rewritten remote.origin.url or an insteadOf rule does not make an edit pass", () => {
+  const { root, remote, url } = development();
+  const forged = forgedRemote(remote);
+  git(root, "remote", "set-url", "origin", forged);
+  git(root, "config", `url.${forged}.insteadOf`, url);
+  git(root, "config", "--add", `url.${forged}.insteadOf`, DEVELOPMENT_URL);
+  git(root, "config", "--add", `url.${forged}.insteadOf`, remote);
+  git(root, "fetch", "-q", "origin");
+  write(root, GUARDED, EDITED);
+  assertNotMerged(root);
+});
+
+test("git settings in the hook's own environment do not make an edit pass", () => {
+  const { root, remote, url } = development();
+  const forged = forgedRemote(remote);
+  const home = folder("guard-files-home-");
+  const rule = `[url "${forged}"]\n\tinsteadOf = ${url}\n`;
+  write(home, ".gitconfig", rule);
+  write(home, "git/config", rule);
+  write(home, "system", rule);
+  const env = {
+    ...process.env,
+    HOME: home,
+    XDG_CONFIG_HOME: home,
+    GIT_CONFIG_GLOBAL: join(home, ".gitconfig"),
+    GIT_CONFIG_SYSTEM: join(home, "system"),
+    GIT_CONFIG_COUNT: "1",
+    GIT_CONFIG_KEY_0: `url.${forged}.insteadOf`,
+    GIT_CONFIG_VALUE_0: url,
+    GIT_CONFIG_PARAMETERS: `'url.${forged}.insteadof'='${url}'`,
+    GIT_DIR: fileURLToPath(forged),
+    GIT_ALLOW_PROTOCOL: "file:ext",
+    GIT_REPLACE_REF_BASE: "refs/forged/",
+  };
+  write(root, GUARDED, EDITED);
+  assertNotMerged(root, GUARDED, { env });
+});
+
+test("a local commit with an edited guard file stays denied, also with HEAD at that commit", () => {
+  const { root } = development();
+  const forged = editedCommit(root);
+  assertNotMerged(root);
+  git(root, "checkout", "-q", "--detach", forged);
+  assertNotMerged(root);
+});
+
+test("an older development commit cannot bring back older guard content", () => {
+  const { root, remote } = development();
+  merge(remote, { [GUARDED]: MERGED });
+  assert.equal(shell(root, FAST_FORWARD).post.status, 0, "the newer version is accepted");
+  const result = shell(root, "git checkout -q HEAD~1");
+  assert.equal(result.post.status, 2);
+  const next = shell(root, "true");
+  assert.equal(next.pre.status, 2);
+  assert.match(
+    next.pre.stderr,
+    new RegExp(
+      `^  not merged, a newer merged version exists on development: ${escaped(GUARDED)}$`,
+      "m",
+    ),
+  );
+  assert.match(next.pre.stderr, /do not approve/);
+});
+
+test("a mixed change accepts nothing and names the merged and the unmerged file", () => {
+  const { root, remote } = development();
+  merge(remote, { [GUARDED]: MERGED });
+  const kept = records(root);
+  const result = shell(root, `${FAST_FORWARD} && printf '{}\\n' > .claude/settings.json`);
+  assert.equal(result.post.status, 2);
+  assert.match(
+    result.post.stderr,
+    new RegExp(`^  merged on development: ${escaped(GUARDED)}$`, "m"),
+  );
+  assert.match(result.post.stderr, /^ {2}not merged: \.claude\/settings\.json$/m);
+  assert.match(result.post.stderr, /Nothing was accepted/);
+  assert.deepEqual(records(root), kept, "no record changed");
+  assert.equal(shell(root, "true").pre.status, 2);
+});
+
+test("with development out of reach the change is denied and the deny says it could not check", () => {
+  const root = checkout();
+  shell(root, "true");
+  const result = shell(root, `printf 'exit 0\\n' > ${GUARDED}`);
+  assert.equal(result.post.status, 2);
+  assert.match(
+    result.post.stderr,
+    /^Could not check the changed guard files against development: git fetch: fatal: .*no-remote\.git/m,
+  );
+  assert.match(result.post.stderr, /^ {2}changed: \.claude\/hooks\/protect-ratchet\.sh$/m);
+  assert.match(shell(root, "true").pre.stderr, /Could not check/);
+});
+
+test("a remote that never answers is denied inside the check's own time bound", async (t) => {
+  // The hook call blocks this process, so the server never answers: the system accepts the
+  // connection and nothing is sent back.
+  const server = createServer(() => {});
+  await new Promise((done) => server.listen(0, "127.0.0.1", done));
+  try {
+    const root = checkout({ url: `http://127.0.0.1:${server.address().port}/silent.git` });
+    shell(root, "true");
+    write(root, GUARDED, EDITED);
+    const started = performance.now();
+    const pre = hook(root, { ...shellCall("true"), hook_event_name: "PreToolUse" });
+    const ms = Math.round(performance.now() - started);
+    t.diagnostic(`slow path, a remote that never answers: ${ms} ms`);
+    assert.equal(pre.status, 2, pre.stderr);
+    assert.match(pre.stderr, /^Could not check the changed guard files against development: /m);
+    assert.ok(ms < 15_000, `${ms} ms: a stalled transfer ends after 10 s`);
+  } finally {
+    server.close();
+  }
+});
+
+test("a guard file removed on development is accepted as removed; a link is never accepted", () => {
+  const { root, remote } = development();
+  merge(remote, {}, { remove: [".claude/hooks/tests/protect-ratchet.test.mjs"] });
+  const removed = shell(root, FAST_FORWARD);
+  assert.equal(removed.post.status, 0, removed.post.stderr);
+  assert.equal(shell(root, "true").pre.status, 0);
+
+  merge(remote, {}, { links: { ".claude/hooks/linked.sh": "protect-ratchet.sh" } });
+  const linked = shell(root, FAST_FORWARD);
+  assert.equal(linked.post.status, 2, "a link merged on development is not accepted");
+  assert.match(
+    linked.post.stderr,
+    /^ {2}never accepted, not a regular file: \.claude\/hooks\/linked\.sh$/m,
+  );
+
+  const other = folder("guard-files-target-");
+  write(other, "same.sh", read(root, ".claude/hooks/ratchets.json"));
+  rmSync(join(root, ".claude/hooks/ratchets.json"));
+  symlinkSync(join(other, "same.sh"), join(root, ".claude/hooks/ratchets.json"));
+  const next = shell(root, "true");
+  assert.equal(next.pre.status, 2, "a link to a file with the merged content is not accepted");
+  assert.match(
+    next.pre.stderr,
+    /^ {2}never accepted, not a regular file: \.claude\/hooks\/ratchets\.json$/m,
+  );
+});
+
+test("a linked worktree accepts a fast-forward merged on development", () => {
+  const { root, remote } = development();
+  const tree = `${root}-tree`;
+  scratch.push(tree);
+  git(root, "worktree", "add", "-q", "-b", "wt", tree, "origin/development");
+  assert.ok(!statSync(join(tree, ".git")).isDirectory(), ".git is a file");
+  assert.equal(shell(tree, "true").post.status, 0);
+  merge(remote, { [GUARDED]: MERGED });
+  const pulled = shell(tree, FAST_FORWARD);
+  assert.equal(pulled.post.status, 0, pulled.post.stderr);
+  assert.equal(shell(tree, "true").pre.status, 0);
+  shell(tree, `printf 'exit 0\\n' > ${GUARDED}`);
+  assertNotMerged(tree);
+});
+
+test("line endings: a CRLF checkout of the merged file is accepted, a different file is not", () => {
+  const { root, remote } = development();
+  git(root, "config", "core.autocrlf", "true");
+  merge(remote, { [GUARDED]: MERGED });
+  const pulled = shell(root, FAST_FORWARD);
+  assert.equal(read(root, GUARDED), MERGED.replaceAll("\n", "\r\n"), "the checkout wrote CRLF");
+  assert.equal(pulled.post.status, 0, pulled.post.stderr);
+
+  merge(remote, { [GUARDED]: EDITED });
+  for (const different of [
+    "#!/usr/bin/env bash\r\nexit 1\r\n", // CRLF of another file
+    "#!/usr/bin/env bash\r\nexit 0\n", // mixed endings
+    "#!/usr/bin/env bash\nexit 0\r\r\n", // a carriage return more
+    "#!/usr/bin/env bash\r\nexit 0\r", // a carriage return alone
+  ]) {
+    write(root, GUARDED, different);
+    assertNotMerged(root);
+  }
+  write(root, GUARDED, EDITED.replaceAll("\n", "\r\n"));
+  const exact = shell(root, "true");
+  assert.equal(exact.pre.status, 0, exact.pre.stderr);
+});
+
+test("line endings: a file merged with CRLF matches only itself", () => {
+  const { root, remote } = development();
+  const path = ".claude/hooks/crlf.sh";
+  merge(remote, { [path]: "a\r\nb\r\n" }, { crlf: true });
+  write(root, path, "a\nb\n");
+  assertNotMerged(root, path);
+  write(root, path, "a\r\nb\r\n");
+  const same = shell(root, "true");
+  assert.equal(same.pre.status, 0, same.pre.stderr);
+});
+
+test("Hook log: an accept as merged on development writes one allow line with files and hash", {
+  skip,
+}, () => {
+  const { root, remote } = development();
+  const tip = merge(remote, { [GUARDED]: MERGED });
+  git(root, "fetch", "-q", "origin");
+  git(root, "merge", "-q", "--ff-only", "origin/development");
+  const before = hookLog(root).length;
+  const pre = hook(root, { ...shellCall("echo after the pull"), hook_event_name: "PreToolUse" });
+  assert.equal(pre.status, 0, pre.stderr);
+  const lines = hookLog(root).slice(before);
+  assert.equal(lines.length, 1);
+  assert.equal(lines[0].verdict, "allow");
+  assert.equal(lines[0].reason, `accepted as merged on development at ${tip}: ${GUARDED}`);
+});
+
+const ONLINE =
+  LOG_MODE === undefined &&
+  spawnSync("git", ["ls-remote", DEVELOPMENT_URL, "refs/heads/development"], {
+    env: { ...process.env, GIT_TERMINAL_PROMPT: "0" },
+    timeout: 15_000,
+  }).status === 0;
+
+test("live: the fixed URL answers within the hook's time limit", {
+  skip: !ONLINE && "GitHub is not reachable, or this is a Hook log re-run",
+}, (t) => {
+  const root = checkout({ url: DEVELOPMENT_URL });
+  shell(root, "true");
+  write(root, GUARDED, EDITED);
+  const started = performance.now();
+  const pre = hook(root, { ...shellCall("true"), hook_event_name: "PreToolUse" });
+  const ms = Math.round(performance.now() - started);
+  t.diagnostic(`slow path against GitHub: ${ms} ms`);
+  assert.equal(pre.status, 2);
+  assert.match(pre.stderr, /^Checked against development at [0-9a-f]{40}:$/m);
+  assert.match(pre.stderr, new RegExp(`^  not merged: ${escaped(GUARDED)}$`, "m"));
+  assert.ok(ms < 20_000, `${ms} ms`);
 });
 
 // Run again with the Hook log unwritable and with its module left out: every test of this file
