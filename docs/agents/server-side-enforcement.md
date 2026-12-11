@@ -83,6 +83,34 @@ Nicklas generates the private key under the app's settings and puts the file on 
 
 The key file is still a secret a full-access agent can read; the damage is limited to what the app may do and to the repositories the installation covers. Remove Nicklas's own `gh auth` login (admin) from t3-kc and the PC.
 
+### Which identity a session uses (harness-v2/44)
+
+A session acts as `t3-kc[bot]` only for what it sends with the app's token. Two paths exist and they do not follow the same variable:
+
+- `gh` (and the scripts that call it, such as `scripts/tracker.mjs`) reads `GH_TOKEN` before any stored login. After `export GH_TOKEN="$(node scripts/github-app-token.mjs)"` it is the bot.
+- `git push` over HTTPS does not read `GH_TOKEN`: it uses the credential helper of the machine (on the Mac `osxkeychain`, which holds Nicklas's own login). A plain `git push` is therefore Nicklas's, whatever `GH_TOKEN` says. To push as the bot, override the helper for that one command:
+
+```
+git -c credential.helper= -c credential.helper='!f() { echo username=x-access-token; echo "password=$GH_TOKEN"; }; f' push origin <branch>
+```
+
+Set the commit author too (`user.name` `t3-kc[bot]`, `user.email` `<bot user id>+t3-kc[bot]@users.noreply.github.com`), or the commits show someone else even when the push and the pull request are the bot's.
+
+The command that shows which identity a `gh` call uses is `gh auth status`. With the app token it prints `Logged in to github.com account t3-kc[bot] (GH_TOKEN)`; without it, the stored login of the machine (`(keyring)`). The identity of a comment or a pull request is the author GitHub shows on it.
+
+| Harness | Mac | Windows (PC and t3-kc) |
+| --- | --- | --- |
+| Claude Code, `gh` and scripts in the shell | Covered: `export GH_TOKEN=...` in the session; `gh auth status` and the comment author show `t3-kc[bot]`. | Not covered: the key is not on the machine yet. |
+| Claude Code, `git push` | Covered only with the credential override above; a plain push is Nicklas's login. | Not covered, as above. |
+| Codex | Not covered: not run against the app token. | Not covered. |
+| T3 Code tools (`pull_request_create`, `pull_request_merge`, `ci_rerun`, `ci_logs`) | Not covered: not shown to follow `GH_TOKEN`; they may act with the machine's own login. | Not covered. |
+
+A row changes from "not covered" only with the command and its output as proof, run on that machine.
+
+### Switching the identity off
+
+One action, by Nicklas: suspend the app's installation on the organization (organization settings, GitHub Apps, the app's installation, Suspend). GitHub then blocks the installation's access, so requests made with its tokens are refused; nothing is deleted. The switch is meant to be tried once and restored (the proof of harness-v2/44); until that is done, treat the effect as expected, not shown. Restore it with Unsuspend on the same page. While it is suspended an agent session has no GitHub identity and falls back to whatever login the machine holds, so remove the stored login on the T3 machines first (see "Key and environment"). Removing the private key under the app's settings also stops new tokens, but not the ones issued in the last hour.
+
 ## T3 runtime
 
 - t3-kc and the PC: launch threads with runtime mode `full-access`, always with the KitCollective `projectId` of that machine. The limit is the token, not a prompt.
