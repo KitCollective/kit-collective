@@ -23,6 +23,13 @@ authentication. There is no Docker on t3-kc (ops-hardening/03) and none is neede
 A test database name must contain `test` (`packages/db/tests/test-database-url.ts`). Never point
 a test at a lane database.
 
+The test URLs have the form `postgresql://localhost/<database>?host=/var/run/postgresql`. The
+host `localhost` only satisfies the guard in `packages/db/src/database-url-guard.ts`, which
+refuses any connection that names no local host and no `test` database, and the API suite's setup
+connects to the database `postgres`. The `?host=` parameter sends the connection to the socket;
+nothing opens TCP. A URL without a host (`postgresql:///kit_test`) fails: the guard refuses it,
+and node-postgres would use `localhost` over TCP.
+
 ## Part A: install (Nicklas, as root on the VM)
 
 Agents have no root and run none of this.
