@@ -169,6 +169,7 @@
       "staff/**",
       "tools/**",
       ".gitignore",
+      ".env.test.example",
       ".worktreeinclude",
       ".githooks/**",
       "bb.env",
