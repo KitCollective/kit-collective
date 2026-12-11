@@ -1,0 +1,109 @@
+# Runbook: run the full local test suite on t3-kc
+
+Ticket: ops-hardening/04. Part A is root work that Nicklas runs once. Part B is what an Engineer
+runs as `t3`, in any worktree.
+
+## Why
+
+`pnpm test` needs Postgres, the test environment and a built workspace. t3-kc had none of them
+(the findings of PR 723), so an Engineer could not run the checks CI runs. CI uses a Postgres 16
+service container with a TCP password; t3-kc uses a socket-only Postgres 16 with peer
+authentication. There is no Docker on t3-kc (ops-hardening/03) and none is needed.
+
+## Shape
+
+| Piece | Value |
+| --- | --- |
+| Server | `postgresql-16`, `listen_addresses = ''`: no TCP at all, nothing on port 5432 |
+| Access | Unix socket in `/var/run/postgresql`, `peer` authentication only |
+| Roles | `postgres` (superuser, root only through `sudo -u postgres`) and `t3` (not a superuser, `CREATEDB`) |
+| Databases | `kit_test` and `kit_api_test`, both owned by `t3` |
+| API workers | The API suite connects to `postgres` and creates `kit_api_test_w1` .. `kit_api_test_wN` (`apps/api/tests/global-setup.ts`), which is why `t3` has `CREATEDB` and `CONNECT` on `postgres` |
+
+A test database name must contain `test` (`packages/db/tests/test-database-url.ts`). Never point
+a test at a lane database.
+
+## Part A: install (Nicklas, as root on the VM)
+
+Agents have no root and run none of this.
+
+```bash
+sudo apt-get update && sudo apt-get install -y postgresql-16
+```
+
+If Ubuntu has no `postgresql-16` (`apt-cache policy postgresql-16` shows no candidate), add the
+PostgreSQL project's own repository (PGDG) and install 16 from there. Never install another major
+version quietly: CI runs 16.
+
+Then, in `/etc/postgresql/16/main/postgresql.conf`:
+
+```text
+listen_addresses = ''
+```
+
+In `/etc/postgresql/16/main/pg_hba.conf`, keep only these two rules. Delete every `host` line and
+every other `local` line:
+
+```text
+local   all   postgres   peer
+local   all   t3         peer
+```
+
+Start it, or restart it so the configuration takes effect (`listen_addresses` needs a restart, not a reload):
+
+```bash
+sudo systemctl enable --now postgresql
+sudo systemctl restart postgresql
+```
+
+Create the role and the databases:
+
+```bash
+sudo -u postgres createuser --createdb --no-superuser --no-createrole t3
+sudo -u postgres createdb -O t3 kit_test
+sudo -u postgres createdb -O t3 kit_api_test
+sudo -u postgres psql -c "GRANT CONNECT ON DATABASE postgres TO t3;"
+```
+
+### Verify the install (VM as `t3`)
+
+```bash
+psql -d kit_test -c 'select current_user, current_database();'   # expect: t3 | kit_test
+psql -h 127.0.0.1 -d kit_test -c 'select 1;'                     # expect: connection refused
+ss -ltn | grep ':5432' || echo "nothing listens on 5432"         # expect: nothing listens on 5432
+psql -d kit_test -c 'select rolsuper, rolcreatedb from pg_roles where rolname = current_user;'   # expect: f | t
+```
+
+## Part B: run the suite (an Engineer, as `t3`)
+
+**One full suite at a time on t3-kc.** Every worktree shares the same `kit_test` and `kit_api_test`
+databases, and every test file resets them. Two suites running at once, from two worktrees or two
+threads, wipe each other's data and fail in ways that look like real bugs. If another suite is
+running (`pgrep -af 'vitest|turbo'`), wait.
+
+From the worktree root:
+
+```bash
+cp -n .env.test.example .env.test          # once per worktree; placeholders, git-ignored
+set -a; . ./.env.test; set +a              # export it into this shell only
+pnpm install --frozen-lockfile
+pnpm build --env-mode=loose
+pnpm typecheck
+pnpm test --env-mode=loose
+pnpm format:check
+pnpm lint:anti-slop
+```
+
+Notes:
+
+- `pnpm typecheck` needs the build first: the packages import each other's `dist`.
+- `pnpm test` is `turbo run test --concurrency=1`. Turbo runs tasks in strict environment mode and
+  hides every variable `turbo.json` does not declare, so a plain `pnpm test` would never hand
+  the test URLs to the tests, which then fall back to `kit:kit@localhost:5432` and fail without a
+  TCP server. `--env-mode=loose` passes the shell environment through.
+- Do not source `.env` (the product and lane file) in the same shell. The test variables must be
+  the only database settings in the environment.
+- The values in `.env.test.example` are placeholders copied from CI. Put no real secret in
+  `.env.test`.
+- To run one package: `pnpm --filter ./packages/db test` (after the build).
+- An API run uses up to four worker databases. `API_TEST_WORKERS=2` lowers that.
