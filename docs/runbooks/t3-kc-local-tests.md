@@ -35,13 +35,13 @@ If Ubuntu has no `postgresql-16` (`apt-cache policy postgresql-16` shows no cand
 PostgreSQL project's own repository (PGDG) and install 16 from there. Never install another major
 version quietly: CI runs 16.
 
-Then, in `/etc/postgresql/16/main/postgresql.conf`:
+Then, in the cluster's `postgresql.conf` (Ubuntu keeps it in the `16/main` directory under /etc/postgresql):
 
 ```text
 listen_addresses = ''
 ```
 
-In `/etc/postgresql/16/main/pg_hba.conf`, keep only these two rules. Delete every `host` line and
+In the same directory, in `pg_hba.conf`, keep only these two rules. Delete every `host` line and
 every other `local` line:
 
 ```text
