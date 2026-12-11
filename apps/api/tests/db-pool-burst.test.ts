@@ -23,13 +23,23 @@ function localApiEnv(name: string): string {
   return match[1];
 }
 
+// A URL with `?host=/dir` reaches a Unix socket (a socket-only Postgres); the proxy then
+// forwards to that socket, not to TCP.
+function upstreamOf(target: URL): { path: string } | { port: number; host: string } {
+  const socketDir = target.searchParams.get("host");
+  if (socketDir?.startsWith("/")) {
+    return { path: `${socketDir}/.s.PGSQL.${target.port || 5432}` };
+  }
+  return { port: Number(target.port || 5432), host: target.hostname };
+}
+
 function slowConnectProxy(target: URL): Promise<{ server: Server; port: number }> {
   const sockets = new Set<Socket>();
   const server = createServer((client) => {
     sockets.add(client);
     client.pause();
     const timer = setTimeout(() => {
-      const upstream = connect(Number(target.port || 5432), target.hostname);
+      const upstream = connect(upstreamOf(target));
       sockets.add(upstream);
       upstream.on("error", () => client.destroy());
       client.on("error", () => upstream.destroy());
@@ -73,6 +83,7 @@ describe("Nest DB pool under a burst on a slow-connecting Postgres", () => {
     const url = new URL(databaseUrl);
     url.hostname = "127.0.0.1";
     url.port = String(proxy.port);
+    url.searchParams.delete("host");
     proxiedUrl = url.toString();
   });
 
