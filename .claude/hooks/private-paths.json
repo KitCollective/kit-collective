@@ -1,6 +1,6 @@
 {
   "publicRepo": "KitCollective/kit-collective",
-  "privateRepos": ["KitCollective/kit-collective-private"],
+  "privateRepos": ["KitCollective/kit-collective-private", "KitCollective/kc-vault"],
   "integrationBranch": "development",
   "paths": [
     { "public": ".scratch/triage/issues/", "private": "tracker/triage/", "currentMayChange": true },

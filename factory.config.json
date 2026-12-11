@@ -11,7 +11,7 @@
     "repo": "KitCollective/kit-collective-private",
     "branch": "main",
     "folder": "~/kit-collective-private",
-    "pullRequestRepos": ["KitCollective/kit-collective-private"],
+    "pullRequestRepos": ["KitCollective/kit-collective-private", "KitCollective/kc-vault"],
     "note": "repo-boundary/01. Read and write it only through scripts/private-home.mjs; the folder lies outside every checkout. pullRequestRepos (repository-boundary/14): the repositories block-pr-lane.sh lets a pull request into main; never the product repository."
   },
   "tracker": {
