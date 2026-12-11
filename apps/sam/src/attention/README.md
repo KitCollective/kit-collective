@@ -49,7 +49,7 @@ Every file except tests and READMEs under `apps/mobile/`, `apps/web/`, `apps/api
 Only an accepted Risk (`low` or `normal`) with no trigger and no doubt gives no. Doubt is a reason with `trigger: "doubt"`, given exactly when:
 
 - the facts are not an object, `changedPaths` is not a list or is empty, or a path is not text, is empty, holds a control character, is an absolute Windows path or climbs above the root;
-- a path outside the known user-facing folders, the no-trigger areas and tests may put words or pixels in front of a user: markup, styles, images, fonts, video, a `locales`/`i18n` folder or a `*copy.ts` file (for example `apps/admin/src/pages/Clubs.tsx`);
+- a path outside the known user-facing folders, the no-trigger areas and tests may put words or pixels in front of a user: markup, styles, images, fonts, video, a `locales`/`i18n` folder or a `*copy.ts` file (for example `apps/admin/src/pages/ClubAliases.tsx`);
 - a given `ticketStatus` is not one of the tracker's statuses, `reviewRounds` or `number` is not a whole number from zero up, `labels` is not a list of text, or `description` is not text.
 
 A Risk that is missing, `high` or anything else is not doubt but the Risk rule itself (`trigger: "risk"`).
