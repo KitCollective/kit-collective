@@ -1,0 +1,42 @@
+# Device flow for ENG-34, save rule 3 offline, part 1 of 3: one jersey made ready to save
+# (fixture photo, fixed Vision, size and condition). The runner then stops the local API.
+#
+#   run in order by the runner: eng-34-offline-1-ready, (API stopped), eng-34-offline-2-tap,
+#   (API started again on the same database), eng-34-offline-3-retry
+#
+# design-sections: Confirm and Save, Toast
+appId: app.kitcollective.mobile
+name: eng-34-offline-1-ready
+---
+- runFlow:
+    file: ../subflows/sign-in.yaml
+    env:
+      EMAIL: ${MAESTRO_COLLECTOR_EMAIL}
+- tapOn:
+    id: collection-add
+- extendedWaitUntil:
+    visible:
+      id: capture-source-gallery
+    timeout: 10000
+- tapOn:
+    id: capture-source-gallery
+- runFlow: ../subflows/pick-own-photo.yaml
+- extendedWaitUntil:
+    visible:
+      id: confirm-identity-resolved
+    timeout: 90000
+- extendedWaitUntil:
+    visible:
+      id: photo-slot-front-filled
+    timeout: 30000
+- tapOn:
+    id: detail-size-m
+- tapOn:
+    id: condition-scale
+- extendedWaitUntil:
+    visible:
+      id: confirm-save
+    timeout: 10000
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: kc__eng-34-offline__01-ready-to-save

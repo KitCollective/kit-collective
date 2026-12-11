@@ -1,0 +1,37 @@
+# One jersey through Tilføj trøje, from the source sheet to the Saved sheet: the fixture photo, the
+# fixed Vision suggestion, size and condition, Gem. Ends when the Saved sheet shows its count line,
+# that is when the API has the jersey. The caller taps Tilføj trøje first.
+appId: app.kitcollective.mobile
+---
+- extendedWaitUntil:
+    visible:
+      id: capture-source-gallery
+    timeout: 10000
+- tapOn:
+    id: capture-source-gallery
+- runFlow: pick-own-photo.yaml
+- extendedWaitUntil:
+    visible:
+      id: confirm-identity-resolved
+    timeout: 90000
+- extendedWaitUntil:
+    visible:
+      id: photo-slot-front-filled
+    timeout: 30000
+- tapOn:
+    id: detail-size-m
+- tapOn:
+    id: condition-scale
+- extendedWaitUntil:
+    visible:
+      id: confirm-save
+    timeout: 10000
+- tapOn:
+    id: confirm-save
+- extendedWaitUntil:
+    visible:
+      id: post-save-to-collection
+    timeout: 30000
+- extendedWaitUntil:
+    visible: "Trøje nr\\. [0-9]+ i din samling"
+    timeout: 15000

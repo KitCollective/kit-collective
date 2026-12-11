@@ -1,0 +1,28 @@
+# ENG-34 offline, part 3 of 3: the API is back on the same database. Nothing is saved on its own:
+# after a wait the jersey is still on Confirm. Only the Collector's tap on Gem saves it. See part 1.
+#
+# design-sections: Confirm and Save, Saved
+appId: app.kitcollective.mobile
+name: eng-34-offline-3-retry
+---
+# Ten seconds for anything that would save on its own once the API answers again.
+- extendedWaitUntil:
+    visible:
+      id: post-save-to-collection
+    timeout: 10000
+    optional: true
+- assertNotVisible:
+    id: post-save-to-collection
+- assertVisible:
+    id: confirm-save
+- takeScreenshot: kc__eng-34-offline__03-back-online-not-saved
+- tapOn:
+    id: confirm-save
+- extendedWaitUntil:
+    visible:
+      id: post-save-to-collection
+    timeout: 30000
+- extendedWaitUntil:
+    visible: "Trøje nr\\. [0-9]+ i din samling"
+    timeout: 15000
+- takeScreenshot: kc__eng-34-offline__04-saved-after-tap

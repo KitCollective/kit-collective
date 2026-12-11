@@ -1,0 +1,117 @@
+# Device flow for ENG-34: the one-stage add flow with PHOTOS photos (7, 30, 100), from Tilføj trøje
+# to "Hæng N trøjer op" and Samling. The photos are today's in the simulator's library, so the
+# app's own picker has them chosen already ("Sortér N fotos"). The condition and size question
+# during sorting is answered once, so every jersey Vision binds is ready to hang.
+#
+#   PHOTOS=30 maestro test -e PHOTOS=30 slices/eng-34-bulk.yaml   (run-local.sh passes no -e)
+#
+# SIMULATOR only: fixed Vision (groups of two at confidence 90), a local API, scripted taps. The
+# printed ENG34_BULK line holds the times in milliseconds from the tap on Sortér.
+#
+# design-sections: Trøjerummet 6: motion
+appId: app.kitcollective.mobile
+name: eng-34-bulk
+---
+- runFlow:
+    file: ../subflows/sign-in.yaml
+    env:
+      EMAIL: ${MAESTRO_COLLECTOR_EMAIL}
+- startRecording: kc__eng-34-bulk-${PHOTOS}
+- tapOn:
+    id: collection-add
+- extendedWaitUntil:
+    visible:
+      id: capture-source-gallery
+    timeout: 10000
+- tapOn:
+    id: capture-source-gallery
+- tapOn: Fotos
+- extendedWaitUntil:
+    visible: "Allow Full Access|Tillad fuld adgang"
+    timeout: 5000
+    optional: true
+- runFlow:
+    when:
+      visible: "Allow Full Access|Tillad fuld adgang"
+    commands:
+      - tapOn: "Allow Full Access|Tillad fuld adgang"
+- extendedWaitUntil:
+    visible:
+      id: pick-photo-0
+    timeout: 60000
+- extendedWaitUntil:
+    visible: "Sortér ${PHOTOS} fotos"
+    timeout: 15000
+- takeScreenshot: kc__eng-34-bulk-${PHOTOS}__01-picked
+- evalScript: ${output.t0 = Date.now()}
+- tapOn:
+    id: pick-confirm
+- extendedWaitUntil:
+    visible:
+      id: capture-stage
+    timeout: 15000
+# The question while Vision sorts: condition, then size. Answered once for the whole pile.
+- extendedWaitUntil:
+    visible:
+      id: sorting-condition
+    timeout: 120000
+    optional: true
+- runFlow:
+    when:
+      visible:
+        id: sorting-condition
+    commands:
+      - tapOn:
+          id: condition-scale
+- extendedWaitUntil:
+    visible:
+      id: sorting-size-m
+    timeout: 10000
+    optional: true
+- runFlow:
+    when:
+      visible:
+        id: sorting-size-m
+    commands:
+      - tapOn:
+          id: sorting-size-m
+- evalScript: ${output.question = Date.now() - output.t0}
+- takeScreenshot: kc__eng-34-bulk-${PHOTOS}__02-sorting
+- extendedWaitUntil:
+    visible:
+      id: stage-hang
+      enabled: true
+    timeout: 600000
+- evalScript: ${output.ready = Date.now() - output.t0}
+- runFlow: ../subflows/settle.yaml
+- takeScreenshot: kc__eng-34-bulk-${PHOTOS}__03-rows
+- copyTextFrom:
+    id: stage-hang
+- evalScript: ${output.hangLabel = maestro.copiedText}
+- tapOn:
+    id: stage-hang
+- extendedWaitUntil:
+    visible:
+      id: stage-finale-number
+    timeout: 300000
+- extendedWaitUntil:
+    visible:
+      id: stage-finale-see
+    timeout: 60000
+- evalScript: ${output.hung = Date.now() - output.t0}
+- copyTextFrom:
+    id: stage-finale-number
+- evalScript: ${output.finaleNumber = maestro.copiedText}
+- runFlow: ../subflows/settle.yaml
+- takeScreenshot: kc__eng-34-bulk-${PHOTOS}__04-hung-up
+- tapOn:
+    id: stage-finale-see
+- extendedWaitUntil:
+    visible:
+      id: collection-add
+    timeout: 15000
+- evalScript: ${output.collection = Date.now() - output.t0}
+- evalScript: ${console.log('ENG34_BULK photos=' + PHOTOS + ' hang_label="' + output.hangLabel + '" finale_number=' + output.finaleNumber + ' question_ms=' + output.question + ' rows_ready_ms=' + output.ready + ' hung_ms=' + output.hung + ' collection_ms=' + output.collection)}
+- runFlow: ../subflows/settle.yaml
+- takeScreenshot: kc__eng-34-bulk-${PHOTOS}__05-samling
+- stopRecording
