@@ -52,6 +52,14 @@ function readName(field: string, value: unknown): string {
   return text;
 }
 
+function readKitType(value: unknown): KitType {
+  const kitType = KIT_TYPES.find((type) => type === value);
+  if (!kitType) {
+    throw new Error("Vision read field kitType must be a catalog kit type");
+  }
+  return kitType;
+}
+
 /**
  * Accepts only the structured Vision read fields, each a short name. Anything else throws, so no
  * photo byte, printed name or free text reaches an embedding or the match log.
@@ -78,10 +86,7 @@ export function parseVisionReadText(input: unknown): VisionReadText {
         read.clubHintAlts = value.map((alt) => readName(field, alt));
         break;
       case "kitType":
-        if (!KIT_TYPES.includes(value as KitType)) {
-          throw new Error("Vision read field kitType must be a catalog kit type");
-        }
-        read.kitType = value as KitType;
+        read.kitType = readKitType(value);
         break;
       default:
         throw new Error(`${field} is not an allowed Vision read field`);

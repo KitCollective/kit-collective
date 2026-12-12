@@ -26,12 +26,38 @@ export function buildOpenRouterEmbeddingBody(model: string, texts: string[]) {
   };
 }
 
-type EmbeddingsResponse = { data?: Array<{ index: number; embedding: number[] }> };
+export type EmbeddingsFetch = (url: string, init: RequestInit) => Promise<Response>;
+
+function isVector(value: unknown): value is number[] {
+  return Array.isArray(value) && value.every((item) => typeof item === "number");
+}
+
+/** The vectors of an OpenRouter embeddings answer, in input order; anything else throws. */
+function parseEmbeddings(body: unknown): number[][] {
+  const data = typeof body === "object" && body !== null && "data" in body ? body.data : null;
+  if (!Array.isArray(data)) {
+    throw new Error("OpenRouter embeddings answer has no data list");
+  }
+  const items = data.map((item: unknown) => {
+    if (
+      typeof item !== "object" ||
+      item === null ||
+      !("index" in item) ||
+      typeof item.index !== "number" ||
+      !("embedding" in item) ||
+      !isVector(item.embedding)
+    ) {
+      throw new Error("OpenRouter embeddings answer has an item without index and vector");
+    }
+    return { index: item.index, embedding: item.embedding };
+  });
+  return items.sort((a, b) => a.index - b.index).map((item) => item.embedding);
+}
 
 export function createOpenRouterEmbedder(options: {
   apiKey: string;
   model: string;
-  fetch?: typeof fetch;
+  fetch?: EmbeddingsFetch;
 }): CatalogEmbedder {
   const send = options.fetch ?? fetch;
   return {
@@ -53,9 +79,7 @@ export function createOpenRouterEmbedder(options: {
           `OpenRouter embeddings for ${options.model} failed: ${response.status} ${detail}`,
         );
       }
-      const body = (await response.json()) as EmbeddingsResponse;
-      const data = [...(body.data ?? [])].sort((a, b) => a.index - b.index);
-      return data.map((item) => item.embedding);
+      return parseEmbeddings(await response.json());
     },
   };
 }

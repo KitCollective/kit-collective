@@ -14,6 +14,7 @@ import {
   buildOpenRouterEmbeddingBody,
   catalogEmbedderFromEnv,
   createOpenRouterEmbedder,
+  type EmbeddingsFetch,
   OPENROUTER_EMBEDDINGS_URL,
 } from "../../src/catalog/openrouter-embedder.js";
 import { parseVisionReadText } from "../../src/catalog/vision-read-text.js";
@@ -124,7 +125,7 @@ describe("The OpenRouter embedder", () => {
 
   it("posts with the key and returns the vectors in input order", async () => {
     const seen: { url: string; init: RequestInit }[] = [];
-    const fakeFetch = (async (url: string, init: RequestInit) => {
+    const fakeFetch: EmbeddingsFetch = async (url, init) => {
       seen.push({ url, init });
       return new Response(
         JSON.stringify({
@@ -135,7 +136,7 @@ describe("The OpenRouter embedder", () => {
         }),
         { status: 200 },
       );
-    }) as unknown as typeof fetch;
+    };
     const embedder = createOpenRouterEmbedder({
       apiKey: "test-key",
       model: "google/gemini-embedding-001",
@@ -153,9 +154,19 @@ describe("The OpenRouter embedder", () => {
     expect(embedder.modelVersion).toBe(`dims-${CATALOG_EMBEDDING_DIMENSIONS}`);
   });
 
+  it("refuses an answer whose items are not vectors", async () => {
+    const fakeFetch: EmbeddingsFetch = async () =>
+      new Response(JSON.stringify({ data: [{ index: 0, embedding: "not a vector" }] }), {
+        status: 200,
+      });
+    const embedder = createOpenRouterEmbedder({ apiKey: "k", model: "x/y", fetch: fakeFetch });
+
+    await expect(embedder.embed(["a"])).rejects.toThrow(/without index and vector/);
+  });
+
   it("fails on a provider error without echoing the key", async () => {
-    const fakeFetch = (async () =>
-      new Response("no endpoints found", { status: 404 })) as unknown as typeof fetch;
+    const fakeFetch: EmbeddingsFetch = async () =>
+      new Response("no endpoints found", { status: 404 });
     const embedder = createOpenRouterEmbedder({
       apiKey: "secret-key",
       model: "x/y",
