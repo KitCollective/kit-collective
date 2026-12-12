@@ -34,6 +34,17 @@ An attention trigger makes the pull request wait for Nicklas's exact "merge <n>"
 
 GitHub also requires one approving review before a pull request enters the merge queue or merges into `development`: a second lock, not a replacement. The approval comes from an identity that is not the pull request's author, because GitHub does not count a self-approval; the reviewer thread (the Pi review) approves under that identity. Open until harness-v2/44 (agent identity) and harness-v2/58 (persona comments under their own name) are done: agents and Nicklas open pull requests from the same GitHub account, so nobody can give that approval yet. Until then the GitHub setting stays off, and the reviewer pass, the required checks and the attention triggers hold the line (harness-v2/61).
 
+## Keys
+
+The vault graph and the code graph are joined on keys written the same way everywhere (ENG-65).
+
+- A pull request into `lanes.integration` has a title that starts with its ticket key, `ENG-NN: what changed`, and its commit messages start with it too. The key is the ticket's `id` in the vault. An older reference may follow the key (`ENG-NN · harness-v2/44: …`), never precede it.
+- A change with no ticket (a typo fix) is titled `NO-TICKET: …` and says why in one line in the description.
+- The description may name `ADR-NNNN` for the decisions it touches or creates. Every one in the title or description names a file in `docs/adr/`; a made-up one, as an example, goes in a fenced block.
+- A new ADR takes the next free number, the highest on the lane plus one. No two files share a number.
+
+The `keys` job in CI (`scripts/check-keys.mjs`) checks the title, the ADR names and the numbers; commit messages are not checked. It is soft: warnings and one comment on the pull request, until `KEY_CHECK_MODE` in `.github/workflows/ci.yml` is changed to `required` (on or after 2026-12-27). Pull requests up to #782 and bot authors are exempt from the title and ADR names, except the agents' own app, `t3-kc[bot]`. The numbers are checked on every pull request, in the merge queue and on the lane.
+
 ## May this ticket start?
 
 1. Nicklas named it for the thread the Tech Lead started.
@@ -50,7 +61,7 @@ If a check fails, change nothing and say which one. Never start a ticket with `S
 3. Set `Status: in-progress` on the branch. Plans and notes go under the ticket's `## Notes`.
 4. Follow `/build`: `/tdd` at the spec's seams; spawn every matching helper in `paths.helpers`. Mobile/EAS slices also load `.agents/skills/expo/` (`expo-overview` first, then the matching leaf). Stay inside `write-scope`.
 5. Out of scope → `/signal-up` (`docs/agents/signal-up.md`), a file with `Status: triage`. Never widen the pull request, except for ratchet paths review required (`docs/agents/write-scope.md`).
-6. Open the pull request. Title `<effort>/NN: …`; the description holds the `write-scope:` line, each Acceptance criterion with its proof, the helpers used and the evidence. A mobile slice follows `docs/agents/device-flows.md`.
+6. Open the pull request. Title `ENG-NN: …` (`## Keys`); the description holds the `write-scope:` line, each Acceptance criterion with its proof, the helpers used and the evidence. A mobile slice follows `docs/agents/device-flows.md`.
 7. **Before `built`:** rebase onto the integration lane until mergeable; run the full test graph and the typecheck of packages you edited; `pnpm check:review-gate` clean; all required GitHub checks green (`node scripts/wait-for-checks.mjs <pr>`; never ask the human whether CI is green); a new required env wired into every workflow that boots that process; the diff re-read against the design lock and architecture lock. Then set `Status: built`. Do not merge.
 
 ## Review

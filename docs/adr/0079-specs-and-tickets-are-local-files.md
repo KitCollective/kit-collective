@@ -15,7 +15,7 @@ Linear is no longer used. Efforts since 2026-12-01 already kept their tickets as
 
 ## What this supersedes
 
-The parts that depend on Linear in ADR-0001, 0004, 0024, 0028, 0051, 0053, 0057, 0058, 0061, 0062, 0063 and 0066: states, labels, comments, the workpad, dispatch, auto-land and resume by Linear status. Their other decisions stand. Those files are not rewritten.
+The parts that depend on Linear in ADR-0004, 0024, 0028, 0051, 0053, 0057, 0058, 0061, 0062, 0063, 0066 and 0093: states, labels, comments, the workpad, dispatch, auto-land and resume by Linear status. Their other decisions stand. Those files are not rewritten.
 
 ## Consequences
 

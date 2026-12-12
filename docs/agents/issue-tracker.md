@@ -110,4 +110,4 @@ Read the ticket file, the effort's `spec.md`, the milestone README and, if a pul
 
 ## Pull requests
 
-One ticket, one branch, one pull request into `lanes.integration`. The title starts with the reference: `<effort>/NN: …`. The description carries the `write-scope:` line, the Acceptance criteria with a verdict, and the evidence. Review findings are pull request comments. The merge follows `## Run, review and merge`.
+One ticket, one branch, one pull request into `lanes.integration`. The title starts with the ticket key: `ENG-NN: …` (`WORKFLOW.md`, "Keys"). The description carries the `write-scope:` line, the Acceptance criteria with a verdict, and the evidence. Review findings are pull request comments. The merge follows `## Run, review and merge`.

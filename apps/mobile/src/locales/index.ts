@@ -99,7 +99,7 @@ function live(path: readonly string[]): unknown {
 }
 
 /**
- * The text of the app, in the language chosen now (ADR-0072, ticket 34). Read it where it is
+ * The text of the app, in the language chosen now (ADR-0094, ticket 34). Read it where it is
  * used, never into a constant: a group is a view on the active language, so a reference kept
  * from before a change still reads the new one. See README.md.
  */

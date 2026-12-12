@@ -1,4 +1,4 @@
-<!-- Title: <effort>/NN: what changed. Add the ticket's write-scope line below, on its own line: CI reads it. -->
+<!-- Title: ENG-NN: what changed (NO-TICKET: what changed, and why, without a ticket; WORKFLOW.md "Keys"). Add the ticket's write-scope line below, on its own line: CI reads it. -->
 
 ## What changed
 

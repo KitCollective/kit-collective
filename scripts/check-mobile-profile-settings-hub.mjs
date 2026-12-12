@@ -4,7 +4,7 @@
  * own-Profil settings drifts from docs/design-system.md (Revision 2026-11-28): one flat list in
  * four sections, no hub with leaves, no password, login history or Facebook row, removed pages
  * stay removed, and prefs screens carry no factory jargon. The text of these screens lives in
- * locale files (docs/adr/0072), so those are scanned too.
+ * locale files (docs/adr/0094), so those are scanned too.
  */
 import { existsSync, readFileSync } from "node:fs";
 

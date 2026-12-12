@@ -13,7 +13,7 @@ export const CI_WORKFLOW_PATH = ".github/workflows/ci.yml";
 export const PACKAGE_JSON_PATH = "package.json";
 
 /** Jobs the required `test` gate aggregates; each must exist and be in its `needs`. */
-export const GATED_JOBS = ["select", "static", "apps", "api", "image"];
+export const GATED_JOBS = ["select", "keys", "static", "apps", "api", "image"];
 
 /** What a `run` body of the `static` job must invoke, after `pnpm <script>` expansion. */
 export const STATIC_RUN_NEEDLES = [
