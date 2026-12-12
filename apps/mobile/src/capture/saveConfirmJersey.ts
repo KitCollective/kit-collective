@@ -1,22 +1,11 @@
 import type { CatalogPickerItem, CollectionJersey, VisionJobResponse } from "@kit/api-contract";
 import { resolveVisionSaveAction } from "@kit/api-contract";
-import type { PhotoRole } from "@kit/domain";
-import { saveUserJersey } from "@/api/collection";
-import { fetchVisionJob, logVisionAction } from "@/api/vision";
-import { advanceBulkSessionAfterSave } from "@/capture/bulkSaveAdvance";
-import { clearPersistedCaptureSession } from "@/capture/captureFlow";
-import { hasCatalogSide } from "@/capture/captureSession";
-import type {
-  CaptureBranch,
-  CaptureJerseyDraft,
-  CaptureSessionState,
-} from "@/capture/captureSessionTypes";
-import { isNetworkFailure } from "@/capture/offline";
-import { readPreparedPhotoBase64 } from "@/capture/photoBytes";
-import { getSaveBlockMessage } from "@/capture/saveBlockMessage";
-import { scheduleOriginalPhotoUploads } from "@/capture/uploadPhotoOriginal";
-import { stickySize } from "@/prefs/stickySizeStore";
-import { markJerseySaved } from "@/session/addSession";
+import type { JerseySize, PhotoRole } from "@kit/domain";
+import { advanceBulkSessionAfterSave } from "./bulkSaveAdvance";
+import { hasCatalogSide } from "./captureSession";
+import type { CaptureBranch, CaptureJerseyDraft, CaptureSessionState } from "./captureSessionTypes";
+import { isNetworkFailure } from "./offline";
+import { getSaveBlockMessage } from "./saveBlockMessage";
 
 export type ConfirmSaveOutcome =
   | { status: "blocked"; message: string }
@@ -33,7 +22,19 @@ export type ConfirmSaveOutcome =
   /** `offline`: the request never reached the API. */
   | { status: "error"; offline?: boolean };
 
-export async function saveConfirmJersey(input: {
+/** What a save reaches outside the draft: the API, the photo files, and the app's own stores. */
+export type SaveJerseyPorts = {
+  saveUserJersey: typeof import("@/api/collection").saveUserJersey;
+  fetchVisionJob: typeof import("@/api/vision").fetchVisionJob;
+  logVisionAction: typeof import("@/api/vision").logVisionAction;
+  readDisplayPhoto: (uri: string, role: PhotoRole) => Promise<string>;
+  scheduleOriginalPhotoUploads: typeof import("./uploadPhotoOriginal").scheduleOriginalPhotoUploads;
+  clearPersistedCaptureSession: (sessionId: string) => void;
+  markJerseySaved: () => void;
+  stickySize: { remember: (size: JerseySize) => void; get: () => JerseySize | null };
+};
+
+type SaveJerseyInput = {
   draft: CaptureJerseyDraft;
   sessionId: string;
   accessToken: string | null;
@@ -43,7 +44,41 @@ export async function saveConfirmJersey(input: {
   mutate: (
     updater: (current: CaptureSessionState) => CaptureSessionState,
   ) => CaptureSessionState | null;
-}): Promise<ConfirmSaveOutcome> {
+};
+
+type SavedSelection = Omit<Parameters<typeof resolveVisionSaveAction>[0], "status" | "suggestions">;
+
+async function logVisionSave(
+  ports: SaveJerseyPorts,
+  accessToken: string,
+  jobId: string,
+  selected: SavedSelection,
+  userJerseyId: string,
+): Promise<void> {
+  try {
+    const job: VisionJobResponse = await ports.fetchVisionJob(accessToken, jobId);
+    const resolved = resolveVisionSaveAction({
+      status: job.status,
+      suggestions: job.suggestions,
+      ...selected,
+    });
+    await ports.logVisionAction(accessToken, {
+      jobId,
+      action: resolved.action,
+      userJerseyId,
+      clubId: resolved.clubId,
+      seasonId: resolved.seasonId,
+      type: resolved.type,
+    });
+  } catch {
+    // The log is best effort; the jersey is already saved.
+  }
+}
+
+export async function saveConfirmJersey(
+  ports: SaveJerseyPorts,
+  input: SaveJerseyInput,
+): Promise<ConfirmSaveOutcome> {
   const block = getSaveBlockMessage(input.draft);
   if (block) {
     return { status: "blocked", message: block };
@@ -67,11 +102,11 @@ export async function saveConfirmJersey(input: {
         .map(async (photo) => ({
           role: photo.role,
           source: photo.source,
-          contentBase64: await readPreparedPhotoBase64(photo.uri, photo.role, "display"),
+          contentBase64: await ports.readDisplayPhoto(photo.uri, photo.role),
         })),
     );
 
-    const response = await saveUserJersey(input.accessToken, {
+    const response = await ports.saveUserJersey(input.accessToken, {
       draftId: input.draft.id,
       ...(input.draft.clubId
         ? { clubId: input.draft.clubId }
@@ -87,7 +122,7 @@ export async function saveConfirmJersey(input: {
       photos: photoPayload,
     });
 
-    scheduleOriginalPhotoUploads(
+    ports.scheduleOriginalPhotoUploads(
       input.accessToken,
       input.draft.photos
         .filter((photo): photo is typeof photo & { role: PhotoRole } => photo.role !== null)
@@ -101,34 +136,26 @@ export async function saveConfirmJersey(input: {
 
     const jobIdForLog = response.visionJobId ?? input.visionJobId;
     if (jobIdForLog) {
-      try {
-        const job: VisionJobResponse = await fetchVisionJob(input.accessToken, jobIdForLog);
-        const resolved = resolveVisionSaveAction({
-          status: job.status,
-          suggestions: job.suggestions,
+      // Not awaited: the jersey is saved, and a slow or failing Vision log must not hold the
+      // Saved sheet or the next jersey of a hang-up (ENG-34).
+      void logVisionSave(
+        ports,
+        input.accessToken,
+        jobIdForLog,
+        {
           selectedClubId: input.draft.clubId ?? undefined,
           selectedNationalTeamId: input.draft.nationalTeamId ?? undefined,
           selectedSeasonId: input.draft.seasonId,
           selectedKitType: input.draft.kitType,
-        });
-
-        await logVisionAction(input.accessToken, {
-          jobId: jobIdForLog,
-          action: resolved.action,
-          userJerseyId: response.jersey.id,
-          clubId: resolved.clubId,
-          seasonId: resolved.seasonId,
-          type: resolved.type,
-        });
-      } catch {
-        // Logging must not block navigation after Save.
-      }
+        },
+        response.jersey.id,
+      );
     }
 
-    markJerseySaved();
+    ports.markJerseySaved();
     // Size is a sticky default (lock: Confirm and Save, Revision 2026-10-09). Condition is not.
     if (input.draft.size) {
-      stickySize.remember(input.draft.size);
+      ports.stickySize.remember(input.draft.size);
     }
 
     const savedClub = input.draft.clubLabel
@@ -142,12 +169,12 @@ export async function saveConfirmJersey(input: {
     if (input.branch === "bulk") {
       const advance = advanceBulkSessionAfterSave({
         draft: input.draft,
-        stickySize: stickySize.get(),
+        stickySize: ports.stickySize.get(),
         mutate: input.mutate,
       });
 
       if (advance.status === "session-done") {
-        clearPersistedCaptureSession(input.sessionId);
+        ports.clearPersistedCaptureSession(input.sessionId);
         return {
           status: "saved",
           club: savedClub,
@@ -160,7 +187,7 @@ export async function saveConfirmJersey(input: {
         : advance;
     }
 
-    clearPersistedCaptureSession(input.sessionId);
+    ports.clearPersistedCaptureSession(input.sessionId);
     return {
       status: "saved",
       club: savedClub,

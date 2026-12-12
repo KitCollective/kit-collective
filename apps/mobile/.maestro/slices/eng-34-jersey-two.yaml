@@ -1,0 +1,55 @@
+# Device flow for ENG-34: time jersey two. The Test Collector saves jersey one through Tilføj trøje,
+# goes back to Samling, and then the clock runs from the tap on Tilføj trøje to Samling showing
+# again after jersey two's Saved sheet (Se samlingen).
+#
+#   apps/mobile/.maestro/run-local.sh slices/eng-34-jersey-two.yaml
+#
+# SIMULATOR numbers only: scripted taps, the fixture photo, the fixed Vision of the Test Collector
+# and a local API. They exclude human think time, the camera, a real network and a phone's own
+# speed, so they are a lower bound, not the 45-second measurement on a device.
+#
+# The clock is Date.now() in Maestro's JavaScript, read before the first tap and after each mark;
+# the marks are printed as ENG34_TIMING lines in Maestro's log and stored in output.
+#
+# design-sections: Confirm and Save, Saved
+appId: app.kitcollective.mobile
+name: eng-34-jersey-two
+---
+- runFlow:
+    file: ../subflows/sign-in.yaml
+    env:
+      EMAIL: ${MAESTRO_COLLECTOR_EMAIL}
+- startRecording: kc__eng-34-jersey-two
+# Jersey one.
+- tapOn:
+    id: collection-add
+- runFlow:
+    file: ../subflows/add-one-jersey.yaml
+- takeScreenshot: kc__eng-34-jersey-two__01-jersey-one-saved
+- tapOn:
+    id: post-save-to-collection
+- extendedWaitUntil:
+    visible:
+      id: collection-add
+    timeout: 15000
+- waitForAnimationToEnd:
+    timeout: 5000
+# Jersey two: the clock starts at the tap on Tilføj trøje.
+- evalScript: ${output.t0 = Date.now()}
+- tapOn:
+    id: collection-add
+- runFlow:
+    file: ../subflows/add-one-jersey.yaml
+- evalScript: ${output.saved = Date.now() - output.t0}
+- takeScreenshot: kc__eng-34-jersey-two__02-jersey-two-saved
+- tapOn:
+    id: post-save-to-collection
+- extendedWaitUntil:
+    visible:
+      id: collection-add
+    timeout: 15000
+- evalScript: ${output.collection = Date.now() - output.t0}
+- evalScript: ${console.log('ENG34_TIMING saved_ms=' + output.saved + ' collection_ms=' + output.collection)}
+- runFlow: ../subflows/settle.yaml
+- takeScreenshot: kc__eng-34-jersey-two__03-samling
+- stopRecording

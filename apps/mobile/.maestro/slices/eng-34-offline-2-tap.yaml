@@ -1,0 +1,17 @@
+# ENG-34 offline, part 2 of 3: the API is down. The Collector taps Gem: the save never reaches the
+# API, the offline toast shows, and the jersey stays on Confirm (no Saved sheet). See part 1.
+#
+# design-sections: Confirm and Save, Toast
+appId: app.kitcollective.mobile
+name: eng-34-offline-2-tap
+---
+- tapOn:
+    id: confirm-save
+- extendedWaitUntil:
+    visible: "Du er offline\\. Fotos er gemt på telefonen"
+    timeout: 30000
+- takeScreenshot: kc__eng-34-offline__02-offline-toast
+- assertNotVisible:
+    id: post-save-to-collection
+- assertVisible:
+    id: confirm-save
