@@ -2,7 +2,7 @@
 import "./offline-github.mjs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { APPROVER_GITHUB_ID } from "../lib/review-risk.mjs";
+import { APPROVER_APP_ID, APPROVER_GITHUB_ID } from "../lib/review-risk.mjs";
 import { diffOf, finding, NUMBER, reply, world } from "./fixtures/review-gate/world.mjs";
 
 const GUARD = "scripts/guard.mjs";
@@ -199,7 +199,7 @@ test("a pull request that also adds a decided item still needs his word after th
   );
 });
 
-test("an approval record does not lift the limit while no approver app is configured", async () => {
+test("an approval record does not lift the limit unless it comes from the configured app", async () => {
   const it = await atTheLimit();
   const at = it.justAfter();
   const head = it.checks.at(-1).head_sha;
@@ -212,4 +212,19 @@ test("an approval record does not lift the limit while no approver app is config
   );
   assert.equal(it.lift().conclusion, null);
   assert.equal(it.queue(), false);
+});
+
+test("a record from the configured approver app on this head lifts the limit", async () => {
+  const it = await atTheLimit();
+  const at = it.justAfter();
+  const head = it.checks.at(-1).head_sha;
+  it.store.comments.push(
+    comment(at, {
+      body: `<!-- kc-approval pr=${NUMBER} head=${head} source=slack -->`,
+      user: { id: 99, type: "Bot" },
+      performed_via_github_app: { id: APPROVER_APP_ID },
+    }),
+  );
+  assert.equal(it.lift().conclusion, "success");
+  assert.equal(it.queue(), true);
 });
