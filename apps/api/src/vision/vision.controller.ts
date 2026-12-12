@@ -134,7 +134,7 @@ export class VisionController {
       const identityPhotos = identityPhotosFromSuggestRequest(body.photos);
       const jobId = await this.visionService.createJob(user.sub, { draftId: body.draftId });
 
-      this.visionQueueService.enqueue({
+      await this.visionQueueService.enqueue({
         jobId,
         userId: user.sub,
         kind: "identity",
@@ -170,7 +170,7 @@ export class VisionController {
     const userId = await this.anonymousVisionUserService.getUserId();
     const jobId = await this.visionService.createJob(userId, { draftId: body.draftId });
 
-    this.visionQueueService.enqueue({
+    await this.visionQueueService.enqueue({
       jobId,
       userId,
       kind: "identity",
@@ -198,7 +198,7 @@ export class VisionController {
       sessionId: body.sessionId,
     });
 
-    this.visionQueueService.enqueue({
+    await this.visionQueueService.enqueue({
       jobId,
       userId: user.sub,
       kind: "grouping",
@@ -246,7 +246,7 @@ export class VisionController {
     }));
     try {
       const uploaded = await this.visionService.appendGroupingPhotos(user.sub, jobId, photos);
-      this.enqueueGroupingStep(jobId, user.sub);
+      await this.enqueueGroupingStep(jobId, user.sub);
       return visionGroupingAppendResponseSchema.parse({ uploaded });
     } catch (error) {
       throw feedRefusal(error);
@@ -270,12 +270,12 @@ export class VisionController {
     } catch (error) {
       throw feedRefusal(error);
     }
-    this.enqueueGroupingStep(jobId, user.sub);
+    await this.enqueueGroupingStep(jobId, user.sub);
     return visionSuggestResponseSchema.parse({ jobId });
   }
 
-  private enqueueGroupingStep(jobId: string, userId: string): void {
-    this.visionQueueService.enqueue({ jobId, userId, kind: "grouping", groupingFeed: true });
+  private async enqueueGroupingStep(jobId: string, userId: string): Promise<void> {
+    await this.visionQueueService.enqueue({ jobId, userId, kind: "grouping", groupingFeed: true });
   }
 
   @Get("collection/vision/jobs/:jobId")
