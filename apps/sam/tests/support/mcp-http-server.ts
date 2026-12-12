@@ -12,7 +12,7 @@ export interface HttpMcpServer {
   /** The Authorization headers seen, in order. */
   readonly authorizations: readonly (string | undefined)[];
   /** Answer tools/call as an event stream instead of plain JSON. */
-  streamAnswers(on: boolean): void;
+  streamAnswers(on: boolean, options?: { keepOpen?: boolean }): void;
   /** Forget every session, as a restarted hub does. */
   forgetSessions(): void;
   /** Answer 503 to everything, as a proxy in front of a stopped hub does. */
@@ -45,6 +45,7 @@ export async function startHttpMcpServer(options: {
   const sessions = new Set<string>();
   let sessionCounter = 0;
   let streaming = false;
+  let keepOpen = false;
   let stopped = false;
   let redirect: string | undefined;
 
@@ -100,9 +101,10 @@ export async function startHttpMcpServer(options: {
         };
         if (streaming) {
           response.writeHead(200, { "content-type": "text/event-stream" });
-          response.end(
-            `event: ping\ndata: {"jsonrpc":"2.0","method":"notifications/progress"}\n\nevent: message\ndata: ${JSON.stringify(result)}\n\n`,
-          );
+          const events = `event: ping\ndata: {"jsonrpc":"2.0","method":"notifications/progress"}\n\nevent: message\ndata: ${JSON.stringify(result)}\n\n`;
+          // A stream the hub leaves open after the answer: the transport must not wait for its end.
+          if (keepOpen) response.write(events);
+          else response.end(events);
           return;
         }
         return send(response, 200, result);
@@ -119,8 +121,9 @@ export async function startHttpMcpServer(options: {
     methods,
     toolCalls,
     authorizations,
-    streamAnswers: (on) => {
+    streamAnswers: (on, streamOptions) => {
       streaming = on;
+      keepOpen = streamOptions?.keepOpen === true;
     },
     forgetSessions: () => sessions.clear(),
     stopBehind: (on) => {

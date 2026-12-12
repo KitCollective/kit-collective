@@ -48,6 +48,14 @@ describe("the HTTP transport against a fake MCP server", () => {
     expect(await client.listThreads()).toEqual({ ok: true, value: THREADS });
   });
 
+  test("does not wait for an event stream the hub leaves open after the answer", async () => {
+    const { server, client } = await setup();
+    server.streamAnswers(true, { keepOpen: true });
+
+    expect(await client.listThreads()).toEqual({ ok: true, value: THREADS });
+    expect(await client.listThreads()).toEqual({ ok: true, value: THREADS });
+  });
+
   test("opens a new session once when the hub has forgotten the old one", async () => {
     const { server, client } = await setup();
     await client.listThreads();

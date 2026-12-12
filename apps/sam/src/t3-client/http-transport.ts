@@ -67,14 +67,40 @@ function answerFromEvents(body: string, id: number): JsonRpcAnswer | undefined {
   return undefined;
 }
 
-async function readAnswer(response: Response, id: number): Promise<JsonRpcAnswer> {
-  const type = response.headers.get("content-type") ?? "";
-  const body = await response.text();
-  if (type.includes("text/event-stream")) {
-    const answer = answerFromEvents(body, id);
-    if (answer === undefined) throw new McpProtocolError();
-    return answer;
+/** An answer larger than this is not a tool result Sam wants. */
+const MAX_ANSWER_BYTES = 4 * 1024 * 1024;
+
+/**
+ * The answer with this id from an event stream, read as it arrives: the stream may stay open after
+ * the answer (Streamable HTTP allows it), so the read stops at the answer and drops the rest.
+ */
+async function readStreamAnswer(response: Response, id: number): Promise<JsonRpcAnswer> {
+  const reader = response.body?.getReader();
+  if (reader === undefined) throw new McpProtocolError();
+  const decoder = new TextDecoder();
+  let text = "";
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (value !== undefined) text += decoder.decode(value, { stream: true });
+      if (text.length > MAX_ANSWER_BYTES) throw new McpProtocolError();
+      // Only complete events (up to the last blank line) can hold the answer yet; at the end, all.
+      const lines = text.replaceAll("\r\n", "\n");
+      const complete = done ? lines : lines.slice(0, lines.lastIndexOf("\n\n") + 2);
+      const answer = answerFromEvents(complete, id);
+      if (answer !== undefined) return answer;
+      if (done) throw new McpProtocolError();
+    }
+  } finally {
+    await reader.cancel().catch(() => undefined);
   }
+}
+
+async function readAnswer(response: Response, id: number): Promise<JsonRpcAnswer> {
+  if ((response.headers.get("content-type") ?? "").includes("text/event-stream")) {
+    return readStreamAnswer(response, id);
+  }
+  const body = await response.text();
   try {
     const message: unknown = JSON.parse(body);
     if (isRecord(message) && message.id === id) return message;

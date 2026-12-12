@@ -1,3 +1,6 @@
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { createLogger } from "../../src/log.js";
 import {
@@ -215,12 +218,10 @@ describe("the Dit skridt card before the sign-in ends", () => {
     running.stop();
   });
 
-  test("is not posted again by a Sam that starts again, because the store remembers it", async () => {
-    const dir = (await import("node:fs")).mkdtempSync(
-      (await import("node:path")).join((await import("node:os")).tmpdir(), "sam-expiry-"),
-    );
+  test("a Sam that starts again does not post the warning again, but still says when the sign-in ends", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "sam-expiry-"));
     try {
-      const dbPath = (await import("node:path")).join(dir, "sam.sqlite");
+      const dbPath = join(dir, "sam.sqlite");
       const first = setup({ tokenEndsAt: ENDS, dbPath });
       const runningFirst = await attached(first);
       first.clock.set(new Date(ENDS.getTime() - 4 * DAY));
@@ -233,12 +234,21 @@ describe("the Dit skridt card before the sign-in ends", () => {
       const runningSecond = await attached(second);
       second.clock.set(new Date(ENDS.getTime() - 3 * DAY));
       await second.watch.tick();
-
       expect(second.posted).toEqual([]);
+
+      // The first Sam's message is not known to this one, so a new card says the sign-in ended: once.
+      second.clock.set(new Date(ENDS.getTime() + MINUTE));
+      await second.watch.tick();
+      await second.watch.tick();
+      expect(second.posted.map((card) => card.text)).toEqual([
+        "Dit skridt: T3-adgangen er udløbet. Udsted en ny på Macen og læg den ind, hvor Sam læser den.",
+      ]);
+      expect(second.updated).toEqual([]);
+
       runningSecond.stop();
       second.store.close();
     } finally {
-      (await import("node:fs")).rmSync(dir, { recursive: true, force: true });
+      rmSync(dir, { recursive: true, force: true });
     }
   });
 

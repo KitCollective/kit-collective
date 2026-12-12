@@ -4,13 +4,13 @@
  *  - One "Problem" card ("Macen svarer ikke.") once the hub has been silent for ten minutes. It is
  *    posted once per outage, not once per poll, and is edited in place when the hub answers again.
  *  - One "Dit skridt" card five days before the T3 sign-in ends, and not before. It is posted once
- *    (the store remembers it, so a restart does not post it again) and edited when the sign-in ends.
+ *    (the store remembers it, so a restart does not post it again). When the sign-in ends the card
+ *    is edited in place, or, when a restart came between, a new card says it, once.
  *
  * "Silent" means the hub could not be reached or timed out. A hub that answers with an error is
  * there, so it does not count. Nothing here reads or writes an address or a token.
  */
 
-import type { Card } from "../cards/index.js";
 import { renderCard } from "../cards/index.js";
 import type { Clock } from "../clock.js";
 import type { Logger } from "../log.js";
@@ -50,10 +50,10 @@ export function createHubWatch(options: {
   let silentSince: number | undefined;
   let problemTs: string | undefined;
   let expiryTs: string | undefined;
-  let expiryEnded = false;
   let busy = false;
 
-  const expiryKey = tokenEndsAt && `sam-t3-token-expiry:${tokenEndsAt.toISOString()}`;
+  const warnedKey = tokenEndsAt && `sam-t3-token-warned:${tokenEndsAt.toISOString()}`;
+  const endedKey = tokenEndsAt && `sam-t3-token-ended:${tokenEndsAt.toISOString()}`;
 
   async function settleProblem(cards: CardChannel, now: number): Promise<void> {
     if (silentSince === undefined) {
@@ -70,24 +70,25 @@ export function createHubWatch(options: {
   }
 
   async function settleExpiry(cards: CardChannel, now: number): Promise<void> {
-    if (tokenEndsAt === undefined || expiryKey === undefined) return;
+    if (tokenEndsAt === undefined || warnedKey === undefined || endedKey === undefined) return;
     const end = tokenEndsAt.getTime();
     if (now < end - WARN_BEFORE_END_MS) return;
-    const daysLeft = Math.max(0, Math.ceil((end - now) / DAY_MS));
-    const card: Card = tokenExpiryCard(daysLeft);
-    if (expiryTs === undefined) {
-      if (store.firstSeen(expiryKey) !== undefined) return;
-      expiryTs = await cards.postCard(card);
-      store.recordEvent({ id: expiryKey, source: "slack" });
-      expiryEnded = daysLeft === 0;
+    if (now < end) {
+      // The warning: once, and a restart does not repeat it.
+      if (expiryTs !== undefined || store.firstSeen(warnedKey) !== undefined) return;
+      const daysLeft = Math.ceil((end - now) / DAY_MS);
+      expiryTs = await cards.postCard(tokenExpiryCard(daysLeft));
+      store.recordEvent({ id: warnedKey, source: "slack" });
       log.info("t3 token expiry card posted", { daysLeft });
       return;
     }
-    if (daysLeft === 0 && !expiryEnded) {
-      await cards.updateCard(expiryTs, card);
-      expiryEnded = true;
-      log.info("t3 token expiry card updated, the sign-in has ended");
-    }
+    // The sign-in has ended: tell it once. The warning is edited in place when this process posted
+    // it; after a restart its message is not known, so a new card says it.
+    if (store.firstSeen(endedKey) !== undefined) return;
+    if (expiryTs === undefined) await cards.postCard(tokenExpiryCard(0));
+    else await cards.updateCard(expiryTs, tokenExpiryCard(0));
+    store.recordEvent({ id: endedKey, source: "slack" });
+    log.info("t3 token expiry card says the sign-in has ended");
   }
 
   const watch: HubWatch = {
