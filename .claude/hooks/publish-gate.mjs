@@ -175,14 +175,30 @@ export async function judgeText(text, { policy, call, config }) {
   }
 }
 
+const PI_KEY_ARGS = ["auth", "print-api-key", "--provider", "openrouter"];
+
+/**
+ * How to start `pi` for the key. On Windows pi is pi.cmd, which only a shell starts, so it gets one
+ * fixed command line built from constants and nothing else; everywhere else pi runs as a program.
+ */
+export function piKeyCommand(platform) {
+  const options = { encoding: "utf8", timeout: 30_000 };
+  if (platform === "win32") {
+    return {
+      command: ["pi", ...PI_KEY_ARGS].join(" "),
+      args: [],
+      options: { ...options, shell: true },
+    };
+  }
+  return { command: "pi", args: PI_KEY_ARGS, options };
+}
+
 /** The real model call: OpenRouter, from the key in the environment or the one Pi holds. */
 export async function openRouterCall(model, { system, user }, config = loadConfig()) {
   let key = process.env.OPENROUTER_API_KEY;
   if (!key) {
-    const found = spawnSync("pi", ["auth", "print-api-key", "--provider", "openrouter"], {
-      encoding: "utf8",
-      timeout: 30_000,
-    });
+    const { command, args, options } = piKeyCommand(process.platform);
+    const found = spawnSync(command, args, options);
     key = found.status === 0 ? found.stdout.trim() : "";
   }
   if (!key) {

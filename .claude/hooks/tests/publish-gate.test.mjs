@@ -14,6 +14,7 @@ import {
   rmSync,
   writeFileSync,
 } from "node:fs";
+import { createRequire, syncBuiltinESMExports } from "node:module";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { after, before, describe, test } from "node:test";
@@ -32,9 +33,11 @@ import {
   outgoingFromShell,
   outgoingFromTool,
   parseVerdict,
+  piKeyCommand,
   textId,
 } from "../publish-gate.mjs";
 
+const childProcess = createRequire(import.meta.url)("node:child_process");
 // The private repository's name is read from the list, so no test text spells it.
 const PRIVATE_REPO = loadList().privateRepos[0];
 const REPO = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
@@ -106,6 +109,71 @@ const tool = (name, input) => ({
   cwd: scratch,
   tool_input: input,
 });
+
+/** A folder holding git and a fake `pi` script with this body (no `pi` at all for undefined). */
+function fakePi(body) {
+  const bin = join(scratch, `pi-bin-${++count}`);
+  mkdirSync(bin, { recursive: true });
+  const git = execFileSync("which", ["git"], { encoding: "utf8", env: ENV }).trim();
+  execFileSync("ln", ["-sf", git, join(bin, "git")]);
+  if (body !== undefined) {
+    writeFileSync(join(bin, "pi"), `#!/bin/sh\n${body}\n`);
+    chmodSync(join(bin, "pi"), 0o755);
+  }
+  return bin;
+}
+
+/**
+ * Runs `run` as the gate runs on `platform`, with no key in the environment, only `bin` on the
+ * PATH, and OpenRouter answering `answer`. Returns what `run` returned, the bodies sent, and each
+ * process the gate started for pi, exactly as it was handed to spawnSync.
+ */
+async function asPlatform(platform, bin, run, answer = ALLOW) {
+  const real = {
+    platform: Object.getOwnPropertyDescriptor(process, "platform"),
+    path: process.env.PATH,
+    key: process.env.OPENROUTER_API_KEY,
+    fetch: globalThis.fetch,
+    spawnSync: childProcess.spawnSync,
+  };
+  const sent = [];
+  const piStarts = [];
+  // The gate's `import { spawnSync }` follows the module object once the exports are synced. Node
+  // picks the shell by the platform too, so the start runs on this machine's own (sh for cmd.exe).
+  childProcess.spawnSync = (command, ...rest) => {
+    if (/^pi\b/.test(command)) {
+      piStarts.push([command, ...rest]);
+    }
+    Object.defineProperty(process, "platform", real.platform);
+    try {
+      return real.spawnSync(command, ...rest);
+    } finally {
+      Object.defineProperty(process, "platform", { value: platform });
+    }
+  };
+  syncBuiltinESMExports();
+  Object.defineProperty(process, "platform", { value: platform });
+  process.env.PATH = bin;
+  delete process.env.OPENROUTER_API_KEY;
+  globalThis.fetch = async (_url, init) => {
+    sent.push(init);
+    return {
+      ok: true,
+      json: async () => ({ choices: [{ message: { content: answer } }], usage: {} }),
+    };
+  };
+  try {
+    return { value: await run(), sent, piStarts };
+  } finally {
+    childProcess.spawnSync = real.spawnSync;
+    syncBuiltinESMExports();
+    Object.defineProperty(process, "platform", real.platform);
+    process.env.PATH = real.path;
+    if (real.key === undefined) delete process.env.OPENROUTER_API_KEY;
+    else process.env.OPENROUTER_API_KEY = real.key;
+    globalThis.fetch = real.fetch;
+  }
+}
 
 // ---------------------------------------------------------------- the policy
 
@@ -528,6 +596,85 @@ describe("git push route", () => {
     assert.equal(fake.calls.length, 0);
   });
 
+  /** A branch name that creates `canary` if any shell ever reads it (git allows no spaces). */
+  const hostileBranch = (canary) =>
+    `claude/x;>${canary}&>${canary}$(>${canary})\`>${canary}\`'"|>${canary}`;
+
+  /** The real model call, as `realDeps` wires it, so the key comes from the fake `pi`. */
+  const realCall = (fake) => (name, input) => {
+    fake.calls.push({ name });
+    return openRouterCall(name, input, { callSeconds: 5, maxTokens: 10 });
+  };
+
+  /** How pi must be started: through the shell on Windows (pi is pi.cmd), as a program elsewhere. */
+  const PI_START = {
+    win32: [
+      "pi auth print-api-key --provider openrouter",
+      [],
+      { encoding: "utf8", timeout: 30_000, shell: true },
+    ],
+    linux: [
+      "pi",
+      ["auth", "print-api-key", "--provider", "openrouter"],
+      { encoding: "utf8", timeout: 30_000 },
+    ],
+  };
+  PI_START.darwin = PI_START.linux;
+
+  /** Every start of pi is the one fixed start for the platform, whatever the branch holds. */
+  function assertPiStarts(platform, piStarts) {
+    assert.ok(piStarts.length > 0, "pi was not started");
+    for (const start of piStarts) {
+      assert.deepEqual(start, PI_START[platform]);
+    }
+  }
+
+  for (const platform of ["win32", "linux", "darwin"]) {
+    test(`on ${platform} a push with an allowed text passes with the key pi prints, and no branch text reaches pi`, async () => {
+      const canary = join(scratch, `canary-allowed-${platform}`);
+      const log = join(scratch, `pi-args-allowed-${platform}`);
+      const { stdin } = pushOf(hostileBranch(canary), { "a.txt": "x\n" }, `msg $(touch ${canary})`);
+      const bin = fakePi(`printf '%s\\n' "$@" > '${log}'\necho test-key-from-pi`);
+      const fake = { calls: [] };
+      const { value, sent, piStarts } = await asPlatform(platform, bin, () =>
+        onPrePush({ url: bare, stdin, cwd: work }, deps({ call: realCall(fake) })),
+      );
+      assert.equal(value.exit, 0, value.stderr);
+      assertPiStarts(platform, piStarts);
+      assert.ok(sent.length > 0, "OpenRouter was asked");
+      assert.ok(sent.every((init) => init.headers.Authorization === "Bearer test-key-from-pi"));
+      assert.equal(readFileSync(log, "utf8"), "auth\nprint-api-key\n--provider\nopenrouter\n");
+      assert.equal(existsSync(canary), false, "a command in the branch name or message ran");
+    });
+
+    test(`on ${platform} a failing or missing pi stops the push with no OpenRouter key, and no branch text reaches pi`, async () => {
+      for (const [kind, body] of [
+        ["missing", undefined],
+        [
+          "failing",
+          `printf '%s\\n' "$@" > '${join(scratch, `pi-args-failing-${platform}`)}'\necho not-a-key\nexit 1`,
+        ],
+        ["silent", "exit 0"],
+      ]) {
+        const canary = join(scratch, `canary-${kind}-${platform}`);
+        const { stdin } = pushOf(hostileBranch(canary), { "a.txt": `${kind}\n` }, "a message");
+        const fake = { calls: [] };
+        const { value, sent, piStarts } = await asPlatform(platform, fakePi(body), () =>
+          onPrePush({ url: bare, stdin, cwd: work }, deps({ call: realCall(fake) })),
+        );
+        assert.equal(value.exit, 1, `${kind}: the push was not stopped`);
+        assertPiStarts(platform, piStarts);
+        assert.match(value.stderr, /no OpenRouter key/, kind);
+        assert.equal(sent.length, 0, `${kind}: OpenRouter was asked without a key`);
+        assert.equal(existsSync(canary), false, `${kind}: a command in the branch name ran`);
+      }
+      assert.equal(
+        readFileSync(join(scratch, `pi-args-failing-${platform}`), "utf8"),
+        "auth\nprint-api-key\n--provider\nopenrouter\n",
+      );
+    });
+  }
+
   /** A real `git push` from a checkout with the hooks installed, and only `tools` on the PATH. */
   function hookedPush(name, tools) {
     const checkout = join(scratch, `checkout-${name}`);
@@ -583,6 +730,42 @@ describe("git push route", () => {
     assert.notEqual(result.status, 0, result.stderr);
     assert.match(result.stderr, /cannot read git's ref lines/);
     assert.equal(onRemote, false);
+  });
+});
+
+// ---------------------------------------------------------------- the key from pi
+
+describe("starting pi for the OpenRouter key", () => {
+  const ARGS = ["auth", "print-api-key", "--provider", "openrouter"];
+
+  test("on macOS and Linux pi is started as a program with fixed args and no shell", () => {
+    for (const platform of ["linux", "darwin"]) {
+      assert.deepEqual(piKeyCommand(platform), {
+        command: "pi",
+        args: ARGS,
+        options: { encoding: "utf8", timeout: 30_000 },
+      });
+    }
+  });
+
+  test("on Windows pi is started through the shell as one fixed command line and no args", () => {
+    assert.deepEqual(piKeyCommand("win32"), {
+      command: ARGS.reduce((line, arg) => `${line} ${arg}`, "pi"),
+      args: [],
+      options: { encoding: "utf8", timeout: 30_000, shell: true },
+    });
+    // Nothing a shell reads as more than words, so the line cannot run anything but pi.
+    assert.match(piKeyCommand("win32").command, /^[a-z -]+$/);
+  });
+
+  test("the Windows command line, run through a shell, gets the key from a pi script", () => {
+    const log = join(scratch, "pi-args-shell");
+    const bin = fakePi(`printf '%s\\n' "$@" > '${log}'\necho key-through-shell`);
+    const { command, args, options } = piKeyCommand("win32");
+    const found = spawnSync(command, args, { ...options, env: { ...ENV, PATH: bin } });
+    assert.equal(found.status, 0, found.stderr);
+    assert.equal(found.stdout.trim(), "key-through-shell");
+    assert.equal(readFileSync(log, "utf8"), `${ARGS.join("\n")}\n`);
   });
 });
 
