@@ -1,0 +1,107 @@
+[
+  {
+    "text": "Problem: En kørsel sidder fast.",
+    "blocks": [
+      {
+        "type": "header",
+        "text": {
+          "type": "plain_text",
+          "text": "Problem",
+          "emoji": false
+        }
+      },
+      {
+        "type": "section",
+        "block_id": "problem",
+        "text": {
+          "type": "plain_text",
+          "text": "En kørsel sidder fast.\n#4802 Fix the scan retry",
+          "emoji": false
+        }
+      },
+      {
+        "type": "actions",
+        "block_id": "problem-actions",
+        "elements": [
+          {
+            "type": "button",
+            "action_id": "sam.retry",
+            "text": {
+              "type": "plain_text",
+              "text": "Prøv igen",
+              "emoji": false
+            },
+            "value": "w5t8r1y4u7i0o3p6a9s2d5f8",
+            "style": "primary"
+          },
+          {
+            "type": "button",
+            "action_id": "sam.stop",
+            "text": {
+              "type": "plain_text",
+              "text": "Stop",
+              "emoji": false
+            },
+            "value": "w5t8r1y4u7i0o3p6a9s2d5f8",
+            "style": "danger"
+          },
+          {
+            "type": "button",
+            "action_id": "sam.open-thread",
+            "text": {
+              "type": "plain_text",
+              "text": "Åbn tråd",
+              "emoji": false
+            },
+            "value": "w5t8r1y4u7i0o3p6a9s2d5f8",
+            "url": "https://example.slack.com/archives/C0123456789/p1765443600000100"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "text": "Problem: Macen svarer ikke.",
+    "blocks": [
+      {
+        "type": "header",
+        "text": {
+          "type": "plain_text",
+          "text": "Problem",
+          "emoji": false
+        }
+      },
+      {
+        "type": "section",
+        "block_id": "problem",
+        "text": {
+          "type": "plain_text",
+          "text": "Macen svarer ikke.",
+          "emoji": false
+        }
+      }
+    ]
+  },
+  {
+    "text": "Problem: Noget gik galt.",
+    "blocks": [
+      {
+        "type": "header",
+        "text": {
+          "type": "plain_text",
+          "text": "Problem",
+          "emoji": false
+        }
+      },
+      {
+        "type": "section",
+        "block_id": "problem",
+        "text": {
+          "type": "plain_text",
+          "text": "Noget gik galt.",
+          "emoji": false
+        }
+      }
+    ]
+  }
+]

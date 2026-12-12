@@ -1,0 +1,65 @@
+{
+  "text": "Kører: 2",
+  "blocks": [
+    {
+      "type": "header",
+      "text": {
+        "type": "plain_text",
+        "text": "Kører",
+        "emoji": false
+      }
+    },
+    {
+      "type": "section",
+      "block_id": "entry-1",
+      "text": {
+        "type": "plain_text",
+        "text": "#4711 Rename the catalog label",
+        "emoji": false
+      }
+    },
+    {
+      "type": "actions",
+      "block_id": "entry-1-actions",
+      "elements": [
+        {
+          "type": "button",
+          "action_id": "sam.stop",
+          "text": {
+            "type": "plain_text",
+            "text": "Stop",
+            "emoji": false
+          },
+          "value": "q7m2x9k4w8z1r5t3y6p0b2c8",
+          "style": "danger"
+        }
+      ]
+    },
+    {
+      "type": "section",
+      "block_id": "entry-2",
+      "text": {
+        "type": "plain_text",
+        "text": "Ingen pull request endnu",
+        "emoji": false
+      }
+    },
+    {
+      "type": "actions",
+      "block_id": "entry-2-actions",
+      "elements": [
+        {
+          "type": "button",
+          "action_id": "sam.stop",
+          "text": {
+            "type": "plain_text",
+            "text": "Stop",
+            "emoji": false
+          },
+          "value": "h3j6n1v8c5d2f9g4s7a0e3l6",
+          "style": "danger"
+        }
+      ]
+    }
+  ]
+}
