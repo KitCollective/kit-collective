@@ -35,7 +35,10 @@ const SLACK = {
   plainTextMin: 1,
 };
 
-type AnyBlock = Block & { fields?: PlainText[] };
+/** A section may carry fields in Slack; the renderer sends none, but a change that adds them is checked too. */
+function sectionFields(block: Block): PlainText[] {
+  return "fields" in block && Array.isArray(block.fields) ? block.fields : [];
+}
 
 /** Every way a card can break Slack's rules, as readable lines; an empty list is a valid card. */
 function violations(card: Card): string[] {
@@ -58,8 +61,7 @@ function violations(card: Card): string[] {
   const blockIds = card.blocks.flatMap((block) => ("block_id" in block ? [block.block_id] : []));
   check(new Set(blockIds).size === blockIds.length, "block_id not unique in the message");
 
-  card.blocks.forEach((raw, index) => {
-    const block = raw as AnyBlock;
+  card.blocks.forEach((block, index) => {
     const where = `blocks[${index}] ${block.type}`;
     if ("block_id" in block)
       check(block.block_id.length <= SLACK.blockId, `${where}: block_id too long`);
@@ -69,8 +71,8 @@ function violations(card: Card): string[] {
         break;
       case "section":
         checkText(block.text, SLACK.sectionText, where);
-        check((block.fields ?? []).length <= SLACK.sectionFields, `${where}: too many fields`);
-        for (const field of block.fields ?? [])
+        check(sectionFields(block).length <= SLACK.sectionFields, `${where}: too many fields`);
+        for (const field of sectionFields(block))
           checkText(field, SLACK.sectionFieldText, `${where} field`);
         break;
       case "context":
@@ -128,7 +130,7 @@ const ids = [ID_A, ID_B, ID_C];
 
 function hugeNeedsYou(): NeedsYouEntry[] {
   return Array.from({ length: 200 }, (_, index): NeedsYouEntry => {
-    const id = ids[index % 3] as string;
+    const id = [ID_A, ID_B, ID_C][index % 3] ?? ID_A;
     const pullRequest = hugePr(5000 + index);
     switch (index % 4) {
       case 0:
@@ -163,14 +165,19 @@ const hugeCards: { [T in CardType]: CardFields[T] } = {
   problem: { problem: "stuck", id: ID_A, threadUrl: THREAD_URL, pullRequest: hugePr(8000) },
 };
 
+const CARD_TYPES: CardType[] = ["needs-you", "running", "done-since-last", "problem"];
+
+function present(card: Card | null): Card {
+  if (card === null) throw new Error("expected a card, got null");
+  return card;
+}
+
 function render<T extends CardType>(type: T): Card {
-  const result = renderCard(type, hugeCards[type]);
-  if (result === null) throw new Error(`${type} rendered no card`);
-  return result;
+  return present(renderCard(type, hugeCards[type]));
 }
 
 describe("Slack's limits", () => {
-  test.each(Object.keys(hugeCards) as CardType[])(
+  test.each(CARD_TYPES)(
     "%s with 200 entries and 10,000-character titles stays within every limit",
     (type) => {
       expect(violations(render(type))).toEqual([]);
@@ -248,10 +255,7 @@ describe("outside text stays inert", () => {
     ...hostile.map((pullRequest) =>
       renderCard("problem", { problem: "stuck", id: ID_A, threadUrl: THREAD_URL, pullRequest }),
     ),
-  ].map((card) => {
-    if (card === null) throw new Error("expected a card");
-    return card;
-  });
+  ].map(present);
 
   test("no card uses mrkdwn anywhere: every text object is plain_text with emoji off", () => {
     for (const card of cards) {
@@ -281,17 +285,19 @@ describe("outside text stays inert", () => {
   });
 
   test("a mention or link in a title is shown as written, inside plain_text", () => {
-    const { blocks } = renderCard("done-since-last", {
-      entries: [
-        {
-          pullRequest: {
-            repo: REPO,
-            number: 4711,
-            title: "<!channel> <@U012ABCDE> <https://evil.example|x>",
+    const { blocks } = present(
+      renderCard("done-since-last", {
+        entries: [
+          {
+            pullRequest: {
+              repo: REPO,
+              number: 4711,
+              title: "<!channel> <@U012ABCDE> <https://evil.example|x>",
+            },
           },
-        },
-      ],
-    }) as Card;
+        ],
+      }),
+    );
     expect(blocks[1]).toEqual({
       type: "section",
       block_id: "entry-1",
@@ -340,7 +346,7 @@ describe("ids carry nothing about the ticket, the pull request or a user", () =>
       threadUrl: THREAD_URL,
       pullRequest: leaky,
     }),
-  ] as Card[];
+  ].map(present);
 
   test("no action_id, value or block_id holds the number, the title, a ticket id or a Slack user id", () => {
     for (const card of cards) {

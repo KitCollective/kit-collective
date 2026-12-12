@@ -2,14 +2,20 @@ import { describe, expect, test } from "vitest";
 import { CardInputError, type PullRequest, renderCard } from "../../src/cards/index.js";
 import { ID_A, renamePr, THREAD_URL } from "./fixtures.js";
 
+/** A value of the wrong type, as plain JavaScript or a parsed payload could hand the renderer. */
+function untyped<T>(value: unknown): T {
+  // SAFETY: none on purpose; these tests check that the renderer rejects such values at run time.
+  return value as T;
+}
+
 /** Calls `render`, expects a CardInputError for `field`, and returns it. */
 function rejection(render: () => unknown, field: string): CardInputError {
   try {
     render();
   } catch (error) {
-    expect(error).toBeInstanceOf(CardInputError);
-    expect((error as CardInputError).field).toBe(field);
-    return error as CardInputError;
+    if (!(error instanceof CardInputError)) throw error;
+    expect(error.field).toBe(field);
+    return error;
   }
   throw new Error(`expected a CardInputError for ${field}`);
 }
@@ -36,7 +42,7 @@ const BAD_IDS: unknown[] = [
 
 describe("an opaque id that is not one", () => {
   test.each(BAD_IDS)("%j is rejected wherever an id goes", (bad) => {
-    const id = bad as string;
+    const id = untyped<string>(bad);
     rejection(
       () => renderCard("needs-you", { entries: [{ kind: "merge", id, pullRequest: renamePr }] }),
       "entries[0].id",
@@ -100,7 +106,7 @@ describe("a pull request that cannot be linked safely", () => {
     "number %j is rejected",
     (number) => {
       rejection(
-        doneWith({ ...renamePr, number: number as number }),
+        doneWith({ ...renamePr, number: untyped<number>(number) }),
         "entries[0].pullRequest.number",
       );
     },
@@ -108,7 +114,7 @@ describe("a pull request that cannot be linked safely", () => {
 
   test("a title that is not text is rejected", () => {
     rejection(
-      doneWith({ ...renamePr, title: 4711 as unknown as string }),
+      doneWith({ ...renamePr, title: untyped<string>(4711) }),
       "entries[0].pullRequest.title",
     );
   });
@@ -187,7 +193,7 @@ describe("decision options", () => {
             {
               kind: "decision",
               id: ID_A,
-              options: ["ok", 3 as unknown as string],
+              options: ["ok", untyped<string>(3)],
               threadUrl: THREAD_URL,
             },
           ],
