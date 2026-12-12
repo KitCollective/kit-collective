@@ -3,6 +3,8 @@
  * only and counted in PRAGMA user_version, each applied in its own transaction, so opening a file
  * again applies nothing twice. processed_event holds every event id Sam has handled: recordEvent
  * inserts it unless it is there, so a repeated GitHub delivery or Slack click is handled once.
+ * approval_id holds the opaque ids Sam issued for a merge button (sam-05): an id is spent with one
+ * conditional update, so it can be used once, also across a restart.
  */
 import { DatabaseSync } from "node:sqlite";
 import type { Clock } from "./clock.js";
@@ -15,10 +17,26 @@ export interface EventSighting {
   firstSeenAt: Date;
 }
 
+/** What Sam issued under one opaque approval id: the pull request and the head it was issued for. */
+export interface ApprovalIdRecord {
+  id: string;
+  repo: string;
+  number: number;
+  headSha: string;
+  issuedAt: Date;
+  /** Set once the id has been spent; never cleared. */
+  usedAt: Date | undefined;
+}
+
 export interface Store {
   /** True the first time the id is recorded, false for every repeat. */
   recordEvent(event: { id: string; source: EventSource }): boolean;
   firstSeen(id: string): EventSighting | undefined;
+  /** Stores a new approval id as issued now and unused. Throws when the id exists already. */
+  issueApprovalId(entry: { id: string; repo: string; number: number; headSha: string }): void;
+  findApprovalId(id: string): ApprovalIdRecord | undefined;
+  /** Spends the id: true for the one call that finds it unused, false for every later call. */
+  useApprovalId(id: string): boolean;
   schemaVersion(): number;
   close(): void;
 }
@@ -29,6 +47,14 @@ const MIGRATIONS: readonly string[] = [
      event_id TEXT PRIMARY KEY NOT NULL,
      source TEXT NOT NULL CHECK (source IN ('github', 'slack')),
      first_seen_at TEXT NOT NULL
+   ) STRICT`,
+  `CREATE TABLE approval_id (
+     id TEXT PRIMARY KEY NOT NULL,
+     repo TEXT NOT NULL,
+     pr_number INTEGER NOT NULL,
+     head_sha TEXT NOT NULL,
+     issued_at TEXT NOT NULL,
+     used_at TEXT
    ) STRICT`,
 ];
 
@@ -80,6 +106,13 @@ export function openStore(path: string, clock: Clock): Store {
   const select = db.prepare(
     "SELECT event_id, source, first_seen_at FROM processed_event WHERE event_id = ?",
   );
+  const issue = db.prepare(
+    "INSERT INTO approval_id (id, repo, pr_number, head_sha, issued_at) VALUES (?, ?, ?, ?, ?)",
+  );
+  const findId = db.prepare(
+    "SELECT id, repo, pr_number, head_sha, issued_at, used_at FROM approval_id WHERE id = ?",
+  );
+  const spend = db.prepare("UPDATE approval_id SET used_at = ? WHERE id = ? AND used_at IS NULL");
 
   return {
     recordEvent: ({ id, source }) =>
@@ -93,6 +126,33 @@ export function openStore(path: string, clock: Clock): Store {
         ? { id: row.event_id, source: row.source, firstSeenAt: new Date(row.first_seen_at) }
         : undefined;
     },
+    issueApprovalId: ({ id, repo, number, headSha }) => {
+      issue.run(id, repo, number, headSha, clock.now().toISOString());
+    },
+    findApprovalId: (id) => {
+      // SAFETY: the query names these columns; the STRICT table holds their types.
+      const row = findId.get(id) as
+        | {
+            id: string;
+            repo: string;
+            pr_number: number;
+            head_sha: string;
+            issued_at: string;
+            used_at: string | null;
+          }
+        | undefined;
+      return row
+        ? {
+            id: row.id,
+            repo: row.repo,
+            number: row.pr_number,
+            headSha: row.head_sha,
+            issuedAt: new Date(row.issued_at),
+            usedAt: row.used_at === null ? undefined : new Date(row.used_at),
+          }
+        : undefined;
+    },
+    useApprovalId: (id) => spend.run(clock.now().toISOString(), id).changes === 1,
     schemaVersion: () => readVersion(db),
     close: () => db.close(),
   };

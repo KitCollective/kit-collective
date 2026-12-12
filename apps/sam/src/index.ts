@@ -1,3 +1,4 @@
+export * from "./approval/index.js";
 export { type Clock, systemClock } from "./clock.js";
 export {
   ConfigError,
