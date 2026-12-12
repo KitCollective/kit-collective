@@ -48,7 +48,7 @@ jobs:
   # request further. The required check is written once per head, so his word must write it again:
   # this job does, only when the script finds his own comment on a head at the round limit.
   merge-word:
-    if: github.event_name == 'issue_comment' && github.event.issue.pull_request && startsWith(github.event.comment.body, 'merge ')
+    if: github.event_name == 'issue_comment' && github.event.issue.pull_request && (startsWith(github.event.comment.body, 'merge ') || startsWith(github.event.comment.body, '<!-- kc-approval '))
     runs-on: ubuntu-latest
     permissions:
       contents: read
