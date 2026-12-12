@@ -4,7 +4,7 @@ Brand lock for generated video. Briefs apply this file.
 Flag missing context; do not invent claims, personas, or numbers.
 
 **Owner**: Nicklas
-**Last locked**: 2026-09-05 (grill Q11 + mobile full-bleed)
+**Last locked**: 2026-11-28 (waitlist reel placement, see Formats)
 
 ## Voice
 
@@ -56,13 +56,36 @@ Status: `locked`
 
 ## Formats
 
-Status: `locked` for splash. Other placements deferred.
+Status: `locked` for splash (2026-09-05) and for the waitlist reel (2026-11-28). Other placements deferred.
 
 | Placement | Aspect | Duration | Captions |
 | --- | --- | --- | --- |
 | First-session splash background (unsigned launch, behind lockup + dock) | 9:16 | **10 s** loop, first frame = last frame | None. Mute. |
+| Waitlist reel: Instagram Reels and TikTok, before the app is out | 9:16 | **15–20 s** | One Danish end card only (see below). Mute-safe. |
+| Waitlist reel, hero cut: loop behind the landing page title (Astro) | 16:9 and 9:16 | **8 s** loop, first frame = last frame | None. Mute. |
 
 **Defaults**: 9:16 full-bleed cover, mute, no burned text, 10 s seamless loop. Reduce Motion uses the first frame as a still on `fill.primary`. Darker centre plate so white lockup reads (design-system Logo: no lockup on a busy jersey without a dark layer). Showtime lighting in the *scene* does not blow out the canvas behind the lockup — client scrim stays.
+
+### Waitlist reel (locked 2026-11-28)
+
+Definition and beat sheet: `.scratch/video/waitlist-reel/definition.md`. Job: waitlist signups. Story: a pile of shirts on a bed becomes a wall you can see, and one photo is the bridge.
+
+These four rules apply to this placement only and override the sections above where they differ:
+
+1. **App UI is allowed on screen.** The middle segment shows the app sorting photos into piles and hanging them up, captured from our own motion rather than generated. Every shirt in the UI is a fictional KC kit, the same kits as in the generated shots. Real UserJersey photos, real club kits and bid amounts stay off screen.
+2. **One Danish end card is allowed in the picture.** A full-frame straw (`#EBD96A`) field with the KC lockup, "Skriv dig på ventelisten" in Saira Extra Condensed, and the site address. An optional hook line in the first second needs its own approval. Nothing else is burned in.
+3. **People:** hands and backs only. No faces and no footballers. The persona section's athletes belong to the splash.
+4. **Setting and look, "Showtime på værelset":**
+   - A lived-in bedroom lit like a match-day tunnel. It is a stage, not a cellar.
+   - One hard tungsten key (about 3200 K) from above, plus practicals.
+   - Crushed blacks, light halation, 16 mm grain, warm highlights.
+   - The shirts carry the colour, and straw is only light.
+   - Camera: a fisheye top-down hook, handheld documentary, one extreme macro, match cuts on motion, and speed ramps cut to the beat.
+   - No teal or magenta neon.
+
+   References: Bose x NFL "Inspired", Carhartt WIP "Inside Out", Puma "Cross the Line", Hermès "Man on the Move", Hugo Boss colour block.
+
+**Music:** none is briefed. Trending audio may be added at upload, but it never carries a claim.
 
 ## Verdict log
 
@@ -82,6 +105,7 @@ Status: `locked` for splash. Other placements deferred.
 | --- | --- | --- |
 | Spoken Danish ads / App Preview with audio | Owner locked no sound | A later brief explicitly asks for voice |
 | Copy-led story film | Splash is the mute loop | Video two |
+| Real club shirts in the landing page images | The page uses AI relights of real club shirts; this lock forbids real club IP in video | Before the landing page goes public |
 | Wishlist “empty tile” story | Owner chose play → shirt → rail as A | `.scratch/video/` for a second slug |
 | Motion-lock gap in `docs/design-system.md` | Video lock is not the design-system gap | `/to-design` before the loop ships in Expo |
 | Higgsfield spend | Session expired 2026-09-05; no go yet | Re-authorize connector + explicit go |
