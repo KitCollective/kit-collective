@@ -1,0 +1,31 @@
+{
+  "text": "Færdigt siden sidst: 2",
+  "blocks": [
+    {
+      "type": "header",
+      "text": {
+        "type": "plain_text",
+        "text": "Færdigt siden sidst",
+        "emoji": false
+      }
+    },
+    {
+      "type": "section",
+      "block_id": "entry-1",
+      "text": {
+        "type": "plain_text",
+        "text": "#4711 Rename the catalog label",
+        "emoji": false
+      }
+    },
+    {
+      "type": "section",
+      "block_id": "entry-2",
+      "text": {
+        "type": "plain_text",
+        "text": "#4802 Fix the scan retry",
+        "emoji": false
+      }
+    }
+  ]
+}

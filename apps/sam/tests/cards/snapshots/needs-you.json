@@ -1,0 +1,194 @@
+{
+  "text": "Venter på dig: 5",
+  "blocks": [
+    {
+      "type": "header",
+      "text": {
+        "type": "plain_text",
+        "text": "Venter på dig",
+        "emoji": false
+      }
+    },
+    {
+      "type": "section",
+      "block_id": "entry-1",
+      "text": {
+        "type": "plain_text",
+        "text": "Klar til merge\n#4711 Rename the catalog label",
+        "emoji": false
+      }
+    },
+    {
+      "type": "actions",
+      "block_id": "entry-1-actions",
+      "elements": [
+        {
+          "type": "button",
+          "action_id": "sam.merge",
+          "text": {
+            "type": "plain_text",
+            "text": "Merge 4711",
+            "emoji": false
+          },
+          "value": "q7m2x9k4w8z1r5t3y6p0b2c8",
+          "style": "primary"
+        },
+        {
+          "type": "button",
+          "action_id": "sam.open",
+          "text": {
+            "type": "plain_text",
+            "text": "Åbn PR",
+            "emoji": false
+          },
+          "value": "q7m2x9k4w8z1r5t3y6p0b2c8",
+          "url": "https://github.com/KitCollective/kit-collective/pull/4711"
+        },
+        {
+          "type": "button",
+          "action_id": "sam.wait",
+          "text": {
+            "type": "plain_text",
+            "text": "Vent",
+            "emoji": false
+          },
+          "value": "q7m2x9k4w8z1r5t3y6p0b2c8"
+        }
+      ]
+    },
+    {
+      "type": "section",
+      "block_id": "entry-2",
+      "text": {
+        "type": "plain_text",
+        "text": "Beslutning\n#4802 Fix the scan retry",
+        "emoji": false
+      }
+    },
+    {
+      "type": "actions",
+      "block_id": "entry-2-actions",
+      "elements": [
+        {
+          "type": "button",
+          "action_id": "sam.choose.1",
+          "text": {
+            "type": "plain_text",
+            "text": "Behold navnet",
+            "emoji": false
+          },
+          "value": "h3j6n1v8c5d2f9g4s7a0e3l6",
+          "style": "primary"
+        },
+        {
+          "type": "button",
+          "action_id": "sam.choose.2",
+          "text": {
+            "type": "plain_text",
+            "text": "Omdøb",
+            "emoji": false
+          },
+          "value": "h3j6n1v8c5d2f9g4s7a0e3l6"
+        },
+        {
+          "type": "button",
+          "action_id": "sam.choose.3",
+          "text": {
+            "type": "plain_text",
+            "text": "Udskyd",
+            "emoji": false
+          },
+          "value": "h3j6n1v8c5d2f9g4s7a0e3l6"
+        },
+        {
+          "type": "button",
+          "action_id": "sam.answer-self",
+          "text": {
+            "type": "plain_text",
+            "text": "Svar selv",
+            "emoji": false
+          },
+          "value": "h3j6n1v8c5d2f9g4s7a0e3l6",
+          "url": "https://example.slack.com/archives/C0123456789/p1765443600000100"
+        }
+      ]
+    },
+    {
+      "type": "section",
+      "block_id": "entry-3",
+      "text": {
+        "type": "plain_text",
+        "text": "Beslutning\nIngen pull request endnu",
+        "emoji": false
+      }
+    },
+    {
+      "type": "actions",
+      "block_id": "entry-3-actions",
+      "elements": [
+        {
+          "type": "button",
+          "action_id": "sam.answer-self",
+          "text": {
+            "type": "plain_text",
+            "text": "Svar selv",
+            "emoji": false
+          },
+          "value": "w5t8r1y4u7i0o3p6a9s2d5f8",
+          "url": "https://example.slack.com/archives/C0123456789/p1765443600000100"
+        }
+      ]
+    },
+    {
+      "type": "section",
+      "block_id": "entry-4",
+      "text": {
+        "type": "plain_text",
+        "text": "Dit skridt\nIngen pull request endnu",
+        "emoji": false
+      }
+    },
+    {
+      "type": "actions",
+      "block_id": "entry-4-actions",
+      "elements": [
+        {
+          "type": "button",
+          "action_id": "sam.done",
+          "text": {
+            "type": "plain_text",
+            "text": "Gjort",
+            "emoji": false
+          },
+          "value": "q7m2x9k4w8z1r5t3y6p0b2c8",
+          "style": "primary"
+        }
+      ]
+    },
+    {
+      "type": "section",
+      "block_id": "entry-5",
+      "text": {
+        "type": "plain_text",
+        "text": "Pull request uden kørsel\n#4802 Fix the scan retry",
+        "emoji": false
+      }
+    },
+    {
+      "type": "actions",
+      "block_id": "entry-5-actions",
+      "elements": [
+        {
+          "type": "button",
+          "action_id": "sam.open",
+          "text": {
+            "type": "plain_text",
+            "text": "Åbn PR",
+            "emoji": false
+          },
+          "url": "https://github.com/KitCollective/kit-collective/pull/4802"
+        }
+      ]
+    }
+  ]
+}

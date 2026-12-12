@@ -13,7 +13,7 @@ export const DONE_HEADING = "Færdigt siden sidst";
 /** PROPOSAL */
 export const PROBLEM_HEADING = "Problem";
 /** PROPOSAL */
-export const MAC_NOT_ANSWERING = "Macen svarer ikke. Kørsler på Macen venter, til den svarer igen.";
+export const MAC_NOT_ANSWERING = "Macen svarer ikke.";
 /** PROPOSAL */
 export const STUCK = "En kørsel sidder fast.";
 /** PROPOSAL */

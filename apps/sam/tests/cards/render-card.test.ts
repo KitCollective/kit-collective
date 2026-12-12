@@ -306,7 +306,7 @@ describe("problem", () => {
   });
 
   test("the Mac that does not answer is a notice with no buttons", () => {
-    const message = "Macen svarer ikke. Kørsler på Macen venter, til den svarer igen.";
+    const message = "Macen svarer ikke.";
     expect(renderCard("problem", { problem: "mac-not-answering" })).toEqual({
       text: `Problem: ${message}`,
       blocks: [
