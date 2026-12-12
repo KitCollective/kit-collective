@@ -22,10 +22,12 @@ import {
   retryVisionJob,
   sweepStaleVisionJobs,
   systemClock,
+  VISION_JOB_TYPES,
   VISION_LEASE_MS,
   VISION_PAUSE_MS,
   VISION_STALE_AFTER_MS,
   type VisionClock,
+  type VisionJobType,
 } from "./vision-job-queue.js";
 import { VisionTransientError } from "./vision-read-retry.js";
 
@@ -43,9 +45,13 @@ export function visionWorkerConcurrency(env: NodeJS.ProcessEnv): number {
 
 export type VisionQueueOptions = {
   clock?: VisionClock;
+  /** The one pool: provider calls of all job types at once. */
   concurrency?: number;
   pollMs?: number;
+  /** The lease of every job type that does not set its own. */
   leaseMs?: number;
+  /** Per job type: its own lease, and how many of the pool it may hold (default: all of it). */
+  types?: Partial<Record<VisionJobType, { leaseMs?: number; limit?: number }>>;
   pauseMs?: number;
   staleAfterMs?: number;
   random?: () => number;
@@ -111,6 +117,8 @@ export function parseVisionJobPayload(value: unknown): VisionJobPayload | null {
 /**
  * The Vision queue (ADR-0093): jobs wait on their `vision_log` row, and one pool per process
  * runs identity reads, stack reads and grouping steps alike, never more than its size at once.
+ * Two job types share that pool, `group` and `identify` (from the row's `kind`), each with its own
+ * lease, its own count of claimed jobs and an optional limit below the pool size.
  * A failure that may pass is tried again after a backoff; 402 and 429 pause claiming instead and
  * do not spend a try. A job past its last try, or pending too long, ends `failed` with a code.
  */
@@ -120,7 +128,10 @@ export class VisionQueueService implements OnModuleInit, OnModuleDestroy {
   private readonly clock: VisionClock;
   private readonly concurrency: number;
   private readonly pollMs: number;
-  private readonly leaseMs: number;
+  private readonly leaseMs: Record<VisionJobType, number>;
+  private readonly limit: Record<VisionJobType, number>;
+  /** Jobs of each type this process holds now. */
+  private readonly claimed: Record<VisionJobType, number> = { group: 0, identify: 0 };
   private readonly pauseMs: number;
   private readonly staleAfterMs: number;
   private readonly random: () => number;
@@ -140,7 +151,15 @@ export class VisionQueueService implements OnModuleInit, OnModuleDestroy {
     this.clock = options.clock ?? systemClock;
     this.concurrency = options.concurrency ?? visionWorkerConcurrency(process.env);
     this.pollMs = options.pollMs ?? POLL_MS;
-    this.leaseMs = options.leaseMs ?? VISION_LEASE_MS;
+    const leaseMs = options.leaseMs ?? VISION_LEASE_MS;
+    this.leaseMs = {
+      group: options.types?.group?.leaseMs ?? leaseMs,
+      identify: options.types?.identify?.leaseMs ?? leaseMs,
+    };
+    this.limit = {
+      group: options.types?.group?.limit ?? this.concurrency,
+      identify: options.types?.identify?.limit ?? this.concurrency,
+    };
     this.pauseMs = options.pauseMs ?? VISION_PAUSE_MS;
     this.staleAfterMs = options.staleAfterMs ?? VISION_STALE_AFTER_MS;
     this.random = options.random ?? Math.random;
@@ -231,18 +250,25 @@ export class VisionQueueService implements OnModuleInit, OnModuleDestroy {
     });
   }
 
-  /** Claims jobs until the pool is full, the queue is empty or the provider asked for a pause. */
+  /**
+   * Claims jobs until the pool is full, the queue holds nothing of a type below its limit, or the
+   * provider asked for a pause. A type at its limit is left out of the claim, so the other type
+   * is still claimed.
+   */
   private async fill(): Promise<void> {
     while (
       this.running &&
       this.inFlight.size < this.concurrency &&
       this.clock.now().getTime() >= this.pausedUntil
     ) {
-      const job = await claimVisionJob(this.db, this.clock.now(), this.leaseMs);
+      const types = VISION_JOB_TYPES.filter((type) => this.claimed[type] < this.limit[type]);
+      const job = await claimVisionJob(this.db, this.clock.now(), { types, leaseMs: this.leaseMs });
       if (!job) {
         return;
       }
+      this.claimed[job.type] += 1;
       const run: Promise<void> = this.run(job).finally(() => {
+        this.claimed[job.type] -= 1;
         this.inFlight.delete(run);
         this.wake();
       });
