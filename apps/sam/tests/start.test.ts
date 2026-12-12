@@ -8,6 +8,8 @@ import { fakeClock } from "./support/clock.js";
 
 const validEnv = {
   SAM_SLACK_CHANNEL_ID: "C0123ABCD45",
+  SAM_SLACK_APP_ID: "A0123ABCD45",
+  SAM_SLACK_TEAM_ID: "T0123ABCD45",
   SAM_APPROVER_USER_ID: "U0123ABCD45",
   SAM_MACHINES: "harness:3,mac:1",
   SAM_WRITE_SCOPE_SOURCE: "ticket",
@@ -63,7 +65,7 @@ describe("start", () => {
       level: "info",
       msg: "sam started",
       enabled: false,
-      schemaVersion: 1,
+      schemaVersion: 2,
     });
   });
 

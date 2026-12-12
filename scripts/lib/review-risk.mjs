@@ -122,6 +122,26 @@ export function readDecided(text) {
   };
 }
 
+/**
+ * The GitHub App that records the product owner's button press in Slack. Set to the App ID once
+ * the app exists; while null no approval record counts (fail closed).
+ */
+export const APPROVER_APP_ID = null;
+export const APPROVAL_RE = /^<!-- kc-approval pr=(\d+) head=([0-9a-f]{40}) source=([a-z-]+) -->/;
+
+/**
+ * True only for a comment the approver app wrote about exactly this pull request and head.
+ * GitHub sets performed_via_github_app itself; an edited comment proves nothing; a push moves
+ * the head and so voids the record.
+ */
+export function isApprovalRecord(comment, number, head, appId = APPROVER_APP_ID) {
+  if (!Number.isInteger(appId)) return false;
+  if (comment?.user?.type !== "Bot" || comment.performed_via_github_app?.id !== appId) return false;
+  if (comment.updated_at !== comment.created_at) return false;
+  const m = APPROVAL_RE.exec(comment.body ?? "");
+  return Boolean(m) && Number(m[1]) === Number(number) && m[2] === head;
+}
+
 /** Why a GitHub comment is not proof of Nicklas's own words, or null when it is. */
 export function notFromApprover(comment) {
   if (comment.user?.id !== APPROVER_GITHUB_ID || comment.user.type !== "User") {

@@ -198,3 +198,18 @@ test("a pull request that also adds a decided item still needs his word after th
     "his word came before the lifted check but after the head's own verdict",
   );
 });
+
+test("an approval record does not lift the limit while no approver app is configured", async () => {
+  const it = await atTheLimit();
+  const at = it.justAfter();
+  const head = it.checks.at(-1).head_sha;
+  it.store.comments.push(
+    comment(at, {
+      body: `<!-- kc-approval pr=${NUMBER} head=${head} source=slack -->`,
+      user: { id: 99, type: "Bot" },
+      performed_via_github_app: { id: 4242 },
+    }),
+  );
+  assert.equal(it.lift().conclusion, null);
+  assert.equal(it.queue(), false);
+});
