@@ -11,8 +11,9 @@
 // by its target and, for a link to a file, that file's content. A link to a folder among the guard
 // paths, .claude and .cursor included, is not supported: it is reported and never accepted.
 // Only regular files are read, and none is waited on: anything else where a file is expected is
-// reported. Each call lists at most MAX_NAMES names and reads at most MAX_BYTES: a folder or file
-// past that is reported as not read, and the changed guard files are still named.
+// reported. Each call lists at most MAX_NAMES names and reads at most MAX_BYTES in all, the second
+// read of a changed file for development included: a folder or file past that is reported as not
+// read, the changed guard files are still named, and nothing is accepted.
 //
 // Claude Code hook events (payload on stdin):
 // - PreToolUse, PostToolUse and PostToolUseFailure of a shell tool: a guard file other than
@@ -22,16 +23,20 @@
 //   development, and accepts the change, as `allow` does, only when every changed guard file is a
 //   regular file whose bytes are the blob at that path in the tip's tree (or, line for line, its
 //   CRLF form with no other carriage return), every removed one is absent from that tree, and
-//   every added one is there. All or nothing: otherwise nothing is accepted and the deny lists
-//   each file as merged on development or not. Only the remote's answer counts: the tip is fetched
-//   (commit and trees, no blobs) into a new empty repository in the system's temporary folder,
-//   with git's environment built from a short list and no system, global or checkout config, so
-//   no ref, object, replace ref, graft, config value or environment variable an agent can write
-//   takes part. Local bytes are hashed here, never by git. Nothing is cached. Offline, no answer
-//   within DEVELOPMENT_MS, or any error: no accept, and the deny says it could not check. A file
-//   that matches an older version in the checkout's refs/remotes/origin/development is named as
-//   having a newer merged version; that ref only words the deny, it never accepts. Each accept
-//   writes one Hook log line with the files and the development hash.
+//   every added one is there. After the remote answered, each changed file is read again and each
+//   removed one looked for again: one that changed meanwhile, or a read past MAX_BYTES, is not
+//   accepted. The folders asked of the tip are GUARD_FOLDERS, the folders the check walks. All or
+//   nothing: otherwise nothing is accepted and the deny lists each file as merged on development
+//   or not, changed while it was checked, or not read. Only the remote's answer counts: the tip
+//   is fetched (commit and trees, no blobs) into a new empty repository in the system's temporary
+//   folder, with git's environment built from a short list and no system, global or checkout
+//   config, so no ref, object, replace ref, graft, config value or environment variable an agent
+//   can write takes part. Local bytes are hashed here, never by git. Nothing is cached. Offline,
+//   no answer within DEVELOPMENT_MS, or any error: no accept, and the deny says it could not
+//   check. A file that matches an older version in the checkout's
+//   refs/remotes/origin/development is named as having a newer merged version; that ref only
+//   words the deny, it never accepts. Each accept writes one Hook log line with the files and the
+//   development hash.
 // - PreToolUse / PostToolUse of an editing tool: an edit of a guard file that was as accepted just
 //   before it is accepted after it, by where the file's folder really is, whatever links the tool's
 //   path goes through. Writing the check's records is denied; nothing else is.
@@ -43,7 +48,9 @@
 // after-hook, has its change accepted with the edit. A guard path on a file system that does not
 // answer stalls the call in the system; the hook's timeout then ends it. A `git` program earlier on
 // the hook's PATH than the real one answers for development, as `node` itself answers for the
-// check. A guard file that is merged on development but wrong is accepted: that is for review.
+// check. A guard file that is merged on development but wrong is accepted: that is for review. A
+// guard file that was as accepted when a call started and changes while it asks development is
+// not looked at again by that call; it is not accepted either, and the next call names it.
 //
 // Nicklas allows a change from his own terminal: `node <checkout>/.claude/hooks/guard-files.mjs
 // allow` lists it with its code, `... allow <code>` accepts exactly that change. Refused in a
@@ -83,6 +90,9 @@ const SHELL_TOOLS = ["Bash", "PowerShell", "Monitor"];
 const EDIT_TOOLS = ["Edit", "MultiEdit", "Write", "NotebookEdit"];
 const GUARD =
   /^(\.claude\/hooks(\/.*)?|\.claude\/settings(\.[\w-]+)*\.json|\.cursor\/hooks(\/.*)?|\.cursor\/hooks\.json|\.claude|\.cursor|\.githooks(\/.*)?)$/i;
+// The folders that hold every GUARD path: walked in the checkout and asked of development, both
+// from this one list.
+const GUARD_FOLDERS = [".claude", ".cursor", ".githooks"];
 const UNREADABLE = "unreadable";
 const TOO_LARGE = "too large to read";
 const TOO_MANY = "too many files to read";
@@ -107,6 +117,9 @@ const HISTORY_COMMITS = 50;
 const KEPT_ENV =
   /^(path|pathext|systemroot|windir|comspec|temp|tmp|tmpdir|(https?|all|no)_proxy)$/i;
 const REGULAR_MODES = ["100644", "100755"];
+// Verdicts of a file read again after the remote answered.
+const CHANGED_MEANWHILE = "changed while it was checked";
+const LIMIT_REACHED = `not read, the call reached its read limit of ${MAX_BYTES / 2 ** 20} MiB`;
 
 let GIT;
 let RECORDS;
@@ -287,9 +300,9 @@ function current(known = {}) {
       }
     }
   };
-  visit(".claude", true);
-  visit(".cursor", true);
-  visit(".githooks", false);
+  for (const folder of GUARD_FOLDERS) {
+    visit(folder, true);
+  }
   for (const path of Object.keys(known)) {
     if (!(path in files) && unlisted.some((folder) => path.startsWith(folder))) {
       read(path);
@@ -537,17 +550,7 @@ function developmentTip() {
       throw new Error("the answer names no commit");
     }
     const tree = new Map();
-    const listed = run(
-      "ls-tree",
-      "-r",
-      "-z",
-      "--full-tree",
-      tip,
-      "--",
-      ".claude",
-      ".cursor",
-      ".githooks",
-    );
+    const listed = run("ls-tree", "-r", "-z", "--full-tree", tip, "--", ...GUARD_FOLDERS);
     for (const line of listed.split("\0").filter(Boolean)) {
       const [, mode, type, id, path] = /^(\d+) (\w+) ([0-9a-f]+)\t(.*)$/s.exec(line) ?? [];
       if (path === undefined) {
@@ -580,13 +583,16 @@ function blobIds(data, length) {
   return ids;
 }
 
-/** The bytes of the regular file at `path` when they are what `value` says, else undefined. */
+/**
+ * The bytes of the regular file at `path` when they are what `value` says, read again after the
+ * remote answered; else why not, as a verdict.
+ */
 function bytesOf(path, value) {
   try {
     const data = readRegular(join(ROOT, path));
-    return `file:${sha(data.toString("latin1"))}` === value ? data : undefined;
-  } catch {
-    return undefined;
+    return `file:${sha(data.toString("latin1"))}` === value ? data : CHANGED_MEANWHILE;
+  } catch (error) {
+    return error.code === "TOO_LARGE" ? LIMIT_REACHED : CHANGED_MEANWHILE;
   }
 }
 
@@ -650,18 +656,20 @@ function asMerged(now, found) {
     };
   }
   const { tip, tree } = answer;
-  bytesLeft = MAX_BYTES;
   const verdicts = found.map(({ path }) => {
     const there = tree.get(path);
     if (now[path] === undefined) {
+      if (entry(path) !== undefined) {
+        return { path, how: CHANGED_MEANWHILE };
+      }
       return { path, how: there === undefined ? "merged" : "not merged" };
     }
     if (!now[path].startsWith("file:") || (there && !REGULAR_MODES.includes(there.mode))) {
       return { path, how: "never accepted, not a regular file" };
     }
     const data = bytesOf(path, now[path]);
-    if (data === undefined) {
-      return { path, how: "not merged" }; // changed again while it was checked
+    if (!Buffer.isBuffer(data)) {
+      return { path, how: data };
     }
     const ids = blobIds(data, there?.id.length ?? 40);
     const same = there?.type === "blob" && ids.includes(there.id);
