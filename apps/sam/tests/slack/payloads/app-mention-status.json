@@ -1,0 +1,34 @@
+{
+  "envelope_id": "7a2b9c4d-1e3f-4a5b-8c6d-2e4f6a8b0c12",
+  "type": "events_api",
+  "accepts_response_payload": false,
+  "retry_attempt": 0,
+  "retry_reason": "",
+  "payload": {
+    "token": "verification-token-FAKE",
+    "team_id": "T0123ABCD45",
+    "api_app_id": "A0123ABCD45",
+    "event": {
+      "type": "app_mention",
+      "user": "U0123ABCD45",
+      "text": "<@U0SAMBOT001> status",
+      "ts": "1765530000.000100",
+      "channel": "C0123ABCD45",
+      "event_ts": "1765530000.000100"
+    },
+    "type": "event_callback",
+    "event_id": "Ev0MENTION001",
+    "event_time": 1765530000,
+    "authorizations": [
+      {
+        "enterprise_id": null,
+        "team_id": "T0123ABCD45",
+        "user_id": "U0SAMBOT001",
+        "is_bot": true,
+        "is_enterprise_install": false
+      }
+    ],
+    "is_ext_shared_channel": false,
+    "event_context": "4-FAKEcontext"
+  }
+}

@@ -46,6 +46,11 @@ function matching(env: string, pattern: RegExp, rule: string): Setting<string> {
   );
 }
 
+/** A secret: its value is redacted from every log line and never repeated in an error. */
+function secretMatching(env: string, pattern: RegExp, rule: string): Setting<string> {
+  return { ...matching(env, pattern, rule), secret: true };
+}
+
 const MACHINE_ENTRY = /^([a-z0-9][a-z0-9-]*):([1-9][0-9]*)$/;
 
 function parseMachines(raw: string): Parsed<readonly Machine[]> {
@@ -105,6 +110,16 @@ export const samConfigSchema = {
     "SAM_APPROVER_USER_ID",
     /^[UW][A-Z0-9]{8,}$/,
     "expected a Slack user id (U or W followed by 8 or more capital letters or digits)",
+  ),
+  slackBotToken: secretMatching(
+    "SAM_SLACK_BOT_TOKEN",
+    /^xoxb-[A-Za-z0-9-]+$/,
+    "expected a Slack bot token (xoxb- followed by letters, digits or dashes)",
+  ),
+  slackAppToken: secretMatching(
+    "SAM_SLACK_APP_TOKEN",
+    /^xapp-[A-Za-z0-9-]+$/,
+    "expected a Slack app-level token (xapp- followed by letters, digits or dashes)",
   ),
   machines: required("SAM_MACHINES", parseMachines),
   writeScopeSource: required("SAM_WRITE_SCOPE_SOURCE", parseWriteScopeSource),

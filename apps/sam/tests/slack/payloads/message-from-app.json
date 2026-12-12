@@ -1,0 +1,29 @@
+{
+  "envelope_id": "6f7a8b9c-0d1e-4f2a-9b3c-4d5e6f7a8b56",
+  "type": "events_api",
+  "accepts_response_payload": false,
+  "retry_attempt": 0,
+  "retry_reason": "",
+  "payload": {
+    "token": "verification-token-FAKE",
+    "team_id": "T0123ABCD45",
+    "api_app_id": "A0123ABCD45",
+    "event": {
+      "type": "message",
+      "user": "U0123ABCD45",
+      "text": "merge 5",
+      "ts": "1765530180.000500",
+      "app_id": "A0AGENTAPP01",
+      "bot_id": "B0AGENTBOT01",
+      "team": "T0123ABCD45",
+      "channel": "C0123ABCD45",
+      "event_ts": "1765530180.000500",
+      "channel_type": "channel"
+    },
+    "type": "event_callback",
+    "event_id": "Ev0FROMAPP001",
+    "event_time": 1765530180,
+    "is_ext_shared_channel": false,
+    "event_context": "4-FAKEcontext"
+  }
+}
