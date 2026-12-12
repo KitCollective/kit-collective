@@ -1,0 +1,49 @@
+{
+  "envelope_id": "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0d78",
+  "type": "interactive",
+  "accepts_response_payload": false,
+  "payload": {
+    "type": "block_actions",
+    "user": {
+      "id": "U0123ABCD45",
+      "username": "approver",
+      "name": "approver",
+      "team_id": "T0123ABCD45"
+    },
+    "api_app_id": "A0123ABCD45",
+    "token": "verification-token-FAKE",
+    "container": {
+      "type": "message",
+      "message_ts": "1765530000.000900",
+      "channel_id": "C0123ABCD45",
+      "is_ephemeral": false
+    },
+    "trigger_id": "8301234567891.1234567890.fedcba9876543210fedcba9876543210",
+    "team": { "id": "T0123ABCD45", "domain": "kitcollective" },
+    "enterprise": null,
+    "is_enterprise_install": false,
+    "channel": { "id": "C0123ABCD45", "name": "max-code" },
+    "message": {
+      "type": "message",
+      "user": "U0SAMBOT001",
+      "ts": "1765530000.000900",
+      "bot_id": "B0SAMBOT0001",
+      "app_id": "A0123ABCD45",
+      "text": "Venter på dig: 1",
+      "blocks": []
+    },
+    "state": { "values": {} },
+    "response_url": "https://hooks.slack.com/actions/T0123ABCD45/2222222222/FAKEresponse",
+    "actions": [
+      {
+        "action_id": "sam.merge",
+        "block_id": "entry-1-actions",
+        "text": { "type": "plain_text", "text": "Merge 5", "emoji": false },
+        "value": "q7m2x9k4w8z1r5t3y6p0b2c8",
+        "style": "primary",
+        "type": "button",
+        "action_ts": "1765530300.123456"
+      }
+    ]
+  }
+}
