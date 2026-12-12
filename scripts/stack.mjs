@@ -538,7 +538,7 @@ export function pinProblems(io) {
         `the gh stack binary at ${binary} has checksum ${actual}, not the pinned ${expected}.`,
         `\`gh extension install ${PIN.repository} --pin ${PIN.version}\` is not enough on macOS arm64: it re-signs the binary, so the checksum never matches. After that install, put the release asset in its place:`,
         `  gh release download ${PIN.version} --repo ${PIN.repository} --pattern ${assetName(io)} --output ${download}`,
-        `  shasum -a 256 ${download}   (must print ${expected})`,
+        `  shasum -a 256 ${download}   # must print ${expected}`,
         `  mv ${download} ${binary}`,
         `  chmod +x ${binary}`,
       ].join("\n"),

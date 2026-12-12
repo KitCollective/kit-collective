@@ -76,24 +76,30 @@ crypto.createHash = (algorithm, ...rest) => {
 syncBuiltinESMExports();
 `;
 
-function run(cwd, command, args) {
-  const result = spawnSync(command, args, { cwd, encoding: "utf8" });
+function run(cwd, command, args, env) {
+  const result = spawnSync(command, args, { cwd, env, encoding: "utf8" });
   assert.equal(result.status, 0, `${command} ${args.join(" ")}: ${result.stderr}`);
   return result.stdout.trim();
 }
 
-const git = (cwd, ...args) =>
-  run(cwd, "git", [
-    "-c",
-    "user.name=Stack Test",
-    "-c",
-    "user.email=stack-test@example.invalid",
-    "-c",
-    "commit.gpgsign=false",
-    "-c",
-    "init.defaultBranch=development",
-    ...args,
-  ]);
+/** Runs git with `env`, so the setup reads no global or system git config of this machine. */
+const gitWith = (env, cwd, ...args) =>
+  run(
+    cwd,
+    "git",
+    [
+      "-c",
+      "user.name=Stack Test",
+      "-c",
+      "user.email=stack-test@example.invalid",
+      "-c",
+      "commit.gpgsign=false",
+      "-c",
+      "init.defaultBranch=development",
+      ...args,
+    ],
+    env,
+  );
 
 /**
  * A throwaway world. `onLayer` leaves the checkout on the bottom layer branch with one commit of
@@ -109,6 +115,28 @@ function world(t, { onLayer = false } = {}) {
   const bin = join(root, "bin");
   mkdirSync(repo);
   mkdirSync(bin);
+  mkdirSync(home);
+
+  // One clean environment for the setup and for the door: no GH_, GITHUB_, GIT_ or XDG_ variable of
+  // this machine, a temporary HOME, no system git config.
+  const log = join(root, "gh.log");
+  writeFileSync(log, "");
+  const env = { ...process.env };
+  for (const name of Object.keys(env)) {
+    if (/^(GH_|GITHUB_|GIT_|XDG_)/.test(name)) {
+      delete env[name];
+    }
+  }
+  Object.assign(env, {
+    HOME: home,
+    PATH: `${bin}:${process.env.PATH}`,
+    GIT_CONFIG_NOSYSTEM: "1",
+    FAKE_GH_LOG: log,
+    FAKE_GH_STACK_BYTES: FAKE_BINARY,
+    FAKE_GH_STACK_SHA256: PIN.sha256[assetName(process)],
+  });
+  const git = (cwd, ...args) => gitWith(env, cwd, ...args);
+
   git(root, "init", "--bare", "--quiet", origin);
   git(repo, "init", "--quiet");
   for (const file of DOOR_FILES) {
@@ -149,23 +177,6 @@ function world(t, { onLayer = false } = {}) {
     ticket,
     "# 01 First layer\n\nStatus: ready\nBlocked by: none\nwrite-scope: docs/x.md\n",
   );
-
-  const log = join(root, "gh.log");
-  writeFileSync(log, "");
-  const env = { ...process.env };
-  for (const name of Object.keys(env)) {
-    if (/^(GH_|GITHUB_|GIT_|XDG_)/.test(name)) {
-      delete env[name];
-    }
-  }
-  Object.assign(env, {
-    HOME: home,
-    PATH: `${bin}:${process.env.PATH}`,
-    GIT_CONFIG_NOSYSTEM: "1",
-    FAKE_GH_LOG: log,
-    FAKE_GH_STACK_BYTES: FAKE_BINARY,
-    FAKE_GH_STACK_SHA256: PIN.sha256[assetName(process)],
-  });
 
   return {
     repo,
@@ -272,7 +283,7 @@ test("a binary off the pin is refused with the steps that install the release as
   const download = `${w.binary}.download`;
   const steps = [
     `gh release download ${PIN.version} --repo ${PIN.repository} --pattern ${asset} --output ${download}`,
-    `shasum -a 256 ${download}   (must print ${expected})`,
+    `shasum -a 256 ${download}   # must print ${expected}`,
     `mv ${download} ${w.binary}`,
     `chmod +x ${w.binary}`,
   ];
@@ -283,4 +294,23 @@ test("a binary off the pin is refused with the steps that install the release as
     );
   }
   assert.ok(!w.ghCalls().some((call) => call.startsWith("stack ")));
+});
+
+test("the setup reads no git config of the machine: a failing global hook does not reach it", (t) => {
+  // A machine whose global git config points at a hook that always fails: every commit of the
+  // setup would be refused if the setup read that config.
+  const hostile = realpathSync(mkdtempSync(join(tmpdir(), "stack-command-hostile-")));
+  t.after(() => rmSync(hostile, { recursive: true, force: true }));
+  const hooks = join(hostile, "hooks");
+  mkdirSync(hooks);
+  writeFileSync(join(hooks, "pre-commit"), "#!/bin/sh\nexit 1\n");
+  chmodSync(join(hooks, "pre-commit"), 0o755);
+  writeFileSync(join(hostile, ".gitconfig"), `[core]\n\thooksPath = ${hooks}\n`);
+  const realHome = process.env.HOME;
+  process.env.HOME = hostile;
+  t.after(() => {
+    process.env.HOME = realHome;
+  });
+  const w = world(t, { onLayer: true });
+  assert.equal(w.branch(), LAYER);
 });
