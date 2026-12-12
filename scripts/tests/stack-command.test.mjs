@@ -9,6 +9,7 @@
  * verb must get past the pin, a preload (`node --import`) answers the pinned digest for the fake
  * binary's exact bytes and hashes everything else for real; the door's pin check itself runs as is.
  */
+import "./offline-github.mjs";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import {
