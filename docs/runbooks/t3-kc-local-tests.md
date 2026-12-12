@@ -88,6 +88,10 @@ pg_lsclusters                                                    # expect: 16 ma
 
 ## Part B: run the suite (an Engineer, as `t3`)
 
+Since migration 0080 (ENG-47) every database reset needs the pgvector extension, which this
+socket-only Postgres does not have. Until it gets the package, run the database suites against the
+container in `pgvector-local-tests.md`.
+
 **One full suite at a time on t3-kc.** Every worktree shares the same `kit_test` and `kit_api_test`
 databases, and every test file resets them. Two suites running at once, from two worktrees or two
 threads, wipe each other's data and fail in ways that look like real bugs. If another suite is

@@ -49,7 +49,7 @@ jobs:
           docker network create kit-deploy-test
           docker run -d --name postgres --network kit-deploy-test \
             -e POSTGRES_USER=kit -e POSTGRES_PASSWORD=kit -e POSTGRES_DB=kit_deploy_test \
-            postgres:16
+            pgvector/pgvector:pg16
           for i in $(seq 1 30); do
             if docker exec postgres pg_isready -U kit -d kit_deploy_test; then
               break

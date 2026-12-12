@@ -66,6 +66,7 @@ import {
   timestamp,
   uniqueIndex,
   uuid,
+  vector,
 } from "drizzle-orm/pg-core";
 
 const VISION_JOB_STATUSES = ["pending", "ready", "failed", "noop"] as const;
@@ -1069,6 +1070,67 @@ export const visionImprove = pgTable(
   (table) => [
     uniqueIndex("vision_improve_fingerprint_unique").on(table.fingerprint),
     index("vision_improve_status_idx").on(table.status),
+  ],
+);
+
+/**
+ * Length of every catalog-matching vector (ADR-0094). A model that returns another length cannot
+ * be stored; changing it takes a migration.
+ */
+export const CATALOG_EMBEDDING_DIMENSIONS = 768;
+
+/** One vector of a catalog Kit's text per model and model version (ADR-0094). Catalog data. */
+export const kitEmbedding = pgTable(
+  "kit_embedding",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    kitId: uuid("kit_id")
+      .notNull()
+      .references(() => kit.id, { onDelete: "cascade" }),
+    model: text("model").notNull(),
+    modelVersion: text("model_version").notNull(),
+    embedding: vector("embedding", { dimensions: CATALOG_EMBEDDING_DIMENSIONS }).notNull(),
+    /** SHA-256 of the text that was embedded; a changed Kit text is embedded again. */
+    sourceTextHash: text("source_text_hash").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("kit_embedding_kit_model_version_unique").on(
+      table.kitId,
+      table.model,
+      table.modelVersion,
+    ),
+    index("kit_embedding_hnsw_cosine_idx").using("hnsw", table.embedding.op("vector_cosine_ops")),
+  ],
+);
+
+/**
+ * A match the Collector confirmed: the vector of Vision's read text and the catalog Kit it was.
+ * Belongs to the Collector and goes with the account or the Vision job (ADR-0094). No text column:
+ * the read text itself is not kept.
+ */
+export const visionMatchLog = pgTable(
+  "vision_match_log",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    visionJobId: uuid("vision_job_id")
+      .notNull()
+      .references(() => visionLog.id, { onDelete: "cascade" }),
+    catalogKitId: uuid("catalog_kit_id")
+      .notNull()
+      .references(() => kit.id, { onDelete: "cascade" }),
+    model: text("model").notNull(),
+    modelVersion: text("model_version").notNull(),
+    embedding: vector("embedding", { dimensions: CATALOG_EMBEDDING_DIMENSIONS }).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index("vision_match_log_user_idx").on(table.userId),
+    index("vision_match_log_vision_job_idx").on(table.visionJobId),
   ],
 );
 

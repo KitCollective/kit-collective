@@ -142,7 +142,7 @@ jobs:
     runs-on: ubuntu-latest
     services:
       postgres:
-        image: postgres:16
+        image: pgvector/pgvector:pg16
         env:
           POSTGRES_USER: kit
           POSTGRES_PASSWORD: kit
@@ -183,7 +183,7 @@ jobs:
         shard: [1, 2]
     services:
       postgres:
-        image: postgres:16
+        image: pgvector/pgvector:pg16
         env:
           POSTGRES_USER: kit
           POSTGRES_PASSWORD: kit
