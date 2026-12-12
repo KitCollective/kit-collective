@@ -56,6 +56,8 @@ name: eng-34-bulk
                   id: ${'pick-photo-' + output.i}
                 direction: DOWN
                 timeout: 20000
+                # Centred: a cell left under the footer would take the tap on "Sortér n fotos".
+                centerElement: true
             - tapOn:
                 id: ${'pick-photo-' + output.i}
             - evalScript: ${output.i = output.i + 1}
