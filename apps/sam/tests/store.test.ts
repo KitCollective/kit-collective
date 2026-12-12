@@ -90,7 +90,7 @@ describe("migrations", () => {
   test("a fresh store is at the latest schema version", () => {
     const store = open(":memory:");
 
-    expect(store.schemaVersion()).toBe(1);
+    expect(store.schemaVersion()).toBe(2);
   });
 
   test("opening the same file again applies nothing twice and keeps the data", () => {
@@ -102,7 +102,7 @@ describe("migrations", () => {
 
     const second = open(path);
 
-    expect(second.schemaVersion()).toBe(1);
+    expect(second.schemaVersion()).toBe(2);
     expect(second.firstSeen("delivery-1")?.source).toBe("github");
   });
 
@@ -114,7 +114,7 @@ describe("migrations", () => {
     bumpVersion(path, 99);
 
     expect(() => open(path)).toThrow(
-      "event store schema version 99 is newer than this Sam knows (1)",
+      "event store schema version 99 is newer than this Sam knows (2)",
     );
   });
 });

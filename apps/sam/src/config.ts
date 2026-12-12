@@ -91,6 +91,16 @@ export const samConfigSchema = {
     /^[CG][A-Z0-9]{8,}$/,
     "expected a Slack channel id (C or G followed by 8 or more capital letters or digits)",
   ),
+  slackAppId: matching(
+    "SAM_SLACK_APP_ID",
+    /^A[A-Z0-9]{8,}$/,
+    "expected a Slack app id (A followed by 8 or more capital letters or digits)",
+  ),
+  slackTeamId: matching(
+    "SAM_SLACK_TEAM_ID",
+    /^[TE][A-Z0-9]{8,}$/,
+    "expected a Slack workspace id (T or E followed by 8 or more capital letters or digits)",
+  ),
   approverUserId: matching(
     "SAM_APPROVER_USER_ID",
     /^[UW][A-Z0-9]{8,}$/,
