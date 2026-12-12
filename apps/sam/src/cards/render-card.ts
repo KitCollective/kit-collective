@@ -45,6 +45,31 @@ export type CardType = keyof CardFields;
 export class CardInputError extends Error {}
 
 const MAX_DECISION_BUTTONS = 3;
+/** Ten entries keep a list card at 22 blocks, under Slack's 50, and short enough to read. */
+const MAX_ENTRIES = 10;
+/** A title past this is cut; Slack allows 3000 in a section, a card line needs far less. */
+const MAX_TITLE = 150;
+/** Slack's limit for a button's text. */
+const MAX_BUTTON_TEXT = 75;
+const ELLIPSIS = "…";
+
+/** Control and direction-override characters; a run of them becomes one space. */
+const UNSAFE_CHARACTERS = /[\p{Cc}\u202A-\u202E\u2066-\u2069]+/gu;
+
+/**
+ * Makes outside text safe for a plain_text object: no control characters, trimmed, and cut
+ * with an ellipsis to `max` UTF-16 units without splitting a character.
+ */
+function outsideText(raw: string, max: number): string {
+  const clean = raw.replace(UNSAFE_CHARACTERS, " ").trim();
+  if (clean.length <= max) return clean;
+  let cut = "";
+  for (const character of clean) {
+    if (cut.length + character.length > max - ELLIPSIS.length) break;
+    cut += character;
+  }
+  return `${cut.trimEnd()}${ELLIPSIS}`;
+}
 
 function plain(text: string): PlainText {
   return { type: "plain_text", text, emoji: false };
@@ -59,7 +84,8 @@ function pullRequestUrl(pr: PullRequest): string {
 }
 
 function pullRequestLine(pr: PullRequest | undefined): string {
-  return pr === undefined ? texts.NO_PULL_REQUEST : `#${pr.number} ${pr.title}`;
+  if (pr === undefined) return texts.NO_PULL_REQUEST;
+  return `#${pr.number} ${outsideText(pr.title, MAX_TITLE)}`.trimEnd();
 }
 
 function entryBlocks(position: number, line: string, buttons: Button[]): Block[] {
@@ -90,7 +116,7 @@ function needsYouEntry(entry: NeedsYouEntry, position: number): Block[] {
           : options.map((label, index) =>
               button(
                 `sam.choose.${index + 1}`,
-                label,
+                outsideText(label, MAX_BUTTON_TEXT) || texts.optionFallback(index + 1),
                 index === 0 ? { value: id, style: "primary" } : { value: id },
               ),
             );
@@ -123,8 +149,11 @@ function listCard<E>(
   if (entries.length === 0) return null;
   const blocks: Block[] = [
     { type: "header", text: plain(heading) },
-    ...entries.flatMap((entry, index) => render(entry, index + 1)),
+    ...entries.slice(0, MAX_ENTRIES).flatMap((entry, index) => render(entry, index + 1)),
   ];
+  const left = entries.length - MAX_ENTRIES;
+  if (left > 0)
+    blocks.push({ type: "context", block_id: "more", elements: [plain(texts.moreLine(left))] });
   return { text: texts.countLine(heading, entries.length), blocks };
 }
 
