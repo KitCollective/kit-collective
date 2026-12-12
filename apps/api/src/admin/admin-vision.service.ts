@@ -1,13 +1,17 @@
 import {
+  type AdminVisionFailedJobList,
+  type AdminVisionFailedJobQuery,
   type AdminVisionImproveList,
   type AdminVisionImproveQuery,
   type AdminVisionImproveRow,
   type AdminVisionLabelList,
   type AdminVisionLabelQuery,
+  adminVisionFailedJobListSchema,
   adminVisionImproveListSchema,
   adminVisionImproveRowSchema,
   adminVisionLabelListSchema,
   aliasLocaleForHint,
+  VISION_JOB_TYPE_OF_KIND,
   visionEvalFieldHitsSchema,
 } from "@kit/api-contract";
 import type { Db } from "@kit/db";
@@ -105,6 +109,9 @@ type Executor = Pick<Db, "select" | "insert" | "update">;
 
 /** How far back the miss ranking counts (ticket 48). */
 const MISS_WINDOW_DAYS = 30;
+
+/** A Vision job that failed its last try is `failed`; there is no separate dead status (ADR-0093). */
+const FAILED_JOB = eq(visionLog.status, "failed");
 
 /** Counts per value in the order of `order`; a value with no row is left out. */
 function inOrder<T extends string>(
@@ -246,7 +253,7 @@ export class AdminVisionService {
     return adminVisionLabelListSchema.parse({
       total,
       totalAll: labelledCount,
-      views: { saves: labelledCount, proposals: await this.openProposals() },
+      views: await this.views(),
       facets: { outcome: inOrder(VISION_EVAL_CLASSES, outcomes) },
       misses,
       acceptedCount,
@@ -301,10 +308,7 @@ export class AdminVisionService {
     return adminVisionImproveListSchema.parse({
       total: Number(filtered?.total ?? 0),
       totalAll: statusFacet.reduce((sum, facet) => sum + facet.count, 0),
-      views: {
-        saves: await this.labelledSaves(),
-        proposals: statusFacet.find((facet) => facet.value === "proposed")?.count ?? 0,
-      },
+      views: await this.views(),
       facets: { status: statusFacet },
       rows: rows.map((row) => this.toImproveRow(row, labels)),
     });
@@ -360,6 +364,47 @@ export class AdminVisionService {
       return row;
     });
     return this.improveRow(decided);
+  }
+
+  /** Failed Vision jobs of every type (ADR-0093), the last to fail first. */
+  async listFailed(query: AdminVisionFailedJobQuery): Promise<AdminVisionFailedJobList> {
+    const rows = await this.db
+      .select({
+        jobId: visionLog.id,
+        kind: visionLog.kind,
+        code: visionLog.lastError,
+        attempts: visionLog.attempts,
+        createdAt: visionLog.createdAt,
+        updatedAt: visionLog.updatedAt,
+      })
+      .from(visionLog)
+      .where(FAILED_JOB)
+      .orderBy(desc(visionLog.updatedAt), asc(visionLog.id))
+      .limit(query.limit ?? 50)
+      .offset(query.offset ?? 0);
+    const views = await this.views();
+    return adminVisionFailedJobListSchema.parse({
+      total: views.failed,
+      totalAll: views.failed,
+      views,
+      rows: rows.map((row) => ({
+        jobId: row.jobId,
+        type: VISION_JOB_TYPE_OF_KIND[row.kind],
+        code: row.code,
+        attempts: row.attempts,
+        createdAt: row.createdAt.toISOString(),
+        updatedAt: row.updatedAt.toISOString(),
+      })),
+    });
+  }
+
+  private async views(): Promise<{ saves: number; proposals: number; failed: number }> {
+    const [failed] = await this.db.select({ count: count() }).from(visionLog).where(FAILED_JOB);
+    return {
+      saves: await this.labelledSaves(),
+      proposals: await this.openProposals(),
+      failed: Number(failed?.count ?? 0),
+    };
   }
 
   private async openProposals(): Promise<number> {

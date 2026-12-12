@@ -122,11 +122,11 @@ describe("Admin addresses (ticket 41)", () => {
     ).toEqual(["Sign-ins", "Detections"]);
     await act(async () => router.navigate("/vision"));
     await settle();
-    // Saves and Proposals are the Vision Matcher's two views (ticket 48).
+    // Saves and Proposals (ticket 48), and the failed Vision jobs (ADR-0093), are its views.
     expect(userDataChips()).toEqual([]);
     expect(
       [...host.querySelectorAll(".segmented-option span:first-child")].map((s) => s.textContent),
-    ).toEqual(["Saves", "Proposals"]);
+    ).toEqual(["Saves", "Proposals", "Failed jobs"]);
   });
 
   it("shows one Master Data table per place, without the old table tabs", async () => {

@@ -59,7 +59,9 @@ export type AdminVisionLabelRow = z.infer<typeof adminVisionLabelRowSchema>;
 const count = z.number().int().nonnegative();
 
 /** The two views of the Vision Matcher with their counts: every Save, and the open proposals. */
-export const adminVisionViewsSchema = z.object({ saves: count, proposals: count }).strict();
+export const adminVisionViewsSchema = z
+  .object({ saves: count, proposals: count, failed: count })
+  .strict();
 
 export const adminVisionLabelListSchema = z
   .object({

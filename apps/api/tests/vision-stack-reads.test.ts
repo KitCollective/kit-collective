@@ -241,13 +241,15 @@ describe("reading a batch-fed grouping job stack by stack", () => {
     const { vision, send, queued } = service();
     const sessionId = randomUUID();
     const jobId = await vision.createJob(COLLECTOR_ID, { kind: "grouping", sessionId });
-    await vision.processJob({
-      jobId,
-      userId: COLLECTOR_ID,
-      kind: "grouping",
-      sessionId,
-      groupingPhotos: photos(4),
-    });
+    await vision.processJob(
+      await vision.storePhotos({
+        jobId,
+        userId: COLLECTOR_ID,
+        kind: "grouping",
+        sessionId,
+        groupingPhotos: photos(4),
+      }),
+    );
     await settle();
 
     expect(queued).toHaveLength(0);

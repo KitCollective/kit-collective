@@ -86,7 +86,7 @@ function firstLookText(reply: ModelReply): string | null {
     return reply.text;
   }
   if (isTransientVisionStatus(reply.status)) {
-    throw new VisionTransientError(`HTTP ${reply.status}`);
+    throw new VisionTransientError(`HTTP ${reply.status}`, { status: reply.status });
   }
   return null;
 }

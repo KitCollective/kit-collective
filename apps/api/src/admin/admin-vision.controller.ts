@@ -1,4 +1,5 @@
 import {
+  adminVisionFailedJobQuerySchema,
   adminVisionImproveDecisionSchema,
   adminVisionImproveIdParamSchema,
   adminVisionImproveQuerySchema,
@@ -38,6 +39,18 @@ export class AdminVisionController {
       throw new BadRequestException("Invalid vision labels query");
     }
     return this.adminVisionService.listLabels(parsed.data);
+  }
+
+  @Get("failed")
+  listFailed(@Query() query: Record<string, string | string[] | undefined>) {
+    const parsed = adminVisionFailedJobQuerySchema.safeParse({
+      limit: typeof query.limit === "string" ? query.limit : undefined,
+      offset: typeof query.offset === "string" ? query.offset : undefined,
+    });
+    if (!parsed.success) {
+      throw new BadRequestException("Invalid failed Vision jobs query");
+    }
+    return this.adminVisionService.listFailed(parsed.data);
   }
 
   @Get("improve")

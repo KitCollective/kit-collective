@@ -19,7 +19,7 @@ const proposedRow = {
 const listOf = (rows: unknown[]) => ({
   total: 1,
   totalAll: 1,
-  views: { saves: 0, proposals: 1 },
+  views: { saves: 0, proposals: 1, failed: 0 },
   facets: { status: [{ value: "proposed" as const, count: 1 }] },
   rows,
 });

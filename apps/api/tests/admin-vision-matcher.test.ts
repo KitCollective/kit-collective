@@ -290,7 +290,7 @@ describe("The Vision Matcher: Saves, proposals, and an applied alias on the team
       await propose({ status: "proposed" });
       await propose({ status: "dismissed" });
       const list = await read("/admin/vision/labels", adminVisionLabelListSchema);
-      expect(list.views).toEqual({ saves: 8, proposals: 1 });
+      expect(list.views).toEqual({ saves: 8, proposals: 1, failed: 0 });
     });
   });
 
@@ -308,7 +308,7 @@ describe("The Vision Matcher: Saves, proposals, and an applied alias on the team
       expect(list.rows.map((row) => row.fingerprint)).toEqual(["seed-7", "alias-2"]);
       expect(list.total).toBe(2);
       expect(list.totalAll).toBe(4);
-      expect(list.views).toEqual({ saves: 0, proposals: 2 });
+      expect(list.views).toEqual({ saves: 0, proposals: 2, failed: 0 });
       expect(list.facets.status).toEqual([
         { value: "proposed", count: 2 },
         { value: "dismissed", count: 1 },

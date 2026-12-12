@@ -1041,6 +1041,14 @@ export const visionLog = pgTable("vision_log", {
   userAction: visionUserActionEnum("user_action"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  // The queue (ADR-0093): tries made, when the job may run next, until when a worker holds it,
+  // why it last failed (a short code), and what to run: photo-store keys and ids, never bytes.
+  // Migration 0079 adds the partial index the worker claims through.
+  attempts: integer("attempts").notNull().default(0),
+  nextRunAt: timestamp("next_run_at", { withTimezone: true }),
+  lockedUntil: timestamp("locked_until", { withTimezone: true }),
+  lastError: text("last_error"),
+  payload: jsonb("payload"),
 });
 
 export const visionImprove = pgTable(
