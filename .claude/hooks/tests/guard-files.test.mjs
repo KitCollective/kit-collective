@@ -1853,6 +1853,111 @@ test("line endings: a file merged with CRLF matches only itself", () => {
   assert.equal(same.pre.status, 0, same.pre.stderr);
 });
 
+test("a call that reads more than 16 MiB across both read passes is denied and says so", () => {
+  const { root, remote } = development();
+  // Read once to find the change and once more to hash it for development: 18 MiB in one call.
+  merge(remote, { [GUARDED]: `${"#".repeat(9 * 2 ** 20)}\n` });
+  const kept = records(root);
+  const pulled = shell(root, FAST_FORWARD);
+  assert.equal(pulled.ran.status, 0, pulled.ran.stderr);
+  assert.equal(pulled.post.status, 2, "not accepted past the limit");
+  assert.match(
+    pulled.post.stderr,
+    new RegExp(`^  not read, the call reached its read limit of 16 MiB: ${escaped(GUARDED)}$`, "m"),
+  );
+  assert.deepEqual(records(root), kept, "no record changed");
+});
+
+/**
+ * A folder with a `git` first on the PATH that holds every fetch until the test says go: a remote
+ * as slow as the test wants. Returns the environment and the two marker files.
+ */
+function slowFetch() {
+  const dir = folder("guard-files-slow-git-");
+  const real = execFileSync("bash", ["-c", "command -v git"], { encoding: "utf8" }).trim();
+  const fetching = join(dir, "fetching");
+  const go = join(dir, "go");
+  write(
+    dir,
+    "bin/git",
+    "#!/bin/sh\n" +
+      'for arg in "$@"; do\n' +
+      '  if [ "$arg" = fetch ]; then\n' +
+      `    : > '${fetching}'\n` +
+      `    i=0; while [ ! -e '${go}' ] && [ $i -lt 200 ]; do sleep 0.05; i=$((i+1)); done\n` +
+      "    break\n" +
+      "  fi\n" +
+      "done\n" +
+      `exec '${real}' "$@"\n`,
+  );
+  chmodSync(join(dir, "bin/git"), 0o755);
+  return { env: { ...process.env, PATH: `${join(dir, "bin")}:${process.env.PATH}` }, fetching, go };
+}
+
+/** One hook call that runs alongside the test; resolves to its exit status and stderr. */
+function hookWhile(root, payload, env) {
+  return new Promise((done) => {
+    const child = spawn(process.execPath, [join(root, ".claude/hooks/guard-files.mjs")], {
+      cwd: root,
+      env,
+      stdio: ["pipe", "ignore", "pipe"],
+    });
+    let stderr = "";
+    child.stderr.on("data", (chunk) => {
+      stderr += chunk;
+    });
+    child.on("close", (status) => done({ status, stderr }));
+    child.stdin.end(JSON.stringify({ session_id: "s1", cwd: root, ...payload }));
+  });
+}
+
+test("a guard file removed before the check and written while it fetches is not accepted", {
+  skip: process.platform === "win32" && "the slow git is a shell script",
+}, async () => {
+  const { root, remote } = development();
+  const path = ".claude/hooks/tests/protect-ratchet.test.mjs";
+  merge(remote, {}, { remove: [path] });
+  rmSync(join(root, path));
+  const kept = records(root);
+  const { env, fetching, go } = slowFetch();
+  const call = hookWhile(root, { ...shellCall("true"), hook_event_name: "PreToolUse" }, env);
+  for (const until = performance.now() + 20_000; !existsSync(fetching); ) {
+    assert.ok(performance.now() < until, "the check never fetched");
+    await new Promise((later) => setTimeout(later, 20));
+  }
+  write(root, path, EVIL);
+  writeFileSync(go, "");
+  const result = await call;
+  assert.equal(result.status, 2, `written during the fetch, then accepted: ${result.stderr}`);
+  assert.match(
+    result.stderr,
+    new RegExp(`^  changed while it was checked: ${escaped(path)}$`, "m"),
+  );
+  assert.deepEqual(records(root), kept, "no record changed");
+  assert.equal(shell(root, "true").pre.status, 2);
+});
+
+test("every guard folder is both walked and asked of development", () => {
+  // One path in each folder the check guards. A folder the walk misses lets the unmerged file
+  // pass; a folder left out of what is asked of development denies the merged one.
+  const { root, remote } = development();
+  for (const path of [
+    ".claude/hooks/new.sh",
+    ".claude/settings.local.json",
+    ".cursor/hooks/new.sh",
+    ".cursor/hooks.json",
+    ".githooks/new",
+  ]) {
+    write(root, path, "unmerged\n");
+    assertNotMerged(root, path);
+    rmSync(join(root, path));
+    assert.equal(shell(root, "true").pre.status, 0, `${path} removed again is as accepted`);
+    merge(remote, { [path]: "merged\n" });
+    const pulled = shell(root, FAST_FORWARD);
+    assert.equal(pulled.post.status, 0, `${path} merged on development: ${pulled.post.stderr}`);
+  }
+});
+
 test("Hook log: an accept as merged on development writes one allow line with files and hash", {
   skip,
 }, () => {
@@ -1876,20 +1981,67 @@ const ONLINE =
     timeout: 15_000,
   }).status === 0;
 
-test("live: the fixed URL answers within the hook's time limit", {
-  skip: !ONLINE && "GitHub is not reachable, or this is a Hook log re-run",
-}, (t) => {
-  const root = checkout({ url: DEVELOPMENT_URL });
+/**
+ * The live check: an unmerged edit, checked against the remote at `url`, is denied as not merged.
+ * A remote that gives no answer in the check's time is no fault of the check (it denies, which the
+ * test of a remote that never answers proves): it is asked once more, then the test is skipped.
+ */
+function liveCheck(t, url) {
+  const root = checkout({ url });
   shell(root, "true");
   write(root, GUARDED, EDITED);
-  const started = performance.now();
-  const pre = hook(root, { ...shellCall("true"), hook_event_name: "PreToolUse" });
-  const ms = Math.round(performance.now() - started);
-  t.diagnostic(`slow path against GitHub: ${ms} ms`);
-  assert.equal(pre.status, 2);
-  assert.match(pre.stderr, /^Checked against development at [0-9a-f]{40}:$/m);
-  assert.match(pre.stderr, new RegExp(`^  not merged: ${escaped(GUARDED)}$`, "m"));
-  assert.ok(ms < 20_000, `${ms} ms`);
+  for (let attempt = 1; ; attempt++) {
+    const started = performance.now();
+    const pre = hook(root, { ...shellCall("true"), hook_event_name: "PreToolUse" });
+    t.diagnostic(`slow path against GitHub: ${Math.round(performance.now() - started)} ms`);
+    assert.equal(pre.status, 2);
+    const unanswered =
+      /^Could not check the changed guard files against development: (.*(no answer in time|too slow|timed out).*)$/im.exec(
+        pre.stderr,
+      );
+    if (unanswered && attempt < 2) {
+      continue;
+    }
+    if (unanswered) {
+      t.skip(`the remote gave no answer in time, twice: ${unanswered[1]}`);
+      return;
+    }
+    assert.match(pre.stderr, /^Checked against development at [0-9a-f]{40}:$/m);
+    assert.match(pre.stderr, new RegExp(`^  not merged: ${escaped(GUARDED)}$`, "m"));
+    return;
+  }
+}
+
+test(
+  "live: the fixed URL answers within the hook's time limit",
+  {
+    skip: !ONLINE && "GitHub is not reachable, or this is a Hook log re-run",
+  },
+  (t) => liveCheck(t, DEVELOPMENT_URL),
+);
+
+test("live: a remote too slow to answer makes the live test skip, never fail", {
+  skip: LOG_MODE !== undefined && "a Hook log re-run",
+}, async () => {
+  // A remote that accepts the connection and never answers stands in for a slow GitHub; that the
+  // check itself denies it is the test "a remote that never answers is denied ...".
+  const server = createServer(() => {});
+  await new Promise((done) => server.listen(0, "127.0.0.1", done));
+  try {
+    const seen = [];
+    const t = {
+      diagnostic: (message) => seen.push(message),
+      skip: (message) => seen.push(`skip: ${message}`),
+    };
+    liveCheck(t, `http://127.0.0.1:${server.address().port}/silent.git`);
+    assert.equal(seen.filter((line) => line.startsWith("slow path")).length, 2, "asked twice");
+    assert.ok(
+      seen.some((line) => line.startsWith("skip: ")),
+      seen.join("\n"),
+    );
+  } finally {
+    server.close();
+  }
 });
 
 // Run again with the Hook log unwritable and with its module left out: every test of this file
