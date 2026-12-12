@@ -326,3 +326,20 @@ describe("problem", () => {
     });
   });
 });
+
+describe("a decision option with no visible text", () => {
+  test("is labelled by its position, as Slack refuses an empty button", () => {
+    const { blocks } = card(
+      renderCard("needs-you", {
+        entries: [
+          { kind: "decision", id: ID_C, options: ["Omdøb", "  \t "], threadUrl: THREAD_URL },
+        ],
+      }),
+    );
+    expect(actionsBlocks(blocks)[0]?.elements.map((button) => button.text.text)).toEqual([
+      "Omdøb",
+      "Valg 2",
+      "Svar selv",
+    ]);
+  });
+});
