@@ -24,7 +24,12 @@ export type T3Failure =
   /** The machine could not be reached. */
   | "unreachable"
   /** The machine answered with an error, or with something the client cannot read. */
-  | "failed";
+  | "failed"
+  /** The client is in read mode: launch and send are refused in code. Nothing was sent. */
+  | "read-only";
+
+/** `read` lets only the tools that look pass; `full` also lets launch and send. */
+export type T3Mode = "read" | "full";
 
 export type T3Result =
   | { readonly ok: true; readonly value: Json }
@@ -32,6 +37,11 @@ export type T3Result =
 
 export interface T3ClientOptions {
   readonly transport: McpTransport;
+  /**
+   * `read` refuses launch and send in code, whatever the token behind the transport allows.
+   * There is no default: a caller names the mode, so a launch can never come from a forgotten one.
+   */
+  readonly mode: T3Mode;
   /** The KitCollective project id from Sam's config. Unset or blank makes every launch fail. */
   readonly projectId: string | undefined;
   readonly timeoutMs: number;
@@ -39,7 +49,11 @@ export interface T3ClientOptions {
 }
 
 export interface T3Client {
-  listThreads(options?: { limit?: number; cursor?: number }): Promise<T3Result>;
+  listThreads(options?: {
+    limit?: number;
+    cursor?: number;
+    statuses?: readonly ThreadStatus[];
+  }): Promise<T3Result>;
   readThread(threadId: string): Promise<T3Result>;
   launchThread(thread: { title: string; message: string }): Promise<T3Result>;
   sendMessage(threadId: string, message: string): Promise<T3Result>;
@@ -48,7 +62,32 @@ export interface T3Client {
   call(tool: string, args: Readonly<Record<string, Json>>): Promise<T3Result>;
 }
 
+/** The thread statuses T3 knows; a list filter may only name these. */
+export const THREAD_STATUSES = [
+  "idle",
+  "preparing",
+  "queued",
+  "starting",
+  "running",
+  "waiting",
+  "completed",
+  "interrupted",
+  "failed",
+  "cancelled",
+  "rolled_back",
+] as const;
+export type ThreadStatus = (typeof THREAD_STATUSES)[number];
+
+const THREAD_STATUS_NAMES: ReadonlySet<string> = new Set(THREAD_STATUSES);
+
 const refused: T3Result = { ok: false, failure: "refused" };
+const readOnly: T3Result = { ok: false, failure: "read-only" };
+
+/** The tools that change something. Read mode refuses them before anything is sent. */
+const WRITING_TOOLS: ReadonlySet<AllowedTool> = new Set([
+  ALLOWED_TOOLS.launchThread,
+  ALLOWED_TOOLS.sendMessage,
+]);
 
 function nonEmpty(value: Json | undefined): value is string {
   return typeof value === "string" && value.trim() !== "";
@@ -56,7 +95,7 @@ function nonEmpty(value: Json | undefined): value is string {
 
 /** The keys each tool may carry. Any other key refuses the call before it is sent. */
 const ALLOWED_KEYS: Record<AllowedTool, readonly string[]> = {
-  [ALLOWED_TOOLS.listThreads]: ["projectId", "limit", "cursor"],
+  [ALLOWED_TOOLS.listThreads]: ["projectId", "limit", "cursor", "statuses"],
   [ALLOWED_TOOLS.readThread]: ["threadId"],
   [ALLOWED_TOOLS.launchThread]: ["projectId", "title", "message"],
   [ALLOWED_TOOLS.sendMessage]: ["threadId", "message"],
@@ -68,7 +107,13 @@ function argsAllowed(tool: AllowedTool, args: Readonly<Record<string, Json>>): b
   if (!Object.keys(args).every((key) => ALLOWED_KEYS[tool].includes(key))) return false;
   switch (tool) {
     case ALLOWED_TOOLS.listThreads:
-      return true;
+      return (
+        args.statuses === undefined ||
+        (Array.isArray(args.statuses) &&
+          args.statuses.every(
+            (status) => typeof status === "string" && THREAD_STATUS_NAMES.has(status),
+          ))
+      );
     case ALLOWED_TOOLS.launchThread:
       return nonEmpty(args.projectId) && nonEmpty(args.title) && nonEmpty(args.message);
     case ALLOWED_TOOLS.readThread:
@@ -95,7 +140,7 @@ function readResult(result: McpToolResult): T3Result {
 }
 
 export function createT3Client(options: T3ClientOptions): T3Client {
-  const { transport, timeoutMs, logger } = options;
+  const { transport, timeoutMs, logger, mode } = options;
   const projectId = options.projectId?.trim() ? options.projectId.trim() : undefined;
 
   async function send(tool: AllowedTool, args: Readonly<Record<string, Json>>): Promise<T3Result> {
@@ -122,8 +167,13 @@ export function createT3Client(options: T3ClientOptions): T3Client {
   }
 
   async function run(tool: string, args: Readonly<Record<string, Json>>): Promise<T3Result> {
-    const result =
-      isAllowedTool(tool) && argsAllowed(tool, args) ? await send(tool, args) : refused;
+    const result = !isAllowedTool(tool)
+      ? refused
+      : mode === "read" && WRITING_TOOLS.has(tool)
+        ? readOnly
+        : argsAllowed(tool, args)
+          ? await send(tool, args)
+          : refused;
     // The log line names the tool and the outcome only, never the arguments or anything returned.
     logger?.info("t3 call", {
       tool: isAllowedTool(tool) ? tool : "(not allowed)",
@@ -138,9 +188,11 @@ export function createT3Client(options: T3ClientOptions): T3Client {
         ...(projectId === undefined ? {} : { projectId }),
         ...(listOptions?.limit === undefined ? {} : { limit: listOptions.limit }),
         ...(listOptions?.cursor === undefined ? {} : { cursor: listOptions.cursor }),
+        ...(listOptions?.statuses === undefined ? {} : { statuses: [...listOptions.statuses] }),
       }),
     readThread: (threadId) => run(ALLOWED_TOOLS.readThread, { threadId }),
     launchThread: ({ title, message }) => {
+      if (mode === "read") return run(ALLOWED_TOOLS.launchThread, {});
       if (projectId === undefined) {
         logger?.info("t3 call", {
           tool: ALLOWED_TOOLS.launchThread,

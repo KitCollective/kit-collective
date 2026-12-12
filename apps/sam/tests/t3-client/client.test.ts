@@ -9,7 +9,7 @@ import { fakeT3Mcp } from "../support/t3-mcp.js";
 const PROJECT = "project-kc";
 const TIMEOUT = 5_000;
 
-function setup(options: { projectId?: string } = { projectId: PROJECT }) {
+function setup(options: { projectId?: string; mode?: "read" | "full" } = { projectId: PROJECT }) {
   const server = fakeT3Mcp();
   const lines: string[] = [];
   const logger = createLogger({
@@ -19,6 +19,7 @@ function setup(options: { projectId?: string } = { projectId: PROJECT }) {
   });
   const client = createT3Client({
     transport: server,
+    mode: options.mode ?? "full",
     projectId: options.projectId,
     timeoutMs: TIMEOUT,
     logger,
@@ -228,5 +229,93 @@ describe("nothing secret is kept or logged", () => {
     const seen = JSON.stringify([results, lines]);
     expect(seen).not.toMatch(/t3\.example|secret-token|private words|thread-1/);
     expect(lines).toHaveLength(4);
+  });
+});
+
+describe("read mode", () => {
+  test("a launch is refused before it is sent, also with a project id", async () => {
+    const { client, server } = setup({ projectId: PROJECT, mode: "read" });
+
+    expect(await client.launchThread({ title: "t", message: "m" })).toEqual({
+      ok: false,
+      failure: "read-only",
+    });
+    expect(server.calls).toEqual([]);
+  });
+
+  test("a send is refused before it is sent", async () => {
+    const { client, server } = setup({ projectId: PROJECT, mode: "read" });
+
+    expect(await client.sendMessage("thread-1", "hi")).toEqual({
+      ok: false,
+      failure: "read-only",
+    });
+    expect(server.calls).toEqual([]);
+  });
+
+  test("a launch or a send that arrives as data through call is refused too", async () => {
+    const { client, server } = setup({ projectId: PROJECT, mode: "read" });
+
+    expect(await client.call("t3_thread_send", { threadId: "thread-1", message: "hi" })).toEqual({
+      ok: false,
+      failure: "read-only",
+    });
+    expect(
+      await client.call("t3_thread_launch", { projectId: PROJECT, title: "t", message: "m" }),
+    ).toEqual({ ok: false, failure: "refused" });
+    expect(server.calls).toEqual([]);
+  });
+
+  test("listing, reading and listing pending requests still pass", async () => {
+    const { client, server } = setup({ projectId: PROJECT, mode: "read" });
+
+    expect((await client.listThreads()).ok).toBe(true);
+    expect((await client.readThread("thread-1")).ok).toBe(true);
+    expect((await client.readPendingRequests()).ok).toBe(true);
+    expect(server.calls.map((call) => call.name)).toEqual([
+      "t3_thread_list",
+      "t3_thread_read",
+      "t3_pending_request",
+    ]);
+  });
+
+  test("the refusal is logged by tool and outcome only", async () => {
+    const { client, lines } = setup({ projectId: PROJECT, mode: "read" });
+
+    await client.sendMessage("thread-1", "private words");
+
+    expect(lines).toHaveLength(1);
+    expect(JSON.parse(lines[0] ?? "")).toMatchObject({
+      msg: "t3 call",
+      tool: "t3_thread_send",
+      outcome: "read-only",
+    });
+    expect(lines[0]).not.toMatch(/private words|thread-1/);
+  });
+});
+
+describe("list filter by status", () => {
+  test("passes known statuses to the server", async () => {
+    const { client, server } = setup({ projectId: PROJECT, mode: "read" });
+
+    await client.listThreads({ statuses: ["running", "waiting"] });
+
+    expect(server.calls).toEqual([
+      { name: "t3_thread_list", args: { projectId: PROJECT, statuses: ["running", "waiting"] } },
+    ]);
+  });
+
+  test("refuses a status T3 does not know, and a filter that is not a list of statuses", async () => {
+    const { client, server } = setup({ projectId: PROJECT, mode: "read" });
+
+    expect(await client.call("t3_thread_list", { statuses: ["not-a-status"] })).toEqual({
+      ok: false,
+      failure: "refused",
+    });
+    expect(await client.call("t3_thread_list", { statuses: "running" })).toEqual({
+      ok: false,
+      failure: "refused",
+    });
+    expect(server.calls).toEqual([]);
   });
 });
