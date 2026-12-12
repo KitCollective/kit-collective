@@ -3,6 +3,8 @@ import { ConfigError, loadConfig, samConfigSchema } from "../src/config.js";
 
 const validEnv = {
   SAM_SLACK_CHANNEL_ID: "C0123ABCD45",
+  SAM_SLACK_APP_ID: "A0123ABCD45",
+  SAM_SLACK_TEAM_ID: "T0123ABCD45",
   SAM_APPROVER_USER_ID: "U0123ABCD45",
   SAM_MACHINES: "harness:3,mac:1",
   SAM_WRITE_SCOPE_SOURCE: "ticket",
@@ -29,6 +31,8 @@ describe("loadConfig with valid settings", () => {
 
     expect(config).toEqual({
       slackChannelId: "C0123ABCD45",
+      slackAppId: "A0123ABCD45",
+      slackTeamId: "T0123ABCD45",
       approverUserId: "U0123ABCD45",
       machines: [
         { name: "harness", capacity: 3 },
@@ -88,6 +92,18 @@ describe("loadConfig with invalid settings fails with a clear message", () => {
     ]);
   });
 
+  test("an app id that is not a Slack app id is refused", () => {
+    expect(problemsOf({ ...validEnv, SAM_SLACK_APP_ID: "U0123ABCD45" })).toEqual([
+      "SAM_SLACK_APP_ID: expected a Slack app id (A followed by 8 or more capital letters or digits)",
+    ]);
+  });
+
+  test("a workspace id that is not a Slack workspace id is refused", () => {
+    expect(problemsOf({ ...validEnv, SAM_SLACK_TEAM_ID: "workspace" })).toEqual([
+      "SAM_SLACK_TEAM_ID: expected a Slack workspace id (T or E followed by 8 or more capital letters or digits)",
+    ]);
+  });
+
   test("an approver that is not a Slack user id is refused", () => {
     expect(problemsOf({ ...validEnv, SAM_APPROVER_USER_ID: "C0123ABCD45" })).toEqual([
       "SAM_APPROVER_USER_ID: expected a Slack user id (U or W followed by 8 or more capital letters or digits)",
@@ -130,6 +146,8 @@ describe("loadConfig with invalid settings fails with a clear message", () => {
 
     expect(error.problems).toEqual([
       "SAM_SLACK_CHANNEL_ID: required, not set",
+      "SAM_SLACK_APP_ID: required, not set",
+      "SAM_SLACK_TEAM_ID: required, not set",
       "SAM_APPROVER_USER_ID: required, not set",
       "SAM_MACHINES: expected name:capacity pairs separated by commas, each name lower case letters, digits or dashes and each capacity a positive whole number",
       "SAM_WRITE_SCOPE_SOURCE: required, not set",
@@ -137,8 +155,10 @@ describe("loadConfig with invalid settings fails with a clear message", () => {
     ]);
     expect(error.message).toBe(
       [
-        "Sam cannot start: 5 settings are invalid.",
+        "Sam cannot start: 7 settings are invalid.",
         "- SAM_SLACK_CHANNEL_ID: required, not set",
+        "- SAM_SLACK_APP_ID: required, not set",
+        "- SAM_SLACK_TEAM_ID: required, not set",
         "- SAM_APPROVER_USER_ID: required, not set",
         "- SAM_MACHINES: expected name:capacity pairs separated by commas, each name lower case letters, digits or dashes and each capacity a positive whole number",
         "- SAM_WRITE_SCOPE_SOURCE: required, not set",

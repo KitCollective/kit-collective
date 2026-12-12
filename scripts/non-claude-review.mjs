@@ -41,6 +41,7 @@ import {
   changedSince,
   checkDecidedItem,
   highRiskFiles,
+  isApprovalRecord,
   judgeReview,
   keptFinding,
   LIMIT_SUMMARY,
@@ -737,7 +738,8 @@ export async function review(number, deps = {}) {
 
 /**
  * Nicklas's own word on the pull request, written after the review it answers: either his
- * `merge <n>` comment, or his GitHub "Approve" review on the current head (one tap, also on a
+ * `merge <n>` comment, the approver app's record of his Slack button press on this head, or his
+ * GitHub "Approve" review on the current head (one tap, also on a
  * phone). A dismissed or stale review is not APPROVED on this head, and a review on an older
  * head never matches.
  */
@@ -746,7 +748,10 @@ function saidMerge(io, number, after, head) {
     .ghLines(`repos/${io.repo}/issues/${number}/comments?per_page=100`, ".[] | @json")
     .map((line) => JSON.parse(line))
     .some(
-      (c) => c.body?.trim() === `merge ${number}` && c.created_at > after && !notFromApprover(c),
+      (c) =>
+        c.created_at > after &&
+        ((c.body?.trim() === `merge ${number}` && !notFromApprover(c)) ||
+          isApprovalRecord(c, number, head)),
     );
   return said || approvedOnHead(io, number, after, head);
 }
