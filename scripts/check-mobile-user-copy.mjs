@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Ratchet (docs/adr/0072): user-facing text of the Expo app lives in apps/mobile/src/locales.
+ * Ratchet (docs/adr/0094): user-facing text of the Expo app lives in apps/mobile/src/locales.
  * A string a collector can read, written anywhere else under apps/mobile/app or src, fails.
  * Text that was there before the rule is listed per file in the baseline, which may only shrink.
  *

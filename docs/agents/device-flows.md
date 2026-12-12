@@ -182,7 +182,7 @@ Every flows' simulator sets its own language (`en-US`, locale `en_US`) and US ke
 3. otherwise, on a branch with a PR: stamps `out/` with the head (`publish-evidence.mjs --stamp`) and publishes `kc__*.png` and `kc__*.mp4` through `scripts/publish-evidence.mjs`, pass or fail. The files are compressed (images at most 1000 wide, recordings H.264 at most 720 wide without sound, sizes printed, a file still over 10 MB fails the run), attached to a comment on the ticket's private issue, read back signed in, and the PR gets one line that names that issue by number and nothing of its content. Nothing is written to a storage bucket;
 4. sets the status to success or failure. Only a failed flow makes it red; a run that stops before its verdict, publishing included, sets `error`, never leaves `pending`.
 
-The ticket is the start of the PR title (`<effort>/NN`) or `E2E_TICKET`. Run twice on one head, it posts once.
+The ticket is the start of the PR title (`ENG-NN`, or `<effort>/NN` on an older one) or `E2E_TICKET`. Run twice on one head, it posts once.
 
 ### Publishing evidence
 
@@ -219,7 +219,7 @@ The status belongs to one commit. `development` requires the branch to be up to 
 | --- | --- |
 | `E2E_PRIVATE_REPO` | the private repository that holds the ticket's evidence issue, `owner/name` (`EVIDENCE_PRIVATE_REPO` is read too) |
 | `E2E_PRIVATE_ISSUE` | that issue's number, per ticket (`EVIDENCE_PRIVATE_ISSUE` is read too) |
-| `E2E_TICKET` | optional: the ticket, when the PR title does not start with `<effort>/NN` |
+| `E2E_TICKET` | optional: the ticket, when the PR title does not start with the ticket |
 
 GitHub access is the `gh` login on the Mac (2.99.0 or newer). The R2 keys, `E2E_R2_BUCKET`, `E2E_EVIDENCE_BASE_URL`, `E2E_LINEAR_API_KEY` and `E2E_REVIEW_MODEL` that this section used to list are no longer read by the device run, and the run writes nothing to the evidence bucket. The bucket and its keys can be retired by whoever owns the Cloudflare account; `scripts/e2e/` still holds the unused upload and review scripts.
 

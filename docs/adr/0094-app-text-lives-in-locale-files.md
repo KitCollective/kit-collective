@@ -1,5 +1,7 @@
 # The app's text lives in locale files
 
+Renumbered from ADR-0072 (ENG-65): two files had that number.
+
 2026-11-30. Status: proposed. Builds on ADR-0070 (product copy stays Danish). Pulls the first slice of `.scratch/trojerummet-1-0/issues/34-english.md` forward.
 
 Copy sat partly in per-area copy files and mostly inside components, view models and API clients, so a wording change meant searching the app, and every new screen added to the work of a second language.

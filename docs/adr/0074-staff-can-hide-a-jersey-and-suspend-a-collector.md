@@ -16,7 +16,7 @@ A collector can report another collector, but the only thing Staff can do about 
 
 - Each read that filters blocked peers or private jerseys gains the new condition; a missed one shows hidden content, so each is tested through the collector routes.
 - Declined Bids stay declined when a suspension is lifted.
-- The app needs a message for a suspended sign-in and a notice on a hidden own jersey, in the locale files (ADR-0072, app text).
+- The app needs a message for a suspended sign-in and a notice on a hidden own jersey, in the locale files (ADR-0094, app text).
 
 ## Note 2026-12-02
 

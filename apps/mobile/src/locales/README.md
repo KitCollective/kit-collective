@@ -1,6 +1,6 @@
 # Locale files
 
-Every string a collector reads or hears lives here (ADR-0072). `scripts/check-mobile-user-copy.mjs` refuses it elsewhere.
+Every string a collector reads or hears lives here (ADR-0094). `scripts/check-mobile-user-copy.mjs` refuses it elsewhere.
 
 - One file per area in `da/` and in `en/`, exporting one plain object named after the file in camelCase. `da/index.ts` joins them. `en/` mirrors `da/` key for key: `en/index.ts` is typed `Copy`, and `tests/locale.test.ts` fails when a key, a function's arguments or an array length differs.
 - Read it as `import { copy } from "@/locales"`, then `copy.settings.title`.

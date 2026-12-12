@@ -25,7 +25,7 @@ const FLAG = "needs-nicklas";
 const refuse = (code, reason) => ({ enqueue: false, code, reason });
 
 /** The body without fenced code and HTML comments: a Risk line there is an example, not a claim. */
-function visibleText(body) {
+export function visibleText(body) {
   const lines = [];
   let fence = null;
   for (const line of String(body ?? "")

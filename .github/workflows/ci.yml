@@ -23,6 +23,9 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
+  # ENG-65: `soft` only warns; `required` fails the `keys` job and with it `test`. Switch on
+  # 2026-12-27, after 14 soft days.
+  KEY_CHECK_MODE: soft
   # CI-only test values — not product defaults. JWT_SECRET is leftover test setup only.
   DATABASE_URL: postgresql://kit:kit@localhost:5432/kit_test
   API_TEST_DATABASE_URL: postgresql://kit:kit@localhost:5432/kit_api_test
@@ -65,6 +68,28 @@ jobs:
           else
             node scripts/select-checks.mjs --all --github-output "$GITHUB_OUTPUT"
           fi
+
+  # Ticket key in the title, ADR references and unique ADR numbers (WORKFLOW.md "Keys"). On a push
+  # and in the merge queue there is no pull request: only docs/adr is checked.
+  keys:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2 # a pull request's merge commit and its base, HEAD^1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check the ticket key and the ADR numbers
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
+          PR_AUTHOR_TYPE: ${{ github.event.pull_request.user.type }}
+          PR_BASE_REF: ${{ github.event.pull_request.base.ref }}
+          ADR_BASE: HEAD^1
+        run: node scripts/check-keys.mjs
 
   # Lint and every ratchet on every change; build, typecheck and the factory script tests when
   # selected. No database.
@@ -196,7 +221,7 @@ jobs:
   # cancelled job does not.
   test:
     if: always() && (github.event_name != 'push' || github.ref_name != 'development')
-    needs: [select, static, apps, api, image]
+    needs: [select, keys, static, apps, api, image]
     runs-on: ubuntu-latest
     steps:
       - name: Require every job to pass
