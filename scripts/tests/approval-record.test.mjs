@@ -25,10 +25,28 @@ for (const [name, comment, number, head, app] of [
   ["another pull request", record(), 8, HEAD, APP],
   ["a head that moved", record(), 7, "b".repeat(40), APP],
   ["another app", record({ performed_via_github_app: { id: 1 } }), 7, HEAD, APP],
-  ["a person typing the marker", record({ performed_via_github_app: null, user: { type: "User" } }), 7, HEAD, APP],
+  [
+    "a person typing the marker",
+    record({ performed_via_github_app: null, user: { type: "User" } }),
+    7,
+    HEAD,
+    APP,
+  ],
   ["an edited comment", record({ updated_at: "2026-12-12T10:05:00Z" }), 7, HEAD, APP],
-  ["a marker that is not first", record({ body: `x\n<!-- kc-approval pr=7 head=${HEAD} source=slack -->` }), 7, HEAD, APP],
-  ["a short head", record({ body: "<!-- kc-approval pr=7 head=abc source=slack -->" }), 7, "abc", APP],
+  [
+    "a marker that is not first",
+    record({ body: `x\n<!-- kc-approval pr=7 head=${HEAD} source=slack -->` }),
+    7,
+    HEAD,
+    APP,
+  ],
+  [
+    "a short head",
+    record({ body: "<!-- kc-approval pr=7 head=abc source=slack -->" }),
+    7,
+    "abc",
+    APP,
+  ],
 ]) {
   test(`${name} does not count`, () => {
     assert.equal(isApprovalRecord(comment, number, head, app), false);
