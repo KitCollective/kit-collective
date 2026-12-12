@@ -37,7 +37,8 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 /**
  * The extension release the spike of harness-v2/73 measured (tag v0.3.0, source commit 2a49e67),
  * and the SHA-256 GitHub published for each binary of that release (the release asset's digest).
- * The binary `gh extension install github/gh-stack --pin v0.3.0` leaves on disk is the asset.
+ * On macOS arm64 `gh extension install` re-signs the binary, so the asset itself is put in its
+ * place (pinProblems names the steps).
  */
 export const PIN = Object.freeze({
   repository: "github/gh-stack",
@@ -531,8 +532,16 @@ export function pinProblems(io) {
   } else if (actual === null) {
     problems.push(`cannot read the gh stack binary at ${binary}`);
   } else if (actual !== expected) {
+    const download = `${binary}.download`;
     problems.push(
-      `the gh stack binary at ${binary} has checksum ${actual}, not the pinned ${expected}`,
+      [
+        `the gh stack binary at ${binary} has checksum ${actual}, not the pinned ${expected}.`,
+        `\`gh extension install ${PIN.repository} --pin ${PIN.version}\` is not enough on macOS arm64: it re-signs the binary, so the checksum never matches. After that install, put the release asset in its place:`,
+        `  gh release download ${PIN.version} --repo ${PIN.repository} --pattern ${assetName(io)} --output ${download}`,
+        `  shasum -a 256 ${download}   (must print ${expected})`,
+        `  mv ${download} ${binary}`,
+        `  chmod +x ${binary}`,
+      ].join("\n"),
     );
   }
   return problems;
@@ -1081,6 +1090,8 @@ export async function main(argv, io = realIo(), options = {}) {
   }
 }
 
+// No top-level await: `add` imports ticket-startable.mjs, which imports this module; an entry module
+// still awaiting at its top level would wait on that import forever (Node exits 13).
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
-  process.exit(await main(process.argv.slice(2)));
+  main(process.argv.slice(2)).then((code) => process.exit(code));
 }
