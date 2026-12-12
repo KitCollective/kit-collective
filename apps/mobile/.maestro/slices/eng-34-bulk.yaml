@@ -1,9 +1,10 @@
 # Device flow for ENG-34: the one-stage add flow with PHOTOS photos (7, 30, 100), from Tilføj trøje
-# to "Hæng N trøjer op" and Samling. The photos are today's in the simulator's library, so the
-# app's own picker has them chosen already ("Sortér N fotos"). The condition and size question
-# during sorting is answered once, so every jersey Vision binds is ready to hang.
+# to "Hæng N trøjer op" and Samling. The flow picks the newest PHOTOS photos of the simulator's
+# library in the app's own picker ("Sortér N fotos"). The condition and size question during
+# sorting is answered when it is still up; otherwise the rows are answered one by one.
 #
-#   PHOTOS=30 maestro test -e PHOTOS=30 slices/eng-34-bulk.yaml   (run-local.sh passes no -e)
+#   maestro test -e PHOTOS=7 slices/eng-34-bulk.yaml
+#   maestro test -e PHOTOS=30 -e ANSWER=3 slices/eng-34-bulk.yaml   (run-local.sh passes no -e)
 #
 # SIMULATOR only: fixed Vision (groups of two at confidence 90), a local API, scripted taps. The
 # printed ENG34_BULK line holds the times in milliseconds from the tap on Sortér.
@@ -39,6 +40,25 @@ name: eng-34-bulk
     visible:
       id: pick-photo-0
     timeout: 60000
+# Photos added with simctl carry the file's date, not today's, so the picker opens on Seneste with
+# nothing chosen: the newest PHOTOS cells are tapped one by one, scrolling as the grid grows.
+- runFlow:
+    when:
+      visible: "Vælg fotos"
+    commands:
+      - evalScript: ${output.i = 0}
+      - repeat:
+          while:
+            true: ${output.i < Number(PHOTOS)}
+          commands:
+            - scrollUntilVisible:
+                element:
+                  id: ${'pick-photo-' + output.i}
+                direction: DOWN
+                timeout: 20000
+            - tapOn:
+                id: ${'pick-photo-' + output.i}
+            - evalScript: ${output.i = output.i + 1}
 - extendedWaitUntil:
     visible: "Sortér ${PHOTOS} fotos"
     timeout: 15000
@@ -63,6 +83,7 @@ name: eng-34-bulk
     commands:
       - tapOn:
           id: condition-scale
+          optional: true
 - extendedWaitUntil:
     visible:
       id: sorting-size-m
@@ -75,8 +96,65 @@ name: eng-34-bulk
     commands:
       - tapOn:
           id: sorting-size-m
+          optional: true
 - evalScript: ${output.question = Date.now() - output.t0}
 - takeScreenshot: kc__eng-34-bulk-${PHOTOS}__02-sorting
+# When sorting ended before the question was answered, each row asks for its own size and
+# condition ("Størrelse og stand"): answer the first ANSWER rows, top to bottom. Further down,
+# Maestro's scroll can leave a row under the header or the dock, so 30 and 100 photos answer 3
+# rows, hang them, and the finale names the rest as "N mangler".
+- evalScript: "${output.answer = typeof ANSWER === 'undefined' ? 99 : Number(ANSWER)}"
+- extendedWaitUntil:
+    visible:
+      id: stage-row-0
+    timeout: 600000
+- evalScript: ${output.r = 0}
+- repeat:
+    while:
+      true: ${output.r < Math.min(output.answer, Math.ceil(Number(PHOTOS) / 2))}
+    commands:
+      - scrollUntilVisible:
+          element:
+            id: ${'stage-row-' + output.r + '-action'}
+          direction: DOWN
+          timeout: 15000
+          centerElement: true
+          optional: true
+      - runFlow:
+          when:
+            visible:
+              id: ${'stage-row-' + output.r + '-action'}
+          commands:
+            - waitForAnimationToEnd:
+                timeout: 3000
+            - tapOn:
+                id: ${'stage-row-' + output.r + '-action'}
+            - waitForAnimationToEnd:
+                timeout: 3000
+            # A tap while the list still moved can miss: tap again when the row did not open.
+            - runFlow:
+                when:
+                  notVisible:
+                    id: ${'stage-row-' + output.r + '-size-l'}
+                commands:
+                  - tapOn:
+                      id: ${'stage-row-' + output.r + '-action'}
+                  - waitForAnimationToEnd:
+                      timeout: 3000
+            # Centre the open row's size choice: its condition scale sits just below, so neither
+            # ends under the header or under the dock's "Hæng" button, where a tap would land.
+            - scrollUntilVisible:
+                element:
+                  id: ${'stage-row-' + output.r + '-size-l'}
+                direction: DOWN
+                timeout: 10000
+                centerElement: true
+            - tapOn:
+                id: ${'stage-row-' + output.r + '-size-l'}
+            - tapOn:
+                id: ${'stage-row-' + output.r + '-condition'}
+      - evalScript: ${output.r = output.r + 1}
+- evalScript: ${output.answered = Date.now() - output.t0}
 - extendedWaitUntil:
     visible:
       id: stage-hang
@@ -111,7 +189,7 @@ name: eng-34-bulk
       id: collection-add
     timeout: 15000
 - evalScript: ${output.collection = Date.now() - output.t0}
-- evalScript: ${console.log('ENG34_BULK photos=' + PHOTOS + ' hang_label="' + output.hangLabel + '" finale_number=' + output.finaleNumber + ' question_ms=' + output.question + ' rows_ready_ms=' + output.ready + ' hung_ms=' + output.hung + ' collection_ms=' + output.collection)}
+- evalScript: ${console.log('ENG34_BULK photos=' + PHOTOS + ' hang_label="' + output.hangLabel + '" finale_number=' + output.finaleNumber + ' question_ms=' + output.question + ' rows_answered_ms=' + output.answered + ' hang_enabled_ms=' + output.ready + ' hung_ms=' + output.hung + ' collection_ms=' + output.collection)}
 - runFlow: ../subflows/settle.yaml
 - takeScreenshot: kc__eng-34-bulk-${PHOTOS}__05-samling
 - stopRecording
