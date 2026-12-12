@@ -1,6 +1,7 @@
 /**
  * ENG-34: the three save rules of the core loop, through the save seam the single add and the
- * stage's "Hæng N trøjer op" share (`saveConfirmJersey`, `hangUpJerseys`).
+ * stage's "Hæng N trøjer op" share (`saveJersey` behind `saveConfirmJersey`, and `hangUpJerseys`),
+ * with fake ports for the API, the photo files and the app's stores.
  *
  * 1. Save needs a side, a club-scoped season and one photo, plus the fields CONTEXT.md's Save
  *    names (type, size, condition); never a kit, manufacturer, brand, player or badge.
@@ -9,28 +10,6 @@
  *    draft and nothing retries on its own.
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
-
-const api = vi.hoisted(() => ({
-  saveUserJersey: vi.fn(),
-  fetchVisionJob: vi.fn(),
-  logVisionAction: vi.fn(),
-  clearPersistedCaptureSession: vi.fn(),
-}));
-
-vi.mock("@/api/collection", () => ({ saveUserJersey: api.saveUserJersey }));
-vi.mock("@/api/vision", () => ({
-  fetchVisionJob: api.fetchVisionJob,
-  logVisionAction: api.logVisionAction,
-}));
-vi.mock("@/capture/photoBytes", () => ({ readPreparedPhotoBase64: async () => "AAAA" }));
-vi.mock("@/capture/uploadPhotoOriginal", () => ({ scheduleOriginalPhotoUploads: () => undefined }));
-vi.mock("@/capture/captureFlow", () => ({
-  clearPersistedCaptureSession: api.clearPersistedCaptureSession,
-}));
-vi.mock("@/prefs/stickySizeStore", () => ({
-  stickySize: { remember: () => undefined, get: () => null },
-}));
-vi.mock("@/session/addSession", () => ({ markJerseySaved: () => undefined }));
 
 import {
   canSave,
@@ -47,7 +26,25 @@ import type {
   CaptureSessionState,
 } from "../../src/capture/captureSessionTypes";
 import { hangUpJerseys } from "../../src/capture/hangUpJerseys";
-import { saveConfirmJersey } from "../../src/capture/saveConfirmJersey";
+import { type SaveJerseyPorts, saveJersey } from "../../src/capture/saveJersey";
+
+const api = {
+  saveUserJersey: vi.fn(),
+  fetchVisionJob: vi.fn(),
+  logVisionAction: vi.fn(),
+  clearPersistedCaptureSession: vi.fn(),
+};
+
+const ports: SaveJerseyPorts = {
+  saveUserJersey: api.saveUserJersey,
+  fetchVisionJob: api.fetchVisionJob,
+  logVisionAction: api.logVisionAction,
+  readDisplayPhoto: async () => "AAAA",
+  scheduleOriginalPhotoUploads: () => undefined,
+  clearPersistedCaptureSession: api.clearPersistedCaptureSession,
+  markJerseySaved: () => undefined,
+  stickySize: { remember: () => undefined, get: () => null },
+};
 
 const SAVED_JERSEY = { id: "jersey-1", photos: [{ id: "photo-1" }], seasonLabel: "2023/24" };
 
@@ -70,7 +67,7 @@ function minimalDraft(side: "club" | "nationalTeam" = "club"): CaptureJerseyDraf
 }
 
 function save(draft: CaptureJerseyDraft, visionJobId: string | null = null) {
-  return saveConfirmJersey({
+  return saveJersey(ports, {
     draft,
     sessionId: "session-1",
     accessToken: "token",
