@@ -36,6 +36,9 @@ const REFUSED_TEXT: ReadonlyArray<[RegExp, string]> = [
   [/(?:\d[\s-]?){6,}/, "a phone number"],
 ];
 
+/** A season on its own, such as 2024, 2024/25, 2024-25 or 1999-2000: digits, but no phone number. */
+const SEASON_SHAPE = /^\d{4}(?:\s*[/-]\s*\d{2}(?:\d{2})?)?$/;
+
 function readName(field: string, value: unknown): string {
   if (typeof value !== "string") {
     throw new Error(`Vision read field ${field} must be text`);
@@ -44,7 +47,11 @@ function readName(field: string, value: unknown): string {
   if (text.length === 0 || text.length > MAX_FIELD_LENGTH) {
     throw new Error(`Vision read field ${field} must be 1 to ${MAX_FIELD_LENGTH} characters`);
   }
+  const isSeason = field === "seasonHint" && SEASON_SHAPE.test(text);
   for (const [pattern, what] of REFUSED_TEXT) {
+    if (what === "a phone number" && isSeason) {
+      continue;
+    }
     if (pattern.test(text)) {
       throw new Error(`Vision read field ${field} looks like ${what}`);
     }

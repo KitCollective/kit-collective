@@ -35,4 +35,5 @@ CREATE TABLE IF NOT EXISTS "vision_match_log" (
   "embedding" vector(768) NOT NULL,
   "created_at" timestamp with time zone DEFAULT now() NOT NULL
 );--> statement-breakpoint
-CREATE INDEX IF NOT EXISTS "vision_match_log_user_idx" ON "vision_match_log" ("user_id");
+CREATE INDEX IF NOT EXISTS "vision_match_log_user_idx" ON "vision_match_log" ("user_id");--> statement-breakpoint
+CREATE INDEX IF NOT EXISTS "vision_match_log_vision_job_idx" ON "vision_match_log" ("vision_job_id");

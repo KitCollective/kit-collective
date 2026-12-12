@@ -164,6 +164,21 @@ describe("The OpenRouter embedder", () => {
     await expect(embedder.embed(["a"])).rejects.toThrow(/without index and vector/);
   });
 
+  it.each([
+    ["repeats an index", [0, 0]],
+    ["skips an index", [0, 2]],
+    ["starts above zero", [1, 2]],
+  ])("refuses an answer that %s, so no text gets another text's vector", async (_name, indices) => {
+    const fakeFetch: EmbeddingsFetch = async () =>
+      new Response(
+        JSON.stringify({ data: indices.map((index) => ({ index, embedding: axis(index) })) }),
+        { status: 200 },
+      );
+    const embedder = createOpenRouterEmbedder({ apiKey: "k", model: "x/y", fetch: fakeFetch });
+
+    await expect(embedder.embed(["a", "b"])).rejects.toThrow(/indices/);
+  });
+
   it("fails on a provider error without echoing the key", async () => {
     const fakeFetch: EmbeddingsFetch = async () =>
       new Response("no endpoints found", { status: 404 });

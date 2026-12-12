@@ -98,6 +98,13 @@ describe("kit_embedding and vision_match_log", () => {
     );
   });
 
+  it("has an index on the Vision job, so deleting a Vision job does not scan the match log", async () => {
+    const { rows } = await pool.query<{ indexdef: string }>(
+      "SELECT indexdef FROM pg_indexes WHERE tablename = 'vision_match_log'",
+    );
+    expect(rows.map((row) => row.indexdef).join("\n")).toMatch(/\(vision_job_id\)/);
+  });
+
   it("removes a collector's match log rows when the user row goes", async () => {
     const [collector] = await db
       .insert(user)

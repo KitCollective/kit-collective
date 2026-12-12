@@ -1120,7 +1120,10 @@ export const visionMatchLog = pgTable(
     embedding: vector("embedding", { dimensions: CATALOG_EMBEDDING_DIMENSIONS }).notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (table) => [index("vision_match_log_user_idx").on(table.userId)],
+  (table) => [
+    index("vision_match_log_user_idx").on(table.userId),
+    index("vision_match_log_vision_job_idx").on(table.visionJobId),
+  ],
 );
 
 export const jerseyDraft = pgTable(

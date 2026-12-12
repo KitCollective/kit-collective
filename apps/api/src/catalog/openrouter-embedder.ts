@@ -51,7 +51,11 @@ function parseEmbeddings(body: unknown): number[][] {
     }
     return { index: item.index, embedding: item.embedding };
   });
-  return items.sort((a, b) => a.index - b.index).map((item) => item.embedding);
+  const ordered = items.sort((a, b) => a.index - b.index);
+  if (!ordered.every((item, position) => item.index === position)) {
+    throw new Error("OpenRouter embeddings answer has indices that are not 0 to n-1 once each");
+  }
+  return ordered.map((item) => item.embedding);
 }
 
 export function createOpenRouterEmbedder(options: {

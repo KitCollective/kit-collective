@@ -52,6 +52,21 @@ describe("Vision read text that may be embedded", () => {
     expect(() => parseVisionReadText(input)).toThrow();
   });
 
+  it.each(["2024-25", "2024 - 25", "1999-2000", "2024/25", "2024"])(
+    "keeps a season written as %s",
+    (seasonHint) => {
+      expect(parseVisionReadText({ seasonHint }).seasonHint).toBe(seasonHint);
+    },
+  );
+
+  it.each([
+    ["a phone number in the season field", { seasonHint: "12-34-56-78" }],
+    ["a season-shaped number with a country code", { seasonHint: "+45 2024-2025" }],
+    ["a phone number after a season", { clubHint: "FCK 2024-25 12 34 56 78" }],
+  ])("still refuses %s", (_name, input) => {
+    expect(() => parseVisionReadText(input)).toThrow(/looks like a phone number/);
+  });
+
   it("has no type for a field outside the list", () => {
     // @ts-expect-error playerHint is printed personal text and is not a Vision read field here.
     const read: VisionReadText = { clubHint: "FCK", playerHint: "Rasmus Falk" };
