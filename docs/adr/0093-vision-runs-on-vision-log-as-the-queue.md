@@ -25,4 +25,4 @@ Bulk upload from the gallery is the main way into the app, so Vision runs very o
 - A job retried or paused for 30 minutes is closed as `stale`, so the app always gets an answer.
 - On the first deploy, `pending` rows older than 30 minutes are closed as `stale`: their work cannot run again.
 - Identity reads sent inline now get four tries, not one.
-- The admin Vision page lists evaluated reads; it does not yet list failed jobs with their codes.
+- The admin Vision page has a read-only view of failed jobs: each job's type, code, tries and when it was queued and failed, the last to fail first. It never shows the payload, photo keys, model text or the Collector, and offers no retry or delete.

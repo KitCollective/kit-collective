@@ -3,6 +3,18 @@ import { z } from "zod";
 export const VISION_JOB_KINDS = ["identity", "grouping"] as const;
 export type VisionJobKind = (typeof VISION_JOB_KINDS)[number];
 
+/**
+ * The Vision queue's job types (ADR-0093). The type follows from the row's `kind`, so the table
+ * needs no column; a stack read is an `identity` row, so it is an `identify` job.
+ */
+export const VISION_JOB_TYPES = ["group", "identify"] as const;
+export type VisionJobType = (typeof VISION_JOB_TYPES)[number];
+
+export const VISION_JOB_TYPE_OF_KIND = {
+  grouping: "group",
+  identity: "identify",
+} as const satisfies Record<VisionJobKind, VisionJobType>;
+
 /** Vision job lifecycle on VisionLog.status. */
 export const VISION_JOB_STATUSES = ["pending", "ready", "failed", "noop"] as const;
 export type VisionJobStatus = (typeof VISION_JOB_STATUSES)[number];

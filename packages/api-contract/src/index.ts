@@ -292,6 +292,14 @@ export {
   reportStatusSchema,
 } from "./admin/reports.js";
 export {
+  type AdminVisionFailedJobList,
+  type AdminVisionFailedJobQuery,
+  type AdminVisionFailedJobRow,
+  adminVisionFailedJobListSchema,
+  adminVisionFailedJobQuerySchema,
+  adminVisionFailedJobRowSchema,
+} from "./admin/vision-failed-jobs.js";
+export {
   type AdminVisionImproveApplyResponse,
   type AdminVisionImproveDecision,
   type AdminVisionImproveDismissResponse,
@@ -573,6 +581,8 @@ export {
   VISION_CONFIDENCE_SUGGEST,
   VISION_JOB_KINDS,
   VISION_JOB_STATUSES,
+  VISION_JOB_TYPE_OF_KIND,
+  VISION_JOB_TYPES,
   VISION_MATCHER_JERSEY_CAP,
   VISION_SEASON_SUGGESTION_CAP,
   VISION_USER_ACTIONS,
@@ -580,6 +590,7 @@ export {
   type VisionJobKind,
   type VisionJobResponse,
   type VisionJobStatus,
+  type VisionJobType,
   type VisionLogRequest,
   type VisionLogResponse,
   type VisionSeasonSuggestion,

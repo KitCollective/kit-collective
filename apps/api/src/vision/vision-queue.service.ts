@@ -1,3 +1,4 @@
+import { VISION_JOB_TYPES, type VisionJobType } from "@kit/api-contract";
 import type { Db } from "@kit/db";
 import {
   Inject,
@@ -22,12 +23,10 @@ import {
   retryVisionJob,
   sweepStaleVisionJobs,
   systemClock,
-  VISION_JOB_TYPES,
   VISION_LEASE_MS,
   VISION_PAUSE_MS,
   VISION_STALE_AFTER_MS,
   type VisionClock,
-  type VisionJobType,
 } from "./vision-job-queue.js";
 import { VisionTransientError } from "./vision-read-retry.js";
 

@@ -5,7 +5,7 @@
  * of photos for a grouping) is claimed again once the run lets go. A lease that runs out, because
  * the process stopped, makes the job claimable again.
  */
-import type { VisionJobKind } from "@kit/api-contract";
+import { VISION_JOB_TYPE_OF_KIND, type VisionJobKind, type VisionJobType } from "@kit/api-contract";
 import type { Db } from "@kit/db";
 import { visionLog } from "@kit/db";
 import { and, eq, isNull, lte, or, sql } from "drizzle-orm";
@@ -59,19 +59,9 @@ export function mayRetry(attempts: number): boolean {
 }
 
 /**
- * The queue's job types. Each has its own lease, its own count of claimed jobs and its own limit;
- * all share the one pool. The type follows from the row's `kind`, so the table needs no column.
+ * Each job type has its own lease, its own count of claimed jobs and its own limit; all share the
+ * one pool.
  */
-export type VisionJobType = "group" | "identify";
-
-/** A stack read is an `identity` row, so it is an `identify` job. */
-export const VISION_JOB_TYPE_OF_KIND = {
-  grouping: "group",
-  identity: "identify",
-} as const satisfies Record<VisionJobKind, VisionJobType>;
-
-export const VISION_JOB_TYPES = ["group", "identify"] as const satisfies readonly VisionJobType[];
-
 const KIND_OF_TYPE = {
   group: "grouping",
   identify: "identity",

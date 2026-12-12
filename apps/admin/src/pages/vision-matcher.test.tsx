@@ -84,6 +84,7 @@ const json = (body: unknown, status = 200) =>
 const views = () => ({
   saves: 8,
   proposals: improves.filter((row) => row.status === "proposed").length,
+  failed: 0,
 });
 
 function answer(url: URL, init?: RequestInit): Response {
@@ -346,7 +347,7 @@ describe("Saves (ticket 48)", () => {
     const segments = [...host.querySelectorAll(".segmented-option")].map(
       (segment) => segment.textContent,
     );
-    expect(segments).toEqual(["Saves8", "Proposals2"]);
+    expect(segments).toEqual(["Saves8", "Proposals2", "Failed jobs0"]);
   });
 
   it("leaves an outcome filter behind when it switches to the proposals", async () => {
@@ -421,6 +422,7 @@ describe("Proposals (ticket 48)", () => {
     expect([...host.querySelectorAll(".segmented-option")].map((s) => s.textContent)).toEqual([
       "Saves8",
       "Proposals1",
+      "Failed jobs0",
     ]);
   });
 
