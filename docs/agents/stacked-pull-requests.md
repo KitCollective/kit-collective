@@ -19,11 +19,31 @@ The hook is a routine check against the normal path, an agent that writes the co
 
 What the door holds, whatever the caller asks:
 
-- `gh stack` is `github/gh-stack` at the tag in the script (`PIN`), and the binary on disk has the SHA-256 GitHub published for that asset. Anything else is refused. The extension is installed by a person, pinned: `gh extension install github/gh-stack --pin v0.3.0`. `GH_STACK_NO_UPDATE_NOTIFIER=1` is always set, and `GH_STACK_NO_ATOMIC` is cleared.
+- `gh stack` is `github/gh-stack` at the tag in the script (`PIN`), and the binary on disk has the SHA-256 GitHub published for that asset. Anything else is refused. The extension is installed by a person, see [Install](#install). `GH_STACK_NO_UPDATE_NOTIFIER=1` is always set, and `GH_STACK_NO_ATOMIC` is cleared.
 - At most `stack.maxLayers` (`factory.config.json`, three) unmerged layers in one stack. A number counts only once it is also on `origin/development`: the pull request that raises it cannot enable itself. Lowering it counts at once. A layer count is read from git (the unmerged `stack/*` branches built on one another), also after a fix has moved a lower layer.
 - Every layer branch is `stack/<effort>-<NN>`. The door refuses a protected branch (`development`, `staging`, `production`, `main`, `master`, `release/*`) as the current branch, and a branch that `gh stack` tracks that is not a layer.
 - `push` and `submit` refuse when someone else moved a layer on origin since this checkout last fetched it; `rebase` refuses when origin has commits on a layer that this checkout lacks. `gh stack` itself pushes with an explicit lease per branch.
 - A ticket that is attention is never a layer: `Risk: high`, a `Risk:` line that says attention, or a `write-scope:` that can reach a high-risk path (`scripts/lib/review-risk.mjs`, so `scripts/**` and `.github/**` count).
+
+## Install
+
+A person installs the extension once per machine, pinned:
+
+```sh
+gh extension install github/gh-stack --pin v0.3.0
+```
+
+On macOS arm64 that is not enough: the install re-signs the binary (ad hoc), so its SHA-256 never matches the pin and the door refuses it. Put the release asset in its place, at the extension path (`~/.local/share/gh/extensions/gh-stack/gh-stack`, or under `$XDG_DATA_HOME/gh` when that is set):
+
+```sh
+bin=~/.local/share/gh/extensions/gh-stack/gh-stack
+gh release download v0.3.0 --repo github/gh-stack --pattern darwin-arm64 --output "$bin.download"
+shasum -a 256 "$bin.download"   # must print 70c0cb11346ad5d4f97a02a5cf5242052254d1775d356dc0759f035457873850
+mv "$bin.download" "$bin"
+chmod +x "$bin"
+```
+
+A binary off the pin is refused with these steps, for the asset and checksum of the machine it runs on. The pin does not change.
 
 ## When to stack, and when not
 
@@ -44,4 +64,4 @@ Run in parallel as ordinary pull requests when the tickets are independent. Run 
 
 ## What is not proven yet
 
-The extension is not installed by this change. Everything above was tested against a fake `gh` and a throwaway git repository; the first real stack is a pilot after the guard is merged and `gh stack` is installed. Open until then: the structure of the extension's state file (the door reads only the strings in it, never its structure); whether `gh extension list` prints the repository and tag in the columns the door reads; the exact location of the extension binary on each machine; whether `submit --auto --open` marks layers ready as the README says.
+Every verb is tested as a command (`node scripts/stack.mjs <verb>` in a child process) against a fake `gh` and a throwaway git repository (`scripts/tests/stack-command.test.mjs`); the fake binary passes the pin through a test preload, since no other file has the pinned checksum. On the Mac (macOS arm64, 2026-12-11) the extension was installed with the release asset as above, and the door read the repository and tag from `gh extension list` and the binary at `~/.local/share/gh/extensions/gh-stack/gh-stack` and accepted the pin. The first real stack is the pilot. Open until then: the structure of the extension's state file (the door reads only the strings in it, never its structure); the location of the extension binary on Linux and Windows machines; whether `submit --auto --open` marks layers ready as the README says.
