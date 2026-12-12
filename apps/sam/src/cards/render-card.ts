@@ -73,7 +73,7 @@ const OPAQUE_ID = /^[a-z0-9]{20,64}$/;
 const REPO = /^[A-Za-z0-9][A-Za-z0-9-]{0,38}\/(?!\.{1,2}$)[A-Za-z0-9._-]{1,100}$/;
 
 /** Control and direction-override characters; a run of them becomes one space. */
-const UNSAFE_CHARACTERS = /[\p{Cc}‪-‮⁦-⁩]+/gu;
+const UNSAFE_CHARACTERS = /[\p{Cc}\p{Bidi_Control}]+/gu;
 
 function field(path: string, name: string): string {
   return path === "" ? name : `${path}.${name}`;

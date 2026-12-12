@@ -219,7 +219,7 @@ const HOSTILE_TITLES = [
   "</section><script>alert(1)</script>",
   "a\u0000b\u0007c\u001bd\u007fe\u0085f",
   "line one\nline two\r\nline three",
-  "‮evil⁦ ⁩",
+  String.fromCodePoint(0x202e, 0x65, 0x76, 0x69, 0x6c, 0x2066, 0x20, 0x2069, 0x200f),
 ];
 
 describe("outside text stays inert", () => {
@@ -263,7 +263,7 @@ describe("outside text stays inert", () => {
   test("no text holds a control or direction-override character beyond the card's own one line break", () => {
     for (const card of cards) {
       for (const text of textsOf(card)) {
-        expect(text.replace("\n", "")).not.toMatch(/[\p{Cc}‪-‮⁦-⁩]/u);
+        expect(text.replace("\n", "")).not.toMatch(/[\p{Cc}\p{Bidi_Control}]/u);
       }
     }
   });
