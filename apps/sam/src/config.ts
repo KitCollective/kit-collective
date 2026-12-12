@@ -5,6 +5,8 @@
  * never the value it refused: any value may be a secret.
  */
 
+import { t3ClientSchema } from "./t3-client/config.js";
+
 export type Parsed<T> = { ok: true; value: T } | { ok: false; rule: string };
 
 export interface Setting<T> {
@@ -90,6 +92,63 @@ const enabledSwitch: Setting<boolean> = {
   },
 };
 
+/** Unset is fine: Sam then runs without a T3 connection. A set value must meet the rule. */
+function optional<T>(
+  env: string,
+  secret: boolean,
+  parse: (raw: string) => Parsed<T>,
+): Setting<T | undefined> {
+  return {
+    env,
+    secret,
+    parse: (raw) => (raw === undefined ? { ok: true, value: undefined } : parse(raw)),
+  };
+}
+
+/**
+ * The T3 hub's MCP address. A secret, so it is redacted like a token. It must be an http or https
+ * address without a name and password in it, because those would travel in every error.
+ */
+const t3McpUrl = optional("SAM_T3_MCP_URL", true, (raw): Parsed<string> => {
+  const url = URL.parse(raw);
+  const usable =
+    url !== null &&
+    (url.protocol === "http:" || url.protocol === "https:") &&
+    url.username === "" &&
+    url.password === "";
+  return usable
+    ? { ok: true, value: raw }
+    : { ok: false, rule: "expected an http or https address without a user name or password" };
+});
+
+const t3Token = optional(
+  "SAM_T3_TOKEN",
+  true,
+  (raw): Parsed<string> =>
+    /^\S+$/.test(raw)
+      ? { ok: true, value: raw }
+      : { ok: false, rule: "expected a token without spaces" },
+);
+
+/** Read only is the one mode there is; a wider one is a later ticket and a full-access token. */
+const t3Mode: Setting<"read"> = {
+  env: "SAM_T3_MODE",
+  secret: false,
+  parse: (raw) =>
+    raw === undefined || raw === "read"
+      ? { ok: true, value: "read" }
+      : { ok: false, rule: "expected read" },
+};
+
+/** When the T3 sign-in ends, as the date the sign-in was issued with. Not a secret. */
+const t3TokenEndsAt = optional("SAM_T3_TOKEN_ENDS_AT", false, (raw): Parsed<Date> => {
+  const date = new Date(raw);
+  return /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})$/.test(raw) &&
+    !Number.isNaN(date.getTime())
+    ? { ok: true, value: date }
+    : { ok: false, rule: "expected a date and time such as 2027-01-11T09:00:00Z" };
+});
+
 export const samConfigSchema = {
   slackChannelId: matching(
     "SAM_SLACK_CHANNEL_ID",
@@ -124,6 +183,11 @@ export const samConfigSchema = {
   machines: required("SAM_MACHINES", parseMachines),
   writeScopeSource: required("SAM_WRITE_SCOPE_SOURCE", parseWriteScopeSource),
   enabled: enabledSwitch,
+  ...t3ClientSchema,
+  t3McpUrl,
+  t3Token,
+  t3Mode,
+  t3TokenEndsAt,
 } satisfies Schema;
 
 export type SamConfig = Config<typeof samConfigSchema>;

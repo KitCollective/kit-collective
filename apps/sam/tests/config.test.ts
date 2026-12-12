@@ -47,6 +47,7 @@ describe("loadConfig with valid settings", () => {
       ],
       writeScopeSource: "ticket",
       enabled: true,
+      t3Mode: "read",
     });
   });
 
@@ -186,6 +187,64 @@ describe("loadConfig with invalid settings fails with a clear message", () => {
     expect(error.problems).toEqual([expect.stringMatching(/^SAM_SLACK_CHANNEL_ID: /)]);
     expect(error.message).not.toContain(value);
     expect(error.stack).not.toContain(value);
+  });
+});
+
+describe("the T3 settings", () => {
+  const T3_URL = "https://hub.example.test:3773/mcp";
+  const T3_TOKEN = "t3-test-FAKE0bearer0token0z9y8x7";
+
+  test("are optional: Sam starts without a T3 connection, in read mode", () => {
+    const config = loadConfig(validEnv, samConfigSchema);
+
+    expect(config.t3McpUrl).toBeUndefined();
+    expect(config.t3Token).toBeUndefined();
+    expect(config.t3TokenEndsAt).toBeUndefined();
+    expect(config.t3Mode).toBe("read");
+  });
+
+  test("are read when set", () => {
+    const config = loadConfig(
+      {
+        ...validEnv,
+        SAM_T3_MCP_URL: T3_URL,
+        SAM_T3_TOKEN: T3_TOKEN,
+        SAM_T3_MODE: "read",
+        SAM_T3_TOKEN_ENDS_AT: "2027-01-11T09:00:00Z",
+      },
+      samConfigSchema,
+    );
+
+    expect(config.t3McpUrl).toBe(T3_URL);
+    expect(config.t3Token).toBe(T3_TOKEN);
+    expect(config.t3TokenEndsAt).toEqual(new Date("2027-01-11T09:00:00Z"));
+  });
+
+  test("the address and the token are secrets, so the logger redacts both", () => {
+    expect(samConfigSchema.t3McpUrl.secret).toBe(true);
+    expect(samConfigSchema.t3Token.secret).toBe(true);
+    expect(samConfigSchema.t3Mode.secret).toBe(false);
+    expect(
+      secretValues(
+        { ...validEnv, SAM_T3_MCP_URL: T3_URL, SAM_T3_TOKEN: T3_TOKEN },
+        samConfigSchema,
+      ),
+    ).toEqual(expect.arrayContaining([T3_URL, T3_TOKEN]));
+  });
+
+  test.each([
+    ["SAM_T3_MCP_URL", "hub.example.test"],
+    ["SAM_T3_MCP_URL", "ftp://hub.example.test/mcp"],
+    ["SAM_T3_MCP_URL", "https://user:pass@hub.example.test/mcp"],
+    ["SAM_T3_TOKEN", "two words"],
+    ["SAM_T3_MODE", "full"],
+    ["SAM_T3_TOKEN_ENDS_AT", "next month"],
+    ["SAM_T3_TOKEN_ENDS_AT", "11-02-2027"],
+  ])("%s=%j is refused by name, without repeating the value", (name, value) => {
+    const error = configErrorFrom({ ...validEnv, [name]: value });
+
+    expect(error.problems).toEqual([expect.stringMatching(new RegExp(`^${name}: expected `))]);
+    expect(`${error.message}\n${error.stack}`).not.toContain(value);
   });
 });
 
