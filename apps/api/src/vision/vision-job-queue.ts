@@ -8,6 +8,7 @@
 import type { Db } from "@kit/db";
 import { visionLog } from "@kit/db";
 import { and, eq, isNull, lte, or, sql } from "drizzle-orm";
+import type { VisionJobPayload } from "./vision.service.js";
 import {
   VISION_READ_ATTEMPTS,
   VISION_READ_BACKOFF_MS,
@@ -59,11 +60,11 @@ export function mayRetry(attempts: number): boolean {
 export type ClaimedVisionJob = { id: string; attempts: number; payload: unknown };
 
 /** Puts a job in line to run at `at`. */
-export async function queueVisionJob(db: Db, id: string, payload: object, at: Date) {
+export async function queueVisionJob(db: Db, payload: VisionJobPayload, at: Date) {
   await db
     .update(visionLog)
     .set({ payload, nextRunAt: at })
-    .where(and(eq(visionLog.id, id), eq(visionLog.status, "pending")));
+    .where(and(eq(visionLog.id, payload.jobId), eq(visionLog.status, "pending")));
 }
 
 /** Claims the job that has waited longest, or one whose lease ran out; counts a try. */

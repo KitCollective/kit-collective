@@ -159,7 +159,7 @@ export class VisionQueueService implements OnModuleInit, OnModuleDestroy {
   /** Queues a job: its photos go to the photo store, its row keeps their keys. */
   async enqueue(request: VisionJobRequest): Promise<void> {
     const payload = await this.visionService.storePhotos(request);
-    await queueVisionJob(this.db, payload.jobId, payload, this.clock.now());
+    await queueVisionJob(this.db, payload, this.clock.now());
     this.wake();
   }
 
