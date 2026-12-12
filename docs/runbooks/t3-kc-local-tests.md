@@ -88,7 +88,7 @@ pg_lsclusters                                                    # expect: 16 ma
 
 ## Part B: run the suite (an Engineer, as `t3`)
 
-Since migration 0079 (ENG-47) every database reset needs the pgvector extension, which this
+Since migration 0080 (ENG-47) every database reset needs the pgvector extension, which this
 socket-only Postgres does not have. Until it gets the package, run the database suites against the
 container in `pgvector-local-tests.md`.
 

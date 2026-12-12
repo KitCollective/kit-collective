@@ -1,11 +1,16 @@
 import { describe, expect, test } from "vitest";
-import { ConfigError, loadConfig, samConfigSchema } from "../src/config.js";
+import { ConfigError, loadConfig, samConfigSchema, secretValues } from "../src/config.js";
+
+const BOT_TOKEN = "xoxb-test-FAKE0bot0token0a1b2c";
+const APP_TOKEN = "xapp-test-FAKE0app0token0d3e4f";
 
 const validEnv = {
   SAM_SLACK_CHANNEL_ID: "C0123ABCD45",
   SAM_SLACK_APP_ID: "A0123ABCD45",
   SAM_SLACK_TEAM_ID: "T0123ABCD45",
   SAM_APPROVER_USER_ID: "U0123ABCD45",
+  SAM_SLACK_BOT_TOKEN: BOT_TOKEN,
+  SAM_SLACK_APP_TOKEN: APP_TOKEN,
   SAM_MACHINES: "harness:3,mac:1",
   SAM_WRITE_SCOPE_SOURCE: "ticket",
   SAM_ENABLED: "true",
@@ -34,6 +39,8 @@ describe("loadConfig with valid settings", () => {
       slackAppId: "A0123ABCD45",
       slackTeamId: "T0123ABCD45",
       approverUserId: "U0123ABCD45",
+      slackBotToken: BOT_TOKEN,
+      slackAppToken: APP_TOKEN,
       machines: [
         { name: "harness", capacity: 3 },
         { name: "mac", capacity: 1 },
@@ -149,17 +156,21 @@ describe("loadConfig with invalid settings fails with a clear message", () => {
       "SAM_SLACK_APP_ID: required, not set",
       "SAM_SLACK_TEAM_ID: required, not set",
       "SAM_APPROVER_USER_ID: required, not set",
+      "SAM_SLACK_BOT_TOKEN: required, not set",
+      "SAM_SLACK_APP_TOKEN: required, not set",
       "SAM_MACHINES: expected name:capacity pairs separated by commas, each name lower case letters, digits or dashes and each capacity a positive whole number",
       "SAM_WRITE_SCOPE_SOURCE: required, not set",
       "SAM_ENABLED: expected true or false",
     ]);
     expect(error.message).toBe(
       [
-        "Sam cannot start: 7 settings are invalid.",
+        "Sam cannot start: 9 settings are invalid.",
         "- SAM_SLACK_CHANNEL_ID: required, not set",
         "- SAM_SLACK_APP_ID: required, not set",
         "- SAM_SLACK_TEAM_ID: required, not set",
         "- SAM_APPROVER_USER_ID: required, not set",
+        "- SAM_SLACK_BOT_TOKEN: required, not set",
+        "- SAM_SLACK_APP_TOKEN: required, not set",
         "- SAM_MACHINES: expected name:capacity pairs separated by commas, each name lower case letters, digits or dashes and each capacity a positive whole number",
         "- SAM_WRITE_SCOPE_SOURCE: required, not set",
         "- SAM_ENABLED: expected true or false",
@@ -175,5 +186,34 @@ describe("loadConfig with invalid settings fails with a clear message", () => {
     expect(error.problems).toEqual([expect.stringMatching(/^SAM_SLACK_CHANNEL_ID: /)]);
     expect(error.message).not.toContain(value);
     expect(error.stack).not.toContain(value);
+  });
+});
+
+describe("the Slack tokens", () => {
+  test("are secret settings, so the logger redacts both", () => {
+    expect(samConfigSchema.slackBotToken.secret).toBe(true);
+    expect(samConfigSchema.slackAppToken.secret).toBe(true);
+    expect(secretValues(validEnv, samConfigSchema)).toEqual(
+      expect.arrayContaining([BOT_TOKEN, APP_TOKEN]),
+    );
+  });
+
+  test.each(["SAM_SLACK_BOT_TOKEN", "SAM_SLACK_APP_TOKEN"])("%s missing fails by name", (name) => {
+    expect(problemsOf({ ...validEnv, [name]: undefined })).toEqual([`${name}: required, not set`]);
+  });
+
+  test("the two tokens swapped are refused by name, and neither value is repeated", () => {
+    const error = configErrorFrom({
+      ...validEnv,
+      SAM_SLACK_BOT_TOKEN: APP_TOKEN,
+      SAM_SLACK_APP_TOKEN: BOT_TOKEN,
+    });
+
+    expect(error.problems).toEqual([
+      "SAM_SLACK_BOT_TOKEN: expected a Slack bot token (xoxb- followed by letters, digits or dashes)",
+      "SAM_SLACK_APP_TOKEN: expected a Slack app-level token (xapp- followed by letters, digits or dashes)",
+    ]);
+    expect(`${error.message}\n${error.stack}`).not.toContain(BOT_TOKEN);
+    expect(`${error.message}\n${error.stack}`).not.toContain(APP_TOKEN);
   });
 });

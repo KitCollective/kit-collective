@@ -116,6 +116,11 @@ export const visionJobResponseSchema = z
   })
   .strict();
 
+export {
+  VISION_JOB_TYPE_OF_KIND,
+  VISION_JOB_TYPES,
+  type VisionJobType,
+} from "./vision-grouping.js";
 export { VISION_JOB_KINDS, type VisionJobKind };
 
 export const visionLogRequestSchema = z

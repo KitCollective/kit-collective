@@ -273,12 +273,14 @@ describe("a grouping job where one call fails", () => {
     );
     const jobId = await service.createJob(COLLECTOR_ID, { kind: "grouping" });
 
-    await service.processJob({
-      jobId,
-      userId: COLLECTOR_ID,
-      kind: "grouping",
-      groupingPhotos: input,
-    });
+    await service.processJob(
+      await service.storePhotos({
+        jobId,
+        userId: COLLECTOR_ID,
+        kind: "grouping",
+        groupingPhotos: input,
+      }),
+    );
     const job = await service.getJob(COLLECTOR_ID, jobId);
 
     expect(job?.status).toBe("ready");
@@ -317,12 +319,14 @@ describe("a grouping job where one call fails", () => {
     const service = new VisionService(db, new GeminiVisionAdapter(db), notice);
     const jobId = await service.createJob(COLLECTOR_ID, { kind: "grouping" });
 
-    const processing = service.processJob({
-      jobId,
-      userId: COLLECTOR_ID,
-      kind: "grouping",
-      groupingPhotos: input,
-    });
+    const processing = service.processJob(
+      await service.storePhotos({
+        jobId,
+        userId: COLLECTOR_ID,
+        kind: "grouping",
+        groupingPhotos: input,
+      }),
+    );
     await secondAsked;
     const partial = await service.getJob(COLLECTOR_ID, jobId);
     releaseSecond();

@@ -16,7 +16,7 @@ export type CatalogKitSearchOptions = {
 };
 
 /**
- * Placeholder until the bake-off has numbers for the chosen model (ADR-0093); ENG-39 passes the
+ * Placeholder until the bake-off has numbers for the chosen model (ADR-0094); ENG-39 passes the
  * measured value.
  */
 export const DEFAULT_CATALOG_MATCH_MIN_SCORE = 0.8;

@@ -1,0 +1,20 @@
+{
+  "envelope_id": "2f1c7e3a-5b8d-4c2e-9a6f-1d3b5e7a9c01",
+  "type": "slash_commands",
+  "accepts_response_payload": true,
+  "payload": {
+    "token": "verification-token-FAKE",
+    "team_id": "T0123ABCD45",
+    "team_domain": "kitcollective",
+    "channel_id": "C0123ABCD45",
+    "channel_name": "max-code",
+    "user_id": "U0123ABCD45",
+    "user_name": "approver",
+    "command": "/sam",
+    "text": "",
+    "api_app_id": "A0123ABCD45",
+    "is_enterprise_install": "false",
+    "response_url": "https://hooks.slack.com/commands/T0123ABCD45/1111111111/FAKEresponse",
+    "trigger_id": "8301234567890.1234567890.0123456789abcdef0123456789abcdef"
+  }
+}

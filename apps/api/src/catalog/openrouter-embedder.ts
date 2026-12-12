@@ -5,7 +5,7 @@ import type { CatalogEmbedder } from "./catalog-embedding.js";
 export const OPENROUTER_EMBEDDINGS_URL = "https://openrouter.ai/api/v1/embeddings";
 
 /**
- * Name of the env var that holds the chosen embedding model (ADR-0093). Unset until Nicklas has
+ * Name of the env var that holds the chosen embedding model (ADR-0094). Unset until Nicklas has
  * picked one from the bake-off; without it catalog matching is off.
  */
 export const CATALOG_EMBEDDING_MODEL_ENV = "CATALOG_EMBEDDING_MODEL";

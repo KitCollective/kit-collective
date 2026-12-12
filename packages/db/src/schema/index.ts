@@ -1042,6 +1042,14 @@ export const visionLog = pgTable("vision_log", {
   userAction: visionUserActionEnum("user_action"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  // The queue (ADR-0093): tries made, when the job may run next, until when a worker holds it,
+  // why it last failed (a short code), and what to run: photo-store keys and ids, never bytes.
+  // Migration 0079 adds the partial index the worker claims through.
+  attempts: integer("attempts").notNull().default(0),
+  nextRunAt: timestamp("next_run_at", { withTimezone: true }),
+  lockedUntil: timestamp("locked_until", { withTimezone: true }),
+  lastError: text("last_error"),
+  payload: jsonb("payload"),
 });
 
 export const visionImprove = pgTable(
@@ -1066,12 +1074,12 @@ export const visionImprove = pgTable(
 );
 
 /**
- * Length of every catalog-matching vector (ADR-0093). A model that returns another length cannot
+ * Length of every catalog-matching vector (ADR-0094). A model that returns another length cannot
  * be stored; changing it takes a migration.
  */
 export const CATALOG_EMBEDDING_DIMENSIONS = 768;
 
-/** One vector of a catalog Kit's text per model and model version (ADR-0093). Catalog data. */
+/** One vector of a catalog Kit's text per model and model version (ADR-0094). Catalog data. */
 export const kitEmbedding = pgTable(
   "kit_embedding",
   {
@@ -1099,7 +1107,7 @@ export const kitEmbedding = pgTable(
 
 /**
  * A match the Collector confirmed: the vector of Vision's read text and the catalog Kit it was.
- * Belongs to the Collector and goes with the account or the Vision job (ADR-0093). No text column:
+ * Belongs to the Collector and goes with the account or the Vision job (ADR-0094). No text column:
  * the read text itself is not kept.
  */
 export const visionMatchLog = pgTable(

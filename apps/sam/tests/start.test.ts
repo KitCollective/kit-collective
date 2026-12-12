@@ -11,6 +11,8 @@ const validEnv = {
   SAM_SLACK_APP_ID: "A0123ABCD45",
   SAM_SLACK_TEAM_ID: "T0123ABCD45",
   SAM_APPROVER_USER_ID: "U0123ABCD45",
+  SAM_SLACK_BOT_TOKEN: "xoxb-test-FAKE0bot0token0a1b2c",
+  SAM_SLACK_APP_TOKEN: "xapp-test-FAKE0app0token0d3e4f",
   SAM_MACHINES: "harness:3,mac:1",
   SAM_WRITE_SCOPE_SOURCE: "ticket",
 };
@@ -98,8 +100,8 @@ describe("start", () => {
 
 describe("no value of a secret appears in logs or errors", () => {
   const SECRET = "xoxb-FAKE0SECRET0c41d9";
-  // Sam has no secret setting yet; the token settings arrive with the Slack, GitHub and T3
-  // tickets. A schema with one secret setting proves the path those settings will take.
+  // A schema with one more secret setting proves the path every secret setting takes; the Slack
+  // tokens themselves are checked in tests/slack/secrets.test.ts.
   const token: Setting<string> = {
     env: "SAM_TEST_TOKEN",
     secret: true,

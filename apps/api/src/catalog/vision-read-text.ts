@@ -2,7 +2,7 @@ import { KIT_TYPES, type KitType } from "@kit/domain";
 import { catalogMatchText } from "./catalog-embedding.js";
 
 /**
- * The only Vision read fields that may be embedded or logged (ADR-0093): what Vision read about
+ * The only Vision read fields that may be embedded or logged (ADR-0094): what Vision read about
  * the team, season, kit type and manufacturer. Printed names and numbers, the raw model output,
  * photos and anything the Collector typed are not among them.
  */

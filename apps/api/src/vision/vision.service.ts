@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import {
   classifyVisionEval,
   proposeVisionImprove,
@@ -63,20 +64,19 @@ import {
 } from "./vision-grouping-feed.js";
 import { groupingThumbFromUpload } from "./vision-grouping-thumb.js";
 import {
-  ONLY_ATTEMPT,
-  VISION_READ_BACKOFF_MS,
-  type VisionJobAttempt,
-  VisionTransientError,
-  visionJobAttempts,
-  visionReadBackoffMs,
-} from "./vision-read-retry.js";
+  failVisionJob,
+  systemClock,
+  type VisionClock,
+  type VisionFailureCode,
+} from "./vision-job-queue.js";
+import { VisionTransientError } from "./vision-read-retry.js";
 import { stackIdOf, stacksToRead } from "./vision-stack-reads.js";
 
-/** Where the photos of a batch-fed grouping job are kept between upload and grouping (R2). */
+/** Where the photos of a queued Vision job are kept until it has run (R2). */
 export const VISION_PHOTO_STORE = Symbol("VISION_PHOTO_STORE");
 
-/** The first wait between tries of a read run in this process; tests make it short. */
-export const VISION_READ_BACKOFF = Symbol("VISION_READ_BACKOFF");
+/** The clock the queue reads; tests move it instead of waiting. */
+export const VISION_CLOCK = Symbol("VISION_CLOCK");
 
 /** Why an append or finish was refused; the controller turns it into an HTTP answer. */
 export class GroupingFeedRefusal extends Error {
@@ -85,8 +85,6 @@ export class GroupingFeedRefusal extends Error {
     this.name = "GroupingFeedRefusal";
   }
 }
-
-export const VISION_QUEUE_NAME = "vision";
 
 export type PersistVisionLabelSelected = {
   clubId?: string;
@@ -98,14 +96,18 @@ export type PersistVisionLabelSelected = {
   patchId?: string;
 };
 
+/** A photo of a queued job: where it is kept in the photo store, never its bytes. */
+export type QueuedVisionPhoto = { key: string; role?: string; photoId?: string };
+
+/** What a queued job runs from, kept on its `vision_log` row: keys and ids, never photo bytes. */
 export type VisionJobPayload = {
   jobId: string;
   userId: string;
   kind: VisionJobKind;
   draftId?: string;
   sessionId?: string;
-  identityPhotos?: VisionIdentityPhotoInput[];
-  groupingPhotos?: VisionGroupingPhotoInput[];
+  identityPhotos?: QueuedVisionPhoto[];
+  groupingPhotoKeys?: string[];
   groupingPriorGroups?: Array<{ photoIds: string[] }>;
   /** A grouping job fed in batches: sort what has arrived, photos come from the photo store. */
   groupingFeed?: true;
@@ -113,47 +115,98 @@ export type VisionJobPayload = {
   stackRead?: { groupingJobId: string; photoKeys: string[] };
 };
 
-type VisionEnqueue = (payload: VisionJobPayload) => void;
+/** A job as an endpoint hands it over, with the photos it was sent. */
+export type VisionJobRequest = Omit<VisionJobPayload, "identityPhotos" | "groupingPhotoKeys"> & {
+  identityPhotos?: VisionIdentityPhotoInput[];
+  groupingPhotos?: VisionGroupingPhotoInput[];
+};
+
+const IDENTITY_PHOTO_PREFIX = "vision-identity";
 
 @Injectable()
 export class VisionService {
   private readonly logger = new Logger(VisionService.name);
-  /** One feed step per job at a time in this process; the row lock guards across processes. */
+  /** One feed step per job at a time in this process; the queue's claim guards across processes. */
   private readonly feedSteps = new Map<string, Promise<void>>();
   private readonly photoStore: ObjectStoreAdapter;
-  private readonly readBackoffMs: number;
-  /** How a stack read is started; the queue sets it, alone it runs in this process. */
-  private enqueue: VisionEnqueue = (payload) => this.runInProcess(payload);
+  private readonly clock: VisionClock;
+  /** Told when this service queued a job itself (a stack read), so a worker can wake. */
+  private onQueued: (payload: VisionJobPayload) => void = () => undefined;
 
   constructor(
     @Inject(DB) private readonly db: Db,
     @Inject(VISION_ADAPTER) private readonly adapter: VisionAdapter,
     private readonly sortingNotice: SortingNoticeService,
     @Optional() @Inject(VISION_PHOTO_STORE) photoStore?: ObjectStoreAdapter,
-    @Optional() @Inject(VISION_READ_BACKOFF) readBackoffMs?: number,
+    @Optional() @Inject(VISION_CLOCK) clock?: VisionClock,
   ) {
     this.photoStore = photoStore ?? createMemoryObjectStore();
-    this.readBackoffMs = readBackoffMs ?? VISION_READ_BACKOFF_MS;
+    this.clock = clock ?? systemClock;
   }
 
   /**
-   * Runs a job in this process, without a queue, with the tries the queue would give it. A job
-   * waiting here is lost if the process stops: its read stays `pending`.
+   * Keeps a job's photos in the photo store and returns what the queue keeps: their keys. Photo
+   * bytes never go on a queue row.
    */
-  runInProcess(payload: VisionJobPayload, failedTries = 0): void {
-    const final = failedTries + 1 >= visionJobAttempts(payload);
-    const start = () => {
-      void this.processJob(payload, { final }).catch((error: unknown) => {
-        // Vision is fail-open: background inference must not crash the process.
-        if (error instanceof VisionTransientError && !final) {
-          this.runInProcess(payload, failedTries + 1);
-        }
+  async storePhotos(request: VisionJobRequest): Promise<VisionJobPayload> {
+    const { identityPhotos, groupingPhotos, ...payload } = request;
+    const stored: VisionJobPayload = { ...payload };
+    if (identityPhotos) {
+      stored.identityPhotos = await Promise.all(
+        identityPhotos.map(async (photo, index) => {
+          const key = `${IDENTITY_PHOTO_PREFIX}/${request.jobId}/${index}.jpg`;
+          await this.photoStore.putObject(key, photo.bytes);
+          return {
+            key,
+            ...(photo.role ? { role: photo.role } : {}),
+            ...(photo.photoId ? { photoId: photo.photoId } : {}),
+          };
+        }),
+      );
+    }
+    if (groupingPhotos) {
+      stored.groupingPhotoKeys = await Promise.all(
+        groupingPhotos.map(async (photo) => {
+          const key = groupingPhotoKey(request.jobId, photo.photoId);
+          await this.photoStore.putObject(key, photo.bytes);
+          return key;
+        }),
+      );
+    }
+    return stored;
+  }
+
+  /** Photos a job no longer needs once it has ended. A grouping fed in batches drops its own. */
+  private async dropPhotos(payload: VisionJobPayload): Promise<void> {
+    const keys = [
+      ...(payload.identityPhotos ?? []).map((photo) => photo.key),
+      ...(payload.groupingPhotoKeys ?? []),
+    ];
+    for (const key of keys) {
+      await this.photoStore.deleteObject(key).catch(() => undefined);
+    }
+  }
+
+  /**
+   * Ends a queued job `failed` with a code, after its last try or when it went stale, and does
+   * what its ending would have done: its photos go, and its grouping hears that a read ended.
+   */
+  async failJob(payload: VisionJobPayload, code: VisionFailureCode): Promise<void> {
+    if (await failVisionJob(this.db, payload.jobId, code)) {
+      this.logger.warn(`Vision job ${payload.jobId} failed: ${code}`);
+    }
+    await this.afterFailure(payload);
+  }
+
+  /** What follows a job that ended failed outside its own run (the last try, the sweeper). */
+  async afterFailure(payload: VisionJobPayload): Promise<void> {
+    await this.dropPhotos(payload);
+    const groupingJobId =
+      payload.stackRead?.groupingJobId ?? (payload.groupingFeed && payload.jobId);
+    if (groupingJobId) {
+      await this.settleStackReads(groupingJobId, payload.userId).catch(() => {
+        // Fail open: the next read that ends settles the job.
       });
-    };
-    if (failedTries === 0) {
-      setImmediate(start);
-    } else {
-      setTimeout(start, visionReadBackoffMs(failedTries, this.readBackoffMs));
     }
   }
 
@@ -182,23 +235,16 @@ export class VisionService {
     return row.id;
   }
 
-  enqueueJob(payload: VisionJobPayload, enqueue: (payload: VisionJobPayload) => void): void {
-    enqueue(payload);
-  }
-
-  /** The queue the stack reads of a batch-fed grouping job go to. */
-  useQueue(enqueue: VisionEnqueue): void {
-    this.enqueue = enqueue;
+  /** Who hears that this service queued a job itself: the worker, or a test. */
+  useQueue(onQueued: (payload: VisionJobPayload) => void): void {
+    this.onQueued = onQueued;
   }
 
   /**
-   * Runs one try of a job. A read that failed for a reason that may pass throws
-   * `VisionTransientError` unless this is its last try, and leaves its row `pending`.
+   * Runs one try of a job. A failure that may pass throws `VisionTransientError` and leaves the
+   * row `pending` for the queue to try again; any other failure ends the job `failed`.
    */
-  async processJob(
-    payload: VisionJobPayload,
-    attempt: VisionJobAttempt = ONLY_ATTEMPT,
-  ): Promise<void> {
+  async processJob(payload: VisionJobPayload): Promise<void> {
     if (payload.kind === "grouping" && payload.groupingFeed) {
       await this.stepGroupingFeed(payload.jobId, payload.userId);
       return;
@@ -215,11 +261,12 @@ export class VisionService {
 
     let result: VisionInferenceResult | null = null;
     let status: VisionJobStatus = "noop";
+    let lastError: VisionFailureCode | null = null;
 
     try {
-      const photos = payload.stackRead
-        ? await this.loadStackPhotos(payload.stackRead.photoKeys)
-        : (payload.identityPhotos ?? []);
+      const photos = await this.loadStackPhotos(
+        payload.stackRead?.photoKeys.map((key) => ({ key })) ?? payload.identityPhotos ?? [],
+      );
       if (photos.length === 0) {
         throw new Error("Identity vision job missing photo bytes");
       }
@@ -228,11 +275,12 @@ export class VisionService {
       status = resolved.status;
       result = resolved.storedResult;
     } catch (error) {
-      if (error instanceof VisionTransientError && !attempt.final) {
-        this.logger.warn(`Vision read ${payload.jobId} is tried again: ${error.message}`);
+      if (error instanceof VisionTransientError) {
+        this.logger.warn(`Vision read ${payload.jobId} failed for now: ${error.message}`);
         throw error;
       }
       status = "failed";
+      lastError = "error";
     }
 
     try {
@@ -240,6 +288,7 @@ export class VisionService {
         .update(visionLog)
         .set({
           status,
+          lastError,
           suggestedClubId: result?.clubId ?? null,
           suggestedNationalTeamId: result?.nationalTeamId ?? null,
           suggestedSeasonId: result?.seasonId ?? null,
@@ -266,14 +315,16 @@ export class VisionService {
         // Fail open: the next read that ends settles the job.
       });
     }
+    await this.dropPhotos(payload);
   }
 
   private async processGroupingJob(payload: VisionJobPayload): Promise<void> {
     let status: VisionJobStatus = "noop";
+    let lastError: VisionFailureCode | null = null;
     let grouping: VisionGroupingSuggestions | null = null;
 
     try {
-      const photos = payload.groupingPhotos ?? [];
+      const photos = await this.loadPhotos(payload.groupingPhotoKeys ?? []);
       if (!this.adapter.inferGrouping || photos.length < 2) {
         status = "noop";
       } else {
@@ -296,8 +347,13 @@ export class VisionService {
           };
         }
       }
-    } catch {
+    } catch (error) {
+      if (error instanceof VisionTransientError) {
+        this.logger.warn(`Vision grouping ${payload.jobId} failed for now: ${error.message}`);
+        throw error;
+      }
       status = "failed";
+      lastError = "error";
     }
 
     try {
@@ -305,6 +361,7 @@ export class VisionService {
         .update(visionLog)
         .set({
           status,
+          lastError,
           groupingResult: grouping ? serializeGroupingResult(grouping) : null,
           confidences: grouping
             ? serializeConfidences({
@@ -324,6 +381,7 @@ export class VisionService {
     } catch {
       // Fail open — grouping must not block Save.
     }
+    await this.dropPhotos(payload);
   }
 
   /**
@@ -453,15 +511,14 @@ export class VisionService {
 
   /**
    * Sorts what has arrived on a batch-fed job: a call for every full chunk waiting, the rest once
-   * the job is finished, then marks it ready. Steps of one job run one after another.
+   * the job is finished, then marks it ready. Steps of one job run one after another. A step
+   * that fails rejects, so the queue tries it again or ends the job `failed`.
    */
   stepGroupingFeed(jobId: string, userId: string): Promise<void> {
     const previous = this.feedSteps.get(jobId) ?? Promise.resolve();
     const step = previous
+      .catch(() => undefined)
       .then(() => this.runGroupingFeed(jobId, userId))
-      .catch(() => {
-        // Fail open: the job stays pending and the next step or the app's wait takes over.
-      })
       .finally(() => {
         if (this.feedSteps.get(jobId) === step) {
           this.feedSteps.delete(jobId);
@@ -612,19 +669,34 @@ export class VisionService {
       if (stacks.length === 0) {
         return [];
       }
-      const reads = await tx
-        .insert(visionLog)
-        .values(
-          stacks.map(() => ({ userId, kind: "identity" as const, status: "pending" as const })),
-        )
-        .returning({ id: visionLog.id });
-      const begun = stacks.map((stack, index) => ({
+      // Each read is queued in the same transaction that records it: none is ever lost.
+      const queuedAt = this.clock.now();
+      const begun = stacks.map((stack) => ({
         stackId: stackIdOf(stack) ?? "",
-        jobId: reads[index]?.id ?? "",
-        photoIds: stack.photoIds,
+        payload: {
+          jobId: randomUUID(),
+          userId,
+          kind: "identity",
+          stackRead: {
+            groupingJobId: jobId,
+            photoKeys: stack.photoIds
+              .slice(0, IDENTITY_SUGGEST_PHOTO_CAP)
+              .map((photoId) => groupingPhotoKey(jobId, photoId)),
+          },
+        } satisfies VisionJobPayload,
       }));
+      await tx.insert(visionLog).values(
+        begun.map(({ payload }) => ({
+          id: payload.jobId,
+          userId,
+          kind: payload.kind,
+          status: "pending" as const,
+          payload,
+          nextRunAt: queuedAt,
+        })),
+      );
       state.feed.reads.push(
-        ...begun.map(({ stackId, jobId: readId }) => ({ stackId, jobId: readId })),
+        ...begun.map(({ stackId, payload }) => ({ stackId, jobId: payload.jobId })),
       );
       await tx
         .update(visionLog)
@@ -633,17 +705,7 @@ export class VisionService {
       return begun;
     });
     for (const read of started) {
-      this.enqueue({
-        jobId: read.jobId,
-        userId,
-        kind: "identity",
-        stackRead: {
-          groupingJobId: jobId,
-          photoKeys: read.photoIds
-            .slice(0, IDENTITY_SUGGEST_PHOTO_CAP)
-            .map((photoId) => groupingPhotoKey(jobId, photoId)),
-        },
-      });
+      this.onQueued(read.payload);
     }
     if (started.length > 0) {
       this.logger.log(`Vision grouping job: ${started.length} stack read(s) started`);
@@ -719,12 +781,24 @@ export class VisionService {
     return row?.status === "pending";
   }
 
-  /** The photos of one stack at the size they were uploaded; a photo that is gone is left out. */
-  private async loadStackPhotos(keys: string[]): Promise<VisionIdentityPhotoInput[]> {
+  /** The photos of one read at the size they were uploaded; a photo that is gone is left out. */
+  private async loadStackPhotos(photos: QueuedVisionPhoto[]): Promise<VisionIdentityPhotoInput[]> {
+    const loaded = await Promise.all(
+      photos.map(async ({ key, ...photo }) => {
+        const bytes = await this.photoStore.getObject(key);
+        return bytes ? [{ ...photo, bytes }] : [];
+      }),
+    );
+    return loaded.flat();
+  }
+
+  /** The photos of an inline grouping as they were sent; a photo that is gone is left out. */
+  private async loadPhotos(keys: string[]): Promise<VisionGroupingPhotoInput[]> {
     const loaded = await Promise.all(
       keys.map(async (key) => {
-        const bytes = await this.photoStore.getObject(key);
-        return bytes ? [{ bytes }] : [];
+        const photoId = photoIdOfGroupingKey(key);
+        const bytes = photoId ? await this.photoStore.getObject(key) : null;
+        return photoId && bytes ? [{ photoId, bytes }] : [];
       }),
     );
     return loaded.flat();

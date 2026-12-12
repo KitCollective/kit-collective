@@ -135,12 +135,14 @@ describe("Vision season match against the catalog", () => {
     // SAFETY: only grouping jobs send a sorting notice, and this runs an identity job.
     const service = new VisionService(db, adapter, {} as SortingNoticeService);
     const jobId = await service.createJob(COLLECTOR_ID);
-    await service.processJob({
-      jobId,
-      userId: COLLECTOR_ID,
-      kind: "identity",
-      identityPhotos: PHOTOS,
-    });
+    await service.processJob(
+      await service.storePhotos({
+        jobId,
+        userId: COLLECTOR_ID,
+        kind: "identity",
+        identityPhotos: PHOTOS,
+      }),
+    );
     return service.getJob(COLLECTOR_ID, jobId);
   }
 

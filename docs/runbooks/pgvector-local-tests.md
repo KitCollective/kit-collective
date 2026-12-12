@@ -1,6 +1,6 @@
 # Runbook: run the database suites against pgvector locally
 
-Ticket: ENG-47. Migration 0079 runs `CREATE EXTENSION IF NOT EXISTS vector` (ADR-0093), so every
+Ticket: ENG-47. Migration 0080 runs `CREATE EXTENSION IF NOT EXISTS vector` (ADR-0094), so every
 suite that resets a database needs a Postgres that has pgvector. Plain `postgres:16` and the
 socket-only Postgres 16 of `t3-kc-local-tests.md` do not have it; their `resetDatabase` fails on
 that migration. CI uses `pgvector/pgvector:pg16`, the same major version with the extension added.

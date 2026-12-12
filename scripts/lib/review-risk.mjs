@@ -126,7 +126,7 @@ export function readDecided(text) {
  * The GitHub App that records the product owner's button press in Slack. Set to the App ID once
  * the app exists; while null no approval record counts (fail closed).
  */
-export const APPROVER_APP_ID = null;
+export const APPROVER_APP_ID = 6183816;
 export const APPROVAL_RE = /^<!-- kc-approval pr=(\d+) head=([0-9a-f]{40}) source=([a-z-]+) -->/;
 
 /**

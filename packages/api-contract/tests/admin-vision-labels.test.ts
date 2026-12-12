@@ -4,7 +4,7 @@ import { adminVisionLabelListSchema } from "../src/index.js";
 /** The counts around the rows: both views, each outcome and the misses (ticket 48). */
 const COUNTS = {
   totalAll: 1,
-  views: { saves: 1, proposals: 0 },
+  views: { saves: 1, proposals: 0, failed: 0 },
   facets: { outcome: [{ value: "accepted" as const, count: 1 }] },
   misses: [],
 };

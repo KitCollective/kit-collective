@@ -65,7 +65,7 @@ const slice = <T,>(url: URL, rows: T[]) => {
 
 function answer(method: string, url: URL): Response {
   const path = url.pathname.replace(/^.*\/v1/, "");
-  const views = { saves: SAVES, proposals: improves.length };
+  const views = { saves: SAVES, proposals: improves.length, failed: 0 };
   switch (`${method} ${path}`) {
     case "GET /identity/me":
       return json(STAFF);

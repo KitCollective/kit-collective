@@ -4,7 +4,7 @@ import { CATALOG_EMBEDDING_MODEL_ENV, catalogEmbedderFromEnv } from "./openroute
 
 /**
  * `node dist/catalog/run-embed-catalog.js` from apps/api. Embeds every catalog Kit with the model
- * in CATALOG_EMBEDDING_MODEL; safe to stop and run again (ADR-0093).
+ * in CATALOG_EMBEDDING_MODEL; safe to stop and run again (ADR-0094).
  */
 async function main(): Promise<number> {
   const databaseUrl = process.env.DATABASE_URL;

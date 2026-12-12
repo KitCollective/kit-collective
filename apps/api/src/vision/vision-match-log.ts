@@ -13,7 +13,7 @@ export type ConfirmedMatch = {
 
 /**
  * Logs a match the Collector confirmed: the vector of Vision's read text and the catalog Kit it
- * was (ADR-0093). The read text itself is not stored. Exposed for ENG-39, which calls it from the
+ * was (ADR-0094). The read text itself is not stored. Exposed for ENG-39, which calls it from the
  * Collector's confirm; the row goes with the Vision job and with the account.
  */
 export async function logConfirmedMatch(

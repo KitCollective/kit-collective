@@ -3,7 +3,7 @@ import { catalogLabel, type Db, kit, kitEmbedding, season } from "@kit/db";
 import type { KitType } from "@kit/domain";
 import { and, asc, eq, gt, inArray, ne, or, sql } from "drizzle-orm";
 
-/** A text embedding model behind one small interface, so tests run on a fake (ADR-0093). */
+/** A text embedding model behind one small interface, so tests run on a fake (ADR-0094). */
 export type CatalogEmbedder = {
   model: string;
   modelVersion: string;

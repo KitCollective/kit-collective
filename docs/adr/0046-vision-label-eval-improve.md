@@ -4,4 +4,4 @@ Collector Save is the **Vision label**: snapshot suggested versus selected Club 
 
 Status: accepted.
 
-Note (2026-12-12): ADR-0093 (proposed) supersedes "never CLIP/pgvector on the collector path" for text embeddings of catalog kits and of Vision's read text. Image embeddings stay out; the rest of this decision holds.
+Note (2026-12-12): ADR-0094 (proposed) supersedes "never CLIP/pgvector on the collector path" for text embeddings of catalog kits and of Vision's read text. Image embeddings stay out; the rest of this decision holds.

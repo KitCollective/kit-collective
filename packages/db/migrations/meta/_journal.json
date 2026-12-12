@@ -559,7 +559,14 @@
       "idx": 79,
       "version": "7",
       "when": 1789830000000,
-      "tag": "0079_catalog_embedding",
+      "tag": "0079_vision_log_queue",
+      "breakpoints": true
+    },
+    {
+      "idx": 80,
+      "version": "7",
+      "when": 1789840000000,
+      "tag": "0080_catalog_embedding",
       "breakpoints": true
     }
   ]

@@ -1,5 +1,5 @@
--- 0079_catalog_embedding
--- pgvector for catalog matching (ADR-0093). kit_embedding holds one vector of a catalog Kit's text
+-- 0080_catalog_embedding
+-- pgvector for catalog matching (ADR-0094). kit_embedding holds one vector of a catalog Kit's text
 -- per model and model version; vision_match_log holds the vector of Vision's read text for a match
 -- the Collector confirmed. Text only: no photo, image or raw model output is stored here.
 -- The server needs the pgvector extension available (image pgvector/pgvector:pg16 or the package

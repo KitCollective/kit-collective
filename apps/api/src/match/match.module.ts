@@ -9,7 +9,13 @@ function hasRedisConfig(): boolean {
   return Boolean(process.env.REDIS_URL);
 }
 
-const bullImports = hasRedisConfig() ? [BullModule.registerQueue({ name: MATCH_QUEUE_NAME })] : [];
+// The Redis connection moved here from the Vision module, which no longer uses BullMQ (ADR-0093).
+const bullImports = hasRedisConfig()
+  ? [
+      BullModule.forRoot({ connection: { url: process.env.REDIS_URL } }),
+      BullModule.registerQueue({ name: MATCH_QUEUE_NAME }),
+    ]
+  : [];
 
 const bullProviders = hasRedisConfig() ? [MatchProcessor] : [];
 

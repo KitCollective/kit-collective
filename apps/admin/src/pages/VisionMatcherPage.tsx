@@ -1,8 +1,10 @@
 import {
+  type AdminVisionFailedJobRow,
   type AdminVisionImproveRow,
   type AdminVisionLabelIdentity,
   type AdminVisionLabelList,
   type AdminVisionLabelRow,
+  adminVisionFailedJobListSchema,
   adminVisionImproveListSchema,
   adminVisionImproveRowSchema,
   adminVisionLabelListSchema,
@@ -30,8 +32,9 @@ import { useToast } from "../components/Toast.js";
 /** Rows per page on both views (docs/design-system.md, Revision 2026-12-04). */
 export const VISION_PAGE_SIZE = 25;
 
-const VIEWS = ["saves", "proposals"] as const;
+const VIEWS = ["saves", "proposals", "failed"] as const;
 type View = (typeof VIEWS)[number];
+type ViewCounts = AdminVisionLabelList["views"];
 
 const STATUS_WORDS: Record<VisionImproveStatus, string> = {
   proposed: "Open",
@@ -179,6 +182,37 @@ const PROPOSAL_COLUMNS: DataTableColumn<AdminVisionImproveRow>[] = [
   },
 ];
 
+const JOB_TYPE_WORDS: Record<AdminVisionFailedJobRow["type"], string> = {
+  group: "Group",
+  identify: "Identify",
+};
+
+const FAILED_COLUMNS: DataTableColumn<AdminVisionFailedJobRow>[] = [
+  {
+    key: "job",
+    header: "Job",
+    identity: true,
+    cell: (row) => <span className="type-mono">{row.jobId}</span>,
+  },
+  { key: "type", header: "Type", cell: (row) => JOB_TYPE_WORDS[row.type] },
+  {
+    key: "code",
+    header: "Code",
+    cell: (row) => <span className="type-mono">{row.code ?? "—"}</span>,
+  },
+  { key: "attempts", header: "Tries", numeric: true, cell: (row) => row.attempts },
+  {
+    key: "failed",
+    header: "Failed",
+    cell: (row) => <span className="type-mono">{row.updatedAt.slice(0, 10)}</span>,
+  },
+  {
+    key: "queued",
+    header: "Queued",
+    cell: (row) => <span className="type-mono">{row.createdAt.slice(0, 10)}</span>,
+  },
+];
+
 /** Why suggestions missed over the last 30 days: a ranked list with a bar per reason, no chart. */
 function MissRanking({ misses }: { misses: AdminVisionLabelList["misses"] }) {
   const all = misses.reduce((sum, miss) => sum + miss.count, 0);
@@ -215,7 +249,7 @@ function ViewSwitch({
   onChange,
 }: {
   view: View;
-  counts: { saves: number; proposals: number } | undefined;
+  counts: ViewCounts | undefined;
   onChange: (view: View) => void;
 }) {
   return (
@@ -225,6 +259,7 @@ function ViewSwitch({
       options={[
         { value: "saves", label: "Saves", count: counts?.saves },
         { value: "proposals", label: "Proposals", count: counts?.proposals },
+        { value: "failed", label: "Failed jobs", count: counts?.failed },
       ]}
       onChange={onChange}
     />
@@ -238,7 +273,7 @@ function SavesView({
   switcher,
 }: {
   address: Address;
-  switcher: (counts?: { saves: number; proposals: number }) => ReactNode;
+  switcher: (counts?: ViewCounts) => ReactNode;
 }) {
   const navigate = useNavigate();
   const { token } = useAuth();
@@ -336,7 +371,7 @@ function ProposalsView({
   switcher,
 }: {
   address: Address;
-  switcher: (counts?: { saves: number; proposals: number }) => ReactNode;
+  switcher: (counts?: ViewCounts) => ReactNode;
 }) {
   const { token } = useAuth();
   const toast = useToast();
@@ -503,6 +538,53 @@ function ProposalsView({
   );
 }
 
+/** Vision jobs that failed their last try, each with why (ADR-0093). Read only. */
+function FailedView({
+  address,
+  switcher,
+}: {
+  address: Address;
+  switcher: (counts?: ViewCounts) => ReactNode;
+}) {
+  const { page, change } = address;
+  const [revision, setRevision] = useState(0);
+  const query = new URLSearchParams({
+    limit: String(VISION_PAGE_SIZE),
+    offset: String(page * VISION_PAGE_SIZE),
+  });
+  const { data, error, loading } = useApiResource(
+    `/admin/vision/failed?${query}`,
+    adminVisionFailedJobListSchema,
+    { failure: "Failed to load the failed jobs", revision },
+  );
+
+  return (
+    <DataTable
+      label="Failed jobs"
+      noun="failed jobs"
+      columns={FAILED_COLUMNS}
+      rows={data?.rows ?? null}
+      rowKey={(row) => row.jobId}
+      rowLabel={(row) => `${JOB_TYPE_WORDS[row.type]} job ${row.jobId}`}
+      loading={loading}
+      error={error}
+      onRetry={() => setRevision((value) => value + 1)}
+      sort={null}
+      onSort={() => {}}
+      page={page}
+      pageSize={VISION_PAGE_SIZE}
+      total={data?.total ?? 0}
+      totalAll={data?.totalAll ?? 0}
+      onPage={(next) => change({ page: next })}
+      above={switcher(data?.views)}
+      empty={{
+        title: "No failed jobs",
+        body: "A Vision job appears here when it fails its last try.",
+      }}
+    />
+  );
+}
+
 /**
  * The Vision Matcher (ticket 48): Saves, with why suggestions missed over the last 30 days, and the
  * proposals that would fix a repeated miss, as two views of one place.
@@ -510,7 +592,7 @@ function ProposalsView({
 export function VisionMatcherPage() {
   const address = useListAddress();
   const view = oneOf(VIEWS, address.params.get("view")) ?? "saves";
-  const switcher = (counts?: { saves: number; proposals: number }) => (
+  const switcher = (counts?: ViewCounts) => (
     <ViewSwitch
       view={view}
       counts={counts}
@@ -522,11 +604,9 @@ export function VisionMatcherPage() {
   );
   return (
     <div className="list-page">
-      {view === "saves" ? (
-        <SavesView address={address} switcher={switcher} />
-      ) : (
-        <ProposalsView address={address} switcher={switcher} />
-      )}
+      {view === "saves" ? <SavesView address={address} switcher={switcher} /> : null}
+      {view === "proposals" ? <ProposalsView address={address} switcher={switcher} /> : null}
+      {view === "failed" ? <FailedView address={address} switcher={switcher} /> : null}
     </div>
   );
 }
