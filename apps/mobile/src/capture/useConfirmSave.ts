@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { fetchClubSeasons } from "@/api/catalog";
 import { fetchCollectionJerseys } from "@/api/collection";
 import { useAuth } from "@/auth/AuthProvider";
+import { appSavePorts } from "@/capture/appSavePorts";
 import { unsavedDraftCount } from "@/capture/captureOverview";
 import { canSave, catalogSideId } from "@/capture/captureSession";
 import { getSaveBlockMessage } from "@/capture/saveBlockMessage";
@@ -75,7 +76,7 @@ export function useConfirmSave(options: {
 
     setSaving(true);
 
-    const outcome = await saveConfirmJersey({
+    const outcome = await saveConfirmJersey(appSavePorts, {
       draft,
       sessionId: options.sessionId,
       accessToken,

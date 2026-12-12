@@ -1,6 +1,6 @@
 /**
  * ENG-34: the three save rules of the core loop, through the save seam the single add and the
- * stage's "Hæng N trøjer op" share (`saveJersey` behind `saveConfirmJersey`, and `hangUpJerseys`),
+ * stage's "Hæng N trøjer op" share (`saveConfirmJersey` and `hangUpJerseys`),
  * with fake ports for the API, the photo files and the app's stores.
  *
  * 1. Save needs a side, a club-scoped season and one photo, plus the fields CONTEXT.md's Save
@@ -26,7 +26,7 @@ import type {
   CaptureSessionState,
 } from "../../src/capture/captureSessionTypes";
 import { hangUpJerseys } from "../../src/capture/hangUpJerseys";
-import { type SaveJerseyPorts, saveJersey } from "../../src/capture/saveJersey";
+import { type SaveJerseyPorts, saveConfirmJersey } from "../../src/capture/saveConfirmJersey";
 
 const api = {
   saveUserJersey: vi.fn(),
@@ -67,7 +67,7 @@ function minimalDraft(side: "club" | "nationalTeam" = "club"): CaptureJerseyDraf
 }
 
 function save(draft: CaptureJerseyDraft, visionJobId: string | null = null) {
-  return saveJersey(ports, {
+  return saveConfirmJersey(ports, {
     draft,
     sessionId: "session-1",
     accessToken: "token",

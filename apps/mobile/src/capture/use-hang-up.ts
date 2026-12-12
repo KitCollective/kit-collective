@@ -6,6 +6,7 @@ import { recordHangUp } from "@/collection/new-since-hang-up";
 import { copy } from "@/locales";
 import { writePlaceOverview } from "@/navigation/place-overview-cache";
 import { securePromptStore } from "@/profile-prompt/secure-prompt-store";
+import { appSavePorts } from "./appSavePorts";
 import { bulkOverviewView } from "./bulkOverview";
 import { loadPersistedCaptureSession } from "./captureFlow";
 import { canSave, restoreHungDrafts } from "./captureSession";
@@ -70,7 +71,7 @@ export function useHangUp({
     if (!sessionId || !current || !draft || leftRef.current) {
       return { jerseyId: null, offline: false };
     }
-    const outcome = await saveConfirmJersey({
+    const outcome = await saveConfirmJersey(appSavePorts, {
       draft,
       sessionId,
       accessToken,
